@@ -40,47 +40,47 @@ static int companion_asked(const Reddo2dBakeCfg *args)
     return (args->companion_put != NULL) && (args->live == NULL) && (args->pose_bake == NULL);
 }
 
-// The kind of the companion `kind` of `attachment` in the art of `args`: BAKE_GROUP, BAKE_PART, or BAKE_NONE. Its place
-// goes into `source`. An attachment with no image has none, and neither has a name past the bound of a chain
-static unsigned int companion_found(const Reddo2dBakeCfg *args, const Reddo2dAttachment *attachment, unsigned int kind,
-                                    unsigned int *source)
+// The kind of the companion `kind` of the image `index` of `attachment` in the art of `args`: BAKE_GROUP, BAKE_PART, or
+// BAKE_NONE. Its place goes into `source`. An attachment with no image has none, and neither has a name past the bound
+// of a chain
+static unsigned int companion_found(const Reddo2dBakeCfg *args, const Reddo2dAttachment *attachment, unsigned int index,
+                                    unsigned int kind, unsigned int *source)
 {
     const int region = (attachment->type == REDDO2D_ATTACHMENT_REGION) && (attachment->shapes == 0u);
-    char name[REDDO2D_CHAIN_BYTES];
-    VerbaLinea line = mmgr_line_over(name, REDDO2D_CHAIN_BYTES);
-    mmgr_line_put(&line, attachment->path);
-    mmgr_line_put(&line, s_companion_ends[kind]);
     *source = REDDO2D_NONE;
-    if ((!region && !bake_mesh_is(attachment)) || (mmgr_line_finish(&line) == 0u))
+    return (region || bake_mesh_is(attachment))
+               ? bake_image_found(args, attachment, index, s_companion_ends[kind], source)
+               : BAKE_NONE;
+}
+
+// The kinds of companion that an image of `attachment` has in the art of `args`, a bit for each. The groups of the art
+// that they are add to `groups`
+static unsigned int companions_counted(const Reddo2dBakeCfg *args, const Reddo2dAttachment *attachment,
+                                       unsigned int *groups)
+{
+    const unsigned int images = bake_sequence_images(attachment);
+    unsigned int given = 0u;
+    for (unsigned int index = 0u; index < ((images == 0u) ? 1u : images); index += 1u)
     {
-        return BAKE_NONE;
+        for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
+        {
+            unsigned int source = REDDO2D_NONE;
+            const unsigned int found = companion_found(args, attachment, index, kind, &source);
+            given |= (found != BAKE_NONE) ? (1u << kind) : 0u;
+            *groups += (found == BAKE_GROUP) ? 1u : 0u;
+        }
     }
-    *source = (args->art_read != NULL) ? EMBED_CALL(reddo2d_svg_document.group, Reddo2dSvgDocumentCfg,
-                                                    .document_read = args->art_read, .name = name)
-                                       : REDDO2D_NONE;
-    if (*source != REDDO2D_NONE)
-    {
-        return BAKE_GROUP;
-    }
-    *source = (args->parts_read != NULL)
-                  ? EMBED_CALL(reddo2d_png_art.found, Reddo2dPngArtCfg, .parts_read = args->parts_read,
-                               .count = args->parts_count, .name = name, .index = -1)
-                  : REDDO2D_NONE;
-    return (*source != REDDO2D_NONE) ? BAKE_PART : BAKE_NONE;
+    return given;
 }
 
 unsigned int bake_companions_given(const Reddo2dBakeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     unsigned int given = 0u;
+    unsigned int groups = 0u;
     for (unsigned int at = 0u; companion_asked(args) && (at < skeleton->count.attachments); at += 1u)
     {
-        for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
-        {
-            unsigned int source = REDDO2D_NONE;
-            const unsigned int found = companion_found(args, &skeleton->attachments[at], kind, &source);
-            given |= (found != BAKE_NONE) ? (1u << kind) : 0u;
-        }
+        given |= companions_counted(args, &skeleton->attachments[at], &groups);
     }
     return given;
 }
@@ -92,10 +92,9 @@ unsigned int bake_companion_groups(const Reddo2dBakeCfg *args)
     for (unsigned int at = 0u; companion_asked(args) && (at < skeleton->count.attachments); at += 1u)
     {
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-        for (unsigned int kind = 0u; bake_mesh_is(attachment) && (kind < REDDO2D_COMPANIONS); kind += 1u)
+        if (bake_mesh_is(attachment))
         {
-            unsigned int source = REDDO2D_NONE;
-            groups += (companion_found(args, attachment, kind, &source) == BAKE_GROUP) ? 1u : 0u;
+            (void)companions_counted(args, attachment, &groups);
         }
     }
     return groups;
@@ -127,19 +126,19 @@ void bake_companions_begun(Bake *bake)
 
 BakeCompanion *bake_companion_of(const Bake *bake, unsigned int kind, unsigned int at)
 {
-    return &bake->companion_art[((size_t)kind * bake->skeleton->count.attachments) + at];
+    return &bake->companion_art[((size_t)kind * bake->records) + at];
 }
 
 void bake_companions_found(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
-    const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    for (unsigned int at = 0u; (bake->companions != 0u) && (at < skeleton->count.attachments); at += 1u)
+    for (unsigned int at = 0u; (bake->companions != 0u) && (at < bake->records); at += 1u)
     {
         for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
         {
             BakeCompanion *const companion = bake_companion_of(bake, kind, at);
-            companion->kind = companion_found(args, &skeleton->attachments[at], kind, &companion->source);
+            companion->kind = companion_found(args, bake_attachment_of(bake, at), bake->regions[at].image_index, kind,
+                                              &companion->source);
             if (companion->kind == BAKE_PART)
             {
                 companion->image = *args->rasters[args->parts_read[companion->source].file];
@@ -150,10 +149,9 @@ void bake_companions_found(Bake *bake)
 
 void bake_companion_images_laid(Bake *bake)
 {
-    const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    for (unsigned int at = 0u; (bake->companions != 0u) && (at < skeleton->count.attachments); at += 1u)
+    for (unsigned int at = 0u; (bake->companions != 0u) && (at < bake->records); at += 1u)
     {
-        for (unsigned int kind = 0u; bake_mesh_is(&skeleton->attachments[at]) && (kind < REDDO2D_COMPANIONS);
+        for (unsigned int kind = 0u; bake_mesh_is(bake_attachment_of(bake, at)) && (kind < REDDO2D_COMPANIONS);
              kind += 1u)
         {
             BakeCompanion *const companion = bake_companion_of(bake, kind, at);
@@ -296,14 +294,14 @@ static void companion_mesh_whole(const Bake *bake, const unsigned int *box)
     }
 }
 
-// The companion `companion` of the mesh of the attachment `at` drawn on its triangles, at the places of its vertices in
+// The companion `companion` of the mesh of the region `at` drawn on its triangles, at the places of its vertices in
 // the pose. The alpha of the color of the mesh is the share of each texel. A mask goes in one draw. The normals go
 // triangle after triangle, as each triangle has a turn of its own. The answer is 0 where the image has no pixels
 static int companion_mesh_drawn(Bake *bake, unsigned int at, const BakeCompanion *companion, unsigned int kind,
                                 const unsigned int *box)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+    const Reddo2dAttachment *const attachment = bake_attachment_of(bake, at);
     const Reddo2dAttachment *const mesh =
         (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? &skeleton->attachments[attachment->parent] : attachment;
     const embed_u32 *const triangles = &bake->triangles[bake->regions[at].first_triangle];
@@ -327,7 +325,7 @@ static int companion_mesh_drawn(Bake *bake, unsigned int at, const BakeCompanion
     return drawn;
 }
 
-// The companion `kind` of the attachment `at` of the `slot` `slot` drawn into the raster of the companion. Each pixel
+// The companion `kind` of the region `at` of the `slot` `slot` drawn into the raster of the companion. Each pixel
 // of the box `box` where the layer has cover then has its texel. `drawn` takes 0 for an attachment with no companion of
 // this kind. The answer is REDDO2D_READ, or the refusal of the paint of a group
 static unsigned int companion_drawn(Bake *bake, unsigned int slot, unsigned int at, unsigned int kind,
@@ -340,7 +338,7 @@ static unsigned int companion_drawn(Bake *bake, unsigned int slot, unsigned int 
     {
         return REDDO2D_READ;
     }
-    if (bake_mesh_is(&bake->skeleton->attachments[at]))
+    if (bake_mesh_is(bake_attachment_of(bake, at)))
     {
         *drawn = companion_mesh_drawn(bake, at, companion, kind, box);
         return REDDO2D_READ;
@@ -366,7 +364,7 @@ static unsigned int companion_drawn(Bake *bake, unsigned int slot, unsigned int 
             .shape_out = &shape, .premultiplied = 1u, .room = bake->room);
         if (answer != REDDO2D_READ)
         {
-            *args->refused_out = bake->skeleton->attachments[at].line;
+            *args->refused_out = bake_attachment_of(bake, at)->line;
             return answer;
         }
         bake_companion_whole(&bake->companion, box, kind);
@@ -428,7 +426,7 @@ static void companion_blended(const Bake *bake, unsigned int kind, const unsigne
 unsigned int bake_companions_blended(Bake *bake, unsigned int slot, unsigned int at, const unsigned int *box,
                                      const unsigned int *within, unsigned int clipped)
 {
-    const embed_u32 light = bake_light(&bake->pose.slots[slot], &bake->skeleton->attachments[at]) >> 24u;
+    const embed_u32 light = bake_light(&bake->pose.slots[slot], bake_attachment_of(bake, at)) >> 24u;
     // the blend code of a `slot` is a whole number from 0 to 3
     const int added = (embed_u32)bake->skeleton->slots[slot].value[REDDO2D_SLOT_BLEND] == COMPOSITOR_ADDITIVE;
     unsigned int answer = REDDO2D_READ;

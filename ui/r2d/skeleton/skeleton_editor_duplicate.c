@@ -53,7 +53,7 @@ static void duplicate_offers_read(const Reddo2dSkeleton *skeleton, void *context
     for (unsigned int at = 0u; (skin != REDDO2D_NONE) && (at < skeleton->count.keys); at += 1u)
     {
         const Reddo2dKey *const key = &skeleton->keys[at];
-        offers |= ((key->timeline == REDDO2D_TIMELINE_DEFORM) && (key->skin == skin)) ? REDDO2D_DUPLICATE_KEYS : 0u;
+        offers |= (REDDO2D_TIMELINE_ATTACHED(key->timeline) && (key->skin == skin)) ? REDDO2D_DUPLICATE_KEYS : 0u;
     }
     *(unsigned int *)context = offers;
 }

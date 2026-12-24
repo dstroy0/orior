@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_art_test.c: the check of art drawn as PNG files. A path names its part as a chain, and the digits after the last
 // `_` give the index of a frame. A path that is no PNG, or a link that a chain cannot hold, is a refusal. The parts
-// sort by name and index, and a find gives the place of a part. A name twice and a gap in the frames are refusals. A
+// sort by name and index, and a find gives the place of a part. A part twice is a refusal. A
 // PNG that the writer gives reads back to the same pixels
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_pool.h"
@@ -64,6 +64,12 @@ static void names_checked(void)
               "a name past the bytes of a chain is a refusal");
 }
 
+// the place of the part of the file `name` with no end among the first two parts of the check
+static unsigned int imaged(const char *name)
+{
+    return EMBED_CALL(reddo2d_png_art.imaged, Reddo2dPngArtCfg, .parts_read = s_parts, .count = 2u, .name = name);
+}
+
 static void parts_checked(void)
 {
     unsigned int refused = REDDO2D_NONE;
@@ -80,10 +86,15 @@ static void parts_checked(void)
               "a find gives the place of a part, and none for a part that is not there");
     (void)named("arm.png", 0u);
     (void)named("arm_0.png", 1u);
-    cli_check(sorted(2u, &refused) == REDDO2D_TWICE, "a name alone that also has frames is a refusal");
-    (void)named("walk_0.png", 0u);
-    (void)named("walk_2.png", 1u);
-    cli_check((sorted(2u, &refused) == REDDO2D_RANGE) && (refused == 1u), "a gap in the frames is a refusal");
+    cli_check(sorted(2u, &refused) == REDDO2D_READ, "a name alone can also have frames");
+    (void)named("walk_1.png", 0u);
+    (void)named("walk_03.png", 1u);
+    cli_check((sorted(2u, &refused) == REDDO2D_READ) && (imaged("walk_1") == 0u) && (imaged("walk_03") == 1u) &&
+                  (imaged("walk_2") == REDDO2D_NONE) && (imaged("walk") == REDDO2D_NONE),
+              "the name of a file with no end finds its part, whatever its number");
+    (void)named("walk_1.png", 0u);
+    (void)named("walk_01.png", 1u);
+    cli_check(sorted(2u, &refused) == REDDO2D_TWICE, "a number twice is a refusal");
     (void)named("arm.png", 0u);
     (void)named("arm.PNG", 1u);
     cli_check(sorted(2u, &refused) == REDDO2D_TWICE, "a part twice is a refusal");

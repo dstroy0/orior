@@ -54,7 +54,8 @@ typedef struct
 
 // A `slot` of a pose: its tint in red, green, blue and alpha from 0 to 1, its dark color, and whether it has one. Then
 // its attachment in the table of the skeleton, REDDO2D_NONE for none. Then comes the deform key of its mesh in the
-// table of keys, REDDO2D_NONE for none. Last is the share of the way to the next key
+// table of keys, REDDO2D_NONE for none. The share of the way to the next key follows. Last is the image of the
+// sequence of its attachment, REDDO2D_NONE for that of the setup pose
 typedef struct
 {
     float color[4];
@@ -63,6 +64,7 @@ typedef struct
     unsigned int attachment;
     unsigned int deform_key;
     float deform_share;
+    unsigned int sequence;
 } Reddo2dPoseSlot;
 
 // The modes of the physics of a world, the words of Physics of Spine. With `none`, a physics constraint moves nothing.

@@ -128,11 +128,11 @@ static unsigned int parent_changes_put(const ParentWalk *walk, ParentChange *cha
         unsigned int moved = args->attachment;
         for (unsigned int each = 0u; each < skeleton->count.attachments; each += 1u)
         {
-            const int follows = parent_follows(args, each) && edit_key_deforms(key, &skeleton->attachments[each]);
+            const int follows = parent_follows(args, each) && edit_key_attached(key, &skeleton->attachments[each]);
             moved = follows ? each : moved;
         }
-        const int moves = edit_key_deforms(key, &skeleton->attachments[moved]);
-        const int goes = (old != NULL) && edit_key_deforms(key, old);
+        const int moves = edit_key_attached(key, &skeleton->attachments[moved]);
+        const int goes = (old != NULL) && edit_key_attached(key, old);
         const unsigned int kind = moves ? PARENT_DEFORM : (goes ? PARENT_GONE : PARENT_SHOWN);
         count = parent_change_put(changes, count, shown || moves || goes, (ParentChange){key->line, kind, at, moved});
     }
@@ -383,8 +383,8 @@ static int parent_follower_put(const ParentWalk *walk, const StatementLine *line
     return 1;
 }
 
-// The statement `line` of the key of `change` with the new name of its attachment in its brackets. A deform key names
-// its new `slot` and its skin too. 1, or 0 where the statement has no brackets
+// The statement `line` of the key of `change` with the new name of its attachment in its brackets. A deform key and
+// a sequence key name their new `slot` and their skin too. 1, or 0 where the statement has no brackets
 static int parent_key_put(const ParentWalk *walk, const StatementLine *line, const ParentChange *change)
 {
     const Reddo2dEditCfg *const args = walk->args;
@@ -401,27 +401,26 @@ static int parent_key_put(const ParentWalk *walk, const StatementLine *line, con
     const Reddo2dKey *const key = &skeleton->keys[change->place];
     const Reddo2dAttachment *const own = &skeleton->attachments[change->attachment];
     const int follows = change->attachment != args->attachment;
-    const int deforms = key->timeline == REDDO2D_TIMELINE_DEFORM;
+    const int attached = REDDO2D_TIMELINE_ATTACHED(key->timeline);
     const int stays = REDDO2D_SKELETON_INDEX(key->target) == args->slot;
     const char *const front = args->text + line->at;
     (void)mmgr_line_put_n(out, front, (size_t)((stays ? open : line->text) - front));
     if (!stays)
     {
         mmgr_line_put(out, skeleton->slots[args->slot].name);
-        mmgr_line_put(out, ".deform");
+        mmgr_line_ch(out, '.');
+        mmgr_line_put(out, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = key->timeline));
     }
     mmgr_line_ch(out, '(');
     statement_name_put(out, follows ? own->name : args->value_word);
-    if (deforms)
+    if (attached)
     {
         mmgr_line_put(out, " skin ");
         statement_name_put(out, skeleton->skins[follows ? own->skin : args->skin].name);
     }
-    if (deforms && (key->value[REDDO2D_DEFORM_OFFSET] != 0.0))
+    if (attached)
     {
-        mmgr_line_put(out, " offset ");
-        // the read takes a whole offset under REDDO2D_FILE_BYTES alone
-        mmgr_line_decimal(out, (unsigned int)key->value[REDDO2D_DEFORM_OFFSET], 1u);
+        edit_key_words_put(out, key);
     }
     (void)mmgr_line_put_n(out, close, (size_t)((line->text + line->length) - close));
     mmgr_line_ch(out, '\n');

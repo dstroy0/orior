@@ -154,7 +154,14 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_ATTACHMENT_CLOSED 10u
 #define REDDO2D_ATTACHMENT_CONSTANT_SPEED 11u
 #define REDDO2D_ATTACHMENT_WIREFRAME 12u
-#define REDDO2D_ATTACHMENT_VALUES 13u
+// The sequence of a region, a mesh or a linked mesh. It has the count of its images, the number of the first of them,
+// and the digits of a number. Last is the place of the image of the setup pose. An attachment with no count has no
+// sequence
+#define REDDO2D_ATTACHMENT_SEQUENCE_COUNT 13u
+#define REDDO2D_ATTACHMENT_SEQUENCE_START 14u
+#define REDDO2D_ATTACHMENT_SEQUENCE_DIGITS 15u
+#define REDDO2D_ATTACHMENT_SEQUENCE_SETUP 16u
+#define REDDO2D_ATTACHMENT_VALUES 17u
 
 // the most vertices of a path: three for each of 256 knots
 #define REDDO2D_PATH_VERTICES 768u
@@ -206,14 +213,31 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_TIMELINE_GRAVITY 26u
 #define REDDO2D_TIMELINE_RESET 27u
 #define REDDO2D_TIMELINE_DEFORM 28u
-#define REDDO2D_TIMELINE_EVENT 29u
+#define REDDO2D_TIMELINE_SEQUENCE 29u
+#define REDDO2D_TIMELINE_EVENT 30u
 #define REDDO2D_KEY_VALUES 6u
+// whether a key of the timeline `line_` names an attachment of a skin
+#define REDDO2D_TIMELINE_ATTACHED(line_)                                                                               \
+    (((line_) == REDDO2D_TIMELINE_DEFORM) || ((line_) == REDDO2D_TIMELINE_SEQUENCE))
 
 // The values of a deform key. The first is the place of its first offset among the values of the vertices of its
 // mesh. Then come the place of its offsets in the table of numbers, and their count
 #define REDDO2D_DEFORM_OFFSET 0u
 #define REDDO2D_DEFORM_FIRST 1u
 #define REDDO2D_DEFORM_COUNT 2u
+
+// The values of a sequence key: its mode, the place of its first image, and the seconds of each image. Then the
+// modes, in the order of Spine
+#define REDDO2D_SEQUENCE_MODE 0u
+#define REDDO2D_SEQUENCE_INDEX 1u
+#define REDDO2D_SEQUENCE_DELAY 2u
+#define REDDO2D_SEQUENCE_HOLD 0u
+#define REDDO2D_SEQUENCE_ONCE 1u
+#define REDDO2D_SEQUENCE_LOOP 2u
+#define REDDO2D_SEQUENCE_PINGPONG 3u
+#define REDDO2D_SEQUENCE_ONCE_REVERSE 4u
+#define REDDO2D_SEQUENCE_LOOP_REVERSE 5u
+#define REDDO2D_SEQUENCE_PINGPONG_REVERSE 6u
 
 // The curves of a key. A key has a curve for each of its values that changes from key to key, as in Spine. These are
 // REDDO2D_CURVES at most: the seven channels of a color and a dark color
@@ -374,8 +398,9 @@ typedef struct
 // the key leaves the other handle of the key where it is.
 //
 // For an event key, `given` has a bit for each value that the key gives. Its `text` holds the place and the length
-// of its string, 0 for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*. `skin` is the
-// place of the skin of that mesh, 0 for each other key
+// of its string, 0 for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*. `name` is the
+// attachment of a sequence key, and its values are REDDO2D_SEQUENCE_*. `skin` is the place of the skin of that
+// attachment, 0 for each other key
 typedef struct
 {
     unsigned int target;

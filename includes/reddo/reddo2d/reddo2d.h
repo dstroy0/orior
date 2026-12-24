@@ -29,6 +29,12 @@
 #define REDDO2D_KEYFRAMES 65536u
 #define REDDO2D_SHAPES 16384u
 
+// The images of a sequence of an attachment at most. Then the number of its first image and the digits of a number
+// at most
+#define REDDO2D_SEQUENCE_IMAGES 1024u
+#define REDDO2D_SEQUENCE_START 99999999u
+#define REDDO2D_SEQUENCE_DIGITS 9u
+
 // The nodes of an XML file at most, its elements and its runs of text together, and its attributes at most
 #define REDDO2D_XML_NODES 65536u
 #define REDDO2D_XML_ATTRIBUTES 262144u

@@ -78,6 +78,7 @@ name.
 | animations | 1024 |
 | keys of all the timelines | 65536 |
 | shapes of all the attachments | 16384 |
+| images of a sequence | 1024 |
 | vertices of a path | 768 |
 
 ## The head
@@ -147,12 +148,12 @@ such placeholder.
 
 | Type | Keys | Body |
 |---|---|---|
-| `region` | `path`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color` | shapes |
+| `region` | `path`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `count`, `start`, `digits`, `setup` | shapes |
 | `boundingbox` | `color` | `vertices` |
 | `point` | `x`, `y`, `rotation`, `color` | none |
 | `clipping` | `end`, `color` | `vertices` |
-| `mesh` | `path`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `hull`, `wireframe` | `uvs`, `triangles`, `edges`, `vertices` |
-| `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color` | none |
+| `mesh` | `path`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `hull`, `wireframe`, `count`, `start`, `digits`, `setup` | `uvs`, `triangles`, `edges`, `vertices` |
+| `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color`, `count`, `start`, `digits`, `setup` | none |
 | `path` | `closed`, `constantSpeed`, `color` | `lengths`, `vertices` |
 
 A `boundingbox`, a `clipping` or a `path` with no `vertices` and no `end` is empty, as New of Spine makes one. An empty
@@ -165,6 +166,17 @@ selection.
 `path` names the image of a region or a mesh: a group of the SVG file, or a PNG file. A region or a mesh with no `path`
 has its own name for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip
 stops.
+
+A region, a mesh or a linked mesh with `count` has a sequence, as in Spine. `count` is the count of its images. The name
+of each image is `path` and a number, and the images have one size. `start` is the number of the first image, 1 where it
+is absent. `digits` is the least count of the digits of a number, with zeros on its left, 0 where it is absent. `setup`
+is the place of the image that the setup pose shows, from 0.
+
+A region with shapes has no sequence.
+
+```
+attachment root.body.walk region path walk_ count 8 start 1 digits 2
+```
 
 An attachment with no `color` is white, as Spine gives it. A `boundingbox`, a clip and a path take the colors of
 Spine for their type: `60f000ff`, `ce3a3aff` and `ff7f00ff`.
@@ -309,7 +321,7 @@ root.translate(px 0 0) separate
 The handles of a key are its handle out, in its own curve, and its handle in, in the curve of the key before it. The
 states change the edits of the Graph, and the pose and the bake do not read them.
 
-`attachment`, `draworder`, `inherit`, `reset` and an event have no curve. A curve or a state on one of them is a
+`attachment`, `draworder`, `inherit`, `sequence`, `reset` and an event have no curve. A curve or a state on one of them is a
 refusal for the count of words. So are a bezier with the wrong count of numbers and the states in another order.
 
 A move of a key in the Dopesheet takes the handles with it, and so does a new value of the key. Each handle keeps its
@@ -330,6 +342,7 @@ scale multiplies it. A timeline holds the setup pose before its first key.
 | a `slot` | `rgba2`, `rgb2` | a color and a dark color |
 | a `slot` | `draworder` | the places that the `slot` moves in the draw order |
 | a `slot` | `deform` | the name of a mesh, `skin` with the skin of the mesh, and `offset` with the place of the first value that moves |
+| a `slot` | `sequence` | the name of an attachment, `skin` with its skin, a mode, the place of an image, and the seconds of each image |
 | an `ik` | `mix` | mix, softness, bendPositive, compress and stretch |
 | a `transform` | `mix` | mixRotate, mixX, mixY, mixScaleX, mixScaleY and mixShearY |
 | a `path` | `position`, `spacing` | one value |
@@ -344,6 +357,23 @@ comes before `offset`. A linked mesh with `timelines true` moves with the keys o
 The lines of `vertices` after a key of `deform` give its values, as Spine gives them. Each value adds to x or y of a
 vertex of the mesh, from the place of `offset`, 0 where it is absent. For a mesh with weights, each value adds to x or y
 of a weight. The values that a key does not give add 0.
+
+A key of `sequence` plays the images of the sequence of its attachment, as in Spine. It starts at the image of the key,
+0 where the key gives none. A linked mesh with `timelines true` plays with the keys of its parent. Before the first key,
+the attachment shows the image of its `setup`.
+
+```
+root.body.sequence(walk loop 0 0.1)
+root.body.sequence(walk skin red hold 3)
+```
+
+| Mode | The images |
+|---|---|
+| `hold` | the image of the key |
+| `once` | to the last image, where they stay |
+| `loop` | to the last image, then again from the first |
+| `pingpong` | to the last image, then back to the first, and again |
+| `onceReverse`, `loopReverse`, `pingpongReverse` | the same, from the last image to the first |
 
 `event <name>` in an animation is a key of the event at that time. It takes the keys `int`, `float`, `string`, `volume`
 and `balance`, and each key that it leaves out takes the value of the event.

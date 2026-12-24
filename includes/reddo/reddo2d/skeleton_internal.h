@@ -22,7 +22,8 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_WORDS_SHAPE 6u
 #define SKELETON_WORDS_DIRECTION 7u
 #define SKELETON_WORDS_CURVE 8u
-#define SKELETON_WORDS_TABLES 9u
+#define SKELETON_WORDS_SEQUENCE 9u
+#define SKELETON_WORDS_TABLES 10u
 
 // the tables of words of the skeleton (skeleton_words.c)
 extern const StatementWords g_skeleton_words[SKELETON_WORDS_TABLES];
@@ -91,8 +92,9 @@ unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out
 // refusal at the line in `line_out` (skeleton_resolve.c)
 unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out);
 // Each deform key checked against its mesh or its path: the attachment of its name in its `slot`, in the first skin
-// that has one. Its offsets lie inside the values of the vertices of the attachment. The answer is REDDO2D_READ, or a
-// refusal at the line in `line_out` (skeleton_resolve.c)
+// that has one. Its offsets lie inside the values of the vertices of the attachment. The attachment of each sequence
+// key has a sequence. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
+// (skeleton_resolve.c)
 unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned int *line_out);
 
 #endif

@@ -100,7 +100,8 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     parts[5u] = bake_part_bytes(measure->points, sizeof(VectorCrossing));
     parts[6u] = parts[5u];
     parts[7u] = bake_part_bytes(measure->width, 1ULL);
-    parts[8u] = bake_part_bytes(skeleton->count.attachments, sizeof(BakeRegion));
+    measure->records = bake_records_counted(skeleton);
+    parts[8u] = bake_part_bytes(measure->records, sizeof(BakeRegion));
     parts[9u] = bake_part_bytes(measure->frames, sizeof(BakeFrame));
     parts[10u] = bake_part_bytes(2ULL * measure->vertices, sizeof(float));
     parts[11u] = bake_part_bytes(measure->triangles, sizeof(embed_u32));
@@ -110,8 +111,8 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     {
         parts[13u + kind] = (((measure->companions >> kind) & 1u) != 0u) ? parts[1u] : 0ULL;
     }
-    // the count of the attachments widens before the product
-    const unsigned long long records = (unsigned long long)REDDO2D_COMPANIONS * skeleton->count.attachments;
+    // the count of the regions widens before the product
+    const unsigned long long records = (unsigned long long)REDDO2D_COMPANIONS * measure->records;
     parts[15u] = (measure->companions != 0u) ? bake_part_bytes(records, sizeof(BakeCompanion)) : 0ULL;
     measure->cell = 0ULL;
     for (unsigned int at = 0u; at < BAKE_PARTS; at += 1u)
@@ -186,6 +187,8 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->clip.counts = parts[7];
     bake->regions = (BakeRegion *)(void *)parts[8];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->regions, .val = 0u, .bytes = (size_t)measure->parts[8]);
+    bake->records = measure->records;
+    bake_records_laid(bake);
     bake->frames = (BakeFrame *)(void *)parts[9];
     bake->positions = (float *)(void *)parts[10];
     bake->triangles = (embed_u32 *)(void *)parts[11];

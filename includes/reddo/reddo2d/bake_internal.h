@@ -55,7 +55,7 @@ unsigned int bake_scale(const Reddo2dBakeCfg *args);
 
 // The measure of a bake, which the bake takes once. It holds the side of a page, the size of a frame, the frames, and
 // the points of the largest clip. Then it holds the vertices of the largest mesh, and the triangles of all the meshes.
-// A bit for each kind of companion that the art gives follows.
+// A bit for each kind of companion that the art gives follows, then the count of the regions.
 // Last it holds the bytes of each part of the cell, of the cell, of the text of the shapes, and of the whole bake
 typedef struct
 {
@@ -67,6 +67,7 @@ typedef struct
     unsigned int vertices;
     unsigned int triangles;
     unsigned int companions;
+    unsigned int records;
     unsigned long long parts[BAKE_PARTS];
     unsigned long long cell;
     unsigned long long text;
@@ -80,9 +81,15 @@ typedef struct
 //
 // A mesh holds its image instead, and the place of the pixels of a group in the text of the images. Then comes the
 // place of its first triangle in the triangles of the bake. A linked mesh takes the triangles of its parent. Last come
-// the first of the capsules of a live skeleton and their count
+// the first of the capsules of a live skeleton and their count.
+//
+// The attachment of the record and the place of its image in the sequence come first. `first_image` is the record of
+// the first image of the sequence of the attachment (bake_sequence.c)
 typedef struct
 {
+    unsigned int attachment;
+    unsigned int image_index;
+    unsigned int first_image;
     unsigned int kind;
     unsigned int source;
     const Reddo2dSvgDocument *document;
@@ -186,8 +193,8 @@ typedef struct
 //
 // Then come the companions. `companions` has a bit for each kind that the pass at hand draws. `companion` is the clear
 // raster that the image of a companion draws into. Each frame of a companion starts at the flat normal or at white, and
-// each use puts its box back. `companion_art` holds a record for each attachment, those of the masks after those of the
-// normals.
+// each use puts its box back. `companion_art` holds a record for each region, those of the masks after those of the
+// normals. `records` is the count of the regions (bake_sequence.c).
 //
 // A pose bake outlasts the call that began it. Thus its bake holds a copy of that call and of its measure, and its call
 // and its measure point to them. The refusal of a paint of a pose bake goes into its own line
@@ -207,6 +214,7 @@ struct Bake
     char *shapes_text;
     const Raster **images;
     BakeRegion *regions;
+    unsigned int records;
     Reddo2dPose setup;
     Reddo2dPose pose;
     Reddo2dPhysics physics;
@@ -265,6 +273,21 @@ unsigned int bake_art_made(Bake *bake);
 void bake_images_put(const Bake *bake);
 // the cells of the art given back
 void bake_art_ended(Bake *bake);
+// The count of the images of the sequence of `attachment`, 0 where it has none (bake_sequence.c)
+unsigned int bake_sequence_images(const Reddo2dAttachment *attachment);
+// The count of the regions of a bake of `skeleton`: its attachments, then each image of each sequence (bake_sequence.c)
+unsigned int bake_records_counted(const Reddo2dSkeleton *skeleton);
+// the attachment and the image of each region of the bake, whose regions are clear (bake_sequence.c)
+void bake_records_laid(Bake *bake);
+// the attachment of the region at the place `at` (bake_sequence.c)
+const Reddo2dAttachment *bake_attachment_of(const Bake *bake, unsigned int at);
+// The region that the `slot` `slot` shows in the pose of the bake. Its attachment is there, and a sequence gives the
+// region of its image (bake_sequence.c)
+unsigned int bake_record_shown(const Bake *bake, unsigned int slot);
+// The image `index` of `attachment` in the art of `args`: BAKE_GROUP, BAKE_PART, or BAKE_NONE. `end` goes after its
+// name. The place of the group or of the part goes into `source` (bake_sequence.c)
+unsigned int bake_image_found(const Reddo2dBakeCfg *args, const Reddo2dAttachment *attachment, unsigned int index,
+                              const char *end, unsigned int *source);
 // The vertices of the largest mesh of `skeleton`, and the triangles of all its meshes into `triangles_out`
 // (bake_mesh.c)
 unsigned int bake_mesh_vertices(const Reddo2dSkeleton *skeleton, unsigned int *triangles_out);

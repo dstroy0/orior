@@ -118,23 +118,16 @@ unsigned int reddo2d_png_parts_sorted(const Reddo2dPngArtCfg *args)
                          .count = count, .order = png_part_order);
         g_platform_guard->buf_release(spare, args->owner);
     }
-    // the first part of the name of each part, which the parts of one name follow in the order of their indexes
-    unsigned int first = 0u;
+
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int same =
             (at != 0u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = parts[at - 1u].name, .other = parts[at].name,
                                       .bytes = REDDO2D_CHAIN_BYTES) == 0);
-        first = (same == 1u) ? first : at;
-        const unsigned int twice =
-            (same == 1u) && ((parts[at - 1u].index == parts[at].index) || (parts[first].index < 0));
-        // the place of a part from the first part of its name is below the count, inside an embed_i32
-        const unsigned int gap =
-            (twice == 0u) && (parts[first].index >= 0) && (parts[at].index != (embed_i32)(at - first));
-        if ((twice == 1u) || (gap == 1u))
+        if ((same == 1u) && (parts[at - 1u].index == parts[at].index))
         {
             *args->refused_out = at;
-            return (twice == 1u) ? REDDO2D_TWICE : REDDO2D_RANGE;
+            return REDDO2D_TWICE;
         }
     }
     return REDDO2D_READ;
@@ -161,6 +154,28 @@ unsigned int reddo2d_png_part_found(const Reddo2dPngArtCfg *args)
         high = below ? high : middle;
     }
     return ((low < args->count) && (png_part_order(&args->parts_read[low], &key) == 0)) ? low : REDDO2D_NONE;
+}
+
+unsigned int reddo2d_png_part_imaged(const Reddo2dPngArtCfg *args)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const unsigned int alone = EMBED_CALL(reddo2d_png_art.found, Reddo2dPngArtCfg, .parts_read = args->parts_read,
+                                          .count = args->count, .name = args->name, .index = -1);
+    // the name as the path of its file gives the part that the art has for that file
+    char path[REDDO2D_CHAIN_BYTES + PNG_ART_END_BYTES];
+    Reddo2dPngPart part;
+    if ((alone != REDDO2D_NONE) || (length >= REDDO2D_CHAIN_BYTES))
+    {
+        return alone;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = args->name, .bytes = length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + length, .src = s_png_end, .bytes = PNG_ART_END_BYTES);
+    // the name is below REDDO2D_CHAIN_BYTES bytes
+    const unsigned int named = EMBED_CALL(reddo2d_png_art.named, Reddo2dPngArtCfg, .path = path,
+                                          .length = (unsigned int)length + PNG_ART_END_BYTES, .part_out = &part);
+    return (named != REDDO2D_READ) ? REDDO2D_NONE
+                                   : EMBED_CALL(reddo2d_png_art.found, Reddo2dPngArtCfg, .parts_read = args->parts_read,
+                                                .count = args->count, .name = part.name, .index = part.index);
 }
 
 unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args)

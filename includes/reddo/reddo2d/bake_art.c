@@ -40,26 +40,18 @@ VectorTransform bake_placed(float x, float y, float rotation, float scale_x, flo
 unsigned int bake_kinds_found(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
-    const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    for (unsigned int at = 0u; at < bake->records; at += 1u)
     {
-        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        const Reddo2dAttachment *const attachment = bake_attachment_of(bake, at);
         BakeRegion *const region = &bake->regions[at];
         if (attachment->type != REDDO2D_ATTACHMENT_REGION)
         {
             continue;
         }
-        region->kind = (attachment->shapes > 0u) ? BAKE_SHAPES : BAKE_NONE;
-        region->source = ((region->kind == BAKE_NONE) && (args->art_read != NULL))
-                             ? EMBED_CALL(reddo2d_svg_document.group, Reddo2dSvgDocumentCfg,
-                                          .document_read = args->art_read, .name = attachment->path)
-                             : REDDO2D_NONE;
-        region->kind = (region->source != REDDO2D_NONE) ? BAKE_GROUP : region->kind;
-        region->source = ((region->kind == BAKE_NONE) && (args->parts_read != NULL))
-                             ? EMBED_CALL(reddo2d_png_art.found, Reddo2dPngArtCfg, .parts_read = args->parts_read,
-                                          .count = args->parts_count, .name = attachment->path, .index = -1)
-                             : region->source;
-        region->kind = ((region->kind == BAKE_NONE) && (region->source != REDDO2D_NONE)) ? BAKE_PART : region->kind;
+        region->source = REDDO2D_NONE;
+        region->kind = (attachment->shapes > 0u)
+                           ? BAKE_SHAPES
+                           : bake_image_found(args, attachment, region->image_index, "", &region->source);
         if (region->kind == BAKE_NONE)
         {
             *args->refused_out = attachment->line;
@@ -167,19 +159,19 @@ static void art_image_size(const Reddo2dAttachment *attachment, const Raster *ra
 }
 
 // The text of the document of the shapes and the parts put on `line`. Each region of either kind is a group whose id
-// is `a` and the place of its attachment. The groups go in the order of the attachments, as the document keeps them
+// is `a` and its place. The groups go in the order of the regions, as the document keeps them
 static void art_text_put(const Bake *bake, VerbaLinea *line)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
     mmgr_line_put(line, "<svg xmlns=\"http://www.w3.org/2000/svg\">");
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    for (unsigned int at = 0u; at < bake->records; at += 1u)
     {
         const BakeRegion *const region = &bake->regions[at];
         if ((region->kind != BAKE_SHAPES) && (region->kind != BAKE_PART))
         {
             continue;
         }
-        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        const Reddo2dAttachment *const attachment = bake_attachment_of(bake, at);
         mmgr_line_put(line, "<g id=\"a");
         mmgr_line_decimal(line, at, 1u);
         mmgr_line_put(line, "\">");
@@ -209,7 +201,8 @@ unsigned long long bake_art_bytes(const Reddo2dSkeleton *skeleton)
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-        bytes += ART_TEXT_GROUP + ART_TEXT_IMAGE;
+        // each image of a sequence has a region of its own
+        bytes += (1ULL + bake_sequence_images(attachment)) * (ART_TEXT_GROUP + ART_TEXT_IMAGE);
         for (unsigned int shape = 0u; shape < attachment->shapes; shape += 1u)
         {
             bytes += ART_TEXT_SHAPE + skeleton->shapes[attachment->first_shape + shape].data_length;
@@ -331,11 +324,11 @@ static void art_box_whole(const unsigned int *box, float *whole)
     whole[3] = (box[3] > 0u) ? (float)box[3] : 1.0f;
 }
 
-// The region of the attachment `at` from the box of its group. The middle of the box goes at the place of the region,
+// The region `at` from the box of its group. The middle of the box goes at the place of the region,
 // as Spine puts the middle of an image there
 static void art_group_placed(Bake *bake, unsigned int at, const unsigned int *box)
 {
-    const Reddo2dAttachment *const attachment = &bake->skeleton->attachments[at];
+    const Reddo2dAttachment *const attachment = bake_attachment_of(bake, at);
     BakeRegion *const region = &bake->regions[at];
     const Reddo2dSvgGroup *const group = &bake->args->art_read->groups[region->source];
     const Raster size = {.width = box[2], .height = box[3]};
@@ -349,13 +342,13 @@ static void art_group_placed(Bake *bake, unsigned int at, const unsigned int *bo
     bake_image_placed(attachment, image, whole, &region->local);
 }
 
-// The companions of the attachment `at` placed over its image, whose size the region has. A group of the art takes its
+// The companions of the region `at` placed over its image, whose size the region has. A group of the art takes its
 // box from its one paint into `raster`, with the boxes in `boxes`. The answer is REDDO2D_READ, or the refusal of a
 // paint
 static unsigned int art_companions_placed(Bake *bake, unsigned int at, Raster *raster, unsigned int *boxes)
 {
     static const float s_part_box[4] = {0.0f, 0.0f, 1.0f, 1.0f};
-    const Reddo2dAttachment *const attachment = &bake->skeleton->attachments[at];
+    const Reddo2dAttachment *const attachment = bake_attachment_of(bake, at);
     unsigned int answer = REDDO2D_READ;
     for (unsigned int kind = 0u; (answer == REDDO2D_READ) && (kind < REDDO2D_COMPANIONS); kind += 1u)
     {
@@ -382,7 +375,7 @@ static unsigned int art_companions_placed(Bake *bake, unsigned int at, Raster *r
     return answer;
 }
 
-// The groups of the art that the attachment `at` takes for a mesh, marked in `boxes` before the first paint
+// The groups of the art that the region `at` takes for a mesh, marked in `boxes` before the first paint
 static void art_mesh_marked(const Bake *bake, unsigned int at, unsigned int *boxes)
 {
     const BakeRegion *const region = &bake->regions[at];
@@ -390,7 +383,7 @@ static void art_mesh_marked(const Bake *bake, unsigned int at, unsigned int *box
     {
         boxes[(BAKE_GROUP_INTS * region->source) + BAKE_GROUP_MESH] |= BAKE_KEPT_COLOR;
     }
-    const int mesh = bake_mesh_is(&bake->skeleton->attachments[at]);
+    const int mesh = bake_mesh_is(bake_attachment_of(bake, at));
     for (unsigned int kind = 0u; mesh && (kind < REDDO2D_COMPANIONS) && (bake->companions != 0u); kind += 1u)
     {
         const BakeCompanion *const companion = bake_companion_of(bake, kind, at);
@@ -408,11 +401,11 @@ static unsigned int art_groups_placed(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
     const Reddo2dSvgDocument *const art = args->art_read;
-    const unsigned int attachments = bake->skeleton->count.attachments;
+    const unsigned int records = bake->records;
     if (art == NULL)
     {
         // each companion is a part, and a part takes no paint
-        for (unsigned int at = 0u; (bake->companions != 0u) && (at < attachments); at += 1u)
+        for (unsigned int at = 0u; (bake->companions != 0u) && (at < records); at += 1u)
         {
             (void)art_companions_placed(bake, at, NULL, NULL);
         }
@@ -433,19 +426,19 @@ static unsigned int art_groups_placed(Bake *bake)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = pixels + boxes);
     raster.pixels = (Color *)(void *)cell;
     unsigned int *const box = (unsigned int *)(void *)(cell + pixels);
-    for (unsigned int at = 0u; at < attachments; at += 1u)
+    for (unsigned int at = 0u; at < records; at += 1u)
     {
         art_mesh_marked(bake, at, box);
     }
     unsigned int answer = REDDO2D_READ;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < attachments); at += 1u)
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < records); at += 1u)
     {
         BakeRegion *const region = &bake->regions[at];
         if ((region->kind != BAKE_GROUP) && (region->kind != BAKE_MESH_GROUP))
         {
             continue;
         }
-        answer = art_group_box(bake, &bake->skeleton->attachments[at], region->source, &raster, box);
+        answer = art_group_box(bake, bake_attachment_of(bake, at), region->source, &raster, box);
         const unsigned int *const kept = &box[BAKE_GROUP_INTS * region->source];
         if ((answer == REDDO2D_READ) && (region->kind == BAKE_GROUP))
         {
@@ -458,7 +451,7 @@ static unsigned int art_groups_placed(Bake *bake)
             region->image_place = kept[BAKE_GROUP_KEPT];
         }
     }
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (bake->companions != 0u) && (at < attachments); at += 1u)
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (bake->companions != 0u) && (at < records); at += 1u)
     {
         answer = art_companions_placed(bake, at, &raster, box);
     }
@@ -466,15 +459,14 @@ static unsigned int art_groups_placed(Bake *bake)
     return answer;
 }
 
-// The region of each attachment of inline shapes or of a part, from its group of the document of the shapes. The
-// groups are in the order of the attachments. The raster of the image of a part goes at the place of its shape
+// Each region of inline shapes or of a part, from its group of the document of the shapes. The groups are in the
+// order of the regions. The raster of the image of a part goes at the place of its shape
 static void art_shapes_placed(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
-    const Reddo2dSkeleton *const skeleton = bake->skeleton;
     const Reddo2dSvgDocument *const document = &bake->shapes.document;
     unsigned int group = 0u;
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    for (unsigned int at = 0u; at < bake->records; at += 1u)
     {
         BakeRegion *const region = &bake->regions[at];
         if ((region->kind != BAKE_SHAPES) && (region->kind != BAKE_PART))
@@ -483,7 +475,7 @@ static void art_shapes_placed(Bake *bake)
         }
         const Reddo2dSvgGroup *const record = &document->groups[group];
         group += 1u;
-        const double *const value = skeleton->attachments[at].value;
+        const double *const value = bake_attachment_of(bake, at)->value;
         region->document = document;
         region->first_shape = record->first_shape;
         region->shapes = record->shapes;
@@ -496,7 +488,7 @@ static void art_shapes_placed(Bake *bake)
             const Raster *const image = args->rasters[args->parts_read[region->source].file];
             bake->images[record->first_shape] = image;
             region->image = (Raster){.width = image->width, .height = image->height};
-            art_image_size(&skeleton->attachments[at], image, region->reach);
+            art_image_size(bake_attachment_of(bake, at), image, region->reach);
             region->reach[0] *= 0.5f;
             region->reach[1] *= 0.5f;
         }

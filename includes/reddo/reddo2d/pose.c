@@ -78,6 +78,7 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
         put->attachment = pose_attachment_found(pose, at, slot->attachment);
         put->deform_key = REDDO2D_NONE;
         put->deform_share = 0.0f;
+        put->sequence = REDDO2D_NONE;
         pose->order[at] = at;
     }
 

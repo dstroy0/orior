@@ -10,6 +10,7 @@
 // `placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has. With an attachment,
 // the attachment moves onto the new placeholder in place of the statement (edit_parent.c)
 #include "edit_internal.h"
+#include "skeleton_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -159,10 +160,36 @@ unsigned int edit_attachment_end(const Reddo2dEditCfg *args, unsigned int at, un
 
 int edit_key_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment)
 {
-    return (key->timeline == REDDO2D_TIMELINE_DEFORM) && (key->skin == attachment->skin) &&
+    return (key->timeline == REDDO2D_TIMELINE_DEFORM) && edit_key_attached(key, attachment);
+}
+
+int edit_key_attached(const Reddo2dKey *key, const Reddo2dAttachment *attachment)
+{
+    return REDDO2D_TIMELINE_ATTACHED(key->timeline) && (key->skin == attachment->skin) &&
            (REDDO2D_SKELETON_INDEX(key->target) == attachment->slot) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key->name, .other = attachment->name,
                        .cap = REDDO2D_CHAIN_BYTES) != EMBED_FALSE);
+}
+
+void edit_key_words_put(VerbaLinea *out, const Reddo2dKey *key)
+{
+    if (key->timeline == REDDO2D_TIMELINE_SEQUENCE)
+    {
+        // the read holds the mode as a place in the table of its words, and the index as a whole number
+        const unsigned int mode = (unsigned int)key->value[REDDO2D_SEQUENCE_MODE];
+        mmgr_line_ch(out, ' ');
+        mmgr_line_put(out, g_skeleton_words[SKELETON_WORDS_SEQUENCE].words[mode]);
+        mmgr_line_ch(out, ' ');
+        mmgr_line_decimal(out, (unsigned int)key->value[REDDO2D_SEQUENCE_INDEX], 1u);
+        mmgr_line_ch(out, ' ');
+        statement_value_put(out, key->value[REDDO2D_SEQUENCE_DELAY]);
+    }
+    else if (key->value[REDDO2D_DEFORM_OFFSET] != 0.0)
+    {
+        mmgr_line_put(out, " offset ");
+        // the read takes a whole offset under REDDO2D_FILE_BYTES alone
+        mmgr_line_decimal(out, (unsigned int)key->value[REDDO2D_DEFORM_OFFSET], 1u);
+    }
 }
 
 int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args)

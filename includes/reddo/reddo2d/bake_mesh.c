@@ -46,7 +46,9 @@ unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args)
     unsigned long long meshes = 0ULL;
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
-        meshes += bake_mesh_is(&skeleton->attachments[at]) ? 1ULL : 0ULL;
+        // each image of a sequence has a region of its own
+        meshes +=
+            bake_mesh_is(&skeleton->attachments[at]) ? (1ULL + bake_sequence_images(&skeleton->attachments[at])) : 0ULL;
     }
     // A group of the art paints once, whatever the count of the meshes that take it. A group that is an image and a
     // companion goes two times
@@ -62,25 +64,17 @@ unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args)
 unsigned int bake_mesh_kinds_found(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
-    const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    for (unsigned int at = 0u; at < bake->records; at += 1u)
     {
-        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        const Reddo2dAttachment *const attachment = bake_attachment_of(bake, at);
         BakeRegion *const region = &bake->regions[at];
         if (!bake_mesh_is(attachment))
         {
             continue;
         }
-        region->source = (args->art_read != NULL)
-                             ? EMBED_CALL(reddo2d_svg_document.group, Reddo2dSvgDocumentCfg,
-                                          .document_read = args->art_read, .name = attachment->path)
-                             : REDDO2D_NONE;
-        region->kind = (region->source != REDDO2D_NONE) ? BAKE_MESH_GROUP : BAKE_NONE;
-        region->source = ((region->kind == BAKE_NONE) && (args->parts_read != NULL))
-                             ? EMBED_CALL(reddo2d_png_art.found, Reddo2dPngArtCfg, .parts_read = args->parts_read,
-                                          .count = args->parts_count, .name = attachment->path, .index = -1)
-                             : region->source;
-        if ((region->kind == BAKE_NONE) && (region->source != REDDO2D_NONE))
+        const unsigned int found = bake_image_found(args, attachment, region->image_index, "", &region->source);
+        region->kind = (found == BAKE_GROUP) ? BAKE_MESH_GROUP : BAKE_NONE;
+        if (found == BAKE_PART)
         {
             region->kind = BAKE_MESH_PART;
             region->image = *args->rasters[args->parts_read[region->source].file];
@@ -145,6 +139,10 @@ static void mesh_triangles_made(Bake *bake)
             bake->regions[at].first_triangle = bake->regions[attachment->parent].first_triangle;
         }
     }
+    for (unsigned int at = skeleton->count.attachments; at < bake->records; at += 1u)
+    {
+        bake->regions[at].first_triangle = bake->regions[bake->regions[at].attachment].first_triangle;
+    }
 }
 
 unsigned int bake_meshes_made(Bake *bake)
@@ -160,7 +158,7 @@ unsigned int bake_meshes_made(Bake *bake)
     {
         return REDDO2D_NO_CELL;
     }
-    for (unsigned int at = 0u; at < bake->skeleton->count.attachments; at += 1u)
+    for (unsigned int at = 0u; at < bake->records; at += 1u)
     {
         BakeRegion *const region = &bake->regions[at];
         region->image.pixels =

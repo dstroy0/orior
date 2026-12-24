@@ -231,8 +231,9 @@ void skeleton_editor_visible_posed(Reddo2dPose *pose)
         Reddo2dPoseSlot *const own = &pose->slots[slot];
         const int changed = visible_bit(s_visible.changed, slot);
         const unsigned int shown = changed ? s_visible.change[slot] : own->attachment;
-        // a deform key belongs to the attachment that the change hides
+        // a deform key and a sequence key belong to the attachment that the change hides
         own->deform_key = (shown == own->attachment) ? own->deform_key : REDDO2D_NONE;
+        own->sequence = (shown == own->attachment) ? own->sequence : REDDO2D_NONE;
         own->attachment = shown;
     }
 }

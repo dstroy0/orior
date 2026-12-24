@@ -206,7 +206,7 @@ static void frame_reach_ended(Bake *bake)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = reach, .val = 0u, .bytes = sizeof(bake->reach));
 }
 
-// The layer of the attachment `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. Only
+// The layer of the region `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. Only
 // the box `within` of the layer can have cover. The clip and the blend work in the covered box of the layer alone, and
 // the box goes clear after. The companions of the attachment go into their frames by the same cover first, as they read
 // the alpha that the frame has under it. The answer is REDDO2D_READ, or the refusal of the paint of a companion
@@ -224,7 +224,7 @@ static unsigned int frame_layer_blended(Bake *bake, unsigned int slot, unsigned 
         (bake->companions != 0u) ? bake_companions_blended(bake, slot, at, box, within, clipped) : REDDO2D_READ;
     // the blend code of a `slot` is a whole number from 0 to 3
     const embed_u32 mode = (embed_u32)bake->skeleton->slots[slot].value[REDDO2D_SLOT_BLEND];
-    const embed_u32 light = bake_light(posed, &bake->skeleton->attachments[at]);
+    const embed_u32 light = bake_light(posed, bake_attachment_of(bake, at));
     const embed_u32 dark = frame_dark(posed);
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
@@ -241,7 +241,7 @@ static unsigned int frame_layer_blended(Bake *bake, unsigned int slot, unsigned 
     return answer;
 }
 
-// The mesh of the attachment `at` of the `slot` `slot` drawn into the layer on its triangles, from its image through
+// The mesh of the region `at` of the `slot` `slot` drawn into the layer on its triangles, from its image through
 // its UVs, and blended into the frame. A linked mesh takes the UVs and the triangles of its parent. The answer is
 // REDDO2D_READ, REDDO2D_RANGE where the fill refuses a vertex, or the refusal of the paint of a companion. A refusal
 // comes at the line of the attachment
@@ -249,7 +249,7 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
     const BakeRegion *const region = &bake->regions[at];
-    const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+    const Reddo2dAttachment *const attachment = bake_attachment_of(bake, at);
     const Reddo2dAttachment *const mesh =
         (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? &skeleton->attachments[attachment->parent] : attachment;
     if ((region->image.width == 0u) || (region->image.height == 0u))
@@ -302,7 +302,7 @@ static Rect frame_part_box(const Bake *bake, const float *reach, const VectorTra
     return (Rect){(int)left, (int)top, (int)(right - left), (int)(bottom - top)};
 }
 
-// The region of the attachment `at` of the `slot` `slot` painted into the layer, clipped where `clipped` is 1, and
+// The region `at` of the `slot` `slot` painted into the layer, clipped where `clipped` is 1, and
 // blended into the frame. The answer is REDDO2D_READ, or the refusal of the paint
 static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
 {
@@ -337,7 +337,7 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
     bake->layer.clip = (Rect){0, 0, 0, 0};
     if (answer != REDDO2D_READ)
     {
-        *args->refused_out = bake->skeleton->attachments[at].line;
+        *args->refused_out = bake_attachment_of(bake, at)->line;
         return answer;
     }
     return frame_layer_blended(bake, slot, at, clipped, within);
@@ -369,12 +369,14 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
         {
             frame_point_added(frame, slot, attachment, bone);
         }
-        const int region =
-            (type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[at].document != NULL) && (bake->args->live == NULL);
+        // the region of the image that a sequence shows
+        const unsigned int record = (attachment == NULL) ? 0u : bake_record_shown(bake, slot);
+        const int region = (type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[record].document != NULL) &&
+                           (bake->args->live == NULL);
         const int mesh = (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_LINKEDMESH);
         const unsigned int clipped = (clip_end != REDDO2D_NONE) ? 1u : 0u;
-        unsigned int answer = region ? frame_region_drawn(bake, slot, at, clipped) : REDDO2D_READ;
-        answer = mesh ? frame_mesh_drawn(bake, slot, at, clipped) : answer;
+        unsigned int answer = region ? frame_region_drawn(bake, slot, record, clipped) : REDDO2D_READ;
+        answer = mesh ? frame_mesh_drawn(bake, slot, record, clipped) : answer;
         if (answer != REDDO2D_READ)
         {
             return answer;

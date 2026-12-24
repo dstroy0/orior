@@ -11,7 +11,7 @@
 #define SKELETON_CURVE_MIX 0xFFu
 static const unsigned char s_curve_counts[REDDO2D_TIMELINE_EVENT] = {
     1u, 2u, 1u, 1u, 2u, 1u, 1u, 2u, 1u, 1u, 0u, 0u, 4u, 3u, 1u, 7u, 6u, 0u, SKELETON_CURVE_MIX,
-    1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 0u, 1u};
+    1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 0u, 1u, 0u};
 
 // The curves of the mixes of each kind of constraint. The bend, the compress and the stretch of an ik go in steps.
 // Thus an ik has two curves

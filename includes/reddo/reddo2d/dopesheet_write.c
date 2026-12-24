@@ -85,13 +85,14 @@ static int dopesheet_line_order(const void *left, const void *right)
     return (lines != 0) ? lines : ((one->key < other->key) ? -1 : ((one->key > other->key) ? 1 : 0));
 }
 
-// Whether two keys lie on one timeline, as the pose finds one: one timeline of one target, and one mesh for a deform
+// Whether two keys lie on one timeline, as the pose finds one: one timeline of one target. A deform and a sequence
+// also have one attachment
 static int dopesheet_same_timeline(const Reddo2dKey *one, const Reddo2dKey *other)
 {
-    const int deform = one->timeline == REDDO2D_TIMELINE_DEFORM;
+    const int attached = REDDO2D_TIMELINE_ATTACHED(one->timeline);
     return (one->timeline == other->timeline) && (one->target == other->target) &&
-           (!deform || ((one->skin == other->skin) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->name,
-                                                                 .other = other->name, .cap = REDDO2D_CHAIN_BYTES)));
+           (!attached || ((one->skin == other->skin) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->name,
+                                                                   .other = other->name, .cap = REDDO2D_CHAIN_BYTES)));
 }
 
 // The walk of the body of a take. It holds the keys of the skeleton, and the keys of the animation in the order of

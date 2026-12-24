@@ -270,8 +270,8 @@ static int skeleton_attachment_order(const void *left, const void *right)
 }
 
 // The order of two keys: by timeline, then by target and time. The keys of the draw order and of the events go by
-// time, then by target. The pose takes all the keys of one time at once. Deform keys go by target, then by the skin
-// and the name of their mesh, then by time
+// time, then by target. The pose takes all the keys of one time at once. Deform keys and sequence keys go by target,
+// then by the skin and the name of their attachment, then by time
 static int skeleton_key_order(const void *left, const void *right)
 {
     const Reddo2dKey *const one = (const Reddo2dKey *)left;
@@ -283,7 +283,7 @@ static int skeleton_key_order(const void *left, const void *right)
     const int timed_first = (one->timeline == REDDO2D_TIMELINE_DRAWORDER) || (one->timeline == REDDO2D_TIMELINE_EVENT);
     const int times = (one->time < other->time) ? -1 : ((one->time > other->time) ? 1 : 0);
     const int targets = (one->target < other->target) ? -1 : ((one->target > other->target) ? 1 : 0);
-    const int names = (one->timeline != REDDO2D_TIMELINE_DEFORM)
+    const int names = !REDDO2D_TIMELINE_ATTACHED(one->timeline)
                           ? 0
                           : (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name,
                                             .bytes = REDDO2D_CHAIN_BYTES);

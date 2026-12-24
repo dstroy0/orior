@@ -83,6 +83,11 @@ unsigned int edit_key_end(const Reddo2dEditCfg *args, unsigned int at, unsigned 
 unsigned int edit_attachment_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines);
 // 1 where `key` is a deform key of the attachment `attachment` (edit_skin.c)
 int edit_key_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment);
+// 1 where `key` is a deform key or a sequence key of the attachment `attachment` (edit_skin.c)
+int edit_key_attached(const Reddo2dKey *key, const Reddo2dAttachment *attachment);
+// The words of the deform key or the sequence key `key` after its attachment and its skin, a space before each. They
+// are the offset of a deform that has one, or the mode, the image and the seconds of a sequence (edit_skin.c)
+void edit_key_words_put(VerbaLinea *out, const Reddo2dKey *key);
 
 // The turn, the scale and the shear of `values` changed as those of `before` change into those of `after`. Each of the
 // two comes from a matrix, and `values` keeps the split of its turn and its shear (edit.c)

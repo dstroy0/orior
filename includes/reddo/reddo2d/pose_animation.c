@@ -46,6 +46,10 @@ static float pose_share(const PoseTimeline *timeline, unsigned int at, double ti
     return EMBED_CALL(reddo2d_pose.curved, Reddo2dPoseCfg, .key_read = key, .percent = percent);
 }
 
+// The part of an image that goes on its count of steps, as Spine adds it, and the steps of a sequence at most
+#define POSE_SEQUENCE_ROUND 0.0001
+#define POSE_SEQUENCE_STEPS 1000000000.0
+
 // A step of a timeline at one time. It holds the timeline and its key at or before the time. Then come the share of
 // the way to the next key, and the time
 typedef struct
@@ -149,10 +153,10 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseStep *step)
     }
 }
 
-// Whether the deform key `key` moves the attachment of `slot`, as DeformTimeline of Spine finds it. The attachment is
-// the mesh, the linked mesh or the path of the name of the key in the skin of the key. Else it is a linked mesh that
-// takes the deform keys of that mesh
-static int pose_deformed(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, const Reddo2dKey *key)
+// Whether the key `key` of a deform or of a sequence is one of the attachment of `slot`, as the timelines of Spine find
+// it. The attachment is that of the name of the key in the skin of the key. Else it is a linked mesh that takes the
+// keys of that mesh. The read holds that the type of the attachment fits the key
+static int pose_key_shown(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, const Reddo2dKey *key)
 {
     if (slot->attachment == REDDO2D_NONE)
     {
@@ -162,11 +166,47 @@ static int pose_deformed(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, c
     const int linked =
         (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (attachment->value[REDDO2D_ATTACHMENT_TIMELINES] != 0.0);
     attachment = linked ? &pose->skeleton->attachments[attachment->parent] : attachment;
-    return ((attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ||
-            (attachment->type == REDDO2D_ATTACHMENT_PATH)) &&
-           (attachment->skin == key->skin) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = attachment->name, .other = key->name,
-                      .cap = REDDO2D_CHAIN_BYTES);
+    return (attachment->skin == key->skin) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = attachment->name,
+                                                         .other = key->name, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// The image that the sequence of `attachment` shows `passed` seconds after its key `key`, as SequenceTimeline of Spine
+// gives it. The answer is REDDO2D_NONE for an attachment with no sequence
+static unsigned int pose_image_shown(const Reddo2dAttachment *attachment, const Reddo2dKey *key, double passed)
+{
+    if ((attachment->given & (1u << REDDO2D_ATTACHMENT_SEQUENCE_COUNT)) == 0u)
+    {
+        return REDDO2D_NONE;
+    }
+    // the read holds the count from 1 to REDDO2D_SEQUENCE_IMAGES, the mode below 7, and the index below the images
+    const unsigned int count = (unsigned int)attachment->value[REDDO2D_ATTACHMENT_SEQUENCE_COUNT];
+    const unsigned int mode = (unsigned int)key->value[REDDO2D_SEQUENCE_MODE];
+    const unsigned int first = (unsigned int)key->value[REDDO2D_SEQUENCE_INDEX];
+    const unsigned int last = count - 1u;
+    const double delay = key->value[REDDO2D_SEQUENCE_DELAY];
+    // the small part keeps the image of a time that a division leaves just before it
+    const double steps = (mode != REDDO2D_SEQUENCE_HOLD) ? ((passed / delay) + POSE_SEQUENCE_ROUND) : 0.0;
+    // the bound comes first, and the sum with the first image lies inside an unsigned int
+    const unsigned int index = first + (unsigned int)((steps < POSE_SEQUENCE_STEPS) ? steps : POSE_SEQUENCE_STEPS);
+    // the images there and back, less the two at the ends, which show one time. One image has no way back
+    const unsigned int around = (last == 0u) ? 1u : (2u * last);
+    const unsigned int back = (mode == REDDO2D_SEQUENCE_PINGPONG_REVERSE) ? last : 0u;
+    const unsigned int swung = (index + back) % around;
+    switch (mode)
+    {
+    case REDDO2D_SEQUENCE_LOOP:
+        return index % count;
+    case REDDO2D_SEQUENCE_PINGPONG:
+    case REDDO2D_SEQUENCE_PINGPONG_REVERSE:
+        return (swung > last) ? (around - swung) : swung;
+    case REDDO2D_SEQUENCE_ONCE_REVERSE:
+        return (index < last) ? (last - index) : 0u;
+    case REDDO2D_SEQUENCE_LOOP_REVERSE:
+        return last - (index % count);
+    default:
+        // a hold has no step, and a sequence that plays once stays at its last image
+        return (index < last) ? index : last;
+    }
 }
 
 // the key of the step on a timeline of a `slot` put on its `slot`
@@ -181,11 +221,18 @@ static void pose_slot_put(Reddo2dPose *pose, const PoseStep *step)
         slot->attachment = pose_attachment_found(pose, index, key->name);
         break;
     case REDDO2D_TIMELINE_DEFORM:
-        if (pose_deformed(pose, slot, key))
+        if (pose_key_shown(pose, slot, key))
         {
             // the key lies in the table of keys, which is below REDDO2D_KEYFRAMES
             slot->deform_key = (unsigned int)(key - pose->skeleton->keys);
             slot->deform_share = pose_stepped(step, 0u, 0.0f, 1.0f);
+        }
+        return;
+    case REDDO2D_TIMELINE_SEQUENCE:
+        if (pose_key_shown(pose, slot, key))
+        {
+            slot->sequence =
+                pose_image_shown(&pose->skeleton->attachments[slot->attachment], key, step->time - key->time);
         }
         return;
     case REDDO2D_TIMELINE_RGBA:
@@ -283,14 +330,14 @@ void reddo2d_pose_animated(const Reddo2dPoseCfg *args)
     {
         const unsigned int line = keys[at].timeline;
         const int whole = (line == REDDO2D_TIMELINE_DRAWORDER) || (line == REDDO2D_TIMELINE_EVENT);
-        const int deform = line == REDDO2D_TIMELINE_DEFORM;
+        const int attached = REDDO2D_TIMELINE_ATTACHED(line);
         unsigned int end = at + 1u;
-        // the deform keys of one `slot` make a timeline for each mesh that they name
+        // the deform keys and the sequence keys of one `slot` make a timeline for each attachment that they name
         while ((end < animation->keys) && (keys[end].timeline == line) &&
                (whole || ((keys[end].target == keys[at].target) &&
-                          ((!deform) || ((keys[end].skin == keys[at].skin) &&
-                                         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = keys[end].name,
-                                                    .other = keys[at].name, .cap = REDDO2D_CHAIN_BYTES))))))
+                          ((!attached) || ((keys[end].skin == keys[at].skin) &&
+                                           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = keys[end].name,
+                                                      .other = keys[at].name, .cap = REDDO2D_CHAIN_BYTES))))))
         {
             end += 1u;
         }

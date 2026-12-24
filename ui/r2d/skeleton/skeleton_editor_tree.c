@@ -370,7 +370,7 @@ int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKe
     {
         return skeleton_editor_bone_shown(REDDO2D_SKELETON_INDEX(key->target));
     }
-    return (key->timeline != REDDO2D_TIMELINE_DEFORM) ||
+    return !REDDO2D_TIMELINE_ATTACHED(key->timeline) ||
            skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) ||
            (key->skin == g_skeleton_editor.skin_plain) || (key->skin == skeleton_editor_skin_of(skeleton));
 }

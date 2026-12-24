@@ -15,11 +15,13 @@ static const char *const s_type[] = {"region", "boundingbox", "point", "clipping
 static const char *const s_shape[] = {"line", "quad", "cubic", "dot", "rect", "circle", "ellipse", "path"};
 static const char *const s_direction[] = {"forward", "reverse", "pingpong"};
 static const char *const s_curve[] = {"linear", "stepped", "bezier"};
+static const char *const s_sequence[] = {"hold",        "once",        "loop",           "pingpong",
+                                         "onceReverse", "loopReverse", "pingpongReverse"};
 
 // the table `table_` and the count of its words
 #define SKELETON_TABLE(table_) {(table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))}
 
 const StatementWords g_skeleton_words[SKELETON_WORDS_TABLES] = {
-    SKELETON_TABLE(s_inherit), SKELETON_TABLE(s_blend),     SKELETON_TABLE(s_position),
-    SKELETON_TABLE(s_spacing), SKELETON_TABLE(s_rotate),    SKELETON_TABLE(s_type),
-    SKELETON_TABLE(s_shape),   SKELETON_TABLE(s_direction), SKELETON_TABLE(s_curve)};
+    SKELETON_TABLE(s_inherit), SKELETON_TABLE(s_blend),   SKELETON_TABLE(s_position), SKELETON_TABLE(s_spacing),
+    SKELETON_TABLE(s_rotate),  SKELETON_TABLE(s_type),    SKELETON_TABLE(s_shape),    SKELETON_TABLE(s_direction),
+    SKELETON_TABLE(s_curve),   SKELETON_TABLE(s_sequence)};

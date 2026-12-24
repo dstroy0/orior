@@ -41,13 +41,15 @@ typedef struct
 unsigned int reddo2d_png_part_named(const Reddo2dPngArtCfg *args);
 // The `count` parts of `parts` sorted by name and index through a cell from `owner`. The answer is REDDO2D_READ, or a
 // refusal at the sorted place in `refused_out`:
-// - REDDO2D_TWICE for a name and an index that come twice, or a name with no index that also has frames.
-// - REDDO2D_RANGE for frames of a name whose indexes do not run from 0 with no gap.
+// - REDDO2D_TWICE for a name and an index that come twice.
 // - REDDO2D_NO_CELL where the pool has no cell for the sort.
 unsigned int reddo2d_png_parts_sorted(const Reddo2dPngArtCfg *args);
 // the place of the part of the terminated `name` at `index` among the `count` sorted `parts_read`, REDDO2D_NONE where
 // none
 unsigned int reddo2d_png_part_found(const Reddo2dPngArtCfg *args);
+// The place of the part of the file whose name is the terminated `name` with no `.png`, REDDO2D_NONE where none. The
+// digits after a last `_` of the name are the index of the part, as they are in the name of the file
+unsigned int reddo2d_png_part_imaged(const Reddo2dPngArtCfg *args);
 // The PNG of `size` bytes at `bytes` read at its own size into `raster_out`. Its pixels, each straight 0xAARRGGBB, lie
 // in a cell from `owner`, which the caller gives back. The cell is on the persistent tier where `persistent` is 1,
 // else on the temporary tier. The answer is REDDO2D_READ, or:
@@ -79,13 +81,15 @@ typedef struct
     unsigned int (*named)(const Reddo2dPngArtCfg *args);
     unsigned int (*sorted)(const Reddo2dPngArtCfg *args);
     unsigned int (*found)(const Reddo2dPngArtCfg *args);
+    unsigned int (*imaged)(const Reddo2dPngArtCfg *args);
     unsigned int (*read)(const Reddo2dPngArtCfg *args);
 } Reddo2dPngArtNs;
-EMBED_TABLE_LAYOUT(Reddo2dPngArtNs, named, sorted, found, read);
+EMBED_TABLE_LAYOUT(Reddo2dPngArtNs, named, sorted, found, imaged, read);
 EMBED_TABLE_STORAGE Reddo2dPngArtNs reddo2d_png_art EMBED_UNUSED = {
     .named = reddo2d_png_part_named,
     .sorted = reddo2d_png_parts_sorted,
     .found = reddo2d_png_part_found,
+    .imaged = reddo2d_png_part_imaged,
     .read = reddo2d_png_read,
 };
 

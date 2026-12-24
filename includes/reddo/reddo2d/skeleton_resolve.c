@@ -15,8 +15,8 @@ static const char s_blanks[] = " \t\r\n";
 const double g_skeleton_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
                                                               0.0, 0.0, 0.0, 0x989898ffu, 1.0, 0.0, 1.0};
 const double g_skeleton_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
-static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0,         0.0, 0.0, 1.0, 1.0, 0.0, 0.0,
-                                                               0xffffffffu, 0.0, 1.0, 0.0, 1.0, 0.0};
+static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0xffffffffu, 0.0,
+                                                               1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
 
 // The color of each type of attachment where it gives none, in the order of the codes of the types. A `boundingbox`,
 // a clip and a path take the colors of Spine, and each other type takes white
@@ -241,6 +241,38 @@ static unsigned int skeleton_path_resolved(Reddo2dSkeleton *skeleton, Reddo2dAtt
     return skeleton_links_found(skeleton, attachment->first_link, attachment->links, 1u << REDDO2D_SKELETON_BONE);
 }
 
+// 1 where `number` is a whole number from `low` to `high`
+static int skeleton_whole(double number, double low, double high)
+{
+    // the bounds come first, and a number inside them lies inside a long long
+    return (number >= low) && (number <= high) && (number == (double)(long long)number);
+}
+
+// The sequence of `attachment` checked. The answer is REDDO2D_READ, or one of these refusals:
+// - REDDO2D_WORD_COUNT for a key of a sequence with no `count`, or for a sequence of a region that draws shapes
+// - REDDO2D_RANGE for a number past its bound, or for a setup frame past the images
+static unsigned int skeleton_sequence_checked(const Reddo2dAttachment *attachment)
+{
+    const unsigned int count = 1u << REDDO2D_ATTACHMENT_SEQUENCE_COUNT;
+    const unsigned int others = (1u << REDDO2D_ATTACHMENT_SEQUENCE_START) | (1u << REDDO2D_ATTACHMENT_SEQUENCE_DIGITS) |
+                                (1u << REDDO2D_ATTACHMENT_SEQUENCE_SETUP);
+    const double *const value = attachment->value;
+    if ((attachment->given & (count | others)) == 0u)
+    {
+        return REDDO2D_READ;
+    }
+    if (((attachment->given & count) == 0u) || (attachment->shapes != 0u))
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    const double images = value[REDDO2D_ATTACHMENT_SEQUENCE_COUNT];
+    const int whole = skeleton_whole(images, 1.0, (double)REDDO2D_SEQUENCE_IMAGES) &&
+                      skeleton_whole(value[REDDO2D_ATTACHMENT_SEQUENCE_START], 0.0, (double)REDDO2D_SEQUENCE_START) &&
+                      skeleton_whole(value[REDDO2D_ATTACHMENT_SEQUENCE_DIGITS], 0.0, (double)REDDO2D_SEQUENCE_DIGITS) &&
+                      skeleton_whole(value[REDDO2D_ATTACHMENT_SEQUENCE_SETUP], 0.0, images - 1.0);
+    return whole ? REDDO2D_READ : REDDO2D_RANGE;
+}
+
 // Each attachment with its `slot`, its name in the `slot`, its image, the end of a clip, and the values that it leaves
 // out. A mesh and a path have their lists checked. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
 static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
@@ -298,7 +330,8 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
                 ? attachment->value[REDDO2D_ATTACHMENT_COLOR]
                 : s_type_colors[type];
         attachment->vertices = polygon ? (attachment->numbers / 2u) : attachment->vertices;
-        unsigned int answer = mesh ? skeleton_mesh_resolved(skeleton, attachment) : REDDO2D_READ;
+        unsigned int answer = skeleton_sequence_checked(attachment);
+        answer = ((answer == REDDO2D_READ) && mesh) ? skeleton_mesh_resolved(skeleton, attachment) : answer;
         answer = ((attachment->type == REDDO2D_ATTACHMENT_PATH) && !empty)
                      ? skeleton_path_resolved(skeleton, attachment)
                      : answer;
@@ -331,7 +364,7 @@ unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned
     for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
     {
         const Reddo2dKey *const key = &skeleton->keys[at];
-        if (key->timeline != REDDO2D_TIMELINE_DEFORM)
+        if (!REDDO2D_TIMELINE_ATTACHED(key->timeline))
         {
             continue;
         }
@@ -339,6 +372,15 @@ unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned
         const unsigned int found =
             EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = key->name,
                        .skin = key->skin, .slot = REDDO2D_SKELETON_INDEX(key->target));
+        if (key->timeline == REDDO2D_TIMELINE_SEQUENCE)
+        {
+            const unsigned int given = (found == REDDO2D_NONE) ? 0u : skeleton->attachments[found].given;
+            if ((given & (1u << REDDO2D_ATTACHMENT_SEQUENCE_COUNT)) == 0u)
+            {
+                return REDDO2D_NAME_UNKNOWN;
+            }
+            continue;
+        }
         const unsigned int type = (found == REDDO2D_NONE) ? REDDO2D_NONE : skeleton->attachments[found].type;
         if ((type != REDDO2D_ATTACHMENT_MESH) && (type != REDDO2D_ATTACHMENT_LINKEDMESH) &&
             (type != REDDO2D_ATTACHMENT_PATH))

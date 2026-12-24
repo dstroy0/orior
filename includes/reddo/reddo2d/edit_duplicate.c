@@ -67,11 +67,12 @@ static int duplicate_mesh_key(StatementWord word)
     return own;
 }
 
-// 1 where the deform key `key` takes a copy. That is a key of the source, but for a mesh whose copy inherits its keys
+// 1 where the deform key or the sequence key `key` takes a copy. That is a key of the source, but for a mesh whose copy
+// inherits its keys
 static int duplicate_key_copied(const Reddo2dEditCfg *args, const Reddo2dKey *key)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if ((key->timeline != REDDO2D_TIMELINE_DEFORM) || (key->skin != args->skin))
+    if (!REDDO2D_TIMELINE_ATTACHED(key->timeline) || (key->skin != args->skin))
     {
         return 0;
     }
@@ -313,9 +314,9 @@ unsigned int edit_key_end(const Reddo2dEditCfg *args, unsigned int at, unsigned 
     return end;
 }
 
-// The deform key `key` at the byte `at` of its line `number` with a copy after it that names the new skin. The byte
-// past the key and its lines of `vertices` goes into `at_out`, and the line there into `number_out`. The copy takes the
-// curve of the key and its `vertices`
+// The deform key or the sequence key `key` at the byte `at` of its line `number` with a copy after it that names the
+// new skin. The byte past the key and its lines of `vertices` goes into `at_out`, and the line there into `number_out`.
+// The copy takes the curve of the key and its `vertices`
 static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsigned int *at_out,
                               unsigned int *number_out)
 {
@@ -338,12 +339,7 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
         statement_name_put(out, key->name);
         mmgr_line_put(out, " skin ");
         statement_name_put(out, walk->name);
-        if (key->value[REDDO2D_DEFORM_OFFSET] != 0.0)
-        {
-            mmgr_line_put(out, " offset ");
-            // the read takes a whole offset under REDDO2D_FILE_BYTES alone
-            mmgr_line_decimal(out, (unsigned int)key->value[REDDO2D_DEFORM_OFFSET], 1u);
-        }
+        edit_key_words_put(out, key);
         (void)mmgr_line_put_n(out, close, (size_t)((statement.text + statement.length) - close));
         mmgr_line_ch(out, '\n');
         walk->added += 1u;

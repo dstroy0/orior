@@ -152,6 +152,7 @@ static void state_mixed(Reddo2dPose *pose, const Reddo2dPose *over, float share)
         slot->attachment = takes ? other->attachment : slot->attachment;
         slot->deform_key = takes ? other->deform_key : slot->deform_key;
         slot->deform_share = takes ? other->deform_share : slot->deform_share;
+        slot->sequence = takes ? other->sequence : slot->sequence;
         pose->order[at] = takes ? over->order[at] : pose->order[at];
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
@@ -204,6 +205,7 @@ static void state_added(Reddo2dPose *pose, const Reddo2dPose *base, const Reddo2
         const int deformed = slot->deform_key != rest->deform_key;
         slot->deform_share = deformed ? slot->deform_share : under->deform_share;
         slot->deform_key = deformed ? slot->deform_key : under->deform_key;
+        slot->sequence = (slot->sequence != rest->sequence) ? slot->sequence : under->sequence;
         pose->order[at] = (pose->order[at] != setup->order[at]) ? pose->order[at] : base->order[at];
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)

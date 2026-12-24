@@ -51,21 +51,22 @@ static const char s_text[] = "skeleton t\n"
                              "end\n";
 
 // the new skin with no options, a copy of each line of the source
-static const char s_whole[] = "skin red2 bones root.hat\n"
-                              "; the body\n"
-                              "attachment root.body.body mesh color ff0000ff rotation 5 scaleX 2 wireframe true hull 3\n"
-                              "uvs 0 0 1 0 0 1\n"
-                              "triangles 0 1 2\n"
-                              "vertices 0 0 4 0 0 4\n"
-                              "end\n"
-                              "attachment root.line.line path\n"
-                              "vertices -1 0 0 0 1 0\n"
-                              "vertices 9 0 10 0 11 0\n"
-                              "end\n"
-                              "attachment root.line.dot region\n"
-                              "rect 0 0 4 4\n"
-                              "end\n"
-                              "end\n";
+static const char s_whole[] =
+    "skin red2 bones root.hat\n"
+    "; the body\n"
+    "attachment root.body.body mesh color ff0000ff rotation 5 scaleX 2 wireframe true hull 3\n"
+    "uvs 0 0 1 0 0 1\n"
+    "triangles 0 1 2\n"
+    "vertices 0 0 4 0 0 4\n"
+    "end\n"
+    "attachment root.line.line path\n"
+    "vertices -1 0 0 0 1 0\n"
+    "vertices 9 0 10 0 11 0\n"
+    "end\n"
+    "attachment root.line.dot region\n"
+    "rect 0 0 4 4\n"
+    "end\n"
+    "end\n";
 
 // Linked meshes and Inherit deform with Duplicate keys. The key of the path alone takes a copy
 static const char s_inherits[] = "skin red2 bones root.hat\n"
@@ -151,6 +152,25 @@ static const char s_open_made[] = "root.line.deform(line skin \"goblin girl 3\")
                                   "end\n"
                                   "end\n";
 
+// a skin with a sequence and its key, then the lines that a duplicate puts
+static const char s_played[] = "skeleton t\n"
+                               "bone root\n"
+                               "slot root.line attachment walk\n"
+                               "skin red\n"
+                               "attachment root.line.walk region path walk_ count 3\n"
+                               "end\n"
+                               "animation go\n"
+                               "time 0\n"
+                               "root.line.sequence(walk skin red pingpong 2 0.25)\n"
+                               "end\n";
+static const char s_played_made[] = "skin red2\n"
+                                    "attachment root.line.walk region path walk_ count 3\n"
+                                    "end\n"
+                                    "animation go\n"
+                                    "time 0\n"
+                                    "root.line.sequence(walk skin red pingpong 2 0.25)\n"
+                                    "root.line.sequence(walk skin red2 pingpong 2 0.25)\n";
+
 // the `length` bytes of `text` read into the skeleton of the check: 1 where they read whole
 static int text_read(const char *text, unsigned int length)
 {
@@ -234,6 +254,8 @@ int program_main(int word_count, char **words)
               "a linked mesh with its own keys takes a copy of each, and each image is in the folder of the skin");
     cli_check(duplicated(s_open, sizeof(s_open) - 1u, 0u, REDDO2D_DUPLICATE_KEYS, s_open_made, 8u, 0u, "goblin girl 3"),
               "a name with blanks stands in quotes, and a number at its end gives way to the next");
+    cli_check(duplicated(s_played, sizeof(s_played) - 1u, 0u, REDDO2D_DUPLICATE_KEYS, s_played_made, 7u, 10u, "red2"),
+              "a duplicate takes a copy of the keys of a sequence");
     char put[16];
     VerbaLinea out = mmgr_line_over(put, sizeof(put));
     unsigned int places[2] = {0u, 0u};
