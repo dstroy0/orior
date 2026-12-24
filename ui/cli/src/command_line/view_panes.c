@@ -352,6 +352,14 @@ static int panes_window(const CliViewCommandsCfg *args)
     return 1;
 }
 
+// the column of the definitions shown where it does not show, else taken away
+static int panes_definitions(const CliViewCommandsCfg *args)
+{
+    (void)args;
+    s_panes.definitions = !s_panes.definitions;
+    return 1;
+}
+
 int cli_view_panes_command(const CliViewCommandsCfg *args)
 {
     static const struct
@@ -359,10 +367,19 @@ int cli_view_panes_command(const CliViewCommandsCfg *args)
         const char *name;
         int (*run)(const CliViewCommandsCfg *args);
     } s_commands[] = {
-        {"comms-view", panes_view}, {"containers-view", panes_view}, {"database-view", panes_view},
-        {"debug-view", panes_view}, {"edit-view", panes_view},       {"exit", panes_window},
-        {"float", panes_float},     {"next-display", panes_window},  {"pane-open", panes_show},
-        {"pane-show", panes_show},  {"profile-view", panes_view},    {"run-view", panes_view},
+        {"comms-view", panes_view},
+        {"containers-view", panes_view},
+        {"database-view", panes_view},
+        {"debug-view", panes_view},
+        {"definitions", panes_definitions},
+        {"edit-view", panes_view},
+        {"exit", panes_window},
+        {"float", panes_float},
+        {"next-display", panes_window},
+        {"pane-open", panes_show},
+        {"pane-show", panes_show},
+        {"profile-view", panes_view},
+        {"run-view", panes_view},
         {"solo", panes_solo},
     };
     for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)

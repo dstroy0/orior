@@ -140,7 +140,7 @@ static void window_floated_part_input(const GuiWindowCtx *args);
 // the main window's answer to a key and to typed text, as the floated window passes them on (window.c)
 static void window_key(const InputHandlerCfg *args);
 static void window_definitions_follow(const GuiWindowCtx *args);
-static void window_definitions_toggle(const GuiWindowCtx *args);
+static void window_definitions_shown(const GuiWindowCtx *args);
 static int window_table_displayed(const GuiWindowCtx *args);
 static float window_on_screen(const GuiWindowCtx *args);
 static const char *window_displayed_key(const GuiWindowCtx *args);
@@ -151,7 +151,6 @@ static const char *window_beside_key(const GuiWindowCtx *args);
 static void window_beside_frame_read(const GuiWindowCtx *args);
 static void window_beside_take(const GuiWindowCtx *args);
 static void window_split_follow(const GuiWindowCtx *args);
-static void window_split_move(const GuiWindowCtx *args);
 static void window_frames_taken(void);
 static void window_frames_given(void);
 static void window_terminal_take(const GuiWindowCtx *args);
@@ -640,13 +639,12 @@ static void window_definitions_follow(const GuiWindowCtx *args)
     }
 }
 
-// The definitions' column shown where it does not show, else taken away. The frame positions the work's inside again,
+// The definitions' column shown or taken away, as `on` says. The frame positions the work's inside again,
 // and the view takes the editor's new size. The column shown reads the definitions of the displayed view
-static void window_definitions_toggle(const GuiWindowCtx *args)
+static void window_definitions_shown(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    EMBED_CALL(frame_displayed.definitions, FrameDisplayedCfg, .frame = &window->frame,
-               .displayed = !window->frame.definitions_displayed);
+    EMBED_CALL(frame_displayed.definitions, FrameDisplayedCfg, .frame = &window->frame, .displayed = args->on);
     if (window->chrome.stage != NULL)
     {
         window->chrome.stages_stale = 1;
@@ -1065,29 +1063,19 @@ static void window_beside_take(const GuiWindowCtx *args)
     window->beside.pairs = window->editor.pairs;
 }
 
-// The split laid out again where the views of its two halves moved. A view beside the one on display opens the split
-// to the right, unless the split is open already. Where the two views traded places, the editor takes the other half,
-// and the keys go there with it. No view beside shuts the split
+// The split laid out again where the CLI changed it or the views of its halves moved
 static void window_split_follow(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const int displayed = editor_view_displayed();
-    const int beside = view_beside();
-    if ((displayed == window->split_displayed_seen) && (beside == window->split_beside_seen))
+    if (!cli_split_commands_step())
     {
         return;
     }
-    const int traded = (beside >= 0) && (displayed != beside) && (displayed == window->split_beside_seen) &&
-                       (beside == window->split_displayed_seen);
-    window->split_displayed_seen = displayed;
-    window->split_beside_seen = beside;
-    const int open = (window->frame.split_mode != FRAME_SPLIT_OFF) ? window->frame.split_mode : FRAME_SPLIT_RIGHT;
-    const int mode = (beside >= 0) ? open : FRAME_SPLIT_OFF;
-    const int second = (beside >= 0) && (traded ? !window->frame.split_second : window->frame.split_second);
-    if ((mode != window->frame.split_mode) || (second != window->frame.split_second))
+    const CliSplit split = *cli_split_commands();
+    if ((split.mode != window->frame.split_mode) || (split.second != window->frame.split_second))
     {
-        EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame, .displayed = mode,
-                   .second = second);
+        EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame, .displayed = split.mode,
+                   .second = split.second);
         if (window->chrome.stage != NULL)
         {
             window->chrome.stages_stale = 1;
@@ -1095,28 +1083,6 @@ static void window_split_follow(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
     }
-    EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
-}
-
-// The keys go to the other half of the split, where the split is open. Two views trade places, and the editor takes
-// the other half. One view in both halves stays, and only the editor moves
-static void window_split_move(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const int beside = view_beside();
-    if (beside < 0)
-    {
-        return;
-    }
-    if (beside != editor_view_displayed())
-    {
-        view_beside_swap();
-        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
-        return;
-    }
-    EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame, .displayed = window->frame.split_mode,
-               .second = !window->frame.split_second);
-    EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
     EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
 }
 
@@ -2156,86 +2122,6 @@ static void window_rename_accepted(const GuiWindowCtx *args)
     }
 }
 
-// The editor's split as its commands run it. Split Right and Split Down open the split in their direction, or turn
-// an open split that way. The view beside is the view on display before, else the view on display. A tab's Split
-// Right and Split Down put that tab's view beside.
-//
-// Open to the Side opens its file in the other half, else the view on display before. Move Editor into Next Group gives
-// the keys to the other half, and Join All Editor Groups shuts the split. Returns 1, or 0 where `name` is no command of
-// the split
-EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const int right = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "split-right") ||
-                      EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-split-right");
-    const int down = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "split-down") ||
-                     EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-split-down");
-    const int tab = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-split-right") ||
-                    EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-split-down");
-    const int displayed = editor_view_displayed();
-    const int last = editor_view_last();
-    if (right || down)
-    {
-        const unsigned int at =
-            (tab && (args->count != 0u)) ? cli_tab_commands_at(args->words[0]) : editor_view_count();
-        // the tab's view where it is not the one on display, else the one on display before, else the one on display
-        const int other = (last >= 0) ? last : displayed;
-        // the count of views is far inside what an int counts
-        const int beside = ((at < editor_view_count()) && ((int)at != displayed)) ? (int)at : other;
-        if ((view_beside() < 0) && (beside >= 0))
-        {
-            view_beside_show(&(ViewAtCfg){.at = (unsigned int)beside});
-        }
-        EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = down ? FRAME_SPLIT_DOWN : FRAME_SPLIT_RIGHT, .second = window->frame.split_second);
-        EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
-        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-to-the-side"))
-    {
-        // The file opens on display in the editor's half, and the view on display before goes beside it. Then the
-        // halves turn, and the file is in the other half with the keys. A file of the other half trades places as
-        // it shows, and the follow turns the halves
-        const int before = view_beside();
-        if (args->count != 0u)
-        {
-            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = args->words[0], .place = NULL);
-        }
-        else if (last >= 0)
-        {
-            view_show(&(ViewAtCfg){.at = (unsigned int)last});
-        }
-        const int opened = editor_view_displayed();
-        if ((displayed >= 0) && (opened >= 0) && (opened != displayed) && (opened != before))
-        {
-            view_beside_show(&(ViewAtCfg){.at = (unsigned int)displayed});
-            const int open = window->frame.split_mode != FRAME_SPLIT_OFF;
-            EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame,
-                       .displayed = open ? window->frame.split_mode : FRAME_SPLIT_RIGHT,
-                       .second = open ? !window->frame.split_second : 1);
-            EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
-        }
-        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "move-editor-into-next-group"))
-    {
-        EMBED_CALL(window_split_move, GuiWindowCtx, .window = window);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "join-all-editor-groups"))
-    {
-        view_beside_close();
-        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
-        return 1;
-    }
-    return 0;
-}
-
 // A command of the catalog that impero runs at a terminal or in its console. The window runs it itself on a bounded
 // job, as impero runs it, and what it writes prints on a printed tab of the terminal. 1 where `name` is such a command,
 // whether the job starts or a notice tells why not; 0 where it is not one. The `item` that a person chose says which
@@ -2347,16 +2233,6 @@ static int window_command_run(const GuiWindowCtx *args)
     {
         // the CLI ran the command, and the window draws what the command left
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
-    }
-    else if (EMBED_CALL(window_split_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
-    {
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definitions"))
-    {
-        // the definitions' column shown or taken away, as the bar's m does
-        EMBED_CALL(window_definitions_toggle, GuiWindowCtx, .window = window);
     }
     else if (EMBED_CALL(window_widgets_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                         .count = args->count))
@@ -4998,7 +4874,8 @@ static void window_press(const InputHandlerCfg *args)
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.split, .x = input->x,
                    .y = input->y))
     {
-        EMBED_CALL(window_split_move, GuiWindowCtx, .window = window);
+        cli_split_commands_move();
+        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
     }
     GuiWindowHit pressed = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y, .hit = &pressed);
@@ -7246,6 +7123,11 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window_wish_done(args, &wish);
     window_project_wish_done(args);
     window_tab_wish_done(args);
+    if (cli_split_commands_shown_taken())
+    {
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+    }
+    EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
     window_tool_wish_done(args);
     window_symbol_wish_done(args);
     window_history_wish_done(args);
@@ -8242,8 +8124,7 @@ static void window_start_called(const GuiWindowCfg *args)
     s_window_woken = args->woken;
     gui_ground_waking(args->woken);
     window->view_displayed = -1;
-    window->split_displayed_seen = -1;
-    window->split_beside_seen = -1;
+    cli_split_commands_begin();
     window->beside_sized = -1;
     const char *const root = command_line_root();
     window->title = command_line_tree_name();
@@ -9494,6 +9375,10 @@ static void window_panes_follow(const GuiWindowCtx *args)
     if (floats && (now.floated != SIDE_MENU_NONE))
     {
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+    }
+    if (now.definitions != before.definitions)
+    {
+        EMBED_CALL(window_definitions_shown, GuiWindowCtx, .window = window, .on = now.definitions);
     }
     window->pending = 1;
 }

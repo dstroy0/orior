@@ -323,12 +323,9 @@ typedef struct WindowWindow
     int view_displayed;
     unsigned int rows;
     unsigned int columns;
-    // The editor of the second split with its frame, drawn with no caret. Then the views of the two splits as the
-    // window last laid them out, each -1 for none. Last, the view of the second split that last took a size, -1 for
-    // none, with the rows and the columns of that size
+    // The editor of the second split with its frame, drawn with no caret. Then the view of the second split that last
+    // took a size, -1 for none, with the rows and the columns of that size
     GuiEditor beside;
-    int split_displayed_seen;
-    int split_beside_seen;
     int beside_sized;
     unsigned int beside_rows;
     unsigned int beside_columns;

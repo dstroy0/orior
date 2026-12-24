@@ -23,6 +23,7 @@
 // - `minimized`: how many times a command asked for the main window to minimize
 // - `displays`: how many times a command asked for the main window on the next display
 // - `closes`: how many times a command asked for the main window to close
+// - `definitions`: whether the column of the definitions shows
 typedef struct
 {
     SidePanes sides;
@@ -32,6 +33,7 @@ typedef struct
     unsigned int minimized;
     unsigned int displays;
     unsigned int closes;
+    int definitions;
 } CliViewPanes;
 
 typedef struct CliViewPanesCfg CliViewPanesCfg;

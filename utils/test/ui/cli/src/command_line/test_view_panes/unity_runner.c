@@ -16,6 +16,7 @@ extern void test_a_tool_shows_in_the_part_where_it_docks(void);
 extern void test_the_terminal_and_a_tool_take_the_panel_from_each_other(void);
 extern void test_a_pane_opens_shows_or_hides_as_asked_and_stays_where_it_is_so(void);
 extern void test_a_tool_floats_out_of_the_main_window_and_goes_back(void);
+extern void test_the_column_of_the_definitions_turns(void);
 extern void test_a_part_floats_in_place_of_a_tool(void);
 extern void test_a_tool_takes_the_whole_inside_and_gives_it_back(void);
 extern void test_the_main_window_closes_or_goes_to_the_next_display_by_a_count(void);
@@ -97,6 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_tool_floats_out_of_the_main_window_and_goes_back");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_column_of_the_definitions_turns");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_part_floats_in_place_of_a_tool");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_tool_takes_the_whole_inside_and_gives_it_back");
@@ -115,10 +118,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_terminal_and_a_tool_take_the_panel_from_each_other, "test_the_terminal_and_a_tool_take_the_panel_from_each_other", 105);
   run_test(test_a_pane_opens_shows_or_hides_as_asked_and_stays_where_it_is_so, "test_a_pane_opens_shows_or_hides_as_asked_and_stays_where_it_is_so", 118);
   run_test(test_a_tool_floats_out_of_the_main_window_and_goes_back, "test_a_tool_floats_out_of_the_main_window_and_goes_back", 135);
-  run_test(test_a_part_floats_in_place_of_a_tool, "test_a_part_floats_in_place_of_a_tool", 157);
-  run_test(test_a_tool_takes_the_whole_inside_and_gives_it_back, "test_a_tool_takes_the_whole_inside_and_gives_it_back", 171);
-  run_test(test_the_main_window_closes_or_goes_to_the_next_display_by_a_count, "test_the_main_window_closes_or_goes_to_the_next_display_by_a_count", 198);
-  run_test(test_a_pane_follows_its_dock_and_one_that_is_away_stays_away, "test_a_pane_follows_its_dock_and_one_that_is_away_stays_away", 221);
+  run_test(test_the_column_of_the_definitions_turns, "test_the_column_of_the_definitions_turns", 157);
+  run_test(test_a_part_floats_in_place_of_a_tool, "test_a_part_floats_in_place_of_a_tool", 166);
+  run_test(test_a_tool_takes_the_whole_inside_and_gives_it_back, "test_a_tool_takes_the_whole_inside_and_gives_it_back", 180);
+  run_test(test_the_main_window_closes_or_goes_to_the_next_display_by_a_count, "test_the_main_window_closes_or_goes_to_the_next_display_by_a_count", 207);
+  run_test(test_a_pane_follows_its_dock_and_one_that_is_away_stays_away, "test_a_pane_follows_its_dock_and_one_that_is_away_stays_away", 230);
 
   return UNITY_END();
 }

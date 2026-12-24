@@ -154,6 +154,15 @@ void test_a_tool_floats_out_of_the_main_window_and_goes_back(void)
     TEST_ASSERT_EQUAL_INT(0, ran("float", "nowhere", NULL));
 }
 
+void test_the_column_of_the_definitions_turns(void)
+{
+    TEST_ASSERT_FALSE(cli_view_panes()->definitions);
+    TEST_ASSERT_EQUAL_INT(1, ran("definitions", NULL, NULL));
+    TEST_ASSERT_TRUE(cli_view_panes()->definitions);
+    TEST_ASSERT_EQUAL_INT(1, ran("definitions", NULL, NULL));
+    TEST_ASSERT_FALSE(cli_view_panes()->definitions);
+}
+
 void test_a_part_floats_in_place_of_a_tool(void)
 {
     TEST_ASSERT_EQUAL_INT(1, ran("float", "explorer", NULL));
