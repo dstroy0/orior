@@ -33,9 +33,11 @@ typedef struct InputEventCfg InputEventCfg;
 #define INPUT_PAD_JOINED 15u
 #define INPUT_PAD_LEFT 16u
 #define INPUT_TYPES 17u
-#define MOD_SHIFT 1u
+// The modifier keys down, a bit for each. The header of Windows defines the same three names. They must have the numbers
+// that it gives them, and windows_window.c holds the two against each other
+#define MOD_ALT 1u
 #define MOD_CONTROL 2u
-#define MOD_ALT 4u
+#define MOD_SHIFT 4u
 // the buttons a press names: the left, the middle and the right
 #define BUTTON_LEFT 0u
 #define BUTTON_MIDDLE 1u
@@ -87,19 +89,14 @@ typedef struct
 #define DOWN_INPUT(x_, y_, mods_) (&(Input){.type = INPUT_DOWN, .x = (x_), .y = (y_), .mods = (mods_)})
 #define UP_INPUT(x_, y_) (&(Input){.type = INPUT_UP, .x = (x_), .y = (y_)})
 #define LEFT_INPUT() (&(Input){.type = INPUT_LEFT})
-#define WHEEL_INPUT(x_, y_, rows_, down_, across_)                                                                 \
-    (&(Input){.type = INPUT_WHEEL,                                                                              \
-                 .x = (x_),                                                                                            \
-                 .y = (y_),                                                                                            \
-                 .rows = (rows_),                                                                                      \
-                 .wheel_down = (down_),                                                                                \
-                 .wheel_across = (across_)})
+#define WHEEL_INPUT(x_, y_, rows_, down_, across_)                                                                     \
+    (&(Input){                                                                                                         \
+        .type = INPUT_WHEEL, .x = (x_), .y = (y_), .rows = (rows_), .wheel_down = (down_), .wheel_across = (across_)})
 #define KEY_INPUT(name_) (&(Input){.type = INPUT_KEY, .name = (name_)})
 #define TEXT_INPUT(text_, size_) (&(Input){.type = INPUT_TEXT, .text = (text_), .size = (size_)})
-#define KEY_PRESSED_INPUT(name_, mods_, repeat_)                                                                   \
+#define KEY_PRESSED_INPUT(name_, mods_, repeat_)                                                                       \
     (&(Input){.type = INPUT_KEY_PRESSED, .name = (name_), .mods = (mods_), .repeat = (repeat_)})
-#define KEY_RELEASED_INPUT(name_, mods_)                                                                           \
-    (&(Input){.type = INPUT_KEY_RELEASED, .name = (name_), .mods = (mods_)})
+#define KEY_RELEASED_INPUT(name_, mods_) (&(Input){.type = INPUT_KEY_RELEASED, .name = (name_), .mods = (mods_)})
 
 // What answers an input: the window's own record and the input
 struct WindowWindow;

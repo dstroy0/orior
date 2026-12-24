@@ -15,13 +15,21 @@
 #define _UNICODE
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../messages/messages.h"
+#include "../../system_calls/system_calls.h"
 #include "../../window/system.h"
 #include "../../window_thread/window_thread_calls.h"
-#include "memoria_operor/memoria_operor.h"
-#include "windows_pad.h"
-
-#include "../../system_calls/system_calls.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "memoria_operor/memoria_operor.h"
+
+// the numbers of input_event.h for the modifier keys, before the header of Windows defines the same names
+enum
+{
+    SYSTEM_MOD_ALT = MOD_ALT,
+    SYSTEM_MOD_CONTROL = MOD_CONTROL,
+    SYSTEM_MOD_SHIFT = MOD_SHIFT
+};
+
+#include "windows_pad.h"
 
 #define COBJMACROS
 #include <windows.h>
@@ -31,6 +39,9 @@
 
 #include <dwmapi.h>
 #include <windowsx.h>
+
+_Static_assert((MOD_ALT == SYSTEM_MOD_ALT) && (MOD_CONTROL == SYSTEM_MOD_CONTROL) && (MOD_SHIFT == SYSTEM_MOD_SHIFT),
+               "windows_window.c: input_event.h gives a modifier key the number that the header of Windows gives it");
 
 // The graphics device that flips the frames. It holds whether the device is ready, the device and its queue, and the
 // allocator and the list that record a copy. It holds the fence for a wait on a copy, with its event and last value.
