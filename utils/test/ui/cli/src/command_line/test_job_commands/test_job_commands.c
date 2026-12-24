@@ -10,7 +10,7 @@
 #include "includes/messages/messages.h"
 #include "includes/runner/job_runs.h"
 #include "ui/cli/src/command_line/job_commands.h"
-#include "ui/cli/src/command_line/pane_commands.h"
+#include "ui/cli/src/command_line/save_commands.h"
 #include "ui/cli/src/command_line/view_opens.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -47,9 +47,10 @@ static int ask_given(const CliViewCommandsCfg *args)
     return 1;
 }
 
-static void save_given(void)
+static int save_given(int rested)
 {
-    called("save-all");
+    called(rested ? "save-rested" : "save-all");
+    return 1;
 }
 
 // The Run pane's runs: whether Select all finds lines, and the rows of the run on display. Then a job that the id
@@ -140,7 +141,7 @@ static const struct
 
 #define notice_post notice_given
 #define cli_view_commands s_test_view
-#define cli_pane_commands_save save_given
+#define cli_save_commands_all save_given
 #define job_runs_select_all select_all_given
 #define job_runs_selected selected_given
 #define job_runs_row s_test_rows
@@ -149,7 +150,7 @@ static const struct
 #include "ui/cli/src/command_line/job_commands.c"
 #undef notice_post
 #undef cli_view_commands
-#undef cli_pane_commands_save
+#undef cli_save_commands_all
 #undef job_runs_select_all
 #undef job_runs_selected
 #undef job_runs_row

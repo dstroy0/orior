@@ -6,7 +6,7 @@
 #include "includes/messages/messages.h"
 #include "includes/runner/job_runs.h"
 #include "ui/cli/src/command_line/job_commands.h"
-#include "ui/cli/src/command_line/pane_commands.h"
+#include "ui/cli/src/command_line/save_commands.h"
 #include "ui/cli/src/command_line/view_opens.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -102,11 +102,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_job_commands/test_job_commands.c");
-  run_test(test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all, "test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all", 193);
-  run_test(test_copy_all_with_no_cell_copies_nothing, "test_copy_all_with_no_cell_copies_nothing", 216);
-  run_test(test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so, "test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so", 226);
-  run_test(test_stop_of_the_run_menu_stops_the_run_on_display, "test_stop_of_the_run_menu_stops_the_run_on_display", 245);
-  run_test(test_a_jobs_commands_copy_its_path_open_stop_and_start_it, "test_a_jobs_commands_copy_its_path_open_stop_and_start_it", 251);
+  run_test(test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all, "test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all", 194);
+  run_test(test_copy_all_with_no_cell_copies_nothing, "test_copy_all_with_no_cell_copies_nothing", 217);
+  run_test(test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so, "test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so", 227);
+  run_test(test_stop_of_the_run_menu_stops_the_run_on_display, "test_stop_of_the_run_menu_stops_the_run_on_display", 246);
+  run_test(test_a_jobs_commands_copy_its_path_open_stop_and_start_it, "test_a_jobs_commands_copy_its_path_open_stop_and_start_it", 252);
 
   return UNITY_END();
 }

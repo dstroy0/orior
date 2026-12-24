@@ -37,8 +37,6 @@
 #include "terminal.h"
 #include "themes.h"
 
-// the rest after the last edit before auto save writes the changed tabs, in milliseconds, while no setting gives one
-#define GUI_WINDOW_AUTOSAVE_DEFAULT_MS 1000ULL
 // the max bytes a macro's record holds
 #define GUI_WINDOW_MACRO_BYTES 8192u
 // the max bytes of a key's name, as the system names a key, its terminator among them
@@ -320,20 +318,10 @@ typedef struct WindowWindow
     // whether the keys go to the editor, a pane or a terminal's screen as the pointer moves onto it. It is the View
     // menu's switch and its setting
     int focus_follows;
-    // Whether the window saves changed tabs on its own once the edits rest, and the rest in milliseconds as the setting
-    // gives it. Then the clock of the last edit in milliseconds, 0 with none. Last, whether the trust question is in
-    // the dialog, its answer taken at the next tick
-    int autosave;
-    unsigned long long autosave_ms;
-    unsigned long long edited_ms;
+    // whether the trust question is in the dialog, its answer taken at the next tick
     int trust_asked;
     // whether a script plugin's question of a right is in the dialog, its answer taken at the next tick
     int rights_asked;
-    // Whether a save of the reader's own formats the text first, and takes the blanks off its lines' ends. Then
-    // whether it puts a line end after its last line. Auto save's writes do none of these
-    int format_on_save;
-    int trim;
-    int final_newline;
     // The macro: whether it records the keys and texts the view takes, and whether the record plays. Then the record,
     // a line each, `key <name>` or `text <bytes>`, with the text's backslashes and line breaks escaped. Last, whether
     // an operator sign goes on the next line, the Edit menu's switch, saved as its setting

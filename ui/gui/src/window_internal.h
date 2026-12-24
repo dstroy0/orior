@@ -42,6 +42,7 @@
 #include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/command_line/line_commands.h"
 #include "../../cli/src/command_line/project_commands.h"
+#include "../../cli/src/command_line/save_commands.h"
 #include "../../cli/src/command_line/tab_commands.h"
 #include "../../cli/src/command_line/view_commands.h"
 #include "../../cli/src/command_line/view_opens.h"
@@ -142,13 +143,6 @@
 #define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
 #define GUI_WINDOW_THEME_DARK_KEY "theme.dark"
 #define GUI_WINDOW_THEME_LIGHT_KEY "theme.light"
-// the File menu's auto save as a setting
-#define GUI_WINDOW_AUTOSAVE_KEY "autosave"
-// the File menu's rest before auto save writes, in seconds, as a setting
-#define GUI_WINDOW_AUTOSAVE_AFTER_KEY "auto-save-delay"
-#define GUI_WINDOW_FORMAT_ON_SAVE_KEY "format-on-save"
-#define GUI_WINDOW_TRIM_KEY "trim"
-#define GUI_WINDOW_FINAL_NEWLINE_KEY "final-newline"
 // The Edit menu's settings: the continuation indents, the operator sign's line and the documentation margin. Then the
 // key a kept macro goes under, with the name after it. Last, the max bytes read off the clipboard for a comparison
 #define GUI_WINDOW_CONTINUATION_KEY "continuation"

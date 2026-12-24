@@ -4,7 +4,7 @@
 // function. The id names a job, and the row from 0 names a line of a run
 #include "job_commands.h"
 
-#include "pane_commands.h"
+#include "save_commands.h"
 #include "view_opens.h"
 
 #include "../../../../includes/command_line/command_line.h"
@@ -137,7 +137,7 @@ static int job_named(const CliViewCommandsCfg *args)
     {
         return job_stop(args);
     }
-    cli_pane_commands_save();
+    (void)cli_save_commands_all(0);
     return EMBED_CALL(job_runs_run.start, JobRunsRunCfg, .root = args->root);
 }
 

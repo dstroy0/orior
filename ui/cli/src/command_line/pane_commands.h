@@ -19,12 +19,9 @@ typedef struct CliPaneCommandsCfg CliPaneCommandsCfg;
 // The command of `args` run where it is one of a pane, as cli_view_commands_command runs it. 1, or 0 where the name is
 // no command of a pane
 int cli_pane_commands_command(const CliViewCommandsCfg *args);
-// The calls of the program that holds the open views. A commit and a run of the tests save each view first with
-// `save_all`. A roll back reads the view of each of its files again with `file_reread`. Both take `context`, and each
-// can be NULL
+// The call of the program that draws the open views. A roll back reads the view of each of its files again with
+// `file_reread`, which takes `context` and can be NULL
 void cli_pane_commands_views(const CliPaneCommandsCfg *args);
-// each changed view saved by the call of the program that holds the views, before a command that reads the files
-void cli_pane_commands_save(void);
 // the name of the command that the tool `which` of the Commit pane runs, empty where the tool runs none
 const char *cli_pane_commands_changes(const CliPaneCommandsCfg *args);
 // the name of the command that the choice `which` of the Search pane runs, empty where it runs none
@@ -39,7 +36,6 @@ const char *cli_pane_commands_tests(const CliPaneCommandsCfg *args);
 struct CliPaneCommandsCfg
 {
     unsigned int which;
-    void (*save_all)(void *context);
     void (*file_reread)(void *context, const char *path);
     void *context;
 };

@@ -383,10 +383,11 @@ static void answered_given(const CliScriptsQuestionCfg *args)
     called("answered");
 }
 
-static void tabs_save_given(const GuiWindowCtx *args)
+static int save_all_given(int rested)
 {
-    (void)args;
+    (void)rested;
     called("save-all");
+    return 1;
 }
 
 // the environment of the case has no name
@@ -449,7 +450,6 @@ static int(window_words_ask)(const GuiWindowCtx *args);
 static void(window_menus_positioned)(const GuiWindowCtx *args);
 static const char *(window_displayed_key)(const GuiWindowCtx *args);
 static void(window_file_open)(const GuiWindowCtx *args);
-static void(window_tabs_save)(const GuiWindowCtx *args);
 
 #define window_setting_save(args_) window_setting_save_source(args_)
 #define window_pane_read_event(args_) window_pane_read_event_source(args_)
@@ -481,7 +481,7 @@ static void(window_tabs_save)(const GuiWindowCtx *args);
 #define gui_window_dialog_asking s_test_dialog
 #define cli_trust_folder s_test_trust
 #define cli_scripts_question_table s_test_question
-#define window_tabs_save(args_) window_tabs_save_source(args_)
+#define cli_save_commands_all save_all_given
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
 #include "ui/gui/src/window.c"
@@ -516,7 +516,7 @@ static void(window_tabs_save)(const GuiWindowCtx *args);
 #undef gui_window_dialog_asking
 #undef cli_trust_folder
 #undef cli_scripts_question_table
-#undef window_tabs_save
+#undef cli_save_commands_all
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) entry_(&(ArgsType_){__VA_ARGS__})
 
@@ -563,11 +563,6 @@ static const char *window_displayed_key(const GuiWindowCtx *args)
 static void window_file_open(const GuiWindowCtx *args)
 {
     file_open_given(args);
-}
-
-static void window_tabs_save(const GuiWindowCtx *args)
-{
-    tabs_save_given(args);
 }
 
 // ---- the fixture ----

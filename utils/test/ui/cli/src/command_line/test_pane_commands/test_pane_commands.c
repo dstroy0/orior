@@ -13,6 +13,7 @@
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/command_line/pane_commands.h"
+#include "ui/cli/src/command_line/save_commands.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/scripts/scripts.h"
 #include "ui/cli/src/tests/testing.h"
@@ -195,10 +196,10 @@ static void notice_given(const NoticesCfg *args)
     s_failed = args->failed;
 }
 
-static void save_all_given(void *context)
+static int save_all_given(int rested)
 {
-    TEST_ASSERT_EQUAL_PTR(s_calls, context);
-    called("save-all");
+    called(rested ? "save-rested" : "save-all");
+    return 1;
 }
 
 static void reread_given(void *context, const char *path)
@@ -228,6 +229,7 @@ static const CliScriptsPanelsNs s_test_panels = {.choose = choose_given, .press 
 #define cli_changes s_test_changes
 #define cli_search_pane s_test_search
 #define notice_post notice_given
+#define cli_save_commands_all save_all_given
 #define cli_git_log s_test_log
 #define cli_tests_pane s_test_tests
 #define cli_builds_path_root s_test_builds
@@ -238,6 +240,7 @@ static const CliScriptsPanelsNs s_test_panels = {.choose = choose_given, .press 
 #undef cli_changes
 #undef cli_search_pane
 #undef notice_post
+#undef cli_save_commands_all
 #undef cli_git_log
 #undef cli_tests_pane
 #undef cli_builds_path_root
@@ -255,8 +258,7 @@ void setUp(void)
     s_refusal = "";
     s_taken = 2u;
     s_armed = 0;
-    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .save_all = save_all_given, .file_reread = reread_given,
-               .context = s_calls);
+    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .file_reread = reread_given, .context = s_calls);
 }
 
 void tearDown(void)
@@ -299,11 +301,6 @@ void test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it(void)
     TEST_ASSERT_EQUAL_INT(0, ran("commit"));
     TEST_ASSERT_EQUAL_STRING("nothing to commit", s_notice);
     TEST_ASSERT_TRUE(s_failed);
-    // a program with no views has none to save
-    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .context = NULL);
-    s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(0, ran("commit"));
-    TEST_ASSERT_EQUAL_STRING(" commit", s_calls);
 }
 
 void test_a_pull_and_a_push_say_what_came_of_them(void)
@@ -370,7 +367,7 @@ void test_each_choice_of_the_search_turns_by_its_command_and_a_button_has_the_na
                              EMBED_CALL(cli_pane_commands.changes, CliPaneCommandsCfg, .which = CLI_CHANGES_COMMIT_PUSH));
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_pane_commands.changes, CliPaneCommandsCfg, .which = CLI_CHANGES_FIELD));
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_pane_commands.search, CliPaneCommandsCfg, .which = CLI_SEARCH_FIELD));
-    TEST_ASSERT_EQUAL_INT(-1, ran("save"));
+    TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command"));
 }
 
 void test_the_repository_moves_on_and_the_check_of_the_tree_starts(void)

@@ -222,12 +222,10 @@ static int window_containers_is(const GuiWindowCtx *args);
 // a notice
 static int window_containers_run(const GuiWindowCtx *args);
 // The notebook of a tab (window.c). First whether `name` is one of its commands, and the command run: 1
-// where it ran, 2 where it refused with a notice. Then the model's text put into the view under `key`: 1, or 0 with a
-// notice. Then the model under `key` closed as its tab closes.
+// where it ran, 2 where it refused with a notice. Then the model under `key` closed as its tab closes.
 // Last, the models' step and the view that follows the tab on display
 static int window_notebook_is(const GuiWindowCtx *args);
 static int window_notebook_run(const GuiWindowCtx *args);
-static int window_notebook_put(const GuiWindowCtx *args);
 static void window_notebook_closed(const GuiWindowCtx *args);
 static void window_notebook_follow(const GuiWindowCtx *args);
 // r2d started on the file at `name` from the top of the tree, a program of its own that tab lets go
@@ -261,8 +259,6 @@ static const char *window_macro_keyed(const GuiWindowCtx *args);
 static int window_edit_is(const GuiWindowCtx *args);
 static void window_macro_recorded(const GuiWindowCtx *args);
 static int window_edit_run(const GuiWindowCtx *args);
-static void window_autosave_after_apply(const GuiWindowCtx *args);
-static void window_autosave_step(const GuiWindowCtx *args);
 static void window_panels_take(const GuiWindowCtx *args);
 static void window_panels_hide(const GuiWindowCtx *args);
 static void window_editing(const GuiWindowCtx *args);
@@ -271,9 +267,8 @@ static void window_displayed(const GuiWindowCtx *args);
 static void window_frame_telemetry(const GuiWindowCtx *args);
 static void window_view_input(const GuiWindowCtx *args);
 static void window_tab_show(const GuiWindowCtx *args);
-static void window_tab_save(const GuiWindowCtx *args);
-static void window_tabs_save(const GuiWindowCtx *args);
 static void window_save_all(void *context);
+static void window_saved_done(WindowWindow *window);
 // the command `name` of the menus run for a pane with its `count` `words`: 1 where it ran
 static int window_pane_command(void *context, const char *name, const char *const *words, unsigned int count);
 static void window_file_reread(void *context, const char *path);
@@ -1186,7 +1181,7 @@ static void window_view_take(const GuiWindowCtx *args)
     // the rest auto save waits out starts at an edit of the text; a view that only scrolled or colored retains its text
     if (args->edited && !args->on)
     {
-        window->edited_ms = clock_milliseconds();
+        cli_save_commands_edited(clock_milliseconds());
     }
     // A view that only scrolled keeps its text, its cursor and its file. The panes, the changes against the last
     // commit and the crumbs stay as the last read left them. `on` 1 says the view only scrolled. A view that kept its
@@ -1866,7 +1861,8 @@ static void window_tick_called(const GuiWindowCfg *args)
     EMBED_CALL(window_autoscroll_step, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_scroll_step, GuiWindowCtx, .window = args->window);
     const unsigned long long now_ms = clock_milliseconds();
-    EMBED_CALL(window_autosave_step, GuiWindowCtx, .window = args->window);
+    cli_save_commands_step(now_ms);
+    window_saved_done(args->window);
     EMBED_CALL(window_trust_answered, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_rights_answered, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_rights_ask, GuiWindowCtx, .window = args->window);
@@ -2703,19 +2699,6 @@ static int window_command_run(const GuiWindowCtx *args)
             }
         }
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "save"))
-    {
-        // the view displayed is among the views
-        const int displayed = editor_view_displayed();
-        if (displayed >= 0)
-        {
-            EMBED_CALL(window_tab_save, GuiWindowCtx, .window = window, .at = (unsigned int)displayed);
-        }
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "save-all"))
-    {
-        EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window);
     }
     else if (EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = name, .words = args->words,
                         .count = args->count, .root = command_line_root()))
@@ -4640,35 +4623,6 @@ static int window_edit_run(const GuiWindowCtx *args)
         return 1;
     }
     return 0;
-}
-
-// the rest before auto save writes set from the setting's `value`, whole seconds: the default where it reads no number
-// or 0
-static void window_autosave_after_apply(const GuiWindowCtx *args)
-{
-    const unsigned long long size =
-        (args->value != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = 32ULL}) : 0ULL;
-    unsigned long long end = 0ULL;
-    const unsigned long long seconds =
-        (size != 0ULL)
-            ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->value, .at = 0ULL, .size = size, .end = &end)
-            : 0ULL;
-    const int given = (size != 0ULL) && (end == size) && (seconds != 0ULL) && (seconds < (1ULL << 32u));
-    args->window->autosave_ms = given ? seconds * 1000ULL : GUI_WINDOW_AUTOSAVE_DEFAULT_MS;
-}
-
-// Every changed tab saved in the order the tabs opened, once the edits rest for the window's auto save rest. This runs
-// while auto save is on
-static void window_autosave_step(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (!window->autosave || (window->edited_ms == 0ULL) ||
-        ((clock_milliseconds() - window->edited_ms) < window->autosave_ms))
-    {
-        return;
-    }
-    window->edited_ms = 0ULL;
-    EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window, .on = 1);
 }
 
 // The floated tool's system window on the view's thread. View, Open Tool Window in a Window, moves
@@ -7171,11 +7125,8 @@ static void window_blur(const InputHandlerCfg *args)
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_menus_close, GuiWindowCtx, .window = args->window);
     // the changed tabs saved as the window loses the focus while auto save is on
-    if (args->window->autosave)
-    {
-        args->window->edited_ms = 0ULL;
-        EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = args->window);
-    }
+    cli_save_commands_left();
+    window_saved_done(args->window);
 }
 
 // The focus come to the main window or to Preferences' window: the signal moves to the edge of the one that holds it.
@@ -7532,51 +7483,6 @@ static void window_notebook_text_opened(const EachTextLengthCfg *args)
                               .path = open->path, .text = args->text, .size = args->length, .err_msg = open->err_msg);
 }
 
-// The model's text written over the whole text of the view under the key `context`, as one step that undo takes back.
-// The replacement runs from the first line to the last line's end
-static void window_notebook_text_put(const EachTextLengthCfg *args)
-{
-    const char *const key = args->context;
-    DocumentMarks marks;
-    if (!document_marks(key, &marks))
-    {
-        return;
-    }
-    const unsigned long long last = (marks.lines > 0ULL) ? marks.lines - 1ULL : 0ULL;
-    unsigned long long units = 0ULL;
-    (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key, .line = last, .count = &units,
-                     .dst = NULL, .capacity = 0ULL, .from = 0ULL);
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
-                     .input = &(ViewInput){.type = VIEW_REPLACE,
-                                           .text = args->text,
-                                           .length = args->length,
-                                           .from = (Position){0ULL, 0ULL},
-                                           .to = (Position){last, units}},
-                     .err_msg = &err_msg);
-}
-
-// The text of the model under `key` put into its view where the model has changes the view does not hold. 1, or 0
-// with a notice where the model's text could not go
-static int window_notebook_put(const GuiWindowCtx *args)
-{
-    if (!EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = args->key))
-    {
-        return 1;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    // the view's key outlives the call, as the callback reads it as its context
-    if (!EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = args->key, .err_msg = &err_msg,
-                    .each = window_notebook_text_put, .context = (void *)(embed_word)args->key))
-    {
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->key, .failed = 1});
-        return 0;
-    }
-    return 1;
-}
-
 // The model under `key` closed with its view, as its tab closes. The model's changes go with it, as a tab's text
 // changes go with the tab
 static void window_notebook_closed(const GuiWindowCtx *args)
@@ -7689,7 +7595,7 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
     }
     else if (!notebook && modeled)
     {
-        done = EMBED_CALL(window_notebook_put, GuiWindowCtx, .key = key);
+        done = cli_save_commands_notebook(key);
         if (done)
         {
             EMBED_CALL(window_notebook_closed, GuiWindowCtx, .window = window, .key = key);
@@ -9019,6 +8925,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window_wish_done(args, &wish);
     window_project_wish_done(args);
     window_tab_wish_done(args);
+    window_saved_done(window);
     window_opens_done(args);
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)
@@ -9182,25 +9089,9 @@ static void window_setting_apply(const GuiWindowCtx *args)
     {
         window->parameter_hints = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_AUTOSAVE_KEY))
+    else if (cli_save_commands_setting(args->key, args->value))
     {
-        window->autosave = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_AUTOSAVE_AFTER_KEY))
-    {
-        EMBED_CALL(window_autosave_after_apply, GuiWindowCtx, .window = window, .value = args->value);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FORMAT_ON_SAVE_KEY))
-    {
-        window->format_on_save = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_TRIM_KEY))
-    {
-        window->trim = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FINAL_NEWLINE_KEY))
-    {
-        window->final_newline = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        // a setting of the saves, which the CLI keeps
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_OPERATOR_KEY))
     {
@@ -9237,8 +9128,7 @@ static void window_settings_read(const GuiWindowCtx *args)
     window->type_hints = 0;
     window->parameter_hints = 0;
     window->editor.whitespace = 0;
-    window->autosave = 0;
-    window->autosave_ms = GUI_WINDOW_AUTOSAVE_DEFAULT_MS;
+    cli_save_commands_begin();
     view_sticky_set(&(ViewAtCfg){.on = 1});
     view_fill_set(&(ViewAtCfg){.columns = 0ULL});
     window->operator_next_line = 0;
@@ -10998,8 +10888,8 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_search_pane.begin, CliSearchPaneCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_git_log.begin, CliGitLogCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = args->woken);
-    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .save_all = window_save_all,
-               .file_reread = window_file_reread, .context = args->window);
+    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .file_reread = window_file_reread,
+               .context = args->window);
     EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = entries);
     EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = entries);
     EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = args->woken);
@@ -12206,119 +12096,20 @@ static void window_tab_show(const GuiWindowCtx *args)
     }
 }
 
-// The view under `key`, the file at the whole path `value`, made ready for its file as the settings ask. It gets a
-// format where Format On Save is on and a formatter formats its language. The blanks at its lines' ends go where the
-// setting for them is on and the file is not Markdown. In Markdown, two spaces at a line's end break the line. A line
-// end goes after its last line where Insert Final Newline is on. A failure goes out as a notice, and the save goes on
-EMBED_INLINE void window_save_tidy(const GuiWindowCtx *args)
+// the panes read the saved files again, after a save that they did not see yet
+static void window_saved_done(WindowWindow *window)
 {
-    const WindowWindow *const window = args->window;
-    char language[NAME_MAX_LEN];
-    char program[NAME_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int known = EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = args->value, .id = language);
-    if (window->format_on_save && known &&
-        EMBED_CALL(cli_format_language.program_get, CliFormatLanguageCfg, .language = language, .program = program) &&
-        !EMBED_CALL(cli_view_format_table.format, CliViewFormatCfg, .key = args->key, .full = args->value,
-                    .language = language, .err_msg = &err_msg))
+    if (cli_save_commands_saved_taken())
     {
-        notice_post(&(NoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.cannot-format"),
-            .failed = 1});
-        err_msg.at = 0ULL;
-    }
-    const int markdown = known && EMBED_CALL(window_is, GuiWindowCtx, .name = language, .key = "markdown");
-    if ((window->trim || window->final_newline) &&
-        !EMBED_CALL(cli_view_tidy_table.tidy, CliViewTidyCfg, .key = args->key, .trim = window->trim && !markdown,
-                    .final_newline = window->final_newline, .err_msg = &err_msg))
-    {
-        notice_post(&(NoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.cannot-clean-up"),
-            .failed = 1});
-    }
-}
-
-// The view at `at` saved to its file as the tree writes every file, and its close waits no more. The save is a break
-// for the notices in the queue, or a failed write goes out as a failure's notice. `on` 1 is auto save's write, which
-// writes the text as it is. A save of the reader's own makes the text ready for its file first, as the settings ask
-static void window_tab_save(const GuiWindowCtx *args)
-{
-    char key[NAME_MAX_LEN];
-    char relative[PATH_MAX_LEN];
-    const char *const root = command_line_root();
-    if (!editor_view_key(&(ViewAtCfg){.at = args->at, .key_out = key}) ||
-        !view_path_at(&(ViewAtCfg){.at = args->at, .path_out = relative}) || (root == NULL) ||
-        (EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = relative) == CLI_PREVIEW_PDF))
-    {
-        // a PDF file shows its pages, and its view has no text to save
-        return;
-    }
-    // Git Blame reads the saved file again at the next step
-    cli_line_history_stale();
-    char full[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = full);
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    view_closing_set(&(ViewAtCfg){.at = args->at, .closing = 0});
-    // a notebook open under the key gives the view its text first, and a text that cannot go stops the save
-    if (!EMBED_CALL(window_notebook_put, GuiWindowCtx, .key = key))
-    {
-        return;
-    }
-    if (!args->on)
-    {
-        EMBED_CALL(window_save_tidy, GuiWindowCtx, .window = args->window, .key = key, .value = full);
-    }
-    // Local History: the file as it is before the write, and as written, stored as its snapshots after the save
-    unsigned long long before_size = 0ULL;
-    const unsigned char *const before = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
-                                                   .size_pointer = &before_size, .owner = g_view_owner);
-    if (EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = key, .full = full, .err_msg = &err_msg))
-    {
-        command_line_notices_break();
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = args->window, .event = GUI_PANE_SAVED);
-        unsigned long long size = 0ULL;
-        const unsigned char *const written = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
-                                                        .size_pointer = &size, .owner = g_view_owner);
-        if (written != NULL)
-        {
-            char history_why[ERR_MSG_MAX_LEN];
-            VerbaLinea history_msg = {history_why, sizeof(history_why), 0ULL};
-            (void)EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = root, .path = relative,
-                             .before = (const char *)before, .before_size = before_size, .text = (const char *)written,
-                             .size = size, .err_msg = &history_msg);
-        }
-        g_platform_guard->buf_release((void *)(embed_word)written, g_view_owner);
-    }
-    else
-    {
-        notice_post(&(NoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.cannot-save-file"),
-            .failed = 1});
-    }
-    g_platform_guard->buf_release((void *)(embed_word)before, g_view_owner);
-    args->window->pending = 1;
-}
-
-// every view with changes not saved saved, `on` 1 for auto save's writes
-static void window_tabs_save(const GuiWindowCtx *args)
-{
-    const unsigned int count = editor_view_count();
-    char key[NAME_MAX_LEN];
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        if (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) &&
-            cli_tab_commands_changed(key))
-        {
-            EMBED_CALL(window_tab_save, GuiWindowCtx, .window = args->window, .at = at, .on = args->on);
-        }
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_SAVED);
+        window->pending = 1;
     }
 }
 
 static void window_save_all(void *context)
 {
-    EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = (WindowWindow *)context);
+    (void)cli_save_commands_all(0);
+    window_saved_done((WindowWindow *)context);
 }
 
 static int window_pane_command(void *context, const char *name, const char *const *words, unsigned int count)

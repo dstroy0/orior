@@ -33,6 +33,7 @@
 #include "../../../../../ui/cli/src/code/review_comments.h"
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_job.h"
+#include "../../../../../ui/cli/src/command_line/save_commands.h"
 #include "../../../../../ui/cli/src/comms/sessions.h"
 #include "../../../../../ui/cli/src/databases/db.h"
 #include "../../../../../ui/cli/src/databases/db_pane.h"
@@ -4382,18 +4383,18 @@ static void file_checked(void)
               "create-repository makes the folder a repository");
     CommandLineItem item;
     (void)row_chosen("File", "Auto Save", &item);
-    cli_check(asked("auto-save", "on") && s_window.autosave && menus_checked(&(MenusCfg){.rows = &item}),
+    cli_check(asked("auto-save", "on") && cli_save_commands_settings()->autosave && menus_checked(&(MenusCfg){.rows = &item}),
               "auto-save on shows checked");
-    cli_check(!asked("auto-save-delay", NULL) && (s_window.autosave_ms == GUI_WINDOW_AUTOSAVE_DEFAULT_MS),
+    cli_check(!asked("auto-save-delay", NULL) && (cli_save_commands_settings()->autosave_ms == CLI_SAVE_REST_MS),
               "auto-save-delay without the seconds is refused and the rest is");
     cli_check(same(s_ask.answer.text, "the window refused auto-save-delay"),
               "a command of the window's that refuses its words is answered as refused");
     cli_check(!asked("no-such-command", NULL) &&
                   same(s_ask.answer.text, "no-such-command is not a command of the window's"),
               "a command the window has none of is answered as none of its");
-    cli_check(asked("auto-save-delay", "3") && (s_window.autosave_ms == 3000ULL),
+    cli_check(asked("auto-save-delay", "3") && (cli_save_commands_settings()->autosave_ms == 3000ULL),
               "auto-save-delay sets the rest in seconds");
-    cli_check(asked("trim", "on") && s_window.trim, "trim on is retained");
+    cli_check(asked("trim", "on") && cli_save_commands_settings()->trim, "trim on is retained");
     tabs_closed("retained.txt", "alpha  \n", NULL, NULL);
     cli_check(tab_opened("retained.txt"), "a file opens");
     typed("x");
@@ -4402,7 +4403,7 @@ static void file_checked(void)
     char edited_why[ERR_MSG_MAX_LEN];
     VerbaLinea edited_line = {edited_why, sizeof(edited_why), 0ULL};
     mmgr_line_put(&edited_line, "an edit marks the tab changed and starts the rest");
-    if (!changed(0u) || (s_window.edited_ms == 0ULL))
+    if (!changed(0u) || (cli_save_commands_settings()->edited_ms == 0ULL))
     {
         mmgr_line_put(&edited_line, ": views ");
         mmgr_line_decimal(&edited_line, editor_view_count(), 1u);
@@ -4426,11 +4427,11 @@ static void file_checked(void)
         }
     }
     (void)mmgr_line_finish(&edited_line);
-    cli_check(changed(0u) && (s_window.edited_ms != 0ULL), edited_why);
-    test_clock_set(s_window.edited_ms + 2000ULL);
+    cli_check(changed(0u) && (cli_save_commands_settings()->edited_ms != 0ULL), edited_why);
+    test_clock_set(cli_save_commands_settings()->edited_ms + 2000ULL);
     stepped();
     cli_check(changed(0u), "before the rest is up the tab stays changed");
-    test_clock_set(s_window.edited_ms + s_window.autosave_ms + 1ULL);
+    test_clock_set(cli_save_commands_settings()->edited_ms + cli_save_commands_settings()->autosave_ms + 1ULL);
     stepped();
     test_clock_set(GUI_TEST_CLOCK_MACHINE);
     // a save the file writer refused leaves a failure's notice, which the check carries
@@ -4447,8 +4448,8 @@ static void file_checked(void)
     cli_check(!changed(0u), saved_why);
     cli_check(file_reads("retained.txt", "xalpha  \n"),
               "the rest past, auto save writes the tab to the disk as it is, the blanks at its line's end retained");
-    cli_check(asked("auto-save", "off") && !s_window.autosave, "auto-save off");
-    cli_check(asked("final-newline", "on") && s_window.final_newline, "final-newline on is retained");
+    cli_check(asked("auto-save", "off") && !cli_save_commands_settings()->autosave, "auto-save off");
+    cli_check(asked("final-newline", "on") && cli_save_commands_settings()->final_newline, "final-newline on is retained");
     tabs_closed("tidy.txt", "alpha  \nbeta\t\ngamma", NULL, NULL);
     cli_check(tab_opened("tidy.txt"),
               "a file with blanks at its lines' ends and no line end after its last line opens");
@@ -4458,13 +4459,13 @@ static void file_checked(void)
     key_pressed("Mod+Z");
     cli_check(changed(0u), "one undo takes the tidy back whole, and the tab reads changed");
     (void)row_chosen("File", "Format On Save", &item);
-    cli_check(asked("format-on-save", "on") && s_window.format_on_save && menus_checked(&(MenusCfg){.rows = &item}),
+    cli_check(asked("format-on-save", "on") && cli_save_commands_settings()->format_on_save && menus_checked(&(MenusCfg){.rows = &item}),
               "format-on-save on shows checked");
     cli_check(asked("save", NULL) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
               "a save with Format On Save on writes a file whose language no formatter formats, tidied");
-    cli_check(asked("format-on-save", "off") && !s_window.format_on_save, "format-on-save off");
-    cli_check(asked("trim", "off") && !s_window.trim, "trim off");
-    cli_check(asked("final-newline", "off") && !s_window.final_newline, "final-newline off");
+    cli_check(asked("format-on-save", "off") && !cli_save_commands_settings()->format_on_save, "format-on-save off");
+    cli_check(asked("trim", "off") && !cli_save_commands_settings()->trim, "trim off");
+    cli_check(asked("final-newline", "off") && !cli_save_commands_settings()->final_newline, "final-newline off");
     char templates[PATH_MAX_LEN];
     cli_check(EMBED_CALL(cli_templates_table.folder, CliTemplatesCfg, .folder = templates),
               "the templates' folder is known");
