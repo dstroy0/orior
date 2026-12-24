@@ -37,6 +37,7 @@
 #include "../../cli/src/code/review.h"
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/command_job.h"
+#include "../../cli/src/code/line_history.h"
 #include "../../cli/src/command_line/view_commands.h"
 #include "../../cli/src/command_line/view_opens.h"
 #include "../../cli/src/command_line/view_settings.h"
@@ -225,8 +226,6 @@ extern WindowWindow *g_window;
 extern embed_atomic_u32 g_window_colored;
 extern Work g_window_work;
 extern int g_window_column_mode;
-extern CliLineHistory *g_window_line_history;
-extern char g_window_line_history_key[NAME_MAX_LEN];
 extern char g_window_files_clipboard[PATH_MAX_LEN];
 extern int g_window_files_clipboard_moves;
 extern char g_window_files_compared[PATH_MAX_LEN];
@@ -361,9 +360,7 @@ void window_notebook_follow(const GuiWindowCtx *args);
 int window_r2d_started(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
 int window_quick_is(const GuiWindowCtx *args);
-int window_line_history_set(const GuiWindowCtx *args);
 void window_margin_step(const GuiWindowCtx *args);
-void window_line_history_step(const GuiWindowCtx *args);
 int window_file_is(const GuiWindowCtx *args);
 void window_path_whole(const GuiWindowCtx *args);
 void window_joined_notice(const GuiWindowCtx *args);

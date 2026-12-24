@@ -10,6 +10,7 @@
 
 #include "../code/diff_view.h"
 #include "../code/git.h"
+#include "../code/line_history.h"
 #include "../code/merge_view.h"
 #include "../code/review.h"
 #include "../editor/files.h"
@@ -336,6 +337,33 @@ static int view_shape_search(const CliViewCommandsCfg *args)
     return view_pane("search", CLI_VIEW_PANE_KEYS);
 }
 
+// Git Blame on or off by its word, or turned with no word
+static int view_line_history(const CliViewCommandsCfg *args)
+{
+    const int on = EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words,
+                              .count = args->count, .on = cli_line_history_on());
+    if (!cli_line_history_set(on))
+    {
+        notice_post(&(NoticesCfg){.text = command_line_message("git.line-history-no-memory"), .failed = 1});
+        return 0;
+    }
+    return 1;
+}
+
+// Preferences opens or closes. With two words, they are a setting and its text, which another program saved, and the
+// view takes it
+static int view_preferences(const CliViewCommandsCfg *args)
+{
+    if (args->count >= 2u)
+    {
+        EMBED_CALL(cli_view_settings.given, CliViewSettingsCfg, .key = args->words[0], .value = args->words[1]);
+        s_view.wish.layout = 1;
+        return 1;
+    }
+    s_view.wish.preferences = 1;
+    return 1;
+}
+
 int cli_view_commands_command(const CliViewCommandsCfg *args)
 {
     // after this command, only a setting that the command saves is new
@@ -352,9 +380,11 @@ int cli_view_commands_command(const CliViewCommandsCfg *args)
         {"do-not-disturb", view_focus},
         {"fuzzy-files", view_fuzzy},
         {"git-authors", view_authors},
+        {"git-blame", view_line_history},
         {"notice-show-again", view_notice_again},
         {"open-preview", view_preview},
         {"open-preview-to-the-side", view_preview},
+        {"preferences", view_preferences},
         {"reduce-motion", view_motion},
         {"review-structure", view_review},
         {"shape-search", view_shape_search},

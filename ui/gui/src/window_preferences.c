@@ -104,12 +104,32 @@ void window_layout_taken(const GuiWindowCtx *args)
     window->chrome.stages_stale = window->chrome.stages_stale || (args->on && changed);
 }
 
-// What a command of the CLI asked of the zoom and the panes. A pane that shows already stays. The side pane goes away
-// where it shows, and comes back with the tool that it had
-static void window_wish_done(const GuiWindowCtx *args)
+// Preferences opened, or closed where it is open. As it opens, its rows take the settings as orior's folder has them
+static void window_preferences_turned(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const CliViewWish wish = cli_view_commands_wish_taken();
+    EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window = window);
+    char folder[PATH_MAX_LEN];
+    if (window->preferences_view.preferences.displayed &&
+        EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
+    {
+        StateEntries fresh = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
+        EMBED_CALL(gui_preferences_view.rows_read, GuiPreferencesViewCfg, .view = &window->preferences_view,
+                   .entries = &fresh);
+        state_entries_release(&(StateEntriesCfg){.entries = &fresh});
+    }
+}
+
+// What a command of the CLI asked of the zoom and the panes. A pane that shows already stays. The side pane goes away
+// where it shows, and comes back with the tool that it had
+static void window_wish_done(const GuiWindowCtx *args, const CliViewWish *asked)
+{
+    WindowWindow *const window = args->window;
+    const CliViewWish wish = *asked;
+    if (wish.preferences)
+    {
+        window_preferences_turned(args);
+    }
     if (wish.zoom != CLI_VIEW_ZOOM_NONE)
     {
         const int out = (wish.zoom == CLI_VIEW_ZOOM_OUT) ? -1 : 0;
@@ -225,6 +245,9 @@ void window_view_result_shown(const GuiWindowCtx *args)
         [CLI_VIEW_OVER_REVIEW] = &gui_reviewview_table,
     };
     window_question_shown(args);
+    const CliViewWish wish = cli_view_commands_wish_taken();
+    // the history of a file goes with the command that turns it off, before the next frame draws it
+    window->editor.history = cli_line_history();
     // a pane on display follows its dock first, and the setting of that dock then finds it there
     EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 1);
     char key[NAME_MAX_LEN];
@@ -234,9 +257,9 @@ void window_view_result_shown(const GuiWindowCtx *args)
         EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = key, .value = value);
         EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window, .key = key, .value = value);
         EMBED_CALL(window_switch_shown, GuiWindowCtx, .window = window, .key = key);
-        EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 0);
+        EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = wish.layout);
     }
-    window_wish_done(args);
+    window_wish_done(args, &wish);
     window_opens_done(args);
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)

@@ -410,7 +410,7 @@ void window_tab_save(const GuiWindowCtx *args)
         return;
     }
     // Git Blame reads the saved file again at the next step
-    g_window_line_history_key[0] = '\0';
+    cli_line_history_stale();
     char full[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = full);
     char why[ERR_MSG_MAX_LEN];
@@ -1020,7 +1020,7 @@ int window_item_checked(const CommandLineItem *item)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "git-blame"))
     {
-        return g_window_line_history != NULL;
+        return cli_line_history_on();
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "split"))
     {

@@ -1248,65 +1248,6 @@ int window_quick_is(const GuiWindowCtx *args)
                       .count = sizeof(s_quick_commands) / sizeof(s_quick_commands[0]));
 }
 
-// Git Blame's history of the displayed view's file, NULL while the switch is off. It is a cell of the persistent
-// tier, unzeroed, because it lives across frames while the switch is on, and no caller holds it. Then the key of the
-// view the history is for, empty where the next step reads it again
-CliLineHistory *g_window_line_history;
-char g_window_line_history_key[NAME_MAX_LEN];
-
-// Git Blame turned `on` or off. Off gives the history's cells back. On takes the history's cell, and the next step
-// fills it. 1, or 0 where the cellblock cannot meet the cell
-int window_line_history_set(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    window->editor.history = NULL;
-    g_window_line_history_key[0] = '\0';
-    if (!args->on)
-    {
-        if (g_window_line_history != NULL)
-        {
-            EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &g_window_line_history->text);
-            g_platform_guard->buf_release(g_window_line_history, g_view_owner);
-        }
-        g_window_line_history = NULL;
-        return 1;
-    }
-    if (g_window_line_history == NULL)
-    {
-        // The cell lasts until the reader turns the history off: the persistent tier
-        g_window_line_history = g_platform_guard->persistent_buf_alloc(sizeof(*g_window_line_history), g_view_owner);
-        if (g_window_line_history == NULL)
-        {
-            return 0;
-        }
-        g_window_line_history->text = (CliGitText){0};
-    }
-    return 1;
-}
-
-// The file's path under the tree, and whether git read its history
-typedef struct
-{
-    const char *path;
-    int read;
-} WindowLineHistoryRead;
-
-// The view's whole text, as the editor holds it, read by git into Git Blame's history. A file that git cannot read
-// has none, and a notice tells why
-static void window_line_history_text(const EachTextLengthCfg *args)
-{
-    WindowLineHistoryRead *const read = args->context;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    read->read = EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = command_line_root(),
-                            .file = read->path, .text_text = args->text, .length = args->length,
-                            .found_line_history_pointer = g_window_line_history, .err_msg = &err_msg);
-    if (!read->read && (mmgr_line_finish(&err_msg) != 0ULL))
-    {
-        notice_post(&(NoticesCfg){.text = why, .failed = 1});
-    }
-}
-
 // The formatter's line width of the editor's file read again where the file is not the one it is for. The file's
 // language comes from its extension, and the width from the project's settings for that language's formatter. A file
 // with no formatter, or no file, has no width
@@ -1339,35 +1280,6 @@ void window_margin_step(const GuiWindowCtx *args)
         editor->margin = width;
     }
     args->window->pending = 1;
-}
-
-// Git Blame's history read again where the displayed view is not the one it is for
-void window_line_history_step(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    if ((g_window_line_history == NULL) || (key == NULL) ||
-        cellul.eq(&(CatenaFinitaCfg){.src = key, .other = g_window_line_history_key, .cap = NAME_MAX_LEN}))
-    {
-        window->editor.history = (key == NULL) ? NULL : window->editor.history;
-        return;
-    }
-    VerbaLinea retained = {g_window_line_history_key, sizeof(g_window_line_history_key), 0ULL};
-    mmgr_line_put(&retained, key);
-    (void)mmgr_line_finish(&retained);
-    window->editor.history = NULL;
-    window->pending = 1;
-    char path[PATH_MAX_LEN];
-    // the view displayed is among the views
-    if (!view_path_at(&(ViewAtCfg){.at = (unsigned int)editor_view_displayed(), .path_out = path}))
-    {
-        return;
-    }
-    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &g_window_line_history->text);
-    WindowLineHistoryRead read = {path, 0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = window_line_history_text,
-                     .context = &read);
-    window->editor.history = read.read ? g_window_line_history : NULL;
 }
 
 // Whether `name` is one of the File menu's commands. They make a folder or a repository in the tree, and open a folder

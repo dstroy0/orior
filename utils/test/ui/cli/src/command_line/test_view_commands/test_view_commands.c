@@ -165,3 +165,24 @@ void test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system(voi
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
     EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = 0);
 }
+
+void test_preferences_turns_with_no_words_and_takes_a_setting_that_another_program_saved(void)
+{
+    int ran = 0;
+    (void)cli_view_commands_wish_taken();
+    TEST_ASSERT_TRUE(commanded("preferences", NULL, &ran));
+    TEST_ASSERT_TRUE(cli_view_commands_wish_taken().preferences);
+    const char *const words[2] = {"trim", "true"};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = "preferences", .words = words,
+                                .count = 2u, .root = s_home, .now_ms = 1000ULL, .ran_out = &ran));
+    const CliViewWish wish = cli_view_commands_wish_taken();
+    TEST_ASSERT_FALSE(wish.preferences);
+    TEST_ASSERT_TRUE(wish.layout);
+    char key[NAME_MAX_LEN];
+    char value[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
+    TEST_ASSERT_EQUAL_STRING("trim", key);
+    TEST_ASSERT_EQUAL_STRING("true", value);
+    // the other program saved it, and this one does not
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "trim"));
+}

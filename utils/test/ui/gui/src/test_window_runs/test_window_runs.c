@@ -341,31 +341,6 @@ static void work_open_given(const WorkCfg *args)
     called("print-form");
 }
 
-// Git's line history of a file: whether it reads, with why where it does not. A document's text is one line
-static int s_history_reads;
-static const char *s_history_why;
-
-static int line_history_given(const CliGitLengthCfg *args)
-{
-    if (!s_history_reads)
-    {
-        mmgr_line_put(args->err_msg, s_history_why);
-    }
-    return s_history_reads;
-}
-
-static void text_release_given(const CliGitTextCfg *args)
-{
-    (void)args;
-    called("release");
-}
-
-static int text_each_given(const DocumentKeyCfg *args)
-{
-    args->each(&(EachTextLengthCfg){.text = "one\n", .length = 4ULL, .context = args->context});
-    return 1;
-}
-
 // the formatter's language of a file, NULL for none, and its width, 0 for none
 static const char *s_format_language;
 static unsigned int s_format_width;
@@ -705,20 +680,9 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
     return cell;
 }
 
-// whether the guard refuses each persistent cell
-static int s_persistent_refused;
-
-static void *persistent_refused(size_t size, const CellOwner *owner)
-{
-    return s_persistent_refused ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
-}
-
 static const CliMarksNs s_test_marks = {
     .toggle = marks_toggle_given, .let_go = marks_let_go_given, .up = marks_up_given, .at = marks_at_given};
 static const WorkNs s_test_work = {.open = work_open_given};
-static const CliGitTextNs s_test_git_text = {.text_release = text_release_given};
-static const CliGitLengthNs s_test_git_length = {.line_history = line_history_given};
-static const DocumentKeyNs s_test_document_key = {.text_each = text_each_given};
 static const CliFormatNs s_test_format = {.language_get = language_get_given};
 static const CliFormatPathLanguageNs s_test_format_width = {.width = width_given};
 static const PathErrMsgNameNs s_test_mount = {.mount = mount_given};
@@ -767,9 +731,6 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 #define gui_printform_set printform_set_given
 #define gui_printform_print printform_print_given
 #define window_work s_test_work
-#define cli_git_text s_test_git_text
-#define cli_git_length s_test_git_length
-#define document_key s_test_document_key
 #define cli_format_table s_test_format
 #define cli_format_path_language s_test_format_width
 #define path_err_msg_name_internal s_test_mount
@@ -817,9 +778,6 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 #undef gui_printform_set
 #undef gui_printform_print
 #undef window_work
-#undef cli_git_text
-#undef cli_git_length
-#undef document_key
 #undef cli_format_table
 #undef cli_format_path_language
 #undef path_err_msg_name_internal
@@ -853,10 +811,8 @@ void setUp(void)
     cli_unity_begun();
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
-    s_guard.persistent_buf_alloc = persistent_refused;
     s_refused_size = 0u;
     s_filled_after = 0u;
-    s_persistent_refused = 0;
     s_marks = 0u;
     s_mark_refused = 0;
     s_mark_why = "";
@@ -864,8 +820,6 @@ void setUp(void)
     s_print_path[0] = '\0';
     s_prints = 1;
     s_print_why = "";
-    s_history_reads = 1;
-    s_history_why = "";
     s_format_language = NULL;
     s_format_width = 0u;
     s_mount_refused = 0;
@@ -1588,73 +1542,7 @@ void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void)
     TEST_ASSERT_EQUAL_STRING("(none)", s_print_path);
 }
 
-// ---- the line history and the margin ----
-
-// Git Blame turned `on` or off: what the call returns
-static int history_set(int on)
-{
-    return window_line_history_set(&(GuiWindowCtx){.window = &s_window, .on = on});
-}
-
-void test_line_history_takes_its_cell_once_and_gives_it_back_when_off(void)
-{
-    TEST_ASSERT_TRUE(history_set(0));
-    TEST_ASSERT_NULL(g_window_line_history);
-    s_persistent_refused = 1;
-    TEST_ASSERT_FALSE(history_set(1));
-    s_persistent_refused = 0;
-    TEST_ASSERT_TRUE(history_set(1));
-    CliLineHistory *const taken = g_window_line_history;
-    TEST_ASSERT_NOT_NULL(taken);
-    TEST_ASSERT_TRUE(history_set(1));
-    TEST_ASSERT_EQUAL_PTR(taken, g_window_line_history);
-    TEST_ASSERT_TRUE(history_set(0));
-    TEST_ASSERT_EQUAL_STRING(" release", s_calls);
-    TEST_ASSERT_NULL(g_window_line_history);
-}
-
-// a step of Git Blame
-static void history_stepped(void)
-{
-    window_line_history_step(&(GuiWindowCtx){.window = &s_window});
-}
-
-void test_line_history_reads_the_view_on_display_once_and_a_file_git_cannot_read_has_none(void)
-{
-    // off, and on with no view on display: no history
-    history_stepped();
-    TEST_ASSERT_NULL(s_window.editor.history);
-    TEST_ASSERT_TRUE(history_set(1));
-    history_stepped();
-    TEST_ASSERT_NULL(s_window.editor.history);
-    // a view whose path does not read, then one whose history git reads
-    s_displayed_key = "view-1";
-    displayed("a.c", 0ULL);
-    s_path_reads = 0;
-    history_stepped();
-    TEST_ASSERT_NULL(s_window.editor.history);
-    s_path_reads = 1;
-    s_displayed_key = "view-2";
-    history_stepped();
-    TEST_ASSERT_EQUAL_PTR(g_window_line_history, s_window.editor.history);
-    // the same view reads nothing again
-    s_calls[0] = '\0';
-    history_stepped();
-    TEST_ASSERT_EQUAL_STRING("", s_calls);
-    // a file that git cannot read, with why and with no why
-    s_history_reads = 0;
-    s_history_why = "no repository";
-    s_displayed_key = "view-3";
-    history_stepped();
-    TEST_ASSERT_NULL(s_window.editor.history);
-    TEST_ASSERT_EQUAL_STRING("no repository", s_notice);
-    s_history_why = "";
-    s_notice[0] = '\0';
-    s_displayed_key = "view-4";
-    history_stepped();
-    TEST_ASSERT_EQUAL_STRING("", s_notice);
-    TEST_ASSERT_TRUE(history_set(0));
-}
+// ---- the margin ----
 
 // a step of the margin for the editor's file `path`
 static void margin_stepped(const char *path)

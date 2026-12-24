@@ -46,6 +46,11 @@ void cli_view_settings_save(const CliViewSettingsCfg *args)
                                   .failed = 1});
         return;
     }
+    cli_view_settings_given(args);
+}
+
+void cli_view_settings_given(const CliViewSettingsCfg *args)
+{
     setting_text(args->key, s_setting.key, sizeof(s_setting.key));
     setting_text(args->value, s_setting.value, sizeof(s_setting.value));
     s_setting.saved = 1;

@@ -21,6 +21,7 @@ extern void test_the_notices_and_the_preview_change_by_their_commands(void);
 extern void test_a_view_with_nothing_to_show_does_not_open(void);
 extern void test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once(void);
 extern void test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system(void);
+extern void test_preferences_turns_with_no_words_and_takes_a_setting_that_another_program_saved(void);
 
 
 /*=======Mock Management=====*/
@@ -106,6 +107,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_preferences_turns_with_no_words_and_takes_a_setting_that_another_program_saved");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -120,6 +123,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_view_with_nothing_to_show_does_not_open, "test_a_view_with_nothing_to_show_does_not_open", 123);
   run_test(test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once, "test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once", 132);
   run_test(test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system, "test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system", 151);
+  run_test(test_preferences_turns_with_no_words_and_takes_a_setting_that_another_program_saved, "test_preferences_turns_with_no_words_and_takes_a_setting_that_another_program_saved", 169);
 
   return UNITY_END();
 }

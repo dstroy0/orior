@@ -28,12 +28,15 @@
 #define CLI_VIEW_PANE_KEYS 2u
 #define CLI_VIEW_PANE_SIDE 3u
 
-// what a command asks of the view: one of CLI_VIEW_ZOOM_*, and one of CLI_VIEW_PANE_* with the place of its tool
+// What a command asks of the view: one of CLI_VIEW_ZOOM_*, and one of CLI_VIEW_PANE_* with the place of its tool.
+// `preferences` is 1 where Preferences opens or closes, and `layout` is 1 where the frame lays itself out again
 typedef struct
 {
     unsigned int zoom;
     unsigned int pane;
     unsigned int tool;
+    int preferences;
+    int layout;
 } CliViewWish;
 
 typedef struct CliViewCommandsCfg CliViewCommandsCfg;

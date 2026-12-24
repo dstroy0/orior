@@ -751,27 +751,6 @@ int window_command_run(const GuiWindowCtx *args)
         // the CLI ran the command, and the window draws what the command left
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preferences") && (args->count >= 2u))
-    {
-        // a setting the CLI wrote to settings.json as it sent it here, its key and its text the command's words
-        EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window, .key = args->words[0],
-                   .value = args->words[1]);
-        EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preferences"))
-    {
-        EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window = window);
-        // Preferences opened lists its rows anew from the settings as they are, which the CLI writes to as it goes
-        char folder[PATH_MAX_LEN];
-        if (window->preferences_view.preferences.displayed &&
-            EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
-        {
-            StateEntries fresh = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-            EMBED_CALL(gui_preferences_view.rows_read, GuiPreferencesViewCfg, .view = &window->preferences_view,
-                       .entries = &fresh);
-            state_entries_release(&(StateEntriesCfg){.entries = &fresh});
-        }
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = CLI_SYNC_PLACE_KEY))
     {
         // this machine's place for the settings' sync, which an export or an import with no file or folder takes
@@ -957,16 +936,6 @@ int window_command_run(const GuiWindowCtx *args)
                          .length = cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = CLI_QUICK_TEXT_MAX}),
                          .displayed = EMBED_CALL(gui_quick.displayed, GuiQuickCfg, .frame = &window->frame),
                          .now_ms = clock_milliseconds());
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "git-blame"))
-    {
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = g_window_line_history != NULL);
-        if (!EMBED_CALL(window_line_history_set, GuiWindowCtx, .window = window, .on = on))
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("git.line-history-no-memory"), .failed = 1});
-        }
         window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition") ||

@@ -628,7 +628,8 @@ static void window_step_called(const GuiWindowCfg *args)
     s_db_running = db_running;
     window->pending = EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = now_ms) || window->pending;
     // Git Blame follows the displayed view
-    EMBED_CALL(window_line_history_step, GuiWindowCtx, .window = window);
+    window->pending = cli_line_history_step() || window->pending;
+    window->editor.history = cli_line_history();
     // the displayed file's path, which the editor's rows read their breakpoints by
     static char s_editor_path[PATH_MAX_LEN];
     unsigned long long editor_row = 0ULL;
