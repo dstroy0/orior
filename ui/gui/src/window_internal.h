@@ -46,6 +46,7 @@
 #include "../../cli/src/command_line/place_commands.h"
 #include "../../cli/src/command_line/project_commands.h"
 #include "../../cli/src/command_line/save_commands.h"
+#include "../../cli/src/command_line/symbol_commands.h"
 #include "../../cli/src/command_line/tab_commands.h"
 #include "../../cli/src/command_line/theme_commands.h"
 #include "../../cli/src/command_line/tool_commands.h"

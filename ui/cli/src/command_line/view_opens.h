@@ -7,6 +7,10 @@
 #include "../../../../includes/editor/document.h"
 #include "view_commands.h"
 
+// the size of a view that a command opens itself. The window gives the view its own size as it takes the view
+#define CLI_VIEW_OPENS_ROWS 24u
+#define CLI_VIEW_OPENS_COLUMNS 80u
+
 // The file that a command leaves for the view to open. `path` goes from the tree's top, or is whole, or is an `@` and
 // the name of a mount. The cursor goes to `place` where `placed` is 1
 typedef struct

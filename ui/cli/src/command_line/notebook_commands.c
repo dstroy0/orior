@@ -21,10 +21,6 @@
 #include "../../../../includes/system_calls/system_calls.h"
 #include "../../../../includes/text/text.h"
 
-// the size of a view that opens here. The window gives the view its own size as it takes the view
-#define NOTEBOOK_ROWS 24u
-#define NOTEBOOK_COLUMNS 80u
-
 static int s_shown;
 static unsigned int s_width;
 
@@ -125,7 +121,8 @@ static void notebook_tab_opened(const char *path)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_place_commands_left();
-    const int opened = view_file_open(command_line_root(), path, NOTEBOOK_ROWS, NOTEBOOK_COLUMNS, NULL, &err_msg);
+    const int opened =
+        view_file_open(command_line_root(), path, CLI_VIEW_OPENS_ROWS, CLI_VIEW_OPENS_COLUMNS, NULL, &err_msg);
     if (opened == VIEW_FILE_WAITS)
     {
         (void)cli_view_opens_file(path);
