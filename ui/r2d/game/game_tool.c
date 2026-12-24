@@ -28,6 +28,7 @@
 #include "embed_types.h"
 #include "game_lens.h"
 #include "game_pose.h"
+#include "game_snap.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 #include "verba_scribo/verba_scribo.h"
@@ -160,4 +161,133 @@ double game_group_factor(double along, double over, double angle)
     const double cosine = arith_cos(angle / GAME_POSE_DEGREES);
     const double part = cosine * cosine;
     return (along * part) + (over * (1.0 - part));
+}
+
+unsigned int game_tool_drag_moved(const GameToolCfg *args, const GameTool *tool, const R2dSceneSnap *snap,
+                                  double value[GAME_TOOL_VALUES])
+{
+    const GamePose *const start = &tool->start;
+    const int x = args->x - tool->pressed[0];
+    const int y = args->y - tool->pressed[1];
+    const int axis = (tool->grip == R2D_SCENE_GRIP_ACROSS) || (tool->grip == R2D_SCENE_GRIP_UP);
+    // a drag is a few thousand pixels of the room, and a double holds each of them whole
+    double way[2] = {(double)game_lens_whole(&args->lens, x), (double)game_lens_whole(&args->lens, y)};
+    double snapped[2] = {game_tool_way(args, x), game_tool_way(args, y)};
+    if (axis)
+    {
+        const int up = tool->grip == R2D_SCENE_GRIP_UP;
+        double along[2] = {up ? 0.0 : 1.0, up ? -1.0 : 0.0};
+        if (!tool->global)
+        {
+            game_pose_turned(start, along[0], along[1], along);
+        }
+        // the pixels of the frame along the axis are far inside a long long
+        const double pixels = ((double)x * along[0]) + ((double)y * along[1]);
+        const double whole = (double)game_lens_whole(&args->lens, arith_round_whole(pixels));
+        way[0] = along[0] * whole;
+        way[1] = along[1] * whole;
+        snapped[0] = along[0] * game_tool_way(args, pixels);
+        snapped[1] = along[1] * game_tool_way(args, pixels);
+    }
+    const double across[2] = {tool->global ? 1.0 : start->cosine, tool->global ? 0.0 : -start->sine};
+    const int turned = arith_abs(start->angle) > 0.0;
+    if (game_snap_moved(&(GameSnapCfg){.snap = snap,
+                                       .from = start->middle,
+                                       .axis = across,
+                                       .way = snapped,
+                                       .parts = axis ? ((tool->grip == R2D_SCENE_GRIP_UP) ? 2u : 1u) : 3u,
+                                       .aligned = tool->global || !turned,
+                                       .stepped = args->stepped}))
+    {
+        way[0] = snapped[0];
+        way[1] = snapped[1];
+    }
+    value[GAME_TOOL_X] = start->place[0] + way[0];
+    value[GAME_TOOL_Y] = start->place[1] + way[1];
+    return (1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y);
+}
+
+// The scales of the instance times `wide` and `tall` from the middle of the gizmo to `value`
+static unsigned int tool_scaled(const GameTool *tool, double wide, double tall, double value[GAME_TOOL_VALUES])
+{
+    const GamePose *const start = &tool->start;
+    double way[2];
+    game_pose_in(start, start->place[0] - start->middle[0], start->place[1] - start->middle[1], way);
+    game_pose_skewed(start, way[0] * wide, way[1] * tall, way);
+    value[GAME_TOOL_X] = start->middle[0] + way[0];
+    value[GAME_TOOL_Y] = start->middle[1] + way[1];
+    value[GAME_TOOL_XSCALE] = start->scale[0] * wide;
+    value[GAME_TOOL_YSCALE] = start->scale[1] * tall;
+    const unsigned int places = tool->center ? ((1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y)) : 0u;
+    return places | ((tool->grip != R2D_SCENE_GRIP_TALLER) ? (1u << GAME_TOOL_XSCALE) : 0u) |
+           ((tool->grip != R2D_SCENE_GRIP_WIDER) ? (1u << GAME_TOOL_YSCALE) : 0u);
+}
+
+// the factor `factor` of a drag of Scale on its increments, where they are on
+static double tool_factor(const GameToolCfg *args, const R2dSceneSnap *snap, double factor)
+{
+    return game_snap_scale(&(GameSnapCfg){.snap = snap, .amount = factor, .stepped = args->stepped});
+}
+
+unsigned int game_tool_drag_stretched(const GameToolCfg *args, const GameTool *tool, const R2dSceneSnap *snap,
+                                      double value[GAME_TOOL_VALUES])
+{
+    const double x = (double)args->x - tool->pressed[0];
+    const double y = (double)args->y - tool->pressed[1];
+    const double size = (double)tool->size;
+    if (tool->grip == R2D_SCENE_GRIP_SCALE)
+    {
+        const double both = tool_factor(args, snap, 1.0 + (((x - y) * TOOL_SCALE_PIXEL) / size));
+        return tool_scaled(tool, both, both, value);
+    }
+    double own[2];
+    game_pose_back(&tool->start, x, y, own);
+    return (tool->grip == R2D_SCENE_GRIP_WIDER)
+               ? tool_scaled(tool, tool_factor(args, snap, 1.0 + (own[0] / size)), 1.0, value)
+               : tool_scaled(tool, 1.0, tool_factor(args, snap, 1.0 - (own[1] / size)), value);
+}
+
+unsigned int game_tool_drag_boxed(const GameToolCfg *args, const GameTool *tool, const R2dSceneSnap *snap,
+                                  double value[GAME_TOOL_VALUES])
+{
+    const GamePose *const start = &tool->start;
+    const unsigned int part = tool->grip - R2D_SCENE_GRIP_BOX;
+    const unsigned int side[2] = {part % 3u, part / 3u};
+    double way[2];
+    game_pose_in(start, (double)args->x - tool->pressed[0], (double)args->y - tool->pressed[1], way);
+    double steps[2] = {game_tool_way(args, way[0]), game_tool_way(args, way[1])};
+    // the box snaps to no line of the grid, and thus its axes count as those of a turned instance
+    const int snapped = game_snap_moved(&(GameSnapCfg){.snap = snap,
+                                                       .from = start->place,
+                                                       .axis = (const double[]){1.0, 0.0},
+                                                       .way = steps,
+                                                       .parts = 3u,
+                                                       .stepped = args->stepped});
+    double times[2] = {1.0, 1.0};
+    double fixed[2] = {0.0, 0.0};
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        const double moved = start->box[axis + ((side[axis] == 2u) ? 2u : 0u)];
+        fixed[axis] = start->box[axis + ((side[axis] == 2u) ? 0u : 2u)];
+        const double long_side = start->scale[axis] * (moved - fixed[axis]);
+        const int moves = (side[axis] != 1u) && ((long_side > 0.0) || (long_side < 0.0));
+        // the pixels of the frame along the axis are far inside a long long
+        const double whole = (double)game_lens_whole(&args->lens, arith_round_whole(way[axis]));
+        const double pixels = snapped ? steps[axis] : whole;
+        times[axis] = moves ? (1.0 + (pixels / long_side)) : 1.0;
+    }
+    if ((args->even != 0) && (side[0] != 1u) && (side[1] != 1u))
+    {
+        const double both = (arith_abs(times[0] - 1.0) > arith_abs(times[1] - 1.0)) ? times[0] : times[1];
+        times[0] = both;
+        times[1] = both;
+    }
+    double shift[2];
+    game_pose_out(start, fixed[0] * (1.0 - times[0]), fixed[1] * (1.0 - times[1]), shift);
+    value[GAME_TOOL_X] = start->place[0] + shift[0];
+    value[GAME_TOOL_Y] = start->place[1] + shift[1];
+    value[GAME_TOOL_XSCALE] = start->scale[0] * times[0];
+    value[GAME_TOOL_YSCALE] = start->scale[1] * times[1];
+    return (1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y) | ((side[0] != 1u) ? (1u << GAME_TOOL_XSCALE) : 0u) |
+           ((side[1] != 1u) ? (1u << GAME_TOOL_YSCALE) : 0u);
 }

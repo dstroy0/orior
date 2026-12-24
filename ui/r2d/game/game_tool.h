@@ -43,4 +43,40 @@ double game_group_angle(double angle);
 // and `over` goes at a right angle to that way
 double game_group_factor(double along, double over, double angle);
 
+// the part of the size of a gizmo that a drag of the middle of Scale adds to the scale at each pixel
+#define TOOL_SCALE_PIXEL 0.8
+
+// The tools: the tool of the Scene, and whether Center and Global are on. Then the drag: its part, whether it wrote,
+// and whether it moves a group. Then the place of the press, and the pose at the press. Then the place of the gizmo and
+// the size of its axes. Last, the last angle of the pointer round it, and the turn since the press
+typedef struct
+{
+    unsigned int tool;
+    int center;
+    int global;
+    unsigned int grip;
+    unsigned int written;
+    int group;
+    int pressed[2];
+    GamePose start;
+    int at[2];
+    int size;
+    double pointer;
+    double turned;
+} GameTool;
+
+// The instance moved by the drag to `value`: along one axis by whole pixels, or freely by whole pixels across and down.
+// A snap takes the way with its parts of a pixel, and puts it on the grid or on the increments
+unsigned int game_tool_drag_moved(const GameToolCfg *args, const GameTool *tool, const R2dSceneSnap *snap,
+                                  double value[GAME_TOOL_VALUES]);
+
+// The scales by the drag of a part of Scale. A drag of an axis by its length doubles the scale
+unsigned int game_tool_drag_stretched(const GameToolCfg *args, const GameTool *tool, const R2dSceneSnap *snap,
+                                      double value[GAME_TOOL_VALUES]);
+
+// The scale and the place by the drag of an edge or a corner of the box. The edge or the corner across from it stays
+// still. An axis with a scale of 0, or that the part does not move, keeps its scale
+unsigned int game_tool_drag_boxed(const GameToolCfg *args, const GameTool *tool, const R2dSceneSnap *snap,
+                                  double value[GAME_TOOL_VALUES]);
+
 #endif
