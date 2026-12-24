@@ -353,6 +353,8 @@ for test in "${TESTS[@]}"; do
     echo "== $name"
     if [ -f "$RUN/$name.failed" ]; then
         echo "  build failed: $name did not compile"
+        # the reason of a crash is at the top of its text, and the last error of a compile at its end
+        [ "$(wc -l < "$RUN/$name.log")" -le 32 ] || head -12 "$RUN/$name.log"
         tail -20 "$RUN/$name.log"
         echo "test exit 1"
         continue
