@@ -291,3 +291,76 @@ unsigned int game_tool_drag_boxed(const GameToolCfg *args, const GameTool *tool,
     return (1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y) | ((side[0] != 1u) ? (1u << GAME_TOOL_XSCALE) : 0u) |
            ((side[1] != 1u) ? (1u << GAME_TOOL_YSCALE) : 0u);
 }
+
+// the values that the drag gives the top at `value`, from those at the press
+static void group_dragged(const GameToolGroup *group, double value[GAME_TOOL_VALUES])
+{
+    const GamePose *const from = &group->from;
+    const GamePose *const to = &group->to;
+    const double angle = value[GAME_TOOL_ANGLE] - from->angle;
+    double times[2] = {group->times[0], group->times[1]};
+    double way[2] = {value[GAME_TOOL_X] - from->place[0], value[GAME_TOOL_Y] - from->place[1]};
+    if (group->round)
+    {
+        game_pose_back(from, way[0], way[1], way);
+        game_pose_turned(to, way[0] * times[0], way[1] * times[1], way);
+        times[0] = game_group_factor(group->times[0], group->times[1], angle);
+        times[1] = game_group_factor(group->times[1], group->times[0], angle);
+    }
+    value[GAME_TOOL_X] = to->place[0] + way[0];
+    value[GAME_TOOL_Y] = to->place[1] + way[1];
+    value[GAME_TOOL_XSCALE] *= times[0];
+    value[GAME_TOOL_YSCALE] *= times[1];
+    value[GAME_TOOL_ANGLE] = game_group_angle(value[GAME_TOOL_ANGLE] + group->turn);
+}
+
+unsigned int game_tool_group_valued(const GameToolGroup *group, const R2dSceneSnap *snap, unsigned int at,
+                                    double value[GAME_TOOL_VALUES])
+{
+    const Reddo2dTransform *const frame = &group->frame[at];
+    const embed_i32 before[GAME_TOOL_VALUES] = {frame->x, frame->y, frame->xscale, frame->yscale, frame->angle};
+    for (unsigned int each = 0u; each < GAME_TOOL_VALUES; each += 1u)
+    {
+        value[each] = (double)before[each] / 65536.0;
+    }
+    if ((group->kind == GROUP_DRAG) || (group->kind == GROUP_LEVEL))
+    {
+        group_dragged(group, value);
+        value[GAME_TOOL_ANGLE] = (group->kind == GROUP_LEVEL) ? 0.0 : value[GAME_TOOL_ANGLE];
+    }
+    else if (group->kind == GROUP_PUSH)
+    {
+        double way[2] = {0.0, 0.0};
+        game_snap_pushed(&(GameSnapCfg){.snap = snap, .from = value, .way = way, .parts = group->parts});
+        value[GAME_TOOL_X] += way[0];
+        value[GAME_TOOL_Y] += way[1];
+    }
+    else
+    {
+        value[GAME_TOOL_ANGLE] = group->grid;
+    }
+    unsigned int written = group->wrote[at];
+    for (unsigned int each = 0u; each < GAME_TOOL_VALUES; each += 1u)
+    {
+        written |= (arith_abs(value[each] - ((double)before[each] / 65536.0)) >= GROUP_LEAST) ? (1u << each) : 0u;
+    }
+    return written;
+}
+
+int game_tool_group_fits(const GameToolCfg *tool, const GameToolGroup *group, const R2dSceneSnap *snap)
+{
+    int fits = 1;
+    for (unsigned int at = 0u; fits && (at < tool->runner->play.game.count.placements); at += 1u)
+    {
+        double value[GAME_TOOL_VALUES] = {0.0, 0.0, 0.0, 0.0, 0.0};
+        if (group->takes[at] != 0u)
+        {
+            (void)game_tool_group_valued(group, snap, at, value);
+        }
+        for (unsigned int each = 0u; each < GAME_TOOL_VALUES; each += 1u)
+        {
+            fits = fits && (arith_abs(value[each]) < GAME_TOOL_MOST);
+        }
+    }
+    return fits;
+}

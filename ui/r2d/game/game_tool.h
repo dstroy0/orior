@@ -79,4 +79,44 @@ unsigned int game_tool_drag_stretched(const GameToolCfg *args, const GameTool *t
 unsigned int game_tool_drag_boxed(const GameToolCfg *args, const GameTool *tool, const R2dSceneSnap *snap,
                                   double value[GAME_TOOL_VALUES]);
 
+// the least change of a value that the write of a number shows
+#define GROUP_LEAST 0.0005
+
+// The changes of a group. They are a drag of its pose, a push to the grid and the turn of the grid. The last one is a
+// move by one way with the turn 0
+#define GROUP_DRAG 0u
+#define GROUP_PUSH 1u
+#define GROUP_ALIGN 2u
+#define GROUP_LEVEL 3u
+
+// The group. First a mark for each instance that is a top, at the draw of a gizmo and at the press of a drag. Then the
+// Transform of each top in the room at the press, and the bits of the values that the drag wrote.
+//
+// Then the change: its kind, the pose at the press, and the pose that the drag gives. Then the turn between the two,
+// the two factors of the scale, and whether the tops go round the pose. Last, the axes of a push and the turn of the
+// grid
+typedef struct
+{
+    unsigned char marks[REDDO2D_INSTANCES];
+    unsigned char takes[REDDO2D_INSTANCES];
+    unsigned char wrote[REDDO2D_INSTANCES];
+    Reddo2dTransform frame[REDDO2D_INSTANCES];
+    unsigned int kind;
+    GamePose from;
+    GamePose to;
+    double turn;
+    double times[2];
+    int round;
+    unsigned int parts;
+    double grid;
+} GameToolGroup;
+
+// The values of the room that the top `at` gets, into `value`. The answer has the bit of each value that goes in: one
+// that changes from the press on, or one that the drag wrote
+unsigned int game_tool_group_valued(const GameToolGroup *group, const R2dSceneSnap *snap, unsigned int at,
+                                    double value[GAME_TOOL_VALUES]);
+
+// 1 where each value that a top gets fits 16.16, which the read of a line holds a number to
+int game_tool_group_fits(const GameToolCfg *tool, const GameToolGroup *group, const R2dSceneSnap *snap);
+
 #endif

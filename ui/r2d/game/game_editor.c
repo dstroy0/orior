@@ -6586,38 +6586,6 @@ static void game_tool_released(const GameToolCfg *args)
 // a place past each place of a room, where the box of a group begins
 #define GROUP_FAR 1.0e9
 
-// the least change of a value that the write of a number shows
-#define GROUP_LEAST 0.0005
-
-// The changes of a group. They are a drag of its pose, a push to the grid and the turn of the grid. The last one is a
-// move by one way with the turn 0
-#define GROUP_DRAG 0u
-#define GROUP_PUSH 1u
-#define GROUP_ALIGN 2u
-#define GROUP_LEVEL 3u
-
-// The group. First a mark for each instance that is a top, at the draw of a gizmo and at the press of a drag. Then the
-// Transform of each top in the room at the press, and the bits of the values that the drag wrote.
-//
-// Then the change: its kind, the pose at the press, and the pose that the drag gives. Then the turn between the two,
-// the two factors of the scale, and whether the tops go round the pose. Last, the axes of a push and the turn of the
-// grid
-typedef struct
-{
-    unsigned char marks[REDDO2D_INSTANCES];
-    unsigned char takes[REDDO2D_INSTANCES];
-    unsigned char wrote[REDDO2D_INSTANCES];
-    Reddo2dTransform frame[REDDO2D_INSTANCES];
-    unsigned int kind;
-    GamePose from;
-    GamePose to;
-    double turn;
-    double times[2];
-    int round;
-    unsigned int parts;
-    double grid;
-} GameToolGroup;
-
 static GameToolGroup s_tool_group;
 
 // The tops that a write for the instance of `args` takes, into `marks`. The answer is the count of them, or 0 where the
@@ -6714,69 +6682,13 @@ static int game_tool_group_taken(const GameToolGroupCfg *args)
     return 1;
 }
 
-// the values that the drag gives the top at `value`, from those at the press
-static void group_dragged(double value[GAME_TOOL_VALUES])
-{
-    const GamePose *const from = &s_tool_group.from;
-    const GamePose *const to = &s_tool_group.to;
-    const double angle = value[GAME_TOOL_ANGLE] - from->angle;
-    double times[2] = {s_tool_group.times[0], s_tool_group.times[1]};
-    double way[2] = {value[GAME_TOOL_X] - from->place[0], value[GAME_TOOL_Y] - from->place[1]};
-    if (s_tool_group.round)
-    {
-        game_pose_back(from, way[0], way[1], way);
-        game_pose_turned(to, way[0] * times[0], way[1] * times[1], way);
-        times[0] = game_group_factor(s_tool_group.times[0], s_tool_group.times[1], angle);
-        times[1] = game_group_factor(s_tool_group.times[1], s_tool_group.times[0], angle);
-    }
-    value[GAME_TOOL_X] = to->place[0] + way[0];
-    value[GAME_TOOL_Y] = to->place[1] + way[1];
-    value[GAME_TOOL_XSCALE] *= times[0];
-    value[GAME_TOOL_YSCALE] *= times[1];
-    value[GAME_TOOL_ANGLE] = game_group_angle(value[GAME_TOOL_ANGLE] + s_tool_group.turn);
-}
-
-// The values of the room that the top `at` gets, into `value`. The answer has the bit of each value that goes in: one
-// that changes from the press on, or one that the drag wrote
-static unsigned int group_valued(unsigned int at, double value[GAME_TOOL_VALUES])
-{
-    const Reddo2dTransform *const frame = &s_tool_group.frame[at];
-    const embed_i32 before[GAME_TOOL_VALUES] = {frame->x, frame->y, frame->xscale, frame->yscale, frame->angle};
-    for (unsigned int each = 0u; each < GAME_TOOL_VALUES; each += 1u)
-    {
-        value[each] = (double)before[each] / 65536.0;
-    }
-    if ((s_tool_group.kind == GROUP_DRAG) || (s_tool_group.kind == GROUP_LEVEL))
-    {
-        group_dragged(value);
-        value[GAME_TOOL_ANGLE] = (s_tool_group.kind == GROUP_LEVEL) ? 0.0 : value[GAME_TOOL_ANGLE];
-    }
-    else if (s_tool_group.kind == GROUP_PUSH)
-    {
-        double way[2] = {0.0, 0.0};
-        game_snap_pushed(&(GameSnapCfg){.snap = &s_snap.snap, .from = value, .way = way, .parts = s_tool_group.parts});
-        value[GAME_TOOL_X] += way[0];
-        value[GAME_TOOL_Y] += way[1];
-    }
-    else
-    {
-        value[GAME_TOOL_ANGLE] = s_tool_group.grid;
-    }
-    unsigned int written = s_tool_group.wrote[at];
-    for (unsigned int each = 0u; each < GAME_TOOL_VALUES; each += 1u)
-    {
-        written |= (arith_abs(value[each] - ((double)before[each] / 65536.0)) >= GROUP_LEAST) ? (1u << each) : 0u;
-    }
-    return written;
-}
-
 // The new values of the line of the top `at`: those inside its parent that change from the press on, and those that the
 // drag wrote. 1, or 0 where a parent with no area gives no way back
 static int group_edited(const void *context, unsigned int at, GameNestEdit *edit_out)
 {
     (void)context;
     double value[GAME_TOOL_VALUES];
-    const unsigned int written = group_valued(at, value);
+    const unsigned int written = game_tool_group_valued(&s_tool_group, &s_snap.snap, at, value);
     const Reddo2dTransform *const frame = &s_tool_group.frame[at];
     Reddo2dTransform room = *frame;
     embed_i32 *const rooms[GAME_TOOL_VALUES] = {&room.x, &room.y, &room.xscale, &room.yscale, &room.angle};
@@ -6810,7 +6722,7 @@ static int group_played(const GameToolCfg *tool)
             GameToolCfg line = *tool;
             line.index = at;
             line.value = value;
-            line.written = group_valued(at, value);
+            line.written = game_tool_group_valued(&s_tool_group, &s_snap.snap, at, value);
             // the bits of five values are inside a byte
             s_tool_group.wrote[at] = (unsigned char)line.written;
             const int put = game_tool_written(&line);
@@ -6820,29 +6732,10 @@ static int group_played(const GameToolCfg *tool)
     return taken;
 }
 
-// 1 where each value that a top gets fits 16.16, which the read of a line holds a number to
-static int tool_group_fits(const GameToolCfg *tool)
-{
-    int fits = 1;
-    for (unsigned int at = 0u; fits && (at < tool->runner->play.game.count.placements); at += 1u)
-    {
-        double value[GAME_TOOL_VALUES] = {0.0, 0.0, 0.0, 0.0, 0.0};
-        if (s_tool_group.takes[at] != 0u)
-        {
-            (void)group_valued(at, value);
-        }
-        for (unsigned int each = 0u; each < GAME_TOOL_VALUES; each += 1u)
-        {
-            fits = fits && (arith_abs(value[each]) < GAME_TOOL_MOST);
-        }
-    }
-    return fits;
-}
-
 // the change of the group put into the text or into the world. 1 where that changed
 static int group_put(const GameToolCfg *tool)
 {
-    if (!tool_group_fits(tool))
+    if (!game_tool_group_fits(tool, &s_tool_group, &s_snap.snap))
     {
         return 0;
     }
