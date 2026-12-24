@@ -12,6 +12,7 @@
 #include "../../../includes/editor/view.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/reddo/reddo2d/art.h"
+#include "../../../includes/reddo/reddo2d/box_select.h"
 #include "../../../includes/reddo/reddo2d/constraint_order.h"
 #include "../../../includes/reddo/reddo2d/draw_order.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
@@ -13213,6 +13214,13 @@ void r2d_skeleton_sheet_all(const R2dSkeletonEditorCfg *args)
     skeleton_editor_selection_sorted();
 }
 
+// the box of a drag whose first place and last place are at `drag`, x and y of each
+static Reddo2dSelectBox box_dragged(const float drag[4])
+{
+    return EMBED_CALL(reddo2d_box_select.dragged, Reddo2dBoxSelectCfg, .from = {drag[0], drag[1]},
+                      .to = {drag[2], drag[3]});
+}
+
 void r2d_skeleton_sheet_boxed(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -13244,22 +13252,19 @@ static void keys_box_swept(float place, float row_place, unsigned long long now_
     editor->box_moved_ms = now_ms;
     editor->box_moved = 1;
     float ends[2] = {3.0e38f, -3.0e38f};
-    const float left = (editor->box[0] < place) ? editor->box[0] : place;
-    const float right = (editor->box[0] < place) ? place : editor->box[0];
-    const float top = (editor->box[1] < row_place) ? editor->box[1] : row_place;
-    const float bottom = (editor->box[1] < row_place) ? row_place : editor->box[1];
+    const Reddo2dSelectBox box = box_dragged(editor->box);
     editor->selections = 0u;
     for (unsigned int row = 0u; row < editor->sheet_rows; row += 1u)
     {
         const R2dSkeletonSheetRow *const held = &editor->sheet[row];
         // a row of the Dopesheet is far inside the places of a float
-        const int crossed = (top < (float)(row + 1u)) && (bottom > (float)row);
+        const int crossed = (box.top < (float)(row + 1u)) && (box.bottom > (float)row);
         for (unsigned int at = held->first; at < (held->first + held->keys); at += 1u)
         {
             const R2dSkeletonSheetKey *const key = &editor->keys[at];
             // a frame of an animation is far inside the places of a float
             const float stands = r2d_skeleton_key_frames(key);
-            const int inside = crossed && (left <= stands) && (stands <= right);
+            const int inside = crossed && (box.left <= stands) && (stands <= box.right);
             ends[0] = (inside && (stands < ends[0])) ? stands : ends[0];
             ends[1] = (inside && (stands > ends[1])) ? stands : ends[1];
             const int chosen = inside || skeleton_editor_line_held(editor->base, editor->bases, key->line);
@@ -15203,21 +15208,12 @@ static int skeleton_editor_mesh_boxed(const float *box, int adds)
     {
         return 0;
     }
-    const float left = arith_min_f32(box[0], box[2]);
-    const float right = arith_max_f32(box[0], box[2]);
-    const float top = arith_min_f32(box[1], box[3]);
-    const float bottom = arith_max_f32(box[1], box[3]);
     if (!adds)
     {
         mesh_picks_put(REDDO2D_NONE);
     }
-    for (unsigned int vertex = 0u; vertex < edit->mesh.set.vertices; vertex += 1u)
-    {
-        const float x = edit->places[2u * vertex];
-        const float y = edit->places[(2u * vertex) + 1u];
-        const unsigned long long inside = ((x >= left) && (x <= right) && (y >= top) && (y <= bottom)) ? 1ULL : 0ULL;
-        edit->picks[vertex / 64u] |= inside << (vertex % 64u);
-    }
+    EMBED_CALL(reddo2d_box_select.picked, Reddo2dBoxSelectCfg, .box = box_dragged(box), .places_read = edit->places,
+               .count = edit->mesh.set.vertices, .picks_out = edit->picks);
     return 1;
 }
 
@@ -16309,10 +16305,6 @@ static int skeleton_editor_paths_boxed(const float *box, int adds)
     {
         return 0;
     }
-    const float left = arith_min_f32(box[0], box[2]);
-    const float right = arith_max_f32(box[0], box[2]);
-    const float top = arith_min_f32(box[1], box[3]);
-    const float bottom = arith_max_f32(box[1], box[3]);
     // Ctrl and Alt take the vertices of the box out of the soft selection
     unsigned long long *const picks = editor->box_flips ? s_soft.out : editor->vertex_picks;
     if (!adds)
@@ -16326,16 +16318,10 @@ static int skeleton_editor_paths_boxed(const float *box, int adds)
         {
             continue;
         }
-        const float *const places = &editor->outline_places[2u * outline->first];
-        const unsigned int count = (outline->count < REDDO2D_EDIT_VERTICES) ? outline->count : REDDO2D_EDIT_VERTICES;
-        for (unsigned int vertex = 0u; vertex < count; vertex += 1u)
-        {
-            const float x = places[2u * vertex];
-            const float y = places[(2u * vertex) + 1u];
-            const unsigned long long inside =
-                ((x >= left) && (x <= right) && (y >= top) && (y <= bottom)) ? 1ULL : 0ULL;
-            picks[vertex / 64u] |= inside << (vertex % 64u);
-        }
+        EMBED_CALL(reddo2d_box_select.picked, Reddo2dBoxSelectCfg, .box = box_dragged(box),
+                   .places_read = &editor->outline_places[2u * outline->first],
+                   .count = (outline->count < REDDO2D_EDIT_VERTICES) ? outline->count : REDDO2D_EDIT_VERTICES,
+                   .picks_out = picks);
     }
     return 1;
 }
@@ -17826,11 +17812,7 @@ static void skeleton_editor_picks_released(void)
         picks_emptied();
     }
     editor->pick_cursor = picks_cursor();
-    const float *const box = editor->bone_box;
-    const float left = arith_min_f32(box[0], box[2]);
-    const float right = arith_max_f32(box[0], box[2]);
-    const float top = arith_min_f32(box[1], box[3]);
-    const float bottom = arith_max_f32(box[1], box[3]);
+    const Reddo2dSelectBox box = box_dragged(editor->bone_box);
     // the bones on show are those of a frame, and a view with no frame shows none
     const unsigned int bones = editor->framed ? editor->head.bones : 0u;
     // with the selection of bones off, a box takes none
@@ -17842,7 +17824,8 @@ static void skeleton_editor_picks_released(void)
     {
         const Reddo2dBakeBone *const bone = &editor->bones[at];
         const int inside = takes && skeleton_editor_bone_viewed(at) && skeleton_editor_bone_selects(at) &&
-                           (bone->x0 >= left) && (bone->x0 <= right) && (bone->y0 >= top) && (bone->y0 <= bottom);
+                           (bone->x0 >= box.left) && (bone->x0 <= box.right) && (bone->y0 >= box.top) &&
+                           (bone->y0 <= box.bottom);
         *picks_word(at) |= (unsigned long long)inside << (at % 64u);
         first = (inside && (first == REDDO2D_NONE)) ? at : first;
         const int lit = (unsigned long long)editor->head.bone_lines[at] == (editor->pick_cursor + 1ULL);
@@ -18591,10 +18574,8 @@ static void skeleton_editor_plot_swept(float frame, float value)
     SkeletonEditor *const editor = &s_skeleton_editor;
     editor->plot_box[2] = frame;
     editor->plot_box[3] = value;
-    const float left = (editor->plot_box[0] < frame) ? editor->plot_box[0] : frame;
-    const float right = (editor->plot_box[0] < frame) ? frame : editor->plot_box[0];
-    const float foot = (editor->plot_box[1] < value) ? editor->plot_box[1] : value;
-    const float top = (editor->plot_box[1] < value) ? value : editor->plot_box[1];
+    // the values of the Graph go up, and `top` of the box is thus its least value
+    const Reddo2dSelectBox box = box_dragged(editor->plot_box);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->selection, .src = editor->base,
                .bytes = (size_t)editor->bases * sizeof(unsigned int));
     editor->selections = editor->bases;
@@ -18605,8 +18586,8 @@ static void skeleton_editor_plot_swept(float frame, float value)
         for (unsigned int at = 0u; shown && (at < curve->keys); at += 1u)
         {
             const R2dSkeletonGraphKey *const key = &editor->graph_keys[curve->first_key + at];
-            const int inside = (left <= key->frame) && (key->frame <= right) && (foot <= key->value) &&
-                               (key->value <= top) && (editor->selections < R2D_SKELETON_EDITOR_SHEET_KEYS);
+            const int inside = (box.left <= key->frame) && (key->frame <= box.right) && (box.top <= key->value) &&
+                               (key->value <= box.bottom) && (editor->selections < R2D_SKELETON_EDITOR_SHEET_KEYS);
             // a key inside adds its line, and the sort keeps each line once
             editor->selection[editor->selections] = key->line;
             editor->selections += (unsigned int)inside;
@@ -20913,100 +20894,6 @@ static void skeleton_editor_region_released(void)
     s_region_drag.written = 0;
 }
 
-// 1 where the place `x`, `y` is inside the polygon of the `count` places at `places`, x and y of each. A line from the
-// place to the right crosses the sides of a polygon around it an odd count of times
-static int region_inside(const float *places, unsigned int count, float x, float y)
-{
-    unsigned int crossed = 0u;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        const unsigned int next = ((at + 1u) < count) ? (at + 1u) : 0u;
-        const float x0 = places[2u * at];
-        const float y0 = places[(2u * at) + 1u];
-        const float x1 = places[2u * next];
-        const float y1 = places[(2u * next) + 1u];
-        const int spans = (y0 > y) != (y1 > y);
-        // a side that spans the height of the place has two heights, and the divide is safe
-        const float side = spans ? (x0 + ((y - y0) * (x1 - x0) / (y1 - y0))) : x;
-        // each truth is 0 or 1
-        crossed ^= (unsigned int)(spans && (side > x));
-    }
-    return crossed != 0u;
-}
-
-// 1 where the line from `from` to `to`, x and y of each, meets the box `box`: left, top, right and bottom. The two miss
-// where the line is at one side of the box, or where the four corners are at one side of the line
-static int region_line_meets(const float *from, const float *to, const float *box)
-{
-    const int beside = (arith_max_f32(from[0], to[0]) < box[0]) || (arith_min_f32(from[0], to[0]) > box[2]) ||
-                       (arith_max_f32(from[1], to[1]) < box[1]) || (arith_min_f32(from[1], to[1]) > box[3]);
-    const float across = to[0] - from[0];
-    const float down = to[1] - from[1];
-    unsigned int over = 0u;
-    unsigned int under = 0u;
-    for (unsigned int corner = 0u; corner < 4u; corner += 1u)
-    {
-        const float x = box[(corner & 1u) * 2u] - from[0];
-        const float y = box[(corner & 2u) + 1u] - from[1];
-        const float side = (across * y) - (down * x);
-        // each truth is 0 or 1
-        over += (unsigned int)(side > 0.0f);
-        under += (unsigned int)(side < 0.0f);
-    }
-    return !beside && (over != 4u) && (under != 4u);
-}
-
-// the lines that stand for one curve of a path in the test of a box
-#define REGION_CURVE_LINES 12u
-
-// 1 where the curve of a path from the knot at `places` to the next knot meets the box `box`. The knot and its handle
-// come first, then the handle of the next knot and that knot
-static int region_curve_meets(const float *places, const float *next, const float *box)
-{
-    float from[2] = {places[0], places[1]};
-    int meets = 0;
-    for (unsigned int line = 1u; !meets && (line <= REGION_CURVE_LINES); line += 1u)
-    {
-        const float part = (float)line / (float)REGION_CURVE_LINES;
-        const float left = 1.0f - part;
-        const float weights[4] = {left * left * left, 3.0f * left * left * part, 3.0f * left * part * part,
-                                  part * part * part};
-        const float to[2] = {
-            (weights[0] * places[0]) + (weights[1] * places[2]) + (weights[2] * next[0]) + (weights[3] * next[2]),
-            (weights[0] * places[1]) + (weights[1] * places[3]) + (weights[2] * next[1]) + (weights[3] * next[3])};
-        meets = region_line_meets(from, to, box);
-        from[0] = to[0];
-        from[1] = to[1];
-    }
-    return meets;
-}
-
-// 1 where the path of the `count` places at `places` meets the box `box`. Each knot has its two handles around it
-static int region_path_meets(const float *places, unsigned int count, int closed, const float *box)
-{
-    const unsigned int knots = count / 3u;
-    const unsigned int curves = (closed || (knots == 0u)) ? knots : (knots - 1u);
-    int meets = 0;
-    for (unsigned int knot = 0u; !meets && (knot < curves); knot += 1u)
-    {
-        const unsigned int next = ((knot + 1u) < knots) ? (knot + 1u) : 0u;
-        meets = region_curve_meets(&places[(6u * knot) + 2u], &places[6u * next], box);
-    }
-    return meets;
-}
-
-// 1 where the polygon of the `count` places at `places` meets the box `box`, or has it whole inside
-static int region_polygon_meets(const float *places, unsigned int count, const float *box)
-{
-    int meets = region_inside(places, count, box[0], box[1]);
-    for (unsigned int at = 0u; !meets && (at < count); at += 1u)
-    {
-        const unsigned int next = ((at + 1u) < count) ? (at + 1u) : 0u;
-        meets = region_line_meets(&places[2u * at], &places[2u * next], box);
-    }
-    return meets;
-}
-
 // the count of the places of the outline `outline` that are its edge: the hull of a mesh, and each place of another
 static unsigned int region_edge(const Reddo2dSkeleton *skeleton, const Reddo2dBakeOutline *outline)
 {
@@ -21025,9 +20912,7 @@ static void items_boxed(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const float *const held = editor->bone_box;
-    const float box[4] = {arith_min_f32(held[0], held[2]), arith_min_f32(held[1], held[3]),
-                          arith_max_f32(held[0], held[2]), arith_max_f32(held[1], held[3])};
+    const Reddo2dSelectBox box = box_dragged(editor->bone_box);
     // Shear and the Pose tool take no image, and a kind with its selection off takes no box
     const int images = (editor->tool < REDDO2D_TOOL_SHEAR) &&
                        skeleton_editor_option_on(R2D_SKELETON_OPTION_IMAGES, R2D_SKELETON_OPTION_SELECT);
@@ -21045,8 +20930,10 @@ static void items_boxed(const Reddo2dSkeleton *skeleton, void *context)
         const float *const places = &editor->outline_places[2u * outline->first];
         const int closed = skeleton->attachments[outline->attachment].value[REDDO2D_ATTACHMENT_CLOSED] != 0.0;
         const int meets = (outline->type == REDDO2D_ATTACHMENT_PATH)
-                              ? region_path_meets(places, outline->count, closed, box)
-                              : region_polygon_meets(places, region_edge(skeleton, outline), box);
+                              ? EMBED_CALL(reddo2d_box_select.path, Reddo2dBoxSelectCfg, .box = box,
+                                           .places_read = places, .count = outline->count, .closed = closed ? 1u : 0u)
+                              : EMBED_CALL(reddo2d_box_select.polygon, Reddo2dBoxSelectCfg, .box = box,
+                                           .places_read = places, .count = region_edge(skeleton, outline));
         editor->slot_picks[outline->slot / 64u] |= (meets ? 1ULL : 0ULL) << (outline->slot % 64u);
     }
 }
@@ -21085,9 +20972,11 @@ static unsigned int skeleton_editor_image_found(const Reddo2dSkeleton *skeleton,
             continue;
         }
         const unsigned int count = region_edge(skeleton, outline);
-        const float *const places = &editor->outline_places[2u * outline->first];
         const int nearer = (found == REDDO2D_NONE) || (place_of[outline->slot] > place_of[found]);
-        found = (nearer && region_inside(places, count, x, y)) ? outline->slot : found;
+        const int inside = nearer && EMBED_CALL(reddo2d_box_select.inside, Reddo2dBoxSelectCfg,
+                                                .places_read = &editor->outline_places[2u * outline->first],
+                                                .count = count, .from = {x, y});
+        found = inside ? outline->slot : found;
     }
     return found;
 }
