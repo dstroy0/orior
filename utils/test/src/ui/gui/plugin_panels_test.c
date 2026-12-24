@@ -10,16 +10,19 @@
 // A press on a field gives the pane the keys, text typed goes into the field, and Escape lets the keys go. The panels'
 // end leaves none
 #include "../../../../../includes/window/block.h"
+#include "../../../../../ui/cli/src/command_line/pane_commands.h"
 #include "../../../../../ui/cli/src/scripts/scripts.h"
 #include "../../../../../ui/gui/src/plugin_panels.h"
 #include "../cli/cli_check.h"
 
-// the command `name` that the pane hands to the window with its word, run as the window runs a Plugins command
+// the command `name` that the pane hands to the window with its word, run by the CLI
 static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
 {
     (void)context;
-    return EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = name,
-                      .text = (count != 0u) ? words[0] : NULL);
+    int ran = 0;
+    return cli_pane_commands_command(&(CliViewCommandsCfg){
+               .name = name, .words = words, .count = count, .root = NULL, .ran_out = &ran}) &&
+           ran;
 }
 
 // a part of `label` and `command`
@@ -154,15 +157,15 @@ int program_main(int word_count, char **words)
                   !EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .open_out = &open) &&
                   !EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = 0u, .source = CLI_SCRIPTS_PRESS_ROW),
               "a press on a row of no command sends nothing and opens nothing");
-    cli_check(EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = "open-view", .text = "0") &&
+    cli_check(command_ran(NULL, "open-view", (const char *const[]){"0"}, 1u) &&
                   (cli_scripts_panels_displayed() == 0u) &&
-                  EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = "open-view", .text = "x") &&
+                  !command_ran(NULL, "open-view", (const char *const[]){"x"}, 1u) &&
                   (cli_scripts_panels_displayed() == 0u) &&
-                  EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = "open-view", .text = "1") &&
+                  command_ran(NULL, "open-view", (const char *const[]){"1"}, 1u) &&
                   (cli_scripts_panels_displayed() == 1u) &&
-                  !EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = "save", .text = "0"),
-              "Open View by its ID shows the panel of its number, a word not a number shows none other, and no other "
-              "ID is a Plugins command");
+                  !command_ran(NULL, "save", (const char *const[]){"0"}, 1u),
+              "Open View by its ID shows the panel of its number, refuses a word that is not a number, and no other ID is "
+              "a command of a pane");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
 

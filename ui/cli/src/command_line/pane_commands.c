@@ -1,14 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pane_commands.c: the commands of the Commit pane and of the Search pane. Each is a row of one table, with the tool or
-// the choice that it stands for and its function. A notice says what came of a command of git
+// pane_commands.c: the commands of the Commit, Search, Git, Problems and Plugins panes. Each is a row of one table,
+// with the tool or the choice that it stands for and its function. A notice says what came of a command of git
 #include "pane_commands.h"
 
 #include "../code/git.h"
 #include "../editor/files.h"
+#include "../scripts/scripts.h"
 
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/servers/servers.h"
 #include "../../../../includes/text/text.h"
 
 // the calls of the program that holds the open views
@@ -135,6 +137,50 @@ static int pane_search(const CliViewCommandsCfg *args, unsigned int which)
     return 1;
 }
 
+// the choice of the Git pane moves on to the next repository of the tree
+static int pane_repository(const CliViewCommandsCfg *args, unsigned int which)
+{
+    EMBED_CALL(cli_git_log.option, CliGitLogCfg, .which = which, .root = args->root, .now_ms = args->now_ms);
+    return 1;
+}
+
+// the check of the tree starts, or the check that runs stops
+static int pane_check(const CliViewCommandsCfg *args, unsigned int which)
+{
+    (void)which;
+    servers_problems_check(&(ServersProblemsCfg){.root = args->root});
+    return 1;
+}
+
+// A panel of a plugin comes on display, or the plugin takes the press of a tab or of an action. The word of the command
+// is the number of the panel, the tab or the action from 0. The answer is 0 where the plugins have none of that number
+static int pane_panels(const CliViewCommandsCfg *args, unsigned int which)
+{
+    if (args->count == 0u)
+    {
+        return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
+    }
+    const char *const word = args->words[0];
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN});
+    unsigned long long end = 0ULL;
+    const unsigned long long number =
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
+    const unsigned int count = (which == CLI_PANE_PANELS_VIEW) ? cli_scripts_panels_count() : CLI_SCRIPTS_PANEL_PARTS;
+    if ((size == 0ULL) || (end != size) || (number >= (unsigned long long)count))
+    {
+        return 0;
+    }
+    // the number is less than `count`, which an unsigned int holds
+    const unsigned int place = (unsigned int)number;
+    if (which == CLI_PANE_PANELS_VIEW)
+    {
+        EMBED_CALL(cli_scripts_panels.choose, CliScriptsPanelsCfg, .at = place);
+        return 1;
+    }
+    return EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = place,
+                      .source = (which == CLI_PANE_PANELS_TAB) ? CLI_SCRIPTS_PRESS_TAB : CLI_SCRIPTS_PRESS_ACTION);
+}
+
 static const PaneCommand s_changes[] = {
     {"commit", CLI_CHANGES_COMMIT, pane_commit},
     {"commit-push", CLI_CHANGES_COMMIT_PUSH, pane_commit},
@@ -151,8 +197,22 @@ static const PaneCommand s_search[] = {
     {"toggle-structural-search", CLI_SEARCH_SHAPE, pane_search},
     {"toggle-use-regular-expression", CLI_SEARCH_REGEX, pane_search},
 };
+static const PaneCommand s_git[] = {
+    {"repository-picker", CLI_GIT_LOG_REPO, pane_repository},
+};
+static const PaneCommand s_problems[] = {
+    {"check-project", 0u, pane_check},
+};
+static const PaneCommand s_panels[] = {
+    {"execute-action", CLI_PANE_PANELS_ACTION, pane_panels},
+    {"open-view", CLI_PANE_PANELS_VIEW, pane_panels},
+    {"switch-to-tab", CLI_PANE_PANELS_TAB, pane_panels},
+};
 #define CHANGES_COMMANDS (sizeof(s_changes) / sizeof(s_changes[0]))
 #define SEARCH_COMMANDS (sizeof(s_search) / sizeof(s_search[0]))
+#define GIT_COMMANDS (sizeof(s_git) / sizeof(s_git[0]))
+#define PROBLEMS_COMMANDS (sizeof(s_problems) / sizeof(s_problems[0]))
+#define PANELS_COMMANDS (sizeof(s_panels) / sizeof(s_panels[0]))
 
 // the command of `table`, `count` rows, that `args` names run: 1, or 0 where the table has none of the name
 static int pane_ran(const PaneCommand *table, unsigned long long count, const CliViewCommandsCfg *args)
@@ -185,7 +245,9 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args)
 {
     // a row of the menus that runs in the console can have the name of a command of a pane
     return !args->console &&
-           (pane_ran(s_changes, CHANGES_COMMANDS, args) || pane_ran(s_search, SEARCH_COMMANDS, args));
+           (pane_ran(s_changes, CHANGES_COMMANDS, args) || pane_ran(s_search, SEARCH_COMMANDS, args) ||
+            pane_ran(s_git, GIT_COMMANDS, args) || pane_ran(s_problems, PROBLEMS_COMMANDS, args) ||
+            pane_ran(s_panels, PANELS_COMMANDS, args));
 }
 
 void cli_pane_commands_views(const CliPaneCommandsCfg *args)
@@ -201,4 +263,14 @@ const char *cli_pane_commands_changes(const CliPaneCommandsCfg *args)
 const char *cli_pane_commands_search(const CliPaneCommandsCfg *args)
 {
     return pane_named(s_search, SEARCH_COMMANDS, args->which);
+}
+
+const char *cli_pane_commands_git(const CliPaneCommandsCfg *args)
+{
+    return pane_named(s_git, GIT_COMMANDS, args->which);
+}
+
+const char *cli_pane_commands_panels(const CliPaneCommandsCfg *args)
+{
+    return pane_named(s_panels, PANELS_COMMANDS, args->which);
 }

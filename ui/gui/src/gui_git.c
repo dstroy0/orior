@@ -6,6 +6,7 @@
 
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/code/git.h"
+#include "../../cli/src/command_line/pane_commands.h"
 #include "changes.h"
 #include "explorer.h"
 
@@ -107,20 +108,6 @@ static unsigned int git_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// the catalog's ID of the command that the choice of repository runs
-#define GIT_REPOSITORY_COMMAND "repository-picker"
-
-int gui_git_command_run(const GuiPaneCfg *args)
-{
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = GIT_REPOSITORY_COMMAND, .cap = NAME_MAX_LEN}))
-    {
-        return 0;
-    }
-    EMBED_CALL(cli_git_log.option, CliGitLogCfg, .which = CLI_GIT_LOG_REPO, .root = args->root,
-               .now_ms = clock_milliseconds());
-    return 1;
-}
-
 // An action taken: the field takes the keys. The choice runs its command through the window, which runs every command
 static void git_action(const GuiPaneCfg *args)
 {
@@ -132,9 +119,10 @@ static void git_action(const GuiPaneCfg *args)
         }
         return;
     }
-    if ((args->which == CLI_GIT_LOG_REPO) && (args->command_run != NULL))
+    const char *const command = EMBED_CALL(cli_pane_commands.git, CliPaneCommandsCfg, .which = args->which);
+    if ((command[0] != '\0') && (args->command_run != NULL))
     {
-        (void)args->command_run(args->context, GIT_REPOSITORY_COMMAND, NULL, 0u);
+        (void)args->command_run(args->context, command, NULL, 0u);
     }
 }
 

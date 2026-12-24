@@ -4,13 +4,16 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/command_line/pane_commands.c
 //
-// The source compiles here with stand-ins for the changes of git and for the search. Thus no case commits, pulls or
-// pushes. A case reads the calls that the commands make, in their order, and the notice of each
+// The source compiles here with stand-ins for git, for the search, for the check of the tree and for the plugins. Thus
+// no case commits, pulls or pushes. A case reads the calls that the commands make, in their order, and the notice of
+// each
 #include "includes/command_line/command_line.h"
 #include "includes/messages/messages.h"
+#include "includes/servers/servers.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/command_line/pane_commands.h"
 #include "ui/cli/src/editor/files.h"
+#include "ui/cli/src/scripts/scripts.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls made, each a word with a space before it
@@ -110,6 +113,40 @@ static void option_given(const CliSearchPaneCfg *args)
     called("search");
 }
 
+static void repository_given(const CliGitLogCfg *args)
+{
+    TEST_ASSERT_EQUAL_UINT(CLI_GIT_LOG_REPO, args->which);
+    TEST_ASSERT_EQUAL_STRING("tree", args->root);
+    called("repository");
+}
+
+static void check_given(const ServersProblemsCfg *args)
+{
+    TEST_ASSERT_EQUAL_STRING("tree", args->root);
+    called("check");
+}
+
+// the plugins have two panels, and the panel on display has one tab and one action
+static unsigned int panels_given(void)
+{
+    return 2u;
+}
+
+static void choose_given(const CliScriptsPanelsCfg *args)
+{
+    called((args->at == 0u) ? "panel-0" : "panel-1");
+}
+
+static int press_given(const CliScriptsPanelsCfg *args)
+{
+    if (args->at != 0u)
+    {
+        return 0;
+    }
+    called((args->source == CLI_SCRIPTS_PRESS_TAB) ? "tab" : "action");
+    return 1;
+}
+
 static char s_notice[ERR_MSG_MAX_LEN];
 static int s_failed;
 
@@ -143,14 +180,24 @@ static const CliChangesNs s_test_changes = {.commit = commit_given,
                                             .refusal = refusal_given,
                                             .rollback = rollback_given};
 static const CliSearchPaneNs s_test_search = {.option = option_given};
+static const CliGitLogNs s_test_log = {.option = repository_given};
+static const CliScriptsPanelsNs s_test_panels = {.choose = choose_given, .press = press_given};
 
 #define cli_changes s_test_changes
 #define cli_search_pane s_test_search
 #define notice_post notice_given
+#define cli_git_log s_test_log
+#define cli_scripts_panels s_test_panels
+#define cli_scripts_panels_count panels_given
+#define servers_problems_check check_given
 #include "ui/cli/src/command_line/pane_commands.c"
 #undef cli_changes
 #undef cli_search_pane
 #undef notice_post
+#undef cli_git_log
+#undef cli_scripts_panels
+#undef cli_scripts_panels_count
+#undef servers_problems_check
 
 void setUp(void)
 {
@@ -170,13 +217,24 @@ void tearDown(void)
 {
 }
 
-// what the command `name` gave, -1 where no pane has a command of the name
-static int ran(const char *name)
+// what the command `name` gave with its first word `word`, NULL for none. -1 where no pane has a command of the name
+static int ran_with(const char *name, const char *word)
 {
     int answer = -1;
-    (void)cli_pane_commands_command(
-        &(CliViewCommandsCfg){.name = name, .root = "tree", .now_ms = 1000ULL, .ran_out = &answer});
+    const char *const words[1] = {word};
+    (void)cli_pane_commands_command(&(CliViewCommandsCfg){.name = name,
+                                                          .words = words,
+                                                          .count = (word != NULL) ? 1u : 0u,
+                                                          .root = "tree",
+                                                          .now_ms = 1000ULL,
+                                                          .ran_out = &answer});
     return answer;
+}
+
+// what the command `name` gave with no word
+static int ran(const char *name)
+{
+    return ran_with(name, NULL);
 }
 
 void test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it(void)
@@ -267,4 +325,48 @@ void test_each_choice_of_the_search_turns_by_its_command_and_a_button_has_the_na
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_pane_commands.changes, CliPaneCommandsCfg, .which = CLI_CHANGES_FIELD));
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_pane_commands.search, CliPaneCommandsCfg, .which = CLI_SEARCH_FIELD));
     TEST_ASSERT_EQUAL_INT(-1, ran("save"));
+}
+
+void test_the_repository_moves_on_and_the_check_of_the_tree_starts(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("repository-picker"));
+    TEST_ASSERT_EQUAL_INT(1, ran("check-project"));
+    TEST_ASSERT_EQUAL_STRING(" repository check", s_calls);
+    TEST_ASSERT_EQUAL_STRING("repository-picker",
+                             EMBED_CALL(cli_pane_commands.git, CliPaneCommandsCfg, .which = CLI_GIT_LOG_REPO));
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_pane_commands.git, CliPaneCommandsCfg, .which = CLI_GIT_LOG_FIELD));
+}
+
+void test_a_button_of_the_plugins_runs_its_command_with_its_number(void)
+{
+    static const unsigned int s_buttons[3] = {CLI_PANE_PANELS_VIEW, CLI_PANE_PANELS_TAB, CLI_PANE_PANELS_ACTION};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        const char *const name = EMBED_CALL(cli_pane_commands.panels, CliPaneCommandsCfg, .which = s_buttons[at]);
+        TEST_ASSERT_EQUAL_INT(1, ran_with(name, "0"));
+        // a word that is not a number, and a number that the plugins have not
+        TEST_ASSERT_EQUAL_INT(0, ran_with(name, "x"));
+        TEST_ASSERT_EQUAL_INT(0, ran_with(name, "1x"));
+        TEST_ASSERT_EQUAL_INT(0, ran_with(name, ""));
+        TEST_ASSERT_EQUAL_INT(0, ran_with(name, "2"));
+        TEST_ASSERT_EQUAL_INT(0, ran_with(name, "99"));
+    }
+    TEST_ASSERT_EQUAL_STRING(" panel-0 tab action", s_calls);
+    TEST_ASSERT_EQUAL_INT(1, ran_with("open-view", "1"));
+    TEST_ASSERT_EQUAL_STRING(" panel-0 tab action panel-1", s_calls);
+}
+
+void test_a_command_of_the_plugins_with_no_number_asks_a_person_for_it(void)
+{
+    (void)cli_view_commands_question_taken();
+    EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
+    TEST_ASSERT_EQUAL_INT(1, ran("open-view"));
+    EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
+    const CliViewQuestion *const question = cli_view_commands_question_taken();
+    TEST_ASSERT_NOT_NULL(question);
+    TEST_ASSERT_EQUAL_STRING("open-view", question->command);
+    // a command that no person chose asks nothing
+    TEST_ASSERT_EQUAL_INT(0, ran("open-view"));
+    TEST_ASSERT_NULL(cli_view_commands_question_taken());
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
 }

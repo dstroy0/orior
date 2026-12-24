@@ -1,11 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pane_commands.h: the commands of the Commit pane and of the Search pane. A button of a pane takes the name of its
-// command here, and the menus, the keys and the door run the same command (pane_commands.c)
+// pane_commands.h: the commands of the Commit, Search, Git, Problems and Plugins panes. A button of a pane takes the
+// name of its command here, and the menus, the keys and the door run the same command (pane_commands.c)
 #ifndef CLI_PANE_COMMANDS_H
 #define CLI_PANE_COMMANDS_H
 #include "embed_dispatch_layout.h"
 #include "view_commands.h"
+
+// What a button of the Plugins pane is: the choice of a panel, a tab of the panel or an action of the panel. The word
+// of its command is its number from 0
+#define CLI_PANE_PANELS_VIEW 0u
+#define CLI_PANE_PANELS_TAB 1u
+#define CLI_PANE_PANELS_ACTION 2u
 
 typedef struct CliPaneCommandsCfg CliPaneCommandsCfg;
 
@@ -19,6 +25,10 @@ void cli_pane_commands_views(const CliPaneCommandsCfg *args);
 const char *cli_pane_commands_changes(const CliPaneCommandsCfg *args);
 // the name of the command that the choice `which` of the Search pane runs, empty where it runs none
 const char *cli_pane_commands_search(const CliPaneCommandsCfg *args);
+// the name of the command that the choice `which` of the Git pane runs, empty where it runs none
+const char *cli_pane_commands_git(const CliPaneCommandsCfg *args);
+// the name of the command that a button of the Plugins pane runs, with `which` as one of CLI_PANE_PANELS_*
+const char *cli_pane_commands_panels(const CliPaneCommandsCfg *args);
 
 struct CliPaneCommandsCfg
 {
@@ -33,12 +43,16 @@ typedef struct
     void (*views)(const CliPaneCommandsCfg *args);
     const char *(*changes)(const CliPaneCommandsCfg *args);
     const char *(*search)(const CliPaneCommandsCfg *args);
+    const char *(*git)(const CliPaneCommandsCfg *args);
+    const char *(*panels)(const CliPaneCommandsCfg *args);
 } CliPaneCommandsNs;
-EMBED_TABLE_LAYOUT(CliPaneCommandsNs, views, changes, search);
+EMBED_TABLE_LAYOUT(CliPaneCommandsNs, views, changes, search, git, panels);
 EMBED_TABLE_STORAGE CliPaneCommandsNs cli_pane_commands EMBED_UNUSED = {
     .views = cli_pane_commands_views,
     .changes = cli_pane_commands_changes,
     .search = cli_pane_commands_search,
+    .git = cli_pane_commands_git,
+    .panels = cli_pane_commands_panels,
 };
 
 #endif

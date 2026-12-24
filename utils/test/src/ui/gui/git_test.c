@@ -13,10 +13,20 @@
 // file.
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
+#include "../../../../../ui/cli/src/command_line/pane_commands.h"
 #include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/git.h"
 #include "../cli/cli_check.h"
+
+// the command `name` that the pane hands to the window, run by the CLI in the tree at `context`
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    int ran = 0;
+    return cli_pane_commands_command(&(CliViewCommandsCfg){
+               .name = name, .words = words, .count = count, .root = context, .ran_out = &ran}) &&
+           ran;
+}
 
 // The call reads the row `at` of the part's own rows. It copies the label, the command and the args into `text`, at
 // LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN, and points the three into it. It gives 1, or 0 past the
@@ -271,10 +281,10 @@ int program_main(int word_count, char **words)
               "a press in the field lands on it");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_GIT_LOG_FIELD, .root = s_root);
     cli_check(pane.keys, "the field pressed takes the keys");
-    cli_check(EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = "repository-picker", .root = s_root) &&
+    cli_check(command_ran(s_root, "repository-picker", NULL, 0u) &&
                   (EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &repos) != NULL) && (repos == 1u) &&
-                  !EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = "save", .root = s_root),
-              "Repository Picker runs by its ID and keeps the one repository, and no other ID is a Git command");
+                  !command_ran(s_root, "save", NULL, 0u),
+              "Repository Picker runs by its ID and keeps the one repository, and no other ID is a command of a pane");
     cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "first", .length = 5ULL,
                          .root = s_root) &&
                   (EMBED_CALL(cli_git_log.query, CliGitLogCfg, .text_out = query) == 5ULL) &&

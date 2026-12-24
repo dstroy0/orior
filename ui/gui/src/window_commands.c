@@ -479,36 +479,6 @@ EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
     return 1;
 }
 
-// The commands of the Changes, Problems, Search, Git and Plugins panes, which their tools run too. A Changes command
-// runs in the pane's own code. A commit saves every view first, and a roll back reads the open views of its files
-// again. Check the Project starts the check of the tree, or stops the check that runs.
-//
-// A Search choice turns, and the Git choice of repository moves on. A Plugins command takes its first word as the
-// number of a panel, a tab or an action. The Sessions menu's Pull is a console row, and it runs as that row. 1 where
-// `name` is one of them, else 0
-EMBED_INLINE int window_panes_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "check-project"))
-    {
-        servers_problems_check(&(ServersProblemsCfg){.root = command_line_root()});
-        window->pending = 1;
-        return 1;
-    }
-    if ((args->item != NULL) && args->item->console)
-    {
-        return 0;
-    }
-    if (!EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = args->name, .root = command_line_root()) &&
-        !EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = args->name,
-                    .text = (args->count != 0u) ? args->words[0] : NULL))
-    {
-        return 0;
-    }
-    window->pending = 1;
-    return 1;
-}
-
 // The editor's split as its commands run it. Split Right and Split Down open the split in their direction, or turn
 // an open split that way. The view beside is the view on display before, else the view on display. A tab's Split
 // Right and Split Down put that tab's view beside.
@@ -1033,10 +1003,6 @@ int window_command_run(const GuiWindowCtx *args)
                         .count = args->count))
     {
         // a test command of the Run menu ran
-    }
-    else if (EMBED_CALL(window_panes_run, GuiWindowCtx, .window = window, .name = name, .item = args->item))
-    {
-        // a command of the Changes or the Problems pane ran
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "update-snapshots"))
     {
