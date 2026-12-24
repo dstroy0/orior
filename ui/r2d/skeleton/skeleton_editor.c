@@ -17,6 +17,7 @@
 #include "../../../includes/reddo/reddo2d/draw_order.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/edit_mesh.h"
+#include "../../../includes/reddo/reddo2d/edit_mesh_place.h"
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/edit_weights.h"
 #include "../../../includes/reddo/reddo2d/edit_weights_tool.h"
@@ -1679,12 +1680,6 @@ static float skeleton_editor_mesh_image_at(const Reddo2dEditMesh *mesh, float x,
 // the place `image` on the image in the frame into `place_out`, while the viewport shows the whole image
 // (skeleton_editor.c)
 static void skeleton_editor_mesh_placed(const float *image, float *place_out);
-// The place `x`, `y` in the triangle of the places `one`, `two` and `three`, as the shares of the three corners into
-// `share`. The answer is the double of the area of the triangle, and 0 gives no shares (skeleton_editor.c)
-static float skeleton_editor_mesh_shares(const float *one, const float *two, const float *three, float x, float y,
-                                         float *share);
-// the sides of an image
-#define SKELETON_MESH_SIDES 4u
 // The sides of the image near a vertex of the drag, while Deformed is on. The answer holds the two ends of each in the
 // frame, and their count goes into `count_out` (skeleton_editor.c)
 static const float *skeleton_editor_mesh_borders(unsigned int *count_out);
@@ -13659,79 +13654,14 @@ unsigned int r2d_skeleton_mesh_turned(const R2dSkeletonEditorCfg *args)
 //
 // The mesh can bend the image. Thus the line follows the triangle at the vertex, and it is exact at the vertex
 
-// the reach of a side of the image, in reaches of the press
-#define MESH_BORDER_NEAR 4.0f
-
-// The place `image` on the image in the frame through the first triangle of the mesh at the vertex `vertex` that has an
-// area, into `place_out`. 1, or 0 where no triangle has one
-static int border_placed(unsigned int vertex, const float *image, float *place_out)
-{
-    const Reddo2dEditMesh *const mesh = &s_skeleton_mesh.mesh;
-    for (unsigned int at = 0u; at < mesh->triangles; at += 1u)
-    {
-        const unsigned int *const corner = &mesh->triangle[3u * at];
-        if ((corner[0] != vertex) && (corner[1] != vertex) && (corner[2] != vertex))
-        {
-            continue;
-        }
-        float place[3][2];
-        for (unsigned int each = 0u; each < 3u; each += 1u)
-        {
-            place[each][0] = mesh->uv[2u * corner[each]] * mesh->width;
-            place[each][1] = mesh->uv[(2u * corner[each]) + 1u] * mesh->height;
-        }
-        float share[3];
-        if (skeleton_editor_mesh_shares(place[0], place[1], place[2], image[0], image[1], share) == 0.0f)
-        {
-            continue;
-        }
-        for (unsigned int axis = 0u; axis < 2u; axis += 1u)
-        {
-            place_out[axis] = (share[0] * mesh->set.world[(2u * corner[0]) + axis]) +
-                              (share[1] * mesh->set.world[(2u * corner[1]) + axis]) +
-                              (share[2] * mesh->set.world[(2u * corner[2]) + axis]);
-        }
-        return 1;
-    }
-    return 0;
-}
-
 static const float *skeleton_editor_mesh_borders(unsigned int *count_out)
 {
-    static float s_borders[4u * SKELETON_MESH_SIDES];
+    static float s_borders[4u * REDDO2D_MESH_PLACE_SIDES];
     const SkeletonMeshEdit *const edit = &s_skeleton_mesh;
-    const Reddo2dEditMesh *const mesh = &edit->mesh;
-    *count_out = 0u;
-    if ((edit->drag != SKELETON_MESH_DRAG_MOVE) || skeleton_editor_mesh_flat())
-    {
-        return s_borders;
-    }
-    const float wide = mesh->width;
-    const float high = mesh->height;
-    // the two ends of the left, the right, the top and the bottom side on the image
-    const float ends[SKELETON_MESH_SIDES][4] = {
-        {0.0f, 0.0f, 0.0f, high}, {wide, 0.0f, wide, high}, {0.0f, 0.0f, wide, 0.0f}, {0.0f, high, wide, high}};
-    for (unsigned int side = 0u; side < SKELETON_MESH_SIDES; side += 1u)
-    {
-        float nearest = edit->grip * MESH_BORDER_NEAR;
-        unsigned int found = REDDO2D_NONE;
-        for (unsigned int vertex = 0u; vertex < mesh->set.vertices; vertex += 1u)
-        {
-            const int picked = ((edit->picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
-            const float x = mesh->uv[2u * vertex] * wide;
-            const float y = mesh->uv[(2u * vertex) + 1u] * high;
-            const float ways[SKELETON_MESH_SIDES] = {x, wide - x, y, high - y};
-            const int near = picked && (ways[side] <= nearest);
-            found = near ? vertex : found;
-            nearest = near ? ways[side] : nearest;
-        }
-        float *const line = &s_borders[4u * *count_out];
-        if ((found != REDDO2D_NONE) && border_placed(found, &ends[side][0], &line[0]) &&
-            border_placed(found, &ends[side][2], &line[2]))
-        {
-            *count_out += 1u;
-        }
-    }
+    const int shows = (edit->drag == SKELETON_MESH_DRAG_MOVE) && !skeleton_editor_mesh_flat();
+    *count_out = shows ? EMBED_CALL(reddo2d_mesh_place.bordered, Reddo2dMeshPlaceCfg, .mesh_read = &edit->mesh,
+                                    .vertex_picks = edit->picks, .grip = edit->grip, .lines_out = s_borders)
+                       : 0u;
     return s_borders;
 }
 
@@ -13747,12 +13677,6 @@ static const float *skeleton_editor_mesh_borders(unsigned int *count_out)
 
 // the alpha of the image of the mesh while Dim is on
 #define MESH_DIM 0.35f
-// the least area of a triangle that maps a place of the frame to the image
-#define MESH_AREA 0.000001f
-// The bytes that a new mesh adds to the text at most. A number takes MESH_NUMBER of them, and a weight takes the name
-// of its bone too. The statement and the words of its lists take MESH_WORDS
-#define MESH_NUMBER 24u
-#define MESH_WORDS 4096u
 
 // the mesh of the text at a change, and the mesh that the change makes
 static Reddo2dEditMesh s_mesh_text;
@@ -13796,66 +13720,15 @@ static int skeleton_editor_mesh_still(void)
 
 static void skeleton_editor_mesh_placed(const float *image, float *place_out)
 {
-    const Reddo2dEditMesh *const corners = &s_skeleton_mesh.corners;
-    const float *const world = corners->set.world;
-    // the corners go round the image from its top left, and an image has a size
-    const float across = image[0] / corners->width;
-    const float down = image[1] / corners->height;
-    place_out[0] = world[0] + (across * (world[2] - world[0])) + (down * (world[6] - world[0]));
-    place_out[1] = world[1] + (across * (world[3] - world[1])) + (down * (world[7] - world[1]));
-}
-
-static float skeleton_editor_mesh_shares(const float *one, const float *two, const float *three, float x, float y,
-                                         float *share)
-{
-    const float area = ((two[0] - one[0]) * (three[1] - one[1])) - ((three[0] - one[0]) * (two[1] - one[1]));
-    if (arith_abs_f32(area) <= MESH_AREA)
-    {
-        return 0.0f;
-    }
-    share[1] = (((x - one[0]) * (three[1] - one[1])) - ((three[0] - one[0]) * (y - one[1]))) / area;
-    share[2] = (((two[0] - one[0]) * (y - one[1])) - ((x - one[0]) * (two[1] - one[1]))) / area;
-    share[0] = 1.0f - share[1] - share[2];
-    return arith_abs_f32(area);
-}
-
-// The place `x`, `y` of the frame on the image of `from` as its triangles lie, into `image_out`. The answer is the
-// scale from the frame to the image, or 0 where no triangle has an area
-static float mesh_image_over(const Reddo2dEditMesh *from, float x, float y, float *image_out)
-{
-    const float *const world = from->set.world;
-    float least = 0.0f;
-    float scale = 0.0f;
-    // the triangle that holds the place has the greatest least share, and outside the mesh the nearest one goes on
-    for (unsigned int at = 0u; at < from->triangles; at += 1u)
-    {
-        const unsigned int *const corner = &from->triangle[3u * at];
-        float share[3];
-        const float area = skeleton_editor_mesh_shares(&world[2u * corner[0]], &world[2u * corner[1]],
-                                                       &world[2u * corner[2]], x, y, share);
-        const float low = arith_min_f32(share[0], arith_min_f32(share[1], share[2]));
-        if ((area == 0.0f) || ((scale != 0.0f) && (low <= least)))
-        {
-            continue;
-        }
-        const float *const one = &from->uv[2u * corner[0]];
-        const float *const two = &from->uv[2u * corner[1]];
-        const float *const three = &from->uv[2u * corner[2]];
-        image_out[0] = ((share[0] * one[0]) + (share[1] * two[0]) + (share[2] * three[0])) * from->width;
-        image_out[1] = ((share[0] * one[1]) + (share[1] * two[1]) + (share[2] * three[1])) * from->height;
-        const float side = (((two[0] - one[0]) * (three[1] - one[1])) - ((three[0] - one[0]) * (two[1] - one[1]))) *
-                           from->width * from->height;
-        // the root of the share of the areas is the share of the lengths
-        const float grown = arith_root_f32(arith_abs_f32(side) / area);
-        least = (grown > 0.0f) ? low : least;
-        scale = (grown > 0.0f) ? grown : scale;
-    }
-    return scale;
+    EMBED_CALL(reddo2d_mesh_place.cornered, Reddo2dMeshPlaceCfg, .mesh_read = &s_skeleton_mesh.corners, .x = image[0],
+               .y = image[1], .place_out = place_out);
 }
 
 static float skeleton_editor_mesh_image_at(const Reddo2dEditMesh *mesh, float x, float y, float *image_out)
 {
-    return mesh_image_over(skeleton_editor_mesh_flat() ? &s_skeleton_mesh.corners : mesh, x, y, image_out);
+    return EMBED_CALL(reddo2d_mesh_place.imaged, Reddo2dMeshPlaceCfg,
+                      .mesh_read = skeleton_editor_mesh_flat() ? &s_skeleton_mesh.corners : mesh, .x = x, .y = y,
+                      .place_out = image_out);
 }
 
 // the places of the vertices of the mesh in the frame, as the viewport shows them
@@ -13898,28 +13771,12 @@ static unsigned int mesh_text_taken(const Reddo2dSkeleton *skeleton, const Reddo
                : REDDO2D_NONE;
 }
 
-// The bytes that the text takes at most with the mesh `made` in it. Each deform key can take an offset for each vertex
-static size_t mesh_room(const Reddo2dSkeleton *skeleton, unsigned long long length, const Reddo2dEditMesh *made)
-{
-    size_t deforms = 0u;
-    for (unsigned int key = 0u; (made->renewed == 0u) && (key < skeleton->count.keys); key += 1u)
-    {
-        deforms += (skeleton->keys[key].timeline == REDDO2D_TIMELINE_DEFORM) ? 1u : 0u;
-    }
-    const size_t numbers = ((size_t)made->set.vertices * 2u * (deforms + 1u)) + made->set.numbers +
-                           ((size_t)made->edges * 2u) + ((size_t)made->triangles * 3u);
-    // A text is under REDDO2D_FILE_BYTES, and the rooms of a mesh inside its bounds fit a size. Each line of `bind` has
-    // the name of its bone and its numbers
-    const size_t binds = (size_t)made->set.binds * (REDDO2D_CHAIN_BYTES + (REDDO2D_BIND_NUMBERS * MESH_NUMBER));
-    return (size_t)length + (numbers * MESH_NUMBER) + ((size_t)made->set.weights * REDDO2D_CHAIN_BYTES) + binds +
-           MESH_WORDS;
-}
-
 // The mesh `made` of the attachment `at` onto the run of the read, in place of the mesh of the text
 static void mesh_run_made(MeshEditRead *read, const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int at,
                           const Reddo2dEditMesh *made)
 {
-    const size_t room = mesh_room(skeleton, read->run.length, made);
+    const size_t room = EMBED_CALL(reddo2d_mesh_place.mesh_room, Reddo2dMeshPlaceCfg, .skeleton_read = skeleton,
+                                   .length = read->run.length, .mesh_read = made);
     read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
     if (read->run.cell == NULL)
     {
@@ -14476,22 +14333,6 @@ static int mesh_picked(unsigned int vertex)
     return ((s_skeleton_mesh.picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
 }
 
-// The vertex nearest `x`, `y` inside `grip` of it, among the `count` places at `places`. REDDO2D_NONE for none
-static unsigned int mesh_vertex_near(const float *places, unsigned int count, float x, float y, float grip)
-{
-    float nearest = grip * grip;
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int vertex = 0u; vertex < count; vertex += 1u)
-    {
-        const float across = places[2u * vertex] - x;
-        const float down = places[(2u * vertex) + 1u] - y;
-        const float far = (across * across) + (down * down);
-        found = (far <= nearest) ? vertex : found;
-        nearest = (far <= nearest) ? far : nearest;
-    }
-    return found;
-}
-
 // the places of the hull of New in the frame
 static void mesh_drawn_placed(void)
 {
@@ -14629,7 +14470,9 @@ int r2d_skeleton_mesh_deleted(const R2dSkeletonEditorCfg *args)
 static unsigned int mesh_drawn_pressed(const R2dSkeletonEditorCfg *args, const float *image)
 {
     SkeletonMeshEdit *const edit = &s_skeleton_mesh;
-    const unsigned int found = mesh_vertex_near(edit->drawn_places, edit->drawn_count, args->x, args->y, args->grip);
+    const unsigned int found =
+        EMBED_CALL(reddo2d_mesh_place.nearest, Reddo2dMeshPlaceCfg, .places_read = edit->drawn_places,
+                   .count = edit->drawn_count, .x = args->x, .y = args->y, .grip = args->grip);
     // a double press deletes the vertex, and the first press of it on the first vertex closes the hull before
     if ((found == 0u) && (edit->drawn_count >= MESH_HULL))
     {
@@ -14738,7 +14581,9 @@ unsigned int r2d_skeleton_mesh_pressed(const R2dSkeletonEditorCfg *args)
     // Shift of Create takes no vertex
     const int free = creates && ((args->keep & REDDO2D_EDIT_ANGLE) != 0u);
     const unsigned int vertex =
-        free ? REDDO2D_NONE : mesh_vertex_near(edit->places, edit->mesh.set.vertices, args->x, args->y, args->grip);
+        free ? REDDO2D_NONE
+             : EMBED_CALL(reddo2d_mesh_place.nearest, Reddo2dMeshPlaceCfg, .places_read = edit->places,
+                          .count = edit->mesh.set.vertices, .x = args->x, .y = args->y, .grip = args->grip);
     if (vertex != REDDO2D_NONE)
     {
         return mesh_vertex_pressed(args, vertex, image);
@@ -14783,7 +14628,9 @@ static void mesh_edge_followed(float x, float y, float grip, unsigned int keep)
     const float *const from = &edit->places[2u * edit->vertex];
     const int straight = (keep & REDDO2D_EDIT_ANGLE) != 0u;
     const int level = arith_abs_f32(x - from[0]) >= arith_abs_f32(y - from[1]);
-    edit->target = straight ? REDDO2D_NONE : mesh_vertex_near(edit->places, edit->mesh.set.vertices, x, y, grip);
+    edit->target = straight ? REDDO2D_NONE
+                            : EMBED_CALL(reddo2d_mesh_place.nearest, Reddo2dMeshPlaceCfg, .places_read = edit->places,
+                                         .count = edit->mesh.set.vertices, .x = x, .y = y, .grip = grip);
     const int joins = edit->target != REDDO2D_NONE;
     edit->end[0] = joins ? edit->places[2u * edit->target] : ((straight && !level) ? from[0] : x);
     edit->end[1] = joins ? edit->places[(2u * edit->target) + 1u] : ((straight && level) ? from[1] : y);
@@ -15793,24 +15640,6 @@ void r2d_skeleton_paths_switched(const R2dSkeletonEditorCfg *args)
 // the place of each vertex of the path before its edit, REDDO2D_NONE for a new one
 static unsigned int s_paths_sources[REDDO2D_EDIT_VERTICES];
 
-// The bytes that the text takes at most with the vertices `made` in it. Each deform key can take two numbers for each
-// weight, or for each vertex of a path with no weights
-static size_t paths_room(const Reddo2dSkeleton *skeleton, unsigned int length, const Reddo2dEditVertices *made)
-{
-    size_t deforms = 0u;
-    for (unsigned int key = 0u; key < skeleton->count.keys; key += 1u)
-    {
-        deforms += (skeleton->keys[key].timeline == REDDO2D_TIMELINE_DEFORM) ? 1u : 0u;
-    }
-    // the last count is that of the lengths of a path, one at most for each vertex
-    const size_t moved = (size_t)made->vertices + made->weights;
-    const size_t numbers = (moved * 2u * deforms) + made->numbers + made->vertices;
-    // a text is under REDDO2D_FILE_BYTES, and the vertices of a path inside its bound fit a size
-    const size_t binds = (size_t)made->binds * (REDDO2D_CHAIN_BYTES + (REDDO2D_BIND_NUMBERS * MESH_NUMBER));
-    return (size_t)length + (numbers * MESH_NUMBER) + ((size_t)made->weights * REDDO2D_CHAIN_BYTES) + binds +
-           MESH_WORDS;
-}
-
 // 1 where the `bytes` bytes of the run of the read differ from the lines of the text that they replace
 static int paths_differ(const SkeletonVertexRead *read, const unsigned int *places, size_t bytes)
 {
@@ -15828,7 +15657,9 @@ static int paths_differ(const SkeletonVertexRead *read, const unsigned int *plac
 static void paths_carried(SkeletonVertexRead *read, const Reddo2dEditCfg *change)
 {
     const Reddo2dEditVertices *const made = change->vertices_read;
-    const size_t room = paths_room(change->skeleton_read, read->length, made);
+    const size_t room =
+        EMBED_CALL(reddo2d_mesh_place.vertices_room, Reddo2dMeshPlaceCfg, .skeleton_read = change->skeleton_read,
+                   .length = read->length, .vertices_read = made);
     read->run.text = read->text;
     read->run.length = read->length;
     read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
@@ -28058,8 +27889,10 @@ static int weights_loop_picked(const R2dSkeletonEditorCfg *press)
     weights_table_read();
     float image[2] = {0.0f, 0.0f};
     unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
-    const float scale =
-        (s_weights.ready && s_weights.mesh) ? mesh_image_over(&s_mesh_text, press->x, press->y, image) : 0.0f;
+    const float scale = (s_weights.ready && s_weights.mesh)
+                            ? EMBED_CALL(reddo2d_mesh_place.imaged, Reddo2dMeshPlaceCfg, .mesh_read = &s_mesh_text,
+                                         .x = press->x, .y = press->y, .place_out = image)
+                            : 0.0f;
     if ((scale == 0.0f) ||
         !EMBED_CALL(reddo2d_edit_mesh.edge_picked, Reddo2dEditCfg, .mesh_read = &s_mesh_text, .x = image[0],
                     .y = image[1], .grip = press->grip * scale, .picks_out = picks, .options = REDDO2D_MESH_LOOP))
