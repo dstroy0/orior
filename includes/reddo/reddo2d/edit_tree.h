@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_tree.h: the edits of the selected nodes of the tree of Spine, any count of them and of any type. Each edit is
 // one run of the text. Delete is in edit_tree_delete.c, Rename is in edit_tree_rename.c, and Duplicate is in
-// edit_tree_duplicate.c
+// edit_tree_duplicate.c. The options that some nodes have a use for are in edit_tree_offers.c
 #ifndef REDDO2D_EDIT_TREE_H
 #define REDDO2D_EDIT_TREE_H
 
@@ -30,6 +30,11 @@ typedef struct Reddo2dEditTreeCfg Reddo2dEditTreeCfg;
 // copies the bones and the target of a constraint
 #define REDDO2D_DUPLICATE_CONSTRAINTS 16u
 #define REDDO2D_DUPLICATE_BONES 32u
+
+// The options of Rename that rename what has the same name. With the first, the `slot` of a bone with the name of the
+// bone takes the new name too. With the second, the attachment of a renamed `slot` with the name of the `slot` does
+#define REDDO2D_RENAME_SLOT 64u
+#define REDDO2D_RENAME_ATTACHMENT 128u
 
 // What a delete takes away besides the nodes that it names, for the message of the editor
 typedef struct
@@ -84,6 +89,12 @@ int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args);
 // is a skin or a bone with no parent, or where a name is too long. 0 too where the new text does not read, and
 // where `out` or the pool of `owner` is full
 int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args);
+// The name that Rename takes for the first node at `nodes_read`, as the tree shows it, or NULL for no such node
+const char *reddo2d_edit_tree_named(const Reddo2dEditTreeCfg *args);
+// The options of Delete, Rename and Duplicate that the `nodes` nodes at `nodes_read` have a use for. An option that
+// needs another one is an offer only while `options` has the other one. The answer is 0 where a node is not in its
+// table
+unsigned int reddo2d_edit_tree_offered(const Reddo2dEditTreeCfg *args);
 
 struct Reddo2dEditTreeCfg
 {
@@ -107,12 +118,16 @@ typedef struct
     int (*deleted)(const Reddo2dEditTreeCfg *args);
     int (*renamed)(const Reddo2dEditTreeCfg *args);
     int (*duplicated)(const Reddo2dEditTreeCfg *args);
+    const char *(*named)(const Reddo2dEditTreeCfg *args);
+    unsigned int (*offered)(const Reddo2dEditTreeCfg *args);
 } Reddo2dEditTreeNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, renamed, duplicated);
+EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, renamed, duplicated, named, offered);
 EMBED_TABLE_STORAGE Reddo2dEditTreeNs reddo2d_edit_tree EMBED_UNUSED = {
     .deleted = reddo2d_edit_tree_deleted,
     .renamed = reddo2d_edit_tree_renamed,
     .duplicated = reddo2d_edit_tree_duplicated,
+    .named = reddo2d_edit_tree_named,
+    .offered = reddo2d_edit_tree_offered,
 };
 
 #endif

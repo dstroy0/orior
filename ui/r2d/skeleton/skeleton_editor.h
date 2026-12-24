@@ -391,8 +391,10 @@ typedef struct
 #define R2D_SKELETON_COLOR_DIGITS "0123456789abcdefABCDEF"
 // the field of the number of bones of Split (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_SPLIT (R2D_SKELETON_FIELD_COLOR + 1u)
+// the field of the name in the pane of Rename (skeleton_editor.c)
+#define R2D_SKELETON_FIELD_RENAME (R2D_SKELETON_FIELD_SPLIT + 1u)
 // the fields of an event, in the order of R2D_SKELETON_EVENT_* (skeleton_editor.c)
-#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_SPLIT + 1u)
+#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_RENAME + 1u)
 // the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
 #define R2D_SKELETON_FIELD_DIGITS 7u
@@ -618,6 +620,30 @@ typedef struct
 } R2dSkeletonWire;
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
+
+// The edits of the selected nodes of the tree, in the order of their buttons in the Inspector. Then come the options of
+// their panes: Delete placeholders, Rename slot, Rename attachment and Keep image path. Duplicate keys, Duplicate
+// constraints and Duplicate bones and targets follow
+#define R2D_SKELETON_TREE_NONE 0u
+#define R2D_SKELETON_TREE_DUPLICATE 1u
+#define R2D_SKELETON_TREE_RENAME 2u
+#define R2D_SKELETON_TREE_DELETE 3u
+#define R2D_SKELETON_TREE_ACTIONS 4u
+#define R2D_SKELETON_TREE_OPTIONS 7u
+
+// The pane of an edit of the tree. First come the edit that is open, and a bit for each edit that the selection takes.
+// Then come a bit for each option that the pane shows, and a bit for each one that is on. The name of the node follows,
+// or the count of several nodes. Last come the typed name of Rename, and the line of Delete for what else goes
+typedef struct
+{
+    unsigned int action;
+    unsigned int actions;
+    unsigned int offers;
+    unsigned int options;
+    const char *name;
+    const char *typed;
+    const char *note;
+} R2dSkeletonTreeEditShown;
 
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
 // with no records has the line 0. The state of the key button follows, one of
@@ -882,6 +908,7 @@ typedef struct
     R2dSkeletonConstraintShown constraint;
     R2dSkeletonPickerShown picker;
     R2dSkeletonSplitShown split;
+    R2dSkeletonTreeEditShown tree_edit;
     // the look of each bone of the text, in its order, and their count
     const R2dSkeletonBoneLook *bone_looks;
     unsigned int bone_look_count;
@@ -1592,6 +1619,34 @@ EMBED_TABLE_STORAGE R2dSkeletonDuplicateNs r2d_skeleton_duplicate EMBED_UNUSED =
     .turned = r2d_skeleton_duplicate_turned,
     .put = r2d_skeleton_duplicate_put,
     .closed = r2d_skeleton_duplicate_closed,
+};
+
+// The pane of the edit `at` of R2D_SKELETON_TREE_* opened for the selected nodes of the tree of the view `key`. A skin
+// has the pane of r2d_skeleton_duplicate for its Duplicate. 1, or 0 where the selection does not take the edit
+// (skeleton_editor.c)
+int r2d_skeleton_tree_opened(const R2dSkeletonEditorCfg *args);
+// The option `at` of the pane turned on or off, where the pane shows it
+void r2d_skeleton_tree_turned(const R2dSkeletonEditorCfg *args);
+// The edit of the pane on the view `key`, as one step of undo. The copies of Duplicate become the selection, and Delete
+// ends the selection. Rename asks for the next node, and it asks again where the name cannot stand. Each other pane
+// closes. The line from 1 that the cursor of the text takes, or 0 where the text does not change
+unsigned int r2d_skeleton_tree_put(const R2dSkeletonEditorCfg *args);
+// the pane closed with no change
+void r2d_skeleton_tree_closed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*opened)(const R2dSkeletonEditorCfg *args);
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*put)(const R2dSkeletonEditorCfg *args);
+    void (*closed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonTreeNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed);
+EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
+    .opened = r2d_skeleton_tree_opened,
+    .turned = r2d_skeleton_tree_turned,
+    .put = r2d_skeleton_tree_put,
+    .closed = r2d_skeleton_tree_closed,
 };
 
 // The answer on the pane of the image resize for the view `key`: Yes for `at` 1, and No for 0. Yes scales the texture

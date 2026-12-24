@@ -860,8 +860,34 @@ block of a new skin into the text as one step of undo, and the cursor goes to it
 name `skin`, or `skin` and the first number from 2 that no other thing has. Its block goes after the last skin. A
 skeleton with no skin takes it before its first constraint, event or animation, else at the end.
 
-A press on a skin picks it, and Duplicate of Spine stands under the tree. Duplicate opens a pane with the options that
-the skin has a use for. OK or Enter makes the new skin as one step of undo, and Cancel or Escape closes the pane
+A selected node of the tree has three buttons at its name in the Inspector: Duplicate, Rename and Delete, as in Spine.
+`Ctrl+D`, `F2` and `Delete` do the same, and a double press on a row of the tree opens Rename. Each works on every
+selected node, of any type (`edit_tree.h`). OK or Enter makes the change as one step of undo. Cancel or Escape closes
+the pane.
+
+- **Duplicate** (`edit_tree_duplicate.c`): a copy takes the name of its source and the first number from 2 that no other
+  thing has. A bone takes what is under it with it, and the keys of it. The copies become the selection. A node with no
+  option takes its copy at once, with no pane. A root bone takes no Duplicate.
+- **Rename** (`edit_tree_rename.c`): each statement and each key that names the node takes the new name. The pane asks
+  for each selected node in turn. It stays open where the name is that of another thing.
+- **Delete** (`edit_tree_delete.c`): what names the node goes too. The pane shows the count of the constraints, the
+  linked meshes and the attachment keys that go. The weights of a bone go to the other bones of each vertex. The first
+  root bone and the skin `default` take no Delete. A selected key of the Dopesheet takes the key `Delete` first.
+
+The pane shows only the options that the nodes have a use for (`edit_tree_offers.c`). An option that is on stays on for
+the next pane.
+
+| Option | Shows for | What it does |
+|---|---|---|
+| Delete placeholders | Delete of a skin that alone fills a skin placeholder | the placeholder goes too. Else it stays as a statement `placeholder` |
+| Rename slot | Rename of a bone with a `slot` of the same name | the `slot` takes the new name too |
+| Rename attachment | Rename of a `slot` with an attachment of the same name | the attachment takes the new name too |
+| Keep image path | Rename of an image of the skin `default` | the `path` keeps the image. Else the new name gives the image |
+| Duplicate keys | Duplicate of a constraint or an attachment with keys | the copy takes copies of the keys |
+| Duplicate constraints | Duplicate of all the bones of a constraint | the constraint takes a copy that uses the new bones |
+| Duplicate bones and targets | Duplicate of a constraint | the bones and the target take copies too |
+
+A skin has its own pane of Duplicate, with the options that the skin has a use for. OK or Enter makes the new skin as one step of undo, and Cancel or Escape closes the pane
 (`edit_duplicate.c`). The new skin has the attachments, the bones and the constraints of the source, and its block goes
 where New Skin puts one. It takes the name of the source and the first number from 2 that no other thing has. A number at
 the end of the name of the source gives way to the new one.

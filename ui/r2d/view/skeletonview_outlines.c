@@ -334,7 +334,19 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->tree[picked].line);
         return WORK_CURSOR;
     }
+    // a double press renames the node of the row, as the first press selected it
+    if ((row < shown->rows) && (args->work->clicks >= 2u) && (args->work->mods == 0u) && (shown->skin_adding == 0u) &&
+        ((shown->tree_edit.actions & (1u << R2D_SKELETON_TREE_RENAME)) != 0u))
+    {
+        return EMBED_CALL(skeletonview_tree_edit_begun, SkeletonviewCtx, .work = args->work, .shown = shown,
+                          .at = R2D_SKELETON_TREE_RENAME);
+    }
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
+    if ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_PLACEHOLDER))
+    {
+        // a placeholder shares its line with its first attachment, which gives up the selection
+        EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    }
     // the mode of Add to Skin takes each press on a row
     if (shown->skin_adding != 0u)
     {

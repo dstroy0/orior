@@ -207,6 +207,36 @@ static void attachment_checked(void)
               "two placeholders of one slot do not take one name");
 }
 
+// Rename of a bone with its `slot` and its attachment of the same name
+static void same_checked(void)
+{
+    static const char s_same[] = "skeleton s\n"
+                                 "bone root\n"
+                                 "bone root.arm\n"
+                                 "slot root.arm.arm attachment arm\n"
+                                 "slot root.arm.band attachment arm\n"
+                                 "skin default\n"
+                                 "attachment root.arm.arm.arm region width 4 height 4\n"
+                                 "attachment root.arm.band.arm region width 4 height 4\n"
+                                 "end\n";
+    cli_check(begun(s_same) && renamed_one(named("root.arm"), "leg", 0u) && said("slot root.leg.arm attachment arm\n"),
+              "a bone alone takes a new name, and its slot of the same name stays");
+    cli_check(begun(s_same) && renamed_one(named("root.arm"), "leg", REDDO2D_RENAME_SLOT) &&
+                  said("slot root.leg.leg attachment arm\nslot root.leg.band attachment arm\n"),
+              "the slot with the name of the bone takes the new name too");
+    cli_check(begun(s_same) &&
+                  renamed_one(named("root.arm"), "leg",
+                              REDDO2D_RENAME_SLOT | REDDO2D_RENAME_ATTACHMENT | REDDO2D_RENAME_KEEP_PATH) &&
+                  said("slot root.leg.leg attachment leg\nslot root.leg.band attachment arm\n") &&
+                  said("attachment root.leg.leg.leg region width 4 height 4 path arm\n") &&
+                  said("attachment root.leg.band.arm region width 4 height 4\n"),
+              "the attachment with the name of that slot follows it, and its image stays");
+    cli_check(begun(s_same) && renamed_one(named("root.arm.arm"), "leg", REDDO2D_RENAME_ATTACHMENT) &&
+                  said("slot root.arm.leg attachment leg\n") &&
+                  said("region width 4 height 4\nattachment root.arm.band"),
+              "the attachment with the name of a slot takes the new name of the slot");
+}
+
 static void others_checked(void)
 {
     (void)begun(s_whole);
@@ -234,6 +264,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     chain_checked();
     attachment_checked();
+    same_checked();
     others_checked();
     return cli_on_check();
 }

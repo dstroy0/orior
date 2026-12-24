@@ -107,6 +107,12 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return split;
     }
+    // Enter in the field of Rename puts the name
+    const unsigned int edited = EMBED_CALL(skeletonview_tree_edit_key, SkeletonviewCtx, .work = args);
+    if (edited != WORK_PASSED)
+    {
+        return edited;
+    }
     const int fielded = EMBED_CALL(r2d_skeleton_field.key, R2dSkeletonEditorCfg, .name = args->name);
     if (fielded != 0)
     {
@@ -176,9 +182,16 @@ unsigned int skeletonview_key(const WorkCfg *args)
             return EMBED_CALL(r2d_skeleton_mesh.deleted, R2dSkeletonEditorCfg, .key = shown.key) ? WORK_EDITED
                                                                                                  : WORK_TAKEN;
         }
+        // the selected keys of the Dopesheet go first, and with none the selected nodes of the tree
         return EMBED_CALL(r2d_skeleton_sheet.deleted, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_SHEET_KEYS)
                    ? WORK_EDITED
-                   : WORK_TAKEN;
+                   : EMBED_CALL(skeletonview_tree_edit_hotkey, SkeletonviewCtx, .work = args);
+    }
+    // F2 renames the selected nodes of the tree, and Mod and D duplicates them
+    const unsigned int begun = EMBED_CALL(skeletonview_tree_edit_hotkey, SkeletonviewCtx, .work = args);
+    if (begun != WORK_PASSED)
+    {
+        return begun;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+H", .cap = 16ULL}))
     {

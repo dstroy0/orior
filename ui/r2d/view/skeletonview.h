@@ -258,6 +258,17 @@
 #define R2D_SKELETONVIEW_CAMERA_SLIDER 1u
 #define R2D_SKELETONVIEW_CAMERA_GROUND 2u
 #define R2D_SKELETONVIEW_CAMERA_PARTS 3u
+// The buttons Duplicate, Rename and Delete at the name in the Inspector from R2D_SKELETONVIEW_TREE_BUTTONS. The parts
+// of the pane of these edits come from R2D_SKELETONVIEW_TREE_EDIT: the ground, the field of Rename, and the options in
+// the order of R2D_SKELETON_TREE_OPTIONS. OK and Cancel follow. Then comes the least width of the pane inside its edge
+#define R2D_SKELETONVIEW_TREE_BUTTONS 0x1480000u
+#define R2D_SKELETONVIEW_TREE_BUTTON_COUNT 3u
+#define R2D_SKELETONVIEW_TREE_EDIT 0x1680000u
+#define R2D_SKELETONVIEW_TREE_EDIT_FIELD 1u
+#define R2D_SKELETONVIEW_TREE_EDIT_OPTION 2u
+#define R2D_SKELETONVIEW_TREE_EDIT_OK 9u
+#define R2D_SKELETONVIEW_TREE_EDIT_PARTS 11u
+#define R2D_SKELETONVIEW_TREE_EDIT_WIDTH 260
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local
@@ -288,8 +299,8 @@
 #define R2D_SKELETONVIEW_LOOP_WORDS 2u
 #define R2D_SKELETONVIEW_FIELDS 3u
 // From R2D_SKELETONVIEW_PROPERTIES on, the properties under the tree. A selected path has Edit Path, Closed and
-// Constant Speed. The group Skins has New Skin, and the group Events New Event. A `slot` has New Skin Placeholder, and
-// a skin has Duplicate.
+// Constant Speed. The group Skins has New Skin, and the group Events New Event. A `slot` has New Skin Placeholder.
+//
 //
 // From R2D_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: New, Create and Delete. From R2D_SKELETONVIEW_MESH_TOOLS
 // on, the words of Edit Mesh in the order of R2D_SKELETON_MESH_MODIFY. From R2D_SKELETONVIEW_MESH_TRACES on, the

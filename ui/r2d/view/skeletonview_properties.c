@@ -10,7 +10,7 @@
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
 // A path has Edit Path, then the keys of R2D_SKELETON_SHAPE_*. The group Skins has New Skin, the group Events New
-// Event, and a `slot` has New Skin Placeholder. A skin has Duplicate.
+// Event, and a `slot` has New Skin Placeholder. A skin has the buttons at its name alone.
 //
 // A `boundingbox` and a clip have their own edit, then the words of an attachment while Set Parent can take them. A
 // bone and a `slot` have the new attachments of PROPERTIES_NEW_WORDS in setup mode. Mesh stands alone, or after
@@ -41,7 +41,7 @@ static const char *const s_property_words[PROPERTIES_SETS][R2D_SKELETONVIEW_PROP
     {"New Skin Placeholder", "New Bounding Box", "New Clipping", "New Path", "New Point", "", "", ""},
     {"Add to Skin", "New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", "Split"},
     {"Remove", "", "", "", "", "", "", ""},
-    {"Duplicate", "", "", "", "", "", "", ""},
+    {"", "", "", "", "", "", "", ""},
     {"Set Parent", "New Skin Placeholder", "Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh"},
     {"Edit Bounding Box", "Set Parent", "New Skin Placeholder", "", "", "", "", ""},
     {"Edit Clipping", "Set Parent", "New Skin Placeholder", "", "", "", "", ""},
@@ -51,7 +51,7 @@ static const char *const s_property_words[PROPERTIES_SETS][R2D_SKELETONVIEW_PROP
     {"Reset", "", "", "", "", "", "", ""}};
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
-    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 1u, 2u, 1u, 1u, 0u, 1u, 1u, 1u};
+    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u, 1u};
 // the types of the new attachments, in the order of their words
 static const unsigned int s_new_types[PROPERTIES_NEW_WORDS] = {
     REDDO2D_ATTACHMENT_BOUNDINGBOX, REDDO2D_ATTACHMENT_CLIPPING, REDDO2D_ATTACHMENT_PATH, REDDO2D_ATTACHMENT_POINT};
@@ -351,11 +351,6 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     if (parents && (index == parent))
     {
         EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
-        return WORK_TAKEN;
-    }
-    if (set == R2D_SKELETON_PROPERTIES_SKIN)
-    {
-        (void)EMBED_CALL(r2d_skeleton_duplicate.opened, R2dSkeletonEditorCfg, .key = args->shown->key);
         return WORK_TAKEN;
     }
     if (set == R2D_SKELETON_PROPERTIES_CONSTRAINTS)

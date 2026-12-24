@@ -83,6 +83,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_paths_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_split_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_tree_edit_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_resize_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paste_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_options_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -109,10 +110,11 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args, .shown = &read, .shown_out = &shown,
                    .laid_out = &laid);
     }
-    // The panes of the paste, of Duplicate, of Split and of the image resize stand over each other part. Then come
-    // the Preview and the open menu of the filters
+    // The panes of the paste, of the edits of the tree, of Split and of the image resize stand over each other part.
+    // Then come the Preview and the open menu of the filters
     if (EMBED_CALL(skeletonview_paste_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_tree_edit_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_split_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_resize_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_bone_pane_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
@@ -283,6 +285,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (duplicated != WORK_PASSED)
     {
         return duplicated;
+    }
+    const unsigned int edited =
+        EMBED_CALL(skeletonview_tree_edit_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (edited != WORK_PASSED)
+    {
+        return edited;
     }
     const unsigned int split =
         EMBED_CALL(skeletonview_split_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

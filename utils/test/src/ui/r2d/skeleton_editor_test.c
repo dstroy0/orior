@@ -4468,6 +4468,247 @@ static void row_added(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsi
                      .index = R2D_SKELETONVIEW_ROWS + row, .mods = MOD_CONTROL);
 }
 
+// the skeleton of the edits of the tree: two bones, a `slot` and an attachment under a bone, and a constraint of them
+static const char s_loom[] = "skeleton loom\n"
+                             "x -8\n"
+                             "y -8\n"
+                             "size 16 16\n"
+                             "fps 2\n"
+                             "bone root length 4\n"
+                             "bone root.arm x 4 length 4\n"
+                             "bone root.arm.hand x 4 length 2\n"
+                             "bone root.leg y 4 length 4\n"
+                             "slot root.arm.arm attachment arm\n"
+                             "ik root.arm.reach bones root.arm root.arm.hand target root.leg\n"
+                             "event step\n"
+                             "skin default\n"
+                             "attachment root.arm.arm.arm region\n"
+                             "rect 0 0 4 4 color ff0000ff\n"
+                             "end\n"
+                             "end\n"
+                             "animation wave\n"
+                             "time 0\n"
+                             "root.arm.rotate(deg 0)\n"
+                             "time 1\n"
+                             "root.arm.rotate(deg 10)\n"
+                             "end\n";
+
+// the row of the kind `kind` with the name `name` pressed, `clicks` times
+static int loom_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int kind, const char *name,
+                        unsigned int clicks)
+{
+    const int pressed_once =
+        key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(kind, name), 0, 0, 0u, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    return (clicks < 2u)
+               ? pressed_once
+               : key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(kind, name), 0, 0, 0u, clicks);
+}
+
+// 1 where the pane of the edit `action` is open with the name `name` in its title
+static int loom_asks(unsigned int action, const char *name)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    return (shown.tree_edit.action == action) &&
+           (cellul.eq(&(CatenaFinitaCfg){.src = shown.tree_edit.name, .other = name, .cap = REDDO2D_CHAIN_BYTES}) !=
+            EMBED_FALSE);
+}
+
+// 1 where no pane of the tree is open
+static int loom_closed(void)
+{
+    return (shown_read().tree_edit.action == R2D_SKELETON_TREE_NONE) && !shown_read().field_open;
+}
+
+// Rename of Spine. F2 opens the pane on the selected bone, with its name selected in the field. A double press on a row
+// does the same. The options rename the `slot` and the attachment with the name of the bone. A name of another bone
+// keeps the pane open. Several bones each have a pane in turn
+static void tree_renamed_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const unsigned int part = R2D_SKELETONVIEW_TREE_EDIT;
+    int x = 0;
+    int y = 0;
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "hand", 1u);
+    cli_check(part_found(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS, &x, &y) &&
+                  part_found(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS + 1u, &x, &y) &&
+                  part_found(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS + 2u, &x, &y),
+              "a selected bone has the buttons Duplicate, Rename and Delete at its name");
+    cli_check((key_typed(work, frame, glyphs, "F2") == (int)WORK_TAKEN) &&
+                  loom_asks(R2D_SKELETON_TREE_RENAME, "hand") && shown_read().field_open &&
+                  shown_read().field_selected && (shown_read().field_length == 4u),
+              "F2 opens Rename with the name of the bone selected in the field");
+    (void)field_typed(work, frame, glyphs, "left paw");
+    cli_check(shown_read().field_length == 4u, "the field takes no blank");
+    (void)field_typed(work, frame, glyphs, "paw");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && loom_closed() &&
+                  view_holds(key, "bone root.arm.paw x 4 length 2\n") &&
+                  view_holds(key, "bones root.arm root.arm.paw target root.leg\n"),
+              "Enter puts the new name into the bone and into its constraint");
+    cli_check((tree_row_found(REDDO2D_TREE_BONE, "paw") < shown_read().rows) &&
+                  (key_typed(work, frame, glyphs, "F2") == (int)WORK_TAKEN) &&
+                  loom_asks(R2D_SKELETON_TREE_RENAME, "paw") &&
+                  (key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && loom_closed(),
+              "the bone stays the selection under its new name, and Escape closes the pane");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "bone root.arm.hand x 4 length 2\n"), "one undo takes the rename back");
+    cli_check((loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "arm", 2u) == (int)WORK_TAKEN) &&
+                  loom_asks(R2D_SKELETON_TREE_RENAME, "arm") &&
+                  part_found(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OPTION + 1u, &x, &y) &&
+                  !part_found(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OPTION + 2u, &x, &y),
+              "a double press opens Rename, with Rename slot for the slot of the same name");
+    (void)field_typed(work, frame, glyphs, "wing");
+    (void)pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OPTION + 1u);
+    cli_check(part_found(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OPTION + 2u, &x, &y) &&
+                  shown_read().field_open && (shown_read().field_length == 4u),
+              "Rename slot on shows Rename attachment, and the field keeps the typed name");
+    (void)pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OPTION + 2u);
+    cli_check((pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OK) == (int)WORK_EDITED) &&
+                  loom_closed() && view_holds(key, "bone root.wing x 4 length 4\nbone root.wing.hand x 4 length 2\n") &&
+                  view_holds(key, "slot root.wing.wing attachment wing\n") &&
+                  view_holds(key, "attachment root.wing.wing.wing region\n"),
+              "OK renames the bone, its slot and the attachment of that slot");
+    arm_undone(work, frame, glyphs, key);
+    // the options stay on for the next pane, and the other checks have them off
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "arm", 2u);
+    (void)pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OPTION + 2u);
+    (void)pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OPTION + 1u);
+    (void)pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_TREE_EDIT_OK + 1u);
+    cli_check(loom_closed() && view_holds(key, "slot root.arm.arm attachment arm\n"),
+              "Cancel closes the pane with no change");
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "leg", 1u);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS + 1u);
+    (void)field_typed(work, frame, glyphs, "arm");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_TAKEN) &&
+                  loom_asks(R2D_SKELETON_TREE_RENAME, "leg") && shown_read().field_open &&
+                  view_holds(key, "bone root.leg y 4 length 4\n"),
+              "the name of another bone keeps the pane open with no change");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "hand", 1u);
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_BONE, "leg"));
+    (void)key_typed(work, frame, glyphs, "F2");
+    const int first = loom_asks(R2D_SKELETON_TREE_RENAME, "hand");
+    (void)field_typed(work, frame, glyphs, "paw");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    const int second = loom_asks(R2D_SKELETON_TREE_RENAME, "leg");
+    (void)field_typed(work, frame, glyphs, "foot");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(first && second && loom_closed() &&
+                  view_holds(key, "bone root.arm.paw x 4 length 2\nbone root.foot y 4 length 4\n"),
+              "F2 asks for each of two selected bones in turn");
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+}
+
+// Delete of Spine. The pane says what else goes. OK takes the bone away with what is under it, and ends the selection.
+// The root takes no Delete
+static void tree_deleted_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "arm", 1u);
+    cli_check((key_typed(work, frame, glyphs, "Delete") == (int)WORK_TAKEN) &&
+                  loom_asks(R2D_SKELETON_TREE_DELETE, "arm") &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = shown_read().tree_edit.note, .other = "Constraints 1", .cap = REDDO2D_CHAIN_BYTES}),
+              "Delete asks first, and says that a constraint goes too");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && loom_closed() &&
+                  !view_holds(key, "root.arm") && (tree_row_found(REDDO2D_TREE_BONE, "arm") == shown_read().rows) &&
+                  (shown_read().tree_edit.actions == 0u),
+              "OK deletes the bone with what is under it, and nothing is the selection");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "ik root.arm.reach bones root.arm root.arm.hand target root.leg\n"),
+              "one undo takes the delete back");
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "root", 1u);
+    (void)key_typed(work, frame, glyphs, "Delete");
+    (void)key_typed(work, frame, glyphs, "Mod+D");
+    cli_check(loom_closed() && view_holds(key, "bone root length 4\nbone root.arm x 4"),
+              "the root takes no Delete and no Duplicate");
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 1u);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS + 2u);
+    cli_check(loom_asks(R2D_SKELETON_TREE_DELETE, "step") &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_EDIT + R2D_SKELETONVIEW_TREE_EDIT_OK) ==
+                   (int)WORK_EDITED) &&
+                  !view_holds(key, "event step\n"),
+              "the button Delete deletes an event");
+    arm_undone(work, frame, glyphs, key);
+}
+
+// Duplicate of Spine. A bone asks for its constraints, and an event has no option and takes its copy at once. The
+// copies are the selection, also after the bake of the new text
+static void tree_duplicated_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    int x = 0;
+    int y = 0;
+    const unsigned int constraints = R2D_SKELETONVIEW_TREE_EDIT + R2D_SKELETONVIEW_TREE_EDIT_OPTION + 5u;
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "arm", 1u);
+    cli_check((key_typed(work, frame, glyphs, "Mod+D") == (int)WORK_TAKEN) &&
+                  loom_asks(R2D_SKELETON_TREE_DUPLICATE, "arm") && part_found(work, frame, glyphs, constraints, &x, &y),
+              "Duplicate of a bone asks for the constraints of the bone");
+    (void)pressed(work, frame, glyphs, constraints);
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && loom_closed() &&
+                  view_holds(key, "bone root.arm2 x 4 length 4\n") &&
+                  view_holds(key, "bone root.arm2.hand x 4 length 2\n") &&
+                  view_holds(key, "bones root.arm2 root.arm2.hand target root.leg\n") &&
+                  view_holds(key, "root.arm2.rotate(deg 10)\n"),
+              "the copy of a bone has its bones, its constraint and its keys");
+    cli_check((key_typed(work, frame, glyphs, "F2") == (int)WORK_TAKEN) && loom_asks(R2D_SKELETON_TREE_RENAME, "arm2"),
+              "the copy is the selection");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    arm_undone(work, frame, glyphs, key);
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 1u);
+    cli_check((key_typed(work, frame, glyphs, "Mod+D") == (int)WORK_EDITED) && loom_closed() &&
+                  view_holds(key, "event step\nevent step2\n") &&
+                  (shown_read().picked_row == tree_row_found(REDDO2D_TREE_EVENT, "step2")),
+              "an event takes its copy at once, and the copy is the pick");
+    arm_undone(work, frame, glyphs, key);
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "hand", 1u);
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_BONE, "leg"));
+    cli_check((key_typed(work, frame, glyphs, "Mod+D") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.arm.hand2 x 4 length 2\n") &&
+                  view_holds(key, "bone root.leg2 y 4 length 4\n"),
+              "two selected bones take their copies in one edit");
+    char made[CHECK_COPY];
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = made);
+    baked("skel/loom.skeleton", made, 2ULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    const R2dSkeletonEditorShown shown = shown_read();
+    cli_check((shown.tree[tree_row_found(REDDO2D_TREE_BONE, "hand2")].selected != 0u) &&
+                  (shown.tree[tree_row_found(REDDO2D_TREE_BONE, "leg2")].selected != 0u) &&
+                  (shown.tree[tree_row_found(REDDO2D_TREE_BONE, "hand")].selected == 0u),
+              "both copies are the selection after the bake of the new text");
+    arm_undone(work, frame, glyphs, key);
+    baked("skel/loom.skeleton", s_loom, 3ULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+}
+
+// The edits of the selected nodes of the tree. An animation keeps its frames under a new name
+static void tree_edit_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/loom.skeleton", s_loom);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/loom.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/loom.skeleton", s_loom, 1ULL);
+    (void)editor_stepped(key, "skel/loom.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    tree_renamed_checked(work, frame, glyphs, key);
+    tree_deleted_checked(work, frame, glyphs, key);
+    tree_duplicated_checked(work, frame, glyphs, key);
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_ANIMATION, "wave", 2u);
+    (void)field_typed(work, frame, glyphs, "swing");
+    cli_check(
+        (key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && view_holds(key, "animation swing\n") &&
+            (shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown_read().span != NULL) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = shown_read().span->name, .other = "swing", .cap = REDDO2D_CHAIN_BYTES}),
+        "the active animation stays active under its new name");
+    (void)key_typed(work, frame, glyphs, "Delete");
+    cli_check(loom_asks(R2D_SKELETON_TREE_DELETE, "swing") &&
+                  (key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && !view_holds(key, "animation"),
+              "Delete deletes the animation");
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // the bits of the slots with a selected attachment
 static unsigned long long slot_picks(void)
 {
@@ -5299,7 +5540,7 @@ static void resize_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
 }
 
-// Duplicate of Spine for a skin. A press on the skin red shows Duplicate under the tree, and it opens a pane. The pane
+// Duplicate of Spine for a skin. A press on the skin red shows Duplicate at its name, and it opens a pane. The pane
 // shows the options that the skin has a use for. Inherit deform shows while Linked meshes is on. Cancel and Escape
 // close the pane with no change. OK puts the new skin and its keys into the text as one step of undo.
 //
@@ -5336,7 +5577,7 @@ static void duplicate_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     int y = 0;
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SKIN, "red"));
     cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_SKIN) &&
-                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_TAKEN) &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS) == (int)WORK_TAKEN) &&
                   shown_read().duplicate_open && part_found(work, frame, glyphs, part + 1u, &x, &y) &&
                   !part_found(work, frame, glyphs, part + 2u, &x, &y) &&
                   part_found(work, frame, glyphs, part + 3u, &x, &y) &&
@@ -5349,10 +5590,10 @@ static void duplicate_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     cli_check((pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_DUPLICATE_OK + 1u) == (int)WORK_TAKEN) &&
                   !shown_read().duplicate_open && view_holds(key, "end\nend\nskin bare\nend\nanimation"),
               "Cancel closes the pane with no change");
-    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS);
     cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && !shown_read().duplicate_open,
               "Escape closes the pane");
-    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS);
     (void)pressed(work, frame, glyphs, part + 3u);
     static const char s_made[] = "skin bare\nend\n"
                                  "skin red2\n"
@@ -5384,7 +5625,7 @@ static void duplicate_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
                               "vertices 1\nend\n"),
               "one undo takes back the skin and its key");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SKIN, "bare"));
-    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BUTTONS);
     const int none = !part_found(work, frame, glyphs, part + 1u, &x, &y) &&
                      !part_found(work, frame, glyphs, part + 3u, &x, &y) &&
                      !part_found(work, frame, glyphs, part + 4u, &x, &y);
@@ -7615,6 +7856,7 @@ int program_main(int word_count, char **words)
     bones_checked(&work, &frame, &glyphs);
     items_checked(&work, &frame, &glyphs);
     slotted_checked(&work, &frame, &glyphs);
+    tree_edit_checked(&work, &frame, &glyphs);
     paste_checked(&work, &frame, &glyphs);
     pixels_checked(&work, &frame, &glyphs);
     options_checked(&work, &frame, &glyphs);

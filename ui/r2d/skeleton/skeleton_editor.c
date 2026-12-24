@@ -16,6 +16,7 @@
 #include "../../../includes/reddo/reddo2d/draw_order.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/edit_mesh.h"
+#include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/graph.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
@@ -269,6 +270,8 @@ typedef struct
     unsigned long long slot_picks[R2D_SKELETON_SLOT_WORDS];
     unsigned int slot_first;
     unsigned int pick_bones;
+    // the count of the bones that the next bake gives, for a selection put with an edit that changes it. 0 for none
+    unsigned int pick_next;
     unsigned long long pick_cursor;
     int bone_boxing;
     int box_adds;
@@ -1131,6 +1134,13 @@ static const char *skeleton_editor_lines_jumped(const SkeletonVertexRead *read, 
 static int skeleton_editor_parenting(void);
 // The options that the pane of Duplicate shows, the bits of REDDO2D_DUPLICATE_* (skeleton_editor.c)
 static unsigned int skeleton_editor_duplicate_offers(void);
+// The pane of Delete, Rename and Duplicate of the tree closed with no change (skeleton_editor.c). The next one gives
+// what the pane shows, and the edits that the selection takes. The last two are the name in the field of Rename, NULL
+// while Rename does not ask, and a typed name
+static void skeleton_editor_tree_edit_closed(void);
+static void skeleton_editor_tree_edit_shown(R2dSkeletonTreeEditShown *shown_out);
+static const char *skeleton_editor_tree_name_text(void);
+static void skeleton_editor_tree_name_typed(const char *text);
 // The first mesh of `skeleton` whose image the last bake found larger than its statement gives it
 // (skeleton_editor.c)
 static void skeleton_editor_resize_followed(const Reddo2dSkeleton *skeleton);
@@ -1606,6 +1616,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->skin_picked[0] = '\0';
     editor->skin_row = REDDO2D_NONE;
     editor->duplicate_open = 0;
+    skeleton_editor_tree_edit_closed();
     editor->resize_line = 0u;
     editor->link_kind = REDDO2D_TREE_GROUP;
     editor->link_place = REDDO2D_NONE;
@@ -1675,6 +1686,12 @@ static int skeleton_sheet_read(void)
     if (editor->head.puts == had)
     {
         return 0;
+    }
+    // the selection of an edit that made or took bones holds for the bones of its bake too
+    if ((editor->pick_next != 0u) && (editor->pick_next == editor->head.bones))
+    {
+        editor->pick_bones = editor->head.bones;
+        editor->pick_next = 0u;
     }
     EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = editor->head.refusal, .length = editor->head.refusal_length);
     skeleton_editor_tree_read();
@@ -1854,6 +1871,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_constraint_shown(&args->shown_out->constraint);
     skeleton_editor_picker_shown(&args->shown_out->bone, &args->shown_out->slot, &args->shown_out->picker);
     skeleton_editor_split_shown(&args->shown_out->split);
+    skeleton_editor_tree_edit_shown(&args->shown_out->tree_edit);
     args->shown_out->bone_look_count = skeleton_editor_bone_looks(&args->shown_out->bone_looks);
     skeleton_editor_preview_shown(&args->shown_out->preview);
     args->shown_out->vertex_deforms = skeleton_editor_deform_marks();
@@ -8590,6 +8608,758 @@ unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args)
     return line;
 }
 
+// Delete, Rename and Duplicate of Spine for the selected nodes of the tree, any count of them and of any type
+// (edit_tree.h). The nodes are the lit rows of the tree. A `slot` under Draw Order is that `slot`, and a group is no
+// node. The first root bone and the skin `default` take no Delete, and a root bone takes no Duplicate.
+//
+// Each edit opens a pane with the options that the nodes have a use for. The options that are on stay on for the next
+// pane. The pane of Delete says what else goes. Rename asks for each node in turn, and each name is one step of undo.
+// Duplicate selects the new nodes
+
+// the bytes of the line that says what else a delete takes away
+#define TREE_NOTE_BYTES 96u
+// The room of the change of Duplicate. It is some times the text for the copies and their new names. Then comes a part
+// for the keys of the draw order
+#define TREE_COPY_TIMES 8u
+#define TREE_COPY_ADDS (1u << 16u)
+// the bytes that one use of a name takes at most: the new name, and a `path` with the old one
+#define TREE_NAME_ADDS ((2u * REDDO2D_CHAIN_BYTES) + 16u)
+
+// The open pane of the tree: its edit of R2D_SKELETON_TREE_*, and the node that Rename asks for. Then come the options
+// that the pane shows and those that are on, the bits of edit_tree.h. The name in the title, the typed name and the
+// line of Delete follow
+typedef struct
+{
+    unsigned int action;
+    unsigned int at;
+    unsigned int offers;
+    unsigned int options;
+    char name[REDDO2D_CHAIN_BYTES];
+    char typed[REDDO2D_CHAIN_BYTES];
+    char note[TREE_NOTE_BYTES];
+} SkeletonTreeEdit;
+
+// the images stay at a rename until a press turns Keep image path off
+static SkeletonTreeEdit s_tree_edit = {.options = REDDO2D_RENAME_KEEP_PATH};
+
+// the options of the panes in the order of their rows, and those of each edit
+static const unsigned int s_tree_options[R2D_SKELETON_TREE_OPTIONS] = {
+    REDDO2D_DELETE_PLACEHOLDERS, REDDO2D_RENAME_SLOT,           REDDO2D_RENAME_ATTACHMENT, REDDO2D_RENAME_KEEP_PATH,
+    REDDO2D_DUPLICATE_KEYS,      REDDO2D_DUPLICATE_CONSTRAINTS, REDDO2D_DUPLICATE_BONES};
+static const unsigned int s_tree_action_options[R2D_SKELETON_TREE_ACTIONS] = {
+    0u, REDDO2D_DUPLICATE_KEYS | REDDO2D_DUPLICATE_CONSTRAINTS | REDDO2D_DUPLICATE_BONES,
+    REDDO2D_RENAME_SLOT | REDDO2D_RENAME_ATTACHMENT | REDDO2D_RENAME_KEEP_PATH, REDDO2D_DELETE_PLACEHOLDERS};
+_Static_assert((R2D_SKELETON_TREE_DUPLICATE == 1u) && (R2D_SKELETON_TREE_RENAME == 2u) &&
+                   (R2D_SKELETON_TREE_DELETE == 3u),
+               "skeleton_editor.c: the options of the tree stand in the order of its edits");
+
+// A read of an edit of the tree. First come the run of the text, the edit, and the nodes with their count. Then come
+// the names of the copies, a row for each node, and the `slot` and the skin of an attachment that takes a copy. The
+// selection after the edit follows: the kind and the place of its first node, and the bits of its bones and of its
+// constraints. Last is whether the edit has something to do
+typedef struct
+{
+    SkeletonEditorRun run;
+    unsigned int action;
+    unsigned int *nodes;
+    unsigned int count;
+    char (*names)[REDDO2D_CHAIN_BYTES];
+    char slot[REDDO2D_CHAIN_BYTES];
+    char skin[REDDO2D_CHAIN_BYTES];
+    unsigned int kind;
+    unsigned int place;
+    unsigned long long bones[R2D_SKELETON_PICK_WORDS];
+    unsigned long long constraints;
+    int ready;
+} TreeEditRead;
+
+// the text of the view read as a skeleton, and given to `use` with `read`
+typedef struct
+{
+    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
+    TreeEditRead *read;
+} TreeEditUse;
+
+static void tree_edit_text_read(const EachTextLengthCfg *args)
+{
+    const TreeEditUse *const use = (const TreeEditUse *)args->context;
+    use->read->run.text = args->text;
+    use->read->run.length = args->length;
+    (void)skeleton_editor_read(
+        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = use->use, .context = use->read});
+}
+
+static void tree_edit_text_each(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
+                                TreeEditRead *read)
+{
+    TreeEditUse text = {.use = use, .read = read};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = tree_edit_text_read, .context = &text);
+}
+
+// the node of the row `row` of the tree, REDDO2D_NONE for a row that is no node
+static unsigned int tree_row_node(unsigned int row)
+{
+    static const unsigned int s_kinds[REDDO2D_TREE_KINDS] = {[REDDO2D_TREE_BONE] = REDDO2D_SKELETON_BONE,
+                                                             [REDDO2D_TREE_SLOT] = REDDO2D_SKELETON_SLOT,
+                                                             [REDDO2D_TREE_ATTACHMENT] = REDDO2D_NODE_ATTACHMENT,
+                                                             [REDDO2D_TREE_SKIN] = REDDO2D_SKELETON_SKIN,
+                                                             [REDDO2D_TREE_CONSTRAINT] = REDDO2D_SKELETON_CONSTRAINT,
+                                                             [REDDO2D_TREE_EVENT] = REDDO2D_SKELETON_EVENT,
+                                                             [REDDO2D_TREE_ANIMATION] = REDDO2D_SKELETON_ANIMATION,
+                                                             [REDDO2D_TREE_PLACEHOLDER] = REDDO2D_NODE_PLACEHOLDER,
+                                                             [REDDO2D_TREE_DRAWN] = REDDO2D_SKELETON_SLOT};
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if (row >= editor->rows)
+    {
+        return REDDO2D_NONE;
+    }
+    const unsigned int kind = s_kinds[editor->tree[row].kind % REDDO2D_TREE_KINDS];
+    return (kind != 0u) ? REDDO2D_SKELETON_PLACE(kind, editor->tree_places[row]) : REDDO2D_NONE;
+}
+
+// The one row that a press picked, or the row whose statement holds the cursor of the text. An attachment shares its
+// line with its placeholder, and so the picked one comes first. The count of the rows for none
+static unsigned int tree_row_one(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int picked = skeleton_editor_picked_row();
+    if (picked != REDDO2D_NONE)
+    {
+        return picked;
+    }
+    const unsigned long long line = skeleton_editor_cursor_line();
+    if ((editor->attachment_row < editor->rows) &&
+        ((unsigned long long)editor->tree[editor->attachment_row].line == line))
+    {
+        return editor->attachment_row;
+    }
+    unsigned int row = 0u;
+    while ((row < editor->rows) && ((editor->tree[row].kind == REDDO2D_TREE_GROUP) || (editor->tree[row].line == 0u) ||
+                                    ((unsigned long long)editor->tree[row].line != line)))
+    {
+        row += 1u;
+    }
+    return row;
+}
+
+// The selected nodes of the tree in the order of their kinds and their places, in a cell of the temporary tier, with
+// their count. NULL where the pool has no cell
+static unsigned int *tree_nodes_taken(unsigned int *count_out)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    *count_out = 0u;
+    (void)skeleton_editor_tree_followed();
+    skeleton_editor_picks_states();
+    skeleton_editor_constraint_picks_states();
+    unsigned int *const nodes =
+        g_platform_guard->temporary_buf_alloc(((size_t)editor->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
+    if (nodes == NULL)
+    {
+        return NULL;
+    }
+    // a picked row of another kind is the selection alone
+    const int several = skeleton_editor_picked_row() == REDDO2D_NONE;
+    unsigned int count = 0u;
+    for (unsigned int row = 0u; several && (row < editor->rows); row += 1u)
+    {
+        nodes[count] = tree_row_node(row);
+        count += ((editor->tree[row].selected != 0u) && (nodes[count] != REDDO2D_NONE)) ? 1u : 0u;
+    }
+    if (count == 0u)
+    {
+        nodes[0] = tree_row_node(tree_row_one());
+        count = (nodes[0] != REDDO2D_NONE) ? 1u : 0u;
+    }
+    // a bone under a skin and the bone itself are one node
+    *count_out = skeleton_editor_lines_sorted(nodes, count);
+    return nodes;
+}
+
+// The nodes of `read` that its edit takes, in the place of all of them. Rename takes the one that the pane asks for
+static void tree_nodes_kept(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
+{
+    unsigned int kept = 0u;
+    for (unsigned int node = 0u; node < read->count; node += 1u)
+    {
+        const unsigned int place = read->nodes[node];
+        const unsigned int kind = REDDO2D_SKELETON_KIND(place);
+        const unsigned int at = REDDO2D_SKELETON_INDEX(place);
+        const int bone = (kind == REDDO2D_SKELETON_BONE) && (at < skeleton->count.bones);
+        const int rooted = bone && (skeleton->bones[at].parent == REDDO2D_NONE);
+        const int plain = (kind == REDDO2D_SKELETON_SKIN) && (at == s_skeleton_editor.skin_plain);
+        const int stays = plain || ((read->action == R2D_SKELETON_TREE_DELETE) && rooted && (at == 0u)) ||
+                          ((read->action == R2D_SKELETON_TREE_DUPLICATE) && rooted) ||
+                          ((read->action == R2D_SKELETON_TREE_RENAME) && (node != s_tree_edit.at));
+        read->nodes[kept] = place;
+        kept += stays ? 0u : 1u;
+    }
+    read->count = kept;
+}
+
+// the options that the nodes of `read` have a use for in its edit, with the options that are on now
+static unsigned int tree_offers_found(const Reddo2dSkeleton *skeleton, const TreeEditRead *read)
+{
+    return EMBED_CALL(reddo2d_edit_tree.offered, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                      .nodes_read = read->nodes, .nodes = read->count, .options = s_tree_edit.options) &
+           s_tree_action_options[read->action];
+}
+
+// The change of Delete of the nodes of `read` onto its run, and what else goes into `gone`. 1, or 0 where nothing
+// changes
+static int tree_deleted(const Reddo2dSkeleton *skeleton, TreeEditRead *read, Reddo2dEditTreeGone *gone)
+{
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
+    // each statement of the change is one of the text, with fewer names. A weight that moves takes a few digits more
+    const size_t room = (2u * (size_t)read->run.length) + TREE_COPY_ADDS;
+    read->run.cell = (pose != NULL) ? g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner) : NULL;
+    int made = 0;
+    if (read->run.cell != NULL)
+    {
+        EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = REDDO2D_NONE,
+                   .every_bone = 1);
+        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
+        VerbaLinea out = mmgr_line_over(read->run.cell, room);
+        unsigned int places[2] = {0u, 0u};
+        made = EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .pose_read = pose,
+                          // a text under REDDO2D_FILE_BYTES fits an unsigned int
+                          .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
+                          .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers, .out = &out,
+                          .places_out = places, .gone_out = gone, .owner = g_skeleton_owner);
+        skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
+    }
+    if (pose != NULL)
+    {
+        g_platform_guard->buf_release(pose, g_skeleton_owner);
+    }
+    return made;
+}
+
+// the line of the pane of Delete, with the count of each kind of thing that goes besides the nodes
+static void tree_note_put(const Reddo2dEditTreeGone *gone)
+{
+    const char *const words[3] = {"Constraints ", "Linked meshes ", "Attachment keys "};
+    const unsigned int counts[3] = {gone->constraints, gone->linked_meshes, gone->attachment_keys};
+    VerbaLinea line = {s_tree_edit.note, sizeof(s_tree_edit.note), 0u, NULL, NULL, 0u};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        if (counts[at] != 0u)
+        {
+            (void)mmgr_line_put_n(&line, "  ", (line.at != 0u) ? 2u : 0u);
+            (void)mmgr_line_put_n(&line, words[at],
+                                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = words[at], .cap = TREE_NOTE_BYTES));
+            mmgr_line_decimal(&line, counts[at], 1u);
+        }
+    }
+    s_tree_edit.note[line.at] = '\0';
+}
+
+// The pane of the edit of `read` opened on its nodes: the name in the title, the options, and the line of Delete
+static void tree_opened_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    TreeEditRead *const read = (TreeEditRead *)context;
+    tree_nodes_kept(skeleton, read);
+    if (read->count == 0u)
+    {
+        return;
+    }
+    const char *const name = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                                        .nodes_read = read->nodes, .nodes = read->count);
+    if (name == NULL)
+    {
+        return;
+    }
+    s_tree_edit.offers = tree_offers_found(skeleton, read);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_tree_edit.name, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    if (read->count > 1u)
+    {
+        // several nodes show their count in the place of a name
+        VerbaLinea line = {s_tree_edit.name, sizeof(s_tree_edit.name), 0u, NULL, NULL, 0u};
+        mmgr_line_decimal(&line, read->count, 1u);
+        s_tree_edit.name[line.at] = '\0';
+    }
+    s_tree_edit.note[0] = '\0';
+    read->ready = 1;
+    if (read->action == R2D_SKELETON_TREE_DELETE)
+    {
+        Reddo2dEditTreeGone gone = {0u, 0u, 0u};
+        read->ready = tree_deleted(skeleton, read, &gone);
+        tree_note_put(&gone);
+        if (read->run.cell != NULL)
+        {
+            g_platform_guard->buf_release(read->run.cell, g_skeleton_owner);
+            read->run.cell = NULL;
+        }
+    }
+}
+
+static void skeleton_editor_tree_edit_closed(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    editor->field_open = editor->field_open && (editor->field != R2D_SKELETON_FIELD_RENAME);
+    s_tree_edit.action = R2D_SKELETON_TREE_NONE;
+}
+
+// The pane of the edit `action` opened on the selection of the view `key`. Rename opens on its node at `at`. 1, or 0
+// where the edit takes no node
+static int tree_edit_begun(const char *key, unsigned int action, unsigned int at)
+{
+    skeleton_editor_tree_edit_closed();
+    s_tree_edit.at = at;
+    TreeEditRead read = {.action = action};
+    read.nodes = tree_nodes_taken(&read.count);
+    if (read.nodes == NULL)
+    {
+        return 0;
+    }
+    tree_edit_text_each(key, tree_opened_read, &read);
+    g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
+    s_tree_edit.action = read.ready ? action : R2D_SKELETON_TREE_NONE;
+    if (read.ready && (action == R2D_SKELETON_TREE_RENAME))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tree_edit.typed, .src = s_tree_edit.name,
+                   .bytes = sizeof(s_tree_edit.typed));
+        EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_RENAME);
+    }
+    return read.ready;
+}
+
+int r2d_skeleton_tree_opened(const R2dSkeletonEditorCfg *args)
+{
+    const unsigned int action = args->at;
+    if ((action == R2D_SKELETON_TREE_NONE) || (action >= R2D_SKELETON_TREE_ACTIONS))
+    {
+        return 0;
+    }
+    // a skin has its own pane of Duplicate
+    if ((action == R2D_SKELETON_TREE_DUPLICATE) && (s_skeleton_editor.skin_row != REDDO2D_NONE))
+    {
+        skeleton_editor_tree_edit_closed();
+        return r2d_skeleton_duplicate_opened(args);
+    }
+    s_skeleton_editor.duplicate_open = 0;
+    return tree_edit_begun(args->key, action, 0u);
+}
+
+void r2d_skeleton_tree_closed(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    skeleton_editor_tree_edit_closed();
+}
+
+// the options that the pane shows, read again for the options that are on now
+static void tree_offers_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    TreeEditRead *const read = (TreeEditRead *)context;
+    tree_nodes_kept(skeleton, read);
+    s_tree_edit.offers = tree_offers_found(skeleton, read);
+}
+
+void r2d_skeleton_tree_turned(const R2dSkeletonEditorCfg *args)
+{
+    if ((s_tree_edit.action == R2D_SKELETON_TREE_NONE) || (args->at >= R2D_SKELETON_TREE_OPTIONS))
+    {
+        return;
+    }
+    s_tree_edit.options ^= s_tree_options[args->at] & s_tree_edit.offers;
+    TreeEditRead read = {.action = s_tree_edit.action};
+    read.nodes = tree_nodes_taken(&read.count);
+    if (read.nodes != NULL)
+    {
+        tree_edit_text_each(args->key, tree_offers_read, &read);
+        g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
+    }
+    if (s_tree_edit.action == R2D_SKELETON_TREE_RENAME)
+    {
+        EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_RENAME);
+    }
+}
+
+static const char *skeleton_editor_tree_name_text(void)
+{
+    return (s_tree_edit.action == R2D_SKELETON_TREE_RENAME) ? s_tree_edit.typed : NULL;
+}
+
+static void skeleton_editor_tree_name_typed(const char *text)
+{
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_tree_edit.typed, .src = text, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// 1 where the names `one` and `other` are the same
+static int tree_names_equal(const char *one, const char *other)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = REDDO2D_CHAIN_BYTES) !=
+           EMBED_FALSE;
+}
+
+// The count of the places of the text of `run` that hold `name`. The walk jumps from each one to the next
+static size_t tree_name_uses(const SkeletonEditorRun *run, const char *name)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const char *const end = run->text + run->length;
+    const char *at = run->text;
+    size_t uses = 0u;
+    while ((length != 0u) && (at != NULL) && (at < end))
+    {
+        // the rest of the text is at most the whole text
+        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (size_t)(end - at), .other = name,
+                        .other_len = length);
+        uses += (at != NULL) ? 1u : 0u;
+        at = (at != NULL) ? (at + length) : NULL;
+    }
+    return uses;
+}
+
+// the change of Rename of the one node of `read`, onto its run
+static void tree_renamed(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
+{
+    const char *const name = s_tree_edit.typed;
+    // each place that holds the old name takes the new name at most, and an attachment takes a `path` too
+    const size_t room =
+        (size_t)read->run.length + ((tree_name_uses(&read->run, s_tree_edit.name) + 1u) * TREE_NAME_ADDS);
+    read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
+    if (read->run.cell == NULL)
+    {
+        return;
+    }
+    VerbaLinea out = mmgr_line_over(read->run.cell, room);
+    unsigned int places[2] = {0u, 0u};
+    const int made =
+        EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
+                   .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
+                   .names_read = &name, .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers,
+                   .out = &out, .places_out = places, .owner = g_skeleton_owner);
+    skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
+}
+
+// the change of Duplicate of the nodes of `read` onto its run, with the names of the copies
+static void tree_duplicated(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
+{
+    const size_t room = (TREE_COPY_TIMES * (size_t)read->run.length) + TREE_COPY_ADDS;
+    read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
+    if (read->run.cell == NULL)
+    {
+        return;
+    }
+    VerbaLinea out = mmgr_line_over(read->run.cell, room);
+    unsigned int places[2] = {0u, 0u};
+    const int made =
+        EMBED_CALL(reddo2d_edit_tree.duplicated, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
+                   .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
+                   .names_out = read->names, .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers,
+                   .out = &out, .places_out = places, .owner = g_skeleton_owner);
+    skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
+    // the first attachment keeps the names of its `slot` and of its skin, as its copy stands there
+    for (unsigned int node = read->count; node > 0u; node -= 1u)
+    {
+        const unsigned int at = REDDO2D_SKELETON_INDEX(read->nodes[node - 1u]);
+        if ((REDDO2D_SKELETON_KIND(read->nodes[node - 1u]) >= REDDO2D_NODE_ATTACHMENT) &&
+            (at < skeleton->count.attachments))
+        {
+            const Reddo2dAttachment *const one = &skeleton->attachments[at];
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->slot, .src = skeleton->slots[one->slot].name,
+                       .cap = REDDO2D_CHAIN_BYTES);
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->skin,
+                       .src = (one->skin != REDDO2D_NONE) ? skeleton->skins[one->skin].name : "",
+                       .cap = REDDO2D_CHAIN_BYTES);
+        }
+    }
+}
+
+static void tree_put_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    TreeEditRead *const read = (TreeEditRead *)context;
+    Reddo2dEditTreeGone gone = {0u, 0u, 0u};
+    tree_nodes_kept(skeleton, read);
+    if (read->count == 0u)
+    {
+        return;
+    }
+    if (read->action == R2D_SKELETON_TREE_DELETE)
+    {
+        (void)tree_deleted(skeleton, read, &gone);
+    }
+    else if (read->action == R2D_SKELETON_TREE_RENAME)
+    {
+        tree_renamed(skeleton, read);
+    }
+    else if (read->names != NULL)
+    {
+        tree_duplicated(skeleton, read);
+    }
+}
+
+// The names that the editor holds of what it shows, from the text after a rename. Each thing keeps its place
+static void tree_names_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    const TreeEditRead *const read = (const TreeEditRead *)context;
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (editor->event_picked < skeleton->count.events)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->event_name,
+                   .src = skeleton->events[editor->event_picked].name, .cap = REDDO2D_CHAIN_BYTES);
+    }
+    if (editor->constraint_picked < skeleton->count.constraints)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->constraint_name,
+                   .src = skeleton->constraints[editor->constraint_picked].name, .cap = REDDO2D_CHAIN_BYTES);
+    }
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_constraint_picks.names[at],
+                   .src = skeleton->constraints[at].name, .cap = REDDO2D_CHAIN_BYTES);
+    }
+    const unsigned int skin = (editor->skin_row < editor->rows) ? editor->tree_places[editor->skin_row] : REDDO2D_NONE;
+    if (skin < skeleton->count.skins)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->skin_picked, .src = skeleton->skins[skin].name,
+                   .cap = REDDO2D_CHAIN_BYTES);
+    }
+    // the active animation keeps its frames under its new name
+    if ((REDDO2D_SKELETON_KIND(read->nodes[0]) == REDDO2D_SKELETON_ANIMATION) &&
+        tree_names_equal(editor->span.name, s_tree_edit.name))
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->span.name, .src = s_tree_edit.typed,
+                   .cap = REDDO2D_CHAIN_BYTES);
+    }
+}
+
+// The place in its table of the copy of the node `node` of `read`, REDDO2D_NONE where it has none of its own
+static unsigned int tree_copy_found(const Reddo2dSkeleton *skeleton, const TreeEditRead *read, unsigned int node)
+{
+    const char *const name = read->names[node];
+    const unsigned int kind = REDDO2D_SKELETON_KIND(read->nodes[node]);
+    if (name[0] == '\0')
+    {
+        return REDDO2D_NONE;
+    }
+    if (kind < REDDO2D_NODE_ATTACHMENT)
+    {
+        const unsigned int found =
+            EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
+        return ((found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == kind)) ? REDDO2D_SKELETON_INDEX(found)
+                                                                                   : REDDO2D_NONE;
+    }
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; (found == REDDO2D_NONE) && (at < skeleton->count.attachments); at += 1u)
+    {
+        const Reddo2dAttachment *const one = &skeleton->attachments[at];
+        const char *const skin = (one->skin != REDDO2D_NONE) ? skeleton->skins[one->skin].name : "";
+        const int same = tree_names_equal(skeleton->slots[one->slot].name, read->slot) &&
+                         tree_names_equal(skin, read->skin) &&
+                         (tree_names_equal(one->name, name) || tree_names_equal(one->path, name));
+        found = same ? at : found;
+    }
+    return found;
+}
+
+// the selection of the copies of `read` found in the text that has them
+static void tree_copies_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    TreeEditRead *const read = (TreeEditRead *)context;
+    for (unsigned int node = 0u; node < read->count; node += 1u)
+    {
+        const unsigned int kind = REDDO2D_SKELETON_KIND(read->nodes[node]);
+        const unsigned int place = tree_copy_found(skeleton, read, node);
+        if (place == REDDO2D_NONE)
+        {
+            continue;
+        }
+        if (read->kind == 0u)
+        {
+            read->kind = kind;
+            read->place = place;
+        }
+        if ((kind == REDDO2D_SKELETON_BONE) && (place < REDDO2D_BONES))
+        {
+            read->bones[place / 64u] |= 1ULL << (place % 64u);
+        }
+        if ((kind == REDDO2D_SKELETON_CONSTRAINT) && (place < REDDO2D_CONSTRAINTS))
+        {
+            read->constraints |= 1ULL << place;
+        }
+    }
+}
+
+// The copies of `read` selected in the tree of the view `key`. The line of the first one from 1, or 1 for none
+static unsigned int tree_copies_selected(const char *key, TreeEditRead *read)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    // the copy of the active animation has its frames, and it becomes the active one at the next bake
+    if ((read->count == 1u) && (REDDO2D_SKELETON_KIND(read->nodes[0]) == REDDO2D_SKELETON_ANIMATION) &&
+        tree_names_equal(editor->span.name, s_tree_edit.name) && (editor->span.frames != 0u))
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->span.name, .src = read->names[0],
+                   .cap = REDDO2D_CHAIN_BYTES);
+    }
+    tree_edit_text_each(key, tree_copies_read, read);
+    skeleton_editor_tree_read();
+    unsigned int row = 0u;
+    const unsigned int first = (read->kind != 0u) ? REDDO2D_SKELETON_PLACE(read->kind, read->place) : REDDO2D_NONE;
+    while ((row < editor->rows) && ((first == REDDO2D_NONE) || (tree_row_node(row) != first)))
+    {
+        row += 1u;
+    }
+    r2d_skeleton_editor_tree_picked(&(R2dSkeletonEditorCfg){.at = row});
+    const unsigned int line = (row < editor->rows) ? editor->tree[row].line : 1u;
+    r2d_skeleton_bones_cleared(&(R2dSkeletonEditorCfg){.key = NULL});
+    skeleton_editor_cursor_placed(key, line);
+    if (read->kind == REDDO2D_SKELETON_BONE)
+    {
+        skeleton_editor_picks_put(read->bones, line);
+    }
+    else if (read->kind == REDDO2D_NODE_ATTACHMENT)
+    {
+        (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line);
+    }
+    // the pick of one constraint makes it the selection alone, and the others come back with their names
+    for (unsigned int at = 0u; (read->kind == REDDO2D_SKELETON_CONSTRAINT) && (at < editor->rows); at += 1u)
+    {
+        const unsigned int place = editor->tree_places[at];
+        if ((editor->tree[at].kind == REDDO2D_TREE_CONSTRAINT) && (place < REDDO2D_CONSTRAINTS) &&
+            (((read->constraints >> place) & 1ULL) != 0ULL))
+        {
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_constraint_picks.names[place],
+                       .src = editor->tree[at].name, .cap = REDDO2D_CHAIN_BYTES);
+            s_constraint_picks.picks |= 1ULL << place;
+        }
+    }
+    return line;
+}
+
+// the line of the statement of the active animation in `skeleton` into the run of the read
+static void tree_animation_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    TreeEditRead *const read = (TreeEditRead *)context;
+    const unsigned int animation = skeleton_editor_animation_found(skeleton);
+    read->run.line = (animation != REDDO2D_NONE) ? skeleton->animations[animation].line : 1u;
+}
+
+// Nothing selected in the view `key`. The line from 1 that the cursor of the text takes: that of the active animation
+// in animate mode, else the first line
+static unsigned int tree_selection_cleared(const char *key, TreeEditRead *read)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    read->run.line = 1u;
+    if ((editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u))
+    {
+        tree_edit_text_each(key, tree_animation_read, read);
+    }
+    r2d_skeleton_bones_cleared(&(R2dSkeletonEditorCfg){.key = NULL});
+    r2d_skeleton_editor_tree_picked(&(R2dSkeletonEditorCfg){.at = editor->rows});
+    skeleton_editor_cursor_placed(key, read->run.line);
+    skeleton_editor_tree_read();
+    return read->run.line;
+}
+
+// The nodes of `read` stay the selection after their rename, and the cursor of the text stays on its line
+static unsigned int tree_names_followed(const char *key, TreeEditRead *read, unsigned long long line)
+{
+    tree_edit_text_each(key, tree_names_read, read);
+    skeleton_editor_cursor_placed(key, (line != 0ULL) ? line : 1ULL);
+    skeleton_editor_tree_read();
+    // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
+    return (line != 0ULL) ? (unsigned int)line : 1u;
+}
+
+// Rename after OK. It goes to the next node where `done` is 1, and closes the pane after the last one. Else the field
+// of the pane opens again, as the name cannot stand
+static void tree_rename_next(const char *key, int done)
+{
+    if (!done)
+    {
+        EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_RENAME);
+        return;
+    }
+    (void)tree_edit_begun(key, R2D_SKELETON_TREE_RENAME, s_tree_edit.at + 1u);
+}
+
+unsigned int r2d_skeleton_tree_put(const R2dSkeletonEditorCfg *args)
+{
+    const unsigned int action = s_tree_edit.action;
+    // a name that stays is no change
+    if ((action == R2D_SKELETON_TREE_RENAME) && tree_names_equal(s_tree_edit.typed, s_tree_edit.name))
+    {
+        tree_rename_next(args->key, 1);
+        return 0u;
+    }
+    TreeEditRead read = {.action = action};
+    read.nodes = (action != R2D_SKELETON_TREE_NONE) ? tree_nodes_taken(&read.count) : NULL;
+    if (read.nodes == NULL)
+    {
+        return 0u;
+    }
+    const unsigned long long cursor = skeleton_editor_cursor_line();
+    if (action == R2D_SKELETON_TREE_DUPLICATE)
+    {
+        read.names =
+            g_platform_guard->temporary_buf_alloc(((size_t)read.count + 1u) * REDDO2D_CHAIN_BYTES, g_skeleton_owner);
+    }
+    tree_edit_text_each(args->key, tree_put_read, &read);
+    unsigned int line = skeleton_editor_run_put(args->key, &read.run);
+    if (line != 0u)
+    {
+        line = (action == R2D_SKELETON_TREE_DELETE)
+                   ? tree_selection_cleared(args->key, &read)
+                   : ((action == R2D_SKELETON_TREE_RENAME) ? tree_names_followed(args->key, &read, cursor)
+                                                           : tree_copies_selected(args->key, &read));
+    }
+    if (read.names != NULL)
+    {
+        g_platform_guard->buf_release(read.names, g_skeleton_owner);
+    }
+    g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
+    if (action == R2D_SKELETON_TREE_RENAME)
+    {
+        tree_rename_next(args->key, line != 0u);
+    }
+    else
+    {
+        skeleton_editor_tree_edit_closed();
+    }
+    return line;
+}
+
+// The edits that the selection takes, a bit for each at R2D_SKELETON_TREE_*. The skin `default` takes Duplicate alone,
+// and a bone or a constraint under a skin takes none, as Remove takes it out of the skin
+static unsigned int tree_actions_offered(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int every =
+        (1u << R2D_SKELETON_TREE_DUPLICATE) | (1u << R2D_SKELETON_TREE_RENAME) | (1u << R2D_SKELETON_TREE_DELETE);
+    if (editor->link_under && skeleton_editor_link_held())
+    {
+        return 0u;
+    }
+    unsigned int several = 0u;
+    for (unsigned int row = 0u; row < editor->rows; row += 1u)
+    {
+        several |= editor->tree[row].selected;
+    }
+    const unsigned int node = tree_row_node(tree_row_one());
+    const int plain = (node != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(node) == REDDO2D_SKELETON_SKIN) &&
+                      (REDDO2D_SKELETON_INDEX(node) == editor->skin_plain);
+    const unsigned int one = (node != REDDO2D_NONE) ? every : 0u;
+    return plain ? (1u << R2D_SKELETON_TREE_DUPLICATE)
+                 : (((several != 0u) && (skeleton_editor_picked_row() == REDDO2D_NONE)) ? every : one);
+}
+
+static void skeleton_editor_tree_edit_shown(R2dSkeletonTreeEditShown *shown_out)
+{
+    *shown_out = (R2dSkeletonTreeEditShown){.action = s_tree_edit.action,
+                                            .actions = tree_actions_offered(),
+                                            .name = s_tree_edit.name,
+                                            .typed = s_tree_edit.typed,
+                                            .note = s_tree_edit.note};
+    for (unsigned int at = 0u; at < R2D_SKELETON_TREE_OPTIONS; at += 1u)
+    {
+        // a row has 0 or 1 at its bit, and the rows are a few
+        shown_out->offers |= ((s_tree_edit.offers & s_tree_options[at]) != 0u) ? (1u << at) : 0u;
+        shown_out->options |= ((s_tree_edit.options & s_tree_options[at]) != 0u) ? (1u << at) : 0u;
+    }
+}
+
 // The properties of the picked event, as Spine gives them: Integer, Float, String and Audio
 // Path. An event with an audio path has Volume and Balance too. In setup mode a change goes into the statement of the
 // event, and a value at its default has no key there.
@@ -9655,6 +10425,8 @@ static float skeleton_editor_favor_place(void)
 #define FIELD_NUMBERS "0123456789+-*/."
 // the bytes that no text of an event takes, as a quoted word of the grammar has no escape
 #define FIELD_UNWORDED "\"\r\n\t"
+// the bytes that no name of a thing takes, as a statement would end the name there
+#define FIELD_UNNAMED "\" \t\r\n(),"
 // the share of a step of Length while Shift is down
 #define FIELD_FINE 0.1f
 
@@ -9678,10 +10450,11 @@ static int field_constrained(unsigned int field)
     return field >= R2D_SKELETON_FIELD_CONSTRAINT;
 }
 
-// 1 where the field `field` has a text of an event, which takes each byte but a quote and a control byte
+// 1 where the field `field` has a text of an event, which takes each byte but a quote and a control byte, or the name
+// of Rename
 static int field_worded(unsigned int field)
 {
-    return (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
+    return (field == R2D_SKELETON_FIELD_RENAME) || (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
            (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_AUDIO));
 }
 
@@ -9701,6 +10474,10 @@ static void field_value_opened(unsigned int field)
     else if (field == R2D_SKELETON_FIELD_SPLIT)
     {
         text = skeleton_editor_split_text();
+    }
+    else if (field == R2D_SKELETON_FIELD_RENAME)
+    {
+        text = skeleton_editor_tree_name_text();
     }
     else if (field_evented(field))
     {
@@ -9768,8 +10545,9 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
     const unsigned int kinds = colored ? skeleton_editor_bone_color_digits() : numbers;
     const unsigned int room = worded ? (R2D_SKELETON_FIELD_LONG - 1u) : kinds;
     const char *const taken = colored ? R2D_SKELETON_COLOR_DIGITS : (valued ? FIELD_NUMBERS : FIELD_DIGITS);
+    const char *const refused = (editor->field == R2D_SKELETON_FIELD_RENAME) ? FIELD_UNNAMED : FIELD_UNWORDED;
     const unsigned long long digits =
-        worded ? cellul.span_not(&(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = FIELD_UNWORDED})
+        worded ? cellul.span_not(&(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = refused})
                : cellul.span(&(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = taken});
     const unsigned int kept = editor->field_selected ? 0u : editor->field_length;
     // a typed text of digits that has no room or holds another byte changes nothing
@@ -9800,6 +10578,11 @@ static int field_put(void)
     if (field == R2D_SKELETON_FIELD_SPLIT)
     {
         skeleton_editor_split_typed(editor->field_text, editor->field_length);
+        return 0;
+    }
+    if (field == R2D_SKELETON_FIELD_RENAME)
+    {
+        skeleton_editor_tree_name_typed(editor->field_text);
         return 0;
     }
     if (field == R2D_SKELETON_FIELD_LENGTH)
@@ -9914,7 +10697,14 @@ int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
 void r2d_skeleton_field_closed(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
-    s_skeleton_editor.field_open = 0;
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (editor->field_open && (editor->field == R2D_SKELETON_FIELD_RENAME))
+    {
+        // a press on an option of the pane keeps the typed name
+        editor->field_text[editor->field_length] = '\0';
+        skeleton_editor_tree_name_typed(editor->field_text);
+    }
+    editor->field_open = 0;
 }
 
 void r2d_skeleton_loop_set(const R2dSkeletonEditorCfg *args)
@@ -14498,6 +15288,7 @@ static void picks_emptied(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bone_picks, .val = 0u, .bytes = sizeof(editor->bone_picks));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->slot_picks, .val = 0u, .bytes = sizeof(editor->slot_picks));
     editor->pick_bones = editor->head.bones;
+    editor->pick_next = 0u;
 }
 
 static int skeleton_editor_bone_picked(unsigned int bone)
@@ -14513,6 +15304,7 @@ static void skeleton_editor_picks_put(const unsigned long long *picks, unsigned 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->bone_picks, .src = picks, .bytes = sizeof(editor->bone_picks));
     // the lines of a skeleton count from 1, and the line of the cursor from 0
     editor->pick_cursor = line - 1ULL;
+    editor->pick_next = skeleton_editor_bone_count();
 }
 
 static unsigned long long skeleton_editor_slot_line(unsigned int slot)
@@ -18910,6 +19702,7 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
                .cap = REDDO2D_CHAIN_BYTES);
     editor->skin_row = skin ? args->at : REDDO2D_NONE;
     editor->duplicate_open = 0;
+    skeleton_editor_tree_edit_closed();
     const int attached = inside && (editor->tree[args->at].kind == REDDO2D_TREE_ATTACHMENT);
     editor->attachment_row = attached ? args->at : REDDO2D_NONE;
     editor->parenting = 0;

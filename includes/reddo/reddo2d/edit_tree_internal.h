@@ -80,6 +80,15 @@ size_t tree_names_length(const char *name);
 // where the front can be the name itself. The length of the front goes into `length_out`. REDDO2D_NONE for none
 unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kinds, int whole,
                               size_t *length_out);
+// The name of the node `node` of the tree. That of a bone, a `slot` or a constraint is the part of its chain after the
+// bone that it is under. NULL where the node is not in its table (edit_tree_offers.c). The next three are there too
+const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node);
+// 1 where the attachment `attachment` has a name of its own in its `path`
+int tree_names_pathed(const Reddo2dSkeleton *skeleton, unsigned int attachment);
+// the `slot` of the bone `bone` that has the name of the bone, REDDO2D_NONE for none
+unsigned int tree_names_slot_same(const Reddo2dSkeleton *skeleton, unsigned int bone);
+// an attachment of the `slot` `slot` that has the name of the `slot`, REDDO2D_NONE for none
+unsigned int tree_names_attachment_same(const Reddo2dSkeleton *skeleton, unsigned int slot);
 // `front`, a dot and `link` into `chain`, or `link` alone where `front` is NULL. 1, or 0 where it is too long
 int tree_names_chain_put(const char *front, const char *link, char *chain);
 // The changes of the line `line` of the number `number` into `names`. `animated` is 1 for a line of an animation

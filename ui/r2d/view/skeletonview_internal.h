@@ -157,6 +157,8 @@ typedef struct
     Rect constraint[R2D_SKELETON_CONSTRAINT_ROWS * R2D_SKELETONVIEW_CONSTRAINT_PARTS];
     Rect choose[R2D_SKELETONVIEW_CHOOSE_WORDS];
     Rect split_parts[R2D_SKELETONVIEW_SPLIT_PARTS];
+    Rect tree_buttons[R2D_SKELETONVIEW_TREE_BUTTON_COUNT];
+    Rect tree_edit_parts[R2D_SKELETONVIEW_TREE_EDIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
 } SkeletonviewLaid;
@@ -805,6 +807,17 @@ unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_pane_moved(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_pane_key(const SkeletonviewCtx *args);
 void skeletonview_bone_pane_draw(const SkeletonviewCtx *args);
+// The pane and the buttons of Duplicate, Rename and Delete of the tree laid out (skeletonview_tree_edit.c). The next
+// calls are in that file too. The first four find a part under the pointer, take a press and a key while the pane is
+// open, and draw. `begun` opens the pane of the edit `at` of R2D_SKELETON_TREE_*, and makes a duplicate with no option
+// at once. `hotkey` begins the edit of a key with no pane open
+void skeletonview_tree_edit_laid(const SkeletonviewCtx *args);
+int skeletonview_tree_edit_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_edit_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_edit_key(const SkeletonviewCtx *args);
+void skeletonview_tree_edit_draw(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_edit_begun(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_edit_hotkey(const SkeletonviewCtx *args);
 // The pane of Split of a bone laid out (skeletonview_split.c). The next five find its part under the pointer, take a
 // press, a move and a key, and draw it. They are in that file too
 void skeletonview_split_laid(const SkeletonviewCtx *args);
