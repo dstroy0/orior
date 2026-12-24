@@ -58,6 +58,7 @@
 #include "skeleton_sheet_key.h"
 #include "skeleton_take.h"
 #include "skeleton_tree_row.h"
+#include "skeleton_value_field.h"
 
 typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 
@@ -519,15 +520,14 @@ typedef struct
 } R2dSkeletonConstraintShown;
 
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
-// Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar:
-// one for Rotate, and two for each of Translate, Scale and Shear. Their count follows. Last come the digits of a field
-// of the bar, and the bytes of the text of a field with its end
+// Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar
+// (skeleton_value_field.h). Last come the digits of a field of the bar, and the bytes of the text of a field with its
+// end
 #define R2D_SKELETON_FIELD_FRAME 0u
 #define R2D_SKELETON_FIELD_START 1u
 #define R2D_SKELETON_FIELD_END 2u
 #define R2D_SKELETON_FIELDS 3u
 #define R2D_SKELETON_FIELD_VALUES 3u
-#define R2D_SKELETON_VALUES 7u
 // the field of Length of a bone in the Inspector, after the fields of the tools (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_LENGTH (R2D_SKELETON_FIELD_VALUES + R2D_SKELETON_VALUES)
 // the field of the digits of a color, and the digits that it takes (skeleton_editor.c)
