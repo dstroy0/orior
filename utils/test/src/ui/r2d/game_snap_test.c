@@ -11,7 +11,7 @@
 #include "../../../../../ui/r2d/game/game_snap.h"
 #include "../../../../../ui/r2d/game/game_tool.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_snap.h"
 #include "../../../../../ui/r2d/view/gameview_tool.h"
@@ -19,10 +19,6 @@
 #include "../cli/cli_check.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -232,20 +228,6 @@ static void selected(unsigned int index)
     cli_check(shown_read().selected == index, "a press on a handle selects its instance");
 }
 
-// the row of the instance `index` selected in the Hierarchy, or the row of the room for R2D_GAME_EDITOR_NONE
-static void row_chosen(unsigned int index)
-{
-    unsigned int at = 0u;
-    R2dGameTreeRow row = {0};
-    while ((index != R2D_GAME_EDITOR_NONE) &&
-           EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = at, .row_out = &row) &&
-           ((row.kind != R2D_GAME_TREE_INSTANCE) || (row.index != index)))
-    {
-        at += 1u;
-    }
-    cli_check(EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = at), "the row takes the selection");
-}
-
 // the gizmo of the selection. A gizmo of no tool where none shows
 static R2dSceneGizmo gizmo_read(void)
 {
@@ -325,7 +307,7 @@ static void number_typed(unsigned int at, const char *text, const char *name)
 // the command `name` run, as the menu or its key runs it. 1 where it ran
 static int command_run(const char *name)
 {
-    const int ran = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = name) == 1;
+    const int ran = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = name) == 1;
     stepped();
     return ran;
 }

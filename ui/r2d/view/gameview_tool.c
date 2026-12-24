@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_tool.c: the overlays and the gizmo of the tools of the Scene (gameview_tool.h). The layout copies the bar of
-// the Game (gameview_bar.c), and the icon of a button copies the toolbar (r2d_toolbar.c). The colors are those of the
+// the Game (gameview_bar.c), and the icon of a button copies the toolbar (r2d.c). The colors are those of the
 // Unity editor: red across, green up, and blue for a turn and for the box. The part that a press holds is yellow
 #include "gameview_tool.h"
 #include "gameview.h"

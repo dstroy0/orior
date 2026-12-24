@@ -10,16 +10,12 @@
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_picks.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_tree.h"
 #include "../cli/cli_check.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -96,7 +92,7 @@ static void file_written(const char *relative, const char *text)
 static R2dGameEditorShown shown_read(void)
 {
     R2dGameEditorShown shown;
-    const WorkCfg work = {.frame = &g_r2d.frame, .rect = g_r2d.frame.editor};
+    const WorkCfg work = {.frame = &s_r2d.frame, .rect = s_r2d.frame.editor};
     (void)gameview_laid(&work, &shown);
     return shown;
 }
@@ -169,12 +165,12 @@ static void chosen(unsigned int index)
 // place
 static int hit_found(unsigned int index, Input *place)
 {
-    const Rect editor = g_r2d.frame.editor;
+    const Rect editor = s_r2d.frame.editor;
     for (int y = editor.y; y < (editor.y + editor.height); y += 1)
     {
         *place = (Input){.type = INPUT_DOWN, .button = BUTTON_RIGHT, .x = editor.x + 90, .y = y};
-        if (EMBED_CALL(window_work.hit, WorkCfg, .work_read = &g_r2d.work, .frame = &g_r2d.frame,
-                       .glyphs = &g_r2d.glyphs, .x = place->x, .y = y) == index)
+        if (EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_r2d.work, .frame = &s_r2d.frame,
+                       .glyphs = &s_r2d.glyphs, .x = place->x, .y = y) == index)
         {
             return 1;
         }
@@ -185,14 +181,14 @@ static int hit_found(unsigned int index, Input *place)
 // The place of the row of the open menu whose command is `command` into `place`. 1, or 0 where the menu has none
 static int row_found(const char *command, Input *place)
 {
-    const Rect menu = g_r2d.menubar.menu_rect[0];
+    const Rect menu = s_r2d.menubar.menu_rect[0];
     for (int y = menu.y; y < (menu.y + menu.height); y += 1)
     {
         unsigned int level = 0u;
         unsigned int index = 0u;
         CommandLineItem item;
         *place = (Input){.type = INPUT_DOWN, .button = BUTTON_LEFT, .x = menu.x + (menu.width / 2), .y = y};
-        if ((EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = &g_r2d.menubar, .scale = g_r2d.frame.scale,
+        if ((EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = &s_r2d.menubar, .scale = s_r2d.frame.scale,
                         .x = place->x, .y = y, .level = &level, .index = &index) == CLI_HIT_MENU_ROW) &&
             menus_row(&(MenusCfg){.level = level, .at = index, .item = &item}) &&
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item.command, .other = command, .cap = LABEL_MAX_LEN))
@@ -206,7 +202,7 @@ static int row_found(const char *command, Input *place)
 // a press with the right button at `place`
 static void right_pressed(const Input *place)
 {
-    EMBED_CALL(r2d_right_pressed, R2dCfg, .r2d = &g_r2d, .input = place);
+    EMBED_CALL(r2d_right_pressed, R2dCfg, .r2d = &s_r2d, .input = place);
 }
 
 // a right press on a selected row keeps the selection, and one on another row selects that row alone
@@ -237,8 +233,8 @@ static void row_checked(void)
     cli_check(hit_found(R2D_GAMEVIEW_TREE_ROWS + at, &place), "the Hierarchy has the row of the left arm");
     right_pressed(&place);
     cli_check(shown_read().selected == LEFT, "a right press on a row selects its instance");
-    cli_check((menus_levels() == 1u) && (g_r2d.held == R2D_HELD_NONE), "a menu opens, and no press holds the view");
-    const Rect menu = g_r2d.menubar.menu_rect[0];
+    cli_check((menus_levels() == 1u) && (s_r2d.held == R2D_HELD_NONE), "a menu opens, and no press holds the view");
+    const Rect menu = s_r2d.menubar.menu_rect[0];
     cli_check((menu.width > 0) && (menu.x >= place.x) && (menu.x <= (place.x + 8)) && (menu.y >= place.y) &&
                   (menu.y <= (place.y + 8)),
               "the menu stands at the pointer");
@@ -265,10 +261,10 @@ static void row_checked(void)
         cli_check(row_found(s_rows[row], &at_row), s_rows[row]);
     }
     Input row;
-    cli_check(row_found("paste", &row) && EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = &g_r2d, .input = &row) &&
+    cli_check(row_found("paste", &row) && EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = &s_r2d, .input = &row) &&
                   (menus_levels() == 1u),
               "with no copy, the row of Paste cannot be chosen");
-    cli_check(row_found("duplicate", &row) && EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = &g_r2d, .input = &row) &&
+    cli_check(row_found("duplicate", &row) && EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = &s_r2d, .input = &row) &&
                   (menus_levels() == 0u),
               "a press on Duplicate closes the menu");
     stepped();
@@ -281,14 +277,14 @@ static void rest_checked(void)
     Input place;
     cli_check(hit_found(R2D_GAMEVIEW_TREE_ROWS + row_of(LOOSE), &place), "the Hierarchy has the row of the loose arm");
     Input hand = place;
-    hand.x = g_r2d.frame.editor.x + 30;
+    hand.x = s_r2d.frame.editor.x + 30;
     right_pressed(&hand);
     cli_check((shown_read().selected == LOOSE) && (menus_levels() == 1u), "a right press on a hand is on its row");
     // the last row of the panel is far below the rows of the game
-    place.y = g_r2d.frame.editor.y + g_r2d.frame.editor.height;
-    while ((place.y > g_r2d.frame.editor.y) &&
-           !EMBED_CALL(window_work.menu, WorkCfg, .work_read = &g_r2d.work, .frame = &g_r2d.frame,
-                       .glyphs = &g_r2d.glyphs, .index = WORK_NOTHING, .x = place.x, .y = place.y))
+    place.y = s_r2d.frame.editor.y + s_r2d.frame.editor.height;
+    while ((place.y > s_r2d.frame.editor.y) &&
+           !EMBED_CALL(window_work.menu, WorkCfg, .work_read = &s_r2d.work, .frame = &s_r2d.frame,
+                       .glyphs = &s_r2d.glyphs, .index = WORK_NOTHING, .x = place.x, .y = place.y))
     {
         place.y -= 1;
     }
@@ -303,7 +299,7 @@ static void rest_checked(void)
 // the move of the pointer to `x`, `y` while the view has the press
 static void work_moved_to(int x, int y)
 {
-    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &g_r2d.work, .frame = &g_r2d.frame, .glyphs = &g_r2d.glyphs,
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &s_r2d.work, .frame = &s_r2d.frame, .glyphs = &s_r2d.glyphs,
                      .x = x, .y = y);
 }
 
@@ -314,13 +310,13 @@ static unsigned int right_dragged(Input from, unsigned int mods, int across, int
     menus_close(&(MenusCfg){.level = 0u});
     from.mods = mods;
     right_pressed(&from);
-    cli_check((menus_levels() == 0u) && (g_r2d.held == R2D_HELD_RIGHT), "a right press on the Scene holds the camera");
+    cli_check((menus_levels() == 0u) && (s_r2d.held == R2D_HELD_RIGHT), "a right press on the Scene holds the camera");
     work_moved_to(from.x + across, from.y + down);
     from.type = INPUT_UP;
     from.x += across;
     from.y += down;
-    EMBED_CALL(r2d_released, R2dCfg, .r2d = &g_r2d, .input = &from);
-    cli_check(g_r2d.held == R2D_HELD_NONE, "the release lets the view go");
+    EMBED_CALL(r2d_released, R2dCfg, .r2d = &s_r2d, .input = &from);
+    cli_check(s_r2d.held == R2D_HELD_NONE, "the release lets the view go");
     return menus_levels();
 }
 
@@ -340,20 +336,27 @@ static int rows_found(const char *const *rows, unsigned int count)
 static void clicked(unsigned int button, Input at)
 {
     menus_close(&(MenusCfg){.level = 0u});
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &g_r2d.work, .frame = &g_r2d.frame,
-                                          .glyphs = &g_r2d.glyphs, .x = at.x, .y = at.y);
-    const WorkCfg press = {.work = &g_r2d.work,
-                           .frame = &g_r2d.frame,
-                           .glyphs = &g_r2d.glyphs,
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_r2d.work, .frame = &s_r2d.frame,
+                                          .glyphs = &s_r2d.glyphs, .x = at.x, .y = at.y);
+    const WorkCfg press = {.work = &s_r2d.work,
+                           .frame = &s_r2d.frame,
+                           .glyphs = &s_r2d.glyphs,
                            .index = index,
                            .x = at.x,
                            .y = at.y,
                            .clicks = 1u};
-    (void)((button == BUTTON_MIDDLE) ? window_work.middle_press(&press) : window_work.press(&press));
-    g_r2d.held = (button == BUTTON_MIDDLE) ? R2D_HELD_MIDDLE : R2D_HELD_LEFT;
+    if (button == BUTTON_MIDDLE)
+    {
+        (void)window_work.middle_press(&press);
+    }
+    else
+    {
+        (void)window_work.press(&press);
+    }
+    s_r2d.held = (button == BUTTON_MIDDLE) ? R2D_HELD_MIDDLE : R2D_HELD_LEFT;
     at.type = INPUT_UP;
     at.button = button;
-    EMBED_CALL(r2d_released, R2dCfg, .r2d = &g_r2d, .input = &at);
+    EMBED_CALL(r2d_released, R2dCfg, .r2d = &s_r2d, .input = &at);
 }
 
 // 1 where a right press at `at` of the Hierarchy opens the menu of the Hierarchy, which alone has Rename
@@ -392,10 +395,10 @@ static void isolation_checked(void)
 {
     R2dGameTreeEyes eyes = {0};
     chosen(LOOSE);
-    (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "isolate");
+    (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "isolate");
     (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = 0u);
     const int offered = !EMBED_CALL(r2d_game_selection.barred, R2dGameEditorCfg, .name = "isolate");
-    (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "isolate");
+    (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "isolate");
     EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
     cli_check(offered && (eyes.isolating == 0u), "with the room selected, Isolate ends an isolation");
 }
@@ -422,7 +425,7 @@ static void scene_checked(void)
                                          "push-to-grid",
                                          "move-grid-to-handle-position",
                                          "reset-grid-to-world"};
-    const Rect editor = g_r2d.frame.editor;
+    const Rect editor = s_r2d.frame.editor;
     const Input scene = {
         .button = BUTTON_RIGHT, .x = editor.x + (editor.width / 2), .y = editor.y + (editor.height / 3)};
     long long before[2] = {0LL, 0LL};
@@ -431,7 +434,7 @@ static void scene_checked(void)
     (void)shown_read();
     (void)EMBED_CALL(game_camera_middle, GameCameraCfg, .x_out = &before[0], .y_out = &before[1]);
     cli_check(right_dragged(scene, 0u, 2, 1) == 1u, "a right press with no drag opens the menu of the Scene");
-    const Rect menu = g_r2d.menubar.menu_rect[0];
+    const Rect menu = s_r2d.menubar.menu_rect[0];
     cli_check((menu.x >= scene.x) && (menu.x <= (scene.x + 10)) && (menu.y >= scene.y) && (menu.y <= (scene.y + 9)),
               "it stands at the pointer");
     cli_check(rows_found(s_plain, 4u) && !row_found("delete", &place) && !row_found("isolate", &place),
@@ -444,12 +447,12 @@ static void scene_checked(void)
     cli_check(rows_found(s_rows, (unsigned int)(sizeof(s_rows) / sizeof(s_rows[0]))),
               "with an instance selected it has the rows of an instance");
     R2dGameTreeEyes eyes = {0};
-    cli_check(row_found("isolate", &place) && EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = &g_r2d, .input = &place) &&
+    cli_check(row_found("isolate", &place) && EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = &s_r2d, .input = &place) &&
                   (menus_levels() == 0u),
               "a press on Isolate closes the menu");
     EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
     cli_check(eyes.isolating == 1u, "and the Scene shows the instance alone");
-    cli_check((EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "isolate") == 1), "the command runs again");
+    cli_check((EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "isolate") == 1), "the command runs again");
     EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
     cli_check(eyes.isolating == 0u, "and ends the isolation");
     cli_check(!EMBED_CALL(r2d_command_named, R2dCfg, .text = "freeze-lattice"), "a setting is no command");
@@ -481,7 +484,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &g_r2d.glyphs, .faces = &g_gui_faces, .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_r2d.glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -493,25 +496,25 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = room);
     file_written("room/nest.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &g_r2d.icons);
-    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &g_r2d.palette_own, .scheme = SCHEME_DARK);
-    g_r2d.palette = &g_r2d.palette_own.colors;
-    g_r2d.game = 1;
-    g_r2d.monitor_width = CLI_CHECK_MONITOR_WIDTH;
-    g_r2d.monitor_height = CLI_CHECK_MONITOR_HEIGHT;
+    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_r2d.icons);
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &s_r2d.palette_own, .scheme = SCHEME_DARK);
+    s_r2d.palette = &s_r2d.palette_own.colors;
+    s_r2d.game = 1;
+    s_r2d.monitor_width = CLI_CHECK_MONITOR_WIDTH;
+    s_r2d.monitor_height = CLI_CHECK_MONITOR_HEIGHT;
     // no paint of the lattice wakes a window, as the check opens none
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &g_r2d.paced, .value = R2D_PACER_ENDED);
-    cli_check(EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = &g_r2d) &&
-                  EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = &g_r2d, .width = 1440u, .height = 920u, .scale = 100),
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_r2d.paced, .value = R2D_PACER_ENDED);
+    cli_check(EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = &s_r2d) &&
+                  EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = &s_r2d, .width = 1440u, .height = 920u, .scale = 100),
               "the chrome of r2d takes its size");
     game_opened("room/nest.game");
-    EMBED_CALL(window_work.init, WorkCfg, .work = &g_r2d.work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &g_r2d.work, .table = &r2d_gameview_table, .frame = &g_r2d.frame);
+    EMBED_CALL(window_work.init, WorkCfg, .work = &s_r2d.work);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &s_r2d.work, .table = &r2d_gameview_table, .frame = &s_r2d.frame);
     kept_checked();
     row_checked();
     rest_checked();
     scene_checked();
-    EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = &g_r2d);
+    EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = &s_r2d);
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     return cli_on_check();
 }

@@ -9,14 +9,10 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -104,15 +100,6 @@ static int editor_stepped(void)
     return EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = path);
 }
 
-// the body of the panel `panel` of the game view
-static Rect panel_body(unsigned int panel)
-{
-    const WorkCfg work = {.frame = &s_check.frame, .rect = s_check.frame.editor};
-    R2dViewPanels laid;
-    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid, .shows = R2D_GAMEVIEW_PANELS);
-    return laid.body[panel];
-}
-
 // what the editor shows for the room of the Scene
 static R2dGameEditorShown shown_read(void)
 {
@@ -169,7 +156,7 @@ static int offered(const char *name)
 // the game reads it with no refusal
 static int created(const char *name, const char *lines)
 {
-    return offered(name) && (EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = name) == 1) &&
+    return offered(name) && (EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = name) == 1) &&
            editor_stepped() && view_holds(s_check.key, lines) && (shown_read().refusal_length == 0u);
 }
 
@@ -270,7 +257,7 @@ static void sized_checked(void)
                   EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) &&
                   EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = path),
               "the game with the smaller view opens");
-    cli_check((EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "create-empty") == 1) &&
+    cli_check((EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "create-empty") == 1) &&
                   view_holds(s_check.key, "instance game_object 8 6\n"),
               "with no camera, a new instance goes to the middle of the view that the world has");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
@@ -314,7 +301,7 @@ int program_main(int word_count, char **words)
     cli_check_text(shown_read().refusal, shown_read().refusal_length, "", "the read gives no refusal");
     EMBED_CALL(window_work.init, WorkCfg, .work = &s_check.work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = &r2d_gameview_table, .frame = &s_check.frame);
-    g_r2d.game = 1;
+    s_r2d.game = 1;
     objects_checked();
     globals_checked();
     components_checked();

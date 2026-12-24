@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// r2d_test.c: the chrome of r2d (ui/r2d/r2d_chrome.c) on a skeleton of a tree of its own. The script gui_test.sh
+// r2d_test.c: the chrome of r2d (ui/r2d/r2d.c) on a skeleton of a tree of its own. The script gui_test.sh
 // compiles the sources of r2d with this check, without main.c, and the check holds the state that main.c defines. No
 // system window opens, and the check calls the chrome of r2d as the events of its window call it.
 //
@@ -26,7 +26,7 @@
 #include "../../../../../ui/gui/src/thread.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview_play.h"
 #include "../cli/cli_check.h"
 #include "../gui/test_clock.h"
@@ -39,8 +39,6 @@
 
 // The rows of the status bar that the check keeps. The bar at the scale of 100 is far below them
 #define R2D_TEST_STATUS_ROWS 64u
-
-R2d g_r2d;
 
 // the right half of the rows of the status bar, as the first of two frames drew them
 static Color s_status[R2D_TEST_STATUS_ROWS * R2D_TEST_WIDTH];
@@ -113,7 +111,7 @@ static Input r2d_middle(Rect rect)
 // what the place x, y is on the window, as the system asks r2d
 static unsigned int r2d_hit_at(R2d *r2d, int x, int y)
 {
-    return g_r2d_events.hit(&(EachInputCfg){.context = r2d, .input = MOVED_INPUT(x, y)});
+    return s_r2d_events.hit(&(EachInputCfg){.context = r2d, .input = MOVED_INPUT(x, y)});
 }
 
 // The editor shown on the view and stepped, as each frame of r2d does. Then what the editor shows read into the state,
@@ -783,7 +781,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    R2d *const r2d = &g_r2d;
+    R2d *const r2d = &s_r2d;
     g_test_clock_ms = 10000ULL;
     (void)pool_made(POOL_BYTES);
     if (r2d_tab_ran())
@@ -840,7 +838,7 @@ int program_main(int word_count, char **words)
     // the check has no system window, as r2d has none while the system makes it
     r2d->owed = 0;
     const Input focus = {.type = INPUT_FOCUS};
-    g_r2d_events.input(&(EachInputCfg){.context = r2d, .input = &focus});
+    s_r2d_events.input(&(EachInputCfg){.context = r2d, .input = &focus});
     cli_check((r2d->system == NULL) && !r2d->owed, "a focus that comes before the window is there changes nothing");
     r2d_hits_checked(r2d);
     r2d_pointer_checked(r2d);

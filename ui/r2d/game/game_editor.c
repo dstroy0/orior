@@ -4,7 +4,7 @@
 // runner takes its cells from the owner of the editor, and a close gives each one back.
 //
 // The shape copies the game of the preview (ui/cli/src/preview/preview_game.c): the refusal, the scale and the draw.
-// The read of the text copies the bake of r2d (ui/r2d/r2d_frame.c): the serial of the text tells a change
+// The read of the text copies the bake of r2d (ui/r2d/r2d.c): the serial of the text tells a change
 #include "game_editor.h"
 #include "../console.h"
 #include "game_align.h"

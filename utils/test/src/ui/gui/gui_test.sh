@@ -190,7 +190,7 @@ pool_run() {
 # The sources of the program of the check `test`, each on a line. A check can be of a program of its own in ui/<program>.
 # That is ORIOR_CHECKS_PROGRAM where the caller sets it, as r2d_test.sh sets it for each check of r2d. Else it is the
 # program that the name of a check `<program>_test.c` gives. The sources are those of each of its folders, without its
-# main.c. The check then holds the state that main.c defines
+# main.c
 program_sources() {
     local name="$1" source
     local program="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-${name%_test}}"
@@ -286,7 +286,11 @@ link_one() {
     local built="$RUN/$name$SUFFIX" newest="$NEWEST_O1"
     [ "$optimized" = O1 ] || newest="$NEWEST_O2"
     : > "$RUN/$name.log"
+    # a check that includes a source of the program reads its static state, and the object of that source stays out
+    local included
+    included=" $(sed -nE 's|^#include "[^"]*/([A-Za-z0-9_]+\.c)"$|\1|p' "$test" | tr '\n' ' ')"
     while IFS= read -r source; do
+        case "$included" in *" ${source##*/} "*) continue ;; esac
         object_of "$OBJECT_FOLDER/$optimized" "$source"
         if [ -f "$OBJECT.failed" ]; then
             cat "$OBJECT.log" >> "$RUN/$name.log"

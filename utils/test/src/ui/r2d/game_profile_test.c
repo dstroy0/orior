@@ -14,13 +14,9 @@
 // the world as it begins
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -155,7 +151,7 @@ static unsigned long long last_value(const WindowFrame *frame, unsigned int inde
 // the command `name` of r2d run, as the strip, a key or the door runs it
 static int command_run(const char *name)
 {
-    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = name);
+    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = name);
 }
 
 // The steps of the editor of the view `key` until the profiler keeps FRAMES frames, with what it then shows
@@ -344,11 +340,11 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path) &&
                   !EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
               "the world stays still while no profiler is open");
-    g_r2d.game = 1;
+    s_r2d.game = 1;
     play_checked(&frame, key, path);
     cli_check(command_run("r2d-profiler") == 1, "the command opens the profiler");
-    EMBED_CALL(r2d_tools_lit, R2dCfg, .r2d = &g_r2d);
-    cli_check((g_r2d.chrome.side_menu.window_lit == (1u << R2D_GAME_TOOL_PROFILER)) &&
+    EMBED_CALL(r2d_tools_lit, R2dCfg, .r2d = &s_r2d);
+    cli_check((s_r2d.chrome.side_menu.window_lit == (1u << R2D_GAME_TOOL_PROFILER)) &&
                   EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
               "the strip lights the tool while the profiler is open, and each refresh can owe a step");
     shown_read(&frame, &shown);

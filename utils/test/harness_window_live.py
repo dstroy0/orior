@@ -21,7 +21,7 @@ press moves the pointer by hand onto x, y, waits, and presses there. With --afte
 that the part of the edge is out for the press. With --to, the press drags to that place before the release.
 
 read prints the values of debugger expressions in the process, through cdb attached without a stop of the process. An
-expression names a global as module!name, as r2d!g_r2d.frame.status.
+expression names a global as module!name, as r2d!s_r2d.frame.status.
 
 probe attaches cdb to the process and sets a breakpoint at each --break function. Each hit prints the expressions of
 its function, and the process goes on. It quits at a --stop function, after --count hits, or at the COUNT-th call of
@@ -318,7 +318,7 @@ def register(window):
     p.set_defaults(fn=cmd_press)
 
     p = window.add_parser("read", help="debugger expressions in the process printed by cdb, the process not stopped")
-    p.add_argument("expressions", nargs="+", help="each a dx expression, a global as module!name, as r2d!g_r2d.frame.status")
+    p.add_argument("expressions", nargs="+", help="each a dx expression, a global as module!name, as r2d!s_r2d.frame.status")
     p.add_argument("--id", type=int, default=0, help="the window's process, the started one where 0")
     p.set_defaults(fn=cmd_read)
 

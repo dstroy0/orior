@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_sheets_bake.c: the bake of a skeleton. R2d calls it with the whole text of its view after each change of the
-// text (r2d_frame.c). The bake makes the sheet once, and the editor reads that sheet.
+// text (r2d.c). The bake makes the sheet once, and the editor reads that sheet.
 //
 // A text and art with the mark of the last put of the file bake nothing. A bake puts each page into a movable cell as
 // the bake gives it. The frames and the animations fill one cell of the temporary tier, and each goes once into its

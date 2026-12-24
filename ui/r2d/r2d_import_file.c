@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// r2d_import_file.c: the import of the files of Import Spine Skeleton (r2d_import.c). Each is a JSON or a binary of
+// r2d_import_file.c: the import of the files of Import Spine Skeleton (r2d.c). Each is a JSON or a binary of
 // Spine at its path from the top of the tree. Each import writes the text of a skeleton (spine.h) beside its file, with
 // .skeleton in place of the end of its name. The atlases beside the file cut into the folder of the art. They cut
 // before the write, as a skeleton with no folder of images gets the name of that folder.
@@ -502,5 +502,5 @@ int r2d_import_files(const R2dCfg *args)
         }
     }
     cli_files_explorer_refresh();
-    return ((first[0] == '\0') || r2d_file_opened(&(R2dCfg){.r2d = args->r2d, .text = first})) && whole;
+    return ((first[0] == '\0') || r2d_file_opened(&(R2dCfg){.text = first})) && whole;
 }

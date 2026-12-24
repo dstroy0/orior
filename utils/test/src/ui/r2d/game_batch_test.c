@@ -14,14 +14,10 @@
 // a game holds the tools of the game editor, and a command of the skeleton editor is no command of a game
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview_bar.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -150,7 +146,7 @@ static unsigned int crate_edges(int scale, int x, int y)
 // the command `name` of r2d run, as the strip, a key or the door runs it
 static int command_run(const char *name)
 {
-    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = name);
+    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = name);
 }
 
 // The middle of the row `index` of the inspector pressed in the view, as the window presses it
@@ -289,16 +285,16 @@ int program_main(int word_count, char **words)
     shown_read(&frame, &shown);
     const unsigned int keys = shown.rows;
     cli_check((shown.framed != 0u) && (shown.batching == 0u) && (keys > 5u), "the inspector shows the keys at first");
-    g_r2d.game = 1;
-    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dCfg, .r2d = &g_r2d);
+    s_r2d.game = 1;
+    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dCfg, .r2d = &s_r2d);
     cli_check((set->count == R2D_GAME_TOOLS) &&
-                  (EMBED_CALL(r2d_tool_of, R2dCfg, .r2d = &g_r2d, .text = "r2d-batching") == R2D_GAME_TOOL_BATCHING) &&
-                  (EMBED_CALL(r2d_tool_of, R2dCfg, .r2d = &g_r2d, .text = "r2d-setup") == set->count),
+                  (EMBED_CALL(r2d_tool_of, R2dCfg, .r2d = &s_r2d, .text = "r2d-batching") == R2D_GAME_TOOL_BATCHING) &&
+                  (EMBED_CALL(r2d_tool_of, R2dCfg, .r2d = &s_r2d, .text = "r2d-setup") == set->count),
               "the strip of a game holds the tools of the game editor alone");
     cli_check(command_run("r2d-setup") == REACH_NONE, "a command of the skeleton editor is no command of a game");
     cli_check(command_run("r2d-batching") == 1, "the command opens the light batches");
-    EMBED_CALL(r2d_tools_lit, R2dCfg, .r2d = &g_r2d);
-    cli_check(g_r2d.chrome.side_menu.window_lit == (1u << R2D_GAME_TOOL_BATCHING),
+    EMBED_CALL(r2d_tools_lit, R2dCfg, .r2d = &s_r2d);
+    cli_check(s_r2d.chrome.side_menu.window_lit == (1u << R2D_GAME_TOOL_BATCHING),
               "the strip lights the tool while the batches are open");
     shown_read(&frame, &shown);
     batches_checked(&shown);

@@ -11,17 +11,13 @@
 #include "../../../../../ui/r2d/game/game_live.h"
 #include "../../../../../ui/r2d/game/game_tool.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_tool.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -389,7 +385,7 @@ static void gone_checked(void)
               "its row in the Hierarchy gives no gizmo and no value");
     selected(CRATE);
     cli_check(row_is(ROW_X, "200") && row_is(ROW_DEPTH, "3"), "the instance after it keeps its own values");
-    cli_check(EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "lock-view-to-selected") == 1,
+    cli_check(EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "lock-view-to-selected") == 1,
               "the command locks the view");
     const R2dGameEditorShown shown = shown_read();
     // the width of a frame is far inside an int
@@ -403,7 +399,7 @@ static void ended_checked(void)
     stepped();
     // the camera is close to the crate, and the hero is outside the Scene
     cli_check(EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = row_of(HERO)) &&
-                  (EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "frame-selected") == 1),
+                  (EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "frame-selected") == 1),
               "the camera goes to the hero");
     const R2dGameEditorShown shown = shown_read();
     selected(HERO);
@@ -419,7 +415,7 @@ static void ended_checked(void)
 // of it down, and each handle stands on its instance
 static void zoomed_checked(void)
 {
-    cli_check(EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "r2d-game") == 1, "the Game shows");
+    cli_check(EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "r2d-game") == 1, "the Game shows");
     EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = s_check.key);
     stepped();
     (void)shown_read();
@@ -433,7 +429,7 @@ static void zoomed_checked(void)
     cli_check((pixel_read(crate.x + 6, crate.y + 6) == 0xffff0000u) &&
                   (pixel_read(room_pixels(200), room_pixels(90)) != 0xffff0000u),
               "and the frame shows its instance there");
-    cli_check(EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "r2d-scene") == 1, "the Scene shows");
+    cli_check(EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "r2d-scene") == 1, "the Scene shows");
     const R2dGameEditorShown scene = shown_read();
     cli_check((scene.view.width == room_pixels(320)) && (scene.view.height == room_pixels(180)) &&
                   (scene.visible.width == room_pixels(240)) && (scene.visible.height == room_pixels(120)) &&

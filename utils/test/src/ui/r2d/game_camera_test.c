@@ -8,14 +8,10 @@
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -161,7 +157,7 @@ static int key_sent(const char *name)
 // the command `name` of r2d run, as the menu, a key or the door runs it
 static int command_run(const char *name)
 {
-    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = name);
+    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = name);
 }
 
 // the handle of the instance `index` on the frame

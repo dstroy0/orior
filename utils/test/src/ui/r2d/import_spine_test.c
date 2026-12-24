@@ -11,7 +11,7 @@
 // file beside that skeleton and ends
 #include "../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../ui/r2d/console.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../cli/cli_check.h"
 
 // the bytes of the texts that one command gives, and of a file of the check, at most
@@ -24,9 +24,6 @@
 // the times that the check looks for that file, and the nanoseconds between two of them: 20 seconds
 #define CHECK_OPENED_TIMES 400u
 #define CHECK_OPENED_WAIT 50000000u
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c
-R2d g_r2d;
 
 static char s_shown[CHECK_SHOWN_BYTES];
 static VerbaLinea s_shown_line;
@@ -67,7 +64,7 @@ static int same(const char *one, const char *other)
 // the whole path of the file `name` of the tree into `path`
 static void path_whole(const char *name, char *path)
 {
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = name, .joined = path);
 }
 
 // the `size` bytes at `bytes` written to the file `name` of the tree
@@ -150,7 +147,7 @@ static int files_imported(const char *const *words, unsigned int count)
     s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
     const int answer =
-        EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &g_r2d, .text = "import-spine", .words = words, .count = count);
+        EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &s_r2d, .text = "import-spine", .words = words, .count = count);
     (void)mmgr_line_finish(&s_shown_line);
     return answer;
 }
@@ -355,7 +352,7 @@ int program_main(int word_count, char **words)
         return 0;
     }
     (void)pool_made(POOL_BYTES);
-    cli_check_folder("import_spine_tree", g_r2d.root);
+    cli_check_folder("import_spine_tree", s_r2d.root);
     files_checked();
     damaged_checked();
     again_checked();

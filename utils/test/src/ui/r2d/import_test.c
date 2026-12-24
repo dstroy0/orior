@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// import_test.c: the command Import Spine Skeleton of r2d (ui/r2d/r2d_import.c) on a tree of its own, with no window.
+// import_test.c: the command Import Spine Skeleton of r2d (ui/r2d/r2d.c) on a tree of its own, with no window.
 // A note of the import goes to the standard error and to the Console, with its file and its line. A binary of a version
 // after 4.3 that does not read gives its place to the JSON beside it.
 //
@@ -10,15 +10,12 @@
 // The import starts its own program on the new skeleton. That program is this check, and with a word it ends at once
 #include "../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../ui/r2d/console.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../cli/cli_check.h"
 
 // the bytes of the texts that one command gives, and of a file of the check, at most
 #define CHECK_SHOWN_BYTES 16384u
 #define CHECK_FILE_BYTES 16384u
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c
-R2d g_r2d;
 
 static char s_shown[CHECK_SHOWN_BYTES];
 static VerbaLinea s_shown_line;
@@ -53,7 +50,7 @@ static int text_has(const char *text, const char *part)
 static void file_made(const char *name, const void *bytes, unsigned long long size)
 {
     char path[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = name, .joined = path);
     cli_check(platform_file_written(path, bytes, size), name);
 }
 
@@ -62,7 +59,7 @@ static void file_read(const char *name)
 {
     char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = name, .joined = path);
     const int filled = platform_file_read(path, s_file, sizeof(s_file) - 1u, &size);
     s_file[filled ? size : 0ULL] = '\0';
 }
@@ -74,7 +71,7 @@ static int imported(const char *name)
     s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
     const int answer =
-        EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &g_r2d, .text = "import-spine", .words = words, .count = 1u);
+        EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &s_r2d, .text = "import-spine", .words = words, .count = 1u);
     (void)mmgr_line_finish(&s_shown_line);
     return answer;
 }
@@ -122,7 +119,7 @@ static void atlases_checked(void)
 {
     char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = "hero", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "hero", .joined = path);
     cli_check(platform_folder_made(path), "the folder of the atlases");
     file_made("hero/hero-ess.json", s_hero, sizeof(s_hero) - 1u);
     file_made("hero/hero.atlas", s_straight, sizeof(s_straight) - 1u);
@@ -131,10 +128,10 @@ static void atlases_checked(void)
     page_made("hero/hero-pma.png", 0xff0000ffu);
     cli_check((imported("hero/hero-ess.json") == 1) && !text_has(s_shown, "note: "),
               "an export with two atlases beside it imports with no note");
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = "hero/images/arm.png",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "hero/images/arm.png",
                .joined = path);
     const int arm = platform_file_size(path, &size);
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = "hero/images/leg.png",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "hero/images/leg.png",
                .joined = path);
     cli_check(arm && platform_file_size(path, &size), "each image that the skeleton names is in the folder");
     file_read("hero/hero-ess.skeleton");
@@ -150,7 +147,7 @@ int program_main(int word_count, char **words)
         return 0;
     }
     (void)pool_made(POOL_BYTES);
-    cli_check_folder("import_tree", g_r2d.root);
+    cli_check_folder("import_tree", s_r2d.root);
     file_made("late.json", s_late, sizeof(s_late) - 1u);
     cli_check(imported("late.json") == 1, "a JSON of a version after 4.3 imports");
     file_read("late.skeleton");

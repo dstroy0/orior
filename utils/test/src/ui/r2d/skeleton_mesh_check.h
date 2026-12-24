@@ -12,9 +12,6 @@
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
 #include "../cli/cli_check.h"
 
-// the state that main.c of r2d defines, as this check links the sources of r2d without main.c
-R2d g_r2d;
-
 void r2d_said(const R2dCfg *args)
 {
     cli_check(0, args->text);

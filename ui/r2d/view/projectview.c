@@ -126,7 +126,7 @@ void r2d_projectview_pressed(const WorkCfg *args)
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_chosen, .src = row.path, .cap = sizeof(s_chosen));
     if (!cli_files_explorer_press(&place) && (args->clicks == 2u))
     {
-        (void)EMBED_CALL(r2d_file_opened, R2dCfg, .r2d = &g_r2d, .text = s_chosen);
+        (void)EMBED_CALL(r2d_file_opened, R2dCfg, .text = s_chosen);
     }
 }
 

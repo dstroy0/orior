@@ -9,15 +9,11 @@
 #include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../cli/cli_check.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -207,7 +203,7 @@ static int offered(const char *name)
 // no refusal
 static int commanded(const char *name)
 {
-    const int taken = offered(name) && (EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = name) == 1);
+    const int taken = offered(name) && (EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = name) == 1);
     stepped();
     return taken && (shown_read().refusal_length == 0u);
 }
@@ -395,7 +391,7 @@ int program_main(int word_count, char **words)
     game_opened("room/nest.game");
     EMBED_CALL(window_work.init, WorkCfg, .work = &s_check.work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = &r2d_gameview_table, .frame = &s_check.frame);
-    g_r2d.game = 1;
+    s_r2d.game = 1;
     field_checked();
     renamed_checked();
     refused_checked();

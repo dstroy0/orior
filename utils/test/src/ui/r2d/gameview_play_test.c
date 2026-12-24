@@ -16,15 +16,11 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/reddo/audio/audio.h"
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview_bar.h"
 #include "../../../../../ui/r2d/view/gameview_play.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
-
-// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
-// runs the editor alone, with no window of r2d
-R2d g_r2d;
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -191,7 +187,7 @@ static int world_stepped(void)
 // the command `name` of r2d run, as the menu, a key or the door runs it
 static int command_run(const char *name)
 {
-    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = name);
+    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = name);
 }
 
 // a press and its release at the middle of `rect`. The answer is the number that the view gave to the place
@@ -539,7 +535,7 @@ int program_main(int word_count, char **words)
               "the editor opens and reads the game");
     EMBED_CALL(window_work.init, WorkCfg, .work = &s_check.work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = &r2d_gameview_table, .frame = &s_check.frame);
-    g_r2d.game = 1;
+    s_r2d.game = 1;
     // the Project has rows of the machine, and its handles are none of the frame
     EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_CONSOLE);
     tabs_checked();
