@@ -97,6 +97,8 @@ typedef struct
     const char *name;
     const char *written;
     int fresh;
+    // 1 where the bytes of a text get the calls that give them and their size
+    int given;
     unsigned long long needed;
     CliBundlePlugin *plugin;
     CliBundleFound *found;
@@ -354,9 +356,9 @@ EMBED_INLINE int cli_plugin_path(const PluginsBundleCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// The `size` bytes at `bytes` written as a static array, ended by a 0 that its size leaves out. The call `name` gives
-// the array, and `name`_size gives its size. All go on the end of the file at `written`: 1, or 0 where the text has
-// no cell or the file refused it
+// The `size` bytes at `bytes` written as the static array s_`name`, ended by a 0 that its size leaves out. Where
+// `given`, the call `name` gives the array, and `name`_size gives its size. All go on the end of the file at
+// `written`: 1, or 0 where the text has no cell or the file refused it
 EMBED_INLINE int cli_bytes_bundle(const PluginsBundleCtx *args)
 {
     const unsigned long long text_bytes =
@@ -376,15 +378,19 @@ EMBED_INLINE int cli_bytes_bundle(const PluginsBundleCtx *args)
         mmgr_line_hex(&out, args->bytes[byte], 2u);
         mmgr_line_ch(&out, ',');
     }
-    mmgr_line_put(&out, "\n    0x00};\n\nconst unsigned char *");
-    mmgr_line_put(&out, args->name);
-    mmgr_line_put(&out, "(void)\n{\n    return s_");
-    mmgr_line_put(&out, args->name);
-    mmgr_line_put(&out, ";\n}\n\nunsigned long long ");
-    mmgr_line_put(&out, args->name);
-    mmgr_line_put(&out, "_size(void)\n{\n    return ");
-    mmgr_line_decimal(&out, args->size, 1u);
-    mmgr_line_put(&out, "ull;\n}\n");
+    mmgr_line_put(&out, "\n    0x00};\n");
+    if (args->given)
+    {
+        mmgr_line_put(&out, "\nconst unsigned char *");
+        mmgr_line_put(&out, args->name);
+        mmgr_line_put(&out, "(void)\n{\n    return s_");
+        mmgr_line_put(&out, args->name);
+        mmgr_line_put(&out, ";\n}\n\nunsigned long long ");
+        mmgr_line_put(&out, args->name);
+        mmgr_line_put(&out, "_size(void)\n{\n    return ");
+        mmgr_line_decimal(&out, args->size, 1u);
+        mmgr_line_put(&out, "ull;\n}\n");
+    }
     const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
     g_platform_guard->buf_release(text, g_bundle_owner);
     return appended;
@@ -402,7 +408,7 @@ EMBED_INLINE int cli_file_bundle(const PluginsBundleCtx *args)
         return 0;
     }
     const int appended = EMBED_CALL(cli_bytes_bundle, PluginsBundleCtx, .bytes = bytes, .size = size,
-                                    .name = args->name, .written = args->written);
+                                    .name = args->name, .written = args->written, .given = 1);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_bundle_owner);
     return appended;
 }
@@ -701,7 +707,7 @@ EMBED_INLINE int cli_messages_appended(const PluginsBundleCtx *args)
         const unsigned long long size = sizes[at];
         mmgr_line_put(&out, "    {\"");
         mmgr_line_put(&out, s_locales.tag[at]);
-        mmgr_line_put(&out, "\", cli_messages_text_");
+        mmgr_line_put(&out, "\", s_cli_messages_text_");
         mmgr_line_decimal(&out, at, 1u);
         mmgr_line_put(&out, ", ");
         mmgr_line_decimal(&out, size, 1u);
