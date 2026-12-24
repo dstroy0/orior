@@ -13,7 +13,6 @@
 #include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
-#include "../../../../../ui/r2d/game/game_sections.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
 #include "../../../../../ui/r2d/view/gameview.h"

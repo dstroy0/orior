@@ -11,7 +11,6 @@
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/icons.h"
 #include "../game/game_editor.h"
-#include "../game/game_tree.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the width of the count of the hidden rows, of a row of the panel and of the end of an isolation, in unscaled pixels
@@ -22,7 +21,7 @@
 // the bytes of a word, with the 0 at the end
 #define OPTIONS_WORD_BYTES 48u
 
-// A control: its switch in game_options.h, R2D_OPTIONS for the eyes and for the end of an isolation. Then its icon, and
+// A control: its switch in game_editor.h, R2D_OPTIONS for the eyes and for the end of an isolation. Then its icon, and
 // the message of its word, NULL for none
 typedef struct
 {

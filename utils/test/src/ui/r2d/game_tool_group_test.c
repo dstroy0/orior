@@ -3,9 +3,7 @@
 // game_tool_group_test.c: the tools of the Scene on a selection of more than one instance. One gizmo stands for the
 // group, and each drag of it goes to each top as one step of the undo. A turn and a scale go round each place with
 // Pivot, and round the middle of the group with Center
-#include "../../../../../ui/r2d/game/game_nested.h"
-#include "../../../../../ui/r2d/game/game_play.h"
-#include "../../../../../ui/r2d/game/game_snap.h"
+#include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/view/gameview_tool.h"
 #include "game_scene_check.h"
 

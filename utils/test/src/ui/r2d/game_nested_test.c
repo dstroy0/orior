@@ -10,8 +10,6 @@
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
-#include "../../../../../ui/r2d/game/game_tool.h"
-#include "../../../../../ui/r2d/game/game_tree.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_tool.h"

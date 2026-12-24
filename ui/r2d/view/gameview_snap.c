@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_snap.c: the overlay, the panel and the lines of Grid and Snap (gameview_snap.h). The table of the controls
 // copies the bar of the Game (gameview_bar.c). The buttons copy the tools (gameview_tool.c). The field copies that of
-// the inspector (ui/r2d/game/game_inspector.c)
+// the inspector (ui/r2d/game/game_editor.c)
 #include "gameview_snap.h"
 #include "gameview.h"
 #include "gameview_inspector.h"

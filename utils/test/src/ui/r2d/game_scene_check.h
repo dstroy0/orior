@@ -4,7 +4,7 @@
 // gives the places of the pointer in pixels of the room
 #ifndef GAME_SCENE_CHECK_H
 #define GAME_SCENE_CHECK_H
-#include "../../../../../ui/r2d/game/game_tool.h"
+#include "../../../../../ui/r2d/game/game_editor.h"
 #include "game_picks_check.h"
 
 // a place of the room in its pixels

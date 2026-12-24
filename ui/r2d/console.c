@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // console.c: the rows of the Console of r2d (console.h). The rows are a static table at a bound with a count, as the
-// tables of the sections of the inspector are (ui/r2d/game/game_sections.c). The table is a ring, and thus no row moves
+// tables of the sections of the inspector are (ui/r2d/game/game_editor.c). The table is a ring, and thus no row moves
 #include "console.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

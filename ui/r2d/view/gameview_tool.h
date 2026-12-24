@@ -6,11 +6,11 @@
 // The column at the top left has a button for each tool: View, Move, Rotate, Scale, Rect and Transform. The tool of the
 // Scene is lit. At the right of the column stand Pivot or Center, and Local or Global, and a press on one of them turns
 // it round. The keys Q, W, E, R, T and Y are the tools in their order. The model of the tools is in
-// ui/r2d/game/game_tool.h (gameview_tool.c)
+// ui/r2d/game/game_editor.h (gameview_tool.c)
 #ifndef R2D_GAMEVIEW_TOOL_H
 #define R2D_GAMEVIEW_TOOL_H
 #include "../../../includes/window/work.h"
-#include "../game/game_tool.h"
+#include "../game/game_editor.h"
 
 typedef struct GameviewToolCfg GameviewToolCfg;
 

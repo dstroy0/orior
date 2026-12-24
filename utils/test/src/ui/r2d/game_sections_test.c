@@ -4,7 +4,7 @@
 // object stand under a head, one row stands alone, and two rows of a light stand under a head.
 //
 // A closed section hides its rows and keeps its head. Its state stays for the next section of its kind
-#include "../../../../../ui/r2d/game/game_sections.h"
+#include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../cli/cli_check.h"
 

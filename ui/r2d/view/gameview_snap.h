@@ -6,11 +6,11 @@
 // panel. Then come the switches of the snap to the grid and of the increments, with a size after each increment.
 //
 // The panel stands under its button, with a row for each setting. A press on a number opens it as a field. Enter takes
-// the field, and Escape leaves the number as it is. The model is in ui/r2d/game/game_snap.h (gameview_snap.c)
+// the field, and Escape leaves the number as it is. The model is in ui/r2d/game/game_editor.h (gameview_snap.c)
 #ifndef R2D_GAMEVIEW_SNAP_H
 #define R2D_GAMEVIEW_SNAP_H
 #include "../../../includes/window/work.h"
-#include "../game/game_snap.h"
+#include "../game/game_editor.h"
 
 typedef struct GameviewSnapCfg GameviewSnapCfg;
 

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_camera.c: the pointer and the keys of the camera of the Scene (gameview_camera.h). The hold of a press is
 // one static record, as that of the bar of the Game is (gameview_bar.c). The camera itself is part of the editor
-// (ui/r2d/game/game_camera.c)
+// (ui/r2d/game/game_editor.c)
 #include "gameview_camera.h"
 #include "gameview_inspector.h"
 
 #include "../../../includes/command_line/commands.h"
 #include "../../../includes/window/input_event.h"
-#include "../game/game_tool.h"
+#include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // what a press on the frame does until its release: nothing, a move of the room, or a zoom

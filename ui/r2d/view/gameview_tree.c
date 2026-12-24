@@ -8,8 +8,6 @@
 #include "../../../includes/window/icons.h"
 #include "../../gui/src/pane.h"
 #include "../game/game_editor.h"
-#include "../game/game_picks.h"
-#include "../game/game_tree.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "gameview_inspector.h"
 #include "gameview_menu.h"

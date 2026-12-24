@@ -3,7 +3,7 @@
 // gameview_bar.c: the bar of the Game tab (gameview_bar.h). The layout and the look of a control copy the words of the
 // strip of the skeleton view (skeletonview_buttons.c). A lit control has the colors of the toolbar (r2d.c). The
 // state is one static record, as that of the play is (gameview_play.c). The Stats are the rows of the 2D profiler
-// (ui/r2d/game/game_profile.c)
+// (ui/r2d/game/game_editor.c)
 #include "gameview_bar.h"
 #include "gameview.h"
 #include "gameview_inspector.h"

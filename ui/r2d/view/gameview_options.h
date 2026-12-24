@@ -7,16 +7,16 @@
 // Grid and Snap leaves no room for it.
 //
 // The panel has a row for each kind of gizmo. While an isolation of the selection runs, a button that ends it stands at
-// the top of the Scene. The model is in ui/r2d/game/game_options.h (gameview_options.c)
+// the top of the Scene. The model is in ui/r2d/game/game_editor.h (gameview_options.c)
 #ifndef R2D_GAMEVIEW_OPTIONS_H
 #define R2D_GAMEVIEW_OPTIONS_H
 #include "../../../includes/window/work.h"
-#include "../game/game_options.h"
+#include "../game/game_editor.h"
 
 typedef struct GameviewOptionsCfg GameviewOptionsCfg;
 
 // The controls: the light, the eyes, the gizmos and the button of the panel. Then the rows of the panel in the order of
-// the kinds of game_options.h, and the end of an isolation
+// the kinds of game_editor.h, and the end of an isolation
 #define R2D_GAMEVIEW_OPTIONS_LIT 0u
 #define R2D_GAMEVIEW_OPTIONS_EYES 1u
 #define R2D_GAMEVIEW_OPTIONS_GIZMOS 2u

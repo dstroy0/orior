@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_inspector.h: the inspector of the game view, inside the game view alone (gameview.c). It draws the sections
-// of the selection (ui/r2d/game/game_sections.h). Each section has a head with an arrow, and its rows stand under the
+// of the selection (ui/r2d/game/game_editor.h). Each section has a head with an arrow, and its rows stand under the
 // head. While the light batches or the 2D profiler are open, it draws their rows with no head (gameview_inspector.c)
 #ifndef R2D_GAMEVIEW_INSPECTOR_H
 #define R2D_GAMEVIEW_INSPECTOR_H

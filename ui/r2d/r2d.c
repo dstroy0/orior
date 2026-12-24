@@ -47,9 +47,7 @@
 #include "../gui/src/thread.h"
 #include "../gui/src/window_ground.h"
 #include "console.h"
-#include "game/game_camera.h"
 #include "game/game_editor.h"
-#include "game/game_state.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
 #include "view/gameview.h"
@@ -2991,7 +2989,7 @@ static void r2d_preferences_ended(const R2dCfg *args)
     EMBED_CALL(gui_preferences_view.end, GuiPreferencesViewCfg, .view = &args->r2d->preferences_view);
 }
 
-// The state of the Scene of each game in orior's folder (game/game_state.h). It has a key for each file of
+// The state of the Scene of each game in orior's folder (game/game_editor.h). It has a key for each file of
 // a game, as the bookmarks have one for each tree (ui/cli/src/editor/bookmarks.c). The first frame that shows the game
 // puts the state back, and the end of r2d saves it
 

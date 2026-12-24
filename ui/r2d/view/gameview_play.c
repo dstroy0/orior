@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_play.c: the Game tab and the keys of a game that plays (gameview_play.h). The state is one static record, as
-// that of the play is (ui/r2d/game/game_play.c)
+// that of the play is (ui/r2d/game/game_editor.c)
 #include "gameview_play.h"
 #include "viewpanels.h"
 

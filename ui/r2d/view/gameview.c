@@ -23,8 +23,6 @@
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/input_event.h"
 #include "../game/game_editor.h"
-#include "../game/game_picks.h"
-#include "../game/game_region.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // The color of the Scene where the game draws nothing. The draw takes it from the palette, and each other call lays the

@@ -4,7 +4,7 @@
 // form (printform.c), and the arrow of a head is that of the panes of tabvla (ui/gui/src/pane.h)
 #include "gameview_inspector.h"
 #include "../../gui/src/pane.h"
-#include "../game/game_sections.h"
+#include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "gameview.h"
 

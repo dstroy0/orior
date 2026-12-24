@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_tree.h: the Hierarchy of the game view, inside the game view alone (gameview.c). It draws the rows of the
-// tree of the game editor (ui/r2d/game/game_tree.h) as the skeleton view draws those of a skeleton. The rows have the
+// tree of the game editor (ui/r2d/game/game_editor.h) as the skeleton view draws those of a skeleton. The rows have the
 // lines and the arrows of the explorer of tabvla (gameview_tree.c)
 #ifndef R2D_GAMEVIEW_TREE_H
 #define R2D_GAMEVIEW_TREE_H

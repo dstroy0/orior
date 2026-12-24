@@ -3,8 +3,7 @@
 // game_region_test.c: the presses in the Scene that select more than one instance. Shift adds the instance of a press,
 // and Control turns it round. A drag from an empty place makes a rectangle, which selects each instance that it
 // touches. The selected instances and those below them have outlines
-#include "../../../../../ui/r2d/game/game_options.h"
-#include "../../../../../ui/r2d/game/game_region.h"
+#include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/view/gameview_inspector.h"
 #include "game_scene_check.h"
 

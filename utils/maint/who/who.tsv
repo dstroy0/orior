@@ -4308,3 +4308,7 @@ number	source
 0x10d6	utils/test/ui/cli/src/print/test_print_form/test_print_form.c
 0x10d7	utils/test/ui/cli/src/print/test_print_form/unity_runner.c
 0x10d8	includes/reddo/reddo2d/dopesheet_rate.c
+0x10d9	includes/reddo/reddo2d/metrics.c
+0x10da	includes/reddo/reddo2d/metrics.h
+0x10db	includes/reddo/reddo2d/metrics_clip.c
+0x10dc	utils/test/src/includes/reddo/reddo2d/metrics_test.c

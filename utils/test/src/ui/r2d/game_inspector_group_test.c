@@ -3,10 +3,7 @@
 // game_inspector_group_test.c: the inspector over a selection of more than one instance. A value that differs shows a
 // dash, and an edit goes to each selected instance as one step of the undo. The names, the state of the instances and
 // the commands that move them to the view go to each of them too
-#include "../../../../../ui/r2d/game/game_camera.h"
-#include "../../../../../ui/r2d/game/game_nested.h"
-#include "../../../../../ui/r2d/game/game_sections.h"
-#include "../../../../../ui/r2d/game/game_tool.h"
+#include "../../../../../ui/r2d/game/game_editor.h"
 #include "game_picks_check.h"
 
 // the text of a value that differs
