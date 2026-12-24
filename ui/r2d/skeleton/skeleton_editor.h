@@ -50,6 +50,7 @@
 #include "skeleton_color.h"
 #include "skeleton_constraint_rule.h"
 #include "skeleton_curves.h"
+#include "skeleton_event_field.h"
 #include "skeleton_favor_keys.h"
 #include "skeleton_filter.h"
 #include "skeleton_ghost.h"
@@ -464,15 +465,7 @@ typedef struct
     int held;
 } R2dSkeletonSplitShown;
 
-// The fields of the properties of an event, as Spine orders them, and their count. Then come the names of events that a
-// playback shows at one time at most
-#define R2D_SKELETON_EVENT_INTEGER 0u
-#define R2D_SKELETON_EVENT_FLOAT 1u
-#define R2D_SKELETON_EVENT_STRING 2u
-#define R2D_SKELETON_EVENT_AUDIO 3u
-#define R2D_SKELETON_EVENT_VOLUME 4u
-#define R2D_SKELETON_EVENT_BALANCE 5u
-#define R2D_SKELETON_EVENT_FIELDS 6u
+// the names of events that a playback shows at one time at most
 #define R2D_SKELETON_EVENT_NAMES 4u
 
 // The properties of the picked event. `offered` is 0 where the selection is no event. `audible` is 1 for an event with

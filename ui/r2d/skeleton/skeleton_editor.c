@@ -7636,19 +7636,6 @@ static void skeleton_editor_tree_edit_shown(R2dSkeletonTreeEditShown *shown_out)
 #define EVENT_CHANGES 64u
 // the time that the name of an event shows, in milliseconds
 #define EVENT_NAMED_MS 600ULL
-// the greatest integer of an event
-#define EVENT_WHOLE 2147483647.0
-
-// The read of an event: the event, its values at the frame on show, its audio path and its line. `found` is 1 after a
-// read that found it
-typedef struct
-{
-    unsigned int event;
-    int found;
-    R2dSkeletonEventValues values;
-    char audio[R2D_SKELETON_FIELD_LONG];
-    unsigned int line;
-} EventRead;
 
 // The keys, sorted by their event and their frame, with their count. The value of one is 1 where a playback shows its
 // name. Then come the changes with their count, and the count of the reads that a change asks for. The marks of the
@@ -7662,30 +7649,13 @@ typedef struct
     unsigned int change_count;
     unsigned long long serial;
     unsigned long long marks[EVENT_MARKS];
-    EventRead read;
+    R2dSkeletonEventRead read;
     char texts[REDDO2D_EVENT_VALUES][R2D_SKELETON_FIELD_BYTES];
     char names[R2D_SKELETON_EVENT_NAMES][REDDO2D_CHAIN_BYTES];
     unsigned long long ends[R2D_SKELETON_EVENT_NAMES];
 } SkeletonEvent;
 
 static SkeletonEvent s_event;
-
-// the number of each field, REDDO2D_EVENT_VALUES for a text
-static const unsigned int s_event_amounts[R2D_SKELETON_EVENT_FIELDS] = {
-    [R2D_SKELETON_EVENT_INTEGER] = REDDO2D_EVENT_INT,   [R2D_SKELETON_EVENT_FLOAT] = REDDO2D_EVENT_FLOAT,
-    [R2D_SKELETON_EVENT_STRING] = REDDO2D_EVENT_VALUES, [R2D_SKELETON_EVENT_AUDIO] = REDDO2D_EVENT_VALUES,
-    [R2D_SKELETON_EVENT_VOLUME] = REDDO2D_EVENT_VOLUME, [R2D_SKELETON_EVENT_BALANCE] = REDDO2D_EVENT_BALANCE};
-// the key of each field in the statement of an event
-static const char *const s_event_words[R2D_SKELETON_EVENT_FIELDS] = {
-    [R2D_SKELETON_EVENT_INTEGER] = "int",   [R2D_SKELETON_EVENT_FLOAT] = "float",
-    [R2D_SKELETON_EVENT_STRING] = "string", [R2D_SKELETON_EVENT_AUDIO] = "audio",
-    [R2D_SKELETON_EVENT_VOLUME] = "volume", [R2D_SKELETON_EVENT_BALANCE] = "balance"};
-// the least value, the greatest value, the default and a step of each number
-static const double s_event_bounds[REDDO2D_EVENT_VALUES][4] = {
-    [REDDO2D_EVENT_INT] = {-EVENT_WHOLE, EVENT_WHOLE, 0.0, 1.0},
-    [REDDO2D_EVENT_FLOAT] = {-1.0e9, 1.0e9, 0.0, 1.0},
-    [REDDO2D_EVENT_VOLUME] = {0.0, 1.0, 1.0, 0.1},
-    [REDDO2D_EVENT_BALANCE] = {-1.0, 1.0, 0.0, 0.1}};
 
 // the change of the event `event`, or NULL
 static R2dSkeletonEventChange *event_change_found(unsigned int event)
@@ -7788,55 +7758,19 @@ static void skeleton_editor_event_states(void)
     }
 }
 
-// The `text[1]` bytes at the place `text[0]` of the file at `file` into `out` of R2D_SKELETON_FIELD_LONG bytes. 1, or 0
-// for a text with no room
-static int event_text_taken(const char *file, const unsigned int *text, char *out)
-{
-    const int fits = text[1] < R2D_SKELETON_FIELD_LONG;
-    const size_t bytes = fits ? (size_t)text[1] : 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = file + text[0], .bytes = bytes);
-    out[bytes] = '\0';
-    return fits;
-}
-
 // the event of the read `context` in `skeleton`, with its values at the frame on show
 static void event_read(const Reddo2dSkeleton *skeleton, void *context)
 {
-    EventRead *const read = (EventRead *)context;
-    if (read->event >= skeleton->count.events)
-    {
-        return;
-    }
-    const Reddo2dEvent *const event = &skeleton->events[read->event];
-    const unsigned int *string = &event->text[2u * REDDO2D_EVENT_STRING];
-    const double *amounts = event->value;
-    const unsigned int animation =
-        skeleton_editor_inherit_animates() ? skeleton_editor_animation_found(skeleton) : REDDO2D_NONE;
-    const unsigned int first = (animation != REDDO2D_NONE) ? skeleton->animations[animation].first_key : 0u;
-    const unsigned int keys = (animation != REDDO2D_NONE) ? skeleton->animations[animation].keys : 0u;
-    for (unsigned int at = first; at < (first + keys); at += 1u)
-    {
-        const Reddo2dKey *const key = &skeleton->keys[at];
-        const int own = (key->timeline == REDDO2D_TIMELINE_EVENT) &&
-                        (key->target == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT, read->event)) &&
-                        (skeleton_editor_key_place(skeleton, key) == skeleton_editor_place());
-        amounts = own ? key->value : amounts;
-        // a key that gives no string takes that of the event
-        string = (own && (key->text[0] != 0u)) ? key->text : string;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->values.amounts, .src = amounts,
-               .bytes = sizeof(read->values.amounts));
-    read->values.whole = event_text_taken(skeleton->text, string, read->values.string);
-    const int audio = event_text_taken(skeleton->text, &event->text[2u * REDDO2D_EVENT_AUDIO], read->audio);
-    read->values.whole = read->values.whole && audio;
-    read->line = event->line;
-    read->found = 1;
+    EMBED_CALL(r2d_skeleton_event_field.read, R2dSkeletonEventFieldCfg, .skeleton_read = skeleton,
+               .animation =
+                   skeleton_editor_inherit_animates() ? skeleton_editor_animation_found(skeleton) : REDDO2D_NONE,
+               .place = skeleton_editor_place(), .read_out = (R2dSkeletonEventRead *)context);
 }
 
 // The event `event` read into `read`, with its change over the values of the text. 1 where the text has it
-static int event_taken(unsigned int event, EventRead *read)
+static int event_taken(unsigned int event, R2dSkeletonEventRead *read)
 {
-    *read = (EventRead){.event = event};
+    *read = (R2dSkeletonEventRead){.event = event};
     skeleton_editor_text_used(s_skeleton_editor.key, event_read, read, NULL);
     const R2dSkeletonEventChange *const change = event_change_found(event);
     if (read->found && (change != NULL) && skeleton_editor_inherit_animates())
@@ -7874,10 +7808,16 @@ static void event_followed(void)
     }
 }
 
+// the number of the field `field` in the values of an event, REDDO2D_EVENT_VALUES for a field with a text
+static unsigned int event_amount(unsigned int field)
+{
+    return EMBED_CALL(r2d_skeleton_event_field.amount, R2dSkeletonEventFieldCfg, .field = field);
+}
+
 // the text of the field `field` of the read
 static const char *event_field_text(unsigned int field)
 {
-    const unsigned int amount = s_event_amounts[field];
+    const unsigned int amount = event_amount(field);
     const char *const text = (field == R2D_SKELETON_EVENT_AUDIO) ? s_event.read.audio : s_event.read.values.string;
     return (amount < REDDO2D_EVENT_VALUES) ? s_event.texts[amount] : text;
 }
@@ -7941,19 +7881,16 @@ static int event_changed(unsigned int event, const R2dSkeletonEventValues *value
 // the view changed
 static int event_put(unsigned int field, double number, const char *text, unsigned long long length)
 {
-    const EventRead *const read = &s_event.read;
-    const unsigned int amount = s_event_amounts[field];
+    const R2dSkeletonEventRead *const read = &s_event.read;
+    const unsigned int amount = event_amount(field);
     const int numbered = amount < REDDO2D_EVENT_VALUES;
-    double kept = number;
-    if (numbered)
+    const double kept =
+        numbered ? EMBED_CALL(r2d_skeleton_event_field.kept, R2dSkeletonEventFieldCfg, .field = field, .number = number)
+                 : number;
+    // a number past a bound can give the value on show, which changes nothing
+    if (numbered && (kept == read->values.amounts[amount]))
     {
-        kept = (number < s_event_bounds[amount][0]) ? s_event_bounds[amount][0] : number;
-        kept = (kept > s_event_bounds[amount][1]) ? s_event_bounds[amount][1] : kept;
-        // a number past a bound can give the value on show, which changes nothing
-        if (kept == read->values.amounts[amount])
-        {
-            return 0;
-        }
+        return 0;
     }
     if (s_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
@@ -7969,24 +7906,11 @@ static int event_put(unsigned int field, double number, const char *text, unsign
         }
         return event_changed(read->event, &values, 0);
     }
-    // a value at its default and an empty text have no key in the statement
-    char word[R2D_SKELETON_FIELD_LONG + 2u];
-    VerbaLinea line = mmgr_line_over(word, sizeof(word));
-    int none = !numbered && (length == 0ULL);
-    if (numbered)
-    {
-        statement_value_put(&line, kept);
-        none = kept == s_event_bounds[amount][2];
-    }
-    else
-    {
-        mmgr_line_ch(&line, '"');
-        (void)mmgr_line_put_n(&line, text, (size_t)length);
-        mmgr_line_ch(&line, '"');
-    }
-    (void)mmgr_line_finish(&line);
-    return skeleton_editor_line_word_put(s_skeleton_editor.key, read->line, s_event_words[field], none ? NULL : word,
-                                         VIEW_DRAG_NONE);
+    char word[R2D_SKELETON_EVENT_WORD];
+    const R2dSkeletonEventFieldCfg stated = {
+        .field = field, .number = kept, .text = text, .length = length, .word_out = word};
+    return skeleton_editor_line_word_put(s_skeleton_editor.key, read->line, r2d_skeleton_event_field.key(&stated),
+                                         r2d_skeleton_event_field.word(&stated), VIEW_DRAG_NONE);
 }
 
 static int skeleton_editor_event_typed(unsigned int field, const char *text, unsigned long long length)
@@ -7995,7 +7919,7 @@ static int skeleton_editor_event_typed(unsigned int field, const char *text, uns
     {
         return 0;
     }
-    const unsigned int amount = s_event_amounts[field];
+    const unsigned int amount = event_amount(field);
     if (amount >= REDDO2D_EVENT_VALUES)
     {
         // a text that is the text on show changes nothing
@@ -8003,39 +7927,25 @@ static int skeleton_editor_event_typed(unsigned int field, const char *text, uns
                                     .cap = R2D_SKELETON_FIELD_LONG);
         return !same && event_put(field, 0.0, text, length);
     }
-    const double held = s_event.read.values.amounts[amount];
     double number = 0.0;
-    if ((amount == REDDO2D_EVENT_INT) && EMBED_CALL(r2d_skeleton_number.whole, R2dSkeletonNumberCfg, .text = text,
-                                                    .length = length, .whole_out = &number))
-    {
-        return (number != held) && event_put(field, number, NULL, 0ULL);
-    }
-    char act = '=';
-    float operand = 0.0f;
-    if (!EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = text, .length = length, .act_out = &act,
-                    .number_out = &operand))
-    {
-        return 0;
-    }
-    // a value of a field is far inside the range of a float
-    number = (double)EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act, .number = (float)held,
-                                .operand = operand);
-    number = (amount == REDDO2D_EVENT_INT) ? (double)arith_round_whole(number) : number;
-    return (number != held) && event_put(field, number, NULL, 0ULL);
+    return EMBED_CALL(r2d_skeleton_event_field.typed, R2dSkeletonEventFieldCfg, .field = field,
+                      .number = s_event.read.values.amounts[amount], .text = text, .length = length,
+                      .number_out = &number) &&
+           event_put(field, number, NULL, 0ULL);
 }
 
 static int skeleton_editor_event_stepped(unsigned int field, float steps)
 {
-    if ((skeleton_editor_event_text(field) == NULL) || (s_event_amounts[field] >= REDDO2D_EVENT_VALUES))
+    const unsigned int amount =
+        (skeleton_editor_event_text(field) != NULL) ? event_amount(field) : REDDO2D_EVENT_VALUES;
+    if (amount >= REDDO2D_EVENT_VALUES)
     {
         return 0;
     }
-    const unsigned int amount = s_event_amounts[field];
-    const double held = s_event.read.values.amounts[amount];
-    // a step of an integer is a whole one, also a fine step
-    const double whole = (steps > 0.0f) ? 1.0 : -1.0;
-    const double step = (amount == REDDO2D_EVENT_INT) ? whole : ((double)steps * s_event_bounds[amount][3]);
-    return event_put(field, held + step, NULL, 0ULL);
+    return event_put(field,
+                     EMBED_CALL(r2d_skeleton_event_field.stepped, R2dSkeletonEventFieldCfg, .field = field,
+                                .number = s_event.read.values.amounts[amount], .steps = steps),
+                     NULL, 0ULL);
 }
 
 int r2d_skeleton_event_keyed(const R2dSkeletonEditorCfg *args)
@@ -8046,7 +7956,7 @@ int r2d_skeleton_event_keyed(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    EventRead read;
+    R2dSkeletonEventRead read;
     const int taken = event_taken(editor->tree_places[args->at], &read) && read.values.whole;
     return taken && event_changed(read.event, &read.values, 1);
 }
