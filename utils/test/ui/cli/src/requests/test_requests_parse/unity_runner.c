@@ -115,17 +115,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/requests/test_requests_parse/test_requests_parse.c");
-  run_test(test_a_files_three_requests_and_its_variable_are_read, "test_a_files_three_requests_and_its_variable_are_read", 83);
-  run_test(test_a_requests_name_method_continued_address_and_line_are_read, "test_a_requests_name_method_continued_address_and_line_are_read", 92);
-  run_test(test_a_requests_headers_are_read_and_it_has_no_body, "test_a_requests_headers_are_read_and_it_has_no_body", 102);
-  run_test(test_a_request_named_with_no_redirect_and_its_body_is_read, "test_a_request_named_with_no_redirect_and_its_body_is_read", 112);
-  run_test(test_a_body_read_from_a_file_names_it, "test_a_body_read_from_a_file_names_it", 122);
-  run_test(test_a_line_names_the_request_it_is_in, "test_a_line_names_the_request_it_is_in", 131);
-  run_test(test_a_line_above_the_first_names_the_first, "test_a_line_above_the_first_names_the_first", 138);
-  run_test(test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line, "test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line", 145);
-  run_test(test_a_request_with_no_name_is_keyed_by_its_method_and_address, "test_a_request_with_no_name_is_keyed_by_its_method_and_address", 152);
-  run_test(test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes, "test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes", 159);
-  run_test(test_two_threads_parse_at_the_same_time, "test_two_threads_parse_at_the_same_time", 198);
+  run_test(test_a_files_three_requests_and_its_variable_are_read, "test_a_files_three_requests_and_its_variable_are_read", 79);
+  run_test(test_a_requests_name_method_continued_address_and_line_are_read, "test_a_requests_name_method_continued_address_and_line_are_read", 88);
+  run_test(test_a_requests_headers_are_read_and_it_has_no_body, "test_a_requests_headers_are_read_and_it_has_no_body", 98);
+  run_test(test_a_request_named_with_no_redirect_and_its_body_is_read, "test_a_request_named_with_no_redirect_and_its_body_is_read", 108);
+  run_test(test_a_body_read_from_a_file_names_it, "test_a_body_read_from_a_file_names_it", 118);
+  run_test(test_a_line_names_the_request_it_is_in, "test_a_line_names_the_request_it_is_in", 127);
+  run_test(test_a_line_above_the_first_names_the_first, "test_a_line_above_the_first_names_the_first", 134);
+  run_test(test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line, "test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line", 141);
+  run_test(test_a_request_with_no_name_is_keyed_by_its_method_and_address, "test_a_request_with_no_name_is_keyed_by_its_method_and_address", 148);
+  run_test(test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes, "test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes", 155);
+  run_test(test_two_threads_parse_at_the_same_time, "test_two_threads_parse_at_the_same_time", 194);
 
   return UNITY_END();
 }
