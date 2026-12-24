@@ -568,6 +568,7 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
         return WORK_TAKEN;
     }
     EMBED_CALL(skeletonview_tree_scrolled, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_tree_drag_again, SkeletonviewCtx, .work = args);
     return WORK_TAKEN;
 }
 
@@ -649,6 +650,19 @@ static unsigned int skeletonview_press_counted(const WorkCfg *args)
 
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
+    // in a drag of a row, a right press opens and closes rows alone
+    if (r2d_skeletonview_drag_held())
+    {
+        const int rows = ((args->index >= R2D_SKELETONVIEW_ROWS) && (args->index < R2D_SKELETONVIEW_SHEET)) ||
+                         ((args->index >= R2D_SKELETONVIEW_ROW_ARROWS) &&
+                          (args->index < (R2D_SKELETONVIEW_ROW_ARROWS + R2D_SKELETON_EDITOR_TREE_ROWS)));
+        if (rows)
+        {
+            (void)EMBED_CALL(skeletonview_tree_bar_right_press, SkeletonviewCtx, .work = args);
+            EMBED_CALL(skeletonview_tree_drag_again, SkeletonviewCtx, .work = args);
+        }
+        return WORK_TAKEN;
+    }
     if (args->index == R2D_SKELETONVIEW_FILTERING)
     {
         EMBED_CALL(r2d_skeleton_filter.turned, R2dSkeletonEditorCfg, .key = NULL);

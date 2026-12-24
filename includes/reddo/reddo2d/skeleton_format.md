@@ -985,6 +985,10 @@ scrolls to the selection at once. A right press on an annotation selects its nod
 collapses, and Alt with Right expands. Alt with Up and with Down select the row before and the row after
 (`skeletonview_tree_bar.c`).
 
+A drag of a row begins a quarter of a second after its press. While the pointer is over or under the tree, the tree
+scrolls that way. The wheel scrolls the tree in a drag too, and a right press closes or opens a row
+(`skeletonview_tree_drag.c`).
+
 A press on the arrow with Alt gives each row under it the same state, as in the
 Hierarchy of Unity. A press on a bone in the viewport opens the rows over it, and the tree scrolls to its row. A row
 stays closed over an edit of the text while its name and the rows over it stay.

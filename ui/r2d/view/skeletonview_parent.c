@@ -26,11 +26,13 @@ static SkeletonviewParent s_parent = {.over = REDDO2D_NONE};
 void skeletonview_parent_pressed(const SkeletonviewCtx *args)
 {
     s_parent = (SkeletonviewParent){.held = 1, .x = args->work->x, .y = args->work->y, .over = REDDO2D_NONE};
+    skeletonview_tree_drag_begun();
 }
 
 void skeletonview_parent_dropped(void)
 {
     s_parent = (SkeletonviewParent){.over = REDDO2D_NONE};
+    skeletonview_tree_drag_ended();
 }
 
 // the row of the bone under the pointer, or REDDO2D_NONE
@@ -58,7 +60,10 @@ int skeletonview_parent_moved(const SkeletonviewCtx *args)
     const int grip = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = PARENT_GRIP);
     const int across = args->work->x - s_parent.x;
     const int down = args->work->y - s_parent.y;
-    s_parent.moved = s_parent.moved || (((across * across) + (down * down)) > (grip * grip));
+    const int far = ((across * across) + (down * down)) > (grip * grip);
+    s_parent.moved = s_parent.moved || (far && skeletonview_tree_drag_ready());
+    EMBED_CALL(skeletonview_tree_drag_followed, SkeletonviewCtx, .work = args->work, .shown = args->shown,
+               .laid = args->laid, .at = (s_parent.moved != 0) ? 1u : 0u, .start = far);
     s_parent.over = s_parent.moved ? parent_row_found(args) : REDDO2D_NONE;
     return 1;
 }

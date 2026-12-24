@@ -658,6 +658,15 @@ static void r2d_framed(const R2dCfg *args)
         r2d->owed = EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
                                .now_ms = clock_milliseconds()) ||
                     r2d->owed;
+        // a drag in the tree goes on while its pointer stands still
+        int x = 0;
+        int y = 0;
+        if ((r2d->held == R2D_HELD_LEFT) && r2d_skeletonview_drag_due(&x, &y))
+        {
+            (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
+                             .glyphs = &r2d->glyphs, .x = x, .y = y);
+            r2d->owed = 1;
+        }
     }
     EMBED_CALL(r2d_chrome_ticked, R2dCfg, .r2d = r2d);
     if (r2d->owed && (r2d->frame.width != 0u) && (r2d->raster != NULL) && (r2d->raster->pixels != NULL))
@@ -713,12 +722,20 @@ static void r2d_right_pressed(const R2dCfg *args)
 // of the left button on the view holds it until the release. Each move while it holds goes to the view
 static void r2d_pressed(R2d *r2d, const Input *input)
 {
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
+                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
+    // a right press in a drag of the left button goes to the view, and the left button keeps its hold
+    if ((r2d->held == R2D_HELD_LEFT) && (input->button == BUTTON_RIGHT) && !r2d->game && r2d_skeletonview_drag_held())
+    {
+        (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
+                         .glyphs = &r2d->glyphs, .index = index, .x = input->x, .y = input->y, .mods = input->mods,
+                         .clicks = 1u);
+        return;
+    }
     if (r2d->held != R2D_HELD_NONE)
     {
         return;
     }
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
-                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
     if (input->button == BUTTON_RIGHT)
     {
         EMBED_CALL(r2d_right_pressed, R2dCfg, .r2d = r2d, .input = input);
@@ -3050,7 +3067,8 @@ static embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
     const R2d *const r2d = args->r2d;
     const unsigned long long playing = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
     const int moving = r2d->game && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL);
-    if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL) || moving)
+    if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL) || moving ||
+        r2d_skeletonview_drag_waits())
     {
         return R2D_PACER_REFRESH;
     }

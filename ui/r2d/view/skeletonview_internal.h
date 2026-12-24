@@ -830,6 +830,15 @@ unsigned int skeletonview_tree_bar_key(const SkeletonviewCtx *args);
 void skeletonview_tree_bar_draw(const SkeletonviewCtx *args);
 // the row of the cursor shown as skeletonview_row_revealed shows it, while Auto scroll is on (skeletonview_tree_bar.c)
 void skeletonview_row_followed(const SkeletonviewCtx *args);
+// The time and the scroll of a drag in the tree (skeletonview_tree_drag.c). The first two begin it at a press on a row,
+// and end it. The next one is 1 once the drag can begin. `followed` takes each move,
+// with whether the drag began in `at`, and in `start` whether the pointer went far enough. It scrolls the tree. The
+// last one gives the drag its last place again after the rows changed
+void skeletonview_tree_drag_begun(void);
+void skeletonview_tree_drag_ended(void);
+int skeletonview_tree_drag_ready(void);
+void skeletonview_tree_drag_followed(const SkeletonviewCtx *args);
+void skeletonview_tree_drag_again(const SkeletonviewCtx *args);
 // The pane of Split of a bone laid out (skeletonview_split.c). The next five find its part under the pointer, take a
 // press, a move and a key, and draw it. They are in that file too
 void skeletonview_split_laid(const SkeletonviewCtx *args);

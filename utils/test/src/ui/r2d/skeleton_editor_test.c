@@ -54,6 +54,9 @@ int r2d_refused(const R2dCfg *args)
 
 static char s_root[PATH_MAX_LEN];
 
+// a time past the delay of a drag in the tree, in milliseconds
+#define DRAG_WAIT_MS 260ULL
+
 // A square of eight units on a frame of sixteen, with a bone of four units from its middle. Its statement is the line
 // 6, from 1. The animation turn turns the bone a half turn in a second. Thus its second frame turns the bone a quarter
 // turn. The statement of the animation is the line 13
@@ -6214,6 +6217,29 @@ static void bone_parent_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = from, .x = x,
                      .y = y);
     (void)moved_to(work, frame, glyphs, to_x, to_y, 0u);
+    int due_x = 0;
+    int due_y = 0;
+    const int waited = r2d_skeletonview_drag_waits() && !r2d_skeletonview_drag_due(&due_x, &due_y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(waited && !r2d_skeletonview_drag_waits() && view_holds(key, s_joint),
+              "a drag that ends before its delay moves nothing");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = from, .x = x,
+                     .y = y);
+    (void)moved_to(work, frame, glyphs, to_x, to_y, 0u);
+    platform_paused(DRAG_WAIT_MS);
+    const int due = r2d_skeletonview_drag_due(&due_x, &due_y) && (due_x == to_x) && (due_y == to_y);
+    (void)moved_to(work, frame, glyphs, due_x, due_y, 0u);
+    cli_check(due && !r2d_skeletonview_drag_waits(), "a drag whose pointer stands still begins after its delay");
+    (void)moved_to(work, frame, glyphs, to_x, 0, 0u);
+    cli_check(r2d_skeletonview_drag_waits(), "with the pointer over the tree the drag scrolls it");
+    (void)moved_to(work, frame, glyphs, to_x, to_y, 0u);
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Animations"), .x = to_x,
+                     .y = to_y);
+    cli_check(!r2d_skeletonview_drag_waits() &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_GROUP, "Animations")].closed ==
+                   shown_read().tree[tree_row_found(REDDO2D_TREE_GROUP, "Animations")].parent),
+              "a right press in the drag closes a row, and the drag goes on");
     cli_check(view_holds(key, s_joint), "a drag changes nothing before its release");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     cli_check(view_holds(key, s_reached), "a drag of a bone onto another in the tree puts it under that bone");
@@ -6813,7 +6839,7 @@ static void drawn_dragged(Work *work, const WindowFrame *frame, Glyphs *glyphs, 
     int part_y = y;
     (void)part_found(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_DRAWN, name), &part_x,
                      &part_y);
-    // the row over a row starts one height before it
+    // the row over a row starts one height before it. The drag begins after its delay
     const unsigned int group = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Draw Order");
     int first_x = 0;
     int first_y = 0;
@@ -6823,6 +6849,7 @@ static void drawn_dragged(Work *work, const WindowFrame *frame, Glyphs *glyphs, 
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                      .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_DRAWN, name), .x = part_x,
                      .y = part_y + 2);
+    platform_paused(DRAG_WAIT_MS);
     (void)moved_to(work, frame, glyphs, part_x, y + (edge * height) + 2, 0u);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
 }

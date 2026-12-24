@@ -345,6 +345,13 @@ _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVI
 // the skeleton editor's table of the work host
 extern const WorkTable r2d_skeletonview_table;
 
+// 1 while a press on a row of the tree that can begin a drag is down, or 0
+int r2d_skeletonview_drag_held(void);
+// 1 while a drag in the tree waits for its start or scrolls the tree, or 0. Then 1 where such a drag needs its last
+// move again now, with the place of that move into `x_out` and `y_out` (skeletonview_tree_drag.c)
+int r2d_skeletonview_drag_waits(void);
+int r2d_skeletonview_drag_due(int *x_out, int *y_out);
+
 // The panels of the skeleton view beside the Scene in the mode `mode_`. The foot holds the Project and the Console
 // (consoleview.h), and the Animation panel in animate mode
 #define R2D_SKELETONVIEW_PANELS(mode_)                                                                                 \

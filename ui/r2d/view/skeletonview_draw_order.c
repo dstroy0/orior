@@ -30,11 +30,13 @@ void skeletonview_drawn_pressed(const SkeletonviewCtx *args)
 {
     s_drawn = (SkeletonviewDrawn){
         .held = 1, .row = args->at, .kind = args->shown->tree[args->at].kind, .y = args->work->y, .gap = REDDO2D_NONE};
+    skeletonview_tree_drag_begun();
 }
 
 void skeletonview_drawn_dropped(void)
 {
     s_drawn = (SkeletonviewDrawn){.gap = REDDO2D_NONE};
+    skeletonview_tree_drag_ended();
 }
 
 // The first row of the list of the press into `first_out`, and the count of its rows. 0 where the row of the press is
@@ -96,7 +98,10 @@ int skeletonview_drawn_moved(const SkeletonviewCtx *args)
     }
     const int grip = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = DRAWN_GRIP);
     const int down = args->work->y - s_drawn.y;
-    s_drawn.moved = s_drawn.moved || (down > grip) || (down < -grip);
+    const int far = (down > grip) || (down < -grip);
+    s_drawn.moved = s_drawn.moved || (far && skeletonview_tree_drag_ready());
+    EMBED_CALL(skeletonview_tree_drag_followed, SkeletonviewCtx, .work = args->work, .shown = args->shown,
+               .laid = args->laid, .at = (s_drawn.moved != 0) ? 1u : 0u, .start = far);
     s_drawn.gap = s_drawn.moved ? drawn_gap_found(args) : REDDO2D_NONE;
     return 1;
 }
