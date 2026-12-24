@@ -54,12 +54,10 @@ int toolchains_file_save(const ToolchainsToolchainsPathCtx *args);
 // a text trimmed of ASCII's spaces at each end, into `out`, sized for `capacity`
 void toolchains_trim(const ToolchainsTextCtx *args);
 
-// the PATH's folders for one call, in a cell of their own (toolchains_find.c)
-extern char (*g_toolchains_path)[PATH_MAX_LEN];
-
-// the PATH's folders taken for one call, into g_toolchains_path, the cell from before given back: their count
+// The PATH's folders taken for one call, in a cell that this source keeps. The call gives back the cell from before.
+// The folders go into `folders_out`, and toolchains_find_release gives them back. The answer is their count
 // (toolchains_find.c)
-unsigned int toolchains_find_path(void);
+unsigned int toolchains_find_path(const char (**folders_out)[PATH_MAX_LEN]);
 // the call's manifest, where `json` is not NULL, given back, and the call's folders with it (toolchains_find.c)
 void toolchains_find_release(const ToolchainsJsonCtx *args);
 

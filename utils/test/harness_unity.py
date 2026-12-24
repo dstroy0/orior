@@ -344,8 +344,8 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
         no_library = ["-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)",
                       "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)",
                       "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
-                      "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame) == 0)",
-                      "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame, 1)"]
+                      "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame()) == 0)",
+                      "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame(), 1)"]
     # a suite of the window's links the window's archive ahead of the library, whose calls the window makes. It also
     # links the system's libraries that the window needs
     linked = [library]

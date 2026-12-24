@@ -39,13 +39,13 @@ int toolchains_own(const ToolchainsErrMsgFolderOnPathCfg *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES}) + 1u});
     char key[PATH_MAX_LEN];
     EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = args->folder, .key = key);
-    const unsigned int count = toolchains_find_path();
+    const char (*folders)[PATH_MAX_LEN] = NULL;
+    const unsigned int count = toolchains_find_path(&folders);
     *on_path = 0;
     for (unsigned int at = 0u; !*on_path && (at < count); at += 1u)
     {
         char saved_path[PATH_MAX_LEN];
-        EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = g_toolchains_path[at],
-                   .key = saved_path);
+        EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = folders[at], .key = saved_path);
         *on_path = cellul.eq(&(CatenaFinitaCfg){.src = saved_path, .other = key, .cap = POOL_BYTES});
     }
     EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = NULL);
@@ -374,10 +374,10 @@ int toolchains_add_to_path(const ToolchainsErrMsgFolderCfg *args)
             EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = &json);
             return 0;
         }
-        const unsigned int count = toolchains_find_path();
+        const char (*folders)[PATH_MAX_LEN] = NULL;
+        const unsigned int count = toolchains_find_path(&folders);
         EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = (const char (*)[PATH_MAX_LEN])g_toolchains_path, .count = count,
-                   .found = &found);
+                   .path_callback = folders, .count = count, .found = &found);
         const char *const name =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,

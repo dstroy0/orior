@@ -20,8 +20,18 @@
 #define OUTPUT_NONE 0xFFFFFFFFu
 
 #ifdef OUTPUT_TEST_FAULTS
-unsigned long long output_test_skew = 0ULL;
-void (*output_test_between)(const OutputRequest *request) = NULL;
+static unsigned long long s_test_skew = 0ULL;
+static void (*s_test_between)(const OutputRequest *request) = NULL;
+
+extern "C" void output_test_skew_set(unsigned long long skew)
+{
+    s_test_skew = skew;
+}
+
+extern "C" void output_test_between_set(void (*between)(const OutputRequest *request))
+{
+    s_test_between = between;
+}
 #endif
 
 // a sample's graph as S11 reads it: each frame's first point among the sample's points, and for each point its voxel,
@@ -1199,7 +1209,7 @@ static int output_graph_results(const char *sample, const OutputGraph *graph, Ou
             results->entering += (((graph->faces[point] >> FACES_BACK_SHIFT) & FACES_SIX) != 0u) ? start : 0ULL;
         }
 #ifdef OUTPUT_TEST_FAULTS
-        ends += output_test_skew;
+        ends += s_test_skew;
 #endif
         // the counts are below 2^63. Each difference is a long long exactly
         const long long change = (long long)(frame_end - next) - (long long)(next - now);
@@ -1698,9 +1708,9 @@ extern "C" long output_graph_set(const OutputRequest *request)
         return OUTPUT_ERROR;
     }
 #ifdef OUTPUT_TEST_FAULTS
-    if (output_test_between != NULL)
+    if (s_test_between != NULL)
     {
-        output_test_between(request);
+        s_test_between(request);
     }
 #endif
     // the second pass reads each sample again and writes it; a sample whose counts or fingerprint read otherwise than

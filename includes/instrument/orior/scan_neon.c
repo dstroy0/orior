@@ -47,8 +47,7 @@ size_t orior_steer_truthy_after_neon(const embed_u8 *corpus, size_t alignments, 
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it
      * returned. */
-    orior_steer_scan_calls += 1u;
-    orior_steer_wide_calls += 1u;
+    orior_steer_scan_counted(1);
 
     if ((corpus == NULL) || (alive == NULL) || (alignments == 0u))
     {

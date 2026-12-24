@@ -378,11 +378,11 @@ int adversarial_case_absent_symbol(void)
 
     orior_steer_probes_reset();
     const size_t plain_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
-    const embed_u64 plain_reads = orior_steer_probes;
+    const embed_u64 plain_reads = orior_steer_probe_count();
 
     orior_steer_probes_reset();
     const size_t steered_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 1);
-    const embed_u64 steered_reads = orior_steer_probes;
+    const embed_u64 steered_reads = orior_steer_probe_count();
 
     if ((plain_count != 0u) || (steered_count != 0u))
     {
@@ -478,7 +478,7 @@ int adversarial_case_all_survivors_false(void)
 
     orior_steer_probes_reset();
     const size_t plain = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
-    const embed_u64 reads = orior_steer_probes;
+    const embed_u64 reads = orior_steer_probe_count();
     const embed_u64 every_probe = (embed_u64)alignments * (embed_u64)ORIOR_STEER_ANCHORS;
 
     if ((reference != 0u) || (plain != 0u))

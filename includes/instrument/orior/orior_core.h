@@ -32,11 +32,11 @@ extern "C"
 
 #if ORIOR_COUNT_READS
 
-    /** @brief Corpus bytes read by an anchor probe since the last reset. */
-    extern embed_u64 orior_probes;
+    /** @brief The count of the corpus bytes that the anchor probes read since the last reset. */
+    embed_u64 orior_probe_count(void);
 
-    /** @brief Exact compares performed since the last reset, each reading at max needle_len bytes. */
-    extern embed_u64 orior_verifications;
+    /** @brief The count of the exact compares since the last reset. Each reads at max needle_len bytes. */
+    embed_u64 orior_verification_count(void);
 
     /**
      * @brief Sets both counters to zero.

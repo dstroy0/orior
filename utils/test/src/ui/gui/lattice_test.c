@@ -144,7 +144,7 @@ int program_main(int word_count, char **words)
     // the ground
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     Background background_fill;
-    g_test_clock_ms = 1000ULL;
+    test_clock_set(1000ULL);
     cli_check(EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &background_fill,
                          .now_ms = clock_milliseconds()),
               "a ground takes its own lattice instance");
@@ -153,7 +153,7 @@ int program_main(int word_count, char **words)
                          .width = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = 200u),
                          .height = 100u),
               "a raster for the ground is made at the pitch");
-    g_test_clock_ms = 1000ULL;
+    test_clock_set(1000ULL);
     cli_check(EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                          .background_fill = &background_fill, .raster = &background_raster, .width = 200u,
                          .height = 100u, .scale = 200, .palette = palette),
@@ -167,50 +167,50 @@ int program_main(int word_count, char **words)
     cli_check(origin != palette->deep, "a dot is at the first point's origin");
     cli_check(background_fill.raster.pixels[(99u * 200u) + 0u] == palette->deep,
               "the corner clear of every dot is the deep color");
-    g_test_clock_ms = 1000ULL;
+    test_clock_set(1000ULL);
     const unsigned long long wait_ms =
         EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg, .background_fill = &background_fill,
                    .now_ms = clock_milliseconds()) -
         1000ULL;
     cli_check(((double)wait_ms >= 16000.0 * LATTICE_SLOWING) && ((double)wait_ms <= 20000.0 * LATTICE_SLOWING),
               "the next draw's deadline falls as the first change shows");
-    g_test_clock_ms = 6000ULL;
+    test_clock_set(6000ULL);
     cli_check(!EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                           .background_fill = &background_fill, .palette = palette) &&
                   (background_fill.frames == 1u),
               "a tick through the rest draws nothing");
     // the lattice runs LATTICE_SLOWING times slower: its spread and every time after it shift by the same
     const unsigned long long shift = (unsigned long long)(30000.0 * LATTICE_SLOWING) - 30000ULL;
-    g_test_clock_ms = 31000ULL + shift;
+    test_clock_set(31000ULL + shift);
     cli_check(EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                          .background_fill = &background_fill, .palette = palette) &&
                   (background_fill.frames == 2u),
               "a tick through the spread draws the ground again");
     cli_check(background_fill.next_draw_ms > 30000ULL, "the next draw falls after this one");
-    g_test_clock_ms = 32000ULL + shift;
+    test_clock_set(32000ULL + shift);
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &background_fill, .paused = 1,
                .now_ms = clock_milliseconds());
-    g_test_clock_ms = 40000ULL + shift;
+    test_clock_set(40000ULL + shift);
     cli_check(EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
                          .background_fill = &background_fill, .now_ms = clock_milliseconds()) == 0ULL,
               "the ground off screen has no deadline");
-    g_test_clock_ms = 40000ULL + shift;
+    test_clock_set(40000ULL + shift);
     cli_check(EMBED_CALL(background_clock.elapsed_ms, BackgroundClockCfg, .background_fill = &background_fill,
                          .now_ms = clock_milliseconds()) == 31000ULL + shift,
               "the clock is while the ground is lattice");
-    g_test_clock_ms = 40000ULL + shift;
+    test_clock_set(40000ULL + shift);
     cli_check(!EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                           .background_fill = &background_fill, .palette = palette),
               "a tick while lattice draws nothing");
-    g_test_clock_ms = 40000ULL + shift;
+    test_clock_set(40000ULL + shift);
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &background_fill, .paused = 0,
                .now_ms = clock_milliseconds());
-    g_test_clock_ms = 41000ULL + shift;
+    test_clock_set(41000ULL + shift);
     cli_check(EMBED_CALL(background_clock.elapsed_ms, BackgroundClockCfg, .background_fill = &background_fill,
                          .now_ms = clock_milliseconds()) == 32000ULL + shift,
               "the clock takes up where it was");
     Background other;
-    g_test_clock_ms = 0ULL;
+    test_clock_set(0ULL);
     cli_check(EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &other,
                          .now_ms = clock_milliseconds()) &&
                   (other.lattice_index != background_fill.lattice_index),

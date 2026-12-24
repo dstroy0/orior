@@ -1445,11 +1445,11 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
         flatten_release(&flattened);
         return 1;
     }
-    rules_line(rules, g_rules_line, sizeof(g_rules_line));
+    const char *const line_of_rules = log_rules_set(rules);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  rules:");
-        mmgr_line_put(output_line, g_rules_line);
+        mmgr_line_put(output_line, line_of_rules);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -1527,34 +1527,34 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
             }
         }
     }
-    if ((g_web_queried + g_web_capped) > 0ULL)
+    if ((link_counts()->web_queried + link_counts()->web_capped) > 0ULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "    web: queried ");
-        mmgr_line_decimal(output_line, g_web_queried, 1u);
+        mmgr_line_decimal(output_line, link_counts()->web_queried, 1u);
         mmgr_line_put(output_line, " objects, moved ");
-        mmgr_line_decimal(output_line, g_web_moved, 1u);
+        mmgr_line_decimal(output_line, link_counts()->web_moved, 1u);
         mmgr_line_put(output_line, ", capped ");
-        mmgr_line_decimal(output_line, g_web_capped, 1u);
+        mmgr_line_decimal(output_line, link_counts()->web_capped, 1u);
         mmgr_line_put(output_line, " over ");
         mmgr_line_decimal(output_line, WEB_MEMBERS, 1u);
         mmgr_line_put(output_line, " bodies");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    if ((g_mutual_alone + g_mutual_split + g_mutual_empty) > 0ULL)
+    if ((link_counts()->mutual_alone + link_counts()->mutual_split + link_counts()->mutual_empty) > 0ULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "    mutual: ");
-        mmgr_line_decimal(output_line, g_mutual_alone + g_mutual_split + g_mutual_empty, 1u);
+        mmgr_line_decimal(output_line, link_counts()->mutual_alone + link_counts()->mutual_split + link_counts()->mutual_empty, 1u);
         mmgr_line_put(output_line, " cells, one survivor ");
-        mmgr_line_decimal(output_line, g_mutual_alone, 1u);
+        mmgr_line_decimal(output_line, link_counts()->mutual_alone, 1u);
         mmgr_line_put(output_line, ", several ");
-        mmgr_line_decimal(output_line, g_mutual_split, 1u);
+        mmgr_line_decimal(output_line, link_counts()->mutual_split, 1u);
         mmgr_line_put(output_line, ", none ");
-        mmgr_line_decimal(output_line, g_mutual_empty, 1u);
+        mmgr_line_decimal(output_line, link_counts()->mutual_empty, 1u);
         mmgr_line_put(output_line, ", moved ");
-        mmgr_line_decimal(output_line, g_mutual_moved, 1u);
+        mmgr_line_decimal(output_line, link_counts()->mutual_moved, 1u);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -1635,17 +1635,17 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
             mmgr_line_put(platform_file_line(log), "\t0\t0\t0\t0\t0\t0\t0\t0\t");
             mmgr_line_decimal(platform_file_line(log), wall, 1u);
             mmgr_line_put(platform_file_line(log), "\t0\t");
-            mmgr_line_decimal(platform_file_line(log), g_web_queried, 1u);
+            mmgr_line_decimal(platform_file_line(log), link_counts()->web_queried, 1u);
             mmgr_line_put(platform_file_line(log), "\t");
-            mmgr_line_decimal(platform_file_line(log), g_web_moved, 1u);
+            mmgr_line_decimal(platform_file_line(log), link_counts()->web_moved, 1u);
             mmgr_line_put(platform_file_line(log), "\t");
-            mmgr_line_decimal(platform_file_line(log), g_web_capped, 1u);
+            mmgr_line_decimal(platform_file_line(log), link_counts()->web_capped, 1u);
             mmgr_line_put(platform_file_line(log), "\t");
             mmgr_line_decimal(platform_file_line(log), WEB_MEMBERS, 1u);
             mmgr_line_put(platform_file_line(log), "\t");
-            mmgr_line_decimal(platform_file_line(log), g_damp_leaves, 1u);
+            mmgr_line_decimal(platform_file_line(log), link_counts()->damp_leaves, 1u);
             mmgr_line_put(platform_file_line(log), "\t");
-            mmgr_line_decimal(platform_file_line(log), g_damp_landings, 1u);
+            mmgr_line_decimal(platform_file_line(log), link_counts()->damp_landings, 1u);
             mmgr_line_put(platform_file_line(log), "\t");
             mmgr_line_decimal(platform_file_line(log), (unsigned long long)DAMP_DEVIATIONS, 1u);
             mmgr_line_put(platform_file_line(log), "\n");
@@ -1888,7 +1888,7 @@ int program_main(int argc, char **argv)
                  (argument + 1 < argc))
         {
             argument += 1;
-            g_log_path = argv[argument];
+            log_path_set(argv[argument]);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--focus", .ci = EMBED_FALSE))

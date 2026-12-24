@@ -14,13 +14,15 @@
 #define PATIENCE 6000ULL
 
 // the PATH's folders for one call
-char (*g_toolchains_path)[PATH_MAX_LEN];
+static char (*s_toolchains_path)[PATH_MAX_LEN];
 
-unsigned int toolchains_find_path(void)
+unsigned int toolchains_find_path(const char (**folders_out)[PATH_MAX_LEN])
 {
     unsigned int count = 0u;
-    g_platform_guard->buf_release(g_toolchains_path, g_toolchains_owner);
-    g_toolchains_path = toolchains_path_allocated(&count, g_toolchains_owner);
+    g_platform_guard->buf_release(s_toolchains_path, g_toolchains_owner);
+    s_toolchains_path = toolchains_path_allocated(&count, g_toolchains_owner);
+    // Explicit cast adds a const to each folder, which no caller writes
+    *folders_out = (const char (*)[PATH_MAX_LEN])s_toolchains_path;
     return count;
 }
 
@@ -32,8 +34,8 @@ void toolchains_find_release(const ToolchainsJsonCtx *args)
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
-    g_platform_guard->buf_release(g_toolchains_path, g_toolchains_owner);
-    g_toolchains_path = NULL;
+    g_platform_guard->buf_release(s_toolchains_path, g_toolchains_owner);
+    s_toolchains_path = NULL;
 }
 
 typedef struct
@@ -421,10 +423,10 @@ int toolchains_version(const ToolchainsIdErrMsgCfg *args)
     if (tool != JSON_NONE)
     {
         Found found;
-        const unsigned int count = toolchains_find_path();
+        const char (*folders)[PATH_MAX_LEN] = NULL;
+        const unsigned int count = toolchains_find_path(&folders);
         EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = (const char (*)[PATH_MAX_LEN])g_toolchains_path, .count = count,
-                   .found = &found);
+                   .path_callback = folders, .count = count, .found = &found);
         done = EMBED_CALL(toolchains_version_get, ToolchainsFindCtx, .json = &json, .tool = tool, .found_read = &found,
                           .out = args->out, .err_msg = args->err_msg);
     }
@@ -446,10 +448,10 @@ int toolchains_found_folder(const ToolchainsIdFolderCfg *args)
     if (tool != JSON_NONE)
     {
         Found found;
-        const unsigned int count = toolchains_find_path();
+        const char (*folders)[PATH_MAX_LEN] = NULL;
+        const unsigned int count = toolchains_find_path(&folders);
         EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = (const char (*)[PATH_MAX_LEN])g_toolchains_path, .count = count,
-                   .found = &found);
+                   .path_callback = folders, .count = count, .found = &found);
         done = found.has_program;
         if (done)
         {
@@ -475,10 +477,10 @@ int toolchains_where(const ToolchainsIdProgramCfg *args)
     if (tool != JSON_NONE)
     {
         Found found;
-        const unsigned int count = toolchains_find_path();
+        const char (*folders)[PATH_MAX_LEN] = NULL;
+        const unsigned int count = toolchains_find_path(&folders);
         EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = (const char (*)[PATH_MAX_LEN])g_toolchains_path, .count = count,
-                   .found = &found);
+                   .path_callback = folders, .count = count, .found = &found);
         // a program beside the one found is in the same folder, as a toolkit puts its programs together
         char beside[PATH_MAX_LEN];
         const char *const program = (args->program == NULL) ? found.program : beside;
@@ -656,7 +658,8 @@ void toolchains_check(const ToolchainsVersionsCfg *args)
     Json json;
     const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
-    const unsigned int count = toolchains_find_path();
+    const char (*folders)[PATH_MAX_LEN] = NULL;
+    const unsigned int count = toolchains_find_path(&folders);
     toolchains_found_ref();
     mmgr_line_ch(out, '[');
     int first = 1;
@@ -668,8 +671,7 @@ void toolchains_check(const ToolchainsVersionsCfg *args)
     {
         Found found;
         EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = (const char (*)[PATH_MAX_LEN])g_toolchains_path, .count = count,
-                   .found = &found);
+                   .path_callback = folders, .count = count, .found = &found);
         const char *const id =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,

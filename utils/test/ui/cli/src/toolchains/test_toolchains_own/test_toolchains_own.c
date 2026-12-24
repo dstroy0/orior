@@ -6,11 +6,14 @@
 //
 // Its cases come from the first suite test_toolchains.
 //
-// test_toolchains.c: a login shell's PATH is read; the jobs need git, bash and python; a tree uses only the tools its
-// files call for; what each search found is stored for the next, and a changed PATH searches again; the manifest reads
-// and each id is one tool; the reader adds and removes toolchains and groups; a star matches any run and versions sort
-// as numbers; a folder on the PATH is not added twice; a tool in a chosen folder is found there first; and the PATH a
-// step runs with begins with the folders put ahead of it
+// The cases of that suite cover these:
+// - the PATH of a login shell, and the jobs, which need git, bash and python
+// - a tree, which uses only the tools that its files call for
+// - what each search found, which the code stores for the next one. A changed PATH searches again
+// - the manifest, where each id is one tool, and the toolchains and groups that the reader adds and removes
+// - a star, which matches any run, and versions, which sort as numbers
+// - a folder on the PATH, which the code adds only once, and the first search in the folder of the reader
+// - the PATH of a step, which begins with the folders ahead of it
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/command_line/command_line_base.h"
 #include "includes/text/text.h"
@@ -355,8 +358,9 @@ static VerbaLinea own_why(void)
 // the first folder of the PATH, into `folder`, sized for PATH_MAX_LEN
 static void path_first(char *folder)
 {
-    TEST_ASSERT_NOT_EQUAL_UINT(0u, toolchains_find_path());
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = g_toolchains_path[0], .cap = PATH_MAX_LEN});
+    const char (*folders)[PATH_MAX_LEN] = NULL;
+    TEST_ASSERT_NOT_EQUAL_UINT(0u, toolchains_find_path(&folders));
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = folders[0], .cap = PATH_MAX_LEN});
     EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = NULL);
 }
 

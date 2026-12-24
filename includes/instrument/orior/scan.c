@@ -19,9 +19,9 @@
  *       C11 compiler runs, and every other scan arm returns the same count or has a defect. That is
  *       the contract that OriorSteerEngine carries, the same one that the exact arms carry in
  *       includes/exact_types/integers/arm.h.
- * @note It counts a scan call, and never a wide call. orior_steer_count.c defines
- *       orior_steer_scan_calls and orior_steer_wide_calls, and the header declares them. A wide arm
- *       counts both. Wide over total is the share served on the vector path.
+ * @note It counts a scan call, and never a wide call. orior_steer_count.c keeps the two
+ *       counts, and orior_steer_scan_counted adds one scan to them. A wide arm
+ *       counts in both. Wide over total is the share served on the vector path.
  */
 
 #include "embed_types.h"
@@ -32,7 +32,7 @@ size_t orior_steer_truthy_after_portable(const embed_u8 *corpus, size_t alignmen
 {
     // a host arm takes no cell, and leaves the owner unread
     (void)place;
-    orior_steer_scan_calls += 1u;
+    orior_steer_scan_counted(0);
 
     if ((corpus == NULL) || (alive == NULL) || (alignments == 0u))
     {

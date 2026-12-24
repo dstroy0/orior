@@ -7,15 +7,20 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-const char *g_log_path = NULL;
+static const char *s_log_path = NULL;
+
+void log_path_set(const char *path)
+{
+    s_log_path = path;
+}
 
 static char s_log_default[4096];
 
 static const char *log_path(void)
 {
-    if (g_log_path != NULL)
+    if (s_log_path != NULL)
     {
-        return g_log_path;
+        return s_log_path;
     }
     char directory[sizeof(s_log_default)];
     const int found = engine_program_directory(directory, sizeof(directory));
@@ -31,9 +36,9 @@ static const char *log_path(void)
     return ((written > 0) && ((size_t)written < sizeof(s_log_default))) ? s_log_default : "logs/track_driver.log";
 }
 
-char g_rules_line[256] = {0};
+static char s_rules_line[256] = {0};
 
-void rules_line(const TreeRules *rules, char *line, size_t capacity)
+static void rules_line(const TreeRules *rules, char *line, size_t capacity)
 {
     const struct
     {
@@ -126,7 +131,13 @@ void log_when(char *when, size_t capacity)
     }
 }
 
+const char *log_rules_set(const TreeRules *rules)
+{
+    rules_line(rules, s_rules_line, sizeof(s_rules_line));
+    return s_rules_line;
+}
+
 const char *log_rules(void)
 {
-    return (g_rules_line[0] != '\0') ? &g_rules_line[1] : "none";
+    return (s_rules_line[0] != '\0') ? &s_rules_line[1] : "none";
 }

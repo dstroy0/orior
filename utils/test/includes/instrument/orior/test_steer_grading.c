@@ -454,17 +454,17 @@ int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8
      * only stride an arm serves. Every scan in it should reach the wide arm and the share
      * should be the full hundred. */
     const embed_u64 share =
-        (orior_steer_scan_calls > 0u) ? ((orior_steer_wide_calls * 100u) / orior_steer_scan_calls) : 0u;
+        (orior_steer_scan_count() > 0u) ? ((orior_steer_wide_count() * 100u) / orior_steer_scan_count()) : 0u;
 
-    const int ok = (orior_steer_scan_calls > 0u) && ((wide_present == 0) || (share == 100u));
+    const int ok = (orior_steer_scan_count() > 0u) && ((wide_present == 0) || (share == 100u));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
         mmgr_line_put_right(output_line, best->name, 18u);
         mmgr_line_put(output_line, " ");
-        mmgr_line_decimal_columns(output_line, (unsigned long long)orior_steer_scan_calls, 14u);
+        mmgr_line_decimal_columns(output_line, (unsigned long long)orior_steer_scan_count(), 14u);
         mmgr_line_put(output_line, " ");
-        mmgr_line_decimal_columns(output_line, (unsigned long long)orior_steer_wide_calls, 14u);
+        mmgr_line_decimal_columns(output_line, (unsigned long long)orior_steer_wide_count(), 14u);
         mmgr_line_put(output_line, " ");
         mmgr_line_decimal_columns(output_line, (unsigned long long)share, 9u);
         mmgr_line_ch(output_line, '%');
@@ -474,7 +474,7 @@ int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8
         platform_line_out_ended();
     }
 
-    if (orior_steer_scan_calls == 0u)
+    if (orior_steer_scan_count() == 0u)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -484,7 +484,7 @@ int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8
         }
         failed += 1;
     }
-    else if ((wide_present != 0) && (orior_steer_wide_calls == 0u))
+    else if ((wide_present != 0) && (orior_steer_wide_count() == 0u))
     {
         {
             VerbaLinea *const output_line = platform_line_out();

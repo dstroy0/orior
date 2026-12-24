@@ -14,17 +14,12 @@ static unsigned long long s_forest_placed = 0ULL;
 
 static unsigned long long s_forest_retained = 0ULL;
 
-unsigned long long g_mutual_alone = 0ULL;
+static LinkCounts s_link_counts = {0};
 
-unsigned long long g_mutual_split = 0ULL;
-
-unsigned long long g_mutual_empty = 0ULL;
-
-unsigned long long g_mutual_moved = 0ULL;
-
-unsigned long long g_damp_leaves = 0ULL;
-
-unsigned long long g_damp_landings = 0ULL;
+const LinkCounts *link_counts(void)
+{
+    return &s_link_counts;
+}
 
 #define SETTLE_ROUNDS 64u
 
@@ -64,12 +59,6 @@ unsigned long long web_count(const TreeFrame *earlier, unsigned int object, cons
     }
     return count_found;
 }
-
-unsigned long long g_web_queried = 0ULL;
-
-unsigned long long g_web_moved = 0ULL;
-
-unsigned long long g_web_capped = 0ULL;
 
 static unsigned int arm_landing(const TreeFrame *tree, unsigned int object, const TreeFrame *beyond,
                                 unsigned int by_band)
@@ -429,7 +418,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
                 out += (unsigned int)((far * counted) > (spread[axis] * DAMP_DEVIATIONS));
             }
             level[leaf] = (out != 0u) ? 1u : 0u;
-            g_damp_leaves += (unsigned long long)(out != 0u);
+            s_link_counts.damp_leaves += (unsigned long long)(out != 0u);
         }
     }
     unsigned int written = 0u;
@@ -447,7 +436,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
             {
                 const unsigned int quieter = (level != NULL) ? level[leaf] : 0u;
                 const int landing = ((earlier->forward != NULL) && (quieter == 0u)) ? earlier->forward[leaf] : -1;
-                g_damp_landings += (unsigned long long)((pair == last) && (quieter != 0u) &&
+                s_link_counts.damp_landings += (unsigned long long)((pair == last) && (quieter != 0u) &&
                                                         (earlier->forward != NULL) && (earlier->forward[leaf] >= 0));
                 const int met = (pair < last) ? (int)earlier->triple_after[pair] : landing;
                 if (met < 0)
@@ -514,8 +503,8 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         }
         const unsigned int members = earlier->member_start[object + 1u] - earlier->member_start[object];
         const int queries_web = (near_start != NULL) && (company != 0u) && (members <= WEB_MEMBERS);
-        g_web_queried += (unsigned long long)(queries_web != 0);
-        g_web_capped += (unsigned long long)((near_start != NULL) && (company != 0u) && (members > WEB_MEMBERS));
+        s_link_counts.web_queried += (unsigned long long)(queries_web != 0);
+        s_link_counts.web_capped += (unsigned long long)((near_start != NULL) && (company != 0u) && (members > WEB_MEMBERS));
         unsigned int followed = leader;
         unsigned long long max = 0ULL;
         if (queries_web != 0)
@@ -538,7 +527,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
             followed = (web_found > max) ? entry : followed;
             max = (web_found > max) ? web_found : max;
         }
-        g_web_moved += (unsigned long long)((queries_web != 0) && (followed != leader));
+        s_link_counts.web_moved += (unsigned long long)((queries_web != 0) && (followed != leader));
         leader = (queries_web != 0) ? followed : leader;
         unsigned int contested = 0u;
         for (unsigned int entry = 0u; (rules->arc != 0) && (entry < filled); entry += 1u)
@@ -664,9 +653,9 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
                 {
                     survivors += (unsigned int)(chooses[earlier->pool_target[entry]] == own);
                 }
-                g_mutual_alone += (unsigned long long)(survivors == 1u);
-                g_mutual_split += (unsigned long long)(survivors > 1u);
-                g_mutual_empty += (unsigned long long)(survivors == 0u);
+                s_link_counts.mutual_alone += (unsigned long long)(survivors == 1u);
+                s_link_counts.mutual_split += (unsigned long long)(survivors > 1u);
+                s_link_counts.mutual_empty += (unsigned long long)(survivors == 0u);
             }
             unsigned int moving = 1u;
             while (moving != 0u)
@@ -694,7 +683,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
                         (settles != 0u) ? only : ((links == 1u) ? taken : earlier->link_target[0u]);
                     claimed[(settles != 0u) ? only : later->object_count] =
                         (settles != 0u) ? 1u : claimed[later->object_count];
-                    g_mutual_moved += (unsigned long long)changes;
+                    s_link_counts.mutual_moved += (unsigned long long)changes;
                     moving += changes;
                 }
             }

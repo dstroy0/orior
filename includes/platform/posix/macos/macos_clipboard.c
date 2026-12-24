@@ -171,9 +171,12 @@ int clipboard_units_put(const ClipboardUnitsCtx *args)
     (void)args;
     // pbcopy takes the UTF-8 text from the pages through its input
     static const char *const s_words[2] = {"pbcopy", NULL};
-    const int put = clipboard_units_text_made() &&
-                    EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = g_clipboard_units_text,
-                               .size = g_clipboard_units_text_size, .out = NULL);
+    const int made = clipboard_units_text_made();
+    unsigned long long size = 0ULL;
+    const char *const text = clipboard_units_text(&size);
+    const int put = made &&
+                    EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = text,
+                               .size = size, .out = NULL);
     clipboard_units_pages_free();
     return put;
 }

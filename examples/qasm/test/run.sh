@@ -11,14 +11,14 @@ source "$TOP/examples/qasm/build.sh"
 qasm_build qasm_test || exit 1
 qasm_link qasm_bitstring "$QASM_CU/qasm_bitstring.cu" || exit 1
 CLI="$BINARY"
-qasm_link qasm_test "$TEST"/qasm_test_{answers,circuits}.cu || exit 1
+qasm_link qasm_test "$TEST/qasm_test.cu" || exit 1
 
 "$BINARY" "$TEST"
 STATUS=$?
 echo "  qasm_test exit $STATUS"
 
 # the exact port against the values the Python printed, then the self run against the port on the host and the device
-qasm_link qasm_exact_test "$TEST"/qasm_exact_test_{gates,symbols}.cu || exit 1
+qasm_link qasm_exact_test "$TEST/qasm_exact_test.cu" || exit 1
 "$BINARY"
 EXACT=$?
 echo "  qasm_exact_test exit $EXACT"

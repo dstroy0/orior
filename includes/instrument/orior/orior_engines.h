@@ -45,10 +45,17 @@ extern "C"
      * test reads them after a planner run. It requires the wide count to be not zero wherever a wide
      * engine reports itself present.
      */
-    extern embed_u64 orior_steer_scan_calls;
+    embed_u64 orior_steer_scan_count(void);
 
-    /** @brief Scans served by a vectorized engine since the last reset. */
-    extern embed_u64 orior_steer_wide_calls;
+    /** @brief The count of the scans that a vectorized engine served since the last reset. */
+    embed_u64 orior_steer_wide_count(void);
+
+    /**
+     * @brief Counts one scan. Each scan arm calls it once, before it reads its arguments.
+     *
+     * @param[in] wide 1 where the arm is a vectorized one, else 0.
+     */
+    void orior_steer_scan_counted(int wide);
 
     /** @brief Sets both scan counters to zero. */
     void orior_steer_scan_counters_reset(void);

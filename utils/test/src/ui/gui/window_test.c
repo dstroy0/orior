@@ -1298,9 +1298,9 @@ static void place_checked(void)
 // Return the caret's ink as the window draws it at the moment `now_ms`.
 static unsigned int caret_ink_at(unsigned long long now_ms)
 {
-    g_test_clock_ms = now_ms;
+    test_clock_set(now_ms);
     (void)EMBED_CALL(gui_window_table.caret_draw, GuiWindowCfg, .window = &s_window);
-    g_test_clock_ms = GUI_TEST_CLOCK_MACHINE;
+    test_clock_set(GUI_TEST_CLOCK_MACHINE);
     return s_window.caret_color;
 }
 
@@ -3207,10 +3207,9 @@ static void cursors_checked(void)
     // the second half of a blink after the input rest, where the caret hides
     stepped();
     s_window.pending = 0;
-    g_test_clock_ms =
-        s_window.caret_blink_start_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL) + (GUI_CARET_BLINK_PERIOD_MS / 4ULL);
+    test_clock_set(s_window.caret_blink_start_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL) + (GUI_CARET_BLINK_PERIOD_MS / 4ULL));
     EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = &s_window);
-    g_test_clock_ms = GUI_TEST_CLOCK_MACHINE;
+    test_clock_set(GUI_TEST_CLOCK_MACHINE);
     cli_check(s_window.pending && !s_window.caret_alone,
               "a flip of the blink with other cursors owes the frame whole, so that their carets blink too");
     typed("X");
@@ -4426,12 +4425,12 @@ static void file_checked(void)
     }
     (void)mmgr_line_finish(&edited_line);
     cli_check(changed(0u) && (s_window.edited_ms != 0ULL), edited_why);
-    g_test_clock_ms = s_window.edited_ms + 2000ULL;
+    test_clock_set(s_window.edited_ms + 2000ULL);
     stepped();
     cli_check(changed(0u), "before the rest is up the tab stays changed");
-    g_test_clock_ms = s_window.edited_ms + s_window.autosave_ms + 1ULL;
+    test_clock_set(s_window.edited_ms + s_window.autosave_ms + 1ULL);
     stepped();
-    g_test_clock_ms = GUI_TEST_CLOCK_MACHINE;
+    test_clock_set(GUI_TEST_CLOCK_MACHINE);
     // a save the file writer refused leaves a failure's notice, which the check carries
     char saved_why[ERR_MSG_MAX_LEN];
     VerbaLinea saved_line = {saved_why, sizeof(saved_why), 0ULL};

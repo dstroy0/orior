@@ -30,7 +30,11 @@ typedef struct
     size_t template_align;       // The alignment of each storage, 16 at the fewest.
 } LinuxStart;
 
-extern LinuxStart g_linux_start;
+// the start of this program, which the entry fills before any other code runs
+const LinuxStart *linux_start(void);
+
+// The start `start` taken in place of the one that the entry reads. A program with an entry of its own calls it first
+void linux_start_set(const LinuxStart *start);
 
 // the bytes of a block of thread storage, the block of the thread in it
 size_t linux_storage_bytes(void);

@@ -189,9 +189,9 @@ int program_main(int argc, char **argv)
                             mmgr_line_put(output_line, ",");
                             mmgr_line_decimal(output_line, (unsigned long long)distinct, 1u);
                             mmgr_line_put(output_line, ",");
-                            mmgr_line_fixed(output_line, (double)((double)orior_probes / spread), 6u, 0u, EMBED_FALSE);
+                            mmgr_line_fixed(output_line, (double)((double)orior_probe_count() / spread), 6u, 0u, EMBED_FALSE);
                             mmgr_line_put(output_line, ",");
-                            mmgr_line_fixed(output_line, (double)((double)orior_verifications / spread), 6u, 0u,
+                            mmgr_line_fixed(output_line, (double)((double)orior_verification_count() / spread), 6u, 0u,
                                             EMBED_FALSE);
                             mmgr_line_put(output_line, ",");
                             mmgr_line_fixed(output_line, (double)(rate), 9u, 0u, EMBED_FALSE);

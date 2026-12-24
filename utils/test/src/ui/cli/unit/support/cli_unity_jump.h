@@ -11,7 +11,8 @@
 // the registers of the frame that a test runs in: 22 words hold AArch64's 13 and its 8 of floating point, and x86-64's 8
 #define CLI_UNITY_FRAME_WORDS 22
 
-extern unsigned long long cli_unity_jump_frame[CLI_UNITY_FRAME_WORDS];
+// the frame of the test that runs, of CLI_UNITY_FRAME_WORDS words
+unsigned long long *cli_unity_jump_frame(void);
 
 // The registers saved into `frame`: 0. A jump to `frame` comes back here a second time, with the value of the jump
 __attribute__((returns_twice)) int cli_unity_setjmp(unsigned long long *frame);

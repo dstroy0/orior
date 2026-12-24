@@ -19,8 +19,8 @@ static unsigned long long s_units_pages_size;
 static unsigned short *s_units;
 static unsigned long long s_units_capacity;
 static unsigned long long s_units_at;
-char *g_clipboard_units_text;
-unsigned long long g_clipboard_units_text_size;
+static char *s_units_text;
+static unsigned long long s_units_text_size;
 static unsigned char *s_held_pages;
 static unsigned long long s_held_pages_size;
 // the max bytes of a text the clipboard holds that a paste reads; the system commits only the pages the text fills
@@ -39,8 +39,22 @@ void clipboard_units_pages_free(void)
     s_units = NULL;
     s_units_capacity = 0ULL;
     s_units_at = 0ULL;
-    g_clipboard_units_text = NULL;
-    g_clipboard_units_text_size = 0ULL;
+    s_units_text = NULL;
+    s_units_text_size = 0ULL;
+}
+
+const char *clipboard_units_text(unsigned long long *size_out)
+{
+    if (size_out != NULL)
+    {
+        *size_out = s_units_text_size;
+    }
+    return s_units_text;
+}
+
+void clipboard_units_text_clear(void)
+{
+    s_units_text = NULL;
 }
 
 int clipboard_units_take(const ClipboardUnitsCtx *args)
@@ -126,8 +140,8 @@ int clipboard_units_text_made(void)
         return 0;
     }
     // the UTF-8 text starts past the units the pages hold
-    g_clipboard_units_text = (char *)(void *)(s_units + s_units_capacity);
-    VerbaLinea text = {g_clipboard_units_text, (3ULL * s_units_capacity) + 1ULL, 0ULL};
+    s_units_text = (char *)(void *)(s_units + s_units_capacity);
+    VerbaLinea text = {s_units_text, (3ULL * s_units_capacity) + 1ULL, 0ULL};
     unsigned long long at = 0ULL;
     while (at < s_units_at)
     {
@@ -142,7 +156,7 @@ int clipboard_units_text_made(void)
         }
         platform_utf8_append(&(LineLetterCtx){.line = &text, .character = character});
     }
-    g_clipboard_units_text_size = text.at;
+    s_units_text_size = text.at;
     return mmgr_line_ok(&text);
 }
 

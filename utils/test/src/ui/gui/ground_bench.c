@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ground_bench.c: the ground's draw timed through one loop of the lattice at the window's size. The bench draws the
-// ground at each step of the loop and times each draw. It writes one hash of every raster it drew, so a change to the
-// draw that moves a pixel changes the hash. It also draws each step again with the float dot below, and counts the
+// ground at each step of the loop and times each draw. It writes one hash of every raster that it drew. A change to
+// the draw that moves a pixel changes the hash. It also draws each step again with the float dot below, and counts the
 // pixels where the two disagree and by how many levels of 255
 #include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/platform/platform.h"
@@ -47,7 +47,7 @@ static unsigned int reference_channel(float color, unsigned int background, floa
     return (out >= 255.0f) ? 255u : (unsigned int)(out + 0.5f);
 }
 
-// The float dot, the reference the fixed-point dot is checked against
+// The float dot, the reference for the check of the fixed-point dot
 static void reference_dot(Color *pixels, unsigned int pitch, float x, float y, float radius, Color color)
 {
     const float ink = (float)ALPHA_OF(color) / 255.0f;
@@ -118,7 +118,7 @@ int program_main(int word_count, char **words)
     (void)words;
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     Background background_fill;
-    g_test_clock_ms = 1000ULL;
+    test_clock_set(1000ULL);
     Raster raster;
     if (!EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &background_fill,
                     .now_ms = clock_milliseconds()) ||
@@ -147,7 +147,7 @@ int program_main(int word_count, char **words)
     unsigned int draws = 0u;
     for (unsigned long long at = 0ULL; at < BENCH_LOOP_MS; at += BENCH_STEP_MS)
     {
-        g_test_clock_ms = 1000ULL + at;
+        test_clock_set(1000ULL + at);
         const unsigned long long before = clock_microseconds();
         window_background_raster.draw(&(BackgroundRasterCfg){
             .now_ms = clock_milliseconds(), .background_fill = &background_fill, .palette = palette});

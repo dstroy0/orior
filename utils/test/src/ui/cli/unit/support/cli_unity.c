@@ -328,7 +328,12 @@ void cli_unity_output_char(int character)
 // setjmp, and their objects are not ELF
 #if defined(__linux__)
 // the frame of the test that runs, which Unity's TEST_PROTECT saves and its TEST_ABORT restores (cli_unity_jump.h)
-unsigned long long cli_unity_jump_frame[CLI_UNITY_FRAME_WORDS];
+static unsigned long long s_jump_frame[CLI_UNITY_FRAME_WORDS];
+
+unsigned long long *cli_unity_jump_frame(void)
+{
+    return s_jump_frame;
+}
 
 #if defined(__aarch64__)
 // AAPCS64 5.1.1 and 5.1.2 keep x19 to x28, the frame pointer x29, the link register x30 and the stack pointer. They

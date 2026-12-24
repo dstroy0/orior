@@ -94,10 +94,12 @@ unsigned int arguments_own_read(const char **words, unsigned int capacity);
 
 // ---- the clipboard (posix_clipboard.c; linux/linux_clipboard.c, macos/macos_clipboard.c) ----
 
-// The text as UTF-8 that the pages of units_take hold after their units, NULL until clipboard_units_text_made
-// makes it, and its bytes
-extern char *g_clipboard_units_text;
-extern unsigned long long g_clipboard_units_text_size;
+// The text as UTF-8 after the units in the pages of units_take, NULL until clipboard_units_text_made makes it. Its
+// bytes go into `size_out`, or nowhere where that is NULL
+const char *clipboard_units_text(unsigned long long *size_out);
+
+// the text of the pages dropped, as the clipboard takes another content
+void clipboard_units_text_clear(void);
 
 // the UTF-8 text of the units made after them in the pages: 1, or 0 where it does not fit
 int clipboard_units_text_made(void);

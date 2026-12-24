@@ -121,8 +121,10 @@ static int removed_later_given(const InstallCtx *args)
 static char s_path[3][PATH_MAX_LEN];
 static unsigned int s_path_count;
 
-static unsigned int find_path_given(void)
+static unsigned int find_path_given(const char (**folders_out)[PATH_MAX_LEN])
 {
+    // Explicit cast adds a const to each folder, which the source does not write
+    *folders_out = (const char (*)[PATH_MAX_LEN])s_path;
     return s_path_count;
 }
 
@@ -207,7 +209,6 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define toolchains_err_msg_folder_on_path s_test_own
 #define install_system s_test_system
 #define toolchains_find_path find_path_given
-#define g_toolchains_path s_path
 #define toolchains_err_msg_folder s_test_path_folder
 #define toolchains_json_internal s_test_json
 #define folder_internal s_test_folder
@@ -217,7 +218,6 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #undef toolchains_err_msg_folder_on_path
 #undef install_system
 #undef toolchains_find_path
-#undef g_toolchains_path
 #undef toolchains_err_msg_folder
 #undef toolchains_json_internal
 #undef folder_internal

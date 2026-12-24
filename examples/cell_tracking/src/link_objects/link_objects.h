@@ -5,28 +5,27 @@
 
 #include "track.h"
 
-extern unsigned long long g_mutual_alone;
+// What the links of a run counted, over each pair of frames
+typedef struct
+{
+    unsigned long long mutual_alone;
+    unsigned long long mutual_split;
+    unsigned long long mutual_empty;
+    unsigned long long mutual_moved;
+    unsigned long long damp_leaves;
+    unsigned long long damp_landings;
+    unsigned long long web_queried;
+    unsigned long long web_moved;
+    unsigned long long web_capped;
+} LinkCounts;
 
-extern unsigned long long g_mutual_split;
-
-extern unsigned long long g_mutual_empty;
-
-extern unsigned long long g_mutual_moved;
-
-extern unsigned long long g_damp_leaves;
-
-extern unsigned long long g_damp_landings;
+// the counts of the links since the start of the program
+const LinkCounts *link_counts(void);
 
 unsigned long long web_count(const TreeFrame *earlier, unsigned int object, const TreeFrame *later,
                              unsigned int candidate, const unsigned int *near_start, const unsigned int *nearby,
                              const unsigned int *later_near_start, const unsigned int *later_nearby, unsigned int *seen,
                              unsigned int mark);
-
-extern unsigned long long g_web_queried;
-
-extern unsigned long long g_web_moved;
-
-extern unsigned long long g_web_capped;
 
 unsigned int focus_links(TreeFrame *frames, unsigned int frame_count, unsigned int by_band);
 

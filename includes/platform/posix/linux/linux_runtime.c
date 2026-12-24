@@ -12,7 +12,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 // the state that the entry reads from the stack, for the platform
-LinuxStart g_linux_start;
+static LinuxStart s_linux_start;
 
 // the kinds of the entries of the vector of the kernel that the runtime reads
 #define LINUX_AUX_END 0UL
@@ -45,25 +45,35 @@ typedef struct
 // threads
 static void linux_template_read(void)
 {
-    const LinuxSegment *const segments = (const LinuxSegment *)g_linux_start.segments;
-    for (unsigned long at = 0UL; (segments != NULL) && (at < g_linux_start.segment_count); at += 1UL)
+    const LinuxSegment *const segments = (const LinuxSegment *)s_linux_start.segments;
+    for (unsigned long at = 0UL; (segments != NULL) && (at < s_linux_start.segment_count); at += 1UL)
     {
         if (segments[at].type == LINUX_SEGMENT_TLS)
         {
             // Explicit cast reads the address of the segment of a static image, which needs no relocation
-            g_linux_start.template_bytes = (const void *)(uintptr_t)segments[at].address;
-            g_linux_start.template_file = (size_t)segments[at].file_bytes;
-            g_linux_start.template_memory = (size_t)segments[at].memory_bytes;
-            g_linux_start.template_align = (segments[at].align < 16U) ? 16U : (size_t)segments[at].align;
+            s_linux_start.template_bytes = (const void *)(uintptr_t)segments[at].address;
+            s_linux_start.template_file = (size_t)segments[at].file_bytes;
+            s_linux_start.template_memory = (size_t)segments[at].memory_bytes;
+            s_linux_start.template_align = (segments[at].align < 16U) ? 16U : (size_t)segments[at].align;
         }
     }
 }
 
 // the bytes that a block of thread storage takes, with the block of the thread in it, rounded to the alignment
+const LinuxStart *linux_start(void)
+{
+    return &s_linux_start;
+}
+
+void linux_start_set(const LinuxStart *start)
+{
+    s_linux_start = *start;
+}
+
 size_t linux_storage_bytes(void)
 {
-    const size_t align = g_linux_start.template_align;
-    const size_t storage = (g_linux_start.template_memory + align - 1u) & ~(align - 1u);
+    const size_t align = s_linux_start.template_align;
+    const size_t storage = (s_linux_start.template_memory + align - 1u) & ~(align - 1u);
     return storage + LINUX_THREAD_BLOCK_BYTES + align;
 }
 
@@ -73,12 +83,12 @@ size_t linux_storage_bytes(void)
 // storage after it
 void *linux_storage_laid(void *area)
 {
-    const size_t align = g_linux_start.template_align;
+    const size_t align = s_linux_start.template_align;
     // Explicit cast reads the address of the area as a number, to round it up to the alignment
     const uintptr_t first = ((uintptr_t)area + align - 1u) & ~(uintptr_t)(align - 1u);
 #if defined(__x86_64__)
     // the storage lies below the block of the thread on x86-64 alone
-    const size_t storage = (g_linux_start.template_memory + align - 1u) & ~(align - 1u);
+    const size_t storage = (s_linux_start.template_memory + align - 1u) & ~(align - 1u);
     // Explicit casts step through the area as bytes, and write the self pointer of the block of the thread
     unsigned char *const block = (unsigned char *)first + storage;
     unsigned char *const data = block - storage;
@@ -87,13 +97,13 @@ void *linux_storage_laid(void *area)
     unsigned char *const block = (unsigned char *)first;
     unsigned char *const data = block + ((16u + align - 1u) & ~(align - 1u));
 #endif
-    if (g_linux_start.template_file > 0u)
+    if (s_linux_start.template_file > 0u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = data, .src = g_linux_start.template_bytes,
-                   .bytes = g_linux_start.template_file);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = data, .src = s_linux_start.template_bytes,
+                   .bytes = s_linux_start.template_file);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = data + g_linux_start.template_file, .val = 0u,
-               .bytes = g_linux_start.template_memory - g_linux_start.template_file);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = data + s_linux_start.template_file, .val = 0u,
+               .bytes = s_linux_start.template_memory - s_linux_start.template_file);
     return block;
 }
 
@@ -117,7 +127,7 @@ void linux_thread_pointer_set(void *pointer)
 unsigned long __getauxval(unsigned long kind);
 unsigned long __getauxval(unsigned long kind)
 {
-    for (const unsigned long *entry = g_linux_start.vector; (entry != NULL) && (entry[0] != LINUX_AUX_END); entry += 2)
+    for (const unsigned long *entry = s_linux_start.vector; (entry != NULL) && (entry[0] != LINUX_AUX_END); entry += 2)
     {
         if (entry[0] == kind)
         {
@@ -147,7 +157,7 @@ static void linux_constructors_ran(void)
 {
     for (const LinuxImageCall *call = __init_array_start; call < __init_array_end; call += 1)
     {
-        (*call)(g_linux_start.count, g_linux_start.words, g_linux_start.environment);
+        (*call)(s_linux_start.count, s_linux_start.words, s_linux_start.environment);
     }
 }
 
@@ -159,48 +169,48 @@ void linux_destructors_ran(void)
     }
     for (const LinuxImageCall *call = __fini_array_end; call > __fini_array_start; call -= 1)
     {
-        call[-1](g_linux_start.count, g_linux_start.words, g_linux_start.environment);
+        call[-1](s_linux_start.count, s_linux_start.words, s_linux_start.environment);
     }
 }
 
 __attribute__((noreturn, used)) void linux_started(long *stack)
 {
     // Explicit casts read the words that the kernel laid on the stack as the count, the words and the environment
-    g_linux_start.count = (int)stack[0];
-    g_linux_start.words = (char **)(stack + 1);
-    g_linux_start.environment = g_linux_start.words + g_linux_start.count + 1;
-    char **after = g_linux_start.environment;
+    s_linux_start.count = (int)stack[0];
+    s_linux_start.words = (char **)(stack + 1);
+    s_linux_start.environment = s_linux_start.words + s_linux_start.count + 1;
+    char **after = s_linux_start.environment;
     while (*after != NULL)
     {
         after += 1;
     }
     // The vector of the kernel follows the environment, to its end. Each entry holds a kind and a value.
     // Explicit cast reads the words past the end of the environment as the entries of the vector
-    g_linux_start.vector = (const unsigned long *)(after + 1);
-    for (const unsigned long *entry = g_linux_start.vector; entry[0] != LINUX_AUX_END; entry += 2)
+    s_linux_start.vector = (const unsigned long *)(after + 1);
+    for (const unsigned long *entry = s_linux_start.vector; entry[0] != LINUX_AUX_END; entry += 2)
     {
         switch (entry[0])
         {
         case LINUX_AUX_PHDR:
             // Explicit cast reads the address of the headers of the image
-            g_linux_start.segments = (const void *)entry[1];
+            s_linux_start.segments = (const void *)entry[1];
             break;
         case LINUX_AUX_PHNUM:
-            g_linux_start.segment_count = entry[1];
+            s_linux_start.segment_count = entry[1];
             break;
         case LINUX_AUX_PAGESZ:
-            g_linux_start.page_bytes = entry[1];
+            s_linux_start.page_bytes = entry[1];
             break;
         case LINUX_AUX_HWCAP:
-            g_linux_start.hardware_caps = entry[1];
+            s_linux_start.hardware_caps = entry[1];
             break;
         case LINUX_AUX_RANDOM:
             // Explicit cast reads the address of the 16 random bytes of the kernel
-            g_linux_start.random = (const unsigned char *)entry[1];
+            s_linux_start.random = (const unsigned char *)entry[1];
             break;
         case LINUX_AUX_SYSINFO_EHDR:
             // Explicit cast reads the address of the image of the kernel in the process
-            g_linux_start.vdso = (const void *)entry[1];
+            s_linux_start.vdso = (const void *)entry[1];
             break;
         default:
             break;
@@ -217,7 +227,7 @@ __attribute__((noreturn, used)) void linux_started(long *stack)
     linux_thread_pointer_set(linux_storage_laid((void *)area));
     // the constructors run on the first thread with its storage laid, before the process stage
     linux_constructors_ran();
-    const int code = linux_program_run(g_linux_start.count, g_linux_start.words);
+    const int code = linux_program_run(s_linux_start.count, s_linux_start.words);
     linux_destructors_ran();
     (void)linux_call1(LINUX_CALL_EXIT_GROUP, (long)code);
     for (;;)

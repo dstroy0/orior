@@ -332,7 +332,7 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
                           int detached)
 {
     // the pages of the thread: its stack, then its storage, then its record, each from a page boundary or an alignment
-    const size_t page = (g_linux_start.page_bytes != 0UL) ? (size_t)g_linux_start.page_bytes : 4096u;
+    const size_t page = kernel_page_bytes();
     const size_t stack = (stack_bytes + page - 1u) & ~(page - 1u);
     const size_t storage = linux_storage_bytes();
     const size_t bytes = stack + storage + sizeof(KernelThread) + 64u;

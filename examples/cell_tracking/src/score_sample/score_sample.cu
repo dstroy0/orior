@@ -3877,27 +3877,27 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                 mmgr_line_put(platform_file_line(log), "\t");
                 mmgr_line_decimal(platform_file_line(log), finished - engines_done, 1u);
                 mmgr_line_put(platform_file_line(log), "\t");
-                mmgr_line_decimal(platform_file_line(log), g_web_queried - s_web_logged[0], 1u);
+                mmgr_line_decimal(platform_file_line(log), link_counts()->web_queried - s_web_logged[0], 1u);
                 mmgr_line_put(platform_file_line(log), "\t");
-                mmgr_line_decimal(platform_file_line(log), g_web_moved - s_web_logged[1], 1u);
+                mmgr_line_decimal(platform_file_line(log), link_counts()->web_moved - s_web_logged[1], 1u);
                 mmgr_line_put(platform_file_line(log), "\t");
-                mmgr_line_decimal(platform_file_line(log), g_web_capped - s_web_logged[2], 1u);
+                mmgr_line_decimal(platform_file_line(log), link_counts()->web_capped - s_web_logged[2], 1u);
                 mmgr_line_put(platform_file_line(log), "\t");
                 mmgr_line_decimal(platform_file_line(log), WEB_MEMBERS, 1u);
                 mmgr_line_put(platform_file_line(log), "\t");
-                mmgr_line_decimal(platform_file_line(log), g_damp_leaves - s_web_logged[3], 1u);
+                mmgr_line_decimal(platform_file_line(log), link_counts()->damp_leaves - s_web_logged[3], 1u);
                 mmgr_line_put(platform_file_line(log), "\t");
-                mmgr_line_decimal(platform_file_line(log), g_damp_landings - s_web_logged[4], 1u);
+                mmgr_line_decimal(platform_file_line(log), link_counts()->damp_landings - s_web_logged[4], 1u);
                 mmgr_line_put(platform_file_line(log), "\t");
                 mmgr_line_decimal(platform_file_line(log), (unsigned long long)DAMP_DEVIATIONS, 1u);
                 mmgr_line_put(platform_file_line(log), "\n");
             }
             platform_file_close(log);
-            s_web_logged[0] = g_web_queried;
-            s_web_logged[1] = g_web_moved;
-            s_web_logged[2] = g_web_capped;
-            s_web_logged[3] = g_damp_leaves;
-            s_web_logged[4] = g_damp_landings;
+            s_web_logged[0] = link_counts()->web_queried;
+            s_web_logged[1] = link_counts()->web_moved;
+            s_web_logged[2] = link_counts()->web_capped;
+            s_web_logged[3] = link_counts()->damp_leaves;
+            s_web_logged[4] = link_counts()->damp_landings;
         }
     }
 

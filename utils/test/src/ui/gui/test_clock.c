@@ -7,9 +7,19 @@
 unsigned long long clock_milliseconds(void);
 unsigned long long test_clock_milliseconds(void);
 
-unsigned long long g_test_clock_ms = GUI_TEST_CLOCK_MACHINE;
+static unsigned long long s_test_clock_ms = GUI_TEST_CLOCK_MACHINE;
+
+void test_clock_set(unsigned long long ms)
+{
+    s_test_clock_ms = ms;
+}
+
+unsigned long long test_clock_given(void)
+{
+    return s_test_clock_ms;
+}
 
 unsigned long long test_clock_milliseconds(void)
 {
-    return (g_test_clock_ms != GUI_TEST_CLOCK_MACHINE) ? g_test_clock_ms : clock_milliseconds();
+    return (s_test_clock_ms != GUI_TEST_CLOCK_MACHINE) ? s_test_clock_ms : clock_milliseconds();
 }

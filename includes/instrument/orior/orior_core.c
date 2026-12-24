@@ -7,23 +7,33 @@
 
 #if ORIOR_COUNT_READS
 
-embed_u64 orior_probes = 0u;
-embed_u64 orior_verifications = 0u;
+static embed_u64 s_probes = 0u;
+static embed_u64 s_verifications = 0u;
+
+embed_u64 orior_probe_count(void)
+{
+    return s_probes;
+}
+
+embed_u64 orior_verification_count(void)
+{
+    return s_verifications;
+}
 
 void orior_counters_reset(void)
 {
-    orior_probes = 0u;
-    orior_verifications = 0u;
+    s_probes = 0u;
+    s_verifications = 0u;
 }
 
 /* One corpus byte read by an anchor probe. */
-#define ORIOR_PROBED() (orior_probes += 1u)
+#define ORIOR_PROBED() (s_probes += 1u)
 /* A fixed number of probe reads, for the engine that issues all of them whatever any one returns. */
-#define ORIOR_PROBED_N(count_) (orior_probes += (embed_u64)(count_))
+#define ORIOR_PROBED_N(count_) (s_probes += (embed_u64)(count_))
 /* One exact compare, which reads at max needle_len bytes and usually far fewer, since a memcmp
  * stops at the first difference. The count is therefore a bound on the verification reads and not
  * a measurement of them, and the bench reports it as a bound. */
-#define ORIOR_VERIFIED() (orior_verifications += 1u)
+#define ORIOR_VERIFIED() (s_verifications += 1u)
 
 #else
 

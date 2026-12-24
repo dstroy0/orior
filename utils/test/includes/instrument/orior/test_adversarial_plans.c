@@ -142,7 +142,7 @@ int adversarial_case_sampling_cost(void)
 
     orior_steer_probes_reset();
     const size_t baseline_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 1);
-    const embed_u64 baseline_reads = orior_steer_probes;
+    const embed_u64 baseline_reads = orior_steer_probe_count();
 
     if (baseline_count != expected)
     {
@@ -289,7 +289,7 @@ int adversarial_case_empty_plan(void)
 
     orior_steer_probes_reset();
     const size_t counted = orior_steer_count_with_probes(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), NULL, 0u);
-    const embed_u64 reads = orior_steer_probes;
+    const embed_u64 reads = orior_steer_probe_count();
 
     if (counted != reference)
     {

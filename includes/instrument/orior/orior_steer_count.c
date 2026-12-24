@@ -117,11 +117,16 @@ size_t orior_steer_sweep_probes(const OriorSteerSweep *args)
                               args->max_length, args->survivors, args->survivors_length, args->sample_stride);
 }
 
-embed_u64 orior_steer_probes = 0u;
+static embed_u64 s_steer_probes = 0u;
+
+embed_u64 orior_steer_probe_count(void)
+{
+    return s_steer_probes;
+}
 
 void orior_steer_probes_reset(void)
 {
-    orior_steer_probes = 0u;
+    s_steer_probes = 0u;
 }
 
 size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
@@ -169,7 +174,7 @@ size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, 
             for (size_t step = 0u; step < probes[index].length; step += 1u)
             {
                 const size_t offset = probes[index].origin + (step * probes[index].step);
-                orior_steer_probes += 1u;
+                s_steer_probes += 1u;
                 if (corpus[at + offset] != needle[offset])
                 {
                     agrees = 0;
@@ -227,7 +232,7 @@ size_t orior_steer_count(const embed_u8 *corpus, size_t corpus_len, const embed_
         size_t index = 0u;
         while (index < ORIOR_STEER_ANCHORS)
         {
-            orior_steer_probes += 1u;
+            s_steer_probes += 1u;
             if (corpus[at + offsets[index]] != needle[offsets[index]])
             {
                 break;
@@ -245,13 +250,29 @@ size_t orior_steer_count(const embed_u8 *corpus, size_t corpus_len, const embed_
 
 /* ---- the scan: shared counters and the arm dispatch; each arm is its own scan_<set>.c ---- */
 
-embed_u64 orior_steer_scan_calls = 0u;
-embed_u64 orior_steer_wide_calls = 0u;
+static embed_u64 s_scan_calls = 0u;
+static embed_u64 s_wide_calls = 0u;
+
+embed_u64 orior_steer_scan_count(void)
+{
+    return s_scan_calls;
+}
+
+embed_u64 orior_steer_wide_count(void)
+{
+    return s_wide_calls;
+}
+
+void orior_steer_scan_counted(int wide)
+{
+    s_scan_calls += 1u;
+    s_wide_calls += (wide != 0) ? 1u : 0u;
+}
 
 void orior_steer_scan_counters_reset(void)
 {
-    orior_steer_scan_calls = 0u;
-    orior_steer_wide_calls = 0u;
+    s_scan_calls = 0u;
+    s_wide_calls = 0u;
 }
 
 const OriorSteerEngine *orior_steer_best_engine(void)

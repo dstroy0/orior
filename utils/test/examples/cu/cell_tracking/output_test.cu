@@ -1510,9 +1510,9 @@ static void output_test_skewed(OutputTestResults *results, const char *set, int 
         divided ? (output_test_chain_divide(set) && output_test_second_divide(set, "second", OUTPUT_DIVIDE_OK))
                 : output_test_second(set, OUTPUT_SECOND_WORKED);
     int closed_all = 0;
-    output_test_skew = 1ULL;
+    output_test_skew_set(1ULL);
     const long result = written ? output_test_run(set, samples, 3u, "skewed", &files, &closed_all) : 0L;
-    output_test_skew = 0ULL;
+    output_test_skew_set(0ULL);
     output_test_check(results,
                       written && closed_all && (result == OUTPUT_ERROR) &&
                           output_test_same(files.nodes, OUTPUT_TEST_NODES_HEADER) &&
@@ -1541,10 +1541,10 @@ static void output_test_changed(OutputTestResults *results, const char *set, Out
     const OutputRequest request = {set, samples, 3u, files.files[0], files.files[1], files.files[2]};
     output_test_rewrite = form;
     output_test_rewritten = 0;
-    output_test_between = output_test_rewrite_second;
+    output_test_between_set(output_test_rewrite_second);
     platform_line_flushed();
     const long result = written ? output_graph_set(&request) : 0L;
-    output_test_between = NULL;
+    output_test_between_set(NULL);
     const int closed = written && output_test_close(&files);
     char nodes[sizeof(OUTPUT_TEST_NODES)];
     char submission[sizeof(OUTPUT_TEST_SUBMISSION)];
@@ -1581,9 +1581,9 @@ static void output_test_divide_changed(OutputTestResults *results, const char *s
     int closed_all = 0;
     output_test_dividing = dividing;
     output_test_rewritten = 0;
-    output_test_between = output_test_redivide_second;
+    output_test_between_set(output_test_redivide_second);
     const long result = written ? output_test_run(set, samples, 3u, "changed", &files, &closed_all) : 0L;
-    output_test_between = NULL;
+    output_test_between_set(NULL);
     char nodes[sizeof(OUTPUT_TEST_DIVIDED_NODES)];
     char submission[sizeof(OUTPUT_TEST_DIVIDED_SUBMISSION)];
     const int expected =
@@ -1620,9 +1620,9 @@ static void output_test_faces_changed(OutputTestResults *results, const char *se
     int closed_all = 0;
     output_test_refacing = refacing;
     output_test_rewritten = 0;
-    output_test_between = output_test_reface_second;
+    output_test_between_set(output_test_reface_second);
     const long result = written ? output_test_run(set, samples, 3u, "changed", &files, &closed_all) : 0L;
-    output_test_between = NULL;
+    output_test_between_set(NULL);
     char nodes[sizeof(OUTPUT_TEST_NODES)];
     char submission[sizeof(OUTPUT_TEST_SUBMISSION)];
     const int expected = output_test_before(nodes, sizeof(nodes), OUTPUT_TEST_NODES, "second\t") &&

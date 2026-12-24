@@ -148,11 +148,11 @@ int check_ordering_pays(const embed_u8 *corpus, size_t corpus_len, const embed_u
 
     orior_steer_probes_reset();
     (void)orior_steer_count(corpus, corpus_len, needle, needle_len, 0);
-    const embed_u64 plain_probes = orior_steer_probes;
+    const embed_u64 plain_probes = orior_steer_probe_count();
 
     orior_steer_probes_reset();
     (void)orior_steer_count(corpus, corpus_len, needle, needle_len, 1);
-    const embed_u64 steered_probes = orior_steer_probes;
+    const embed_u64 steered_probes = orior_steer_probe_count();
 
     /* The negative control, run through the same kernel by ordering the offsets the wrong way and
      * driving the unsteered path. Nothing but the order differs. */

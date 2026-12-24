@@ -50,8 +50,8 @@ to nothing and the object stays as it was.
 
 | point                        | where              | what it says                                                                 |
 | ---------------------------- | ------------------ | ---------------------------------------------------------------------------- |
-| `orior_probes` | `orior.h` | corpus bytes read by an anchor probe since the last reset |
-| `orior_verifications` | `orior.h` | exact compares since the last reset, each reading at max `needle_len` bytes |
+| `orior_probe_count` | `orior.h` | corpus bytes read by an anchor probe since the last reset |
+| `orior_verification_count` | `orior.h` | exact compares since the last reset, each reading at max `needle_len` bytes |
 | `orior_counters_reset` | `orior.h` | sets both to zero |
 
 **Why they are two numbers and not one.** A probe read is one byte. A verification is up to
@@ -69,8 +69,8 @@ Any table putting cycles and reads in the same row is reporting two runs, and sh
 
 | point                              | where               | what it says                         |
 | ---------------------------------- | ------------------- | ------------------------------------ |
-| `orior_steer_scan_calls` | `orior.h` | scans performed since the last reset |
-| `orior_steer_wide_calls` | `orior.h` | scans served by a vectorized engine |
+| `orior_steer_scan_count` | `orior.h` | scans performed since the last reset |
+| `orior_steer_wide_count` | `orior.h` | scans served by a vectorized engine |
 | `orior_steer_scan_counters_reset` | `orior.h` | sets both to zero |
 
 **The inference, and it is not the one a differential gives.** A differential proves two engines

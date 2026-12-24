@@ -236,7 +236,7 @@ int program_main(int argc, char **argv)
             found_total += orior_inorder(corpus, CORPUS_BYTES, needle, NEEDLE_BYTES);
         }
 
-        const embed_u64 survivors = orior_verifications;
+        const embed_u64 survivors = orior_verification_count();
 
         for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
@@ -382,16 +382,16 @@ int program_main(int argc, char **argv)
         {
             (void)orior_run(&flat_plan, corpus, CORPUS_BYTES, absent + (draw * NEEDLE_BYTES), NEEDLE_BYTES);
         }
-        const double probes_four = (double)orior_probes / alignments;
-        const double survivors_four = (double)orior_verifications / alignments;
+        const double probes_four = (double)orior_probe_count() / alignments;
+        const double survivors_four = (double)orior_verification_count() / alignments;
 
         orior_counters_reset();
         for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
             (void)orior_run(&plan, corpus, CORPUS_BYTES, absent + (draw * NEEDLE_BYTES), NEEDLE_BYTES);
         }
-        const double probes_chosen = (double)orior_probes / alignments;
-        const double survivors_chosen = (double)orior_verifications / alignments;
+        const double probes_chosen = (double)orior_probe_count() / alignments;
+        const double survivors_chosen = (double)orior_verification_count() / alignments;
 
         {
             VerbaLinea *const output_line = platform_line_out();

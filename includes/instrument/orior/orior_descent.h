@@ -315,8 +315,8 @@ extern "C"
      */
     size_t orior_steer_sweep_probes(const OriorSteerSweep *args);
 
-    /** @brief Corpus bytes read by an anchor probe since the last reset. */
-    extern embed_u64 orior_steer_probes;
+    /** @brief The count of the corpus bytes that the probes of the steer read since the last reset. */
+    embed_u64 orior_steer_probe_count(void);
 
     /** @brief Sets the probe counter to zero. */
     void orior_steer_probes_reset(void);
@@ -338,7 +338,7 @@ extern "C"
      *       it. An alignment survives only when each anchor agrees. A conjunction does not depend on the order of
      *       its terms, and a full memcmp verifies the survivor either way. The bench grades it at a residual of
      *       exactly zero for that reason, and not against a tolerance.
-     * @note `orior_steer_probes` counts the corpus bytes that the probes read, which is where the order pays. Reset
+     * @note orior_steer_probe_count counts the corpus bytes that the probes read, which is where the order pays. Reset
      *       it before a run, and read it after.
      * @warning Delegates to a full compare at `needle_len` zero, and does not probe, because there is no symbol to
      *          probe and no offset that indexes one. That matches the reference engine, which reports an empty
@@ -367,7 +367,7 @@ extern "C"
      * @note The empty probe set is the identity. Each alignment reaches the full compare, the answer is exactly
      *       right, and the cost is maximal. That is the cheapest total check of the full guarantee, and it is why
      *       the call accepts a `count` of zero.
-     * @note `orior_steer_probes` counts the corpus bytes that the probes read, as it does for orior_steer_count.
+     * @note orior_steer_probe_count counts the corpus bytes that the probes read, as it does for orior_steer_count.
      *       Reset it before a run, and read it after.
      */
     size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,

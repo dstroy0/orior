@@ -53,10 +53,10 @@ extern "C"
     int output_close(PlatformFile *file, const char *name);
 
 #ifdef OUTPUT_TEST_FAULTS
-    // the test's faults, compiled into test/output_test alone: `output_test_skew` is added to each frame pair's ends
-    // before H4 is checked, and `output_test_between`, when set, is called with the request between the two passes
-    extern unsigned long long output_test_skew;
-    extern void (*output_test_between)(const OutputRequest *request);
+    // The faults of the test, which output_test alone compiles. The output adds `skew` to the ends of each pair of frames
+    // before it checks H4. It calls `between`, where that is not NULL, with the request between the two passes
+    void output_test_skew_set(unsigned long long skew);
+    void output_test_between_set(void (*between)(const OutputRequest *request));
 #endif
 
 #ifdef __cplusplus

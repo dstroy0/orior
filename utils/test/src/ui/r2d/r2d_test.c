@@ -88,7 +88,7 @@ int r2d_refused(const R2dCfg *args)
 // the clock moved on by `ms`, and the chrome ticked at that time
 static void r2d_waited(R2d *r2d, unsigned long long ms)
 {
-    g_test_clock_ms += ms;
+    test_clock_set(test_clock_given() + ms);
     EMBED_CALL(r2d_chrome_ticked, R2dCfg, .r2d = r2d);
 }
 
@@ -782,7 +782,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     R2d *const r2d = &s_r2d;
-    g_test_clock_ms = 10000ULL;
+    test_clock_set(10000ULL);
     (void)pool_made(POOL_BYTES);
     if (r2d_tab_ran())
     {

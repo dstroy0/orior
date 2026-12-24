@@ -83,21 +83,23 @@ void kernel_thread_joined(KernelThread *thread)
 
 int main(int count, char **words, char **environment)
 {
-    g_linux_start.count = count;
-    g_linux_start.words = words;
-    g_linux_start.environment = environment;
+    LinuxStart start = {0};
+    start.count = count;
+    start.words = words;
+    start.environment = environment;
     // the vector of the kernel follows the environment, as the platform's _start reads it
     char **after = environment;
     while (*after != NULL)
     {
         after += 1;
     }
-    g_linux_start.vector = (const unsigned long *)(after + 1);
-    g_linux_start.segments = (const void *)getauxval(AT_PHDR);
-    g_linux_start.segment_count = getauxval(AT_PHNUM);
-    g_linux_start.page_bytes = getauxval(AT_PAGESZ);
-    g_linux_start.hardware_caps = getauxval(AT_HWCAP);
-    g_linux_start.random = (const unsigned char *)getauxval(AT_RANDOM);
-    g_linux_start.vdso = (const void *)getauxval(AT_SYSINFO_EHDR);
+    start.vector = (const unsigned long *)(after + 1);
+    start.segments = (const void *)getauxval(AT_PHDR);
+    start.segment_count = getauxval(AT_PHNUM);
+    start.page_bytes = getauxval(AT_PAGESZ);
+    start.hardware_caps = getauxval(AT_HWCAP);
+    start.random = (const unsigned char *)getauxval(AT_RANDOM);
+    start.vdso = (const void *)getauxval(AT_SYSINFO_EHDR);
+    linux_start_set(&start);
     return linux_program_run(count, words);
 }

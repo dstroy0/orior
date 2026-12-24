@@ -888,7 +888,7 @@ static void owner_contents_release(void)
         s_owner.content[place] = NULL;
         s_owner.size[place] = 0ULL;
     }
-    g_clipboard_units_text = NULL;
+    clipboard_units_text_clear();
 }
 
 // the contents by place: the text, the URIs and the copied files
@@ -900,7 +900,7 @@ static void owner_contents_release(void)
 static int owner_content_held(unsigned int place)
 {
     return (place < 3u) &&
-           ((s_owner.content[place] != NULL) || ((place == X11_OWNER_TEXT) && (g_clipboard_units_text != NULL)));
+           ((s_owner.content[place] != NULL) || ((place == X11_OWNER_TEXT) && (clipboard_units_text(NULL) != NULL)));
 }
 
 static Wake s_started = WAKE_INIT;
@@ -998,7 +998,7 @@ EMBED_INLINE void owner_request(const PosixClipboardCtx *args)
     {
         // the text that units_put made lies in the system's pages, and goes from there whole
         (void)EMBED_CALL(x11_property_append, PosixClipboardCtx, .x11 = x11, .window = requestor, .property = property,
-                         .property_type = type, .format = 8u, .bytes = g_clipboard_units_text,
+                         .property_type = type, .format = 8u, .bytes = clipboard_units_text(NULL),
                          .size = s_owner.size[place]);
         EMBED_CALL(owner_notify, PosixClipboardCtx, .request = args->request, .property = property);
         return;
@@ -1064,7 +1064,7 @@ EMBED_INLINE void owner_piece_send(const PosixClipboardCtx *args)
     {
         (void)EMBED_CALL(x11_property_append, PosixClipboardCtx, .x11 = &s_owner.x11, .window = s_owner.requestor,
                          .property = s_owner.property, .property_type = s_owner.type, .format = 8u,
-                         .bytes = g_clipboard_units_text + s_owner.sent, .size = piece);
+                         .bytes = clipboard_units_text(NULL) + s_owner.sent, .size = piece);
         s_owner.sent += piece;
         s_owner.sending = piece > 0ULL;
         return;
@@ -1172,7 +1172,7 @@ int command_line_clipboard_text_read(const Ctx *args)
     if (own && (s_owner.content[X11_OWNER_TEXT] == NULL))
     {
         // the text that units_put made lies in the pages of the system, and the call puts it on the line from there
-        mmgr_line_put_n(args->text_verba_linea_pointer, g_clipboard_units_text, s_owner.size[X11_OWNER_TEXT]);
+        mmgr_line_put_n(args->text_verba_linea_pointer, clipboard_units_text(NULL), s_owner.size[X11_OWNER_TEXT]);
     }
     else if (own)
     {
@@ -1345,7 +1345,7 @@ void clipboard_clear(void)
 void clipboard_units_released(void)
 {
     // the clipboard lets go of the text that it served from the pages
-    if ((g_clipboard_units_text != NULL) && (s_owner.content[X11_OWNER_TEXT] == NULL))
+    if ((clipboard_units_text(NULL) != NULL) && (s_owner.content[X11_OWNER_TEXT] == NULL))
     {
         s_owner.sending = 0;
         s_owner.size[X11_OWNER_TEXT] = 0ULL;
@@ -1362,7 +1362,7 @@ int clipboard_units_put(const ClipboardUnitsCtx *args)
         clipboard_units_pages_free();
         return 0;
     }
-    s_owner.size[X11_OWNER_TEXT] = g_clipboard_units_text_size;
+    (void)clipboard_units_text(&s_owner.size[X11_OWNER_TEXT]);
     return owner_own();
 }
 #endif

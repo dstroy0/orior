@@ -6,11 +6,14 @@
 //
 // Its cases come from the first suite test_toolchains.
 //
-// test_toolchains.c: a login shell's PATH is read; the jobs need git, bash and python; a tree uses only the tools its
-// files call for; what each search found is stored for the next, and a changed PATH searches again; the manifest reads
-// and each id is one tool; the reader adds and removes toolchains and groups; a star matches any run and versions sort
-// as numbers; a folder on the PATH is not added twice; a tool in a chosen folder is found there first; and the PATH a
-// step runs with begins with the folders put ahead of it
+// The cases of that suite cover these:
+// - the PATH of a login shell, and the jobs, which need git, bash and python
+// - a tree, which uses only the tools that its files call for
+// - what each search found, which the code stores for the next one. A changed PATH searches again
+// - the manifest, where each id is one tool, and the toolchains and groups that the reader adds and removes
+// - a star, which matches any run, and versions, which sort as numbers
+// - a folder on the PATH, which the code adds only once, and the first search in the folder of the reader
+// - the PATH of a step, which begins with the folders ahead of it
 //
 // The source compiles here too. Its own cases run over the case's manifest, environment, tree, choices and PATH, and
 // a version command runs in the shell
@@ -655,7 +658,8 @@ void test_an_install_page_past_a_paths_room_opens_nothing_and_one_that_fits_open
 
 void test_a_release_with_no_tree_lets_the_paths_folders_go(void)
 {
-    (void)toolchains_find_path();
+    const char (*folders)[PATH_MAX_LEN] = NULL;
+    (void)toolchains_find_path(&folders);
     toolchains_find_release(&(ToolchainsJsonCtx){.json = NULL});
-    TEST_ASSERT_NULL(g_toolchains_path);
+    TEST_ASSERT_NULL(s_toolchains_path);
 }

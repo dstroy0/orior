@@ -396,7 +396,8 @@ EMBED_INLINE int install_copied(InstallCtx *args)
 // the folder that they answer from goes on the PATH where it is not on it
 EMBED_INLINE int install_placed(InstallCtx *args)
 {
-    const unsigned int count = toolchains_find_path();
+    const char (*folders)[PATH_MAX_LEN] = NULL;
+    const unsigned int count = toolchains_find_path(&folders);
     int whole = 1;
     for (unsigned int at = 0u; whole && (at < INSTALL_PROGRAMS); at += 1u)
     {
@@ -406,13 +407,13 @@ EMBED_INLINE int install_placed(InstallCtx *args)
             continue;
         }
         const unsigned int taken = EMBED_CALL(install_collision, InstallCfg, .name = name,
-                                              .folders = (const char (*)[PATH_MAX_LEN])g_toolchains_path,
+                                              .folders = folders,
                                               .folder_count = count, .own = args->folder, .into = args->into);
         if (taken != 0u)
         {
             EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.name-taken",
                        .names = (const char *const[]){"name", "folder"},
-                       .values = (const char *const[]){name, g_toolchains_path[taken - 1u]}, .count = 2u);
+                       .values = (const char *const[]){name, folders[taken - 1u]}, .count = 2u);
             EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.name-left",
                        .names = (const char *const[]){"name"}, .values = (const char *const[]){name}, .count = 1u);
             continue;
@@ -429,7 +430,7 @@ EMBED_INLINE int install_placed(InstallCtx *args)
         int on_path = 0;
         for (unsigned int at = 0u; !on_path && (at < count); at += 1u)
         {
-            on_path = EMBED_CALL(install_same_folder, InstallCtx, .folder = g_toolchains_path[at], .other = answers);
+            on_path = EMBED_CALL(install_same_folder, InstallCtx, .folder = folders[at], .other = answers);
         }
         if (!on_path)
         {

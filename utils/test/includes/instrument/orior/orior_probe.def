@@ -13,8 +13,8 @@ EXPORTS
     orior_engine_name
     orior_anchors_for
     orior_counters_reset
-    orior_probes DATA
-    orior_verifications DATA
+    orior_probe_count
+    orior_verification_count
     orior_field_census
     orior_steer_magnitude
     orior_steer_probe_order
@@ -23,4 +23,4 @@ EXPORTS
     orior_steer_count_with_probes
     orior_steer_probe_fits
     orior_steer_probes_reset
-    orior_steer_probes DATA
+    orior_steer_probe_count

@@ -6,11 +6,11 @@
 #include "../../../../includes/platform/platform.h"
 #include "track.h"
 
-extern const char *g_log_path;
+// the path of the log in place of the default one, NULL for the default
+void log_path_set(const char *path);
 
-extern char g_rules_line[256];
-
-void rules_line(const TreeRules *rules, char *line, size_t capacity);
+// the rules of the run written as one line, which the log keeps: the line
+const char *log_rules_set(const TreeRules *rules);
 
 PlatformFile *log_open(void);
 

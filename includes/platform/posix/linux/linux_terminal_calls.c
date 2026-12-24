@@ -107,17 +107,17 @@ int kernel_login_tty(int terminal)
 size_t kernel_page_bytes(void)
 {
     // the bytes of a page that the kernel gave at the start, or 4096 where it gave none
-    return (g_linux_start.page_bytes != 0UL) ? (size_t)g_linux_start.page_bytes : 4096u;
+    return (linux_start()->page_bytes != 0UL) ? (size_t)linux_start()->page_bytes : 4096u;
 }
 
 unsigned long kernel_hardware_caps(void)
 {
-    return g_linux_start.hardware_caps;
+    return linux_start()->hardware_caps;
 }
 
 size_t kernel_program_path(char *path, size_t capacity)
 {
-    // readlink writes no terminator, and a link that fills the room may have lost its end
+    // readlink writes no terminator, and a link that fills the room can lack its end
     const kernel_ssize read = kernel_readlink("/proc/self/exe", path, capacity - 1u);
     // a count that readlink gives is the bytes that it wrote, below the room that it got
     if ((read <= 0) || ((size_t)read >= (capacity - 1u)))

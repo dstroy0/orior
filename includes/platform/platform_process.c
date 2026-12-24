@@ -54,7 +54,7 @@ int main(int argc, char **argv)
 // environment on the stack of the start (linux_runtime.c)
 int linux_program_run(int count, char **words)
 {
-    kernel_environment_started(g_linux_start.environment);
+    kernel_environment_started(linux_start()->environment);
     return platform_staged(count, words);
 }
 #else
