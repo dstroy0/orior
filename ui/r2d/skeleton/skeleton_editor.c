@@ -11565,30 +11565,6 @@ static unsigned int fold_held(const SkeletonFolds *folds, unsigned long long id)
     return (unsigned int)((low < folds->count) && (folds->ids[low] == id));
 }
 
-// The filter that takes the row `row` of the hierarchy out, or R2D_SKELETON_TREE_FILTERS for none
-static unsigned int tree_filter_of(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *row)
-{
-    // the filter of each type of attachment, in the order of REDDO2D_ATTACHMENT_REGION
-    static const unsigned int s_filters[REDDO2D_ATTACHMENT_PLACEHOLDER + 1u] = {
-        [REDDO2D_ATTACHMENT_REGION] = R2D_SKELETON_TREE_FILTER_REGION,
-        [REDDO2D_ATTACHMENT_BOUNDINGBOX] = R2D_SKELETON_TREE_FILTER_BOUNDINGBOX,
-        [REDDO2D_ATTACHMENT_POINT] = R2D_SKELETON_TREE_FILTER_POINT,
-        [REDDO2D_ATTACHMENT_CLIPPING] = R2D_SKELETON_TREE_FILTER_CLIPPING,
-        [REDDO2D_ATTACHMENT_MESH] = R2D_SKELETON_TREE_FILTER_MESH,
-        [REDDO2D_ATTACHMENT_LINKEDMESH] = R2D_SKELETON_TREE_FILTER_MESH,
-        [REDDO2D_ATTACHMENT_PATH] = R2D_SKELETON_TREE_FILTER_PATH,
-        [REDDO2D_ATTACHMENT_PLACEHOLDER] = R2D_SKELETON_TREE_FILTER_PLACEHOLDERS};
-    if ((row->kind == REDDO2D_TREE_ATTACHMENT) && (row->place < skeleton->count.attachments) &&
-        (skeleton->attachments[row->place].type <= REDDO2D_ATTACHMENT_PLACEHOLDER))
-    {
-        return s_filters[skeleton->attachments[row->place].type];
-    }
-    const int placeholder = (row->kind == REDDO2D_TREE_PLACEHOLDER) || (row->kind == REDDO2D_TREE_VACANT);
-    const unsigned int other = placeholder ? R2D_SKELETON_TREE_FILTER_PLACEHOLDERS : R2D_SKELETON_TREE_FILTERS;
-    const unsigned int slot = (row->kind == REDDO2D_TREE_SLOT) ? R2D_SKELETON_TREE_FILTER_SLOTS : other;
-    return (row->kind == REDDO2D_TREE_BONE) ? R2D_SKELETON_TREE_FILTER_BONES : slot;
-}
-
 static unsigned int tree_filter_bits(void)
 {
     return s_skeleton_editor.tree_filtering ? s_skeleton_editor.tree_filter_out : 0u;
@@ -25239,58 +25215,6 @@ static int skeleton_editor_read(const SkeletonEditorRead *args)
     return read;
 }
 
-// 1 where the row `row` of `skeleton` is a bone or a constraint with `skin true`, which shows the skin icon of Spine
-static int tree_skinned(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *row)
-{
-    const int bone = (row->kind == REDDO2D_TREE_BONE) && (row->place < skeleton->count.bones);
-    const int constraint = (row->kind == REDDO2D_TREE_CONSTRAINT) && (row->place < skeleton->count.constraints);
-    return (bone && (skeleton->bones[row->place].value[REDDO2D_BONE_SKIN] != 0.0)) ||
-           (constraint && (skeleton->constraints[row->place].value[REDDO2D_CONSTRAINT_SKIN] != 0.0));
-}
-
-// The bytes at the start of `name` that Hide skin names leaves out: the name `skin` of the active skin and a slash. 0
-// where the name does not start with them
-static unsigned int tree_name_hidden(const char *name, const char *skin)
-{
-    const unsigned long long length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = skin, .cap = REDDO2D_CHAIN_BYTES);
-    const int starts = (length != 0ULL) && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name,
-                                                      .cap = REDDO2D_CHAIN_BYTES, .other = skin);
-    // a length under REDDO2D_CHAIN_BYTES fits an unsigned int
-    return (starts && (name[length] == '/')) ? ((unsigned int)length + 1u) : 0u;
-}
-
-// The name that the row `row` shows. An attachment under a placeholder has a name of its own as in Spine, and `path`
-// holds it for a region or a mesh. `plain` is the place of the skin `default`
-static const char *tree_name_shown(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *row, unsigned int plain)
-{
-    const Reddo2dAttachment *const attachment =
-        ((row->kind == REDDO2D_TREE_ATTACHMENT) && (row->place < skeleton->count.attachments))
-            ? &skeleton->attachments[row->place]
-            : NULL;
-    const int own = (attachment != NULL) && (attachment->skin != plain) &&
-                    ((attachment->type == REDDO2D_ATTACHMENT_REGION) || (attachment->type == REDDO2D_ATTACHMENT_MESH) ||
-                     (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH));
-    return own ? attachment->path
-               : EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = row);
-}
-
-// Mesh of the attachment, one of R2D_SKELETON_MESH_*. A region of shapes has no image, and so no Mesh
-static unsigned int tree_meshed(const Reddo2dAttachment *attachment)
-{
-    const int region = (attachment->type == REDDO2D_ATTACHMENT_REGION) && (attachment->shapes == 0u);
-    const unsigned int plain = region ? R2D_SKELETON_MESH_OFF : R2D_SKELETON_MESH_NONE;
-    const unsigned int linked = (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? R2D_SKELETON_MESH_LINKED : plain;
-    return (attachment->type == REDDO2D_ATTACHMENT_MESH) ? R2D_SKELETON_MESH_ON : linked;
-}
-
-// 1 where a deform key takes an attachment of the type `type`
-static int tree_deformed(unsigned int type)
-{
-    return (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_LINKEDMESH) ||
-           (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
-           (type == REDDO2D_ATTACHMENT_CLIPPING);
-}
-
 // Room in the table of the editor for `count` rows. 1, or 0 where the pool gives no larger cell and the table keeps its
 // old rows
 static int tree_room_taken(unsigned int count)
@@ -25318,65 +25242,6 @@ static int tree_room_taken(unsigned int count)
     editor->tree_seen = editor->tree_places + count;
     editor->tree_room = count;
     return 1;
-}
-
-// The annotations of the row `from` into `row`: one for each constraint that moves its bone, or that has its bone or
-// its `slot` as the target. A row under a skin has none
-static void tree_noted(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *from, int in_skin,
-                       R2dSkeletonTreeRow *row)
-{
-    row->note_count = 0u;
-    const int bone = from->kind == REDDO2D_TREE_BONE;
-    if (in_skin || (!bone && (from->kind != REDDO2D_TREE_SLOT)))
-    {
-        return;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
-    {
-        const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
-        const int pathed = constraint->kind == REDDO2D_CONSTRAINT_PATH;
-        const int targets = (constraint->kind != REDDO2D_CONSTRAINT_PHYSICS) && (pathed != bone) &&
-                            (REDDO2D_SKELETON_INDEX(constraint->target) == from->place);
-        int moves = 0;
-        for (unsigned int link = 0u; bone && (link < constraint->links); link += 1u)
-        {
-            moves |= REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]) == from->place;
-        }
-        if ((moves || targets) && (row->note_count < R2D_SKELETON_NOTES))
-        {
-            row->notes[row->note_count] = at | (moves ? 0u : R2D_SKELETON_NOTE_TARGET);
-            row->note_count += 1u;
-        }
-    }
-}
-
-// the warning of the row `from`, and the kind and the color of the icon of a constraint, into `row`
-static void tree_warned(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *warnings, const Reddo2dTreeRow *from,
-                        R2dSkeletonTreeRow *row)
-{
-    const unsigned int place = from->place;
-    row->warned = 0u;
-    row->constraint = REDDO2D_NONE;
-    row->constraint_bone = REDDO2D_NONE;
-    if ((from->kind == REDDO2D_TREE_BONE) && (place < REDDO2D_BONES))
-    {
-        // one bit of a word, 0 or 1
-        row->warned = (unsigned int)((warnings->bones[place / 64u] >> (place % 64u)) & 1ULL);
-    }
-    else if ((from->kind == REDDO2D_TREE_ATTACHMENT) && (place < skeleton->count.attachments))
-    {
-        row->warned = (unsigned int)EMBED_CALL(reddo2d_warning.attached, Reddo2dWarningCfg, .skeleton_read = skeleton,
-                                               .warnings_read = warnings, .attachment = place);
-    }
-    else if ((from->kind == REDDO2D_TREE_CONSTRAINT) && (place < skeleton->count.constraints))
-    {
-        const Reddo2dConstraint *const constraint = &skeleton->constraints[place];
-        const int colored = (constraint->kind == REDDO2D_CONSTRAINT_PATH) && (constraint->links != 0u);
-        // one bit of a word, 0 or 1
-        row->warned = (unsigned int)((warnings->constraints >> (place % 64u)) & 1ULL);
-        row->constraint = constraint->kind;
-        row->constraint_bone = colored ? REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link]) : REDDO2D_NONE;
-    }
 }
 
 // The rows of the tree of `skeleton` into a temporary cell at their count. The attachments of the active skin stand
@@ -25467,18 +25332,15 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     {
         in_skin = (rows[at].kind == REDDO2D_TREE_SKIN) || (in_skin && (rows[at].depth > 1u));
         R2dSkeletonTreeRow *const row = &editor->tree[at];
-        row->kind = rows[at].kind;
-        row->depth = rows[at].depth;
-        row->filter = in_skin ? R2D_SKELETON_TREE_FILTERS : tree_filter_of(skeleton, &rows[at]);
-        row->bone = (rows[at].kind == REDDO2D_TREE_BONE) ? rows[at].place : REDDO2D_NONE;
-        row->line = rows[at].line;
+        const R2dSkeletonTreeRow made =
+            EMBED_CALL(r2d_skeleton_tree_row.made, R2dSkeletonTreeRowCfg, .skeleton_read = skeleton,
+                       .warnings_read = &warnings, .from = &rows[at], .row_read = row, .in_skin = in_skin,
+                       .every_skin = every_skin, .plain = editor->skin_plain, .active = skin,
+                       .hidden_skin = hidden_skin, .hidden_skeleton = hidden_skeleton);
+        *row = made;
         row->key_state = R2D_SKELETON_EDITOR_KEY_OFF;
         row->clip = R2D_SKELETON_TREE_CLIP_NONE;
-        row->dot =
-            (!in_skin && tree_skinned(skeleton, &rows[at])) ? R2D_SKELETON_TREE_DOT_SKIN : R2D_SKELETON_TREE_DOT_NONE;
         row->picked = 0u;
-        const int animates = (rows[at].kind == REDDO2D_TREE_ANIMATION) && (rows[at].place < skeleton->count.animations);
-        row->layered = animates ? skeleton->animations[rows[at].place].layered : 0u;
         editor->tree_places[at] = rows[at].place;
         editor->group_row = ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == editor->group_picked))
                                 ? at
@@ -25504,32 +25366,14 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         editor->skin_row = skinned ? at : editor->skin_row;
         const int attached =
             (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments);
-        row->mesh = attached ? tree_meshed(&skeleton->attachments[rows[at].place]) : R2D_SKELETON_MESH_NONE;
-        row->wireframe =
-            (attached && (skeleton->attachments[rows[at].place].value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0)) ? 1u : 0u;
-        row->inherits = ((row->mesh == R2D_SKELETON_MESH_LINKED) &&
-                         (skeleton->attachments[rows[at].place].value[REDDO2D_ATTACHMENT_TIMELINES] != 0.0))
-                            ? 1u
-                            : 0u;
-        // the active skin has a row with no attachment under a placeholder that it does not fill
-        const unsigned int vacant = (rows[at].kind == REDDO2D_TREE_VACANT) ? skin : REDDO2D_NONE;
-        const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : vacant;
         // the viewport shows an attachment of the skin `default` or of the active skin, and a deform takes such a one
         // alone
+        const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : REDDO2D_NONE;
         const int deforms = attached && ((owner == editor->skin_plain) || (owner == skin)) &&
-                            tree_deformed(skeleton->attachments[rows[at].place].type);
-        const int owned = every_skin && (owner < skeleton->count.skins) && (owner != editor->skin_plain);
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->skin, .src = owned ? skeleton->skins[owner].name : "",
-                   .cap = REDDO2D_CHAIN_BYTES);
+                            EMBED_CALL(r2d_skeleton_tree_row.deforms, R2dSkeletonTreeRowCfg,
+                                       .type = skeleton->attachments[rows[at].place].type);
         editor->tree_shapes[at] = deforms ? skeleton_editor_keyer(skeleton, rows[at].place) : REDDO2D_NONE;
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
-                   .src = tree_name_shown(skeleton, &rows[at], editor->skin_plain), .cap = REDDO2D_CHAIN_BYTES);
-        // the name of the skin can stand after the name of the skeleton
-        const unsigned int skeletal = tree_name_hidden(row->name, hidden_skeleton);
-        row->hidden = skeletal + tree_name_hidden(row->name + skeletal, hidden_skin);
         skeleton_editor_link_found(at);
-        tree_noted(skeleton, &rows[at], in_skin, row);
-        tree_warned(skeleton, &warnings, &rows[at], row);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
     tree_searched();

@@ -46,6 +46,7 @@
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
 #include "../sheets/sheets.h"
+#include "skeleton_tree_row.h"
 
 typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 
@@ -917,12 +918,6 @@ typedef struct
     unsigned int separate;
 } R2dSkeletonGraphKey;
 
-// The visibility dot of a skin in the tree. A row has no dot, or the dot of a skin that is not active, or the dot of
-// the active skin
-#define R2D_SKELETON_TREE_DOT_NONE 0u
-#define R2D_SKELETON_TREE_DOT_OFF 1u
-#define R2D_SKELETON_TREE_DOT_ON 2u
-#define R2D_SKELETON_TREE_DOT_SKIN 3u
 // The paperclip icon of an attachment in the tree. First comes a row with no icon. Then comes an attachment that its
 // `slot` hides, and last the attachment that its `slot` shows
 #define R2D_SKELETON_TREE_CLIP_NONE 0u
@@ -951,11 +946,7 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_ANIMATION 14u
 // New Animation of the group Animations
 #define R2D_SKELETON_PROPERTIES_ANIMATIONS 15u
-// Mesh of an attachment: an attachment with no Mesh, a region of an image, a mesh, and a linked mesh
-#define R2D_SKELETON_MESH_NONE 0u
-#define R2D_SKELETON_MESH_OFF 1u
-#define R2D_SKELETON_MESH_ON 2u
-#define R2D_SKELETON_MESH_LINKED 3u
+
 // The words of Edit Mesh of Spine in their order. Modify, Create and Delete are its tools. New, Reset, Generate and
 // Trace follow, and then the options. Each option is a bit in the order of its word
 #define R2D_SKELETON_MESH_MODIFY 0u
@@ -1056,95 +1047,6 @@ typedef struct
     const char *typed;
     const char *note;
 } R2dSkeletonTreeEditShown;
-
-// The filters of the tree, as Spine names the types of its nodes, and their count. Then come the bits of all of them,
-// and those of the attachments
-#define R2D_SKELETON_TREE_FILTER_BONES 0u
-#define R2D_SKELETON_TREE_FILTER_SLOTS 1u
-#define R2D_SKELETON_TREE_FILTER_PLACEHOLDERS 2u
-#define R2D_SKELETON_TREE_FILTER_REGION 3u
-#define R2D_SKELETON_TREE_FILTER_MESH 4u
-#define R2D_SKELETON_TREE_FILTER_BOUNDINGBOX 5u
-#define R2D_SKELETON_TREE_FILTER_CLIPPING 6u
-#define R2D_SKELETON_TREE_FILTER_PATH 7u
-#define R2D_SKELETON_TREE_FILTER_POINT 8u
-#define R2D_SKELETON_TREE_FILTERS 9u
-#define R2D_SKELETON_TREE_FILTER_ALL ((1u << R2D_SKELETON_TREE_FILTERS) - 1u)
-#define R2D_SKELETON_TREE_FILTER_ATTACHMENTS (R2D_SKELETON_TREE_FILTER_ALL & ~7u)
-
-// A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
-// with no records has the line 0. The state of the key button follows, one of
-// R2D_SKELETON_EDITOR_KEY_*. A path has the button of its deform, and a `slot` has that of the attachment that it
-// shows. It is R2D_SKELETON_EDITOR_KEY_OFF outside animate mode and for each other row.
-//
-// An attachment has a paperclip icon at the left of its button, one of R2D_SKELETON_TREE_CLIP_*.
-//
-// The button at its right comes next, one of R2D_SKELETON_TREE_DOT_*. A skin shows its visibility dot. A bone or a
-// constraint with `skin true` shows the skin icon. Then comes 1 where a press on the skin icon picked the row. Last
-// come the name that the row shows and the name of its skin. The skin is empty but for an attachment under a
-// placeholder with Show all skin attachments on.
-//
-// The count of the bytes at the start of the name that the row leaves out stands before the name. With Hide skin names
-// on, that is the name of the active skin and its slash, and an ellipsis draws there. It is 0 for each other row.
-//
-// The Mesh of an attachment comes after the line, one of R2D_SKELETON_MESH_*, then 1 for a mesh with Wireframe on. Then
-// comes 1 for a linked mesh with Inherit timelines on.
-//
-// A bone and a `slot` of the hierarchy have a visibility dot for the viewport, R2D_SKELETON_TREE_DOT_ON or
-// R2D_SKELETON_TREE_DOT_OFF. It is R2D_SKELETON_TREE_DOT_NONE for each other row.
-//
-// The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
-// where its arrow hides them (skeleton_editor.c). `selected` is 1 for a row of the selection.
-// `taken` is 1 where the selection keeps the row by its identity, as it does a row that is no bone and no constraint.
-// `layered` is 1 for an animation with its checkbox on.
-// `matched` is 1 where the text of the search matches the name of the row.
-//
-// `filter` is the type of the node for the filters, R2D_SKELETON_TREE_FILTER_*, or R2D_SKELETON_TREE_FILTERS for a row
-// that no filter takes out. `out` is 1 where a filter takes the row out. `indent` is the depth with no row that is out,
-// and `leads` is 1 where a row under it can show.
-//
-// Last in the record are the annotations of a bone or a `slot`, and their count. Each is the place of a constraint,
-// with R2D_SKELETON_NOTE_TARGET where the row is its target. A row shows the first R2D_SKELETON_NOTES of them
-#define R2D_SKELETON_NOTES 4u
-#define R2D_SKELETON_NOTE_TARGET 0x80000000u
-typedef struct
-{
-    unsigned long long id;
-    unsigned int parent;
-    unsigned int closed;
-    unsigned int kind;
-    unsigned int depth;
-    unsigned int matched;
-    unsigned int filter;
-    unsigned int out;
-    unsigned int indent;
-    unsigned int leads;
-    unsigned int line;
-    unsigned int mesh;
-    unsigned int wireframe;
-    unsigned int inherits;
-    unsigned int key_state;
-    unsigned int clip;
-    unsigned int viewport;
-    unsigned int dot;
-    unsigned int picked;
-    unsigned int selected;
-    unsigned int taken;
-    unsigned int layered;
-    unsigned int hidden;
-    // the place of the bone of the row, REDDO2D_NONE for a row of another kind
-    unsigned int bone;
-    char name[REDDO2D_CHAIN_BYTES];
-    char skin[REDDO2D_CHAIN_BYTES];
-    unsigned int note_count;
-    unsigned int notes[R2D_SKELETON_NOTES];
-    // 1 where the row has a warning (warning.h)
-    unsigned int warned;
-    // The kind of a constraint, REDDO2D_NONE for a row of another kind. Then comes the bone that gives its icon the
-    // color, REDDO2D_NONE for none
-    unsigned int constraint;
-    unsigned int constraint_bone;
-} R2dSkeletonTreeRow;
 
 // The camera of the viewport: the pixels of one unit of the pose, 0 where the whole frame fits the viewport. Then the
 // place at the middle of the viewport in the units of the frame. Then the place of the start of the frame in the world.
