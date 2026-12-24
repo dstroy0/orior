@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_line.c: the finds of an edit in a skeleton. They find the record whose statement is at a line, a line of the
-// text, and the skins that name a record.
+// skeleton_line.c: the finds of an edit in a skeleton. They find the record of a line or of a name, a line of the text,
+// and the skins that name a record.
 #include "skeleton_line.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -89,4 +89,14 @@ unsigned long long reddo2d_skeleton_line_skins(const Reddo2dSkeletonLineCfg *arg
         skins |= names ? (1ULL << (at & 63u)) : 0ULL;
     }
     return skins;
+}
+
+unsigned int reddo2d_skeleton_line_named(const Reddo2dSkeletonLineCfg *args)
+{
+    const unsigned int found = (args->name[0] != '\0')
+                                   ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
+                                                .skeleton_read = args->skeleton_read, .name = args->name)
+                                   : REDDO2D_NONE;
+    const int same = (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == args->kind);
+    return same ? REDDO2D_SKELETON_INDEX(found) : REDDO2D_NONE;
 }

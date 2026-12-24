@@ -16,6 +16,9 @@ typedef struct Reddo2dSkeletonLineCfg Reddo2dSkeletonLineCfg;
 // The place in its table of the record of the kind `kind` whose statement is at the line `line` from 1. REDDO2D_NONE
 // for no such record
 unsigned int reddo2d_skeleton_line_found(const Reddo2dSkeletonLineCfg *args);
+// The place in its table of the record of the kind `kind` with the chain `name`. REDDO2D_NONE for an empty name, and
+// for a name of another kind
+unsigned int reddo2d_skeleton_line_named(const Reddo2dSkeletonLineCfg *args);
 // The start of the line that is `lines` lines after the one at `text`, in a text that ends at `end`. NULL past the last
 // line, and for a `text` of NULL
 const char *reddo2d_skeleton_line_passed(const Reddo2dSkeletonLineCfg *args);
@@ -34,18 +37,21 @@ struct Reddo2dSkeletonLineCfg
     const char *text;
     const char *end;
     unsigned long long lines;
+    const char *name;
 };
 
 typedef struct
 {
     unsigned int (*found)(const Reddo2dSkeletonLineCfg *args);
+    unsigned int (*named)(const Reddo2dSkeletonLineCfg *args);
     const char *(*passed)(const Reddo2dSkeletonLineCfg *args);
     const char *(*stop)(const Reddo2dSkeletonLineCfg *args);
     unsigned long long (*skins)(const Reddo2dSkeletonLineCfg *args);
 } Reddo2dSkeletonLineNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonLineNs, found, passed, stop, skins);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonLineNs, found, named, passed, stop, skins);
 EMBED_TABLE_STORAGE Reddo2dSkeletonLineNs reddo2d_skeleton_line EMBED_UNUSED = {
     .found = reddo2d_skeleton_line_found,
+    .named = reddo2d_skeleton_line_named,
     .passed = reddo2d_skeleton_line_passed,
     .stop = reddo2d_skeleton_line_stop,
     .skins = reddo2d_skeleton_line_skins,

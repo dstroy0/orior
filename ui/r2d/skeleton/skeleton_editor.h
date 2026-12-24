@@ -46,6 +46,7 @@
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
 #include "../sheets/sheets.h"
+#include "skeleton_choose.h"
 #include "skeleton_color.h"
 #include "skeleton_constraint_rule.h"
 #include "skeleton_curves.h"
@@ -2179,14 +2180,6 @@ EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED
 
 };
 
-// What the next press on a bone or on a `slot` gives a constraint. It is the target of a new one, a target, its bones,
-// or the second bone of an ik. The last one takes that second bone out, with no press
-#define R2D_SKELETON_CHOOSE_NONE 0u
-#define R2D_SKELETON_CHOOSE_NEW 1u
-#define R2D_SKELETON_CHOOSE_TARGET 2u
-#define R2D_SKELETON_CHOOSE_BONES 3u
-#define R2D_SKELETON_CHOOSE_CHILD 4u
-#define R2D_SKELETON_CHOOSE_CLEARED 5u
 // New of a constraint of the kind `at`, REDDO2D_CONSTRAINT_*, for the selected bones of the view `key`. The next press
 // is its target, and a second call ends the mode. A physics constraint goes into the text at once. The answer is the
 // line of its statement, 0 while the text does not change (skeleton_editor.c). The next three are in that file

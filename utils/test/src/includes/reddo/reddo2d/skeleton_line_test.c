@@ -66,6 +66,8 @@ static void skeleton_made(void)
     s_skeleton.count.skins = 3u;
 }
 
+static void names_checked(void);
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -94,5 +96,46 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(reddo2d_skeleton_line.skins, Reddo2dSkeletonLineCfg, .skeleton_read = &s_skeleton,
                               .kind = REDDO2D_SKELETON_BONE, .place = 0u) == 0ULL),
               "each skin that names a record has its bit");
+    names_checked();
     return cli_on_check();
+}
+
+// the text whose records the check of the names finds
+static const char s_named[] = "skeleton o\nfps 10\nbone root\nbone root.arm\nslot root.hand\n";
+// a cell for the tables of that text
+static unsigned long long s_named_cell[8192];
+
+// the place of the record `name` of the kind `kind`
+static unsigned int named_at(const Reddo2dSkeleton *skeleton, unsigned int kind, const char *name)
+{
+    return EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton, .kind = kind,
+                      .name = name);
+}
+
+static void names_checked(void)
+{
+    Reddo2dSkeletonCounts counts;
+    Reddo2dSkeleton skeleton;
+    unsigned int line = 0u;
+    (void)pool_made(1u << 24u);
+    (void)EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_named, .length = sizeof(s_named) - 1u,
+                     .counts_out = &counts);
+    const int fits = EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) <= sizeof(s_named_cell);
+    cli_check(fits, "the cell of the check has room for the tables");
+    if (!fits)
+    {
+        return;
+    }
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_named_cell,
+               .skeleton = &skeleton);
+    cli_check(EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_named, .length = sizeof(s_named) - 1u,
+                         .skeleton = &skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ,
+              "the text of the names reads as a skeleton");
+    cli_check((named_at(&skeleton, REDDO2D_SKELETON_BONE, "root.arm") == 1u) &&
+                  (named_at(&skeleton, REDDO2D_SKELETON_SLOT, "root.hand") == 0u),
+              "a record has its place by its name");
+    cli_check((named_at(&skeleton, REDDO2D_SKELETON_BONE, "root.hand") == REDDO2D_NONE) &&
+                  (named_at(&skeleton, REDDO2D_SKELETON_BONE, "root.leg") == REDDO2D_NONE) &&
+                  (named_at(&skeleton, REDDO2D_SKELETON_BONE, "") == REDDO2D_NONE),
+              "a name of another kind, a lost name and an empty name give no record");
 }
