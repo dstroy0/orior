@@ -94,6 +94,9 @@ struct WorkTable
 // The move of the pointer to x, y with no press goes to the open view too, and it has no answer. A press of the middle
 // button gives what a press of the right button gives.
 //
+// A press gives a command to `command_run`, with `context` as its first word. The call gives 1 where the command ran.
+// It is NULL where the program has no commands.
+//
 // A press and a move hold the modifier keys down in `mods`, as GUI_MOD_* bits. A press also holds the count of the
 // presses in a row in `clicks`, 2 for a double press
 void window_work_init(const WorkCfg *args);
@@ -134,6 +137,8 @@ struct WorkCfg
     const char *root;
     unsigned int mods;
     unsigned int clicks;
+    int (*command_run)(void *context, const char *name, const char *const *words, unsigned int count);
+    void *context;
 };
 
 typedef struct

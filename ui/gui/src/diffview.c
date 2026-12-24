@@ -11,6 +11,7 @@
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/code/diff_view.h"
 #include "../../cli/src/code/review_comments.h"
+#include "../../cli/src/command_line/compare_commands.h"
 
 // A review comment of the view's file as the body sets it out. Its place in the CLI's table, and the right line where
 // it sits. Then whether no line holds its text. The draft is the comment CLI_COMMENTS_NONE
@@ -814,6 +815,18 @@ EMBED_INLINE void diffview_centered(const DiffviewCtx *args)
     EMBED_CALL(diffview_scrolled, DiffviewCtx, .work = work, .rows = (int)top, .on = 0);
 }
 
+// the scroll at the row that a command laid again, where one did
+EMBED_INLINE void diffview_laid(const DiffviewCtx *args)
+{
+    unsigned int row = 0u;
+    if (cli_compare_commands_row_taken(&row))
+    {
+        args->work->work->scroll = 0u;
+        // the row is far fewer than an int counts
+        EMBED_CALL(diffview_scrolled, DiffviewCtx, .work = args->work, .rows = (int)row, .on = 0);
+    }
+}
+
 // the change stepped to in `direction`, with the scroll after it
 EMBED_INLINE void diffview_stepped(const DiffviewCtx *args)
 {
@@ -847,14 +860,10 @@ EMBED_INLINE void diffview_note_pressed(const DiffviewCtx *args)
         {
             return;
         }
-        if (((args->which - GUI_DIFFVIEW_NOTES) % 2u) == 0u)
-        {
-            (void)EMBED_CALL(cli_comments.resolve, CliCommentsCfg, .id = comment.id, .done = !comment.done);
-        }
-        else
-        {
-            (void)EMBED_CALL(cli_comments.remove, CliCommentsCfg, .id = comment.id);
-        }
+        const int resolves = ((args->which - GUI_DIFFVIEW_NOTES) % 2u) == 0u;
+        const char *const words[2] = {comment.id, comment.done ? "open" : "done"};
+        (void)args->work->command_run(args->work->context, resolves ? "comment-resolve" : "comment-delete", words,
+                                      resolves ? 2u : 1u);
         return;
     }
     CliDiffViewRow row;
@@ -886,15 +895,13 @@ static unsigned int diffview_press(const WorkCfg *args)
     case GUI_DIFFVIEW_CLOSE:
         return WORK_CLOSES;
     case GUI_DIFFVIEW_SPACE:
-    case GUI_DIFFVIEW_STRUCTURE: {
-        const unsigned int displayed = EMBED_CALL(diffview_displayed, DiffviewCtx, .work = args);
-        const unsigned int row =
-            EMBED_CALL(cli_diff_view_option_on.option_toggle, CliDiffViewOptionOnCfg,
-                       .option = (args->index == GUI_DIFFVIEW_SPACE) ? CLI_DIFF_VIEW_SPACE : CLI_DIFF_VIEW_STRUCTURE,
-                       .at = args->work->scroll + (displayed / 2u));
-        EMBED_CALL(diffview_centered, DiffviewCtx, .work = args, .row = row);
+        cli_compare_commands_row(args->work->scroll);
+        (void)args->command_run(args->context, "diff-space", NULL, 0u);
+        EMBED_CALL(diffview_laid, DiffviewCtx, .work = args);
         return WORK_TAKEN;
-    }
+    case GUI_DIFFVIEW_STRUCTURE:
+        // the CLI has no compare by structure for a text yet, and the box takes the press
+        return WORK_TAKEN;
     case GUI_DIFFVIEW_KEEP:
         EMBED_CALL(diffview_draft_kept, DiffviewCtx, .work = args);
         return WORK_TAKEN;
@@ -951,6 +958,11 @@ static unsigned int diffview_key(const WorkCfg *args)
     const int displayed = (int)EMBED_CALL(diffview_displayed, DiffviewCtx, .work = args);
     // the rows are far fewer than an int counts
     const int turns[6] = {-1, 1, -displayed, displayed, -0x3fffffff, 0x3fffffff};
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "diff-space", .cap = 16ULL}))
+    {
+        EMBED_CALL(diffview_laid, DiffviewCtx, .work = args);
+        return WORK_TAKEN;
+    }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "next-change", .cap = 16ULL}) ||
         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "previous-change", .cap = 16ULL}))
     {

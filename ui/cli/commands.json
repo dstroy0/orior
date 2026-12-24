@@ -362,7 +362,13 @@
         { "label": "menu.git.git-blame", "command": "git-blame", "args": "[on|off]", "checks": "git-blame" },
         { "label": "menu.git.git-authors", "command": "git-authors", "args": "[on|off]", "checks": "git-authors" },
         "-",
-        { "label": "menu.git.conflicts", "command": "conflicts", "args": "[file]" }
+        { "label": "menu.git.conflicts", "command": "conflicts", "args": "[file]" },
+        { "label": "merge-view.take-yours", "command": "conflict-yours", "args": "<conflict>", "hidden": true },
+        { "label": "merge-view.take-both", "command": "conflict-both", "args": "<conflict>", "hidden": true },
+        { "label": "merge-view.take-edit", "command": "conflict-edit", "args": "<conflict>", "hidden": true },
+        { "label": "merge-view.take-theirs", "command": "conflict-theirs", "args": "<conflict>", "hidden": true },
+        { "label": "merge-view.take-done", "command": "conflict-done", "hidden": true },
+        { "label": "merge-view.resolve", "command": "conflict-resolve", "hidden": true }
       ]
     },
     { "title": "menu.build", "groups": ["build", "executable", "deploy"] },
@@ -444,11 +450,15 @@
         { "label": "menu.tab.notebook-run", "command": "notebook-run", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-debug", "command": "notebook-debug", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-retype", "command": "notebook-retype", "args": "[file]", "hidden": true },
-        { "label": "menu.tab.notebook-show-all", "command": "notebook-show-all", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-show-all", "command": "notebook-show-all", "args": "[file] [cell] [output]", "hidden": true },
         { "label": "menu.tab.notebook-up", "command": "notebook-up", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-down", "command": "notebook-down", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-clear", "command": "notebook-clear", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-delete", "command": "notebook-delete", "args": "[file]", "hidden": true },
+        { "label": "db-form.add", "command": "notebook-add", "args": "[file] [cell]", "hidden": true },
+        { "label": "tests.run-all", "command": "notebook-run-all", "args": "[file]", "hidden": true },
+        { "label": "menu.services.container-restart", "command": "notebook-restart", "args": "[file]", "hidden": true },
+        { "label": "tests.stop", "command": "notebook-stop", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-kernel", "command": "notebook-kernel", "args": "<kernel>", "hidden": true }
       ]
     },

@@ -2060,6 +2060,7 @@ static int window_command_run(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     int ran = 0;
     cli_cursor_commands_compares(EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u));
+    cli_compare_commands_row(window->work.scroll);
     const int known =
         EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = args->name, .words = args->words,
                    .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(), .ran_out = &ran,
@@ -3230,10 +3231,10 @@ static void window_floated_part_press(const InputHandlerCfg *args)
     {
         return;
     }
-    const int answer =
-        EMBED_CALL(window_work.press, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
-                   .glyphs = &window->glyphs, .index = index, .x = args->input->x, .y = args->input->y,
-                   .mods = args->input->mods, .clicks = window->clicks);
+    const int answer = EMBED_CALL(window_work.press, WorkCfg, .work = &args->window->work,
+                                  .frame = &window->floated_frame, .glyphs = &window->glyphs, .index = index,
+                                  .x = args->input->x, .y = args->input->y, .mods = args->input->mods,
+                                  .clicks = window->clicks, .command_run = window_pane_command, .context = window);
     window->floated_dragged = 1u;
     // an answer is one of the five of work.h, and not negative
     EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
@@ -3634,10 +3635,10 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_WORK: {
         // a press that opens a menu, as the notebook's kernel text does, places the menu where it now is
         const unsigned int levels = menus_levels();
-        const int answer =
-            EMBED_CALL(window_work.press, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                       .frame = &window->frame, .glyphs = &window->glyphs, .index = hit->index, .x = hit->x,
-                       .y = hit->y, .mods = args->input->mods, .clicks = window->clicks);
+        const int answer = EMBED_CALL(
+            window_work.press, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
+            .frame = &window->frame, .glyphs = &window->glyphs, .index = hit->index, .x = hit->x, .y = hit->y,
+            .mods = args->input->mods, .clicks = window->clicks, .command_run = window_pane_command, .context = window);
         // the press holds the view until the release: each move goes to it. A view that moved the cursor of the tab's
         // view, or changed its text, has the view taken anew
         window->work_dragged = 1;
@@ -3656,19 +3657,6 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         {
             const Position place = {line, 0ULL};
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = went, .place = &place);
-        }
-        // the file that Mark Resolved wrote and staged, read again in an open tab of it
-        if (gui_mergeview_resolved(went))
-        {
-            window_file_reread(window, went);
-            char said[PATH_MAX_LEN + 32u];
-            VerbaLinea line_said = {said, sizeof(said), 0ULL};
-            command_line_message_put(&(MessageCfg){.id = "merge-view.resolved",
-                                                   .out = &line_said,
-                                                   .names = (const char *const[]){"path"},
-                                                   .values = (const char *const[]){went},
-                                                   .count = 1u});
-            notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&line_said) != 0ULL) ? said : went});
         }
         window->pending = 1;
         break;
@@ -6471,6 +6459,30 @@ static void window_tab_wish_done(const GuiWindowCtx *args)
     }
 }
 
+// What the commands of the compare views left. The changes whose rows are new get a key of the command's name, and
+// their view goes to its row. The merge view closes once its file has the result, and each open tab reads that file
+// again
+static void window_compare_done(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    if (cli_compare_commands_laid() && (window->work.open == &gui_diffview_table))
+    {
+        (void)EMBED_CALL(window_work.key, WorkCfg, .work = &window->work,
+                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame
+                                                                                    : &window->frame,
+                         .glyphs = &window->glyphs, .name = "diff-space");
+    }
+    char path[PATH_MAX_LEN];
+    if (cli_compare_commands_resolved_taken(path))
+    {
+        if (window->work.open == &gui_mergeview_table)
+        {
+            EMBED_CALL(window_work.close, WorkCfg, .work = &window->work, .frame = &window->frame);
+        }
+        window_file_reread(window, path);
+    }
+}
+
 // What the commands of the cursor ask of the window. A step through the changes goes to the diff view or the merge view
 // over the editor as a key of its name. That view is in the main window or in the floated one
 static void window_cursor_wish_done(const GuiWindowCtx *args)
@@ -6638,6 +6650,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window_symbol_wish_done(args);
     window_history_wish_done(args);
     window_cursor_wish_done(args);
+    window_compare_done(args);
     if (cli_macro_commands_played_taken())
     {
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);

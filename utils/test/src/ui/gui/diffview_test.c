@@ -20,6 +20,7 @@
 #include "../../../../../ui/cli/src/code/diff_view.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/code/review_comments.h"
+#include "../../../../../ui/cli/src/command_line/view_commands.h"
 #include "../../../../../ui/gui/src/diffview.h"
 #include "../cli/cli_check.h"
 
@@ -133,6 +134,16 @@ static void reopened(Work *work, const WindowFrame *frame, Glyphs *glyphs, const
     EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = &gui_diffview_table, .frame = frame, .glyphs = glyphs);
 }
 
+// a command of a button, run by the CLI as the window runs it
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    int ran = 0;
+    (void)EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = words, .count = count,
+                     .root = s_root, .ran_out = &ran);
+    return ran;
+}
+
 // The review comments in the view of a.txt's changes, its first row in sight. A press on a right line's number begins
 // a draft under its row, and typed text, Backspace and Ctrl+Enter write and keep it. The kept comment's box moves the
 // rows under it down, on the right half alone. Its buttons resolve it, open it again and delete it.
@@ -159,7 +170,7 @@ static void comments_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
                                               .glyphs = glyphs, .x = middle + GUI_DIFFVIEW_NUMBER + 20, .y = row_y[1]);
     cli_check((work->scroll == 0u) && (number == GUI_DIFFVIEW_NUMBERS + 1u) && (line_text == GUI_DIFFVIEW_ROWS + 1u),
               "the right line's number is a place of its own, and its text is the row's");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = number);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = work, .frame = frame, .glyphs = glyphs, .index = number);
     CliComment draft;
     unsigned long long length = 0ULL;
     cli_check(
@@ -195,9 +206,9 @@ static void comments_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
                                            .glyphs = glyphs, .x = last_button, .y = row_y[3]);
     cli_check((resolve == GUI_DIFFVIEW_NOTES) && (remove == GUI_DIFFVIEW_NOTES + 1u),
               "the box's buttons are Resolve and Delete, at the right of its last row");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = resolve);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = work, .frame = frame, .glyphs = glyphs, .index = resolve);
     cli_check(comment_is(0u, "o", 1), "Resolve resolves the comment");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = resolve);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = work, .frame = frame, .glyphs = glyphs, .index = resolve);
     cli_check(comment_is(0u, "o", 0), "the same button, Reopen, opens it again");
 
     // the line's text gone from the file: the box stays at the comment's own line with a dashed edge
@@ -207,11 +218,11 @@ static void comments_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
                   (pixel(raster, middle + 1, box_top) != pixel(raster, middle + GUI_DIFFVIEW_DASH + 1, box_top)),
               "the box of a comment gone from its line stays at its line, its edge dashed");
     reopened(work, frame, glyphs, "    line 1");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = remove);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = work, .frame = frame, .glyphs = glyphs, .index = remove);
     cli_check(EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u) == 0u, "Delete deletes the comment");
 
     // Escape drops a draft, with the view kept open
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = number);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = work, .frame = frame, .glyphs = glyphs, .index = number);
     cli_check(EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = "Escape") &&
                   !EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &draft, .length_out = &length) &&
                   EMBED_CALL(window_work.is_open, WorkCfg, .work_read = work),
@@ -341,9 +352,9 @@ int program_main(int word_count, char **words)
                                           .x = right - GUI_DIFFVIEW_TOOL + 4, .y = tools_y);
     cli_check((next == GUI_DIFFVIEW_NEXT) && (previous == GUI_DIFFVIEW_PREVIOUS) && (close == GUI_DIFFVIEW_CLOSE),
               "the tools are at the bar's right");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = next);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = next);
     cli_check(where_is("change 1 of 2") && (work.scroll == 0u), "the next tool wraps to the first change");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = previous);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = previous);
     cli_check(where_is("change 2 of 2") && (work.scroll == max), "the previous tool wraps to the last change");
     (void)EMBED_CALL(window_work.key, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
                      .name = "next-change");
@@ -366,18 +377,18 @@ int program_main(int word_count, char **words)
         EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame,
                    .x = right - (3 * GUI_DIFFVIEW_TOOL) - GUI_DIFFVIEW_PAD - GUI_DIFFVIEW_BOX_WIDTH + 4, .y = tools_y);
     cli_check((space == GUI_DIFFVIEW_SPACE) && (structure == GUI_DIFFVIEW_STRUCTURE), "the boxes are before the tools");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = space);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = space);
     int on = 0;
     int enabled = 0;
     EMBED_CALL(cli_diff_view_option_on.option_get, CliDiffViewOptionOnCfg, .option = CLI_DIFF_VIEW_SPACE, .on_out = &on,
                .enabled_out = &enabled);
     cli_check(on && enabled && where_is("change 1 of 1"),
               "the white space box sets white space aside, the indented line no change");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = structure);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = structure);
     EMBED_CALL(cli_diff_view_option_on.option_get, CliDiffViewOptionOnCfg, .option = CLI_DIFF_VIEW_STRUCTURE,
                .on_out = &on, .enabled_out = &enabled);
     cli_check(!on && !enabled, "the structure box, which the CLI answers cannot be pressed, turns nothing");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = space);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = space);
     cli_check(where_is("change 1 of 2"), "the white space box pressed again shows the indented line changed");
 
     comments_checked(&work, &frame, &glyphs, &icons, palette, &raster, ground);

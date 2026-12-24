@@ -39,6 +39,7 @@
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/column_input.h"
 #include "../../cli/src/command_line/command_job.h"
+#include "../../cli/src/command_line/compare_commands.h"
 #include "../../cli/src/command_line/cursor_commands.h"
 #include "../../cli/src/command_line/debug_commands.h"
 #include "../../cli/src/command_line/door_commands.h"

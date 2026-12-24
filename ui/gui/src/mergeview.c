@@ -28,9 +28,6 @@ typedef struct
     const CliMergeRow *row_read;
 } MergeviewCtx;
 
-// the file that the last Mark Resolved wrote, and whether the window has yet to read it again
-static char s_resolved_path[PATH_MAX_LEN];
-static int s_resolved;
 // the conflict that F7 last stepped to, -1 before the first step
 static int s_stepped = -1;
 
@@ -38,6 +35,9 @@ static int s_stepped = -1;
 static const char *const s_take_labels[GUI_MERGEVIEW_ACTIONS] = {"merge-view.take-yours", "merge-view.take-both",
                                                                  "merge-view.take-edit", "merge-view.take-theirs",
                                                                  "merge-view.take-done"};
+// the command of each button, in the same order
+static const char *const s_take_commands[GUI_MERGEVIEW_ACTIONS] = {"conflict-yours", "conflict-both", "conflict-edit",
+                                                                   "conflict-theirs", "conflict-done"};
 // what each of the first four buttons settles a conflict as
 static const unsigned int s_take_choices[4] = {CLI_MERGE_YOURS, CLI_MERGE_BOTH, CLI_MERGE_WRITTEN, CLI_MERGE_THEIRS};
 
@@ -544,20 +544,7 @@ static unsigned int mergeview_press(const WorkCfg *args)
     }
     if (args->index == GUI_MERGEVIEW_RESOLVE)
     {
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        char path[PATH_MAX_LEN] = "";
-        (void)EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path);
-        if (!EMBED_CALL(cli_merge.resolve, CliMergeCfg, .err_msg = &err_msg))
-        {
-            notice_post(&(NoticesCfg){
-                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("merge-view.cannot-resolve"),
-                .failed = 1});
-            return WORK_TAKEN;
-        }
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_resolved_path, .src = path, .cap = sizeof(s_resolved_path)});
-        s_resolved = 1;
-        return WORK_CLOSES;
+        return args->command_run(args->context, "conflict-resolve", NULL, 0u) ? WORK_CLOSES : WORK_TAKEN;
     }
     if ((args->index == GUI_MERGEVIEW_PREVIOUS) || (args->index == GUI_MERGEVIEW_NEXT))
     {
@@ -568,14 +555,12 @@ static unsigned int mergeview_press(const WorkCfg *args)
     {
         const unsigned int conflict = (args->index - GUI_MERGEVIEW_TAKES) / GUI_MERGEVIEW_ACTIONS;
         const unsigned int action = (args->index - GUI_MERGEVIEW_TAKES) % GUI_MERGEVIEW_ACTIONS;
-        if (action == 4u)
-        {
-            EMBED_CALL(cli_merge.done, CliMergeCfg, .at = conflict);
-        }
-        else
-        {
-            EMBED_CALL(cli_merge.take, CliMergeCfg, .at = conflict, .choice = s_take_choices[action]);
-        }
+        // the words count the conflicts from 1
+        char number[24];
+        VerbaLinea line = {number, sizeof(number), 0ULL};
+        mmgr_line_decimal(&line, conflict + 1u, 1u);
+        (void)mmgr_line_finish(&line);
+        (void)args->command_run(args->context, s_take_commands[action], (const char *const[]){number}, 1u);
     }
     return WORK_TAKEN;
 }
@@ -643,18 +628,6 @@ static void mergeview_close(const WorkCfg *args)
     (void)args;
     s_stepped = -1;
     EMBED_CALL(cli_merge.close, CliMergeCfg, .at = 0u);
-}
-
-int gui_mergeview_resolved(char *path_out)
-{
-    if (!s_resolved)
-    {
-        return 0;
-    }
-    s_resolved = 0;
-    VerbaLinea path = {path_out, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&path, s_resolved_path);
-    return mmgr_line_finish(&path) != 0ULL;
 }
 
 const WorkTable gui_mergeview_table = {

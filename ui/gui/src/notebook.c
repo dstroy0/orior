@@ -36,6 +36,8 @@ typedef struct
     const CliNotebookFrameRow *row_read;
     const char *key;
     unsigned long long units;
+    unsigned int cell;
+    unsigned int output;
 } NotebookCtx;
 
 void gui_notebook_show(const char *key)
@@ -517,6 +519,22 @@ EMBED_INLINE unsigned long long notebook_column_at(const NotebookCtx *args)
     }
     return units;
 }
+// The command `name` run on the notebook on display. The words after its key are the cell `cell` where it is one, and
+// then the output `output`. Each counts from 1, and a command that takes no output leaves that word
+EMBED_INLINE void notebook_ran(const NotebookCtx *args)
+{
+    char cell[24];
+    char output[24];
+    VerbaLinea cell_line = {cell, sizeof(cell), 0ULL};
+    VerbaLinea output_line = {output, sizeof(output), 0ULL};
+    const int celled = args->cell != CLI_NOTEBOOK_NONE;
+    mmgr_line_decimal(&cell_line, celled ? (unsigned long long)args->cell + 1ULL : 0ULL, 1u);
+    mmgr_line_decimal(&output_line, (unsigned long long)args->output + 1ULL, 1u);
+    (void)mmgr_line_finish(&cell_line);
+    (void)mmgr_line_finish(&output_line);
+    const char *const words[3] = {s_key, cell, output};
+    (void)args->work->command_run(args->work->context, args->name, words, celled ? 3u : 1u);
+}
 
 static unsigned int notebook_press(const WorkCfg *args)
 {
@@ -537,7 +555,7 @@ static unsigned int notebook_press(const WorkCfg *args)
         }
         return WORK_TAKEN;
     case GUI_NOTEBOOK_RUN_ALL:
-        (void)EMBED_CALL(cli_notebook_kernel_run.run_all, CliNotebookKernelRunCfg, .key = s_key, .err_msg = &err_msg);
+        EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-run-all", .cell = CLI_NOTEBOOK_NONE);
         return WORK_TAKEN;
     case GUI_NOTEBOOK_RESTART_RUN_ALL:
         (void)EMBED_CALL(cli_notebook_kernel_run.restart_run_all, CliNotebookKernelRunCfg, .key = s_key,
@@ -548,10 +566,10 @@ static unsigned int notebook_press(const WorkCfg *args)
                          .err_msg = &err_msg);
         return WORK_TAKEN;
     case GUI_NOTEBOOK_RESTART:
-        (void)EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = s_key, .err_msg = &err_msg);
+        EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-restart", .cell = CLI_NOTEBOOK_NONE);
         return WORK_TAKEN;
     case GUI_NOTEBOOK_STOP:
-        (void)EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = s_key, .err_msg = &err_msg);
+        EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-stop", .cell = CLI_NOTEBOOK_NONE);
         return WORK_TAKEN;
     default:
         break;
@@ -567,20 +585,18 @@ static unsigned int notebook_press(const WorkCfg *args)
         // the lone add row of a notebook with no cells adds its first cell
         if (EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = s_key) == 0u)
         {
-            (void)EMBED_CALL(cli_notebook_edit_cell.add, CliNotebookEditCellCfg, .key = s_key,
-                             .cell = CLI_NOTEBOOK_NONE, .type = CLI_NOTEBOOK_CODE);
+            EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-add", .cell = CLI_NOTEBOOK_NONE);
         }
         return WORK_TAKEN;
     }
     if (row.type == CLI_NOTEBOOK_ROW_ADD)
     {
-        (void)EMBED_CALL(cli_notebook_edit_cell.add, CliNotebookEditCellCfg, .key = s_key, .cell = row.cell,
-                         .type = CLI_NOTEBOOK_CODE);
+        EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-add", .cell = row.cell);
     }
     else if (row.type == CLI_NOTEBOOK_ROW_CUT)
     {
-        (void)EMBED_CALL(cli_notebook_edit_menu.command, CliNotebookEditMenuCfg, .key = s_key, .cell = row.cell,
-                         .output = row.output, .menu_word = "notebook-show-all");
+        EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-show-all", .cell = row.cell,
+                   .output = row.output);
     }
     else if ((row.type == CLI_NOTEBOOK_ROW_SOURCE) || (row.type == CLI_NOTEBOOK_ROW_MARKDOWN))
     {

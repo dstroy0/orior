@@ -10,6 +10,8 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/code/merge_view.h"
+#include "../../../../../ui/cli/src/command_line/compare_commands.h"
+#include "../../../../../ui/cli/src/command_line/view_commands.h"
 #include "../../../../../ui/gui/src/changes.h"
 #include "../../../../../ui/gui/src/mergeview.h"
 #include "../cli/cli_check.h"
@@ -85,6 +87,16 @@ static void repository_merged(const char *root)
     file_written(root, "notes.txt", "one\ntwo main\nthree\nfour\nfive\nsix\nseven\neight\nnine main\nten\n");
     cli_check(git_ran(root, s_first, 4u), "the first branch commits");
     cli_check(!git_ran(root, s_merge, 5u), "the merge stops with the file in conflict");
+}
+
+// a command of a button, run by the CLI as the window runs it
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    int ran = 0;
+    (void)EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = words, .count = count,
+                     .root = NULL, .ran_out = &ran);
+    return ran;
 }
 
 int program_main(int word_count, char **words)
@@ -178,15 +190,15 @@ int program_main(int word_count, char **words)
                   (((index - GUI_MERGEVIEW_TAKES) / GUI_MERGEVIEW_ACTIONS) == 0u),
               "a point in the middle of the first head is on one of its buttons");
     const WorkCfg pressed = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect,
-                                .index = GUI_MERGEVIEW_TAKES + 0u};
+                                .index = GUI_MERGEVIEW_TAKES + 0u, .command_run = command_ran};
     cli_check((gui_mergeview_table.press(&pressed) == WORK_TAKEN) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 1u) &&
                   EMBED_CALL(cli_merge.row, CliMergeCfg, .at = 2u, .row_out = &line) &&
                   text_is(line.text[1], line.length[1], "two main"),
               "Yours settles the first conflict, and its result is the first branch's line");
     const WorkCfg resolve = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect,
-                                .index = GUI_MERGEVIEW_RESOLVE};
-    cli_check((gui_mergeview_table.press(&resolve) == WORK_TAKEN) && !gui_mergeview_resolved(path),
+                                .index = GUI_MERGEVIEW_RESOLVE, .command_run = command_ran};
+    cli_check((gui_mergeview_table.press(&resolve) == WORK_TAKEN) && !cli_compare_commands_resolved_taken(path),
               "Mark Resolved does nothing while a conflict stays open");
 
     EMBED_CALL(cli_merge.take, CliMergeCfg, .at = 1u, .choice = CLI_MERGE_WRITTEN);
@@ -220,7 +232,7 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(cli_merge.writing, CliMergeCfg, .at = 0u) == CLI_MERGE_NONE) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 0u),
               "Escape ends the reader's text, which the conflict keeps, and none stays open");
-    cli_check((gui_mergeview_table.press(&resolve) == WORK_CLOSES) && gui_mergeview_resolved(path) &&
+    cli_check((gui_mergeview_table.press(&resolve) == WORK_CLOSES) && cli_compare_commands_resolved_taken(path) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = PATH_MAX_LEN}),
               "Mark Resolved writes the file and closes the view");
     gui_mergeview_table.close(&drawn);

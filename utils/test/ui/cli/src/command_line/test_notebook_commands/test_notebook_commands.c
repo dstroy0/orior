@@ -82,8 +82,42 @@ static int named_given(const CliNotebookEditMenuCfg *args)
     return cli_notebook_edit_menu.named(args);
 }
 
+static unsigned int s_cell;
+static unsigned int s_output;
+
+static int add_given(const CliNotebookEditCellCfg *args)
+{
+    text_kept(s_key, sizeof(s_key), args->key);
+    s_cell = args->cell;
+    return s_answer;
+}
+
+static int all_given(const CliNotebookKernelRunCfg *args)
+{
+    text_kept(s_key, sizeof(s_key), args->key);
+    text_kept(s_word, sizeof(s_word), "all");
+    return s_answer;
+}
+
+static int stop_given(const CliNotebookKernelStopCfg *args)
+{
+    text_kept(s_key, sizeof(s_key), args->key);
+    text_kept(s_word, sizeof(s_word), "stop");
+    mmgr_line_put(args->err_msg, s_answer ? "" : s_why);
+    return s_answer;
+}
+
+static int restart_given(const CliNotebookKernelStopCfg *args)
+{
+    const int restarted = stop_given(args);
+    text_kept(s_word, sizeof(s_word), "restart");
+    return restarted;
+}
+
 static int cell_given(const CliNotebookEditMenuCfg *args)
 {
+    s_cell = args->cell;
+    s_output = args->output;
     text_kept(s_key, sizeof(s_key), args->key);
     text_kept(s_word, sizeof(s_word), args->menu_word);
     return s_answer;
@@ -107,6 +141,23 @@ static const struct
     int (*command)(const CliNotebookEditMenuCfg *args);
 } s_test_menu = {named_given, cell_given};
 
+static const struct
+{
+    int (*add)(const CliNotebookEditCellCfg *args);
+} s_test_cell = {add_given};
+static const struct
+{
+    int (*run_all)(const CliNotebookKernelRunCfg *args);
+} s_test_run = {all_given};
+static const struct
+{
+    int (*restart)(const CliNotebookKernelStopCfg *args);
+    int (*stop)(const CliNotebookKernelStopCfg *args);
+} s_test_stop = {restart_given, stop_given};
+
+#define cli_notebook_edit_cell s_test_cell
+#define cli_notebook_kernel_run s_test_run
+#define cli_notebook_kernel_stop s_test_stop
 #define notice_post notice_given
 #define command_line_root root_given
 #define cli_view_commands s_test_view
@@ -114,6 +165,9 @@ static const struct
 #define cli_notebook_kernel_pick s_test_kernels
 #define cli_notebook_edit_menu s_test_menu
 #include "ui/cli/src/command_line/notebook_commands.c"
+#undef cli_notebook_edit_cell
+#undef cli_notebook_kernel_run
+#undef cli_notebook_kernel_stop
 #undef notice_post
 #undef command_line_root
 #undef cli_view_commands
@@ -293,4 +347,35 @@ void test_a_row_of_the_menu_of_a_cell_goes_to_its_notebook(void)
     s_answer = 0;
     TEST_ASSERT_EQUAL_INT(0, ran("notebook-up", "other", NULL));
     TEST_ASSERT_EQUAL_STRING("other", s_key);
+}
+
+void test_a_cell_and_its_output_are_the_words_after_the_notebook(void)
+{
+    const char *const words[3] = {"key", "2", "3"};
+    int answer = -1;
+    (void)cli_notebook_commands_command(
+        &(CliViewCommandsCfg){.name = "notebook-show-all", .words = words, .count = 3u, .ran_out = &answer});
+    TEST_ASSERT_EQUAL_INT(1, answer);
+    TEST_ASSERT_TRUE((s_cell == 1u) && (s_output == 2u));
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", "key", "1"));
+    TEST_ASSERT_EQUAL_UINT(0u, s_cell);
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", "key", NULL));
+    TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_NONE, s_cell);
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", "key", "last"));
+    TEST_ASSERT_EQUAL_STRING("notebook-add", s_asked);
+}
+
+void test_the_kernel_runs_every_cell_restarts_and_stops(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-run-all", "key", NULL));
+    TEST_ASSERT_EQUAL_STRING("all", s_word);
+    TEST_ASSERT_EQUAL_STRING("key", s_key);
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-restart", "key", NULL));
+    TEST_ASSERT_EQUAL_STRING("restart", s_word);
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-stop", "key", NULL));
+    TEST_ASSERT_EQUAL_STRING("stop", s_word);
+    s_answer = 0;
+    s_why = "no kernel runs";
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-stop", "key", NULL));
+    TEST_ASSERT_EQUAL_STRING("no kernel runs", s_notice);
 }

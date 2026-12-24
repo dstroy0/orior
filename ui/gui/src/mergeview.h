@@ -48,8 +48,4 @@
 // the merge's table of the work host
 extern const WorkTable gui_mergeview_table;
 
-// The file that the last Mark Resolved wrote and staged, into `path_out`, sized for PATH_MAX_LEN. 1 once for each
-// such write, else 0. The window then reads the file again in an open tab of it
-int gui_mergeview_resolved(char *path_out);
-
 #endif
