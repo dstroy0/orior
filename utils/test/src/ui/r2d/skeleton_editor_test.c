@@ -2981,6 +2981,95 @@ static void edit_path_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// a path of two knots and a `boundingbox`, each with a deform key
+static const char s_braid[] = "skeleton braid\n"
+                              "x -8\n"
+                              "y -8\n"
+                              "size 16 16\n"
+                              "fps 2\n"
+                              "bone root length 4\n"
+                              "slot root.line attachment line\n"
+                              "slot root.hit attachment hit\n"
+                              "skin default\n"
+                              "attachment root.line.line path\n"
+                              "vertices -8 3 -6 3 -4 3\n"
+                              "vertices 4 3 6 3 8 3\n"
+                              "end\n"
+                              "attachment root.hit.hit boundingbox color 00ff00ff\n"
+                              "vertices -7 -7 7 -7 7 -5 -7 -5\n"
+                              "end\n"
+                              "end\n"
+                              "animation wave\n"
+                              "time 0\n"
+                              "root.line.deform(line offset 7)\n"
+                              "vertices 2 0 2 0 2\n"
+                              "root.hit.deform(hit offset 4)\n"
+                              "vertices 1 1\n"
+                              "end\n";
+
+// The deform keys of a path and of a `boundingbox` through their edits, as Spine keeps them. A vertex keeps its offsets
+// where Create and Delete change its place in the list, and a new vertex has none. New makes all the vertices new, and
+// the keys go. One undo takes back the vertices and the keys
+static void follow_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/braid.skeleton", s_braid);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/braid.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/braid.skeleton", s_braid, 1ULL);
+    (void)editor_stepped(key, "skel/braid.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    // the rows of the tree: root, line, the path, hit, and then the `boundingbox`
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + 2u);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    cli_check((arm_clicked(work, frame, glyphs, 0.0f, 3.0f, 1u) == WORK_EDITED) &&
+                  view_holds(key, "vertices -2.5 3 0 3 2.5 3\n") &&
+                  view_holds(key, "root.line.deform(line offset 13)\nvertices 2 0 2 0 2\n") &&
+                  view_holds(key, "root.hit.deform(hit offset 4)\nvertices 1 1\n"),
+              "a new knot moves the offsets of the knot after it in the deform key of the path alone");
+    cli_check((arm_moved(work, frame, glyphs, 0.0f, 5.0f) == WORK_EDITED) &&
+                  view_holds(key, "vertices -2.5 5 0 5 2.5 5\n") &&
+                  view_holds(key, "root.line.deform(line offset 13)\nvertices 2 0 2 0 2\n"),
+              "the drag of the new knot keeps the offsets");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((arm_clicked(work, frame, glyphs, 0.0f, 5.0f, 2u) == WORK_EDITED) &&
+                  view_holds(key, "root.line.deform(line offset 7)\nvertices 2 0 2 0 2\n"),
+              "a deleted knot takes its places out of the deform key");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_braid), "one undo for each edit takes back the vertices and the offsets");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PATH_TOOLS);
+    (void)arm_clicked(work, frame, glyphs, -6.0f, 0.0f, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const int kept = view_holds(key, s_braid);
+    (void)arm_clicked(work, frame, glyphs, 6.0f, 0.0f, 1u);
+    (void)arm_moved(work, frame, glyphs, 8.0f, 2.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(kept && view_holds(key, "path closed false\nvertices -6 0 -6 0 -6 0\nvertices 4 -2 6 0 8 2\nend\n") &&
+                  !view_holds(key, "root.line.deform") && view_holds(key, "root.hit.deform(hit offset 4)\n"),
+              "the second knot of New takes the deform keys of the path away, and the drag of its handles goes on");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_braid), "one undo takes back New with the deform keys");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + 4u);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    cli_check((arm_clicked(work, frame, glyphs, 0.0f, -7.0f, 1u) == WORK_EDITED) &&
+                  view_holds(key, "vertices -7 -7 0 -7 7 -7 7 -5") &&
+                  view_holds(key, "root.hit.deform(hit offset 6)\nvertices 1 1\n") &&
+                  view_holds(key, "root.line.deform(line offset 7)\n"),
+              "a new vertex of the box moves the offsets of the vertices after it");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)arm_clicked(work, frame, glyphs, 7.0f, -5.0f, 2u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(!view_holds(key, "root.hit.deform(hit offset"), "the offsets of a deleted vertex go with it");
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_braid), "the undos take back the edits of the box");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // `Edit Bounding Box` of Spine on the `boundingbox` of the rope. Create puts a vertex on an edge, and a double press
 // deletes it. New takes a vertex for each press, writes from the third, and a press on the first ends it
 static void edit_box_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
@@ -7833,6 +7922,7 @@ int program_main(int word_count, char **words)
     vertices_tooled_checked(&work, &frame, &glyphs);
     edit_path_checked(&work, &frame, &glyphs);
     edit_box_checked(&work, &frame, &glyphs);
+    follow_checked(&work, &frame, &glyphs);
     new_box_checked(&work, &frame, &glyphs);
     deform_checked(&work, &frame, &glyphs);
     skin_checked(&work, &frame, &glyphs);
