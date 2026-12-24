@@ -143,7 +143,7 @@ void test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once(void)
     TEST_ASSERT_TRUE(commanded("commit-view", NULL, &ran));
     const CliViewWish commit = cli_view_commands_wish_taken();
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_PANE_SHOWN, commit.pane);
-    TEST_ASSERT_EQUAL_STRING("commit", g_tools[commit.tool].name);
+    TEST_ASSERT_EQUAL_STRING("commit", cli_view_tools[commit.tool].name);
     TEST_ASSERT_TRUE(commanded("side-bar", NULL, &ran));
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_PANE_SIDE, cli_view_commands_wish_taken().pane);
 }

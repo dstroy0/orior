@@ -69,7 +69,7 @@ static void begun_from_saved(void)
 static int row_text_is(unsigned int row, const char *required)
 {
     unsigned long long length = 0ULL;
-    const char *const text = gui_comments_table.row_text(&(GuiPaneCfg){.row = row, .length_out = &length});
+    const char *const text = gui_comments_pane_table()->row_text(&(GuiPaneCfg){.row = row, .length_out = &length});
     return (text != NULL) && text_is(text, length, required);
 }
 
@@ -140,7 +140,7 @@ static void table_checked(void)
 // open), c3 and c4 (b/c.txt, open), and c5 (a.txt, open)
 static void pane_checked(Raster *raster, Glyphs *glyphs, const Palette *palette, const WindowFrame *frame)
 {
-    const GuiPaneTable *const table = &gui_comments_table;
+    const GuiPaneTable *const table = gui_comments_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "review") == table, "the Review tool has the table");
     cli_check((table->rows(&(GuiPaneCfg){.table = table}) == 6u) && row_text_is(0u, "a.txt") &&
                   row_text_is(1u, "fifth") && row_text_is(2u, "first") && row_text_is(3u, "b/c.txt") &&
@@ -254,13 +254,13 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

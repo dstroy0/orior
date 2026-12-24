@@ -20,6 +20,6 @@
 #define GUI_COMMS_GAP 10
 
 // the Comms tool's pane table
-extern const GuiPaneTable gui_comms_table;
+const GuiPaneTable *gui_comms_pane_table(void);
 
 #endif

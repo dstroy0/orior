@@ -251,7 +251,7 @@ static int requests_press(const GuiPaneCfg *args)
     }
 }
 
-const GuiPaneTable gui_requests_view = {
+static const GuiPaneTable s_pane_table = {
     .tool = "comms",
     .foot = 1,
     .rows = requests_rows,
@@ -262,3 +262,8 @@ const GuiPaneTable gui_requests_view = {
     .row_draw = requests_row_draw,
     .press = requests_press,
 };
+
+const GuiPaneTable *gui_requests_pane_table(void)
+{
+    return &s_pane_table;
+}

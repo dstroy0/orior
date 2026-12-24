@@ -434,18 +434,24 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args);
 // The deadlines the window waits on, each one's name for the telemetry, and the place of the one that set the last
 // wait. It is GUI_WINDOW_WAKES where none did
 #define GUI_WINDOW_WAKES 27u
-extern const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES];
+static const char *const gui_window_wake_names[GUI_WINDOW_WAKES] = {
+    "autohide", "scroll", "slide",    "ground",  "preferences", "dialog",   "wordmark", "caret", "sides",
+    "busy",     "panels", "terminal", "notices", "menus",       "runs",     "search",   "git",   "preview",
+    "comms",    "debug",  "profile",  "tip",     "bead",        "overseer", "glide",    "quick", "grid",
+};
 // The bar's tools, left to right, and how many. Then the place of each among them. The window gives the count to its
 // frame and the list to the bar's draw
 #define TOP_MENU_TOOL_PREFERENCES 0u
 #define TOP_MENU_TOOL_NOTIFICATIONS 1u
 #define TOP_MENU_TOOL_TOOLCHAINS 2u
 #define TOP_MENU_TOOL_DEFINITIONS 3u
-extern const TopMenuTool g_top_menu_tools[];
-extern const unsigned int g_top_menu_tools_count;
 // the status bar's items, each by its number, and how many. The window gives them to the status that the bar draws
-extern const GuiStatusItem g_gui_status_items[];
-extern const unsigned int g_gui_status_items_count;
+static const GuiStatusItem gui_status_items[] = {
+    {NULL, GUI_STATUS_ITEM_LOCK},      {NULL, GUI_STATUS_ITEM_INDENTATION}, {NULL, GUI_STATUS_ITEM_ENCODING},
+    {NULL, GUI_STATUS_ITEM_LINE_ENDS}, {NULL, GUI_STATUS_ITEM_SELECTION},   {NULL, GUI_STATUS_ITEM_CURSOR},
+    {NULL, GUI_STATUS_ITEM_FOCUS},     {NULL, GUI_STATUS_ITEM_MEMORY},      {NULL, GUI_STATUS_ITEM_PLUGINS},
+};
+static const unsigned int gui_status_items_count = sizeof(gui_status_items) / sizeof(gui_status_items[0]);
 unsigned int gui_window_timeout_source(void);
 // The frame laid out for the claim's movement at `time_ms`. While a slide runs, it takes the stage of that moment, and
 // the stages come anew where a slide started since they came. At rest it is the frame the slides rest at

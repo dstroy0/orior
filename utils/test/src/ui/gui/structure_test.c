@@ -34,13 +34,13 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -89,7 +89,7 @@ int program_main(int word_count, char **words)
               "the rows are in the order of their lines");
     cli_check(!EMBED_CALL(code_outline.row, OutlineCfg, .at = rows, .row = &first), "no row is past the last");
 
-    const GuiPaneTable *const table = &gui_structure_table;
+    const GuiPaneTable *const table = gui_structure_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "structure") == table,
               "the Structure tool has the table");
     GuiPane pane;

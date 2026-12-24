@@ -23,6 +23,6 @@
 #define GUI_CONTAINERS_ROW_SIZE 12u
 
 // the Containers tool's pane table
-extern const GuiPaneTable gui_containers_table;
+const GuiPaneTable *gui_containers_pane_table(void);
 
 #endif

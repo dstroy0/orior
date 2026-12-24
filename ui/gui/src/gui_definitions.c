@@ -290,7 +290,7 @@ static const char *definitions_row_text(const GuiPaneCfg *args)
     return s_named.text;
 }
 
-const GuiPaneTable gui_definitions_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = definitions_row_text,
     .action_named = definitions_action_named,
     .tool = "definitions",
@@ -307,3 +307,8 @@ const GuiPaneTable gui_definitions_table = {
     .key = definitions_key,
     .right = 1,
 };
+
+const GuiPaneTable *gui_definitions_pane_table(void)
+{
+    return &s_pane_table;
+}

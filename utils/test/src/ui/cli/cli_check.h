@@ -14,8 +14,8 @@
 
 // The system's pages the window's block lays out in, the CLI's (ui/gui/src/gui_pages.c). Then the faces the window's
 // glyphs read, this system's (ui/gui/src/faces.c)
-extern const BlockPages g_gui_pages;
-extern const GlyphsFaces g_gui_faces;
+const BlockPages *gui_block_pages(void);
+const GlyphsFaces *gui_glyph_faces(void);
 
 // the largest monitor a check reserves the window's block for, every raster a check draws a part of it
 #define CLI_CHECK_MONITOR_WIDTH 3440u

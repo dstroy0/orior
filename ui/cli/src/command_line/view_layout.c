@@ -21,29 +21,8 @@
 // the room of the names of the status bar's items
 #define LAYOUT_NAMES (CLI_STATUS_ITEMS * 16u)
 
-const Tool g_tools[] = {
-    {"explorer", "folder", "tool.explorer", "edit-view", TOOL_TOP, 0, 1},
-    {"search", "search", "tool.search", "search", TOOL_TOP, 0, 1},
-    {"references", "references", "tool.references", "", TOOL_TOP, 0, 1},
-    {"structure", "structure", "tool.structure", "", TOOL_TOP, 0, 1},
-    {"commit", "commit", "tool.commit", "commit-view", TOOL_TOP, 0, 1},
-    {"review", "review", "tool.review", "", TOOL_TOP, 0, 1},
-    {"more", "more", "tool.more-tool-windows", "", TOOL_TOP, 1, 0},
-    {"run", "run", "tool.run", "run-view", TOOL_FOOTER, 0, 0},
-    {"debug", "debug", "tool.debug", "debug-view", TOOL_FOOTER, 0, 0},
-    {"terminal", "terminal", "tool.terminal", "terminal-view", TOOL_FOOTER, 0, 0},
-    {"profile", "profile", "tool.profile", "profile-view", TOOL_FOOTER, 0, 0},
-    {"containers", "containers", "tool.containers", "containers-view", TOOL_FOOTER, 0, 0},
-    {"database", "database", "tool.database", "database-view", TOOL_FOOTER, 0, 0},
-    {"comms", "comms", "tool.comms", "comms-view", TOOL_FOOTER, 0, 0},
-    {"plugins", "plugins", "tool.plugins", "", TOOL_FOOTER, 0, 0},
-    {"problems", "problems", "tool.problems", "", TOOL_FOOTER, 0, 1},
-    {"tests", "tests", "tool.tests", "", TOOL_FOOTER, 0, 1},
-    {"git", "git", "tool.git", "", TOOL_FOOTER, 0, 1},
-    {"runs", "runs", "tool.runs", "", TOOL_FOOTER, 0, 1},
-};
-const unsigned int g_tools_count = sizeof(g_tools) / sizeof(g_tools[0]);
-_Static_assert(sizeof(g_tools) / sizeof(g_tools[0]) <= SIDE_MENU_TOOLS_MAX, "the side menu holds the view's tools");
+_Static_assert(sizeof(cli_view_tools) / sizeof(cli_view_tools[0]) <= SIDE_MENU_TOOLS_MAX,
+               "the side menu holds the view's tools");
 
 // the names of the status bar's items, by their numbers
 static const char *const s_status_names[CLI_STATUS_ITEMS] = {
@@ -86,7 +65,7 @@ static void layout_saved(const char *start, unsigned int at, const char *value)
     char key[NAME_MAX_LEN];
     VerbaLinea line = {key, sizeof(key), 0ULL};
     mmgr_line_put(&line, start);
-    mmgr_line_put(&line, g_tools[at].name);
+    mmgr_line_put(&line, cli_view_tools[at].name);
     // the start and a tool's name fit in a name
     (void)mmgr_line_finish(&line);
     EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = key, .value = value);
@@ -101,8 +80,8 @@ void cli_view_layout_begin(void)
 unsigned int cli_view_layout_tool(const CliViewLayoutCfg *args)
 {
     unsigned int at = 0u;
-    while ((at < g_tools_count) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = args->name, .cap = LABEL_MAX_LEN}))
+    while ((at < cli_view_tools_count) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = args->name, .cap = LABEL_MAX_LEN}))
     {
         at += 1u;
     }
@@ -111,7 +90,7 @@ unsigned int cli_view_layout_tool(const CliViewLayoutCfg *args)
 
 unsigned int cli_view_layout_dock(const CliViewLayoutCfg *args)
 {
-    if (args->at >= g_tools_count)
+    if (args->at >= cli_view_tools_count)
     {
         return TOOL_DOCK_BOTTOM;
     }
@@ -119,7 +98,7 @@ unsigned int cli_view_layout_dock(const CliViewLayoutCfg *args)
     {
         return (unsigned int)s_layout.dock[args->at] - 1u;
     }
-    return g_tools[args->at].side ? TOOL_DOCK_LEFT : TOOL_DOCK_BOTTOM;
+    return cli_view_tools[args->at].side ? TOOL_DOCK_LEFT : TOOL_DOCK_BOTTOM;
 }
 
 unsigned int cli_view_layout_hidden(void)
@@ -139,7 +118,7 @@ int cli_view_layout_setting(const CliViewLayoutCfg *args)
         // a name that no tool has changes nothing
         const unsigned int at =
             EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->key + sizeof(LAYOUT_ICON_KEY) - 1u);
-        const unsigned int bit = (at < g_tools_count) ? (1u << at) : 0u;
+        const unsigned int bit = (at < cli_view_tools_count) ? (1u << at) : 0u;
         const int on = cellul.eq(&(CatenaFinitaCfg){.src = args->value, .other = "true", .cap = LABEL_MAX_LEN});
         s_layout.hidden = on ? (s_layout.hidden & ~bit) : (s_layout.hidden | bit);
         return 1;
@@ -150,7 +129,7 @@ int cli_view_layout_setting(const CliViewLayoutCfg *args)
         const unsigned int at =
             EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->key + sizeof(LAYOUT_DOCK_KEY) - 1u);
         const unsigned int dock = layout_named(s_dock_names, 3u, args->value);
-        if (at < g_tools_count)
+        if (at < cli_view_tools_count)
         {
             // a dock is below 3, and one more than it fits in a byte
             s_layout.dock[at] = (dock < 3u) ? (unsigned char)(dock + 1u) : 0u;
@@ -313,7 +292,7 @@ static int layout_strip_icon(const CliViewCommandsCfg *args)
         return cli_view_commands_ask(args);
     }
     const unsigned int at = EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->words[0]);
-    if (at == g_tools_count)
+    if (at == cli_view_tools_count)
     {
         return layout_refused("view.tool-window-needed");
     }
@@ -334,8 +313,8 @@ static int layout_tool_dock(const CliViewCommandsCfg *args)
         return cli_view_commands_ask(args);
     }
     const unsigned int at = EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->words[0]);
-    if ((at == g_tools_count) || g_tools[at].menu ||
-        cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "terminal", .cap = LABEL_MAX_LEN}))
+    if ((at == cli_view_tools_count) || cli_view_tools[at].menu ||
+        cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = "terminal", .cap = LABEL_MAX_LEN}))
     {
         return layout_refused("view.tool-window-needed");
     }

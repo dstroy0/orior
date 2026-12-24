@@ -32,7 +32,7 @@ typedef struct GuiProblemsPathRasterCfg GuiProblemsPathRasterCfg;
 #define GUI_PROBLEMS_WARNING 2u
 
 // the problems' pane table
-extern const GuiPaneTable gui_problems_table;
+const GuiPaneTable *gui_problems_pane_table(void);
 
 // the spans of the displayed file, underlined in the editor, drawn in `place` at `scale` with the code cell `cell`.
 // Each goes on the rows that it is in, in its severity's color

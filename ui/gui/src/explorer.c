@@ -463,7 +463,7 @@ static const char *explorer_row_text(const GuiPaneCfg *args)
     return s_row_read.name;
 }
 
-const GuiPaneTable gui_explorer_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = explorer_row_text,
     .tool = "explorer",
     .title = explorer_title,
@@ -474,3 +474,8 @@ const GuiPaneTable gui_explorer_table = {
     .read = explorer_read,
     .menu = explorer_menu,
 };
+
+const GuiPaneTable *gui_explorer_pane_table(void)
+{
+    return &s_pane_table;
+}

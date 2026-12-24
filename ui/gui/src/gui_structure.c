@@ -200,7 +200,7 @@ static const char *structure_row_text(const GuiPaneCfg *args)
     return s_named.name;
 }
 
-const GuiPaneTable gui_structure_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = structure_row_text,
     .tool = "structure",
     .title = structure_title,
@@ -210,3 +210,8 @@ const GuiPaneTable gui_structure_table = {
     .press = structure_press,
     .read = structure_read,
 };
+
+const GuiPaneTable *gui_structure_pane_table(void)
+{
+    return &s_pane_table;
+}

@@ -209,9 +209,9 @@ void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_th
 {
     const CommandLineItem item = item_needing("changes");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
-    s_window.work.open = &gui_diffview_table;
+    s_window.work.open = gui_diffview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    s_window.work.open = &gui_mergeview_table;
+    s_window.work.open = gui_mergeview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
     s_window.work.open = NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
@@ -221,9 +221,9 @@ void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_
 {
     const CommandLineItem item = item_needing("compares");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
-    s_window.work.open = &gui_diffview_table;
+    s_window.work.open = gui_diffview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    s_window.work.open = &gui_mergeview_table;
+    s_window.work.open = gui_mergeview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
     s_window.work.open = NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));

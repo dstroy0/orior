@@ -448,7 +448,7 @@ static unsigned int run_action_named(const GuiPaneCfg *args)
     return 0u;
 }
 
-const GuiPaneTable gui_run_table = {
+static const GuiPaneTable s_pane_table = {
     .remote_dot = 1,
     .row_text = run_row_text,
     .action_named = run_action_named,
@@ -467,3 +467,8 @@ const GuiPaneTable gui_run_table = {
     .key = run_key,
     .read = run_read,
 };
+
+const GuiPaneTable *gui_run_pane_table(void)
+{
+    return &s_pane_table;
+}

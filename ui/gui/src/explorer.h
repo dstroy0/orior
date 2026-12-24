@@ -53,7 +53,7 @@ EMBED_TABLE_STORAGE GuiExplorerFileNs gui_explorer_file EMBED_UNUSED = {
 };
 
 // the explorer's pane table
-extern const GuiPaneTable gui_explorer_table;
+const GuiPaneTable *gui_explorer_pane_table(void);
 
 // the mark of the file `name`, `length` bytes, as the icons draw a file's type. That is its text into `text`, sized
 // GUI_EXPLORER_MARK_MAX, and which of the palette's mark colors it takes, counted from 1, 0 for the quieter one. It can

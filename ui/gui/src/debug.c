@@ -433,7 +433,7 @@ static const char *debug_row_text(const GuiPaneCfg *args)
     return s_named.text;
 }
 
-const GuiPaneTable gui_debug_table = {
+static const GuiPaneTable s_pane_table = {
     .remote_dot = 1,
     .row_text = debug_row_text,
     .tool = "debug",
@@ -448,3 +448,8 @@ const GuiPaneTable gui_debug_table = {
     .text = debug_text,
     .key = debug_key,
 };
+
+const GuiPaneTable *gui_debug_pane_table(void)
+{
+    return &s_pane_table;
+}

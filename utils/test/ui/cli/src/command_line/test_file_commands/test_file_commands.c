@@ -301,7 +301,7 @@ void test_the_explorer_lists_again_or_closes_and_a_commit_shows_its_files(void)
 void test_a_command_of_the_comms_shows_its_pane_and_gives_its_text_and_its_file(void)
 {
     const unsigned int comms = EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = "comms");
-    TEST_ASSERT_TRUE(comms < g_tools_count);
+    TEST_ASSERT_TRUE(comms < cli_view_tools_count);
     TEST_ASSERT_EQUAL_INT(1, ran("network", NULL, NULL));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = comms));
     // a pane on display stays

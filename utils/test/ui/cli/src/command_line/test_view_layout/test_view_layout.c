@@ -61,7 +61,7 @@ void tearDown(void)
 void test_a_tool_docks_where_its_command_says(void)
 {
     const unsigned int git = tool_at("git");
-    TEST_ASSERT_TRUE(git < g_tools_count);
+    TEST_ASSERT_TRUE(git < cli_view_tools_count);
     TEST_ASSERT_EQUAL_UINT(TOOL_DOCK_LEFT, EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg, .at = git));
     TEST_ASSERT_EQUAL_INT(1, commanded("tool-dock", "git", "right"));
     TEST_ASSERT_EQUAL_UINT(TOOL_DOCK_RIGHT, EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg, .at = git));

@@ -22,7 +22,7 @@ static int panes_is(const char *one, const char *other)
     return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = LABEL_MAX_LEN});
 }
 
-// the place of the tool named `name`, g_tools_count where no tool has the name. `jobs` names the Runs tool too
+// the place of the tool named `name`, cli_view_tools_count where no tool has the name. `jobs` names the Runs tool too
 static unsigned int panes_named(const char *name)
 {
     return EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = panes_is(name, "jobs") ? "runs" : name);
@@ -31,7 +31,7 @@ static unsigned int panes_named(const char *name)
 // whether the tool `at` is the terminal
 static int panes_terminal(unsigned int at)
 {
-    return (at < g_tools_count) && panes_is(g_tools[at].name, "terminal");
+    return (at < cli_view_tools_count) && panes_is(cli_view_tools[at].name, "terminal");
 }
 
 static unsigned int panes_dock(unsigned int at)
@@ -69,7 +69,7 @@ SidePanes *cli_view_panes_sides(void)
 
 int cli_view_panes_shown(const CliViewPanesCfg *args)
 {
-    if (args->at >= g_tools_count)
+    if (args->at >= cli_view_tools_count)
     {
         return 0;
     }
@@ -86,7 +86,7 @@ int cli_view_panes_shown(const CliViewPanesCfg *args)
 void cli_view_panes_turn(const CliViewPanesCfg *args)
 {
     // each tool has a pane but the one that opens a menu
-    if ((args->at >= g_tools_count) || g_tools[args->at].menu)
+    if ((args->at >= cli_view_tools_count) || cli_view_tools[args->at].menu)
     {
         return;
     }
@@ -152,13 +152,13 @@ void cli_view_panes_docked(void)
 void cli_view_panes_footed(const char *name)
 {
     unsigned int at = 0u;
-    while ((at < g_tools_count) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = name, .cap = LABEL_MAX_LEN}))
+    while ((at < cli_view_tools_count) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = name, .cap = LABEL_MAX_LEN}))
     {
         at += 1u;
     }
     // the tools are fewer than an int counts
-    if ((at < g_tools_count) && (s_panes.sides.foot != (int)at))
+    if ((at < cli_view_tools_count) && (s_panes.sides.foot != (int)at))
     {
         cli_view_panes_turn(&(CliViewPanesCfg){.at = at});
     }
@@ -170,13 +170,13 @@ void cli_view_panes_float(const CliViewPanesCfg *args)
     const int terminal_before = (before != SIDE_MENU_NONE) && panes_terminal((unsigned int)before);
     const int terminal = panes_terminal(args->at);
     // the panel of the terminal stays open while the terminal floats, and another tool leaves the main window
-    if ((args->at < g_tools_count) &&
+    if ((args->at < cli_view_tools_count) &&
         (terminal != EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = args->at)))
     {
         EMBED_CALL(cli_view_panes_table.turn, CliViewPanesCfg, .at = args->at);
     }
     // the tools' count is far inside what an int represents
-    const int at = (args->at < g_tools_count) ? (int)args->at : SIDE_MENU_NONE;
+    const int at = (args->at < cli_view_tools_count) ? (int)args->at : SIDE_MENU_NONE;
     s_panes.floated = at;
     s_panes.part = CLI_VIEW_FLOATED_TOOL;
     // the tool that floated before goes back to the main window
@@ -191,7 +191,7 @@ void cli_view_panes_part(const CliViewPanesCfg *args)
 {
     if (s_panes.floated != SIDE_MENU_NONE)
     {
-        EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = g_tools_count);
+        EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = cli_view_tools_count);
     }
     // a preview that is off shows beside the text as it floats, and so it shows there again as it goes back
     if ((args->part == CLI_VIEW_FLOATED_PREVIEW) &&
@@ -203,7 +203,7 @@ void cli_view_panes_part(const CliViewPanesCfg *args)
 }
 
 // The tool of a command with no word. It is that of the left side where it shows, else that of the panel, which can be
-// the terminal. g_tools_count where neither has one
+// the terminal. cli_view_tools_count where neither has one
 static unsigned int panes_on_display(void)
 {
     // a tool on display is among the tools
@@ -215,7 +215,7 @@ static unsigned int panes_on_display(void)
     {
         return (unsigned int)s_panes.sides.foot;
     }
-    return terminal_tabs_panel().open ? panes_named("terminal") : g_tools_count;
+    return terminal_tabs_panel().open ? panes_named("terminal") : cli_view_tools_count;
 }
 
 // View, Show Only a Tool Window. The tool takes the whole inside, and the editor gets no room. The command again for
@@ -233,7 +233,7 @@ static int panes_solo(const CliViewCommandsCfg *args)
         return 1;
     }
     const unsigned int at = worded ? panes_named(args->words[0]) : panes_on_display();
-    if ((at == g_tools_count) || g_tools[at].menu)
+    if ((at == cli_view_tools_count) || cli_view_tools[at].menu)
     {
         return panes_no_tool();
     }
@@ -261,7 +261,7 @@ static int panes_solo(const CliViewCommandsCfg *args)
     // the tool comes back from its own window, and shows in the main window where it does not
     if (floated)
     {
-        EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = g_tools_count);
+        EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = cli_view_tools_count);
     }
     if (!EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = at))
     {
@@ -290,15 +290,15 @@ static int panes_float(const CliViewCommandsCfg *args)
         const int foot = (s_panes.sides.foot != SIDE_MENU_NONE) ? s_panes.sides.foot : s_panes.floated;
         const int named = (s_panes.sides.displayed != SIDE_MENU_NONE) ? s_panes.sides.displayed : foot;
         // a tool on display is among the tools
-        at = (named != SIDE_MENU_NONE) ? (unsigned int)named : g_tools_count;
+        at = (named != SIDE_MENU_NONE) ? (unsigned int)named : cli_view_tools_count;
     }
-    if ((at == g_tools_count) || g_tools[at].menu)
+    if ((at == cli_view_tools_count) || cli_view_tools[at].menu)
     {
         return panes_no_tool();
     }
     // the tools' count is far inside what an int represents
     EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg,
-               .at = (s_panes.floated == (int)at) ? g_tools_count : at);
+               .at = (s_panes.floated == (int)at) ? cli_view_tools_count : at);
     return 1;
 }
 
@@ -311,7 +311,7 @@ static int panes_show(const CliViewCommandsCfg *args)
         return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
     }
     const unsigned int at = EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->words[0]);
-    if ((at == g_tools_count) || g_tools[at].menu)
+    if ((at == cli_view_tools_count) || cli_view_tools[at].menu)
     {
         return panes_no_tool();
     }
@@ -330,7 +330,7 @@ static int panes_show(const CliViewCommandsCfg *args)
 static int panes_view(const CliViewCommandsCfg *args)
 {
     unsigned int at = 0u;
-    while ((at < g_tools_count) && !panes_is(g_tools[at].command, args->name))
+    while ((at < cli_view_tools_count) && !panes_is(cli_view_tools[at].command, args->name))
     {
         at += 1u;
     }

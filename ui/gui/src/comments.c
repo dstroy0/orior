@@ -354,7 +354,7 @@ static const char *comments_row_text(const GuiPaneCfg *args)
     return text;
 }
 
-const GuiPaneTable gui_comments_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = comments_row_text,
     .tool = "review",
     .title = comments_title,
@@ -365,3 +365,8 @@ const GuiPaneTable gui_comments_table = {
     .press = comments_press,
     .menu = comments_menu,
 };
+
+const GuiPaneTable *gui_comments_pane_table(void)
+{
+    return &s_pane_table;
+}

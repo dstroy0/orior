@@ -27,7 +27,7 @@ static unsigned int comms_rows(const GuiPaneCfg *args)
     const unsigned int view = EMBED_CALL(comms_view, CommsPartCtx, .pane = args);
     if (view == COMMS_VIEW_REQUESTS)
     {
-        return gui_requests_view.rows(args);
+        return gui_requests_pane_table()->rows(args);
     }
     return (view == COMMS_VIEW_CHANNELS) ? EMBED_CALL(comms_pane.rows, CommsPaneCfg, .at = 0u) : 0u;
 }
@@ -36,7 +36,7 @@ static unsigned int comms_rows(const GuiPaneCfg *args)
 static int comms_head(const GuiPaneCfg *args)
 {
     const unsigned int view = EMBED_CALL(comms_view, CommsPartCtx, .pane = args);
-    const int under = (view == COMMS_VIEW_REQUESTS)   ? gui_requests_view.head(args)
+    const int under = (view == COMMS_VIEW_REQUESTS)   ? gui_requests_pane_table()->head(args)
                       : (view == COMMS_VIEW_CHANNELS) ? GUI_PANE_CHOICE
                                                       : 0;
     return GUI_PANE_CHOICE + under;
@@ -100,7 +100,7 @@ static void comms_head_draw(const GuiPaneCfg *args)
         own.action = (action >= COMMS_FORWARD) ? action - COMMS_FORWARD : 0u;
         GuiPaneCfg forwarded = EMBED_CALL(comms_forwarded, CommsPartCtx, .pane = args);
         forwarded.pane_read = &own;
-        gui_requests_view.head_draw(&forwarded);
+        gui_requests_pane_table()->head_draw(&forwarded);
         return;
     }
     if (view != COMMS_VIEW_CHANNELS)
@@ -138,7 +138,7 @@ static unsigned int comms_head_hit(const GuiPaneCfg *args)
     if (view == COMMS_VIEW_REQUESTS)
     {
         const GuiPaneCfg forwarded = EMBED_CALL(comms_forwarded, CommsPartCtx, .pane = args);
-        const unsigned int own = gui_requests_view.head_hit(&forwarded);
+        const unsigned int own = gui_requests_pane_table()->head_hit(&forwarded);
         return (own != 0u) ? COMMS_FORWARD + own : 0u;
     }
     const int on_again =
@@ -177,7 +177,7 @@ static void comms_action(const GuiPaneCfg *args)
     {
         GuiPaneCfg forwarded = *args;
         forwarded.which = args->which - COMMS_FORWARD;
-        gui_requests_view.action(&forwarded);
+        gui_requests_pane_table()->action(&forwarded);
     }
 }
 
@@ -188,7 +188,7 @@ static void comms_row_draw(const GuiPaneCfg *args)
 {
     if (EMBED_CALL(comms_view, CommsPartCtx, .pane = args) == COMMS_VIEW_REQUESTS)
     {
-        gui_requests_view.row_draw(args);
+        gui_requests_pane_table()->row_draw(args);
         return;
     }
     CommsRow row;
@@ -253,7 +253,7 @@ static int comms_press(const GuiPaneCfg *args)
 {
     if (EMBED_CALL(comms_view, CommsPartCtx, .pane = args) == COMMS_VIEW_REQUESTS)
     {
-        return gui_requests_view.press(args);
+        return gui_requests_pane_table()->press(args);
     }
     EMBED_CALL(comms_pane.toggle, CommsPaneCfg, .at = args->row);
     return 0;
@@ -297,7 +297,7 @@ static unsigned int comms_action_named(const GuiPaneCfg *args)
     return 0u;
 }
 
-const GuiPaneTable gui_comms_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = comms_row_text,
     .action_named = comms_action_named,
     .tool = "comms",
@@ -313,3 +313,8 @@ const GuiPaneTable gui_comms_table = {
     .press = comms_press,
     .read = comms_read,
 };
+
+const GuiPaneTable *gui_comms_pane_table(void)
+{
+    return &s_pane_table;
+}

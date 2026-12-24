@@ -251,7 +251,7 @@ static void printform_close(const WorkCfg *args)
     (void)args;
 }
 
-const WorkTable gui_printform_table = {
+static const WorkTable s_work_table = {
     .name = "print",
     .draw = printform_draw,
     .hit = printform_hit,
@@ -261,3 +261,8 @@ const WorkTable gui_printform_table = {
     .text = printform_text_typed,
     .close = printform_close,
 };
+
+const WorkTable *gui_printform_work_table(void)
+{
+    return &s_work_table;
+}

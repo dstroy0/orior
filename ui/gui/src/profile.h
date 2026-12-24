@@ -26,6 +26,6 @@
 #define GUI_PROFILE_ROW_SIZE 12u
 
 // the Profile tool's pane table
-extern const GuiPaneTable gui_profile_table;
+const GuiPaneTable *gui_profile_pane_table(void);
 
 #endif

@@ -14,6 +14,6 @@
 #define GUI_STRUCTURE_MARK_SIZE 11u
 
 // the Structure tool's pane table
-extern const GuiPaneTable gui_structure_table;
+const GuiPaneTable *gui_structure_pane_table(void);
 
 #endif

@@ -14,9 +14,9 @@
 // the place among the tools of the tool `name`
 static unsigned int tool_at(const char *name)
 {
-    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
+    for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = name, .cap = 32ULL}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = name, .cap = 32ULL}))
         {
             return at;
         }
@@ -29,8 +29,8 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
@@ -43,8 +43,8 @@ int program_main(int word_count, char **words)
                  .width == 0),
         "a side_menu starts with no tools, and its first button is empty");
     // the check's side_menu holds the window's tools, as the window gives them as it begins
-    side_menu.tools = g_tools;
-    side_menu.tools_count = g_tools_count;
+    side_menu.tools = cli_view_tools;
+    side_menu.tools_count = cli_view_tools_count;
     cli_check((side_menu.pointed == SIDE_MENU_NONE) && (side_menu.buttons.pressed == BEAD_TOOLS_MAX) &&
                   (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &side_menu.buttons, .time_ms = 0ULL) ==
                    0ULL),
@@ -105,12 +105,12 @@ int program_main(int word_count, char **words)
                .palette = palette, .frame = &frame, .side_menu_read = &side_menu, .buttons = &side_menu.buttons,
                .time_ms = 3000ULL);
     const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_PAD, .scale = frame.scale);
-    cli_check(side_menu.buttons.atlas.made && (side_menu.buttons.atlas.tools == g_tools_count) &&
+    cli_check(side_menu.buttons.atlas.made && (side_menu.buttons.atlas.tools == cli_view_tools_count) &&
                   (side_menu.buttons.atlas.width == (unsigned int)SIDE_MENU_BUTTON) &&
                   (side_menu.buttons.atlas.origin[explorer].y == explorer_button.y - pad),
               "the side_menu drawn positions the atlas out for every tool at its place");
     unsigned int unbaked = 0u;
-    for (unsigned int tool = 0u; tool < g_tools_count; tool += 1u)
+    for (unsigned int tool = 0u; tool < cli_view_tools_count; tool += 1u)
     {
         unbaked += (side_menu.buttons.atlas.baked[tool] == 0u) ? 1u : 0u;
     }

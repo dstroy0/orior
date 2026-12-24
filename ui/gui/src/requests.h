@@ -21,6 +21,6 @@
 #define GUI_REQUESTS_SIZE 12u
 
 // the Requests view's table, reached through the Comms table and in no tool's place of its own
-extern const GuiPaneTable gui_requests_view;
+const GuiPaneTable *gui_requests_pane_table(void);
 
 #endif

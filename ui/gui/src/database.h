@@ -19,6 +19,6 @@
 #define GUI_DATABASE_BOX 12
 
 // the Database tool's pane table
-extern const GuiPaneTable gui_database_table;
+const GuiPaneTable *gui_database_pane_table(void);
 
 #endif

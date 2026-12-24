@@ -23,6 +23,6 @@
 #define GUI_RUNS_TEXT_SIZE 12u
 
 // the Runs tool's pane table
-extern const GuiPaneTable gui_runs_table;
+const GuiPaneTable *gui_runs_pane_table(void);
 
 #endif

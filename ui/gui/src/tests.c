@@ -527,7 +527,7 @@ static const char *tests_row_text(const GuiPaneCfg *args)
     return s_named.name;
 }
 
-const GuiPaneTable gui_tests_table = {
+static const GuiPaneTable s_pane_table = {
     .remote_dot = 1,
     .row_text = tests_row_text,
     .tool = "tests",
@@ -541,3 +541,8 @@ const GuiPaneTable gui_tests_table = {
     .press = tests_press,
     .read = tests_read,
 };
+
+const GuiPaneTable *gui_tests_pane_table(void)
+{
+    return &s_pane_table;
+}

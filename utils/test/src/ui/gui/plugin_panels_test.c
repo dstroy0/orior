@@ -53,7 +53,7 @@ static CliScriptsPanelRow row_made(const char *name, int failed)
 // the pixel of `raster` at the dot of the row `row`
 static Color dot_read(const Raster *raster, const WindowFrame *frame, const GuiPane *pane, unsigned int row)
 {
-    const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = &gui_plugin_panels_table, .frame = frame,
+    const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_plugin_panels_pane_table(), .frame = frame,
                                     .pane_read = pane, .row = row);
     // the dot is inside the raster
     const unsigned int x = (unsigned int)(rect.x + GUI_PANE_PAD_LEFT + (GUI_PLUGIN_PANELS_DOT / 2));
@@ -67,13 +67,13 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -89,7 +89,7 @@ int program_main(int word_count, char **words)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
 
-    const GuiPaneTable *const table = &gui_plugin_panels_table;
+    const GuiPaneTable *const table = gui_plugin_panels_pane_table();
     cli_check((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "plugins") == table) && table->foot,
               "the Plugins tool has the table, a foot table");
     cli_check((table->head(&(GuiPaneCfg){.table = table}) == GUI_PANE_CHOICE) &&

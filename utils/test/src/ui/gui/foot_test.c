@@ -67,13 +67,13 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -91,7 +91,7 @@ int program_main(int word_count, char **words)
               "the raster is taken");
 
     const Rect foot = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = &s_foot_table, .frame = &frame);
-    const Rect side = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = &gui_explorer_table, .frame = &frame);
+    const Rect side = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = gui_explorer_pane_table(), .frame = &frame);
     cli_check((foot.x == frame.terminal.x) && (foot.y == frame.terminal.y) && (foot.width == frame.terminal.width) &&
                   (foot.height == frame.terminal.height) && (foot.height > 0),
               "a foot table's region is the frame's terminal panel");
@@ -135,7 +135,7 @@ int program_main(int word_count, char **words)
     const GuiPaneCfg faded = {.table = &s_foot_table, .frame = &frame};
     cli_check(EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = &faded) == 50,
               "a foot table's text fades with the panel's share");
-    const GuiPaneCfg sided = {.table = &gui_explorer_table, .frame = &frame};
+    const GuiPaneCfg sided = {.table = gui_explorer_pane_table(), .frame = &frame};
     cli_check(EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = &sided) == frame.side_share,
               "a side table's text fades with the side's share");
 

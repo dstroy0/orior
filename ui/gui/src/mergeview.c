@@ -630,7 +630,7 @@ static void mergeview_close(const WorkCfg *args)
     EMBED_CALL(cli_merge.close, CliMergeCfg, .at = 0u);
 }
 
-const WorkTable gui_mergeview_table = {
+static const WorkTable s_work_table = {
     .name = "merge",
     .draw = mergeview_draw,
     .hit = mergeview_hit,
@@ -640,3 +640,8 @@ const WorkTable gui_mergeview_table = {
     .text = mergeview_text_typed,
     .close = mergeview_close,
 };
+
+const WorkTable *gui_mergeview_work_table(void)
+{
+    return &s_work_table;
+}

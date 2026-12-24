@@ -255,7 +255,7 @@ static const char *problems_row_text(const GuiPaneCfg *args)
     return s_named.name;
 }
 
-const GuiPaneTable gui_problems_table = {
+static const GuiPaneTable s_pane_table = {
     .remote_dot = 1,
     .row_text = problems_row_text,
     .tool = "problems",
@@ -268,6 +268,11 @@ const GuiPaneTable gui_problems_table = {
     .row_draw = problems_row_draw,
     .press = problems_press,
 };
+
+const GuiPaneTable *gui_problems_pane_table(void)
+{
+    return &s_pane_table;
+}
 
 void gui_problems_underlined(const GuiProblemsPathRasterCfg *args)
 {

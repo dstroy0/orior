@@ -62,13 +62,13 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -91,7 +91,7 @@ int program_main(int word_count, char **words)
               "the view shows the model's key");
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &gui_notebook_table, .frame = &frame,
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_notebook_work_table(), .frame = &frame,
                .glyphs = &glyphs);
     cli_check(EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = s_key) == 5u,
               "the model's rows: the code cell's source, its output and add row, then the markdown's two");
@@ -181,7 +181,7 @@ int program_main(int word_count, char **words)
                          .text = s_empty, .size = sizeof(s_empty) - 1u, .err_msg = &why) &&
                   (EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = s_key) == 0u),
               "a notebook with no cells opens with no rows");
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &gui_notebook_table, .frame = &frame,
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_notebook_work_table(), .frame = &frame,
                .glyphs = &glyphs);
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);

@@ -17,6 +17,6 @@
 #define GUI_PRINTFORM_SIZE 13u
 
 // the form's table of the work's views
-extern const WorkTable gui_printform_table;
+const WorkTable *gui_printform_work_table(void);
 
 #endif

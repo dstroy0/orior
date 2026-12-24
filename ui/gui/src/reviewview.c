@@ -376,7 +376,7 @@ int gui_reviewview_went(char *path_out, unsigned int *line_out)
     return mmgr_line_finish(&path) != 0ULL;
 }
 
-const WorkTable gui_reviewview_table = {
+static const WorkTable s_work_table = {
     .name = "review",
     .draw = reviewview_draw,
     .hit = reviewview_hit,
@@ -386,3 +386,8 @@ const WorkTable gui_reviewview_table = {
     .text = reviewview_text_typed,
     .close = reviewview_close,
 };
+
+const WorkTable *gui_reviewview_work_table(void)
+{
+    return &s_work_table;
+}

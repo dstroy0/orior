@@ -46,6 +46,6 @@
 #define GUI_MERGEVIEW_ROWS 0x10000u
 
 // the merge's table of the work host
-extern const WorkTable gui_mergeview_table;
+const WorkTable *gui_mergeview_work_table(void);
 
 #endif

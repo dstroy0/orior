@@ -167,7 +167,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     // the eye takes three parts of the window of tab: the block, the icons and the dark colors
-    if (!EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = 1440u, .height = 920u))
+    if (!EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = 1440u, .height = 920u))
     {
         put_line("icon_file: ", "the block of the window is not there");
         return 1;

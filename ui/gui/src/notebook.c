@@ -672,7 +672,7 @@ static void notebook_close(const WorkCfg *args)
     (void)args;
 }
 
-const WorkTable gui_notebook_table = {
+static const WorkTable s_work_table = {
     .name = "notebook",
     .draw = notebook_draw,
     .hit = notebook_hit,
@@ -683,3 +683,8 @@ const WorkTable gui_notebook_table = {
     .menu = notebook_menu,
     .close = notebook_close,
 };
+
+const WorkTable *gui_notebook_work_table(void)
+{
+    return &s_work_table;
+}

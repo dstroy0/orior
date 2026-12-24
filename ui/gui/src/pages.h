@@ -6,6 +6,6 @@
 #define GUI_PAGES_H
 #include "../../../includes/window/block.h"
 
-extern const BlockPages g_gui_pages;
+const BlockPages *gui_block_pages(void);
 
 #endif

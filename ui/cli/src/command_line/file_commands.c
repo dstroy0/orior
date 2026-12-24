@@ -240,7 +240,8 @@ static int file_comms(const CliViewCommandsCfg *args)
         return 0;
     }
     const unsigned int tool = EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = "comms");
-    if (displayed && (tool < g_tools_count) && !EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = tool))
+    if (displayed && (tool < cli_view_tools_count) &&
+        !EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = tool))
     {
         EMBED_CALL(cli_view_panes_table.turn, CliViewPanesCfg, .at = tool);
     }

@@ -20,6 +20,6 @@
 #define GUI_COMMENTS_TEXT_SIZE 12u
 
 // The Review tool's pane table
-extern const GuiPaneTable gui_comments_table;
+const GuiPaneTable *gui_comments_pane_table(void);
 
 #endif

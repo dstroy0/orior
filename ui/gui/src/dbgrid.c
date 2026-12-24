@@ -248,7 +248,7 @@ static void dbgrid_close(const WorkCfg *args)
     EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .open = NULL, .title = NULL);
 }
 
-const WorkTable gui_dbgrid_table = {
+static const WorkTable s_work_table = {
     .name = "grid",
     .draw = dbgrid_draw,
     .hit = dbgrid_hit,
@@ -258,3 +258,8 @@ const WorkTable gui_dbgrid_table = {
     .text = dbgrid_text_typed,
     .close = dbgrid_close,
 };
+
+const WorkTable *gui_dbgrid_work_table(void)
+{
+    return &s_work_table;
+}

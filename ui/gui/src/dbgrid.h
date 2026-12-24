@@ -18,6 +18,6 @@
 #define GUI_DBGRID_SIZE 13u
 
 // the grid's table of the work's views
-extern const WorkTable gui_dbgrid_table;
+const WorkTable *gui_dbgrid_work_table(void);
 
 #endif

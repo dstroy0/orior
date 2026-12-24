@@ -40,6 +40,6 @@
 #define GUI_DEBUG_ROW_SIZE 12u
 
 // the Debug tool's pane table
-extern const GuiPaneTable gui_debug_table;
+const GuiPaneTable *gui_debug_pane_table(void);
 
 #endif

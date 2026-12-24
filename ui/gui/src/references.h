@@ -20,6 +20,6 @@
 #define GUI_REFERENCES_LEAD_PAST 40ULL
 
 // the References tool's pane table
-extern const GuiPaneTable gui_references_table;
+const GuiPaneTable *gui_references_pane_table(void);
 
 #endif

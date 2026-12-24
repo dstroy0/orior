@@ -24,6 +24,6 @@
 #define GUI_DEFINITIONS_FIELD 2u
 
 // the Definitions pane's table
-extern const GuiPaneTable gui_definitions_table;
+const GuiPaneTable *gui_definitions_pane_table(void);
 
 #endif

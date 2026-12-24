@@ -46,7 +46,7 @@
 #define GUI_NOTEBOOK_ROWS 16u
 
 // the notebook's table of the work host
-extern const WorkTable gui_notebook_table;
+const WorkTable *gui_notebook_work_table(void);
 
 // the notebook under `key` made the one that the view shows, and the key that the view shows, empty for none
 void gui_notebook_show(const char *key);

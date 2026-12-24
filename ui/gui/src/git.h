@@ -43,6 +43,6 @@
 #define GUI_GIT_CURVE_STEPS 6u
 
 // the Git tool's pane table
-extern const GuiPaneTable gui_git_table;
+const GuiPaneTable *gui_git_pane_table(void);
 
 #endif

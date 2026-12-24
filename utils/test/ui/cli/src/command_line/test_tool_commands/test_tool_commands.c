@@ -377,7 +377,7 @@ static void at_foot(const char *name)
 {
     const int foot = cli_view_panes()->sides.foot;
     TEST_ASSERT_TRUE_MESSAGE(foot >= 0, name);
-    TEST_ASSERT_EQUAL_STRING(name, g_tools[foot].name);
+    TEST_ASSERT_EQUAL_STRING(name, cli_view_tools[foot].name);
 }
 
 // the last command gave its refusal with the message `id`

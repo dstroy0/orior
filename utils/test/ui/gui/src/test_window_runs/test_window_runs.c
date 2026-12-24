@@ -280,9 +280,9 @@ void test_a_tool_is_found_by_its_name(void)
 {
     // the tool's place in the list, wherever a tool put before it moves it
     const unsigned int debug = window_tool_named(&(GuiWindowCtx){.name = "debug"});
-    TEST_ASSERT_TRUE(debug < g_tools_count);
-    TEST_ASSERT_EQUAL_STRING("debug", g_tools[debug].name);
-    TEST_ASSERT_EQUAL_UINT(g_tools_count, window_tool_named(&(GuiWindowCtx){.name = "nowhere"}));
+    TEST_ASSERT_TRUE(debug < cli_view_tools_count);
+    TEST_ASSERT_EQUAL_STRING("debug", cli_view_tools[debug].name);
+    TEST_ASSERT_EQUAL_UINT(cli_view_tools_count, window_tool_named(&(GuiWindowCtx){.name = "nowhere"}));
 }
 
 // ---- the place on display ----

@@ -153,7 +153,7 @@ static void symbol_references_shown(void)
 {
     const unsigned int tool = EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = "references");
     // the tools are fewer than an int counts
-    if ((tool < g_tools_count) && (cli_view_panes()->sides.displayed != (int)tool))
+    if ((tool < cli_view_tools_count) && (cli_view_panes()->sides.displayed != (int)tool))
     {
         EMBED_CALL(cli_view_panes_table.turn, CliViewPanesCfg, .at = tool);
         return;

@@ -27,8 +27,28 @@ typedef struct
 typedef struct CliViewLayoutCfg CliViewLayoutCfg;
 
 // The tools of the view, the top group then the foot group, and how many. The window gives them to its side menu
-extern const Tool g_tools[];
-extern const unsigned int g_tools_count;
+static const Tool cli_view_tools[] = {
+    {"explorer", "folder", "tool.explorer", "edit-view", TOOL_TOP, 0, 1},
+    {"search", "search", "tool.search", "search", TOOL_TOP, 0, 1},
+    {"references", "references", "tool.references", "", TOOL_TOP, 0, 1},
+    {"structure", "structure", "tool.structure", "", TOOL_TOP, 0, 1},
+    {"commit", "commit", "tool.commit", "commit-view", TOOL_TOP, 0, 1},
+    {"review", "review", "tool.review", "", TOOL_TOP, 0, 1},
+    {"more", "more", "tool.more-tool-windows", "", TOOL_TOP, 1, 0},
+    {"run", "run", "tool.run", "run-view", TOOL_FOOTER, 0, 0},
+    {"debug", "debug", "tool.debug", "debug-view", TOOL_FOOTER, 0, 0},
+    {"terminal", "terminal", "tool.terminal", "terminal-view", TOOL_FOOTER, 0, 0},
+    {"profile", "profile", "tool.profile", "profile-view", TOOL_FOOTER, 0, 0},
+    {"containers", "containers", "tool.containers", "containers-view", TOOL_FOOTER, 0, 0},
+    {"database", "database", "tool.database", "database-view", TOOL_FOOTER, 0, 0},
+    {"comms", "comms", "tool.comms", "comms-view", TOOL_FOOTER, 0, 0},
+    {"plugins", "plugins", "tool.plugins", "", TOOL_FOOTER, 0, 0},
+    {"problems", "problems", "tool.problems", "", TOOL_FOOTER, 0, 1},
+    {"tests", "tests", "tool.tests", "", TOOL_FOOTER, 0, 1},
+    {"git", "git", "tool.git", "", TOOL_FOOTER, 0, 1},
+    {"runs", "runs", "tool.runs", "", TOOL_FOOTER, 0, 1},
+};
+static const unsigned int cli_view_tools_count = sizeof(cli_view_tools) / sizeof(cli_view_tools[0]);
 
 // a command of this module run as cli_view_commands_command runs one. 1 where `name` is one of them
 int cli_view_layout_command(const CliViewCommandsCfg *args);
@@ -40,7 +60,7 @@ int cli_view_layout_setting(const CliViewLayoutCfg *args);
 void cli_view_layout_status_read(const CliViewLayoutCfg *args);
 // the status bar's layout now
 const CliStatusLayout *cli_view_layout_status(void);
-// the place of the tool named `name`, g_tools_count where no tool has the name
+// the place of the tool named `name`, cli_view_tools_count where no tool has the name
 unsigned int cli_view_layout_tool(const CliViewLayoutCfg *args);
 // the dock of the tool `at`, one of TOOL_DOCK_LEFT, TOOL_DOCK_BOTTOM and TOOL_DOCK_RIGHT
 unsigned int cli_view_layout_dock(const CliViewLayoutCfg *args);

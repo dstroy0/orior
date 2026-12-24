@@ -378,7 +378,7 @@ static unsigned int database_action_named(const GuiPaneCfg *args)
     return 0u;
 }
 
-const GuiPaneTable gui_database_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = database_row_text,
     .action_named = database_action_named,
     .tool = "database",
@@ -396,3 +396,8 @@ const GuiPaneTable gui_database_table = {
     .key = database_key,
     .menu = database_menu,
 };
+
+const GuiPaneTable *gui_database_pane_table(void)
+{
+    return &s_pane_table;
+}

@@ -30,6 +30,6 @@
 #define GUI_PLUGIN_PANELS_LABEL 160
 
 // the Plugins tool's pane table
-extern const GuiPaneTable gui_plugin_panels_table;
+const GuiPaneTable *gui_plugin_panels_pane_table(void);
 
 #endif

@@ -37,6 +37,6 @@
 #define GUI_TESTS_COVER_RADIUS 3
 
 // the Tests tool's pane table
-extern const GuiPaneTable gui_tests_table;
+const GuiPaneTable *gui_tests_pane_table(void);
 
 #endif

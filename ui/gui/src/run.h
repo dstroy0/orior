@@ -41,6 +41,6 @@ EMBED_TABLE_STORAGE GuiRunPaneNs gui_run_pane EMBED_UNUSED = {
 };
 
 // the Run tool's pane table
-extern const GuiPaneTable gui_run_table;
+const GuiPaneTable *gui_run_pane_table(void);
 
 #endif

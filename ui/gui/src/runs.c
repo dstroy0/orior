@@ -287,7 +287,7 @@ static const char *runs_row_text(const GuiPaneCfg *args)
     return s_named.text;
 }
 
-const GuiPaneTable gui_runs_table = {
+static const GuiPaneTable s_pane_table = {
     .remote_dot = 1,
     .row_text = runs_row_text,
     .tool = "runs",
@@ -297,3 +297,8 @@ const GuiPaneTable gui_runs_table = {
     .press = runs_press,
     .read = runs_read,
 };
+
+const GuiPaneTable *gui_runs_pane_table(void)
+{
+    return &s_pane_table;
+}

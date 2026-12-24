@@ -29,6 +29,6 @@
 #define GUI_SEARCH_LEAD_PAST 40ULL
 
 // the Search tool's pane table
-extern const GuiPaneTable gui_search_table;
+const GuiPaneTable *gui_search_pane_table(void);
 
 #endif

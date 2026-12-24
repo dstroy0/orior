@@ -7,6 +7,6 @@
 #define GUI_FACES_H
 #include "../../../includes/window/glyphs.h"
 
-extern const GlyphsFaces g_gui_faces;
+const GlyphsFaces *gui_glyph_faces(void);
 
 #endif

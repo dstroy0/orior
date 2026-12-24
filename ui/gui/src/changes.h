@@ -76,6 +76,6 @@ EMBED_TABLE_STORAGE GuiChangesFileNs gui_changes_file EMBED_UNUSED = {
 };
 
 // the Commit tool's pane table
-extern const GuiPaneTable gui_changes_table;
+const GuiPaneTable *gui_changes_pane_table(void);
 
 #endif

@@ -413,7 +413,7 @@ static unsigned int git_action_named(const GuiPaneCfg *args)
     return 0u;
 }
 
-const GuiPaneTable gui_git_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = git_row_text,
     .action_named = git_action_named,
     .tool = "git",
@@ -431,3 +431,8 @@ const GuiPaneTable gui_git_table = {
     .key = git_key,
     .menu = git_menu,
 };
+
+const GuiPaneTable *gui_git_pane_table(void)
+{
+    return &s_pane_table;
+}

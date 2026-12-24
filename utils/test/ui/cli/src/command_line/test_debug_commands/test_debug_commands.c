@@ -318,7 +318,7 @@ static int pane_footed(void)
 {
     const int foot = cli_view_panes()->sides.foot;
     return (foot >= 0) && cellul.eq(&(CatenaFinitaCfg){
-                              .src = g_tools[(unsigned int)foot].name, .other = "debug", .cap = LABEL_MAX_LEN});
+                              .src = cli_view_tools[(unsigned int)foot].name, .other = "debug", .cap = LABEL_MAX_LEN});
 }
 
 // ---- the debugger ----

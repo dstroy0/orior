@@ -601,7 +601,7 @@ static unsigned int changes_action_named(const GuiPaneCfg *args)
     return 0u;
 }
 
-const GuiPaneTable gui_changes_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = changes_row_text,
     .action_named = changes_action_named,
     .tool = "commit",
@@ -618,3 +618,8 @@ const GuiPaneTable gui_changes_table = {
     .read = changes_read,
     .menu = changes_menu,
 };
+
+const GuiPaneTable *gui_changes_pane_table(void)
+{
+    return &s_pane_table;
+}

@@ -107,4 +107,9 @@ static int faces_read(unsigned int face, unsigned char *at, unsigned long long s
            (got == size);
 }
 
-const GlyphsFaces g_gui_faces = {faces_size, faces_read};
+static const GlyphsFaces s_faces = {faces_size, faces_read};
+
+const GlyphsFaces *gui_glyph_faces(void)
+{
+    return &s_faces;
+}

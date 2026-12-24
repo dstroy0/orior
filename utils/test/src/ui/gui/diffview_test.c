@@ -131,7 +131,7 @@ static void reopened(Work *work, const WindowFrame *frame, Glyphs *glyphs, const
     cli_check(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
                          .source = CLI_DIFF_VIEW_HEAD, .path = "a.txt", .err_msg = &err_msg),
               "the file opens against the last commit again");
-    EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = &gui_diffview_table, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = gui_diffview_work_table(), .frame = frame, .glyphs = glyphs);
 }
 
 // a command of a button, run by the CLI as the window runs it
@@ -234,7 +234,7 @@ static void comments_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
     cli_check(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
                          .source = CLI_DIFF_VIEW_FILES, .path = "a.txt", .other_path = "same.txt", .err_msg = &err_msg),
               "two files open side by side");
-    EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = &gui_diffview_table, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = gui_diffview_work_table(), .frame = frame, .glyphs = glyphs);
     cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = middle + 4,
                          .y = row_y[0]) == GUI_DIFFVIEW_ROWS + 0u,
               "a compare of two files takes no comment on its numbers");
@@ -246,13 +246,13 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -294,7 +294,7 @@ int program_main(int word_count, char **words)
               "the file opens against the last commit");
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &gui_diffview_table, .frame = &frame,
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_diffview_work_table(), .frame = &frame,
                .glyphs = &glyphs);
     const unsigned int rows = EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u);
     cli_check((rows == DIFFVIEW_LINES + 2u) && (work.scroll == 0u) && where_is("change 1 of 2"),
@@ -398,7 +398,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
                          .source = CLI_DIFF_VIEW_HEAD, .path = "same.txt", .err_msg = &open_err),
               "a file that does not differ opens");
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &gui_diffview_table, .frame = &frame,
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_diffview_work_table(), .frame = &frame,
                .glyphs = &glyphs);
     drawn(&raster, &work, &frame, &glyphs, &icons, palette, ground);
     char empty_text[CLI_DIFF_VIEW_TEXT_MAX];

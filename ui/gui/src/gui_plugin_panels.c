@@ -349,7 +349,7 @@ static unsigned int plugin_panels_action_named(const GuiPaneCfg *args)
     return 0u;
 }
 
-const GuiPaneTable gui_plugin_panels_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = plugin_panels_row_text,
     .action_named = plugin_panels_action_named,
     .tool = "plugins",
@@ -365,3 +365,8 @@ const GuiPaneTable gui_plugin_panels_table = {
     .text = plugin_panels_text,
     .key = plugin_panels_key,
 };
+
+const GuiPaneTable *gui_plugin_panels_pane_table(void)
+{
+    return &s_pane_table;
+}

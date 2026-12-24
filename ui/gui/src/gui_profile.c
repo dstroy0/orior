@@ -184,7 +184,7 @@ static unsigned int profile_action_named(const GuiPaneCfg *args)
                : 0u;
 }
 
-const GuiPaneTable gui_profile_table = {
+static const GuiPaneTable s_pane_table = {
     .remote_dot = 1,
     .row_text = profile_row_text,
     .action_named = profile_action_named,
@@ -199,3 +199,8 @@ const GuiPaneTable gui_profile_table = {
     .press = profile_press,
     .menu = profile_menu,
 };
+
+const GuiPaneTable *gui_profile_pane_table(void)
+{
+    return &s_pane_table;
+}

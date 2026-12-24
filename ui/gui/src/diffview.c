@@ -1003,7 +1003,7 @@ static void diffview_close(const WorkCfg *args)
     EMBED_CALL(cli_diff_view_source_err_msg.close, CliDiffViewSourceErrMsgCfg, .root = NULL);
 }
 
-const WorkTable gui_diffview_table = {
+static const WorkTable s_work_table = {
     .name = "diff",
     .draw = diffview_draw,
     .hit = diffview_hit,
@@ -1013,3 +1013,8 @@ const WorkTable gui_diffview_table = {
     .text = diffview_text_typed,
     .close = diffview_close,
 };
+
+const WorkTable *gui_diffview_work_table(void)
+{
+    return &s_work_table;
+}

@@ -27,11 +27,12 @@
 #include "tests.h"
 
 // the tables, one a tool that has a pane
-static const GuiPaneTable *const s_tables[] = {
-    &gui_explorer_table,   &gui_search_table,        &gui_references_table, &gui_problems_table, &gui_structure_table,
-    &gui_changes_table,    &gui_tests_table,         &gui_git_table,        &gui_runs_table,     &gui_run_table,
-    &gui_debug_table,      &gui_comms_table,         &gui_comments_table,   &gui_database_table, &gui_profile_table,
-    &gui_containers_table, &gui_plugin_panels_table,
+static const GuiPaneTable *(*const s_tables[])(void) = {
+    gui_explorer_pane_table,      gui_search_pane_table,   gui_references_pane_table, gui_problems_pane_table,
+    gui_structure_pane_table,     gui_changes_pane_table,  gui_tests_pane_table,      gui_git_pane_table,
+    gui_runs_pane_table,          gui_run_pane_table,      gui_debug_pane_table,      gui_comms_pane_table,
+    gui_comments_pane_table,      gui_database_pane_table, gui_profile_pane_table,    gui_containers_pane_table,
+    gui_plugin_panels_pane_table,
 };
 
 // the side_menu whose tools and docks give each pane its part, NULL where the window gave none
@@ -54,9 +55,9 @@ const GuiPaneTable *gui_pane_table_of(const GuiPaneCfg *args)
 {
     for (unsigned int at = 0u; at < sizeof(s_tables) / sizeof(s_tables[0]); at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_tables[at]->tool, .other = args->tool, .cap = 32ULL}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = s_tables[at]()->tool, .other = args->tool, .cap = 32ULL}))
         {
-            return s_tables[at];
+            return s_tables[at]();
         }
     }
     return NULL;

@@ -1723,7 +1723,7 @@ static void tips_checked(void)
     cli_check(!s_window.tip.displayed, "a tip waits for the rest on the button");
     stepped_for(TIP_REST_MS + 100ULL);
     cli_check(s_window.tip.displayed, "the rest on a tool shows its tip");
-    cli_check((s_window.tip.label != NULL) && same(s_window.tip.label, command_line_message(g_tools[0].label)),
+    cli_check((s_window.tip.label != NULL) && same(s_window.tip.label, command_line_message(cli_view_tools[0].label)),
               "the tip carries the tool's label");
     cli_check((s_window.tip.keys != NULL) && same(s_window.tip.keys, "Ctrl+Shift+E"),
               "the tip carries the keys of the catalog row of the tool's command");
@@ -1815,7 +1815,7 @@ static void floated_window_checked(void)
     cli_check(
         asked("float", "explorer") && (cli_view_panes()->floated >= 0) &&
             cellul.eq(
-                &(CatenaFinitaCfg){.src = g_tools[cli_view_panes()->floated].name, .other = "explorer", .cap = 32ULL}) &&
+                &(CatenaFinitaCfg){.src = cli_view_tools[cli_view_panes()->floated].name, .other = "explorer", .cap = 32ULL}) &&
             ((s_window.chrome.side_menu.panes->displayed != cli_view_panes()->floated) || s_window.chrome.side_menu.panes->collapsed),
         "float explorer takes the explorer out of the side into a window of its own");
     const int explorer = cli_view_panes()->floated;
@@ -1860,13 +1860,13 @@ static void floated_window_checked(void)
     stepped();
     cli_check(
         asked("float", "jobs") && (cli_view_panes()->floated >= 0) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = g_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}),
+            cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}),
         "float jobs floats the Runs tool");
     cli_check(asked("float", "jobs") && (cli_view_panes()->floated == SIDE_MENU_NONE), "and float jobs again puts it back");
     const int panel_before = s_window.terminal.panel.open;
     cli_check(asked("float", "terminal") && (cli_view_panes()->floated >= 0) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = g_tools[cli_view_panes()->floated].name, .other = "terminal", .cap = 32ULL}) &&
+                      .src = cli_view_tools[cli_view_panes()->floated].name, .other = "terminal", .cap = 32ULL}) &&
                   s_window.terminal.panel.open,
               "float terminal floats the terminal, and its panel is open for the floated window");
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
@@ -1891,7 +1891,7 @@ static void floated_window_checked(void)
         (void)asked("toggle", NULL);
     }
     // the side and the panel as the check found them
-    const char *const side_words[2] = {(side_before >= 0) ? g_tools[side_before].name : "explorer",
+    const char *const side_words[2] = {(side_before >= 0) ? cli_view_tools[side_before].name : "explorer",
                                        (side_before >= 0) ? "on" : "off"};
     (void)asked_words("pane-show", side_words, 2u);
     if (foot_before < 0)
@@ -2072,10 +2072,10 @@ static void pointer_checked(void)
     // A move to a control by its name goes at once if the speed is 0. The checks move to the strip's Run tool, a
     // window control, a menu by its title and a tab by its name. Each move ends at the middle of the control's
     // rectangle. The window refuses a type it does not know.
-    unsigned int run_tool = g_tools_count;
-    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
+    unsigned int run_tool = cli_view_tools_count;
+    for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
     {
-        run_tool = same(g_tools[at].name, "run") ? at : run_tool;
+        run_tool = same(cli_view_tools[at].name, "run") ? at : run_tool;
     }
     const Rect run_button =
         EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
@@ -2330,7 +2330,7 @@ static void redraws_checked(void)
         EMBED_CALL(cli_window_input.timeout_ms, GuiWindowInputCfg, .window_read = &s_window, .input = NULL);
     const unsigned int source = gui_window_timeout_source();
     cli_check((wait_ms == 0ULL) ? (source == GUI_WINDOW_WAKES)
-                                : ((source < GUI_WINDOW_WAKES) && (g_gui_window_wake_names[source] != NULL)),
+                                : ((source < GUI_WINDOW_WAKES) && (gui_window_wake_names[source] != NULL)),
               "the deadline that set the wait is named, and none where the window waits on nothing");
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
     s_window.damage = (Rect){10, 10, 50, 40};
@@ -3066,12 +3066,12 @@ static void solo_checked(void)
     const char *const alone[2] = {"jobs", "window"};
     cli_check(
         asked_words("solo", alone, 2u) && (cli_view_panes()->floated >= 0) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = g_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}) &&
             (s_window.minimized_asked == minimized + 1u),
         "solo jobs window floats the Runs tool and asks the main window to minimize");
     (void)asked("float", "jobs");
     // the side, the panel and the foot as the check found them
-    const char *const side_words[2] = {(side_before >= 0) ? g_tools[side_before].name : "explorer",
+    const char *const side_words[2] = {(side_before >= 0) ? cli_view_tools[side_before].name : "explorer",
                                        (side_before >= 0) ? "on" : "off"};
     (void)asked_words("pane-show", side_words, 2u);
     if (foot_before < 0)
@@ -3653,9 +3653,9 @@ static void view_checked(void)
     cli_check((retained != NULL) && same(retained, "false"), "a switch is saved as its setting");
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     int comms = -1;
-    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
+    for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
     {
-        if (same(g_tools[at].name, "comms"))
+        if (same(cli_view_tools[at].name, "comms"))
         {
             // the tools are fewer than an int counts
             comms = (int)at;
@@ -3666,9 +3666,9 @@ static void view_checked(void)
     cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE), "and closes it again");
     // the Containers pane's kind, read from a kubectl that is not there, and so the same on every machine
     int containers = -1;
-    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
+    for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
     {
-        if (same(g_tools[at].name, "containers"))
+        if (same(cli_view_tools[at].name, "containers"))
         {
             // the tools are fewer than an int counts
             containers = (int)at;
@@ -4274,7 +4274,7 @@ static void run_keys_checked(void)
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
     cli_check(EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u) == 1u, "the one group is listed");
     // Find a row by its text and a head action by its label, each in the foot pane.
-    const Rect group_row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = &gui_run_table,
+    const Rect group_row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_run_pane_table(),
                                       .pane_read = &s_window.panes[(unsigned int)s_window.chrome.side_menu.panes->foot],
                                       .frame = &s_window.frame, .row = 0u);
     s_window.driven_count = 0u;
@@ -4283,7 +4283,7 @@ static void run_keys_checked(void)
                   EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = group_row, .x = s_window.driven[0].x,
                              .y = s_window.driven[0].y),
               "to row assemble queues a move inside the group's row");
-    const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = &gui_run_table, .frame = &s_window.frame);
+    const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = gui_run_pane_table(), .frame = &s_window.frame);
     s_window.driven_count = 0u;
     const char *const to_start[5] = {"to", "action", "Start", "--speed", "0"};
     cli_check(asked_words("pointer", to_start, 5u) && (s_window.driven_count == 1u) &&
@@ -4298,7 +4298,7 @@ static void run_keys_checked(void)
     static const unsigned int s_rows[3] = {0u, 1u, 3u};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        const Rect row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = &gui_run_table, .pane_read = pane,
+        const Rect row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_run_pane_table(), .pane_read = pane,
                                     .frame = &s_window.frame, .row = s_rows[at]);
         pressed_with(row.x + (row.width / 2), row.y + (row.height / 2), BUTTON_LEFT);
         released_with(row.x + (row.width / 2), row.y + (row.height / 2), BUTTON_LEFT);
@@ -4669,14 +4669,14 @@ static int displayed_at(const char *name, unsigned long long line)
 // the place among the strip's tools of the tool `name`, the count where none is
 static unsigned int tool_at(const char *name)
 {
-    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
+    for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = name, .cap = 32ULL}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = name, .cap = 32ULL}))
         {
             return at;
         }
     }
-    return g_tools_count;
+    return cli_view_tools_count;
 }
 
 // Dock a Tool Window. Structure docks at the right and shows there, with the Explorer at the left. Solo gives the
@@ -4736,12 +4736,12 @@ static void tool_dock_checked(void)
               "tool-dock with a name that no tool has is refused, and changes no dock");
     // the side and the foot as the check found them
     (void)asked_words("pane-show", structure_off, 2u);
-    const char *const side_words[2] = {(side_before >= 0) ? g_tools[side_before].name : "explorer",
+    const char *const side_words[2] = {(side_before >= 0) ? cli_view_tools[side_before].name : "explorer",
                                        (side_before >= 0) ? "on" : "off"};
     (void)asked_words("pane-show", side_words, 2u);
     if (foot_before >= 0)
     {
-        const char *const foot_words[2] = {g_tools[foot_before].name, "on"};
+        const char *const foot_words[2] = {cli_view_tools[foot_before].name, "on"};
         (void)asked_words("pane-show", foot_words, 2u);
     }
     stepped_for(2000ULL);

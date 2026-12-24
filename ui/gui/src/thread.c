@@ -234,7 +234,7 @@ static void view_frame_telemetry_log(const ViewThreadCtx *args)
         if (frame_telemetry->woken_by[at] != 0ULL)
         {
             mmgr_line_ch(&line, ' ');
-            mmgr_line_put(&line, g_gui_window_wake_names[at]);
+            mmgr_line_put(&line, gui_window_wake_names[at]);
             mmgr_line_ch(&line, ' ');
             mmgr_line_decimal(&line, frame_telemetry->woken_by[at], 1u);
         }

@@ -348,7 +348,7 @@ static unsigned int search_action_named(const GuiPaneCfg *args)
     return 0u;
 }
 
-const GuiPaneTable gui_search_table = {
+static const GuiPaneTable s_pane_table = {
     .row_text = search_row_text,
     .action_named = search_action_named,
     .tool = "search",
@@ -363,3 +363,8 @@ const GuiPaneTable gui_search_table = {
     .text = search_text,
     .key = search_key,
 };
+
+const GuiPaneTable *gui_search_pane_table(void)
+{
+    return &s_pane_table;
+}
