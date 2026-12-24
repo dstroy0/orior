@@ -67,8 +67,8 @@ typedef struct
 } R2dGameTreeRow;
 
 // The rows of the room `room` of `play_read` read, after each read of the game. A row keeps the states of its arrow and
-// its hand. An instance keeps them by the place of its line, where the count of the instances stays and no name has
-// another place. Each other row keeps them by its name.
+// its hand. Each row keeps them by its name, but an instance can keep them by the place of its line. That place counts
+// where the count of the instances stays, each place keeps its object, and no name has another place.
 //
 // The selection stays on its statement:
 // - an instance that keeps its states by its line stays the selection.

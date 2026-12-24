@@ -98,6 +98,9 @@ static unsigned int s_moved_count;
 static unsigned long long s_named[REDDO2D_INSTANCES];
 static unsigned long long s_named_before[REDDO2D_INSTANCES];
 
+// The digest of the name of each instance's object, by the place of the instance in the last text
+static unsigned long long s_objects[REDDO2D_INSTANCES];
+
 // 0 or less where the identity `left` comes at or before `right`
 static int tree_order(const void *left, const void *right)
 {
@@ -268,12 +271,31 @@ static int tree_names_stay(void)
     return stay;
 }
 
+// 1 where each instance of `game` has the object of the instance at its place in the last text. A move of a line gives
+// its place to another instance, and an instance with no name has only its object to show that. The call keeps the
+// objects of `game` for the next read
+static int tree_objects_stay(const Reddo2dGame *game)
+{
+    int stay = 1;
+    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
+    {
+        const char *const name = game->objects[game->placements[at].object].name;
+        const unsigned long long object =
+            EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = name,
+                       .count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES));
+        stay = stay && (s_objects[at] == object);
+        s_objects[at] = object;
+    }
+    return stay;
+}
+
 // The identity of each row, whether rows stand under it, and its states from the sorted rows `folds` of each state.
 // Until here the identity of an instance with no name is its turn among those of its object, from 1. It is 0 for each
 // other row.
 //
 // The answer is 1 where the states come from the places of the instances. With `written`, those are the places that a
-// write of the editor gave. Else they are the places of the last text, and they count where its names stay
+// write of the editor gave. Else they are the places of the last text, and they count where its names stay and
+// `s_moved_count` has the count of the instances
 static int tree_folds_put(const GameTreeFolds *folds, int written)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_named_before, .src = s_named, .bytes = sizeof(s_named));
@@ -593,6 +615,8 @@ void r2d_game_tree_read(const R2dGameTreeCfg *args)
         g_platform_guard->buf_release(links, g_game_editor_owner);
         // The places of a write give each selected instance, whatever its name is now. The editor makes the active one
         // of them active after this read
+        const int objects_stay = tree_objects_stay(&play->game);
+        s_moved_count = (written || objects_stay) ? s_moved_count : 0u;
         const int moved = tree_folds_put(folds, written);
         // an edit of a parent gives its row another place, and the place of its line stays
         const int lined = moved && !written &&
