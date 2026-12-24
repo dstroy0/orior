@@ -13,10 +13,13 @@
 #define CLI_REQUESTS_LINES (1u << 18u)
 #define CLI_REQUESTS_POOL_MORE 64ULL
 
-// where each line of the file that the call reads starts and ends, cells of its count of lines allocated while the call
-// reads it
-static unsigned long long *s_line_start;
-static unsigned long long *s_line_end;
+// Where each line of the file starts and ends, two cells of its count of lines. They are of one call of the parse, as
+// two threads can parse at the same time
+typedef struct
+{
+    unsigned long long *start;
+    unsigned long long *end;
+} RequestsLines;
 
 typedef struct
 {
@@ -35,13 +38,14 @@ typedef struct
     unsigned long long at;
     unsigned long long last;
     unsigned long long first;
+    const RequestsLines *lines;
 } RequestsParseCtx;
 // whether line `line` is blank once trimmed
 EMBED_INLINE int parse_blank(const RequestsParseCtx *args)
 {
     const char *text = args->text;
-    unsigned long long start = s_line_start[args->line];
-    unsigned long long end = s_line_end[args->line];
+    unsigned long long start = args->lines->start[args->line];
+    unsigned long long end = args->lines->end[args->line];
     EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                .end = &end);
     return start == end;
@@ -225,13 +229,13 @@ EMBED_INLINE unsigned long long parse_url_lines(const RequestsParseCtx *args)
     unsigned long long at = args->at;
     const unsigned long long first = at;
     unsigned long long size = args->request->url.size;
-    while ((at <= args->last) && (s_line_end[at] > s_line_start[at]) &&
+    while ((at <= args->last) && (args->lines->end[at] > args->lines->start[at]) &&
            (EMBED_CALL(cli_requests_text_at_internal.white_at, CliRequestsTextAtCtx, .text = text,
-                       .at = s_line_start[at], .end_value = s_line_end[at]) > 0ULL) &&
-           !EMBED_CALL(parse_blank, RequestsParseCtx, .text = text, .line = at))
+                       .at = args->lines->start[at], .end_value = args->lines->end[at]) > 0ULL) &&
+           !EMBED_CALL(parse_blank, RequestsParseCtx, .lines = args->lines, .text = text, .line = at))
     {
-        unsigned long long start = s_line_start[at];
-        unsigned long long end = s_line_end[at];
+        unsigned long long start = args->lines->start[at];
+        unsigned long long end = args->lines->end[at];
         EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                    .end = &end);
         size += end - start;
@@ -249,8 +253,8 @@ EMBED_INLINE unsigned long long parse_url_lines(const RequestsParseCtx *args)
     args->parsed->used += args->request->url.size;
     for (unsigned long long line = first; line < at; line += 1ULL)
     {
-        unsigned long long start = s_line_start[line];
-        unsigned long long end = s_line_end[line];
+        unsigned long long start = args->lines->start[line];
+        unsigned long long end = args->lines->end[line];
         EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                    .end = &end);
         memor.cpy(&(MemoriaCfg){
@@ -268,10 +272,11 @@ EMBED_INLINE unsigned long long parse_headers(const RequestsParseCtx *args)
 {
     const char *text = args->text;
     unsigned long long at = args->at;
-    while ((at <= args->last) && !EMBED_CALL(parse_blank, RequestsParseCtx, .text = text, .line = at))
+    while ((at <= args->last) &&
+           !EMBED_CALL(parse_blank, RequestsParseCtx, .lines = args->lines, .text = text, .line = at))
     {
-        unsigned long long start = s_line_start[at];
-        unsigned long long end = s_line_end[at];
+        unsigned long long start = args->lines->start[at];
+        unsigned long long end = args->lines->end[at];
         EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                    .end = &end);
         at += 1ULL;
@@ -306,20 +311,22 @@ EMBED_INLINE void parse_body(const RequestsParseCtx *args)
 {
     const char *text = args->text;
     unsigned long long at = args->at;
-    while ((at <= args->last) && EMBED_CALL(parse_blank, RequestsParseCtx, .text = text, .line = at))
+    while ((at <= args->last) &&
+           EMBED_CALL(parse_blank, RequestsParseCtx, .lines = args->lines, .text = text, .line = at))
     {
         at += 1ULL;
     }
     unsigned long long end = at;
     while ((end <= args->last) &&
-           !EMBED_CALL(parse_begins, RequestsParseCtx, .text = text, .start = s_line_start[end], .end = s_line_end[end],
-                       .prefix = "> ") &&
-           !EMBED_CALL(parse_begins, RequestsParseCtx, .text = text, .start = s_line_start[end], .end = s_line_end[end],
-                       .prefix = ">> "))
+           !EMBED_CALL(parse_begins, RequestsParseCtx, .text = text, .start = args->lines->start[end],
+                       .end = args->lines->end[end], .prefix = "> ") &&
+           !EMBED_CALL(parse_begins, RequestsParseCtx, .text = text, .start = args->lines->start[end],
+                       .end = args->lines->end[end], .prefix = ">> "))
     {
         end += 1ULL;
     }
-    while ((end > at) && EMBED_CALL(parse_blank, RequestsParseCtx, .text = text, .line = end - 1u))
+    while ((end > at) &&
+           EMBED_CALL(parse_blank, RequestsParseCtx, .lines = args->lines, .text = text, .line = end - 1u))
     {
         end -= 1ULL;
     }
@@ -327,11 +334,11 @@ EMBED_INLINE void parse_body(const RequestsParseCtx *args)
     {
         return;
     }
-    if ((end - at == 1u) && EMBED_CALL(parse_begins, RequestsParseCtx, .text = text, .start = s_line_start[at],
-                                       .end = s_line_end[at], .prefix = "< "))
+    if ((end - at == 1u) && EMBED_CALL(parse_begins, RequestsParseCtx, .text = text, .start = args->lines->start[at],
+                                       .end = args->lines->end[at], .prefix = "< "))
     {
-        unsigned long long start = s_line_start[at] + 2u;
-        unsigned long long stop = s_line_end[at];
+        unsigned long long start = args->lines->start[at] + 2u;
+        unsigned long long stop = args->lines->end[at];
         EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                    .end = &stop);
         args->request->body_file = EMBED_CALL(parse_store, RequestsParseCtx, .parsed = args->parsed,
@@ -342,7 +349,7 @@ EMBED_INLINE void parse_body(const RequestsParseCtx *args)
     unsigned long long size = end - at - 1u;
     for (unsigned long long line = at; line < end; line += 1ULL)
     {
-        size += s_line_end[line] - s_line_start[line];
+        size += args->lines->end[line] - args->lines->start[line];
     }
     if (args->parsed->used + size + 1u > args->parsed->text_capacity)
     {
@@ -359,9 +366,9 @@ EMBED_INLINE void parse_body(const RequestsParseCtx *args)
             args->parsed->used += 1u;
         }
         memor.cpy(&(MemoriaCfg){.dst = args->parsed->text + args->parsed->used,
-                                .src = text + s_line_start[line],
-                                .bytes = (embed_word)(s_line_end[line] - s_line_start[line])});
-        args->parsed->used += s_line_end[line] - s_line_start[line];
+                                .src = text + args->lines->start[line],
+                                .bytes = (embed_word)(args->lines->end[line] - args->lines->start[line])});
+        args->parsed->used += args->lines->end[line] - args->lines->start[line];
     }
     args->parsed->text[args->parsed->used] = '\0';
     args->parsed->used += 1u;
@@ -377,12 +384,12 @@ EMBED_INLINE int parse_request(const RequestsParseCtx *args)
     args->request->end = args->last;
     args->request->redirect = 1;
     unsigned long long at = args->first;
-    unsigned long long start =
-        EMBED_CALL(parse_word_next, RequestsParseCtx, .text = text, .at = s_line_start[at], .end = s_line_end[at]);
-    if (EMBED_CALL(parse_begins, RequestsParseCtx, .text = text, .start = start, .end = s_line_end[at],
+    unsigned long long start = EMBED_CALL(parse_word_next, RequestsParseCtx, .text = text, .at = args->lines->start[at],
+                                          .end = args->lines->end[at]);
+    if (EMBED_CALL(parse_begins, RequestsParseCtx, .text = text, .start = start, .end = args->lines->end[at],
                    .prefix = "###"))
     {
-        unsigned long long end = s_line_end[at];
+        unsigned long long end = args->lines->end[at];
         start += 3u;
         EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                    .end = &end);
@@ -393,8 +400,8 @@ EMBED_INLINE int parse_request(const RequestsParseCtx *args)
     int found = 0;
     while (!found && (at <= args->last))
     {
-        start = s_line_start[at];
-        unsigned long long end = s_line_end[at];
+        start = args->lines->start[at];
+        unsigned long long end = args->lines->end[at];
         EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                    .end = &end);
         at += 1ULL;
@@ -411,12 +418,12 @@ EMBED_INLINE int parse_request(const RequestsParseCtx *args)
     {
         return 0;
     }
-    at = EMBED_CALL(parse_url_lines, RequestsParseCtx, .parsed = args->parsed, .request = args->request, .text = text,
-                    .at = at, .last = args->last);
-    at = EMBED_CALL(parse_headers, RequestsParseCtx, .parsed = args->parsed, .request = args->request, .text = text,
-                    .at = at, .last = args->last);
-    EMBED_CALL(parse_body, RequestsParseCtx, .parsed = args->parsed, .request = args->request, .text = text, .at = at,
-               .last = args->last);
+    at = EMBED_CALL(parse_url_lines, RequestsParseCtx, .lines = args->lines, .parsed = args->parsed,
+                    .request = args->request, .text = text, .at = at, .last = args->last);
+    at = EMBED_CALL(parse_headers, RequestsParseCtx, .lines = args->lines, .parsed = args->parsed,
+                    .request = args->request, .text = text, .at = at, .last = args->last);
+    EMBED_CALL(parse_body, RequestsParseCtx, .lines = args->lines, .parsed = args->parsed, .request = args->request,
+               .text = text, .at = at, .last = args->last);
     return 1;
 }
 
@@ -452,10 +459,10 @@ EMBED_INLINE int parse_read_with(const RequestsParseCtx *args, CliParseReadCell 
     {
         const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
         unsigned long long end = bounds.stop;
-        s_line_start[lines] = at;
+        args->lines->start[lines] = at;
         at = bounds.next;
         end -= bounds.stop - bounds.cut;
-        s_line_end[lines] = end;
+        args->lines->end[lines] = end;
         lines += 1ULL;
     }
     if (at < size)
@@ -469,8 +476,8 @@ EMBED_INLINE int parse_read_with(const RequestsParseCtx *args, CliParseReadCell 
     {
         parts += EMBED_CALL(parse_begins, RequestsParseCtx, .text = text,
                             .start = EMBED_CALL(parse_word_next, RequestsParseCtx, .text = text,
-                                                .at = s_line_start[line], .end = s_line_end[line]),
-                            .end = s_line_end[line], .prefix = "###")
+                                                .at = args->lines->start[line], .end = args->lines->end[line]),
+                            .end = args->lines->end[line], .prefix = "###")
                      ? 1ULL
                      : 0ULL;
     }
@@ -488,15 +495,16 @@ EMBED_INLINE int parse_read_with(const RequestsParseCtx *args, CliParseReadCell 
     while (first < lines)
     {
         unsigned long long next = first + 1ULL;
-        while ((next < lines) && !EMBED_CALL(parse_begins, RequestsParseCtx, .text = text,
-                                             .start = EMBED_CALL(parse_word_next, RequestsParseCtx, .text = text,
-                                                                 .at = s_line_start[next], .end = s_line_end[next]),
-                                             .end = s_line_end[next], .prefix = "###"))
+        while ((next < lines) &&
+               !EMBED_CALL(parse_begins, RequestsParseCtx, .text = text,
+                           .start = EMBED_CALL(parse_word_next, RequestsParseCtx, .text = text,
+                                               .at = args->lines->start[next], .end = args->lines->end[next]),
+                           .end = args->lines->end[next], .prefix = "###"))
         {
             next += 1ULL;
         }
-        if (EMBED_CALL(parse_request, RequestsParseCtx, .parsed = args->parsed, .request = &cell->request, .text = text,
-                       .first = first, .last = next - 1ULL))
+        if (EMBED_CALL(parse_request, RequestsParseCtx, .lines = args->lines, .parsed = args->parsed,
+                       .request = &cell->request, .text = text, .first = first, .last = next - 1ULL))
         {
             args->parsed->full = args->parsed->full || (args->parsed->count == args->parsed->requests_capacity);
             if (args->parsed->count < args->parsed->requests_capacity)
@@ -542,19 +550,18 @@ int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args)
     const unsigned long long pool = (2ULL * args->size) + CLI_REQUESTS_POOL_MORE;
     args->parsed->text_capacity = (pool < CLI_REQUESTS_TEXT) ? pool : CLI_REQUESTS_TEXT;
     args->parsed->text = g_platform_guard->temporary_buf_alloc(args->parsed->text_capacity, g_requests_owner);
-    s_line_start = (args->parsed->text != NULL)
-                       ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_start), g_requests_owner)
-                       : NULL;
-    s_line_end = (s_line_start != NULL)
-                     ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_end), g_requests_owner)
-                     : NULL;
-    const int read = (s_line_end != NULL) &&
-                     EMBED_CALL(parse_read, RequestsParseCtx, .text = text, .size = args->size, .parsed = args->parsed);
-    args->parsed->full = args->parsed->full || (s_line_end == NULL);
-    g_platform_guard->buf_release(s_line_end, g_requests_owner);
-    g_platform_guard->buf_release(s_line_start, g_requests_owner);
-    s_line_end = NULL;
-    s_line_start = NULL;
+    RequestsLines table;
+    table.start = (args->parsed->text != NULL)
+                      ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*table.start), g_requests_owner)
+                      : NULL;
+    table.end = (table.start != NULL)
+                    ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*table.end), g_requests_owner)
+                    : NULL;
+    const int read = (table.end != NULL) && EMBED_CALL(parse_read, RequestsParseCtx, .lines = &table, .text = text,
+                                                       .size = args->size, .parsed = args->parsed);
+    args->parsed->full = args->parsed->full || (table.end == NULL);
+    g_platform_guard->buf_release(table.end, g_requests_owner);
+    g_platform_guard->buf_release(table.start, g_requests_owner);
     return read;
 }
 

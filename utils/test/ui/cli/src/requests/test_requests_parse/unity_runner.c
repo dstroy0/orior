@@ -17,6 +17,7 @@ extern void test_a_line_above_the_first_names_the_first(void);
 extern void test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line(void);
 extern void test_a_request_with_no_name_is_keyed_by_its_method_and_address(void);
 extern void test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes(void);
+extern void test_two_threads_parse_at_the_same_time(void);
 
 
 /*=======Mock Management=====*/
@@ -106,6 +107,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_two_threads_parse_at_the_same_time");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -122,6 +125,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line, "test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line", 145);
   run_test(test_a_request_with_no_name_is_keyed_by_its_method_and_address, "test_a_request_with_no_name_is_keyed_by_its_method_and_address", 152);
   run_test(test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes, "test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes", 159);
+  run_test(test_two_threads_parse_at_the_same_time, "test_two_threads_parse_at_the_same_time", 198);
 
   return UNITY_END();
 }

@@ -4,12 +4,8 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/requests/requests_parse.c
 //
-// Its cases come from the first suite test_requests.
-//
-// test_requests.c: a file's requests are read with their names, lines, headers and bodies; variables come from the file
-// and the environment chosen, the private values over the shared; the private file is made beside the file and named in
-// the .gitignore; a curl line becomes a request and a request a curl line; and each request stores its last answers,
-// the last first
+// The cases read a file of requests, with the names, the lines, the headers and the bodies of its requests. The last
+// case reads the file on two threads at the same time
 #include "ui/cli/src/requests/requests_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -162,4 +158,48 @@ void test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes(void)
     text_parsed(s_bare, sizeof(s_bare) - 1u);
     TEST_ASSERT_EQUAL_UINT(1u, s_parsed.requests_capacity);
     TEST_ASSERT_LESS_OR_EQUAL_UINT64((2u * sizeof(s_bare)) + 64u, s_parsed.text_capacity);
+}
+
+// the parses of a thread beside the test: how many it does, and how many gave other requests than the file has
+#define PARSES_BESIDE 4000u
+static unsigned int s_beside_wrong;
+
+// how many of PARSES_BESIDE parses of the file into `parsed` gave other requests than the file has
+static unsigned int parses_wrong(CliRequestsParsed *parsed)
+{
+    unsigned int wrong = 0u;
+    for (unsigned int at = 0u; at < PARSES_BESIDE; at += 1u)
+    {
+        const int read = EMBED_CALL(cli_requests_text_size_parsed_internal.parse, CliRequestsTextSizeParsedCtx,
+                                    .text = s_file, .size = sizeof(s_file) - 1ULL, .parsed = parsed);
+        wrong += (read && (parsed->count == 3u)) ? 0u : 1u;
+    }
+    g_platform_guard->buf_release(parsed->requests, g_requests_owner);
+    g_platform_guard->buf_release(parsed->text, g_requests_owner);
+    *parsed = (CliRequestsParsed){0};
+    return wrong;
+}
+
+static void parses_beside(void *context)
+{
+    PlatformPoolPass pass;
+    s_beside_wrong = PARSES_BESIDE;
+    if (platform_pool_pass_entered(&pass))
+    {
+        s_beside_wrong = parses_wrong(context);
+        platform_pool_pass_left(&pass);
+    }
+}
+
+void test_two_threads_parse_at_the_same_time(void)
+{
+    static CliRequestsParsed s_here;
+    static CliRequestsParsed s_beside;
+    static Thread s_thread;
+    s_thread = (Thread){parses_beside, &s_beside, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_thread));
+    const unsigned int wrong = parses_wrong(&s_here);
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_thread);
+    TEST_ASSERT_EQUAL_UINT(0u, wrong);
+    TEST_ASSERT_EQUAL_UINT(0u, s_beside_wrong);
 }
