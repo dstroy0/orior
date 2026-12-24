@@ -4312,3 +4312,11 @@ number	source
 0x10da	includes/reddo/reddo2d/metrics.h
 0x10db	includes/reddo/reddo2d/metrics_clip.c
 0x10dc	utils/test/src/includes/reddo/reddo2d/metrics_test.c
+0x10dd	src/cu/transpiler/lstar/protocol/khw_learn/forms_read.c
+0x10de	src/cu/transpiler/lstar/protocol/khw_learn/forms_read.h
+0x10df	src/cu/transpiler/lstar/protocol/khw_learn/frames_wide.c
+0x10e0	src/cu/transpiler/lstar/protocol/khw_learn/frames_wide.h
+0x10e1	src/cu/transpiler/lstar/protocol/khw_learn/lines_written.c
+0x10e2	src/cu/transpiler/lstar/protocol/khw_learn/lines_written.h
+0x10e3	src/cu/transpiler/lstar/protocol/khw_learn/runs_cases.c
+0x10e4	src/cu/transpiler/lstar/protocol/khw_learn/runs_cases.h

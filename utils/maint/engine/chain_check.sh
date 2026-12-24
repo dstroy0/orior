@@ -82,6 +82,7 @@
 #
 #     utils/maint/engine/chain_check.sh
 #     utils/maint/engine/chain_check.sh sm_86 src/cu/transpiler/lstar/protocol/table/sm_86.kdm
+#     CHAIN_ONLY="relation_check stale_check" utils/maint/engine/chain_check.sh
 #
 # With arguments it writes that part's .kdm to that path; with none it runs every check and stops. The harness gives
 # each script the word of its run's place, --host or --device. No check here needs a device, and kdm_write takes no
@@ -95,6 +96,17 @@ for word in "$@"; do
     esac
 done
 set -- "${CHAIN_WORDS[@]+"${CHAIN_WORDS[@]}"}"
+
+# chain_wanted NAME: whether the check NAME runs. CHAIN_ONLY names the checks to run, apart by spaces, and every check
+# runs where it is empty. A check that runs in a run of its own goes by the name of its first program
+chain_wanted()
+{
+    [ -z "${CHAIN_ONLY:-}" ] && return 0
+    case " $CHAIN_ONLY " in
+    *" $1 "*) return 0 ;;
+    esac
+    return 1
+}
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 source "$TOP/includes/file_defs/file_defs.sh"
@@ -150,6 +162,8 @@ chain_program()
     local name="$1"
     shift
     local source
+    # CHAIN_ONLY must name a program, or the build leaves it out
+    chain_wanted "$name" || return 0
     if [ "$CHAIN_PHASE" = sources ]; then
         for source in "$@"; do
             shared_objects_plain "$source"
@@ -329,31 +343,32 @@ if [ "$#" -gt 0 ]; then
     "$OUT/kdm_write" "$@"
     exit "$?"
 fi
-"$OUT/chain_check" || exit 1
-"$OUT/gate_descent" || exit 1
-"$OUT/hadamard_order_check" || exit 1
-"$OUT/query_put_check" || exit 1
-"$OUT/answer_read_check" || exit 1
-"$OUT/frame_relation_check" || exit 1
-"$OUT/wide_relation_check" || exit 1
-"$OUT/turning_check" || exit 1
-"$OUT/standing_check" || exit 1
-"$OUT/machine_kept_check" || exit 1
-"$OUT/relation_check" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.khw" || exit 1
-"$OUT/stale_check" || exit 1
-"$OUT/tables_funnel_check" || exit 1
-"$OUT/tables_read_check" || exit 1
-"$OUT/constant_check" || exit 1
-"$OUT/record_identity_check" || exit 1
-"$OUT/naming_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/mnemonic_nvidia.tsv" || exit 1
-"$OUT/assemble_check" || exit 1
-"$OUT/container_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/elf64_nvidia.tsv" || exit 1
-"$OUT/cubin_listing_check" || exit 1
-"$OUT/address_check" || exit 1
-"$OUT/seeds_check" || exit 1
-"$OUT/gate_lists_check" || exit 1
+chain_wanted chain_check && { "$OUT/chain_check" || exit 1; }
+chain_wanted gate_descent && { "$OUT/gate_descent" || exit 1; }
+chain_wanted hadamard_order_check && { "$OUT/hadamard_order_check" || exit 1; }
+chain_wanted query_put_check && { "$OUT/query_put_check" || exit 1; }
+chain_wanted answer_read_check && { "$OUT/answer_read_check" || exit 1; }
+chain_wanted frame_relation_check && { "$OUT/frame_relation_check" || exit 1; }
+chain_wanted wide_relation_check && { "$OUT/wide_relation_check" || exit 1; }
+chain_wanted turning_check && { "$OUT/turning_check" || exit 1; }
+chain_wanted standing_check && { "$OUT/standing_check" || exit 1; }
+chain_wanted machine_kept_check && { "$OUT/machine_kept_check" || exit 1; }
+chain_wanted relation_check && { "$OUT/relation_check" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.khw" || exit 1; }
+chain_wanted stale_check && { "$OUT/stale_check" || exit 1; }
+chain_wanted tables_funnel_check && { "$OUT/tables_funnel_check" || exit 1; }
+chain_wanted tables_read_check && { "$OUT/tables_read_check" || exit 1; }
+chain_wanted constant_check && { "$OUT/constant_check" || exit 1; }
+chain_wanted record_identity_check && { "$OUT/record_identity_check" || exit 1; }
+chain_wanted naming_check && { "$OUT/naming_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/mnemonic_nvidia.tsv" || exit 1; }
+chain_wanted assemble_check && { "$OUT/assemble_check" || exit 1; }
+chain_wanted container_check && { "$OUT/container_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/elf64_nvidia.tsv" || exit 1; }
+chain_wanted cubin_listing_check && { "$OUT/cubin_listing_check" || exit 1; }
+chain_wanted address_check && { "$OUT/address_check" || exit 1; }
+chain_wanted seeds_check && { "$OUT/seeds_check" || exit 1; }
+chain_wanted gate_lists_check && { "$OUT/gate_lists_check" || exit 1; }
 # R's check, the who's and the rows' in a run of their own, which ends with the subshell. Its writer writes the records
 # and the file that holds them
+if chain_wanted kqr_check; then
 (
     source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
     qry_writer_built "$OUT"
@@ -383,14 +398,18 @@ fi
 "$OUT/qry_files_check" "$OUT" placed || exit 1
 # orior_kdecode's select over the tables of that run, read once it ended
 bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || exit 1
+fi
 # a run that drops a record places none of its files, on a writer of its own
+if chain_wanted qry_dropped_check; then
 (
     source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
     qry_writer_built "$OUT"
     bash "$TOP/utils/test/src/cu/types/file_defs/qry/qry_dropped_check.sh" "$QRY_WRITER" "$OUT/qry_dropped" "$TOP"
 ) || exit 1
-"$OUT/survivors_check" || exit 1
+fi
+chain_wanted survivors_check && { "$OUT/survivors_check" || exit 1; }
 # the scheduler's check in a run of its own, ended with the subshell
+if chain_wanted scheduler_check; then
 (
     source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
     qry_writer_built "$OUT"
@@ -401,7 +420,9 @@ bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || 
     command -v cygpath > /dev/null && SCHEDULER_CARRIER="$(cygpath -m "$SCHEDULER_CARRIER")"
     "$OUT/scheduler_check" "$OUT/scheduler_check.dry" "$SCHEDULER_CARRIER"
 ) || exit 1
+fi
 # the frame round's check in a run of its own, on the check's carrier that answers the frame, ended with the subshell
+if chain_wanted frame_round_check; then
 (
     source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
     qry_writer_built "$OUT"
@@ -412,7 +433,9 @@ bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || 
     command -v cygpath > /dev/null && FRAME_CARRIER="$(cygpath -m "$FRAME_CARRIER")"
     "$OUT/frame_round_check" "$FRAME_CARRIER"
 ) || exit 1
+fi
 # the halted round's check, once for each of its starts, each in a run of its own ended with the subshell
+if chain_wanted halted_round_check; then
 for HALT_STARTS in 1 2; do
     (
         source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
@@ -425,8 +448,10 @@ for HALT_STARTS in 1 2; do
         "$OUT/halted_round_check" "$HALT_CARRIER" "$HALT_STARTS"
     ) || exit 1
 done
+fi
 # the overseer's check in a run of its own, whose writer takes the round the teacher passes critical, ended with the
 # subshell
+if chain_wanted overseer_check; then
 (
     OVERSEER_CARRIER="$OUT/overseer_carrier"
     [ -f "$OVERSEER_CARRIER.exe" ] && OVERSEER_CARRIER="$OVERSEER_CARRIER.exe"
@@ -437,8 +462,10 @@ done
     run_started "$OUT/overseer_runs"
     "$OUT/overseer_check" "$OVERSEER_CARRIER"
 ) || exit 1
-"$OUT/host_entry_check" || exit 1
+fi
+chain_wanted host_entry_check && { "$OUT/host_entry_check" || exit 1; }
 # the two walks in a run of their own, whose records each walk passes its lines in, ended with the subshell
+if chain_wanted query_interface_check; then
 (
     source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
     qry_writer_built "$OUT"
@@ -447,11 +474,13 @@ done
     "$OUT/bus_enum_check" "$CLASSIFY" || exit 1
     "$OUT/query_interface_check" "$WALK" || exit 1
 ) || exit 1
-"$OUT/query_order_check" || exit 1
-"$OUT/stem_group_check" || exit 1
-"$OUT/branch_side_check" || exit 1
+fi
+chain_wanted query_order_check && { "$OUT/query_order_check" || exit 1; }
+chain_wanted stem_group_check && { "$OUT/stem_group_check" || exit 1; }
+chain_wanted branch_side_check && { "$OUT/branch_side_check" || exit 1; }
 # A platform with no shared page traces nothing and writes no trace, as the page checks above skip there. The read of
 # the scenario then has no trace to read. The trace of an earlier run goes first, which leaves no old trace to read
+if chain_wanted gnascor_trace; then
 rm -f "$OUT/gnascor_trace.txt"
 "$OUT/gnascor_trace" "$TOP/utils/maint/engine/gnascor_scenario.txt" "$OUT/gnascor_trace.txt" || exit 1
 # the Python of the system, as build_stamp.sh finds it: python on Windows, python3 on a system that names it so
@@ -462,4 +491,5 @@ esac
 "$CHAIN_PYTHON" "$TOP/utils/maint/engine/gnascor_read.py" --check || exit 1
 if [ -f "$OUT/gnascor_trace.txt" ]; then
     "$CHAIN_PYTHON" "$TOP/utils/maint/engine/gnascor_read.py" --scenario "$TOP/utils/maint/engine/gnascor_scenario.txt" "$OUT/gnascor_trace.txt"
+fi
 fi
