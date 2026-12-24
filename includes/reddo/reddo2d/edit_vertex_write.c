@@ -10,7 +10,7 @@
 // A path whose speed is not constant measures its curves at their world places in the take, as Spine measures them. Its
 // `lengths` then give the length from its start to the end of each curve, one for each knot. The last length of an
 // open path is the length of the whole path
-#include "edit_internal.h"
+#include "edit_mesh_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"
 
@@ -194,6 +194,7 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
     at = statement.next;
     unsigned int lines = 1u;
     int written = 0;
+    int triangled = args->mesh_read == NULL;
     while (at < length)
     {
         const StatementLine line = statement_line(text, length, at);
@@ -207,7 +208,13 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
             edit_write_lengths(args, text + at, indent);
             written = 1;
         }
-        if (!vertices && !edit_write_begins(line, "lengths") && !edit_write_begins(line, "bind"))
+        const int triangles = (args->mesh_read != NULL) && edit_write_begins(line, "triangles");
+        if (triangles && !triangled)
+        {
+            edit_mesh_triangles_put(out, args->mesh_read);
+            triangled = 1;
+        }
+        if (!vertices && !triangles && !edit_write_begins(line, "lengths") && !edit_write_begins(line, "bind"))
         {
             mmgr_line_ch(out, '\n');
             (void)mmgr_line_put_n(out, text + at, edit_write_stop(args, at) - at);

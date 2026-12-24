@@ -70,6 +70,27 @@ unsigned int draw_order_moves(const unsigned int *order, unsigned int slots, lon
     return slots - longest;
 }
 
+void draw_order_put(const Reddo2dSkeleton *skeleton, const unsigned int *order, const unsigned int *slots,
+                    unsigned int count, VerbaLinea *out, unsigned int *lines)
+{
+    long long places[REDDO2D_SLOTS];
+    const unsigned int moves = draw_order_moves(order, count, places);
+    *lines = 0u;
+    for (unsigned int slot = 0u; slot < count; slot += 1u)
+    {
+        // where no `slot` moves, the first one takes a move of 0
+        const int still = (moves == 0u) && (slot == 0u);
+        if (still || (places[slot] != DRAW_ORDER_UNMOVED))
+        {
+            mmgr_line_put(out, skeleton->slots[(slots != NULL) ? slots[slot] : slot].name);
+            mmgr_line_put(out, ".draworder(");
+            statement_value_put(out, still ? 0.0 : (double)(places[slot] - (long long)slot));
+            mmgr_line_put(out, ")\n");
+            *lines += 1u;
+        }
+    }
+}
+
 int draw_order_whole(const unsigned int *order, unsigned int slots)
 {
     unsigned long long seen[(REDDO2D_SLOTS + 63u) / 64u] = {0ULL};

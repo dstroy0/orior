@@ -112,20 +112,8 @@ void edit_vertex_shifted(Reddo2dEditVertices *set, const Reddo2dPose *pose, unsi
     }
 }
 
-int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
+int edit_vertices_read(const Reddo2dSkeleton *skeleton, unsigned int at, Reddo2dEditVertices *set)
 {
-    const Reddo2dPose *const pose = args->pose_read;
-    const Reddo2dSkeleton *const skeleton = pose->skeleton;
-    Reddo2dEditVertices *const set = args->vertices_out;
-    const unsigned int shown = pose->slots[args->slot].attachment;
-    if (shown == REDDO2D_NONE)
-    {
-        return 0;
-    }
-    // a linked mesh gives the vertices of its parent, and an edit of them goes to the parent
-    const unsigned int at = (skeleton->attachments[shown].type == REDDO2D_ATTACHMENT_LINKEDMESH)
-                                ? skeleton->attachments[shown].parent
-                                : shown;
     const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
     const unsigned int type = attachment->type;
     const int vertexed = (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
@@ -135,7 +123,7 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    set->slot = args->slot;
+    set->slot = attachment->slot;
     set->attachment = at;
     set->type = type;
     set->vertices = attachment->vertices;
@@ -152,6 +140,28 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
         set->bone[weight] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_link + weight]);
     }
     edit_binds_taken(set, skeleton, attachment);
+    return 1;
+}
+
+int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
+{
+    const Reddo2dPose *const pose = args->pose_read;
+    const Reddo2dSkeleton *const skeleton = pose->skeleton;
+    Reddo2dEditVertices *const set = args->vertices_out;
+    const unsigned int shown = pose->slots[args->slot].attachment;
+    if (shown == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    // a linked mesh gives the vertices of its parent, and an edit of them goes to the parent
+    const unsigned int at = (skeleton->attachments[shown].type == REDDO2D_ATTACHMENT_LINKEDMESH)
+                                ? skeleton->attachments[shown].parent
+                                : shown;
+    if (!edit_vertices_read(skeleton, at, set))
+    {
+        return 0;
+    }
+    set->slot = args->slot;
     // the numbers take the deform of the pose, as the world places do
     (void)EMBED_CALL(reddo2d_pose.deformed, Reddo2dPoseCfg, .pose_read = pose, .slot = args->slot,
                      .positions_out = set->number, .room = REDDO2D_EDIT_NUMBERS);

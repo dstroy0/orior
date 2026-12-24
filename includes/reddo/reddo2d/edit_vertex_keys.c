@@ -118,8 +118,8 @@ static int carry_offset_still(float offset)
 
 // The deform key `key` at the byte `at` onto `out`, with the offsets of the new vertices. The offsets that are 0 at its
 // start and at its end stay out. The answer is the count of its lines
-static unsigned int carry_key_put(const Reddo2dEditCfg *args, const EditKeysRun *run, unsigned int at,
-                                  const Reddo2dKey *key)
+unsigned int edit_key_carried(const Reddo2dEditCfg *args, const EditKeysRun *run, unsigned int at,
+                              const Reddo2dKey *key)
 {
     float old[CARRY_OFFSETS];
     float made[CARRY_OFFSETS];
@@ -244,8 +244,9 @@ static void carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, con
         else
         {
             at = edit_key_end(args, start, &lines);
-            const unsigned int kept =
-                (run->sources == NULL) ? 0u : carry_key_put(args, run, start, &args->skeleton_read->keys[change.key]);
+            const unsigned int kept = (run->sources == NULL)
+                                          ? 0u
+                                          : edit_key_carried(args, run, start, &args->skeleton_read->keys[change.key]);
             // a key that gains lines wraps the count below 0, and the line of the attachment wraps it back
             gone += lines - kept;
         }

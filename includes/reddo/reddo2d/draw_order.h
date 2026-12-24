@@ -6,6 +6,7 @@
 #ifndef REDDO2D_DRAW_ORDER_H
 #define REDDO2D_DRAW_ORDER_H
 #include "skeleton.h"
+#include "statement.h"
 
 // the place of a `slot` that no key moves
 #define DRAW_ORDER_UNMOVED (-1LL)
@@ -17,6 +18,10 @@ void draw_order_made(const long long *places, unsigned int slots, unsigned int *
 // The least slots that a key moves for the order `order` of `slots` slots. `places_out` takes the place of each moved
 // `slot`, and DRAW_ORDER_UNMOVED for each other one. The answer is the count of the moved slots
 unsigned int draw_order_moves(const unsigned int *order, unsigned int slots, long long *places_out);
+// The `draworder` statements that give the order `order` of `count` slots onto `out`, and the count of their lines into
+// `lines`. `slots` has the place of each of them in the table of `skeleton`, NULL where the places are the same
+void draw_order_put(const Reddo2dSkeleton *skeleton, const unsigned int *order, const unsigned int *slots,
+                    unsigned int count, VerbaLinea *out, unsigned int *lines);
 // 1 where `order` holds each of the `slots` slots once
 int draw_order_whole(const unsigned int *order, unsigned int slots);
 

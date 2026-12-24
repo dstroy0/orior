@@ -128,6 +128,10 @@ typedef struct
     void (*block)(const Reddo2dEditCfg *args, const void *context, unsigned int at);
     const void *context;
 } EditKeysRun;
+// The deform key `key` at the byte `at` onto `out`, with the offsets of the vertices after the change `run`. The answer
+// is the count of its lines (edit_vertex_keys.c)
+unsigned int edit_key_carried(const Reddo2dEditCfg *args, const EditKeysRun *run, unsigned int at,
+                              const Reddo2dKey *key);
 // The change `run` of the attachment `attachment` onto `out` as one run of the text, as vertices_carried gives it. The
 // keys of a linked mesh go with those of its parent. 1, or 0 where `out` is full or the pool has no cell
 // (edit_vertex_keys.c)
@@ -138,6 +142,9 @@ int edit_keys_run_put(const Reddo2dEditCfg *args, const EditKeysRun *run);
 unsigned int edit_vertex_size(const Reddo2dEditVertices *set, unsigned int number);
 // The head of `from` and its lines of `bind` into `to`, with no vertices
 void edit_vertices_emptied(Reddo2dEditVertices *to, const Reddo2dEditVertices *from);
+// The vertices of the attachment `attachment` of `skeleton` into `set` as the text has them, with no world places. 1,
+// or 0 for an attachment with no vertices and for one past the bounds of an edit (edit_vertex.c)
+int edit_vertices_read(const Reddo2dSkeleton *skeleton, unsigned int attachment, Reddo2dEditVertices *set);
 // The lines of `bind` of `attachment` into `set` (edit_vertex.c)
 void edit_binds_taken(Reddo2dEditVertices *set, const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment);
 // The vertex `vertex` of `from`, at the number `number` and the weight `weight`, put after the vertices of `to`. 1, or

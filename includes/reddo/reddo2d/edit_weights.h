@@ -85,6 +85,12 @@ int reddo2d_weights_swapped(const Reddo2dWeightsCfg *args);
 // `mesh_read` holds the triangles of that attachment, NULL where it is no mesh. The answer is the count of the vertices
 // that change, 0 where the two have fewer than two bones in common
 unsigned int reddo2d_weights_welded(const Reddo2dWeightsCfg *args);
+// A paste of copied weights. The vertices of the bits `vertex_picks` take the weights that those of the bits
+// `picks_read` have in `weights_read`, in the order of the vertices. The two attachments can be the same. A copied bone
+// that the list does not have goes at its end. A locked bone keeps its weights.
+//
+// 1, or 0 with no change where the counts of the vertices differ, where they are 0, or where a bone does not go
+int reddo2d_weights_pasted(const Reddo2dWeightsCfg *args);
 // Update of Spine: each vertex takes its place on the axes of each bone as the pose `pose_read` has them. No vertex
 // moves in that pose
 void reddo2d_weights_updated(const Reddo2dWeightsCfg *args);
@@ -115,6 +121,8 @@ struct Reddo2dWeightsCfg
     unsigned long long bone_picks;
     // REDDO2D_EDIT_VERTEX_WORDS words, NULL for each vertex
     const unsigned long long *vertex_picks;
+    // the vertices that a paste takes from, REDDO2D_EDIT_VERTEX_WORDS words
+    const unsigned long long *picks_read;
     const Reddo2dWeightBrush *brush_read;
     float value;
     float x;
@@ -138,13 +146,14 @@ typedef struct
     unsigned int (*pruned)(const Reddo2dWeightsCfg *args);
     int (*swapped)(const Reddo2dWeightsCfg *args);
     unsigned int (*welded)(const Reddo2dWeightsCfg *args);
+    int (*pasted)(const Reddo2dWeightsCfg *args);
     void (*updated)(const Reddo2dWeightsCfg *args);
     void (*ordered)(const Reddo2dWeightsCfg *args);
     int (*put)(const Reddo2dWeightsCfg *args);
     int (*automatic)(const Reddo2dWeightsCfg *args);
 } Reddo2dWeightsNs;
 EMBED_TABLE_LAYOUT(Reddo2dWeightsNs, taken, bound, removed, set, moved, brushed, smoothed, pruned, swapped, welded,
-                   updated, ordered, put, automatic);
+                   pasted, updated, ordered, put, automatic);
 EMBED_TABLE_STORAGE Reddo2dWeightsNs reddo2d_weights EMBED_UNUSED = {
     .taken = reddo2d_weights_taken,
     .bound = reddo2d_weights_bound,
@@ -156,6 +165,7 @@ EMBED_TABLE_STORAGE Reddo2dWeightsNs reddo2d_weights EMBED_UNUSED = {
     .pruned = reddo2d_weights_pruned,
     .swapped = reddo2d_weights_swapped,
     .welded = reddo2d_weights_welded,
+    .pasted = reddo2d_weights_pasted,
     .updated = reddo2d_weights_updated,
     .ordered = reddo2d_weights_ordered,
     .put = reddo2d_weights_put,

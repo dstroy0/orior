@@ -250,23 +250,86 @@ int reddo2d_weights_taken(const Reddo2dWeightsCfg *args)
     return 1;
 }
 
+// The `count` bones at `bones` put after those of the list, with a weight of 0 and the places of the vertices in the
+// pose. A bone that the list has stays. 1, or 0 where a bone has no inverse or the list is full
+static int weights_bones_put(const Reddo2dWeightsCfg *args, const unsigned int *bones, unsigned int count)
+{
+    Reddo2dEditWeights *const weights = args->weights;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const Reddo2dPoseBone *const bone = &args->pose_read->bones[bones[at]];
+        const unsigned int before = weights->bones;
+        if (!weights_turns(bone) || (weights_bone_put(args, bones[at]) == REDDO2D_NONE))
+        {
+            return 0;
+        }
+        for (unsigned int vertex = 0u; (weights->bones != before) && (vertex < weights->vertices); vertex += 1u)
+        {
+            weights->weight[vertex][before] = 0.0f;
+            weights_placed(bone, &weights->world[2u * vertex], weights->place[vertex][before]);
+        }
+    }
+    return 1;
+}
+
+// the vertices of the bits `picks` below `vertices` into `found`, and their count
+static unsigned int weights_picks_listed(const unsigned long long *picks, unsigned int vertices, unsigned int *found)
+{
+    unsigned int count = 0u;
+    for (unsigned int vertex = 0u; vertex < vertices; vertex += 1u)
+    {
+        found[count] = vertex;
+        count += (((picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL) ? 1u : 0u;
+    }
+    return count;
+}
+
+int reddo2d_weights_pasted(const Reddo2dWeightsCfg *args)
+{
+    Reddo2dEditWeights *const weights = args->weights;
+    const Reddo2dEditWeights *const from = args->weights_read;
+    unsigned int sources[REDDO2D_EDIT_VERTICES];
+    unsigned int targets[REDDO2D_EDIT_VERTICES];
+    const unsigned int count = weights_picks_listed(args->picks_read, from->vertices, sources);
+    const unsigned int before = weights->bones;
+    if ((count == 0u) || (weights_picks_listed(args->vertex_picks, weights->vertices, targets) != count) ||
+        !weights_bones_put(args, from->bone, from->bones))
+    {
+        // the bones that the paste put go again
+        weights->bones = before;
+        return 0;
+    }
+    unsigned int match[REDDO2D_BOUND_BONES];
+    for (unsigned int bone = 0u; bone < from->bones; bone += 1u)
+    {
+        // the list has each bone of the copy
+        match[bone] = weights_bone_put(args, from->bone[bone]);
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        float *const row = weights->weight[targets[at]];
+        weights_scaled(weights, row, edit_weights_all(weights) & ~weights->locked, 0.0f);
+        for (unsigned int bone = 0u; bone < from->bones; bone += 1u)
+        {
+            const int locked = weights_has(weights->locked, match[bone]);
+            row[match[bone]] = locked ? row[match[bone]] : from->weight[sources[at]][bone];
+        }
+    }
+    // the first bones of an attachment give a weight to each vertex, and one with no copy goes to its nearest bone
+    for (unsigned int vertex = 0u; vertex < weights->vertices; vertex += 1u)
+    {
+        edit_weights_filled(weights, args->pose_read, vertex);
+    }
+    return 1;
+}
+
 int reddo2d_weights_bound(const Reddo2dWeightsCfg *args)
 {
     Reddo2dEditWeights *const weights = args->weights;
     const int first = weights->bones == 0u;
-    for (unsigned int at = 0u; at < args->count; at += 1u)
+    if (!weights_bones_put(args, args->bones, args->count))
     {
-        const Reddo2dPoseBone *const bone = &args->pose_read->bones[args->bones[at]];
-        const unsigned int count = weights->bones;
-        if (!weights_turns(bone) || (weights_bone_put(args, args->bones[at]) == REDDO2D_NONE))
-        {
-            return 0;
-        }
-        for (unsigned int vertex = 0u; (weights->bones != count) && (vertex < weights->vertices); vertex += 1u)
-        {
-            weights->weight[vertex][count] = 0.0f;
-            weights_placed(bone, &weights->world[2u * vertex], weights->place[vertex][count]);
-        }
+        return 0;
     }
     Reddo2dWeightsCfg whole = *args;
     whole.bone_picks = 0ULL;

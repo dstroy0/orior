@@ -253,6 +253,31 @@ static void weld_checked(void)
               "Weld with All takes the weights at the place in the other mesh");
 }
 
+static void paste_checked(void)
+{
+    static const unsigned long long s_left[REDDO2D_EDIT_VERTEX_WORDS] = {0x21ULL};
+    static const unsigned long long s_right[REDDO2D_EDIT_VERTEX_WORDS] = {0xCULL};
+    static const unsigned long long s_one[REDDO2D_EDIT_VERTEX_WORDS] = {2ULL};
+    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    (void)bound(1);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = sizeof(s_other));
+    cli_check(EMBED_CALL(reddo2d_weights.pasted, Reddo2dWeightsCfg, .pose_read = &s_pose, .weights = &s_weights,
+                         .weights_read = &s_other, .picks_read = s_left, .vertex_picks = s_right) &&
+                  near(s_weights.weight[2][0], s_other.weight[0][0]) &&
+                  near(s_weights.weight[3][0], s_other.weight[5][0]) && whole(),
+              "a paste gives the copied weights to as many vertices, in their order");
+    cli_check(!EMBED_CALL(reddo2d_weights.pasted, Reddo2dWeightsCfg, .pose_read = &s_pose, .weights = &s_weights,
+                          .weights_read = &s_other, .picks_read = s_left, .vertex_picks = s_one),
+              "a paste onto another count of vertices is a refusal");
+    // the strip has no bones, and the paste binds it to those of the copy
+    (void)begun(s_strip, (unsigned int)(sizeof(s_strip) - 1u), 1);
+    cli_check(EMBED_CALL(reddo2d_weights.pasted, Reddo2dWeightsCfg, .pose_read = &s_pose, .weights = &s_weights,
+                         .weights_read = &s_other, .picks_read = s_left, .vertex_picks = s_left) &&
+                  (s_weights.bones == 2u) && near(s_weights.weight[0][0], s_other.weight[0][0]) &&
+                  near(s_weights.place[2][1][0], s_other.place[2][1][0]) && weighs(2u, 0.0f, 1.0f) && whole(),
+              "a paste binds the attachment to the bones of the copy");
+}
+
 // 1 where the vertex `vertex` of the made vertices stands at `x`, `y`
 static int stands(unsigned int vertex, float x, float y)
 {
@@ -424,6 +449,7 @@ int program_main(int word_count, char **words)
     brush_checked();
     tools_checked();
     weld_checked();
+    paste_checked();
     binding_checked();
     text_checked();
     return cli_on_check();

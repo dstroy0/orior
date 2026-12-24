@@ -157,6 +157,11 @@ static void mesh_places_put(VerbaLinea *out, const char *word, const unsigned in
     }
 }
 
+void edit_mesh_triangles_put(VerbaLinea *out, const Reddo2dEditMesh *mesh)
+{
+    mesh_places_put(out, "triangles", mesh->triangle, 3u * mesh->triangles);
+}
+
 // the statement and the body of the mesh `mesh_read` onto `out`, for the statement at the byte `at`
 static void mesh_block_put(const Reddo2dEditCfg *args, unsigned int at)
 {
@@ -172,7 +177,7 @@ static void mesh_block_put(const Reddo2dEditCfg *args, unsigned int at)
         mesh_word_put(out, "uvs", number);
         edit_number_put(out, mesh->uv[number], MESH_UV);
     }
-    mesh_places_put(out, "triangles", mesh->triangle, 3u * mesh->triangles);
+    edit_mesh_triangles_put(out, mesh);
     mesh_places_put(out, "edges", mesh->edge, 2u * mesh->edges);
     Reddo2dEditCfg vertices = *args;
     vertices.vertices_read = &mesh->set;

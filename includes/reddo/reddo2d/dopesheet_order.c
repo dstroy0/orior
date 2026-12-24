@@ -12,29 +12,6 @@
 #include "draw_order.h"
 #include "statement.h"
 
-// the `draworder` statements that give the order `order` onto `out`, and the count of their lines into `lines`
-static void order_statements_put(const Reddo2dSkeleton *skeleton, const unsigned int *order, const unsigned int *slots,
-                                 VerbaLinea *out, unsigned int *lines)
-{
-    const unsigned int count = skeleton->count.slots;
-    long long places[REDDO2D_SLOTS];
-    const unsigned int moves = draw_order_moves(order, count, places);
-    *lines = 0u;
-    for (unsigned int slot = 0u; slot < count; slot += 1u)
-    {
-        // where no `slot` moves, the first one takes a move of 0
-        const int still = (moves == 0u) && (slot == 0u);
-        if (still || (places[slot] != DRAW_ORDER_UNMOVED))
-        {
-            mmgr_line_put(out, skeleton->slots[(slots != NULL) ? slots[slot] : slot].name);
-            mmgr_line_put(out, ".draworder(");
-            statement_value_put(out, still ? 0.0 : (double)(places[slot] - (long long)slot));
-            mmgr_line_put(out, ")\n");
-            *lines += 1u;
-        }
-    }
-}
-
 // whether the key `key` is a key of the draw order
 static int dopesheet_order_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey *key)
 {
@@ -45,7 +22,7 @@ static int dopesheet_order_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey
 // the statements of the draw order of the put
 static int dopesheet_order_statement(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
 {
-    order_statements_put(args->skeleton_read, args->order_read, NULL, out, lines);
+    draw_order_put(args->skeleton_read, args->order_read, NULL, args->skeleton_read->count.slots, out, lines);
     return mmgr_line_ok(out) ? 1 : 0;
 }
 
@@ -158,7 +135,7 @@ static void order_key_put(const OrderWalk *walk, const OrderKey *key)
         order[place] = walk->place[order[place]];
     }
     unsigned int lines = 0u;
-    order_statements_put(skeleton, order, walk->args->order_read, walk->args->out, &lines);
+    draw_order_put(skeleton, order, walk->args->order_read, slots, walk->args->out, &lines);
 }
 
 int reddo2d_dopesheet_reordered(const Reddo2dDopesheetCfg *args)
