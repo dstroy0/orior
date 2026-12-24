@@ -23,6 +23,11 @@
 #include "symbols_tree.h"
 
 #include "embed_dispatch_layout.h"
+#include "symbols_calls.h"
+#include "symbols_effect.h"
+#include "symbols_find.h"
+#include "symbols_hints.h"
+#include "symbols_usages.h"
 
 // a cell's bytes, counted toward the largest stored
 static void cli_branch_cell_count(const CliSymbolsTreeCfg *args);
@@ -1909,113 +1914,8 @@ static void cli_tree_clear(void)
 
 // The tree searched: each declaration stored scored against a query, the best retained in rank
 
-// One declaration found: its points, its file and its place among its file's declarations
-typedef struct
-{
-    long long points;
-    unsigned int file;
-    unsigned int symbol;
-} CliScored;
 // the max declarations a search passes
 #define CLI_SYMBOLS_FOUND 1024u
-
-// the max bytes of a declaration's line written with it, and the max bytes of a file read for that line
-#define CLI_SYMBOL_LINE_MAX 240ULL
-#define CLI_SYMBOL_LINE_FILE_MAX (1ULL << 20u)
-
-typedef struct
-{
-    const char *path;
-    unsigned int line;
-    VerbaLinea *out;
-    const CliTreeBranch *branch;
-    unsigned int symbol;
-    const CliTreeBranch *one;
-    unsigned int one_at;
-    const CliTreeBranch *other;
-    unsigned int other_at;
-    unsigned int bytes;
-    const CliScored *one_scored_pointer;
-    const CliScored *other_scored_pointer;
-    const CarcerMovableEntry *found;
-    unsigned int count;
-    unsigned int capacity;
-} SymbolsFindCtx;
-
-// the declaration's own line, `line` counted from 0 in the file at `path`, without the whitespace at either end and
-// cut to CLI_SYMBOL_LINE_MAX bytes. A file without that line, or a file the call cannot read, gives nothing
-EMBED_INLINE void find_line_write(const SymbolsFindCtx *args)
-{
-    const char *path = args->path;
-    VerbaLinea *out = args->out;
-    unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
-                                                  .size_pointer = &size, .owner = g_code_owner);
-    if (bytes == NULL)
-    {
-        return;
-    }
-    unsigned long long start = 0ULL;
-    unsigned int counted = 0u;
-    while ((size <= CLI_SYMBOL_LINE_FILE_MAX) && (counted < args->line) && (start < size))
-    {
-        start = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = (const char *)bytes, .at = start, .size = size)
-                    .next;
-        counted += 1u;
-    }
-    unsigned long long end = start;
-    if (counted == args->line)
-    {
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)bytes, .at = end,
-                         .size = size, .set = "\n");
-    }
-    end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                              .text = (const char *)(bytes + start), .at = end - start, .set = "\r \t"));
-    start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = (const char *)bytes, .at = start,
-                       .size = end, .set = " \t");
-    const unsigned long long length = ((end - start) < CLI_SYMBOL_LINE_MAX) ? (end - start) : CLI_SYMBOL_LINE_MAX;
-    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out, .text_bytes = bytes + start,
-               .length = length);
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_code_owner);
-}
-
-// two runs of bytes in two stored files' cells ordered by their first difference over the shorter
-EMBED_INLINE int find_bytes_order(const SymbolsFindCtx *args)
-{
-    unsigned int bytes = args->bytes;
-    const embed_iword order = g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = args->one->cell,
-                                                                                        .other_cell = args->other->cell,
-                                                                                        .offset = args->one_at,
-                                                                                        .other_offset = args->other_at,
-                                                                                        .bytes = bytes});
-    return (order > 0) - (order < 0);
-}
-
-// two texts in two stored files' cells ordered: a text with its terminator differs from another there at the latest
-EMBED_INLINE int find_text_order(const SymbolsFindCtx *args)
-{
-    const embed_word measured =
-        g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = args->one->cell, .offset = args->one_at});
-    const embed_word theirs =
-        g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = args->other->cell, .offset = args->other_at});
-    const embed_word shorter = (measured < theirs) ? measured : theirs;
-    // a stored text is below what an unsigned int counts
-    const int order = EMBED_CALL(find_bytes_order, SymbolsFindCtx, .one = args->one, .one_at = args->one_at,
-                                 .other = args->other, .other_at = args->other_at, .bytes = (unsigned int)shorter);
-    if (order != 0)
-    {
-        return order;
-    }
-    if (measured < theirs)
-    {
-        return -1;
-    }
-    if (measured > theirs)
-    {
-        return 1;
-    }
-    return 0;
-}
 
 // whether one found ranks before another: more points, then by name, path, type and line
 EMBED_INLINE int cli_ranks_before(const SymbolsFindCtx *args)
@@ -2045,8 +1945,8 @@ EMBED_INLINE int cli_ranks_before(const SymbolsFindCtx *args)
                             .dst = &right,
                             .bytes = sizeof(right)});
     const unsigned int shorter = (left.length < right.length) ? left.length : right.length;
-    int order = EMBED_CALL(find_bytes_order, SymbolsFindCtx, .one = one_file, .one_at = left.name, .other = other_file,
-                           .other_at = right.name, .bytes = shorter);
+    int order = EMBED_CALL(symbols_find_bytes_order, SymbolsFindCtx, .one = one_file, .one_at = left.name,
+                           .other = other_file, .other_at = right.name, .bytes = shorter);
     if (order == 0)
     {
         if (left.length < right.length)
@@ -2063,10 +1963,10 @@ EMBED_INLINE int cli_ranks_before(const SymbolsFindCtx *args)
         }
     }
     order = (order != 0) ? order
-                         : EMBED_CALL(find_text_order, SymbolsFindCtx, .one = one_file, .one_at = one_file->path,
-                                      .other = other_file, .other_at = other_file->path);
+                         : EMBED_CALL(symbols_find_text_order, SymbolsFindCtx, .one = one_file,
+                                      .one_at = one_file->path, .other = other_file, .other_at = other_file->path);
     order = (order != 0) ? order
-                         : EMBED_CALL(find_text_order, SymbolsFindCtx, .one = one_file, .one_at = left.type,
+                         : EMBED_CALL(symbols_find_text_order, SymbolsFindCtx, .one = one_file, .one_at = left.type,
                                       .other = other_file, .other_at = right.type);
     return (order != 0) ? (order < 0) : (left.line < right.line);
 }
@@ -2277,7 +2177,7 @@ int code_tree_declarations_each(const SymbolsQueryMaxCfg *args)
         }
         char line_text[4ULL * CLI_SYMBOL_LINE_MAX];
         VerbaLinea lined = mmgr_line_over(line_text, sizeof(line_text));
-        EMBED_CALL(find_line_write, SymbolsFindCtx, .path = found.full, .line = found.line, .out = &lined);
+        EMBED_CALL(symbols_find_line_write, SymbolsFindCtx, .path = found.full, .line = found.line, .out = &lined);
         const unsigned long long text_length = mmgr_line_finish(&lined);
         EMBED_CALL(args->each, EachFoundCfg, .context = args->context, .name = found.name,
                    .name_length = found.name_length, .type = found.type, .path = found.tree_path, .text = line_text,
@@ -2300,257 +2200,8 @@ int code_tree_declarations_each(const SymbolsQueryMaxCfg *args)
 // aside one that a local of its function shadows. The roles that their grammar's tokens name give a name, a local, a
 // parameter, a region's brackets and a statement's end. A head that declares a function gives a function's region.
 
-// One leaf of the name that a walk noted: its line, its span in UTF-16 units, and its line's text. Also a place among
-// the texts, and how many bytes. Also the definition in effect there, its path a place among the paths, JSON_NONE
-// for none, and its line. Then whether the function region it is in declares the name a local or a parameter. Last,
-// that region's first leaf, JSON_NONE where it is in none
-typedef struct
-{
-    unsigned int line;
-    unsigned int from;
-    unsigned int to;
-    unsigned int region;
-    unsigned long long text;
-    unsigned long long length;
-    unsigned int defined;
-    unsigned int defined_line;
-    int local;
-} CliUsageNoted;
-// The usages in the read: the name and its length. Also each walk's notes, their lines' texts and the definitions'
-// paths, and the regions of the branch noted last, each a line. Last, that branch's leaves, and whether the cells
-// refused a note
-typedef struct
-{
-    const char *name;
-    unsigned long long length;
-    PlatformText notes;
-    PlatformText texts;
-    PlatformText paths;
-    PlatformText regions;
-    const CliLeafRead *read;
-    unsigned int noted;
-    unsigned int region_count;
-    int refused;
-} CliUsages;
 // the bytes the notes, their texts, the definitions' paths, the regions and the tree's paths are each written in
 #define CLI_USAGES_CAPACITY (16ULL << 20u)
-
-// One top-level region of a branch's leaves: the first leaf of the statement that its opening bracket closes over, and
-// the bracket. Also the leaf after the bracket that closes it, and whether its head declares a function. Last, whether
-// it declares the name a local or a parameter, -1 until the call reads it
-typedef struct
-{
-    unsigned int head;
-    unsigned int open;
-    unsigned int end;
-    int function;
-    int declares;
-} CliUsageRegion;
-
-typedef struct
-{
-    const CliUsages *usages;
-    unsigned int at;
-    CliUsages *usages_out;
-    const CliLeafRead *read;
-    unsigned int leaf;
-    const char *path;
-    const char *text;
-    unsigned long long size;
-    VerbaLinea *err_msg;
-    const CliUsageNoted *one;
-    const char *defined;
-    unsigned int line;
-    unsigned int region;
-    CodeUsage each;
-    void *context;
-    OpenText open_text;
-    void *open_text_context;
-    unsigned long long *size_pointer;
-    int *mapped;
-    char *text_out;
-    int mapped_value;
-    unsigned int col;
-    char *name;
-    PlatformText *paths;
-    int across;
-    int definition;
-} SymbolsUsagesCtx;
-// the note at `at` of those read
-EMBED_INLINE CliUsageNoted usages_note_at(const SymbolsUsagesCtx *args)
-{
-    CliUsageNoted one;
-    memor.cpy(&(MemoriaCfg){
-        .dst = &one, .src = args->usages->notes.cell + ((embed_word)args->at * sizeof(one)), .bytes = sizeof(one)});
-    return one;
-}
-
-// the region at `at` of the branch noted last
-EMBED_INLINE CliUsageRegion *usages_region_at(const SymbolsUsagesCtx *args)
-{
-    // the call wrote the regions one after another into a cell taken for them, on its own boundary
-    return (CliUsageRegion *)(void *)(args->usages->regions.cell + ((embed_word)args->at * sizeof(CliUsageRegion)));
-}
-
-// the top-level regions of `read`. Each goes from a bracket that its grammar names a region's opening, at no depth, to
-// the one that closes it. Its head is the statement before it: after the last statement's end or region at no depth, or
-// the last directive's line. It is a function's where its head declares a function
-EMBED_INLINE void usages_regions_read(const SymbolsUsagesCtx *args)
-{
-    const CliLeafRead *read = args->read;
-    platform_text_reset(&args->usages_out->regions);
-    args->usages_out->region_count = 0u;
-    args->usages_out->read = read;
-    unsigned int depth = 0u;
-    unsigned int statement = 0u;
-    unsigned int open = 0u;
-    unsigned int directive_line = SLICE_NOWHERE;
-    for (unsigned int leaf = 0u; leaf < read->count; leaf += 1u)
-    {
-        if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                       .roles = CLI_LEAF_REGION | CLI_LEAF_OPEN))
-        {
-            open = (depth == 0u) ? leaf : open;
-            depth += 1u;
-            continue;
-        }
-        if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                       .roles = CLI_LEAF_REGION | CLI_LEAF_CLOSE) &&
-            (depth > 0u))
-        {
-            depth -= 1u;
-            if (depth != 0u)
-            {
-                continue;
-            }
-            int function = 0;
-            unsigned int head = statement;
-            while (!function && (head < open))
-            {
-                function = EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                      .leaf = head, .roles = CLI_LEAF_DECLARES | CLI_LEAF_FUNCTION);
-                head += 1u;
-            }
-            const CliUsageRegion region = {statement, open, leaf + 1u, function, -1};
-            mmgr_line_put_n(&args->usages_out->regions.line, (const char *)&region, sizeof(region));
-            args->usages_out->region_count += 1u;
-            statement = leaf + 1u;
-            continue;
-        }
-        directive_line = ((read->leaf[leaf].is & CLI_LEAF_DIRECTIVE) != 0u) ? read->leaf[leaf].line : directive_line;
-        if ((depth == 0u) && ((read->leaf[leaf].line == directive_line) ||
-                              EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                         .leaf = leaf, .roles = CLI_LEAF_STATEMENT)))
-        {
-            statement = leaf + 1u;
-        }
-    }
-    args->usages_out->refused |= !mmgr_line_ok(&args->usages_out->regions.line);
-}
-
-// the place among the regions of the one the leaf `leaf` is in, JSON_NONE where it is in none
-EMBED_INLINE unsigned int usages_region_get(const SymbolsUsagesCtx *args)
-{
-    unsigned int low = 0u;
-    unsigned int high = args->usages->region_count;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        if (EMBED_CALL(usages_region_at, SymbolsUsagesCtx, .usages = args->usages, .at = middle)->end <= args->leaf)
-        {
-            low = middle + 1u;
-        }
-        else
-        {
-            high = middle;
-        }
-    }
-    return ((low < args->usages->region_count) &&
-            (EMBED_CALL(usages_region_at, SymbolsUsagesCtx, .usages = args->usages, .at = low)->head <= args->leaf))
-               ? low
-               : JSON_NONE;
-}
-
-// whether the function region at `at` declares the name a local or a parameter, read once
-EMBED_INLINE int usages_region_declares(const SymbolsUsagesCtx *args)
-{
-    const CliLeafRead *read = args->read;
-    CliUsageRegion *const region =
-        EMBED_CALL(usages_region_at, SymbolsUsagesCtx, .usages = args->usages_out, .at = args->at);
-    if (region->declares < 0)
-    {
-        region->declares = 0;
-        for (unsigned int leaf = region->head; region->function && !region->declares && (leaf < region->end);
-             leaf += 1u)
-        {
-            unsigned long long length = 0ULL;
-            const char *const text = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
-                                                .read_read = read, .leaf = leaf, .length_pointer = &length);
-            region->declares = ((read->leaf[leaf].is & (CLI_LEAF_LOCAL | CLI_LEAF_PARAMETER)) != 0u) &&
-                               ((read->leaf[leaf].is & CLI_LEAF_NAME) != 0u) && (length == args->usages_out->length) &&
-                               EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text,
-                                          .other_pointer = args->usages_out->name, .size = length);
-        }
-    }
-    return region->declares;
-}
-
-// a leaf of the name that a walk passes, noted with the definition in effect there, its line's text and its span. Also
-// whether a local of the function region it is in shadows it
-static void usages_note(const CliEffectNotedCfg *args)
-{
-    const CliLeafRead *read = args->read;
-    unsigned int leaf = args->leaf;
-    CliUsages *const usages = (CliUsages *)args->context;
-    if (usages->read != read)
-    {
-        EMBED_CALL(usages_regions_read, SymbolsUsagesCtx, .usages_out = usages, .read = read);
-    }
-    const unsigned int region = EMBED_CALL(usages_region_get, SymbolsUsagesCtx, .usages = usages, .leaf = leaf);
-    const int local = (region != JSON_NONE) && EMBED_CALL(usages_region_declares, SymbolsUsagesCtx,
-                                                          .usages_out = usages, .read = read, .at = region);
-    // the line runs from its first leaf to its last, its "\r" left off
-    const unsigned long long from = read->leaf[leaf].from;
-    unsigned int first = leaf;
-    while ((first > 0u) && (read->leaf[first - 1u].line == read->leaf[leaf].line))
-    {
-        first -= 1u;
-    }
-    unsigned int last = leaf;
-    while (((last + 1u) < read->count) && (read->leaf[last + 1u].line == read->leaf[leaf].line))
-    {
-        last += 1u;
-    }
-    const unsigned long long start = read->leaf[first].from;
-    unsigned long long end = read->leaf[last].to;
-    end -= ((end > start) && (read->text[end - 1ULL] == '\r')) ? 1ULL : 0ULL;
-    // a line's units are below 2^32
-    const unsigned int units = (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg,
-                                                        .text = read->text + start, .size = from - start);
-    const unsigned int width = (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg,
-                                                        .text = read->text + from, .size = read->leaf[leaf].to - from);
-    const CliUsageNoted one = {
-        read->leaf[leaf].line,
-        units,
-        units + width,
-        (region != JSON_NONE) ? EMBED_CALL(usages_region_at, SymbolsUsagesCtx, .usages = usages, .at = region)->head
-                              : JSON_NONE,
-        platform_text_size(&usages->texts),
-        end - start,
-        (args->path != NULL) ? (unsigned int)platform_text_size(&usages->paths) : JSON_NONE,
-        args->line,
-        local};
-    mmgr_line_put_n(&usages->texts.line, read->text + start, (embed_word)(end - start));
-    if (args->path != NULL)
-    {
-        mmgr_line_put(&usages->paths.line, args->path);
-        mmgr_line_ch(&usages->paths.line, '\0');
-    }
-    mmgr_line_put_n(&usages->notes.line, (const char *)&one, sizeof(one));
-    usages->noted += 1u;
-    usages->refused |=
-        !mmgr_line_ok(&usages->notes.line) || !mmgr_line_ok(&usages->texts.line) || !mmgr_line_ok(&usages->paths.line);
-}
 
 // the branch at `path`, `size` bytes of `text`, walked to its end. The call notes each of its leaves of the name in
 // place of those noted before. 1, or 0 with why where the cells cannot meet the walk
@@ -2577,7 +2228,7 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
         }
         effect->start_text = args->text;
         effect->start_size = args->size;
-        effect->noted = usages_note;
+        effect->noted = symbols_usages_note;
         effect->noted_context = args->usages_out;
         EMBED_CALL(cli_symbols_path_effect_internal.effect_alloc, CliSymbolsPathEffectCtx, .effect = effect,
                    .path = path, .line_u32 = CLI_EFFECT_INPUT);
@@ -2594,62 +2245,6 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
         mmgr_line_put(err_msg, command_line_message("symbols-usages.not-enough-memory-usages"));
     }
     return !refused;
-}
-
-// whether the note `one` has the definition `defined`, a path, NULL for none, at `line`
-EMBED_INLINE int usages_same(const SymbolsUsagesCtx *args)
-{
-    if ((args->one->defined == JSON_NONE) || (args->defined == NULL))
-    {
-        return 0;
-    }
-    return (args->one->defined_line == args->line) &&
-           cellul.eq(&(CatenaFinitaCfg){
-               .src = args->usages->paths.cell + args->one->defined, .other = args->defined, .cap = POOL_BYTES});
-}
-
-// each note of the branch at `path` passed on as a usage where it is in the region `region` of a local. Else the call
-// passes it on where a local does not shadow it, and its definition is `defined` at `line`
-EMBED_INLINE void usages_dispatch(const SymbolsUsagesCtx *args)
-{
-    for (unsigned int at = 0u; at < args->usages->noted; at += 1u)
-    {
-        const CliUsageNoted one = EMBED_CALL(usages_note_at, SymbolsUsagesCtx, .usages = args->usages, .at = at);
-        const int used = (args->region != JSON_NONE)
-                             ? (one.local && (one.region == args->region))
-                             : (!one.local && EMBED_CALL(usages_same, SymbolsUsagesCtx, .usages = args->usages,
-                                                         .one = &one, .defined = args->defined, .line = args->line));
-        if (used)
-        {
-            EMBED_CALL(args->each, UsageCfg, .context = args->context, .path = args->path, .line = one.line,
-                       .from = one.from, .to = one.to, .text = args->usages->texts.cell + one.text,
-                       .length = one.length);
-        }
-    }
-}
-
-// the first note of the branch at `path`, passed on as the definition. It is the first in the region `region` of a
-// local, else the first on the line `line` whose definition is `defined` at `line`. The call returns whether one was
-// there
-EMBED_INLINE int usages_first_dispatch(const SymbolsUsagesCtx *args)
-{
-    for (unsigned int at = 0u; at < args->usages->noted; at += 1u)
-    {
-        const CliUsageNoted one = EMBED_CALL(usages_note_at, SymbolsUsagesCtx, .usages = args->usages, .at = at);
-        const int used = (args->region != JSON_NONE)
-                             ? (one.local && (one.region == args->region))
-                             : (!one.local && (one.line == args->line) &&
-                                EMBED_CALL(usages_same, SymbolsUsagesCtx, .usages = args->usages, .one = &one,
-                                           .defined = args->defined, .line = args->line));
-        if (used)
-        {
-            EMBED_CALL(args->each, UsageCfg, .context = args->context, .path = args->path, .line = one.line,
-                       .from = one.from, .to = one.to, .text = args->usages->texts.cell + one.text,
-                       .length = one.length);
-            return 1;
-        }
-    }
-    return 0;
 }
 
 // the text of the tree's file at `path`, `open_text`'s, else the disk's mapped, its size into `size`, `*mapped` 1 where
@@ -2673,68 +2268,6 @@ EMBED_INLINE char *usages_text(const SymbolsUsagesCtx *args)
     // the call maps the text for a read, and never writes it
     return (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = size,
                               .owner = g_code_owner);
-}
-
-// the name that the leaf at `line`, `col` names in `size` bytes of `text`, read in the language of the file at `path`.
-// It goes into `name`, sized for NAME_MAX_LEN. The call returns its length, 0 where the place names no name
-EMBED_INLINE unsigned long long usages_name_at(const SymbolsUsagesCtx *args)
-{
-    const char *path = args->path;
-    const char *text = args->text;
-    unsigned long long size = args->size;
-    unsigned int line = args->line;
-    unsigned int col = args->col;
-    CliLeafRead read;
-    const int leaved = EMBED_CALL(cli_symbols_path_internal.leaves_save, CliSymbolsPathCtx, .path = path,
-                                  .state = "root", .text = text, .size = size, .read = &read);
-    unsigned long long length = 0ULL;
-    unsigned int leaf = 0u;
-    while (leaved && (leaf < read.count) && (read.leaf[leaf].line < line))
-    {
-        leaf += 1u;
-    }
-    if (leaved && (leaf < read.count) && (read.leaf[leaf].line == line))
-    {
-        const unsigned long long start = read.leaf[leaf].from;
-        unsigned long long end = start;
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end, .size = size,
-                         .set = "\n");
-        unsigned long long byte = 0ULL;
-        unsigned int units = 0u;
-        const unsigned long long at =
-            start + EMBED_CALL(cli_symbols_size_internal.byte_at, CliSymbolsSizeCtx, .line = text + start,
-                               .size = end - start, .col = col, .byte = &byte, .at = &units);
-        // the leaf the place is in, else the one it ends where that one is a name
-        while ((leaf < read.count) && (read.leaf[leaf].line == line) && (read.leaf[leaf].to <= at))
-        {
-            leaf += 1u;
-        }
-        const unsigned long long names = CLI_LEAF_NAME;
-        const unsigned long long words = CLI_LEAF_COMMENT | CLI_LEAF_STRING;
-        const int in = (leaf < read.count) && (read.leaf[leaf].line == line) && (read.leaf[leaf].from <= at) &&
-                       ((read.leaf[leaf].is & names) != 0u) && ((read.leaf[leaf].is & words) == 0u);
-        const int after = !in && (leaf > 0u) && (read.leaf[leaf - 1u].line == line) &&
-                          (read.leaf[leaf - 1u].to == at) && ((read.leaf[leaf - 1u].is & names) != 0u) &&
-                          ((read.leaf[leaf - 1u].is & words) == 0u);
-        leaf -= after ? 1u : 0u;
-        const int named = in || after;
-        const char *const word_text = named
-                                          ? EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
-                                                       .read_read = &read, .leaf = leaf, .length_pointer = &length)
-                                          : "";
-        length = (length < NAME_MAX_LEN) ? length : 0ULL;
-        // a name below NAME_MAX_LEN bytes
-        memor.cpy(&(MemoriaCfg){.dst = args->name, .src = word_text, .bytes = (embed_word)length});
-    }
-    args->name[length] = '\0';
-    if (leaved)
-    {
-        g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-        read.leaf = NULL;
-        read.count = 0u;
-        read.capacity = 0u;
-    }
-    return length;
 }
 
 // the paths of the tree's files the tree reads, but `path` and the mounts', each with a 0 after, into `paths`
@@ -2808,8 +2341,9 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
         {
             walked = EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = args->usages_out, .path = one,
                                 .text = text, .size = size, .err_msg = args->err_msg);
-            EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = one, .region = JSON_NONE,
-                       .defined = args->defined, .line = args->line, .each = args->each, .context = args->context);
+            EMBED_CALL(symbols_usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = one,
+                       .region = JSON_NONE, .defined = args->defined, .line = args->line, .each = args->each,
+                       .context = args->context);
         }
         if (mapped && (text != NULL))
         {
@@ -2855,9 +2389,9 @@ EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
             return -1;
         }
     }
-    return EMBED_CALL(usages_first_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->defined,
-                      .region = JSON_NONE, .defined = args->defined, .line = args->line, .each = args->each,
-                      .context = args->context);
+    return EMBED_CALL(symbols_usages_first_dispatch, SymbolsUsagesCtx, .usages = args->usages_out,
+                      .path = args->defined, .region = JSON_NONE, .defined = args->defined, .line = args->line,
+                      .each = args->each, .context = args->context);
 }
 
 // the usages of the name `name`, read in the file at `path`, its `size` bytes of `text`. Where `across` is 1, the call
@@ -2873,7 +2407,7 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
     CliUsageNoted at = {0u, 0u, 0u, JSON_NONE, 0ULL, 0ULL, JSON_NONE, 0u, 0};
     while (place < args->usages_out->noted)
     {
-        at = EMBED_CALL(usages_note_at, SymbolsUsagesCtx, .usages = args->usages_out, .at = place);
+        at = EMBED_CALL(symbols_usages_note_at, SymbolsUsagesCtx, .usages = args->usages_out, .at = place);
         if ((at.line == args->line) && (at.from <= args->col) && (args->col <= at.to))
         {
             break;
@@ -2886,13 +2420,13 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
     }
     if (at.local && args->definition)
     {
-        return EMBED_CALL(usages_first_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path,
-                          .region = at.region, .defined = NULL, .line = 0u, .each = args->each,
+        return EMBED_CALL(symbols_usages_first_dispatch, SymbolsUsagesCtx, .usages = args->usages_out,
+                          .path = args->path, .region = at.region, .defined = NULL, .line = 0u, .each = args->each,
                           .context = args->context);
     }
     if (at.local)
     {
-        EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path,
+        EMBED_CALL(symbols_usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path,
                    .region = at.region, .defined = NULL, .line = 0u, .each = args->each, .context = args->context);
         return 1;
     }
@@ -2912,8 +2446,9 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
                           .open_text_context = args->open_text_context, .each = args->each, .context = args->context,
                           .err_msg = args->err_msg);
     }
-    EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path, .region = JSON_NONE,
-               .defined = defined, .line = at.defined_line, .each = args->each, .context = args->context);
+    EMBED_CALL(symbols_usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path,
+               .region = JSON_NONE, .defined = defined, .line = at.defined_line, .each = args->each,
+               .context = args->context);
     if (args->across && !EMBED_CALL(usages_across, SymbolsUsagesCtx, .usages_out = args->usages_out, .path = args->path,
                                     .defined = defined, .line = at.defined_line, .open_text = args->open_text,
                                     .open_text_context = args->open_text_context, .each = args->each,
@@ -2935,8 +2470,8 @@ static int usages_request(const SymbolsUsagesCtx *args)
                    .open_text_context = args->open_text_context, .size_pointer = &size, .mapped = &mapped);
     char name[NAME_MAX_LEN];
     const unsigned long long length =
-        (text != NULL) ? EMBED_CALL(usages_name_at, SymbolsUsagesCtx, .path = args->path, .text = text, .size = size,
-                                    .line = args->line, .col = args->col, .name = name)
+        (text != NULL) ? EMBED_CALL(symbols_usages_name_at, SymbolsUsagesCtx, .path = args->path, .text = text,
+                                    .size = size, .line = args->line, .col = args->col, .name = name)
                        : 0ULL;
     // the four lines begun where a name is at the place, each grown to what it holds
     CliUsages usages;
@@ -3059,8 +2594,6 @@ typedef struct
     unsigned int line;
     int undefined;
 } CliEffectMet;
-// the bytes of the walk's texts at the max scale
-#define CLI_EFFECT_TEXT_CAPACITY (8ULL << 20u)
 
 // A branch a slice's walk reads: the walk and the branch
 typedef struct
@@ -3375,485 +2908,6 @@ EMBED_INLINE int cli_effect_include(const SymbolsEffectCtx *args)
     CliTreeJobEffectInclude call = {args, 0};
     cli_tree_run(cli_effect_include_job, &call);
     return call.result;
-}
-
-// A branch that a sifted walk reads: its bytes and how many. Also the byte that each line starts at, with a last entry
-// one past the end. Also how many lines, and for each line whether the read lexes it and whether it declares a name
-// that the walk sifts for
-typedef struct
-{
-    const char *text;
-    unsigned long long size;
-    unsigned long long *start;
-    unsigned int lines;
-    unsigned char *taken;
-    unsigned char *declares;
-    unsigned char *named;
-} CliEffectSifted;
-
-// A sift's hits that the code takes: the branch, the needle's length, and whether the needle is the grammar's directive
-// mark. Also the line from which the code takes no hits of a name, and the view's lines, whose hits the code always
-// takes. Also the mark at the end of a directive's line that carries it on, and its length, 0 for none
-typedef struct
-{
-    CliEffectSifted *sifted;
-    unsigned long long length;
-    int directive;
-    unsigned int before;
-    unsigned int view_from;
-    unsigned int view_to;
-    const char *continued;
-    unsigned long long continued_length;
-} CliEffectSiftHit;
-
-// The declarations of a sifted read, passed on: where they go and its context. Also the line of the branch that each
-// lexed line is, and how many. Also the walk, and the branch whose lines that declare a name that the walk sifts for
-// get a mark
-typedef struct
-{
-    Declared each;
-    void *context;
-    const unsigned int *origin;
-    unsigned int origins;
-    const CliEffect *effect;
-    CliEffectSifted *sifted;
-} CliEffectSiftDeclaring;
-
-typedef struct
-{
-    CliEffect *effect;
-    const char *path;
-    CliEffectSifted *sifted;
-    const unsigned char *marked;
-    CliLeafRead *read;
-    Declared each;
-    void *context;
-    unsigned long long at;
-    unsigned int line;
-    unsigned int upto;
-    int starting;
-    const char *name;
-    unsigned long long length;
-    const char *bytes;
-    unsigned long long size;
-} EffectSiftCtx;
-
-// the line of the branch the byte `at` is on
-EMBED_INLINE unsigned int effect_sift_line(const EffectSiftCtx *args)
-{
-    const CliEffectSifted *const sifted = args->sifted;
-    unsigned int low = 0u;
-    unsigned int high = sifted->lines;
-    while ((high - low) > 1u)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        if (sifted->start[middle] <= args->at)
-        {
-            low = middle;
-        }
-        else
-        {
-            high = middle;
-        }
-    }
-    return low;
-}
-
-// whether the name `name`, `length` bytes, is one the walk sifts for
-EMBED_INLINE int effect_sift_named(const EffectSiftCtx *args)
-{
-    for (unsigned int at = 0u; at < args->effect->sift_names; at += 1u)
-    {
-        if ((args->effect->sift_length[at] == args->length) &&
-            (memor.cmp(&(MemoriaCfg){
-                 .src = args->effect->sift_name[at], .other = args->name, .bytes = (embed_word)args->length}) == 0))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// one place where the sift found its needle. The grammar's directive mark marks its line, and each line that it carries
-// on to, where a line ends with the grammar's mark for that. The lex of the lines decides by their roles which are
-// directives. A name marks its line
-static void effect_sift_hit(const EachAtCfg *args)
-{
-    CliEffectSiftHit *const hit = (CliEffectSiftHit *)args->context;
-    CliEffectSifted *const sifted = hit->sifted;
-    const unsigned long long at = args->at;
-    const unsigned int line = EMBED_CALL(effect_sift_line, EffectSiftCtx, .sifted = sifted, .at = at);
-    if (hit->directive)
-    {
-        for (unsigned int each = line; each < sifted->lines; each += 1u)
-        {
-            sifted->taken[each] = 1u;
-            // the line's end before its newline, a carriage return passed over
-            unsigned long long last = sifted->start[each + 1u] - 1ULL;
-            last -= ((last > sifted->start[each]) && (sifted->text[last - 1ULL] == '\r')) ? 1ULL : 0ULL;
-            const int carries = (hit->continued_length != 0ULL) &&
-                                ((last - sifted->start[each]) >= hit->continued_length) &&
-                                (memor.cmp(&(MemoriaCfg){.src = sifted->text + last - hit->continued_length,
-                                                         .other = hit->continued,
-                                                         .bytes = (embed_word)hit->continued_length}) == 0);
-            if (!carries)
-            {
-                break;
-            }
-        }
-        return;
-    }
-    // the lex of the line decides by its grammar's roles whether the hit is the name
-    const int viewed = (line >= hit->view_from) && (line < hit->view_to);
-    if ((line < hit->before) || viewed)
-    {
-        sifted->taken[line] = 1u;
-        sifted->named[line] = 1u;
-    }
-}
-
-// one declaration that a sifted read's lexed lines name, passed on at the branch's line it is on. That line gets a mark
-// where it declares a name that the walk sifts for
-static void effect_sift_declaring(const DeclaredCfg *args)
-{
-    const CliEffectSiftDeclaring *const declaring = (const CliEffectSiftDeclaring *)args->context;
-    const unsigned int line = (args->line < declaring->origins) ? declaring->origin[args->line] : args->line;
-    if ((declaring->sifted != NULL) && (declaring->sifted->declares != NULL) && (line < declaring->sifted->lines) &&
-        EMBED_CALL(effect_sift_named, EffectSiftCtx, .effect = (CliEffect *)declaring->effect, .name = args->name,
-                   .length = args->length))
-    {
-        declaring->sifted->declares[line] = 1u;
-    }
-    if (declaring->each != NULL)
-    {
-        EMBED_CALL(declaring->each, DeclaredCfg, .context = declaring->context, .name = args->name,
-                   .length = args->length, .type = args->type, .line = line);
-    }
-}
-
-// the lines of the branch that `marked` marks, lexed alone and joined in one copy, into `read`. Each leaf's bytes and
-// line are those of the branch it is in, and the code passes each declaration to `each` at its line. With
-// `sifted->declares` set, each line that declares a name that the walk sifts for gets a mark. Returns 1, or 0 where the
-// cells or the grammar refused them
-EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
-{
-    const CliEffectSifted *const sifted = args->sifted;
-    unsigned int count = 0u;
-    unsigned long long bytes = 1ULL;
-    for (unsigned int line = 0u; line < sifted->lines; line += 1u)
-    {
-        if (args->marked[line] != 0u)
-        {
-            count += 1u;
-            bytes += sifted->start[line + 1u] - sifted->start[line];
-        }
-    }
-    *args->read = (CliLeafRead){sifted->text, NULL, 0u, 0u, sifted->lines, NULL, 0, NULL, NULL, 0};
-    args->read->size = sifted->size;
-    if (count == 0u)
-    {
-        return 1;
-    }
-    char *const joined = g_platform_guard->temporary_buf_alloc(bytes, g_code_owner);
-    unsigned int *const origin =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(unsigned int), g_code_owner);
-    unsigned long long *const joined_at =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(unsigned long long), g_code_owner);
-    int leaved = (joined != NULL) && (origin != NULL) && (joined_at != NULL);
-    unsigned long long used = 0ULL;
-    unsigned int placed = 0u;
-    for (unsigned int line = 0u; leaved && (line < sifted->lines); line += 1u)
-    {
-        if (args->marked[line] == 0u)
-        {
-            continue;
-        }
-        // the line's bytes to before its newline, and a newline after them
-        const unsigned long long from = sifted->start[line];
-        const unsigned long long to = sifted->start[line + 1u] - 1ULL;
-        origin[placed] = line;
-        joined_at[placed] = used;
-        memor.cpy(&(MemoriaCfg){.dst = joined + used, .src = sifted->text + from, .bytes = (embed_word)(to - from)});
-        used += to - from;
-        joined[used] = '\n';
-        used += 1ULL;
-        placed += 1u;
-    }
-    CliEffectSiftDeclaring declaring = {args->each, args->context, origin,
-                                        placed,     args->effect,  (CliEffectSifted *)sifted};
-    leaved = leaved && EMBED_CALL(cli_symbols_path_internal.leaves_declare, CliSymbolsPathCtx, .path = args->path,
-                                  .state = "root", .text = joined, .size = used, .read = args->read,
-                                  .each = effect_sift_declaring, .context = &declaring);
-    // each leaf moved to the bytes and the line of the branch its lexed line came from
-    for (unsigned int at = 0u; leaved && (at < args->read->count); at += 1u)
-    {
-        CliLeaf *const leaf = &args->read->leaf[at];
-        const unsigned int lexed = (leaf->line < placed) ? leaf->line : (placed - 1u);
-        const unsigned long long base = sifted->start[origin[lexed]];
-        leaf->from = base + (leaf->from - joined_at[lexed]);
-        leaf->to = base + (leaf->to - joined_at[lexed]);
-        leaf->line = origin[lexed];
-    }
-    args->read->text = sifted->text;
-    args->read->size = sifted->size;
-    args->read->lines = sifted->lines;
-    args->read->first = NULL;
-    g_platform_guard->buf_release(joined_at, g_code_owner);
-    g_platform_guard->buf_release(origin, g_code_owner);
-    g_platform_guard->buf_release(joined, g_code_owner);
-    return leaved;
-}
-
-// the last line of the statement whose name the line `line` declares: the line it ends on at the depth it starts at. A
-// body after its head goes to the bracket that closes it. The code lexes a window of lines at a time, and the window
-// doubles while the statement runs past it, CLI_EFFECT_STATEMENT_LINES lines at max
-EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
-{
-    CliEffectSifted *const sifted = args->sifted;
-    unsigned char *const window = g_platform_guard->temporary_buf_alloc(sifted->lines, g_code_owner);
-    if (window == NULL)
-    {
-        return args->line;
-    }
-    unsigned int end = args->line;
-    for (unsigned int span = 64u; span <= CLI_EFFECT_STATEMENT_LINES; span *= 2u)
-    {
-        const unsigned int last = ((sifted->lines - args->line) < span) ? sifted->lines : (args->line + span);
-        mmgr_buf_zero(window, sifted->lines);
-        memor.set(&(MemoriaCfg){.dst = window + args->line, .val = 1, .bytes = (embed_word)(last - args->line)});
-        CliLeafRead read;
-        unsigned char *const declares = sifted->declares;
-        sifted->declares = NULL;
-        const int lexed = EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = args->effect, .path = args->path,
-                                     .sifted = sifted, .marked = window, .read = &read, .each = NULL, .context = NULL);
-        sifted->declares = declares;
-        unsigned int depth = 0u;
-        int body = 0;
-        int ended = 0;
-        for (unsigned int leaf = 0u; lexed && !ended && (leaf < read.count); leaf += 1u)
-        {
-            const CliLeaf *const one = &read.leaf[leaf];
-            if ((one->is & (CLI_LEAF_STRING | CLI_LEAF_COMMENT)) != 0u)
-            {
-                continue;
-            }
-            if ((depth == 0u) && ((one->is & CLI_LEAF_DIRECTIVE) != 0u) && (one->line != args->line))
-            {
-                end = (one->line > args->line) ? (one->line - 1u) : args->line;
-                ended = 1;
-                continue;
-            }
-            body |=
-                (depth == 0u) && ((one->is & (CLI_LEAF_REGION | CLI_LEAF_OPEN)) == (CLI_LEAF_REGION | CLI_LEAF_OPEN));
-            const int opens = (one->is & CLI_LEAF_OPEN) != 0u;
-            const int closes = (one->is & CLI_LEAF_CLOSE) != 0u;
-            depth += opens ? 1u : 0u;
-            depth -= (closes && (depth > 0u)) ? 1u : 0u;
-            if ((depth == 0u) && ((body && closes) || (!body && ((one->is & CLI_LEAF_STATEMENT) != 0u))))
-            {
-                end = one->line;
-                ended = 1;
-            }
-        }
-        g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-        if (ended || (last == sifted->lines))
-        {
-            end = ended ? end : (last - 1u);
-            break;
-        }
-    }
-    g_platform_guard->buf_release(window, g_code_owner);
-    return end;
-}
-
-// the branch, `size` bytes of `text`, indexed into `sifted`: each line's first byte, one past the end after the last,
-// and every line without a mark. Each is in a cell of its own, which effect_sift_index_free gives back. Returns 1, or 0
-// where the cells cannot meet them
-EMBED_INLINE int effect_sift_index(const EffectSiftCtx *args)
-{
-    CliEffectSifted *const sifted = args->sifted;
-    const char *const text = args->bytes;
-    const unsigned long long size = args->size;
-    unsigned int lines = 1u;
-    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
-    {
-        const char *const newline =
-            memor.chr(&(MemoriaCfg){.src = text + at, .val = '\n', .bytes = (embed_word)(size - at)});
-        if (newline == NULL)
-        {
-            break;
-        }
-        lines += 1u;
-        // the newline is at or past `at`, inside the text
-        at = (unsigned long long)(newline - text);
-    }
-    *sifted = (CliEffectSifted){text, size, NULL, lines, NULL, NULL, NULL};
-    sifted->start = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)lines + 1ULL) * sizeof(unsigned long long), g_code_owner);
-    sifted->taken = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
-    sifted->declares = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
-    sifted->named = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
-    if ((sifted->start == NULL) || (sifted->taken == NULL) || (sifted->declares == NULL) || (sifted->named == NULL))
-    {
-        return 0;
-    }
-    mmgr_buf_zero(sifted->taken, lines);
-    mmgr_buf_zero(sifted->declares, lines);
-    mmgr_buf_zero(sifted->named, lines);
-    unsigned int line = 0u;
-    sifted->start[0] = 0ULL;
-    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
-    {
-        if (text[at] == '\n')
-        {
-            line += 1u;
-            sifted->start[line] = at + 1ULL;
-        }
-    }
-    // the line after the last starts one past the end, as though a newline ended the text
-    sifted->start[lines] = size + 1ULL;
-    return 1;
-}
-
-// the cells of the index `sifted` given back
-EMBED_INLINE void effect_sift_index_free(const EffectSiftCtx *args)
-{
-    g_platform_guard->buf_release(args->sifted->named, g_code_owner);
-    g_platform_guard->buf_release(args->sifted->declares, g_code_owner);
-    g_platform_guard->buf_release(args->sifted->taken, g_code_owner);
-    g_platform_guard->buf_release(args->sifted->start, g_code_owner);
-}
-
-// the branch at `path`, `size` bytes of `text`, read as a sifted walk reads it into `read`. The sift finds each mark of
-// the grammar that opens a directive, and each place where a name that the walk sifts for is whole. The code lexes only
-// those lines, and the view's lines where the walk starts from this branch. There it takes a name's hits only above
-// `upto`. The code reads each line that declares a name that the walk sifts for on to the statement's end. Every
-// declaration that the lines name goes to `each` at its line: 1, or 0 where the cells or the grammar refused it
-EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
-{
-    CliEffect *const effect = args->effect;
-    const char *const text = args->bytes;
-    const unsigned long long size = args->size;
-    // the read holds no leaves until a lex fills it. Thus a read that the cells refuse gives back nothing
-    *args->read = (CliLeafRead){text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 0};
-    args->read->size = size;
-    CliEffectSifted sifted;
-    int leaved = EMBED_CALL(effect_sift_index, EffectSiftCtx, .sifted = &sifted, .bytes = text, .size = size);
-    const unsigned int lines = sifted.lines;
-    unsigned char *const taken = sifted.taken;
-    unsigned char *const declares = sifted.declares;
-    // the directives by the marks of the branch's grammar, then the view's lines where the walk starts here, then each
-    // name that it sifts for. The sift finds no directive where the grammar names no mark
-    LanguageGrammar grammar = {0};
-    (void)cli_symbols_grammar_read(&(CliSymbolsGrammarReadCtx){.path = args->path, .grammar_out = &grammar});
-    const char *const mark = grammar.directive_mark;
-    const char *const continued = grammar.directive_continued;
-    const unsigned long long mark_length = cellul.len(&(CatenaFinitaCfg){.src = mark, .cap = LANGUAGE_MARK_MAX});
-    CliEffectSiftHit hit = {
-        &sifted, mark_length, 1,         0u,
-        0u,      0u,          continued, cellul.len(&(CatenaFinitaCfg){.src = continued, .cap = LANGUAGE_MARK_MAX})};
-    if (leaved && (mark_length != 0ULL))
-    {
-        (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)text,
-                         .length = size, .needle = (const unsigned char *)mark, .needle_length = mark_length, .fold = 0,
-                         .found = effect_sift_hit, .context = &hit);
-    }
-    const unsigned int view_from = args->starting ? effect->view_from : 0u;
-    const unsigned int view_to = args->starting ? ((effect->view_to < lines) ? effect->view_to : lines) : 0u;
-    if (leaved && (view_from < view_to))
-    {
-        memor.set(&(MemoriaCfg){.dst = taken + view_from, .val = 1u, .bytes = view_to - view_from});
-    }
-    hit = (CliEffectSiftHit){&sifted, 0ULL, 0, args->starting ? args->upto : lines, view_from, view_to, NULL, 0ULL};
-    for (unsigned int name = 0u; leaved && (name < effect->sift_names); name += 1u)
-    {
-        hit.length = effect->sift_length[name];
-        (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)text,
-                         .length = size, .needle = (const unsigned char *)effect->sift_name[name],
-                         .needle_length = effect->sift_length[name], .fold = 0, .found = effect_sift_hit,
-                         .context = &hit);
-    }
-    // the code lexes the lines that a name is on once, to learn which declare it, and reads each of those to its
-    // statement's end
-    CliLeafRead found;
-    leaved =
-        leaved && EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
-                             .marked = sifted.named, .read = &found, .each = NULL, .context = NULL);
-    if (leaved)
-    {
-        g_platform_guard->buf_release(found.leaf, g_leaves_owner);
-    }
-    unsigned int reached = 0u;
-    for (unsigned int line = 0u; leaved && (line < lines); line += 1u)
-    {
-        if ((declares[line] == 0u) || (line < reached))
-        {
-            continue;
-        }
-        const unsigned int end = EMBED_CALL(effect_sift_statement_end, EffectSiftCtx, .effect = effect,
-                                            .path = args->path, .sifted = &sifted, .line = line);
-        memor.set(&(MemoriaCfg){.dst = taken + line, .val = 1u, .bytes = (end >= line) ? ((end - line) + 1u) : 0u});
-        reached = end + 1u;
-    }
-    sifted.declares = NULL;
-    leaved =
-        leaved && EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
-                             .marked = taken, .read = args->read, .each = args->each, .context = args->context);
-    sifted.declares = declares;
-    EMBED_CALL(effect_sift_index_free, EffectSiftCtx, .sifted = &sifted);
-    return leaved;
-}
-
-// the names that the view's lines of the branch that the walk starts from hold, put among those that the walk sifts
-// for. That is each leaf that its grammar names a name or a type, but not one that declares, and not a string's or a
-// comment's. The code lexes the lines alone and lets them go
-EMBED_INLINE void effect_sift_view_names(const EffectSiftCtx *args)
-{
-    CliEffect *const effect = args->effect;
-    CliEffectSifted sifted;
-    if (!EMBED_CALL(effect_sift_index, EffectSiftCtx, .sifted = &sifted, .bytes = effect->start_text,
-                    .size = effect->start_size))
-    {
-        EMBED_CALL(effect_sift_index_free, EffectSiftCtx, .sifted = &sifted);
-        effect->refused = 1;
-        return;
-    }
-    const unsigned int to = (effect->view_to < sifted.lines) ? effect->view_to : sifted.lines;
-    memor.set(&(MemoriaCfg){.dst = sifted.taken + effect->view_from,
-                            .val = 1u,
-                            .bytes = (to > effect->view_from) ? (to - effect->view_from) : 0u});
-    unsigned char *const declares = sifted.declares;
-    sifted.declares = NULL;
-    CliLeafRead read;
-    const int lexed =
-        EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
-                   .marked = sifted.taken, .read = &read, .each = NULL, .context = NULL);
-    sifted.declares = declares;
-    const unsigned long long named = CLI_LEAF_NAME | CLI_LEAF_TYPE;
-    const unsigned long long passed = CLI_LEAF_DECLARES | CLI_LEAF_STRING | CLI_LEAF_COMMENT;
-    for (unsigned int leaf = 0u; lexed && (leaf < read.count); leaf += 1u)
-    {
-        const CliLeaf *const one = &read.leaf[leaf];
-        if (((one->is & named) == 0u) || ((one->is & passed) != 0u))
-        {
-            continue;
-        }
-        const char *const text = effect->start_text + one->from;
-        const unsigned long long length = one->to - one->from;
-        if (EMBED_CALL(effect_sift_named, EffectSiftCtx, .effect = effect, .name = text, .length = length))
-        {
-            continue;
-        }
-        if (effect->sift_names >= effect->sift_capacity)
-        {
-            break;
-        }
-        effect->sift_name[effect->sift_names] = text;
-        effect->sift_length[effect->sift_names] = length;
-        effect->sift_names += 1u;
-    }
-    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
-    EMBED_CALL(effect_sift_index_free, EffectSiftCtx, .sifted = &sifted);
 }
 
 static void cli_effect_walk(const SymbolsEffectCtx *args);
@@ -4486,8 +3540,8 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     // a sifted walk lexes only the lines the sift finds; every other walk lexes the branch whole
     const int leaved =
         effect->sifting
-            ? EMBED_CALL(effect_sift_read, EffectSiftCtx, .effect = effect, .path = path, .bytes = text, .size = size,
-                         .read = &branch->read, .each = declares ? cli_effect_declaring : NULL,
+            ? EMBED_CALL(symbols_effect_sift_read, EffectSiftCtx, .effect = effect, .path = path, .bytes = text,
+                         .size = size, .read = &branch->read, .each = declares ? cli_effect_declaring : NULL,
                          .context = declares ? &declaring : NULL, .starting = !from_disk, .upto = args->upto)
             : EMBED_CALL(cli_symbols_path_internal.leaves_declare, CliSymbolsPathCtx, .path = path, .state = "root",
                          .text = text, .size = size, .read = &branch->read,
@@ -4526,29 +3580,11 @@ unsigned int cli_effect_scale_first(void)
     return EMBED_ATOMIC_LOAD(&s_effect_scale);
 }
 
-// the least scale whose lists and texts fit what `effect` put in them
-static unsigned int effect_scale_held(const CliEffect *effect)
-{
-    unsigned int scale = 0u;
-    for (; scale < (CLI_EFFECT_SCALES - 1u); scale += 1u)
-    {
-        const unsigned int down = (CLI_EFFECT_SCALES - 1u) - scale;
-        const unsigned int list = CLI_EFFECT_LIST_MAX >> down;
-        if ((effect->branches_read <= list) && (effect->macros <= list) && (effect->seens <= list) &&
-            (effect->walks <= list) && (effect->value_leaves <= (CLI_EFFECT_VALUES_MAX >> down)) &&
-            (effect->text.at < (CLI_EFFECT_TEXT_CAPACITY >> down)))
-        {
-            break;
-        }
-    }
-    return scale;
-}
-
 int cli_effect_scale_again(const CliEffect *effect)
 {
     if (!effect->refused)
     {
-        EMBED_ATOMIC_STORE(&s_effect_scale, effect_scale_held(effect));
+        EMBED_ATOMIC_STORE(&s_effect_scale, symbols_effect_scale_held(effect));
         return 0;
     }
     const int again = effect->scale < (CLI_EFFECT_SCALES - 1u);
@@ -4656,7 +3692,7 @@ void cli_effect_alloc(const CliSymbolsPathEffectCtx *args)
     // a sifted walk sifts for the names the view's lines hold, and for those the slice asked it to besides
     if (args->effect->sifting && (args->effect->start_text != NULL))
     {
-        EMBED_CALL(effect_sift_view_names, EffectSiftCtx, .effect = args->effect, .path = path);
+        EMBED_CALL(symbols_effect_sift_view_names, EffectSiftCtx, .effect = args->effect, .path = path);
     }
     EMBED_CALL(cli_effect_walk, SymbolsEffectCtx, .effect = args->effect, .path = path, .upto = args->line_u32,
                .depth = 0u);
@@ -5262,161 +4298,6 @@ int symbols_signature_read(const SymbolsPathTextSizeOutCfg *args)
 // file finds a function's callers from its name's usages (symbols.c), each grouped under the function of its
 // file that it is in. It finds its callees from the calls in its body, each grouped under its definition in effect
 
-// One function of a file's leaves: its head's first leaf, and the bracket that opens its region. Also the leaf after
-// the one that closes it, and the leaf that declares its name
-typedef struct
-{
-    unsigned int head;
-    unsigned int open;
-    unsigned int end;
-    unsigned int name;
-} CliCallsFunction;
-// A file read for its calls: its text, `open_text`'s or the disk's mapped, and its size and which. Also its leaves, and
-// its functions in a line, how many
-typedef struct
-{
-    char *text;
-    unsigned long long size;
-    int mapped;
-    CliLeafRead read;
-    int leaved;
-    PlatformText functions;
-    unsigned int count;
-} CliCallsFile;
-// The found calls: each one, and its paths with a zero after each. Also the file that the code reads the usages in
-typedef struct
-{
-    PlatformText found;
-    PlatformText paths;
-    unsigned int count;
-} CliCallsFound;
-// the max bytes the regions, the calls and the usages each grow to
-#define CLI_CALLS_CAPACITY (4ULL << 20u)
-
-// One found call: the file and line of its definition in effect, or of the function that it is in, a place among the
-// paths. Also its name's span, and where the call is
-typedef struct
-{
-    unsigned long long path;
-    unsigned int line;
-    unsigned int from;
-    unsigned int to;
-    SymbolPosition site;
-} CliCallFound;
-
-typedef struct
-{
-    const CliLeafRead *read;
-    unsigned int leaf;
-    const CliCallsFile *file;
-    unsigned int at;
-    CliCallsFile *file_out;
-    const char *path;
-    OpenText open_text;
-    void *open_text_context;
-    unsigned int line;
-    int body;
-    CliCallsFunction one;
-    const SymbolPosition *sites;
-    unsigned int count;
-    CallReached each;
-    void *context;
-    const CliCallsFound *calls_read;
-    CliCallsFound *calls;
-    unsigned int from;
-    unsigned int to;
-    SymbolPosition site;
-    unsigned int col;
-    const CliCallsFound *usages;
-    unsigned int first;
-    unsigned int end;
-} SymbolsCallsCtx;
-// the column of the leaf `leaf` of `read` on its line, in UTF-16 units
-EMBED_INLINE unsigned int calls_col(const SymbolsCallsCtx *args)
-{
-    unsigned long long start = args->read->leaf[args->leaf].from;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->read->text, .at = start,
-                       .set = "\n");
-    // a line's units are below 2^32
-    return (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->read->text + start,
-                                    .size = args->read->leaf[args->leaf].from - start);
-}
-
-// whether the leaf `leaf` of `read` is a call: a name its grammar names a call
-EMBED_INLINE int calls_is_call(const SymbolsCallsCtx *args)
-{
-    const CliLeafRead *read = args->read;
-    unsigned int leaf = args->leaf;
-    return EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                      .roles = CLI_LEAF_NAME | CLI_LEAF_CALL);
-}
-
-// the function at `at` of the file's
-EMBED_INLINE CliCallsFunction calls_function_at(const SymbolsCallsCtx *args)
-{
-    CliCallsFunction one;
-    memor.cpy(&(MemoriaCfg){
-        .dst = &one, .src = args->file->functions.cell + ((embed_word)args->at * sizeof(one)), .bytes = sizeof(one)});
-    return one;
-}
-
-// the functions of the file's leaves, read. Each is a region that its grammar's opening bracket opens at no depth,
-// whose head holds the leaf that declares a function. Its head goes after the last statement's end, or region at no
-// depth, or the last directive's line
-EMBED_INLINE void calls_functions_read(const SymbolsCallsCtx *args)
-{
-    const CliLeafRead *const read = &args->file_out->read;
-    unsigned int depth = 0u;
-    unsigned int statement = 0u;
-    unsigned int open = 0u;
-    unsigned int directive_line = SLICE_NOWHERE;
-    for (unsigned int leaf = 0u; leaf < read->count; leaf += 1u)
-    {
-        if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                       .roles = CLI_LEAF_REGION | CLI_LEAF_OPEN))
-        {
-            open = (depth == 0u) ? leaf : open;
-            depth += 1u;
-            continue;
-        }
-        if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                       .roles = CLI_LEAF_REGION | CLI_LEAF_CLOSE) &&
-            (depth > 0u))
-        {
-            depth -= 1u;
-            if (depth > 0u)
-            {
-                continue;
-            }
-            unsigned int name = JSON_NONE;
-            unsigned int head = statement;
-            while ((name == JSON_NONE) && (head < open))
-            {
-                name = EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                  .leaf = head, .roles = CLI_LEAF_DECLARES | CLI_LEAF_FUNCTION)
-                           ? head
-                           : JSON_NONE;
-                head += 1u;
-            }
-            const CliCallsFunction one = {statement, open, leaf + 1u, name};
-            if (name != JSON_NONE)
-            {
-                mmgr_line_put_n(&args->file_out->functions.line, (const char *)&one, sizeof(one));
-                args->file_out->count += 1u;
-            }
-            statement = leaf + 1u;
-            continue;
-        }
-        directive_line = ((read->leaf[leaf].is & CLI_LEAF_DIRECTIVE) != 0u) ? read->leaf[leaf].line : directive_line;
-        if ((depth == 0u) && ((read->leaf[leaf].line == directive_line) ||
-                              EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                         .leaf = leaf, .roles = CLI_LEAF_STATEMENT)))
-        {
-            statement = leaf + 1u;
-        }
-    }
-}
-
 // the tree's file at `path` read: its text, `open_text`'s else the disk's, its leaves and its functions. 1, 0 where it
 // has no text or its language is not one that this file reads, or -1 where the cells cannot meet it
 static int calls_file_read(const SymbolsCallsCtx *args)
@@ -5453,69 +4334,8 @@ static int calls_file_read(const SymbolsCallsCtx *args)
     {
         return -1;
     }
-    EMBED_CALL(calls_functions_read, SymbolsCallsCtx, .file_out = file);
+    EMBED_CALL(symbols_calls_functions_read, SymbolsCallsCtx, .file_out = file);
     return mmgr_line_ok(&file->functions.line) ? 1 : -1;
-}
-
-// the place among the file's functions of the one whose name is on `line`, else where `body` is 1 whose head or
-// body does: JSON_NONE where none does
-EMBED_INLINE unsigned int calls_function_on(const SymbolsCallsCtx *args)
-{
-    for (unsigned int at = 0u; at < args->file->count; at += 1u)
-    {
-        const CliCallsFunction one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = args->file, .at = at);
-        if (args->file->read.leaf[one.name].line == args->line)
-        {
-            return at;
-        }
-    }
-    for (unsigned int at = 0u; args->body && (at < args->file->count); at += 1u)
-    {
-        const CliCallsFunction one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = args->file, .at = at);
-        if ((args->file->read.leaf[one.head].line <= args->line) &&
-            (args->file->read.leaf[one.end - 1u].line >= args->line))
-        {
-            return at;
-        }
-    }
-    return JSON_NONE;
-}
-
-// the function `one` of the file at `path` passed to `each` with the calls `sites`, `count` of them
-EMBED_INLINE void calls_dispatch(const SymbolsCallsCtx *args)
-{
-    unsigned long long length = 0ULL;
-    const char *const name =
-        EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx, .read_read = &args->file->read,
-                   .leaf = args->one.name, .length_pointer = &length);
-    const unsigned int from = EMBED_CALL(calls_col, SymbolsCallsCtx, .read = &args->file->read, .leaf = args->one.name);
-    const unsigned int width =
-        (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = name, .size = length);
-    EMBED_CALL(args->each, CallReachedCfg, .context = args->context, .path = args->path,
-               .line = args->file->read.leaf[args->one.name].line, .from = from, .to = from + width, .name = name,
-               .length = length, .sites = args->sites, .count = args->count);
-}
-
-// the file's cells given back: its functions, its leaves where it read them and its text, mapped or
-// read
-EMBED_INLINE void calls_file_released(const SymbolsCallsCtx *args)
-{
-    platform_text_ended(&args->file_out->functions);
-    if (args->file_out->leaved)
-    {
-        g_platform_guard->buf_release(args->file_out->read.leaf, g_leaves_owner);
-        args->file_out->read.leaf = NULL;
-        args->file_out->read.count = 0u;
-        args->file_out->read.capacity = 0u;
-    }
-    if (args->file_out->mapped && (args->file_out->text != NULL))
-    {
-        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file_out->text), g_code_owner);
-    }
-    else
-    {
-        g_platform_guard->buf_release(args->file_out->text, g_code_owner);
-    }
 }
 
 static int cli_symbols_function_at_run(const SymbolsPathContextLineCfg *args)
@@ -5523,21 +4343,21 @@ static int cli_symbols_function_at_run(const SymbolsPathContextLineCfg *args)
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
                            .open_text = args->open_text, .open_text_context = args->open_text_context);
-    const unsigned int at =
-        (found == 1) ? EMBED_CALL(calls_function_on, SymbolsCallsCtx, .file = &file, .line = args->line, .body = 1)
-                     : JSON_NONE;
+    const unsigned int at = (found == 1) ? EMBED_CALL(symbols_calls_function_on, SymbolsCallsCtx, .file = &file,
+                                                      .line = args->line, .body = 1)
+                                         : JSON_NONE;
     found = ((found == 1) && (at == JSON_NONE)) ? 0 : found;
     if (found == 1)
     {
-        EMBED_CALL(calls_dispatch, SymbolsCallsCtx, .file = &file, .path = args->path,
-                   .one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = &file, .at = at), .sites = NULL,
-                   .count = 0u, .each = args->each, .context = args->context);
+        EMBED_CALL(symbols_calls_dispatch, SymbolsCallsCtx, .file = &file, .path = args->path,
+                   .one = EMBED_CALL(symbols_calls_function_at, SymbolsCallsCtx, .file = &file, .at = at),
+                   .sites = NULL, .count = 0u, .each = args->each, .context = args->context);
     }
     if (found < 0)
     {
         mmgr_line_put(args->err_msg, command_line_message("symbols-calls.not-enough-memory-functions"));
     }
-    EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
+    EMBED_CALL(symbols_calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
 }
 
@@ -5563,67 +4383,13 @@ int symbols_function_at(const SymbolsPathContextLineCfg *args)
     return call.result;
 }
 
-// the call at `at` of those found
-EMBED_INLINE CliCallFound calls_found_at(const SymbolsCallsCtx *args)
-{
-    CliCallFound one;
-    memor.cpy(&(MemoriaCfg){
-        .dst = &one, .src = args->calls_read->found.cell + ((embed_word)args->at * sizeof(one)), .bytes = sizeof(one)});
-    return one;
-}
-
-// a call put after the found ones: the file and span that key its group, and where it is
-EMBED_INLINE void calls_found_append(const SymbolsCallsCtx *args)
-{
-    const CliCallFound one = {platform_text_size(&args->calls->paths), args->line, args->from, args->to, args->site};
-    mmgr_line_put(&args->calls->paths.line, args->path);
-    mmgr_line_ch(&args->calls->paths.line, '\0');
-    mmgr_line_put_n(&args->calls->found.line, (const char *)&one, sizeof(one));
-    args->calls->count += 1u;
-}
-
-// a usage of the function's name put among those found as its path, its line and its span
-static void calls_usage_append(const UsageCfg *args)
-{
-    const char *path = args->path;
-    unsigned int line = args->line;
-    unsigned int from = args->from;
-    unsigned int to = args->to;
-    EMBED_CALL(calls_found_append, SymbolsCallsCtx, .calls = (CliCallsFound *)args->context, .path = path, .line = line,
-               .from = from, .to = to, .site = (SymbolPosition){line, from});
-}
-
-// the calls found begun, 1, or 0 where the cells cannot meet them; and given back
-EMBED_INLINE int calls_found_begin(const SymbolsCallsCtx *args)
-{
-    CliCallsFound *calls = args->calls;
-    platform_text_begun(&calls->found, CLI_CALLS_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
-    platform_text_begun(&calls->paths, CLI_CALLS_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
-    calls->count = 0u;
-    return (calls->found.cell != NULL) && (calls->paths.cell != NULL);
-}
-
-// the leaf of `file` at `line`, `col` in UTF-16 units, `file->read.count` where none starts there
-EMBED_INLINE unsigned int calls_leaf_at(const SymbolsCallsCtx *args)
-{
-    for (unsigned int leaf = 0u; leaf < args->file->read.count; leaf += 1u)
-    {
-        if ((args->file->read.leaf[leaf].line == args->line) &&
-            (EMBED_CALL(calls_col, SymbolsCallsCtx, .read = &args->file->read, .leaf = leaf) == args->col))
-        {
-            return leaf;
-        }
-    }
-    return args->file->read.count;
-}
-
 // the usages of one file among those found from `first` to before `end`. Each is a call grouped under the function that
 // it is in. Each function goes to `each` with its calls' places
 EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
 {
     const char *const path =
         args->usages->paths.cell +
-        EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = args->usages, .at = args->first).path;
+        EMBED_CALL(symbols_calls_found_at, SymbolsCallsCtx, .calls_read = args->usages, .at = args->first).path;
     CliCallsFile file;
     const int read = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = path,
                                 .open_text = args->open_text, .open_text_context = args->open_text_context);
@@ -5636,12 +4402,13 @@ EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
         SymbolPosition site = {0u, 0u};
         if (at < args->end)
         {
-            site = EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = args->usages, .at = at).site;
+            site = EMBED_CALL(symbols_calls_found_at, SymbolsCallsCtx, .calls_read = args->usages, .at = at).site;
             const unsigned int leaf =
-                EMBED_CALL(calls_leaf_at, SymbolsCallsCtx, .file = &file, .line = site.line, .col = site.col);
+                EMBED_CALL(symbols_calls_leaf_at, SymbolsCallsCtx, .file = &file, .line = site.line, .col = site.col);
             function = ((leaf < file.read.count) &&
-                        EMBED_CALL(calls_is_call, SymbolsCallsCtx, .read = &file.read, .leaf = leaf))
-                           ? EMBED_CALL(calls_function_on, SymbolsCallsCtx, .file = &file, .line = site.line, .body = 1)
+                        EMBED_CALL(symbols_calls_is_call, SymbolsCallsCtx, .read = &file.read, .leaf = leaf))
+                           ? EMBED_CALL(symbols_calls_function_on, SymbolsCallsCtx, .file = &file, .line = site.line,
+                                        .body = 1)
                            : JSON_NONE;
             if (function == JSON_NONE)
             {
@@ -5650,8 +4417,8 @@ EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
         }
         if ((current != JSON_NONE) && ((function != current) || (count == CLI_SYMBOLS_PARAMS)))
         {
-            EMBED_CALL(calls_dispatch, SymbolsCallsCtx, .file = &file, .path = path,
-                       .one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = &file, .at = current),
+            EMBED_CALL(symbols_calls_dispatch, SymbolsCallsCtx, .file = &file, .path = path,
+                       .one = EMBED_CALL(symbols_calls_function_at, SymbolsCallsCtx, .file = &file, .at = current),
                        .sites = sites, .count = count, .each = args->each, .context = args->context);
             count = 0u;
         }
@@ -5662,7 +4429,7 @@ EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
             count += 1u;
         }
     }
-    EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
+    EMBED_CALL(symbols_calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return read >= 0;
 }
 
@@ -5671,23 +4438,24 @@ static int cli_symbols_callers_run(const SymbolsPathContextLineCfg *args)
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
                            .open_text = args->open_text, .open_text_context = args->open_text_context);
-    const unsigned int at =
-        (found == 1) ? EMBED_CALL(calls_function_on, SymbolsCallsCtx, .file = &file, .line = args->line, .body = 0)
-                     : JSON_NONE;
+    const unsigned int at = (found == 1) ? EMBED_CALL(symbols_calls_function_on, SymbolsCallsCtx, .file = &file,
+                                                      .line = args->line, .body = 0)
+                                         : JSON_NONE;
     found = ((found == 1) && (at == JSON_NONE)) ? 0 : found;
     CliCallsFound usages;
-    if ((found == 1) && !EMBED_CALL(calls_found_begin, SymbolsCallsCtx, .calls = &usages))
+    if ((found == 1) && !EMBED_CALL(symbols_calls_found_begin, SymbolsCallsCtx, .calls = &usages))
     {
         found = -1;
     }
     if (found == 1)
     {
-        const CliCallsFunction one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = &file, .at = at);
+        const CliCallsFunction one = EMBED_CALL(symbols_calls_function_at, SymbolsCallsCtx, .file = &file, .at = at);
         const unsigned int name_line = file.read.leaf[one.name].line;
-        const unsigned int name_col = EMBED_CALL(calls_col, SymbolsCallsCtx, .read = &file.read, .leaf = one.name);
+        const unsigned int name_col =
+            EMBED_CALL(symbols_calls_col, SymbolsCallsCtx, .read = &file.read, .leaf = one.name);
         found = (EMBED_CALL(symbols_path_context.usages, SymbolsPathContextCfg, .path = args->path, .line = name_line,
                             .col = name_col, .across = 1, .open_text = args->open_text,
-                            .open_text_context = args->open_text_context, .each_usage = calls_usage_append,
+                            .open_text_context = args->open_text_context, .each_usage = symbols_calls_usage_append,
                             .context = &usages, .err_msg = args->err_msg) < 0)
                     ? -1
                     : 1;
@@ -5700,9 +4468,10 @@ static int cli_symbols_callers_run(const SymbolsPathContextLineCfg *args)
                 (next < usages.count) &&
                 cellul.eq(&(CatenaFinitaCfg){
                     .src = usages.paths.cell +
-                           EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = &usages, .at = next).path,
-                    .other = usages.paths.cell +
-                             EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = &usages, .at = first).path,
+                           EMBED_CALL(symbols_calls_found_at, SymbolsCallsCtx, .calls_read = &usages, .at = next).path,
+                    .other =
+                        usages.paths.cell +
+                        EMBED_CALL(symbols_calls_found_at, SymbolsCallsCtx, .calls_read = &usages, .at = first).path,
                     .cap = POOL_BYTES});
             if (!same)
             {
@@ -5721,7 +4490,7 @@ static int cli_symbols_callers_run(const SymbolsPathContextLineCfg *args)
     {
         mmgr_line_put(args->err_msg, command_line_message("symbols-calls.not-enough-memory-callers"));
     }
-    EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
+    EMBED_CALL(symbols_calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
 }
 
@@ -5747,103 +4516,44 @@ int symbols_callers(const SymbolsPathContextLineCfg *args)
     return call.result;
 }
 
-// The definition of a call found as Go to Definition finds it: the calls found, and where the call is
-typedef struct
-{
-    CliCallsFound *calls;
-    SymbolPosition site;
-} CliCallsDefined;
-
-// a call's definition in effect put among the calls found, keyed by its file and line
-static void calls_defined_append(const UsageCfg *args)
-{
-    const char *path = args->path;
-    unsigned int line = args->line;
-    unsigned int from = args->from;
-    unsigned int to = args->to;
-    const CliCallsDefined *const defined = (const CliCallsDefined *)args->context;
-    EMBED_CALL(calls_found_append, SymbolsCallsCtx, .calls = defined->calls, .path = path, .line = line, .from = from,
-               .to = to, .site = defined->site);
-}
-
-// the calls found passed to `each` grouped by their definitions, each definition once with its calls' places, in the
-// order each was first called
-EMBED_INLINE void calls_callees_dispatch(const SymbolsCallsCtx *args)
-{
-    for (unsigned int at = 0u; at < args->calls_read->count; at += 1u)
-    {
-        const CliCallFound one = EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = args->calls_read, .at = at);
-        const char *const path = args->calls_read->paths.cell + one.path;
-        int earlier = 0;
-        SymbolPosition sites[CLI_SYMBOLS_PARAMS];
-        unsigned int count = 0u;
-        for (unsigned int other = 0u; other < args->calls_read->count; other += 1u)
-        {
-            const CliCallFound same =
-                EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = args->calls_read, .at = other);
-            const int matches = (same.line == one.line) &&
-                                cellul.eq(&(CatenaFinitaCfg){
-                                    .src = args->calls_read->paths.cell + same.path, .other = path, .cap = POOL_BYTES});
-            earlier |= matches && (other < at);
-            if (matches && (count < CLI_SYMBOLS_PARAMS))
-            {
-                sites[count] = same.site;
-                count += 1u;
-            }
-        }
-        if (!earlier)
-        {
-            unsigned long long length = 0ULL;
-            const unsigned int leaf = EMBED_CALL(calls_leaf_at, SymbolsCallsCtx, .file = args->file,
-                                                 .line = one.site.line, .col = one.site.col);
-            const char *const name =
-                (leaf < args->file->read.count)
-                    ? EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
-                                 .read_read = &args->file->read, .leaf = leaf, .length_pointer = &length)
-                    : "";
-            EMBED_CALL(args->each, CallReachedCfg, .context = args->context, .path = path, .line = one.line,
-                       .from = one.from, .to = one.to, .name = name, .length = length, .sites = sites, .count = count);
-        }
-    }
-}
-
 static int cli_symbols_callees_run(const SymbolsPathContextLineCfg *args)
 {
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
                            .open_text = args->open_text, .open_text_context = args->open_text_context);
-    const unsigned int at =
-        (found == 1) ? EMBED_CALL(calls_function_on, SymbolsCallsCtx, .file = &file, .line = args->line, .body = 0)
-                     : JSON_NONE;
+    const unsigned int at = (found == 1) ? EMBED_CALL(symbols_calls_function_on, SymbolsCallsCtx, .file = &file,
+                                                      .line = args->line, .body = 0)
+                                         : JSON_NONE;
     found = ((found == 1) && (at == JSON_NONE)) ? 0 : found;
     CliCallsFound calls;
-    if ((found == 1) && !EMBED_CALL(calls_found_begin, SymbolsCallsCtx, .calls = &calls))
+    if ((found == 1) && !EMBED_CALL(symbols_calls_found_begin, SymbolsCallsCtx, .calls = &calls))
     {
         found = -1;
     }
     if (found == 1)
     {
-        const CliCallsFunction one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = &file, .at = at);
+        const CliCallsFunction one = EMBED_CALL(symbols_calls_function_at, SymbolsCallsCtx, .file = &file, .at = at);
         for (unsigned int leaf = one.open; (found == 1) && (leaf < one.end); leaf += 1u)
         {
-            if (!EMBED_CALL(calls_is_call, SymbolsCallsCtx, .read = &file.read, .leaf = leaf))
+            if (!EMBED_CALL(symbols_calls_is_call, SymbolsCallsCtx, .read = &file.read, .leaf = leaf))
             {
                 continue;
             }
-            CliCallsDefined defined = {
-                &calls,
-                {file.read.leaf[leaf].line, EMBED_CALL(calls_col, SymbolsCallsCtx, .read = &file.read, .leaf = leaf)}};
-            found = (EMBED_CALL(symbols_path_context.definition, SymbolsPathContextCfg, .path = args->path,
-                                .line = defined.site.line, .col = defined.site.col, .open_text = args->open_text,
-                                .open_text_context = args->open_text_context, .each_usage = calls_defined_append,
-                                .context = &defined, .err_msg = args->err_msg) < 0)
-                        ? -1
-                        : 1;
+            CliCallsDefined defined = {&calls,
+                                       {file.read.leaf[leaf].line, EMBED_CALL(symbols_calls_col, SymbolsCallsCtx,
+                                                                              .read = &file.read, .leaf = leaf)}};
+            found =
+                (EMBED_CALL(symbols_path_context.definition, SymbolsPathContextCfg, .path = args->path,
+                            .line = defined.site.line, .col = defined.site.col, .open_text = args->open_text,
+                            .open_text_context = args->open_text_context, .each_usage = symbols_calls_defined_append,
+                            .context = &defined, .err_msg = args->err_msg) < 0)
+                    ? -1
+                    : 1;
         }
         if ((found == 1) && mmgr_line_ok(&calls.found.line) && mmgr_line_ok(&calls.paths.line))
         {
-            EMBED_CALL(calls_callees_dispatch, SymbolsCallsCtx, .calls_read = &calls, .file = &file, .each = args->each,
-                       .context = args->context);
+            EMBED_CALL(symbols_calls_callees_dispatch, SymbolsCallsCtx, .calls_read = &calls, .file = &file,
+                       .each = args->each, .context = args->context);
         }
         platform_text_ended(&calls.found);
         platform_text_ended(&calls.paths);
@@ -5852,7 +4562,7 @@ static int cli_symbols_callees_run(const SymbolsPathContextLineCfg *args)
     {
         mmgr_line_put(args->err_msg, command_line_message("symbols-calls.not-enough-memory-callees"));
     }
-    EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
+    EMBED_CALL(symbols_calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
 }
 
@@ -5889,169 +4599,6 @@ int symbols_callees(const SymbolsPathContextLineCfg *args)
 // Each argument is the leaves between separators at the bracket's depth. It gets the name of the parameter at its
 // place, where that parameter has a name, and the argument is not that name alone
 
-// the place of no head among the heads
-#define CLI_HINTS_NO_HEAD 0xffffffffu
-
-// One name that a call on the lines names: its text among the leaves' text, and its bytes. Then its declarations in
-// files of the text's language, each the file's place among the branches and its line, CLI_SYMBOLS_HEADS at max. Last,
-// the place of its head among the heads, CLI_HINTS_NO_HEAD where it has none
-typedef struct
-{
-    const char *name;
-    unsigned long long length;
-    unsigned int declared;
-    unsigned int file[CLI_SYMBOLS_HEADS];
-    unsigned int line[CLI_SYMBOLS_HEADS];
-    unsigned int head;
-} HintsName;
-
-typedef struct
-{
-    const CliLeafRead *read;
-    unsigned int leaf;
-    unsigned int open;
-    const CliSymbolHead *head;
-    Hinted each;
-    void *context;
-    HintsName *names;
-    unsigned int count;
-    const char *name;
-    unsigned long long length;
-    unsigned long long *length_out;
-    unsigned int param;
-    CliSymbolHead *heads;
-    const char *root;
-    const char *language;
-    unsigned long long from;
-    unsigned long long to;
-} SymbolsHintsCtx;
-// the column of the leaf `leaf` of `read` on its line, in UTF-16 units
-EMBED_INLINE unsigned int hints_col(const SymbolsHintsCtx *args)
-{
-    unsigned long long start = args->read->leaf[args->leaf].from;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->read->text, .at = start,
-                       .set = "\n");
-    // a line's units are below 2^32
-    return (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->read->text + start,
-                                    .size = args->read->leaf[args->leaf].from - start);
-}
-
-// the leaf past the blanks from `leaf` of `read` on, `read->count` where none is
-EMBED_INLINE unsigned int hints_next(const SymbolsHintsCtx *args)
-{
-    unsigned int leaf = args->leaf;
-    while ((leaf < args->read->count) && ((args->read->leaf[leaf].is & (CLI_LEAF_BLANK | CLI_LEAF_COMMENT)) != 0u))
-    {
-        leaf += 1u;
-    }
-    return leaf;
-}
-
-// each argument of the call whose opening bracket is the leaf `open` of `read`, given the name of its parameter in
-// `head`. Its first leaf past the blanks goes to `each` with the name, where the parameter has one and the argument is
-// not that name alone
-EMBED_INLINE void hints_arguments(const SymbolsHintsCtx *args)
-{
-    const CliLeafRead *read = args->read;
-    const unsigned long long label_size = cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = POOL_BYTES});
-    unsigned int depth = 0u;
-    unsigned int argument = 0u;
-    unsigned int first = EMBED_CALL(hints_next, SymbolsHintsCtx, .read = read, .leaf = args->open + 1u);
-    for (unsigned int leaf = args->open + 1u; leaf < read->count; leaf += 1u)
-    {
-        const int opens = EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                     .leaf = leaf, .roles = CLI_LEAF_OPEN);
-        const int closes = EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                      .leaf = leaf, .roles = CLI_LEAF_CLOSE);
-        if (opens || (closes && (depth > 0u)))
-        {
-            depth = opens ? (depth + 1u) : (depth - 1u);
-            continue;
-        }
-        const int ends =
-            closes || ((depth == 0u) && EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx,
-                                                   .read_read = read, .leaf = leaf, .roles = CLI_LEAF_SEPARATOR));
-        if (!ends)
-        {
-            continue;
-        }
-        const unsigned long long name_from =
-            EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label, .size = label_size,
-                       .col = args->head->named[argument][0]);
-        const unsigned long long name_to = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label,
-                                                      .size = label_size, .col = args->head->named[argument][1]);
-        const unsigned int last = EMBED_CALL(hints_next, SymbolsHintsCtx, .read = read, .leaf = first + 1u);
-        unsigned long long length = 0ULL;
-        const char *const text = (first < leaf)
-                                     ? EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
-                                                  .read_read = read, .leaf = first, .length_pointer = &length)
-                                     : "";
-        const int alone = (last >= leaf) && (length == (name_to - name_from)) &&
-                          EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text,
-                                     .other_pointer = args->head->label + name_from, .size = length);
-        if ((argument < args->head->params) && (first < leaf) && (name_to > name_from) && !alone)
-        {
-            EMBED_CALL(args->each, HintedCfg, .context = args->context, .line = read->leaf[first].line,
-                       .col = EMBED_CALL(hints_col, SymbolsHintsCtx, .read = read, .leaf = first),
-                       .name = args->head->label + name_from, .length = name_to - name_from);
-        }
-        if (closes)
-        {
-            return;
-        }
-        argument += 1u;
-        first = EMBED_CALL(hints_next, SymbolsHintsCtx, .read = read, .leaf = leaf + 1u);
-    }
-}
-
-// the bracket that opens the call whose name is the leaf `leaf` of `read`. It is `read->count` where the leaf is not a
-// call's name on the lines from `from` to `to`, or no bracket opens past it
-EMBED_INLINE unsigned int hints_call_open(const SymbolsHintsCtx *args)
-{
-    const CliLeafRead *read = args->read;
-    const unsigned int open = EMBED_CALL(hints_next, SymbolsHintsCtx, .read = read, .leaf = args->leaf + 1u);
-    const int called = (read->leaf[args->leaf].line >= args->from) && (read->leaf[args->leaf].line <= args->to) &&
-                       EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                  .leaf = args->leaf, .roles = CLI_LEAF_NAME | CLI_LEAF_CALL) &&
-                       (open < read->count) &&
-                       EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                  .leaf = open, .roles = CLI_LEAF_OPEN);
-    return called ? open : read->count;
-}
-
-// two names in order: the shorter first, then by their bytes
-static int hints_name_order(const void *one, const void *other)
-{
-    const HintsName *const left = one;
-    const HintsName *const right = other;
-    if (left->length != right->length)
-    {
-        return (left->length < right->length) ? -1 : 1;
-    }
-    // a name's bytes fit a embed_word
-    return (int)memor.cmp(&(MemoriaCfg){.src = left->name, .other = right->name, .bytes = (embed_word)left->length});
-}
-
-// the place of `name`, `length` bytes, among the `count` sorted names of `names`, `count` where it is not among them
-EMBED_INLINE unsigned int hints_name_find(const SymbolsHintsCtx *args)
-{
-    const HintsName sought = {.name = args->name, .length = args->length};
-    unsigned int low = 0u;
-    unsigned int high = args->count;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const int order = hints_name_order(&sought, &args->names[middle]);
-        if (order == 0)
-        {
-            return middle;
-        }
-        low = (order > 0) ? (middle + 1u) : low;
-        high = (order > 0) ? high : middle;
-    }
-    return args->count;
-}
-
 // each declaration of the tree, in a file of the language `language`, whose name is among the `count` sorted names of
 // `names`, put with its name. A name keeps CLI_SYMBOLS_HEADS declarations at max
 EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
@@ -6074,7 +4621,7 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
         // the file's language read only where the file declares a name that the code seeks
         unsigned int sought = 0u;
         while ((sought < branch.count) &&
-               (EMBED_CALL(hints_name_find, SymbolsHintsCtx, .names = args->names, .count = args->count,
+               (EMBED_CALL(symbols_hints_name_find, SymbolsHintsCtx, .names = args->names, .count = args->count,
                            .name = scratch + declared[sought].name, .length = declared[sought].length) == args->count))
         {
             sought += 1u;
@@ -6093,7 +4640,7 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
         for (unsigned int each = sought; each < branch.count; each += 1u)
         {
             const unsigned int at =
-                EMBED_CALL(hints_name_find, SymbolsHintsCtx, .names = args->names, .count = args->count,
+                EMBED_CALL(symbols_hints_name_find, SymbolsHintsCtx, .names = args->names, .count = args->count,
                            .name = scratch + declared[each].name, .length = declared[each].length);
             HintsName *const named = (at < args->count) ? &args->names[at] : NULL;
             if ((named != NULL) && (named->declared < CLI_SYMBOLS_HEADS))
@@ -6105,73 +4652,6 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
         }
     }
     g_platform_guard->buf_release(scratch, g_code_owner);
-}
-
-// the name of the parameter at `param` of `head`, and its bytes in `length_out`
-EMBED_INLINE const char *hints_parameter_name(const SymbolsHintsCtx *args)
-{
-    const unsigned long long label_size = cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = POOL_BYTES});
-    const unsigned long long from = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label,
-                                               .size = label_size, .col = args->head->named[args->param][0]);
-    const unsigned long long to = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label,
-                                             .size = label_size, .col = args->head->named[args->param][1]);
-    *args->length_out = (to > from) ? (to - from) : 0ULL;
-    return args->head->label + from;
-}
-
-// whether the heads `head` and `heads` name their parameters alike: as many, and each by the same name
-EMBED_INLINE int hints_heads_agree(const SymbolsHintsCtx *args)
-{
-    if (args->head->params != args->heads->params)
-    {
-        return 0;
-    }
-    for (unsigned int param = 0u; param < args->head->params; param += 1u)
-    {
-        unsigned long long one_length = 0ULL;
-        unsigned long long other_length = 0ULL;
-        const char *const one = EMBED_CALL(hints_parameter_name, SymbolsHintsCtx, .head = args->head, .param = param,
-                                           .length_out = &one_length);
-        const char *const other = EMBED_CALL(hints_parameter_name, SymbolsHintsCtx, .head = args->heads, .param = param,
-                                             .length_out = &other_length);
-        if ((one_length != other_length) ||
-            !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = one, .other_pointer = other, .size = one_length))
-        {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-// the head of each of the `count` names of `names`, read at each of its declarations into the heads `heads`. A name
-// whose read heads all agree gets the first. A name with none read, or with two that differ, gets none
-EMBED_INLINE void hints_heads(const SymbolsHintsCtx *args)
-{
-    for (unsigned int at = 0u; at < args->count; at += 1u)
-    {
-        HintsName *const named = &args->names[at];
-        CliSymbolHead *const kept = &args->heads[at];
-        int read = 0;
-        int agree = 1;
-        for (unsigned int each = 0u; agree && (each < named->declared); each += 1u)
-        {
-            CliSymbolHead *const head = read ? &args->heads[args->count] : kept;
-            CliTreeBranch branch;
-            EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = named->file[each],
-                       .branch_out = &branch);
-            EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = &branch,
-                       .path_out = head->path);
-            head->line = named->line[each];
-            if (!EMBED_CALL(cli_symbols_languages_internal.head_read, CliSymbolsLanguagesCtx, .root = args->root,
-                            .name = named->name, .length = named->length, .head = head))
-            {
-                continue;
-            }
-            agree = !read || EMBED_CALL(hints_heads_agree, SymbolsHintsCtx, .head = kept, .heads = head);
-            read = 1;
-        }
-        named->head = (read && agree) ? at : CLI_HINTS_NO_HEAD;
-    }
 }
 
 static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
@@ -6186,7 +4666,7 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
     unsigned int calls = 0u;
     for (unsigned int leaf = 0u; (leaf < read.count) && (read.leaf[leaf].line <= args->to); leaf += 1u)
     {
-        calls += (EMBED_CALL(hints_call_open, SymbolsHintsCtx, .read = &read, .leaf = leaf, .from = args->from,
+        calls += (EMBED_CALL(symbols_hints_call_open, SymbolsHintsCtx, .read = &read, .leaf = leaf, .from = args->from,
                              .to = args->to) < read.count)
                      ? 1u
                      : 0u;
@@ -6197,7 +4677,7 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
     for (unsigned int leaf = 0u; (names != NULL) && (leaf < read.count) && (read.leaf[leaf].line <= args->to);
          leaf += 1u)
     {
-        if (EMBED_CALL(hints_call_open, SymbolsHintsCtx, .read = &read, .leaf = leaf, .from = args->from,
+        if (EMBED_CALL(symbols_hints_call_open, SymbolsHintsCtx, .read = &read, .leaf = leaf, .from = args->from,
                        .to = args->to) < read.count)
         {
             names[count] = (HintsName){.head = CLI_HINTS_NO_HEAD};
@@ -6208,11 +4688,11 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
     }
     // the names sorted once, and each name kept once
     EMBED_CALL(cli_sort, CliSortCfg, .base = names, .count = count, .size = sizeof(HintsName),
-               .order = hints_name_order);
+               .order = symbols_hints_name_order);
     unsigned int distinct = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if ((distinct == 0u) || (hints_name_order(&names[distinct - 1u], &names[at]) != 0))
+        if ((distinct == 0u) || (symbols_hints_name_order(&names[distinct - 1u], &names[at]) != 0))
         {
             names[distinct] = names[at];
             distinct += 1u;
@@ -6231,25 +4711,26 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
     if (heads != NULL)
     {
         EMBED_CALL(hints_declarations, SymbolsHintsCtx, .names = names, .count = distinct, .language = language);
-        EMBED_CALL(hints_heads, SymbolsHintsCtx, .names = names, .count = distinct, .heads = heads, .root = root);
+        EMBED_CALL(symbols_hints_heads, SymbolsHintsCtx, .names = names, .count = distinct, .heads = heads,
+                   .root = root);
     }
     for (unsigned int leaf = 0u; (heads != NULL) && (leaf < read.count) && (read.leaf[leaf].line <= args->to);
          leaf += 1u)
     {
-        const unsigned int open = EMBED_CALL(hints_call_open, SymbolsHintsCtx, .read = &read, .leaf = leaf,
+        const unsigned int open = EMBED_CALL(symbols_hints_call_open, SymbolsHintsCtx, .read = &read, .leaf = leaf,
                                              .from = args->from, .to = args->to);
         unsigned long long length = 0ULL;
         const char *const name = (open < read.count)
                                      ? EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
                                                   .read_read = &read, .leaf = leaf, .length_pointer = &length)
                                      : NULL;
-        const unsigned int at = (name != NULL) ? EMBED_CALL(hints_name_find, SymbolsHintsCtx, .names = names,
+        const unsigned int at = (name != NULL) ? EMBED_CALL(symbols_hints_name_find, SymbolsHintsCtx, .names = names,
                                                             .count = distinct, .name = name, .length = length)
                                                : distinct;
         if ((at < distinct) && (names[at].head != CLI_HINTS_NO_HEAD))
         {
-            EMBED_CALL(hints_arguments, SymbolsHintsCtx, .read = &read, .open = open, .head = &heads[names[at].head],
-                       .each = args->each_hinted, .context = args->context);
+            EMBED_CALL(symbols_hints_arguments, SymbolsHintsCtx, .read = &read, .open = open,
+                       .head = &heads[names[at].head], .each = args->each_hinted, .context = args->context);
         }
     }
     g_platform_guard->buf_release(heads, g_code_owner);
