@@ -145,11 +145,25 @@ typedef struct
     float bind[REDDO2D_BOUND_BONES][REDDO2D_BIND_NUMBERS];
 } Reddo2dEditVertices;
 
+// The soft selection of the Mesh Tools of Spine. Its size is a radius in the world, 0 for none. Its feather is the
+// share of the size, from 0 to 1, where the share of a vertex goes down to 0. The first `hull` vertices stay, 0 for
+// none. Each vertex of the bits `out` stays too, NULL for none
+typedef struct
+{
+    float size;
+    float feather;
+    unsigned int hull;
+    const unsigned long long *out;
+} Reddo2dEditSoft;
+
 // A drag of the selected vertices of an attachment. It holds a bit for each selected vertex, the place of the press,
-// and the vertices at the press. Where `origin_given` is 1, Rotate and Scale go round `origin` in place of the centroid
+// and the vertices at the press. Where `origin_given` is 1, Rotate and Scale go round `origin` in place of the
+// centroid. `share` has the part of the change that each vertex takes: 1 for a selected vertex, and the share of the
+// soft selection for another
 typedef struct
 {
     unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS];
+    float share[REDDO2D_EDIT_VERTICES];
     float from_x;
     float from_y;
     unsigned int origin_given;
@@ -227,7 +241,7 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args);
 unsigned int reddo2d_edit_vertex_found(const Reddo2dEditCfg *args);
 // The drag of the vertices of the `slot` `slot` of `pose_read` begun into `vertex_drag`, at the place `x`, `y`. The
 // bits of `vertex_picks` name the selected vertices. Where `places_read` is not NULL, it is the origin of Rotate and
-// Scale. 1, or 0 where the take refuses (edit_vertex.c)
+// Scale. `soft_read` is the soft selection, NULL for none. 1, or 0 where the take refuses (edit_vertex.c)
 int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args);
 // The move of `vertex_drag_read` to the place `x`, `y`, with the new vertices into `vertices_out`. The bones of
 // `pose_read` take the move back into the numbers of each vertex, and the bits of `keep` name the keys of the move.
@@ -248,6 +262,13 @@ void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args);
 // `count` vertices of an attachment of the type `options`, and the bits of `vertex_picks` name the selected ones. The
 // answer is the count of the vertices that the tool takes (edit_vertex_tool.c)
 unsigned int reddo2d_edit_vertices_centered(const Reddo2dEditCfg *args);
+// The share of each of the `count` vertices at `places_read` in the soft selection `soft_read`, into `shares_out`. The
+// attachment is of the type `options`, and the bits of `vertex_picks` name the selected vertices. A selected vertex has
+// the share 1, and another has the share of its way to the nearest selected one.
+//
+// A knot of a path gives its share to its handles, and the three keep the selection where it has one of them. With no
+// selection each share is 0 (edit_vertex_tool.c)
+void reddo2d_edit_vertices_softened(const Reddo2dEditCfg *args);
 // A bit into `picks_out` for each vertex of `vertices_read` that stands off its place in the setup pose of
 // `skeleton_read`, on one of its bones at least. The bits fill REDDO2D_EDIT_VERTEX_WORDS words (edit_vertex.c)
 void reddo2d_edit_vertices_deformed(const Reddo2dEditCfg *args);
@@ -530,6 +551,8 @@ struct Reddo2dEditCfg
     const Reddo2dEditMesh *mesh_from_read;
     Reddo2dEditMesh *mesh_out;
     const float *places_read;
+    const Reddo2dEditSoft *soft_read;
+    float *shares_out;
     float *transform_out;
     const float *transform_read;
     unsigned int vertex_to;
@@ -768,13 +791,15 @@ typedef struct
 {
     void (*transformed)(const Reddo2dEditCfg *args);
     unsigned int (*centered)(const Reddo2dEditCfg *args);
+    void (*softened)(const Reddo2dEditCfg *args);
     void (*deformed)(const Reddo2dEditCfg *args);
     int (*carried)(const Reddo2dEditCfg *args);
 } Reddo2dEditVerticesNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed, centered, deformed, carried);
+EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed, centered, softened, deformed, carried);
 EMBED_TABLE_STORAGE Reddo2dEditVerticesNs reddo2d_edit_vertices EMBED_UNUSED = {
     .transformed = reddo2d_edit_vertices_transformed,
     .centered = reddo2d_edit_vertices_centered,
+    .softened = reddo2d_edit_vertices_softened,
     .deformed = reddo2d_edit_vertices_deformed,
     .carried = reddo2d_edit_vertices_carried,
 };

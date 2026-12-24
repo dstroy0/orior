@@ -140,6 +140,10 @@ int edit_keys_run_put(const Reddo2dEditCfg *args, const EditKeysRun *run);
 // The count of the numbers of the vertex at the number `number` of `set`. A vertex has x and y, or the count of its
 // bones and x, y and the weight for each bone
 unsigned int edit_vertex_size(const Reddo2dEditVertices *set, unsigned int number);
+// The share at the square `far` of the way from the middle of a round of the radius `size`. The share is 1 in the
+// middle and goes down to 0 over the part `feather` of the size at its edge. Outside the round it is 0
+// (edit_vertex_tool.c)
+float edit_feathered(float size, float feather, float far);
 // The head of `from` and its lines of `bind` into `to`, with no vertices
 void edit_vertices_emptied(Reddo2dEditVertices *to, const Reddo2dEditVertices *from);
 // The vertices of the attachment `attachment` of `skeleton` into `set` as the text has them, with no world places. 1,

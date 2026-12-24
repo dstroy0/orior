@@ -261,8 +261,10 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         (void)bones_tooled(shown, place);
         return WORK_TAKEN;
     }
-    const unsigned long long own = EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = shown->key,
-                                              .x = place.x, .y = place.y, .grip = place.grip, .adds = adds, .at = 0u);
+    const int flips = adds && ((work->mods & MOD_ALT) != 0u);
+    const unsigned long long own =
+        EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x, .y = place.y,
+                   .grip = place.grip, .adds = adds, .flips = flips, .at = 0u);
     if (own != 0ULL)
     {
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = own);
@@ -291,7 +293,8 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
             if (adds || !bones_tooled(shown, place))
             {
                 // the box takes the vertices of a selected mesh, and else the bones
-                EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds);
+                EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds,
+                           .flips = flips);
             }
             return WORK_TAKEN;
         }

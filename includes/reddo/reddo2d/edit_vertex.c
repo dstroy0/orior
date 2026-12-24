@@ -224,8 +224,15 @@ int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args)
     drag->origin_given = given ? 1u : 0u;
     drag->origin[0] = given ? args->places_read[0] : 0.0f;
     drag->origin[1] = given ? args->places_read[1] : 0.0f;
-    return EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = args->pose_read, .slot = args->slot,
-                      .vertices_out = &drag->press);
+    if (!EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = args->pose_read, .slot = args->slot,
+                    .vertices_out = &drag->press))
+    {
+        return 0;
+    }
+    EMBED_CALL(reddo2d_edit_vertices.softened, Reddo2dEditCfg, .places_read = drag->press.world,
+               .count = drag->press.vertices, .options = drag->press.type, .vertex_picks = drag->picks,
+               .soft_read = args->soft_read, .shares_out = drag->share);
+    return 1;
 }
 
 // The handle `handle` of the knot `knot` moved by `move_x`, `move_y` into `places`. With Shift it moves along its own
@@ -268,7 +275,7 @@ static void edit_vertex_handle_moved(const Reddo2dEditVertexDrag *drag, const un
 }
 
 // The new world place of each vertex of a path into `places`. A selected knot carries its two handles, and a
-// selected handle moves by the rules of Spine
+// selected handle moves by the rules of Spine. A knot and its handles with no selection move by their shares
 static void edit_vertex_path_moved(const Reddo2dEditVertexDrag *drag, float move_x, float move_y, unsigned int keep,
                                    float *places)
 {
@@ -284,6 +291,12 @@ static void edit_vertex_path_moved(const Reddo2dEditVertexDrag *drag, float move
             continue;
         }
         const unsigned int handles[2][3] = {{knot, knot - 1u, knot + 1u}, {knot, knot + 1u, knot - 1u}};
+        const int own = edit_vertex_picked(drag->picks, knot - 1u) || edit_vertex_picked(drag->picks, knot + 1u);
+        for (unsigned int vertex = knot - 1u; !own && (vertex <= (knot + 1u)); vertex += 1u)
+        {
+            places[2u * vertex] += move_x * drag->share[vertex];
+            places[(2u * vertex) + 1u] += move_y * drag->share[vertex];
+        }
         for (unsigned int side = 0u; side < 2u; side += 1u)
         {
             if (edit_vertex_picked(drag->picks, handles[side][1]))
@@ -333,9 +346,8 @@ void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args)
     {
         for (unsigned int vertex = 0u; vertex < press->vertices; vertex += 1u)
         {
-            const float picked = edit_vertex_picked(drag->picks, vertex) ? 1.0f : 0.0f;
-            places[2u * vertex] += move_x * picked;
-            places[(2u * vertex) + 1u] += move_y * picked;
+            places[2u * vertex] += move_x * drag->share[vertex];
+            places[(2u * vertex) + 1u] += move_y * drag->share[vertex];
         }
     }
     edit_vertices_placed(args, places);

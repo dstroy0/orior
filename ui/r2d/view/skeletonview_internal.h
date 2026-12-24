@@ -30,11 +30,11 @@ _Static_assert((R2D_SKELETONVIEW_ROWS + R2D_SKELETON_EDITOR_TREE_ROWS < R2D_SKEL
                    (R2D_SKELETONVIEW_PLOT_BEFORE < R2D_SKELETONVIEW_PLOT_KEYS) &&
                    (R2D_SKELETONVIEW_PLOT_KEYS + R2D_SKELETON_GRAPH_KEYS <= R2D_SKELETONVIEW_PLOT_HANDLES),
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
-_Static_assert((R2D_SKELETONVIEW_PREVIEW + R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_ROW_BUTTONS) &&
+_Static_assert((R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANES) <= R2D_SKELETONVIEW_ROW_BUTTONS) &&
                    (R2D_SKELETONVIEW_DUPLICATE + R2D_SKELETONVIEW_DUPLICATE_PARTS <= R2D_SKELETONVIEW_ROW_ARROWS) &&
                    (R2D_SKELETONVIEW_ROW_CLIPS + 0x100000u <= R2D_SKELETONVIEW_RESIZE) &&
                    (R2D_SKELETON_EDITOR_TREE_ROWS < 0x100000u),
-               "the key buttons of the tree stand past the Preview, and its arrows past the pane of Duplicate");
+               "the key buttons of the tree stand past the panes, and its arrows past the pane of Duplicate");
 _Static_assert((R2D_SKELETONVIEW_TABS == 2u) && (R2D_SKELETON_EDITOR_GRAPH == 1u),
                "the tabs of the view are the views of the foot of the editor, in their order");
 _Static_assert((R2D_SKELETONVIEW_CURVE_WORDS == 3u) && (REDDO2D_CURVE_LINEAR == 0u) && (REDDO2D_CURVE_STEPPED == 1u) &&
@@ -140,7 +140,7 @@ typedef struct
     Rect looping[R2D_SKELETONVIEW_LOOP_WORDS];
     Rect menu;
     Rect filters[R2D_SKELETONVIEW_FILTER_WORDS];
-    Rect preview_parts[R2D_SKELETONVIEW_PREVIEW_PARTS];
+    Rect panes[R2D_SKELETON_PANES][R2D_SKELETONVIEW_PANE_PARTS];
     R2dViewPanels panels;
     Rect inspector;
     Rect properties_bar;
@@ -166,7 +166,7 @@ typedef struct
     Rect tree_filters[R2D_SKELETONVIEW_TREE_FILTER_WORDS];
     Rect tree_search[R2D_SKELETONVIEW_TREE_SEARCH_PARTS];
     Rect replace_parts[R2D_SKELETONVIEW_REPLACE_PARTS];
-    Rect weights_parts[R2D_SKELETONVIEW_WEIGHTS_PARTS];
+
     Rect tree_edit_parts[R2D_SKELETONVIEW_TREE_EDIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -633,22 +633,47 @@ unsigned int skeletonview_paths_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_paths_viewport_press(const SkeletonviewCtx *args);
 // the box of the bones drawn over the viewport, while a drag holds it (skeletonview_bones.c)
 void skeletonview_bones_box_draw(const SkeletonviewCtx *args);
-// The parts of the floating Preview laid out in `laid_out`, each empty where the Preview is not open. It starts at the
-// top left of the viewport (skeletonview_preview.c)
+// The floating panes laid out in `laid_out`, each part empty where its pane is not open. Then comes the frame of the
+// pane `at` for a content of the size of `rect`, with its ground, its title and its close mark put. That call answers
+// with the place of the content (skeletonview_panes.c)
+void skeletonview_panes_laid(const SkeletonviewCtx *args);
+Rect skeletonview_pane_framed(const SkeletonviewCtx *args);
+// The other calls of the floating panes. They find the part of a pane under the pointer, and take a press, a right
+// press, the wheel and a move. The last draws the panes over each other part of the view but the Preferences. The press
+// and the
+// right press answer WORK_PASSED off the panes, and the others answer 1 where a pane has them (skeletonview_panes.c)
+int skeletonview_panes_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_panes_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_panes_right_press(const SkeletonviewCtx *args);
+int skeletonview_panes_wheel(const SkeletonviewCtx *args);
+int skeletonview_panes_dragged(const SkeletonviewCtx *args);
+void skeletonview_panes_draw(const SkeletonviewCtx *args);
+// The content of the open Mesh Tools laid out in `laid_out`. Then come the press on its part `at`, a drag of its
+// sliders, and its draw (skeletonview_soft.c)
+void skeletonview_soft_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_soft_press(const SkeletonviewCtx *args);
+int skeletonview_soft_dragged(const SkeletonviewCtx *args);
+void skeletonview_soft_draw(const SkeletonviewCtx *args);
+// The rings of the size and of the feather in the viewport, while a drag holds a slider of Mesh Tools. Then comes the
+// color of the vertex `at` of the selection. Its share of the soft selection puts it between dark blue and cyan, and a
+// vertex with no share is gray. With the soft selection off the answer is `plain` (skeletonview_soft.c)
+void skeletonview_soft_rings_draw(const SkeletonviewCtx *args);
+Color skeletonview_soft_color(const SkeletonviewCtx *args, Color plain);
+// a ring in the viewport round `middle` with the radius `radius` in the frame (skeletonview_soft.c)
+void skeletonview_ring_draw(const SkeletonviewCtx *args, const float *middle, float radius, Color color);
+// the content of the open Preview laid out in `laid_out` (skeletonview_preview.c)
 void skeletonview_preview_laid(const SkeletonviewCtx *args);
-// 1 where `work` is on the open Preview, with its part put (skeletonview_preview.c)
-int skeletonview_preview_hit(const SkeletonviewCtx *args);
-// The press of `work` on a part of the Preview. WORK_TAKEN, or WORK_PASSED for another part (skeletonview_preview.c)
+// the press of `work` on the part `at` of the Preview, WORK_TAKEN (skeletonview_preview.c)
 unsigned int skeletonview_preview_press(const SkeletonviewCtx *args);
-// The right press of `work` on a part of the Preview. WORK_CURSOR on an animation, WORK_TAKEN on another part of the
-// pane, or WORK_PASSED off it (skeletonview_preview.c)
+// The right press of `work` on the part `at` of the Preview. WORK_CURSOR on an animation, else WORK_TAKEN
+// (skeletonview_preview.c)
 unsigned int skeletonview_preview_right_press(const SkeletonviewCtx *args);
 // 1 where the wheel of `work` turns over the list of animations of the Preview, which then scrolls
 // (skeletonview_preview.c)
 int skeletonview_preview_wheel(const SkeletonviewCtx *args);
-// 1 where a drag of the title or of a slider of the Preview moved with the pointer of `work` (skeletonview_preview.c)
+// 1 where a drag of a slider of the Preview moved with the pointer of `work` (skeletonview_preview.c)
 int skeletonview_preview_dragged(const SkeletonviewCtx *args);
-// the Preview drawn over each other part of the view but the Preferences, where it is open (skeletonview_preview.c)
+// the content of the open Preview drawn (skeletonview_preview.c)
 void skeletonview_preview_draw(const SkeletonviewCtx *args);
 // The selection of a bone ended, as Space, Escape and a double press in the viewport of Spine end it. The cursor of the
 // text goes to the statement of the active animation, or to the first line in setup mode (skeletonview_keys.c)
@@ -851,11 +876,10 @@ unsigned int skeletonview_replace_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_replace_key(const SkeletonviewCtx *args);
 int skeletonview_replace_wheel(const SkeletonviewCtx *args);
 void skeletonview_replace_draw(const SkeletonviewCtx *args);
-// The floating Weights pane laid out (skeletonview_weights.c). The other calls of the pane are in that file too. They
-// find its part under the pointer, take a press, a right press, the wheel, a move and the release, and draw it. The
+// The content of the open Weights pane laid out (skeletonview_weights.c). The other calls of the pane are in that file
+// too. They take a press and a right press on its part `at`, the wheel, a move and the release, and draw it. The
 // move answers 1 where a drag of the pane has it
 void skeletonview_weights_laid(const SkeletonviewCtx *args);
-int skeletonview_weights_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_weights_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_weights_right_press(const SkeletonviewCtx *args);
 int skeletonview_weights_wheel(const SkeletonviewCtx *args);

@@ -502,7 +502,8 @@ static void r2d_strip_checked(R2d *r2d)
               "in setup mode the strip lights Setup and no view at the foot");
     const unsigned int preview = 1u << R2D_TOOL_PREVIEW;
     const unsigned int preferences = 1u << R2D_TOOL_PREFERENCES;
-    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.preview.open != 0), "Preview opens the Preview");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.panes.pane[R2D_SKELETON_PANE_PREVIEW].open != 0),
+              "Preview opens the Preview");
     r2d_drawn_here(r2d);
     cli_check(r2d->chrome.side_menu.window_lit == preview, "the strip lights Preview while the Preview is open");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && r2d->preferences_view.preferences.displayed,
@@ -510,7 +511,7 @@ static void r2d_strip_checked(R2d *r2d)
     r2d_drawn_here(r2d);
     cli_check(r2d->chrome.side_menu.window_lit == (preview | preferences),
               "the strip lights Preview and Preferences while both are open");
-    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.preview.open == 0),
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.panes.pane[R2D_SKELETON_PANE_PREVIEW].open == 0),
               "Preview again closes the Preview");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && !r2d->preferences_view.preferences.displayed,
               "Preferences again closes the Preferences");

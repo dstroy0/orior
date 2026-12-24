@@ -130,7 +130,8 @@ static void outlines_vertices(const SkeletonviewCtx *args, const Reddo2dBakeOutl
     {
         const int lit = R2D_SKELETONVIEW_VERTEX_BIT(shown->vertex_picks, vertex);
         const int deformed = R2D_SKELETONVIEW_VERTEX_BIT(shown->vertex_deforms, vertex);
-        const Color plain = deformed ? R2D_SKELETONVIEW_DEFORMED : color;
+        const Color plain = skeletonview_soft_color(&(SkeletonviewCtx){.shown = shown, .at = vertex},
+                                                    deformed ? R2D_SKELETONVIEW_DEFORMED : color);
         const int knot = !path || ((vertex % 3u) == 1u);
         skeletonview_frame_mark(args, own, vertex, knot ? knot_half : handle_half, lit ? picked : plain);
     }
@@ -214,6 +215,7 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
         }
     }
     skeletonview_mesh_edges_draw(args);
+    skeletonview_soft_rings_draw(args);
     outlines_origin(args);
     if (shown->bone_tip != NULL)
     {

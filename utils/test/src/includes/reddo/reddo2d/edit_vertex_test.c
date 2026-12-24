@@ -211,6 +211,75 @@ static void tools_checked(void)
               "a selected knot takes its handles with it");
 }
 
+// 1 where the shares of the drag are the `count` shares at `shares`
+static int shares_are(const float *shares, unsigned int count)
+{
+    int same = 1;
+    for (unsigned int vertex = 0u; vertex < count; vertex += 1u)
+    {
+        same = same && (arith_abs_f32(s_drag.share[vertex] - shares[vertex]) < 0.001f);
+    }
+    return same;
+}
+
+// a drag of the vertices `picks` of the `slot` `slot` begun at 0, 0 with the soft selection `soft`
+static void soft_begun(unsigned int slot, unsigned long long picks, const Reddo2dEditSoft *soft)
+{
+    const unsigned long long picked[REDDO2D_EDIT_VERTEX_WORDS] = {picks};
+    (void)EMBED_CALL(reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = &s_pose, .slot = slot,
+                     .vertex_picks = picked, .soft_read = soft, .vertex_drag = &s_drag);
+}
+
+// The soft selection on the square with the side 4, and on the path of the arm. The first vertex of the square is the
+// selection. The next two on its sides are 4 units away, and the last is 5.66 units away
+static void soft_checked(void)
+{
+    static const unsigned long long s_out[REDDO2D_EDIT_VERTEX_WORDS] = {2ULL};
+    const Reddo2dEditSoft whole = {.size = 4.5f};
+    const Reddo2dEditSoft feathered = {.size = 8.0f, .feather = 1.0f};
+    const Reddo2dEditSoft half = {.size = 5.0f, .feather = 0.5f};
+    const Reddo2dEditSoft hull = {.size = 8.0f, .feather = 1.0f, .hull = 3u};
+    const Reddo2dEditSoft less = {.size = 4.5f, .out = s_out};
+    const float whole_shares[4] = {1.0f, 1.0f, 0.0f, 1.0f};
+    const float feathered_shares[4] = {1.0f, 0.5f, 0.29289f, 0.5f};
+    const float half_shares[4] = {1.0f, 0.4f, 0.0f, 0.4f};
+    const float hull_shares[4] = {1.0f, 0.0f, 0.0f, 0.5f};
+    const float less_shares[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+    soft_begun(CHECK_HIT, 1ULL, &whole);
+    cli_check(shares_are(whole_shares, 4u), "with no feather each vertex inside the size has the share 1");
+    soft_begun(CHECK_HIT, 1ULL, &half);
+    cli_check(shares_are(half_shares, 4u), "the feather takes the share down over its part of the size");
+    soft_begun(CHECK_HIT, 1ULL, &hull);
+    cli_check(shares_are(hull_shares, 4u), "the vertices of the hull stay out");
+    soft_begun(CHECK_HIT, 1ULL, &less);
+    cli_check(shares_are(less_shares, 4u), "a vertex that stays out has the share 0");
+    soft_begun(CHECK_HIT, 0ULL, &whole);
+    cli_check(s_drag.share[0] == 0.0f, "no selection gives no share");
+    soft_begun(CHECK_HIT, 1ULL, &feathered);
+    const int shared = shares_are(feathered_shares, 4u);
+    EMBED_CALL(reddo2d_edit.vertices_moved, Reddo2dEditCfg, .vertex_drag_read = &s_drag, .pose_read = &s_pose,
+               .x = 2.0f, .vertices_out = &s_made);
+    cli_check(shared && placed(&s_made, 0u, 12.0f, 20.0f) && placed(&s_made, 1u, 15.0f, 20.0f) &&
+                  placed(&s_made, 3u, 11.0f, 24.0f),
+              "a move takes the near vertices along by their shares");
+    EMBED_CALL(reddo2d_edit_vertices.transformed, Reddo2dEditCfg, .vertex_drag_read = &s_drag, .pose_read = &s_pose,
+               .tool = REDDO2D_TOOL_TRANSLATE, .y = 4.0f, .grip = 0.5f, .vertices_out = &s_made);
+    cli_check(placed(&s_made, 0u, 10.0f, 24.0f) && placed(&s_made, 1u, 14.0f, 22.0f),
+              "a tool takes the near vertices along by their shares");
+    // the second knot of the path is 10 units from the first
+    const Reddo2dEditSoft far = {.size = 20.0f, .feather = 1.0f};
+    soft_begun(CHECK_LINE, 2ULL, &far);
+    cli_check((s_drag.share[1] == 1.0f) && (s_drag.share[0] == 0.0f) && (s_drag.share[2] == 0.0f) &&
+                  (arith_abs_f32(s_drag.share[4] - 0.5f) < 0.001f) && (s_drag.share[3] >= s_drag.share[4]) &&
+                  (s_drag.share[5] >= s_drag.share[4]),
+              "a near knot of a path gives its share to its handles, and the handles of a selected knot take none");
+    EMBED_CALL(reddo2d_edit.vertices_moved, Reddo2dEditCfg, .vertex_drag_read = &s_drag, .pose_read = &s_pose,
+               .x = 4.0f, .vertices_out = &s_made);
+    cli_check(placed(&s_made, 1u, 14.0f, 20.0f) && placed(&s_made, 0u, 14.0f, 19.0f) &&
+                  placed(&s_made, 4u, 12.0f, 30.0f),
+              "a selected knot carries its handles, and a near knot follows by its share");
+}
+
 // The origin of Rotate and Scale on the square, in place of its centroid
 static void origin_checked(void)
 {
@@ -439,6 +508,7 @@ int program_main(int word_count, char **words)
     moved_checked();
     tools_checked();
     origin_checked();
+    soft_checked();
     (void)EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = &s_pose, .slot = CHECK_LINE,
                      .vertices_out = &s_taken);
     knots_checked();

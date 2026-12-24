@@ -72,8 +72,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_strip_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_filter_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
-    EMBED_CALL(skeletonview_preview_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
-    EMBED_CALL(skeletonview_weights_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_panes_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_camera_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_bone_keys_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_slot_keys_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -116,7 +115,7 @@ static int skeletonview_hit(const WorkCfg *args)
                    .laid_out = &laid);
     }
     // The panes of the paste, of the edits of the tree, of Split and of the image resize stand over each other part.
-    // Then come the Preview and the open menu of the filters
+    // Then come the floating panes and the open menu of the filters
     if (EMBED_CALL(skeletonview_paste_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_tree_edit_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
@@ -124,8 +123,7 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_split_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_resize_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_bone_pane_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_weights_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_panes_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_tree_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_search_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
@@ -387,17 +385,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return resized;
     }
-    const unsigned int weighed =
-        EMBED_CALL(skeletonview_weights_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
-    if (weighed != WORK_PASSED)
+    const unsigned int floated =
+        EMBED_CALL(skeletonview_panes_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (floated != WORK_PASSED)
     {
-        return weighed;
-    }
-    const unsigned int previewed =
-        EMBED_CALL(skeletonview_preview_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
-    if (previewed != WORK_PASSED)
-    {
-        return previewed;
+        return floated;
     }
     const unsigned int filtered = EMBED_CALL(skeletonview_filter_press, SkeletonviewCtx, .work = args);
     if (filtered != WORK_PASSED)
@@ -592,7 +584,7 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
     if (EMBED_CALL(skeletonview_replace_wheel, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_weights_wheel, SkeletonviewCtx, .work = args, .laid = &laid))
+        EMBED_CALL(skeletonview_panes_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
     {
         return WORK_TAKEN;
     }
@@ -602,8 +594,7 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
         return valued;
     }
     const int graph = shown.tab == R2D_SKELETON_EDITOR_GRAPH;
-    if (EMBED_CALL(skeletonview_preview_wheel, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_constraint_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+    if (EMBED_CALL(skeletonview_constraint_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         r2d_consoleview_wheel(args, &laid.panels) ||
         (graph ? EMBED_CALL(skeletonview_graph_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
                : EMBED_CALL(skeletonview_sheet_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)) ||
@@ -636,9 +627,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
         EMBED_CALL(skeletonview_drawn_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_camera_moved, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &laid.panels) ||
-        EMBED_CALL(skeletonview_weights_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+        EMBED_CALL(skeletonview_panes_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
-        EMBED_CALL(skeletonview_preview_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
     {
@@ -726,17 +716,11 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    const unsigned int weighed =
-        EMBED_CALL(skeletonview_weights_right_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
-    if (weighed != WORK_PASSED)
+    const unsigned int floated =
+        EMBED_CALL(skeletonview_panes_right_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (floated != WORK_PASSED)
     {
-        return weighed;
-    }
-    const unsigned int previewed =
-        EMBED_CALL(skeletonview_preview_right_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
-    if (previewed != WORK_PASSED)
-    {
-        return previewed;
+        return floated;
     }
     const unsigned int barred =
         EMBED_CALL(skeletonview_tree_bar_right_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

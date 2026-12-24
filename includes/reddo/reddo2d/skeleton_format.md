@@ -1303,6 +1303,21 @@ bones, and the writes of one drag undo as one step:
 Ctrl+C copies the weights of the selected vertices, and Ctrl+V pastes them on as many selected vertices. The tool keeps
 its selection while another tool is on. Where no attachment with weights is the selection, the tool selects its own again.
 
+Mesh Tools in the menu Window opens and closes the floating Mesh Tools pane. With Soft selection on, a change of the
+selected vertices takes the vertices near them along. It works for a mesh, a path, a `boundingbox` and a clip, with
+Rotate, Translate and Scale, and with each mode of the Weights tool. A near vertex stands between cyan and dark blue by
+its share of the change.
+
+- Size is the radius round each selected vertex. A drag of the slider shows it as a ring in the viewport.
+- Feather is the part of the size, from the edge in, where the share goes down to 0. At 0 each vertex inside the size
+  takes the whole change.
+- With Hull vertices off, the vertices of the hull of a mesh stay. The inner vertices then move and the shape does not.
+
+Ctrl and Alt with a press take a vertex out of the soft selection, and the next such press gives it back. A box with
+Ctrl and Alt takes each vertex in it out. The next selection starts with none of them out.
+
+A press on a floating pane puts it over the other panes, and a drag of its title moves it.
+
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first

@@ -1375,6 +1375,21 @@ static int chrome_panel_run(const char *name)
     return 1;
 }
 
+// the command of each floating pane in the menu Window, in the order of R2D_SKELETON_PANE_*
+static const char *const s_pane_commands[R2D_SKELETON_PANES] = {"r2d-preview", "r2d-weights", "r2d-mesh-tools"};
+
+// the pane whose command is `text`, R2D_SKELETON_PANES where no pane has it
+static unsigned int panes_place(const char *text)
+{
+    unsigned int at = 0u;
+    while ((at < R2D_SKELETON_PANES) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_pane_commands[at], .other = text, .cap = LABEL_MAX_LEN))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
 static int r2d_command_run(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
@@ -1415,6 +1430,12 @@ static int r2d_command_run(const R2dCfg *args)
     if (helped != REACH_NONE)
     {
         return helped;
+    }
+    const unsigned int pane = panes_place(name);
+    if ((pane < R2D_SKELETON_PANES) && !r2d->game)
+    {
+        EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = pane);
+        return 1;
     }
     const unsigned int at = r2d_tool_of(args);
     if (at == r2d_tool_set(args)->count)
@@ -1879,7 +1900,8 @@ static int r2d_toolbar_off(const R2dCfg *args)
     {
         const int gamed =
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->text, .other = R2D_COMMAND_GAME, .cap = LABEL_MAX_LEN);
-        return (gamed && !r2d->game) || r2d_tool_foreign(args);
+        return (gamed && !r2d->game) || r2d_tool_foreign(args) ||
+               (r2d->game && (panes_place(args->text) < R2D_SKELETON_PANES));
     }
     if (r2d->game)
     {
@@ -2120,14 +2142,6 @@ static void tools_skeleton_used(unsigned int at)
         EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
                    .at = (at == R2D_TOOL_DOPESHEET) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH);
     }
-    else if (at == R2D_TOOL_PREVIEW)
-    {
-        EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);
-    }
-    else if (at == R2D_TOOL_WEIGHTS)
-    {
-        EMBED_CALL(r2d_skeleton_weights.turned, R2dSkeletonEditorCfg, .key = NULL);
-    }
 }
 
 static void r2d_tool_used(const R2dCfg *args)
@@ -2173,8 +2187,9 @@ static void r2d_tools_lit(const R2dCfg *args)
                          : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
                                                                       : (int)R2D_TOOL_DOPESHEET;
     strip->panes->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
-    strip->window_lit = ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
-                        ((shown->weights.open != 0) ? (1u << R2D_TOOL_WEIGHTS) : 0u) |
+    const R2dSkeletonPane *const panes = shown->panes.pane;
+    strip->window_lit = ((panes[R2D_SKELETON_PANE_PREVIEW].open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
+                        ((panes[R2D_SKELETON_PANE_WEIGHTS].open != 0) ? (1u << R2D_TOOL_WEIGHTS) : 0u) |
                         (preferring ? (1u << R2D_TOOL_PREFERENCES) : 0u);
 }
 

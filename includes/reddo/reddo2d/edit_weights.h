@@ -64,7 +64,8 @@ int reddo2d_weights_bound(const Reddo2dWeightsCfg *args);
 // The bones of the bits `bone_picks` taken out of the list. Their weights go to the other bones of each vertex
 void reddo2d_weights_removed(const Reddo2dWeightsCfg *args);
 // Direct of Spine: the bones of the bits `bone_picks` take the weight `value` from 0 to 1 on the vertices of the bits
-// `vertex_picks`. Several bones share the room that the locked bones leave
+// `vertex_picks`. Several bones share the room that the locked bones leave. With `shares_read`, this call and the next
+// two change each other vertex by its share
 void reddo2d_weights_set(const Reddo2dWeightsCfg *args);
 // a drag of Direct: `value` added to the weights of the same bones on the same vertices
 void reddo2d_weights_moved(const Reddo2dWeightsCfg *args);
@@ -121,6 +122,8 @@ struct Reddo2dWeightsCfg
     unsigned long long bone_picks;
     // REDDO2D_EDIT_VERTEX_WORDS words, NULL for each vertex
     const unsigned long long *vertex_picks;
+    // the share of each vertex in the soft selection as vertices_softened gives it (edit.h), NULL for none
+    const float *shares_read;
     // the vertices that a paste takes from, REDDO2D_EDIT_VERTEX_WORDS words
     const unsigned long long *picks_read;
     const Reddo2dWeightBrush *brush_read;

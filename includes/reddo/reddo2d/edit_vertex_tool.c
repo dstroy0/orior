@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_vertex_tool.c: the Rotate, Translate and Scale tools of Spine on the vertices of a path, a `boundingbox` or a
 // clip. The tool takes the selected vertices, or each vertex where the selection has none. A selected knot of a path
-// takes its two handles with it.
+// takes its two handles with it. The vertices near the selection take the share of the change that the soft selection
+// gives them.
+//
 //
 // Rotate and Scale go round the centroid of the vertices that the tool takes, or round the origin that the drag gives.
 // The attachment keeps no rotation and no scale, and thus its vertices alone change
@@ -88,6 +90,84 @@ unsigned int reddo2d_edit_vertices_centered(const Reddo2dEditCfg *args)
     unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS];
     tool_picks_made(args->vertex_picks, vertices, args->options, picks);
     return tool_centered(args->places_read, vertices, picks, args->transform_out);
+}
+
+float edit_feathered(float size, float feather, float far)
+{
+    const float edge = size * arith_clamp_f32(feather, 0.0f, 1.0f);
+    const float inside = size - arith_root_f32(far);
+    const float share = (edge > 0.0f) ? arith_clamp_f32(inside / edge, 0.0f, 1.0f) : 1.0f;
+    return (inside < 0.0f) ? 0.0f : share;
+}
+
+// The square of the way from the place `x`, `y` to the nearest of the `count` places at `places`, more than 0 of them
+static float tool_nearest(const float *places, unsigned int count, float x, float y)
+{
+    float nearest = 0.0f;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const float across = places[2u * at] - x;
+        const float down = places[(2u * at) + 1u] - y;
+        const float far = (across * across) + (down * down);
+        nearest = ((at == 0u) || (far < nearest)) ? far : nearest;
+    }
+    return nearest;
+}
+
+// the share of each handle of the knots of a path of `vertices` vertices put from the shares of the three
+static void tool_path_shared(const unsigned long long *held, unsigned int vertices, float *shares)
+{
+    for (unsigned int knot = 1u; (knot + 1u) < vertices; knot += 3u)
+    {
+        float own[3];
+        float sum = 0.0f;
+        for (unsigned int side = 0u; side < 3u; side += 1u)
+        {
+            const unsigned int vertex = knot - 1u + side;
+            own[side] = (((held[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL) ? 1.0f : 0.0f;
+            sum += own[side];
+        }
+        for (unsigned int side = 0u; side < 3u; side += 1u)
+        {
+            const unsigned int vertex = knot - 1u + side;
+            const float soft = arith_max_f32(shares[vertex], shares[knot]);
+            shares[vertex] = (sum > 0.0f) ? own[side] : soft;
+        }
+    }
+}
+
+void reddo2d_edit_vertices_softened(const Reddo2dEditCfg *args)
+{
+    const unsigned int vertices = (args->count < REDDO2D_EDIT_VERTICES) ? args->count : REDDO2D_EDIT_VERTICES;
+    const unsigned long long *const held = args->vertex_picks;
+    const Reddo2dEditSoft *const soft = args->soft_read;
+    float *const shares = args->shares_out;
+    float picked[2u * REDDO2D_EDIT_VERTICES];
+    unsigned int count = 0u;
+    for (unsigned int vertex = 0u; vertex < vertices; vertex += 1u)
+    {
+        const int own = ((held[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
+        shares[vertex] = own ? 1.0f : 0.0f;
+        picked[2u * count] = args->places_read[2u * vertex];
+        picked[(2u * count) + 1u] = args->places_read[(2u * vertex) + 1u];
+        count += own ? 1u : 0u;
+    }
+    if ((soft == NULL) || !(soft->size > 0.0f) || (count == 0u))
+    {
+        return;
+    }
+    for (unsigned int vertex = soft->hull; vertex < vertices; vertex += 1u)
+    {
+        const int out = (soft->out != NULL) && (((soft->out[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL);
+        const float far =
+            tool_nearest(picked, count, args->places_read[2u * vertex], args->places_read[(2u * vertex) + 1u]);
+        const float share = out ? 0.0f : edit_feathered(soft->size, soft->feather, far);
+        shares[vertex] = arith_max_f32(shares[vertex], share);
+    }
+    if (args->options == REDDO2D_ATTACHMENT_PATH)
+    {
+        tool_path_shared(held, vertices, shares);
+    }
 }
 
 // The turn of the pointer from the press to `x`, `y` round the origin of `change`. With Shift in `keep`, the turn goes
@@ -180,12 +260,16 @@ void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args)
     for (unsigned int vertex = 0u; vertex < press->vertices; vertex += 1u)
     {
         const int held = ((picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
+        const float share = held ? 1.0f : drag->share[vertex];
         const float x = press->world[2u * vertex];
         const float y = press->world[(2u * vertex) + 1u];
         const float across = x - change.x;
         const float down = y - change.y;
-        places[2u * vertex] = held ? (change.x + (change.a * across) + (change.b * down) + change.move_x) : x;
-        places[(2u * vertex) + 1u] = held ? (change.y + (change.c * across) + (change.d * down) + change.move_y) : y;
+        const float to_x = change.x + (change.a * across) + (change.b * down) + change.move_x;
+        const float to_y = change.y + (change.c * across) + (change.d * down) + change.move_y;
+        // a vertex of the share 1 takes its place whole, with no rounding of a sum
+        places[2u * vertex] = held ? to_x : (x + ((to_x - x) * share));
+        places[(2u * vertex) + 1u] = held ? to_y : (y + ((to_y - y) * share));
     }
     edit_vertices_placed(args, places);
     if (args->transform_out != NULL)

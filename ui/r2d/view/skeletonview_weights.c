@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_weights.c: the floating Weights pane of the skeleton view, as the Weights view of Spine. Its title and a
-// close mark stand in its top row, and the bones list under them. The actions follow in two rows: Bind, Remove, Auto,
+// skeletonview_weights.c: the floating Weights pane of the skeleton view (skeletonview_panes.c), as the Weights view of
+// Spine. The bones list stands at its top. The actions follow in two rows: Bind, Remove, Auto,
 // Smooth, Prune, Weld, Swap and Update.
 //
 // Each bone of the list has its color, its name, and its weight on the selected vertices. The weight is `*` where the
@@ -27,7 +27,6 @@
 #define WEIGHTS_ACROSS 4u
 #define WEIGHTS_COLORS 12u
 
-static const char s_weights_title[] = "Weights";
 // the words of the pane, as Spine names them: the actions, the options of Weld and of Prune, and the sliders
 static const char *const s_weights_words[R2D_SKELETON_WEIGHTS_ACTIONS] = {"Bind",  "Remove", "Auto", "Smooth",
                                                                           "Prune", "Weld",   "Swap", "Update"};
@@ -64,19 +63,9 @@ Color skeletonview_weights_color(unsigned int bone)
 void skeletonview_weights_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    SkeletonviewLaid *const laid = args->laid_out;
     const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
-    Rect *const parts = laid->weights_parts;
-    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WEIGHTS_PARTS; at += 1u)
-    {
-        parts[at] = (Rect){0, 0, 0, 0};
-    }
-    if (!weights->open)
-    {
-        return;
-    }
+    Rect *const parts = args->laid_out->panes[R2D_SKELETON_PANE_WEIGHTS];
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
-    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const int width = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = WEIGHTS_WIDTH);
     const int high = bar - (2 * gap);
@@ -89,87 +78,62 @@ void skeletonview_weights_laid(const SkeletonviewCtx *args)
     const int direct = weights->brush == R2D_SKELETON_WEIGHTS_DIRECT;
     // Direct has one slider, and a brush has three. The checks and the modes take a row each
     const int settings = direct ? 1 : 3;
-    const int height = (2 * pad) + ((3 + list + actions + sliders + options + settings) * high) + (3 * gap);
-    const Rect view = work->rect;
-    const Rect port = laid->viewport;
-    // a place of the pane is a few thousand pixels, far inside a float and an int
-    const int wanted_x = weights->placed ? (view.x + (int)weights->place[0]) : (port.x + port.width - width - pad);
-    const int wanted_y = weights->placed ? (view.y + (int)weights->place[1]) : (port.y + bar);
-    const int right = view.x + view.width - width;
-    const int foot = view.y + view.height - height;
-    const int x = (wanted_x > right) ? right : ((wanted_x < view.x) ? view.x : wanted_x);
-    const int y = (wanted_y > foot) ? foot : ((wanted_y < view.y) ? view.y : wanted_y);
-    const int inner = width - (2 * pad);
-    parts[0] = (Rect){x, y, width, height};
-    parts[1] = (Rect){x + pad, y + pad, inner - high, high};
-    parts[2] = (Rect){x + width - pad - high, y + pad, high, high};
-    const int listed = y + pad + high + gap;
+    const int height = ((2 + list + actions + sliders + options + settings) * high) + (2 * gap);
+    const Rect content =
+        EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
+                   .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_WEIGHTS, .rect = {0, 0, width, height});
+    const int inner = content.width;
+    const int left = content.x;
+    const int listed = content.y;
     for (unsigned int at = 0u; at < R2D_SKELETON_WEIGHTS_ROWS; at += 1u)
     {
         // a row of the list is one of a few, far inside an int
         const int down = listed + ((int)at * high);
         const int shows = at < weights->rows;
-        parts[R2D_SKELETONVIEW_WEIGHTS_COLOR + at] = shows ? (Rect){x + pad, down, high, high} : (Rect){0, 0, 0, 0};
+        parts[R2D_SKELETONVIEW_WEIGHTS_COLOR + at] = shows ? (Rect){left, down, high, high} : (Rect){0, 0, 0, 0};
         parts[R2D_SKELETONVIEW_WEIGHTS_LIST + at] =
-            shows ? (Rect){x + pad + high, down, inner - high, high} : (Rect){0, 0, 0, 0};
+            shows ? (Rect){left + high, down, inner - high, high} : (Rect){0, 0, 0, 0};
     }
     const int acting = listed + (list * high) + gap;
     const int across = inner / (int)WEIGHTS_ACROSS;
     for (unsigned int at = 0u; at < R2D_SKELETON_WEIGHTS_ACTIONS; at += 1u)
     {
-        parts[R2D_SKELETONVIEW_WEIGHTS_ACTION + at] =
-            (Rect){x + pad + ((int)(at % WEIGHTS_ACROSS) * across), acting + ((int)(at / WEIGHTS_ACROSS) * high),
-                   across, high};
+        parts[R2D_SKELETONVIEW_WEIGHTS_ACTION + at] = (Rect){
+            left + ((int)(at % WEIGHTS_ACROSS) * across), acting + ((int)(at / WEIGHTS_ACROSS) * high), across, high};
     }
     const int lower = acting + (actions * high);
     for (unsigned int at = 0u; prunes && (at < R2D_SKELETON_WEIGHTS_WEIGHT); at += 1u)
     {
-        parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + at] = (Rect){x + pad, lower + ((int)at * high), inner, high};
+        parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + at] = (Rect){left, lower + ((int)at * high), inner, high};
     }
     const int tooled = lower + ((sliders + options) * high) + gap;
     for (unsigned int at = 0u; at < R2D_SKELETON_WEIGHTS_CHECKS; at += 1u)
     {
-        parts[R2D_SKELETONVIEW_WEIGHTS_CHECK + at] = (Rect){x + pad + ((int)at * across), tooled, across, high};
+        parts[R2D_SKELETONVIEW_WEIGHTS_CHECK + at] = (Rect){left + ((int)at * across), tooled, across, high};
     }
     for (unsigned int at = 0u; at < R2D_SKELETON_WEIGHTS_BRUSHES; at += 1u)
     {
-        parts[R2D_SKELETONVIEW_WEIGHTS_BRUSH + at] = (Rect){x + pad + ((int)at * across), tooled + high, across, high};
+        parts[R2D_SKELETONVIEW_WEIGHTS_BRUSH + at] = (Rect){left + ((int)at * across), tooled + high, across, high};
     }
     const unsigned int setting = direct ? R2D_SKELETON_WEIGHTS_WEIGHT : R2D_SKELETON_WEIGHTS_STRENGTH;
     for (int at = 0; at < settings; at += 1)
     {
         // the place of a setting is one of three, not negative
         parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + setting + (unsigned int)at] =
-            (Rect){x + pad, tooled + ((2 + at) * high), inner, high};
+            (Rect){left, tooled + ((2 + at) * high), inner, high};
     }
     for (unsigned int at = 0u; (options != 0) && (at < 2u); at += 1u)
     {
         // the count of the weights that go stands at the left of the two options of Prune
         parts[R2D_SKELETONVIEW_WEIGHTS_OPTION + at] =
-            (Rect){x + pad + ((2 + (int)at) * across), lower + (sliders * high), across, high};
+            (Rect){left + ((2 + (int)at) * across), lower + (sliders * high), across, high};
     }
-}
-
-int skeletonview_weights_hit(const SkeletonviewCtx *args)
-{
-    const WorkCfg *const work = args->work;
-    const Rect *const parts = args->laid->weights_parts;
-    // a part of the pane stands over its ground, and so the search goes from the last part to the ground
-    for (unsigned int at = R2D_SKELETONVIEW_WEIGHTS_PARTS; at > 0u; at -= 1u)
-    {
-        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = parts[at - 1u], .x = work->x, .y = work->y))
-        {
-            *work->index_out = R2D_SKELETONVIEW_WEIGHTS + at - 1u;
-            return 1;
-        }
-    }
-    return 0;
 }
 
 // the slider `at` put at the place of the pointer. 1 where the text changed
 static int weights_slider_put(const SkeletonviewCtx *args)
 {
-    const Rect rect = args->laid->weights_parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + args->at];
+    const Rect rect = args->laid->panes[R2D_SKELETON_PANE_WEIGHTS][R2D_SKELETONVIEW_WEIGHTS_SLIDER + args->at];
     return EMBED_CALL(r2d_skeleton_weights.slid, R2dSkeletonEditorCfg, .key = args->shown->key, .at = args->at,
                       .place = skeletonview_slider_share(rect, args->work->x));
 }
@@ -178,12 +142,8 @@ unsigned int skeletonview_weights_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
-    const unsigned int part = work->index - R2D_SKELETONVIEW_WEIGHTS;
+    const unsigned int part = args->at;
     s_weights_drag.held = 0;
-    if ((work->index < R2D_SKELETONVIEW_WEIGHTS) || (part >= R2D_SKELETONVIEW_WEIGHTS_PARTS))
-    {
-        return WORK_PASSED;
-    }
     const char *const key = args->shown->key;
     int changed = 0;
     if (part >= R2D_SKELETONVIEW_WEIGHTS_BRUSH)
@@ -214,24 +174,14 @@ unsigned int skeletonview_weights_press(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_weights.locked, R2dSkeletonEditorCfg,
                    .at = weights->first + part - R2D_SKELETONVIEW_WEIGHTS_COLOR);
     }
-    else if (part >= R2D_SKELETONVIEW_WEIGHTS_LIST)
+    else
     {
         const unsigned int bone = weights->first + part - R2D_SKELETONVIEW_WEIGHTS_LIST;
         const int adds = (work->mods & (MOD_CONTROL | MOD_SHIFT)) != 0u;
         EMBED_CALL(r2d_skeleton_weights.picked, R2dSkeletonEditorCfg, .at = bone, .adds = adds);
         s_weights_drag = (SkeletonviewWeightsDrag){.held = !adds, .from = bone, .over = REDDO2D_NONE};
     }
-    else if (part == 2u)
-    {
-        EMBED_CALL(r2d_skeleton_weights.turned, R2dSkeletonEditorCfg, .key = NULL);
-    }
-    else if (part == 1u)
-    {
-        const Rect pane = args->laid->weights_parts[0];
-        // the grip is the place of the press in the pane, a few hundred pixels at most
-        EMBED_CALL(r2d_skeleton_weights.held, R2dSkeletonEditorCfg, .x = (float)(work->x - pane.x),
-                   .y = (float)(work->y - pane.y));
-    }
+
     return changed ? WORK_EDITED : WORK_TAKEN;
 }
 
@@ -246,13 +196,8 @@ void skeletonview_weights_line_shown(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_weights_right_press(const SkeletonviewCtx *args)
 {
-    const unsigned int part = args->work->index - R2D_SKELETONVIEW_WEIGHTS;
-    if ((args->work->index < R2D_SKELETONVIEW_WEIGHTS) || (part >= R2D_SKELETONVIEW_WEIGHTS_PARTS))
-    {
-        return WORK_PASSED;
-    }
-    const unsigned int row = part - R2D_SKELETONVIEW_WEIGHTS_LIST;
-    if ((part < R2D_SKELETONVIEW_WEIGHTS_LIST) || (row >= args->shown->weights.rows))
+    const unsigned int row = args->at - R2D_SKELETONVIEW_WEIGHTS_LIST;
+    if (row >= args->shown->weights.rows)
     {
         return WORK_TAKEN;
     }
@@ -263,13 +208,7 @@ unsigned int skeletonview_weights_right_press(const SkeletonviewCtx *args)
 
 int skeletonview_weights_wheel(const SkeletonviewCtx *args)
 {
-    const WorkCfg *const work = args->work;
-    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->laid->weights_parts[0], .x = work->x,
-                    .y = work->y))
-    {
-        return 0;
-    }
-    EMBED_CALL(r2d_skeleton_weights.scrolled, R2dSkeletonEditorCfg, .rows = work->rows);
+    EMBED_CALL(r2d_skeleton_weights.scrolled, R2dSkeletonEditorCfg, .rows = args->work->rows);
     return 1;
 }
 
@@ -277,13 +216,7 @@ int skeletonview_weights_dragged(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
-    if (weights->held)
-    {
-        // a place in the view is a few thousand pixels, far inside a float
-        return EMBED_CALL(r2d_skeleton_weights.placed, R2dSkeletonEditorCfg,
-                          .x = (float)(work->x - work->rect.x) - weights->grip[0],
-                          .y = (float)(work->y - work->rect.y) - weights->grip[1]);
-    }
+
     if ((weights->slider != 0u) && (weights->slider <= R2D_SKELETON_WEIGHTS_SLIDERS))
     {
         (void)EMBED_CALL(weights_slider_put, SkeletonviewCtx, .work = work, .shown = args->shown, .laid = args->laid,
@@ -297,7 +230,7 @@ int skeletonview_weights_dragged(const SkeletonviewCtx *args)
     s_weights_drag.over = REDDO2D_NONE;
     for (unsigned int row = 0u; row < weights->rows; row += 1u)
     {
-        const Rect rect = args->laid->weights_parts[R2D_SKELETONVIEW_WEIGHTS_LIST + row];
+        const Rect rect = args->laid->panes[R2D_SKELETON_PANE_WEIGHTS][R2D_SKELETONVIEW_WEIGHTS_LIST + row];
         const int over = (work->y >= rect.y) && (work->y < (rect.y + rect.height));
         s_weights_drag.over = over ? (weights->first + row) : s_weights_drag.over;
     }
@@ -350,8 +283,9 @@ static void weights_row_draw(const SkeletonviewCtx *args)
     const Palette *const palette = work->palette;
     const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
     const R2dSkeletonWeightsRow *const row = &weights->row[args->at];
-    const Rect name = args->laid->weights_parts[R2D_SKELETONVIEW_WEIGHTS_LIST + args->at];
-    const Rect color = args->laid->weights_parts[R2D_SKELETONVIEW_WEIGHTS_COLOR + args->at];
+    const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_WEIGHTS];
+    const Rect name = parts[R2D_SKELETONVIEW_WEIGHTS_LIST + args->at];
+    const Rect color = parts[R2D_SKELETONVIEW_WEIGHTS_COLOR + args->at];
     const unsigned int bone = weights->first + args->at;
     const int inset = color.height / 5;
     const Rect box = {color.x + inset, color.y + inset, color.width - (2 * inset), color.height - (2 * inset)};
@@ -418,7 +352,8 @@ static void weights_slider_draw(const SkeletonviewCtx *args)
     {
         weights_percent_put(&line, value);
     }
-    const SkeletonviewSlider slider = {.rect = args->laid->weights_parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + args->at],
+    const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_WEIGHTS];
+    const SkeletonviewSlider slider = {.rect = parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + args->at],
                                        .text = text,
                                        .length = line.at,
                                        .share = (args->at == 0u) ? ((value - 1.0f) / most) : value,
@@ -437,17 +372,8 @@ void skeletonview_weights_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const Palette *const palette = work->palette;
-    const Rect *const parts = args->laid->weights_parts;
+    const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_WEIGHTS];
     const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
-    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = parts[0]))
-    {
-        return;
-    }
-    EMBED_CALL(skeletonview_panel_draw, SkeletonviewCtx, .work = work, .rect = parts[0]);
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = parts[1], .x = parts[1].x,
-               .text = s_weights_title, .length = sizeof(s_weights_title) - 1u, .color = palette->text);
-    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = parts[2], .text = "close",
-               .lit = 0ULL);
     const Rect action = parts[R2D_SKELETONVIEW_WEIGHTS_ACTION];
     const Rect list = {parts[1].x, parts[2].y + parts[2].height, parts[1].width + parts[2].width,
                        action.y - parts[2].y - parts[2].height};

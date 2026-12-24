@@ -1821,15 +1821,20 @@ static unsigned int right_pressed(Work *work, const WindowFrame *frame, Glyphs *
 //
 // A right press on a track empties it, and a second press on the animation of track 0 empties track 0. The close mark
 // closes the Preview
+static int pane_shown(unsigned int pane)
+{
+    return shown_read().panes.pane[pane].open;
+}
+
 static void preview_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
     const unsigned int part = R2D_SKELETONVIEW_PREVIEW;
     int x = 0;
     int y = 0;
-    EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PREVIEW);
     (void)stepped_at(key, 1000ULL);
     const R2dSkeletonPreviewShown opened = shown_read().preview;
-    cli_check(opened.open && opened.ready && (opened.list_count != 0u) &&
+    cli_check(pane_shown(R2D_SKELETON_PANE_PREVIEW) && opened.ready && (opened.list_count != 0u) &&
                   part_found(work, frame, glyphs, part + R2D_SKELETONVIEW_PREVIEW_LIST, &x, &y),
               "the Preview opens over the view, and lists the animations of the text");
     const int alpha_zero =
@@ -1874,7 +1879,7 @@ static void preview_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     cli_check(shown_read().preview.animations[0] == REDDO2D_NONE,
               "a second press on the animation of track 0 empties the track");
-    cli_check((pressed(work, frame, glyphs, part + 2u) == (int)WORK_TAKEN) && !shown_read().preview.open,
+    cli_check((pressed(work, frame, glyphs, part + 2u) == (int)WORK_TAKEN) && !pane_shown(R2D_SKELETON_PANE_PREVIEW),
               "the close mark closes the Preview");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
 }
@@ -6351,6 +6356,88 @@ static void weights_tool_checked(Work *work, const WindowFrame *frame, Glyphs *g
     (void)key_typed(work, frame, glyphs, "Escape");
 }
 
+// Mesh Tools on the mesh with its first corner as the selection. The soft selection gives the near vertices a share, a
+// press with Ctrl and Alt takes one out, and a move takes the others along. A check and a slider change it
+static void soft_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_MESH_TOOLS);
+    weights_letter(work, frame, glyphs, "v");
+    (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "skin", 0u);
+    // the skeleton is 16 units wide, and the half of the way is a size of 4 units
+    EMBED_CALL(r2d_skeleton_soft.slid, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SOFT_SIZE, .place = 0.5f);
+    (void)arm_pressed(work, frame, glyphs, -6.0f, -1.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const float *const off = shown_read().soft.shares;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_SOFT + R2D_SKELETONVIEW_SOFT_CHECK + R2D_SKELETON_SOFT_ON);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const R2dSkeletonSoftShown soft = shown_read().soft;
+    cli_check((off == NULL) && (soft.shares != NULL) && (soft.shares[0] == 1.0f) && (soft.shares[5] > 0.0f) &&
+                  (soft.shares[5] < 1.0f) && (soft.shares[2] == 0.0f),
+              "Soft selection gives a near vertex its share, and a far one none");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_SOFT + R2D_SKELETONVIEW_SOFT_CHECK + R2D_SKELETON_SOFT_HULL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().soft.shares[5] == 0.0f, "with Hull vertices off the hull stays out");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_SOFT + R2D_SKELETONVIEW_SOFT_CHECK + R2D_SKELETON_SOFT_HULL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)arm_pressed(work, frame, glyphs, -6.0f, 1.0f, MOD_CONTROL | MOD_ALT);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const int out = (shown_read().soft.shares[5] == 0.0f) && (shown_read().vertex_picks[0] == 1ULL);
+    (void)arm_pressed(work, frame, glyphs, -6.0f, 1.0f, MOD_CONTROL | MOD_ALT);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(out && (shown_read().soft.shares[5] > 0.0f),
+              "a press with Ctrl and Alt takes a vertex out of the soft selection, and the next gives it back");
+    int x = 0;
+    int y = 0;
+    const unsigned int feather = R2D_SKELETONVIEW_SOFT + R2D_SKELETONVIEW_SOFT_SLIDER + R2D_SKELETON_SOFT_FEATHER;
+    (void)part_found(work, frame, glyphs, feather, &x, &y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = feather,
+                     .x = x, .y = y);
+    (void)moved_to(work, frame, glyphs, x - 2000, y, 0u);
+    const R2dSkeletonSoftShown slid = shown_read().soft;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((slid.slider == (R2D_SKELETON_SOFT_FEATHER + 1u)) && slid.placed && (slid.shares[5] == 1.0f) &&
+                  (shown_read().soft.slider == 0u),
+              "a drag of Feather to 0 gives each vertex inside the size the share 1, and shows the rings");
+    (void)arm_pressed(work, frame, glyphs, -6.0f, -1.0f, 0u);
+    const unsigned int moved = arm_moved(work, frame, glyphs, -6.0f, -2.0f);
+    cli_check((moved == WORK_EDITED) && (shown_read().soft.shares[5] == 1.0f),
+              "a drag writes the mesh, and keeps the shares of its press");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_SOFT + R2D_SKELETONVIEW_SOFT_CHECK + R2D_SKELETON_SOFT_ON);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().soft.shares == NULL, "Soft selection off gives no share");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_MESH_TOOLS);
+}
+
+// The floating panes. The last pane to open stands over the others, and a press on a pane puts it on top. A drag of the
+// title moves the pane with the pointer
+static void panes_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    const unsigned int weights = R2D_SKELETON_PANE_WEIGHTS;
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PREVIEW);
+    const unsigned int last = R2D_SKELETON_PANES - 1u;
+    const int opened = shown_read().panes.order[last] == R2D_SKELETON_PANE_PREVIEW;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + R2D_SKELETONVIEW_WEIGHTS_LIST);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(opened && (shown_read().panes.order[last] == weights),
+              "the last pane to open stands on top, and a press puts another pane on top");
+    int x = 0;
+    int y = 0;
+    const int found = part_found(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + 1u, &x, &y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_WEIGHTS + 1u, .x = x, .y = y);
+    (void)moved_to(work, frame, glyphs, x - 40, y + 10, 0u);
+    const R2dSkeletonPanesShown dragged = shown_read().panes;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    int moved_x = 0;
+    int moved_y = 0;
+    const int moved = part_found(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + 1u, &moved_x, &moved_y);
+    cli_check(found && moved && (dragged.held == (weights + 1u)) && dragged.pane[weights].placed &&
+                  (moved_x == (x - 40)) && (moved_y == (y + 10)) && (shown_read().panes.held == 0u),
+              "a drag of the title moves the pane, and the release lets it go");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PREVIEW);
+}
+
 // The Weights view of Spine. Bind with a mesh as the selection takes a press on each bone, and Escape binds them. Bind
 // with bones as the selection takes a press on a clip. Weld takes a press on the mesh that gives its weights
 static void weights_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
@@ -6383,9 +6470,9 @@ static void weights_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
     baked(path, s_limb, 1ULL);
     (void)editor_stepped(key, path);
-    EMBED_CALL(r2d_skeleton_weights.turned, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_WEIGHTS);
     (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "skin", 0u);
-    cli_check(shown_read().weights.open && shown_read().weights.ready && (shown_read().weights.bones == 0u),
+    cli_check(pane_shown(R2D_SKELETON_PANE_WEIGHTS) && shown_read().weights.ready && (shown_read().weights.bones == 0u),
               "the Weights pane opens on a mesh with no bones");
     (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_BIND, 0u);
     (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "upper", 0u);
@@ -6402,6 +6489,7 @@ static void weights_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
               "the first bones take weights from Auto");
     weights_actions_checked(work, frame, glyphs, key);
     weights_tool_checked(work, frame, glyphs, key);
+    soft_checked(work, frame, glyphs, key);
     (void)key_typed(work, frame, glyphs, "Escape");
     (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "upper", 0u);
     (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "lower", MOD_CONTROL);
@@ -6419,8 +6507,9 @@ static void weights_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     cli_check((weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "skin", 0u) == WORK_EDITED) &&
                   weights_list_is("upper lower ") && (shown_read().shape_type == REDDO2D_ATTACHMENT_CLIPPING),
               "a press on the mesh gives its weights to the clip, which stays the selection");
-    EMBED_CALL(r2d_skeleton_weights.turned, R2dSkeletonEditorCfg, .key = NULL);
-    cli_check(!shown_read().weights.open, "the pane closes");
+    panes_checked(work, frame, glyphs);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + 2u);
+    cli_check(!pane_shown(R2D_SKELETON_PANE_WEIGHTS), "the close mark closes the pane");
 }
 
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag

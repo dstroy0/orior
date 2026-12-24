@@ -18,8 +18,7 @@
 #define PIE_RADIUS_MOST 40
 // the cover of the overlay over the image, of 256
 #define OVERLAY_COVER 176u
-// the lines of the ring of the brush, and one turn in radians
-#define BRUSH_SIDES 48u
+// one turn in radians
 #define TURN 6.2831853f
 // a triangle under this double area has no pixel
 #define OVERLAY_LEAST 0.0001f
@@ -296,21 +295,8 @@ static void brush_draw(const SkeletonviewCtx *args)
         return;
     }
     const float inner = weights->radius * (1.0f - weights->sliders[R2D_SKELETON_WEIGHTS_FEATHER]);
-    const float radii[2] = {weights->radius, inner};
-    for (unsigned int ring = 0u; ring < 2u; ring += 1u)
-    {
-        const Color color = (ring == 0u) ? args->work->palette->text : args->work->palette->text_3;
-        float from[2] = {weights->pointer[0] + radii[ring], weights->pointer[1]};
-        for (unsigned int side = 1u; side <= BRUSH_SIDES; side += 1u)
-        {
-            const float turn = ((float)side * TURN) / (float)BRUSH_SIDES;
-            const float to[2] = {weights->pointer[0] + (radii[ring] * arith_cos_f32(turn)),
-                                 weights->pointer[1] + (radii[ring] * arith_sin_f32(turn))};
-            skeletonview_frame_line(args, from[0], from[1], to[0], to[1], color);
-            from[0] = to[0];
-            from[1] = to[1];
-        }
-    }
+    skeletonview_ring_draw(args, weights->pointer, weights->radius, args->work->palette->text);
+    skeletonview_ring_draw(args, weights->pointer, inner, args->work->palette->text_3);
 }
 
 void skeletonview_weights_pies_draw(const SkeletonviewCtx *args)

@@ -293,6 +293,8 @@ typedef struct
     int box_adds;
     // how far a box goes before it selects, 0 for one that began in empty space
     float box_grip;
+    // 1 where the box takes its vertices out of the soft selection
+    int box_flips;
     float bone_box[4];
     unsigned int shape;
     unsigned int shape_type;
@@ -339,7 +341,24 @@ static int skeleton_editor_previewed(unsigned long long now_ms);
 static unsigned long long skeleton_editor_preview_deadline(void);
 // the Preview closed with the view of its text, and its pose bake ended (skeleton_editor.c)
 static void skeleton_editor_preview_closed(void);
-// the drags of the title and of a slider of the Preview ended (skeleton_editor.c)
+// The floating panes. `s_panes` holds the state of each, and pane_opened puts the pane `pane` on show over the others
+static R2dSkeletonPanesShown s_panes = {
+    .order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS, R2D_SKELETON_PANE_MESH_TOOLS}};
+static void pane_opened(unsigned int pane);
+// The shares of the drag of the vertices that goes on, and 1 while a stroke or a slider of the Weights tool goes on
+// (skeleton_editor.c)
+static const float *skeleton_editor_vertices_shares(void);
+static int skeleton_editor_weights_stroking(void);
+// Mesh Tools as the view shows it, and the end of the drag of its slider. Then comes the soft selection for a drag of
+// the vertices. The share of each vertex of the selection on show follows, NULL while it changes nothing. The last puts
+// the vertex `vertex` out of the soft selection, or into it again, and answers 0 while the soft selection is off
+// (skeleton_editor.c)
+static R2dSkeletonSoftShown skeleton_editor_soft_shown(void);
+static void skeleton_editor_soft_released(void);
+static Reddo2dEditSoft skeleton_editor_soft(void);
+static const float *skeleton_editor_soft_shares(void);
+static int skeleton_editor_soft_out(unsigned int vertex);
+// the drag of a slider of the Preview ended (skeleton_editor.c)
 static void skeleton_editor_preview_released(void);
 // A row of the frame of the Preview copied out, as r2d_skeleton_editor_row gives a row. 1, or 0 outside the frame
 // (skeleton_editor.c)
@@ -793,7 +812,7 @@ static void tree_search_typed(void);
 // are then old where the text of the view changed, and the next step finds them again (skeleton_editor.c)
 static R2dSkeletonReplaceShown skeleton_editor_replace_shown(void);
 // The floating Weights pane as the view shows it. The next call reads the table of its weights again where the text or
-// the selection changed, and then answers 1. Then comes the end of a drag of the pane. Last come the bones that Bind
+// the selection changed, and then answers 1. Then comes the end of a drag of a slider. Last come the bones that Bind
 // holds, a bit for each, or NULL while it holds none (skeleton_editor.c)
 static R2dSkeletonWeightsShown skeleton_editor_weights_shown(void);
 static int skeleton_editor_weights_followed(void);
@@ -1851,6 +1870,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .search_filters = editor->tree_filtering && editor->search_filters,
         .replace = skeleton_editor_replace_shown(),
         .weights = skeleton_editor_weights_shown(),
+        .panes = s_panes,
+        .soft = skeleton_editor_soft_shown(),
         .picture = skeleton_editor_picture_frame(),
         .picture_row = s_picture.row,
         .mode = editor->mode,
@@ -8050,6 +8071,8 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     skeleton_editor_mesh_released();
     s_skeleton_editor.plot_hold = 0;
     s_skeleton_editor.sheet_hold = 0;
+    s_panes.held = 0u;
+    skeleton_editor_soft_released();
     skeleton_editor_preview_released();
     skeleton_editor_weights_released();
     skeleton_editor_keys_released(args->now_ms);
@@ -15318,6 +15341,181 @@ static int skeleton_editor_origin_circled(void)
     return s_origin.held || s_origin.pointed;
 }
 
+// The Mesh Tools of Spine. The soft selection takes the vertices near the selected ones along with a change, each by
+// its share (edit.h). It works on the vertices of a mesh, a path, a `boundingbox` and a clip, and on their weights.
+//
+// The shares belong to the places at the press. Thus they stay as they are while a drag or a stroke goes on, and the
+// viewport shows the shares that the change has
+
+// the least size of the soft selection in the world
+#define SOFT_SIZE_LEAST 1.0f
+
+// The state of Mesh Tools. First come the checks, the sliders and the slider of the drag plus 1. Then come the vertices
+// that the user took out, a bit for each. The rest are the shares of the last read, with what the read had. That is its
+// attachment, its selection, the vertices out of it, its settings, and its places with their count
+typedef struct
+{
+    unsigned int checks;
+    float sliders[R2D_SKELETON_SOFT_SLIDERS];
+    unsigned int slider;
+    unsigned long long out[REDDO2D_EDIT_VERTEX_WORDS];
+    unsigned int shape;
+    unsigned long long read_picks[REDDO2D_EDIT_VERTEX_WORDS];
+    unsigned long long read_out[REDDO2D_EDIT_VERTEX_WORDS];
+    float read_setting[3];
+    unsigned int count;
+    float places[2u * REDDO2D_EDIT_VERTICES];
+    float share[REDDO2D_EDIT_VERTICES];
+} SkeletonSoft;
+
+static SkeletonSoft s_soft = {.checks = 1u << R2D_SKELETON_SOFT_HULL, .sliders = {0.25f, 1.0f}};
+
+// The radius in the world for the share `share` of a slider: that share of half the greater side of the skeleton
+static float soft_radius(float share)
+{
+    const R2dSheetHead *const head = &s_skeleton_editor.head;
+    // the sides of a skeleton are a few thousand units, far inside a float
+    const float side = (float)((head->width > head->height) ? head->width : head->height);
+    return arith_max_f32(SOFT_SIZE_LEAST, share * side * 0.5f);
+}
+
+static Reddo2dEditSoft skeleton_editor_soft(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int on = ((s_soft.checks >> R2D_SKELETON_SOFT_ON) & 1u) != 0u;
+    const int hulls = ((s_soft.checks >> R2D_SKELETON_SOFT_HULL) & 1u) != 0u;
+    unsigned int shown = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
+    {
+        shown = (editor->shape == (editor->outlines[at].slot + 1u)) ? editor->outlines[at].attachment : shown;
+    }
+    unsigned int hull = 0u;
+    for (unsigned int at = 0u; !hulls && (shown != REDDO2D_NONE) && (at < s_wire_count); at += 1u)
+    {
+        hull = (s_wires[at].attachment == shown) ? s_wires[at].hull : hull;
+    }
+    return (Reddo2dEditSoft){.size = on ? soft_radius(s_soft.sliders[R2D_SKELETON_SOFT_SIZE]) : 0.0f,
+                             .feather = s_soft.sliders[R2D_SKELETON_SOFT_FEATHER],
+                             .hull = hull,
+                             .out = s_soft.out};
+}
+
+// the shares made again for the `count` places at `places`, where something of the last read changed
+static void soft_read(const float *places, unsigned int count)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const Reddo2dEditSoft soft = skeleton_editor_soft();
+    // the hull of a mesh is a small whole number that a float holds
+    const float setting[3] = {soft.size, soft.feather, (float)soft.hull};
+    const size_t bytes = 2u * (size_t)count * sizeof(float);
+    const int same = (s_soft.shape == editor->shape) && (s_soft.count == count) &&
+                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = setting, .other = s_soft.read_setting,
+                                 .bytes = sizeof(setting)) == 0) &&
+                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = editor->vertex_picks, .other = s_soft.read_picks,
+                                 .bytes = sizeof(s_soft.read_picks)) == 0) &&
+                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_soft.out, .other = s_soft.read_out,
+                                 .bytes = sizeof(s_soft.read_out)) == 0) &&
+                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = places, .other = s_soft.places, .bytes = bytes) == 0);
+    if (same)
+    {
+        return;
+    }
+    s_soft.shape = editor->shape;
+    s_soft.count = count;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_soft.read_setting, .src = setting, .bytes = sizeof(setting));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_soft.read_picks, .src = editor->vertex_picks,
+               .bytes = sizeof(s_soft.read_picks));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_soft.read_out, .src = s_soft.out, .bytes = sizeof(s_soft.read_out));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_soft.places, .src = places, .bytes = bytes);
+    EMBED_CALL(reddo2d_edit_vertices.softened, Reddo2dEditCfg, .places_read = places, .count = count,
+               .options = editor->shape_type, .vertex_picks = editor->vertex_picks, .soft_read = &soft,
+               .shares_out = s_soft.share);
+}
+
+static const float *skeleton_editor_soft_shares(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int on = ((s_soft.checks >> R2D_SKELETON_SOFT_ON) & 1u) != 0u;
+    unsigned long long picked = 0ULL;
+    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
+    {
+        picked |= editor->vertex_picks[word];
+    }
+    if ((picked == 0ULL) || (editor->shape == 0u))
+    {
+        // the next selection starts with no vertex out of it
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_soft.out, .val = 0, .bytes = sizeof(s_soft.out));
+    }
+    if (!on || (picked == 0ULL) || (editor->shape_type == REDDO2D_ATTACHMENT_REGION) ||
+        (skeleton_editor_mesh_editing() != 0u))
+    {
+        return NULL;
+    }
+    if (skeleton_editor_vertices_held())
+    {
+        return skeleton_editor_vertices_shares();
+    }
+    unsigned int count = 0u;
+    const float *const places = origin_vertices(&count);
+    if (places == NULL)
+    {
+        return NULL;
+    }
+    if (!skeleton_editor_weights_stroking())
+    {
+        soft_read(places, count);
+    }
+    return s_soft.share;
+}
+
+static int skeleton_editor_soft_out(unsigned int vertex)
+{
+    const int on = ((s_soft.checks >> R2D_SKELETON_SOFT_ON) & 1u) != 0u;
+    if (on && (vertex < REDDO2D_EDIT_VERTICES))
+    {
+        s_soft.out[vertex / 64u] ^= 1ULL << (vertex % 64u);
+    }
+    return on;
+}
+
+static R2dSkeletonSoftShown skeleton_editor_soft_shown(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    R2dSkeletonSoftShown shown = {.checks = s_soft.checks,
+                                  .sliders = {s_soft.sliders[0], s_soft.sliders[1]},
+                                  .size = soft_radius(s_soft.sliders[R2D_SKELETON_SOFT_SIZE]),
+                                  .slider = s_soft.slider,
+                                  .shares = skeleton_editor_soft_shares()};
+    unsigned int count = 0u;
+    const float *const places = (s_soft.slider != 0u) ? origin_vertices(&count) : NULL;
+    // the rings go round the middle of the selected vertices, or of each vertex where none is
+    shown.placed =
+        (places != NULL) && (EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = places,
+                                        .count = count, .options = editor->shape_type,
+                                        .vertex_picks = editor->vertex_picks, .transform_out = shown.middle) != 0u);
+    return shown;
+}
+
+static void skeleton_editor_soft_released(void)
+{
+    s_soft.slider = 0u;
+}
+
+void r2d_skeleton_soft_checked(const R2dSkeletonEditorCfg *args)
+{
+    s_soft.checks ^= (args->at < R2D_SKELETON_SOFT_CHECKS) ? (1u << args->at) : 0u;
+}
+
+void r2d_skeleton_soft_slid(const R2dSkeletonEditorCfg *args)
+{
+    if (args->at >= R2D_SKELETON_SOFT_SLIDERS)
+    {
+        return;
+    }
+    s_soft.slider = args->at + 1u;
+    s_soft.sliders[args->at] = arith_clamp_f32(args->place, 0.0f, 1.0f);
+}
+
 // the vertex of the selection nearest to the place `x`, `y` inside `grip`, REDDO2D_NONE for none, and its place into
 // `place`
 static unsigned int origin_vertex(float x, float y, float grip, float *place)
@@ -15822,7 +16020,8 @@ static int skeleton_editor_paths_boxed(const float *box, int adds)
     const float right = arith_max_f32(box[0], box[2]);
     const float top = arith_min_f32(box[1], box[3]);
     const float bottom = arith_max_f32(box[1], box[3]);
-    unsigned long long *const picks = editor->vertex_picks;
+    // Ctrl and Alt take the vertices of the box out of the soft selection
+    unsigned long long *const picks = editor->box_flips ? s_soft.out : editor->vertex_picks;
     if (!adds)
     {
         paths_picks_put(REDDO2D_NONE);
@@ -17278,6 +17477,7 @@ void r2d_skeleton_bones_boxed(const R2dSkeletonEditorCfg *args)
     editor->bone_boxing = 1;
     editor->box_adds = args->adds;
     editor->box_grip = args->grip;
+    editor->box_flips = args->flips;
     editor->bone_box[0] = args->x;
     editor->bone_box[1] = args->y;
     editor->bone_box[2] = args->x;
@@ -18728,17 +18928,12 @@ static void skeleton_editor_position_released(void)
 // the milliseconds between two steps of the play, about the rate of a display
 #define PREVIEW_STEP_MS 16ULL
 
-// The Preview: whether it is open, and its place, as the Preferences keep theirs. Then the active track, and for each
+// The Preview: the active track, and for each
 // track its sliders and its switches. Then the slider of the drag plus 1, 0 for none, and the first row of the list.
 // Then come the state, its pose bake, its setup pose and its physics. Last come the key and the puts of the read text,
 // and the time of the last step
 typedef struct
 {
-    int open;
-    int placed;
-    float place[2];
-    int held;
-    float grip[2];
     unsigned int track;
     float sliders[REDDO2D_TRACKS][R2D_SKELETON_PREVIEW_SLIDERS];
     unsigned int switches[REDDO2D_TRACKS];
@@ -18782,11 +18977,10 @@ static void preview_sheet_ended(void)
     s_preview.ready = 0;
 }
 
-void r2d_skeleton_preview_turned(const R2dSkeletonEditorCfg *args)
+// the Preview put on show where `opens` is 1, else away
+static void preview_turned(int opens)
 {
-    (void)args;
     SkeletonPreview *const preview = &s_preview;
-    const int opens = !preview->open;
     if (opens && (preview->sheet.pose_bake.cell == NULL))
     {
         preview_tracks_cleared();
@@ -18795,29 +18989,8 @@ void r2d_skeleton_preview_turned(const R2dSkeletonEditorCfg *args)
     {
         preview_sheet_ended();
     }
-    preview->open = opens;
-    preview->held = 0;
     preview->slider = 0u;
     preview->last_ms = 0ULL;
-}
-
-void r2d_skeleton_preview_held(const R2dSkeletonEditorCfg *args)
-{
-    s_preview.held = s_preview.open;
-    s_preview.grip[0] = args->x;
-    s_preview.grip[1] = args->y;
-}
-
-int r2d_skeleton_preview_placed(const R2dSkeletonEditorCfg *args)
-{
-    if (!s_preview.held)
-    {
-        return 0;
-    }
-    s_preview.place[0] = args->x;
-    s_preview.place[1] = args->y;
-    s_preview.placed = 1;
-    return 1;
 }
 
 void r2d_skeleton_preview_tracked(const R2dSkeletonEditorCfg *args)
@@ -19001,7 +19174,7 @@ static void preview_read(void)
 static int skeleton_editor_previewed(unsigned long long now_ms)
 {
     SkeletonPreview *const preview = &s_preview;
-    if (!preview->open || (now_ms < preview->due_ms))
+    if (!s_panes.pane[R2D_SKELETON_PANE_PREVIEW].open || (now_ms < preview->due_ms))
     {
         return 0;
     }
@@ -19041,21 +19214,20 @@ static int skeleton_editor_previewed(unsigned long long now_ms)
 
 static unsigned long long skeleton_editor_preview_deadline(void)
 {
-    return s_preview.open ? s_preview.due_ms : 0ULL;
+    return s_panes.pane[R2D_SKELETON_PANE_PREVIEW].open ? s_preview.due_ms : 0ULL;
 }
 
 static void skeleton_editor_preview_closed(void)
 {
     preview_sheet_ended();
-    s_preview.open = 0;
-    s_preview.held = 0;
+    s_panes.pane[R2D_SKELETON_PANE_PREVIEW].open = 0;
+    s_panes.held = 0u;
     s_preview.slider = 0u;
     s_preview.key[0] = '\0';
 }
 
 static void skeleton_editor_preview_released(void)
 {
-    s_preview.held = 0;
     s_preview.slider = 0u;
 }
 
@@ -19078,11 +19250,7 @@ static void skeleton_editor_preview_shown(R2dSkeletonPreviewShown *shown)
     const SkeletonPreview *const preview = &s_preview;
     const Reddo2dSkeleton *const skeleton = &preview->sheet.skeleton;
     *shown = (R2dSkeletonPreviewShown){
-        .open = preview->open,
-        .placed = preview->placed,
-        .place = {preview->place[0], preview->place[1]},
-        .held = preview->held,
-        .grip = {preview->grip[0], preview->grip[1]},
+
         .track = preview->track,
         .slider = preview->slider,
         .first = preview->first,
@@ -24058,10 +24226,13 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
     }
     else if (read->begins && (at != REDDO2D_NONE))
     {
-        s_vertex_drag.held = EMBED_CALL(
-            reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = pose, .slot = s_skeleton_editor.shape - 1u,
-            .vertex_picks = s_skeleton_editor.vertex_picks, .places_read = skeleton_editor_origin_given(), .x = read->x,
-            .y = read->y, .vertex_drag = &s_vertex_drag.drag);
+        // the first drag of a new vertex takes no other vertex along
+        const Reddo2dEditSoft soft = skeleton_editor_soft();
+        s_vertex_drag.held =
+            EMBED_CALL(reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = pose,
+                       .slot = s_skeleton_editor.shape - 1u, .vertex_picks = s_skeleton_editor.vertex_picks,
+                       .places_read = skeleton_editor_origin_given(), .soft_read = s_vertex_drag.written ? NULL : &soft,
+                       .x = read->x, .y = read->y, .vertex_drag = &s_vertex_drag.drag);
         // the vertices of a linked mesh go to its parent
         const Reddo2dAttachment *const source = &skeleton->attachments[s_vertex_drag.drag.press.attachment];
         s_vertex_drag.line = source->line;
@@ -24204,6 +24375,10 @@ unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *arg
         return skeleton_editor_slot_line(slot);
     }
     vertices_shaped(slot);
+    if (args->adds && args->flips && skeleton_editor_soft_out(vertex))
+    {
+        return vertices_grabbed(args->key, args->x, args->y, 0, 0);
+    }
     unsigned long long *const word = &editor->vertex_picks[vertex / 64u];
     const unsigned long long bit = 1ULL << (vertex % 64u);
     const int picked = (*word & bit) != 0ULL;
@@ -24274,6 +24449,11 @@ static void skeleton_editor_vertices_grabbed(const char *key, float x, float y)
 static int skeleton_editor_vertices_held(void)
 {
     return s_vertex_drag.held;
+}
+
+static const float *skeleton_editor_vertices_shares(void)
+{
+    return s_vertex_drag.drag.share;
 }
 
 // The write of the mesh of the drag, whose tool changed the transform at the press by `turn`: the degrees and the two
@@ -25094,11 +25274,6 @@ typedef struct
 // of the drag plus 1, and the count of the weights that Prune takes
 typedef struct
 {
-    int open;
-    int placed;
-    float place[2];
-    int held;
-    float grip[2];
     unsigned int mode;
     unsigned long long serial;
     unsigned int shape;
@@ -25295,7 +25470,7 @@ static int skeleton_editor_weights_followed(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
     DocumentMarks marks;
-    if (!s_weights.open || !document_marks(editor->key, &marks) ||
+    if (!s_panes.pane[R2D_SKELETON_PANE_WEIGHTS].open || !document_marks(editor->key, &marks) ||
         ((marks.serial == s_weights.serial) && (editor->shape == s_weights.shape)))
     {
         return 0;
@@ -25551,13 +25726,15 @@ static int skeleton_editor_weighing(void)
            (s_skeleton_editor.shape != 0u) && (skeleton_editor_mesh_editing() == 0u);
 }
 
-// The radius of the brush in the world: the share of the slider of half the greater side of the skeleton
+// the radius of the brush in the world
 static float weights_radius(void)
 {
-    const R2dSheetHead *const head = &s_skeleton_editor.head;
-    // the sides of a skeleton are a few thousand units, far inside a float
-    const float side = (float)((head->width > head->height) ? head->width : head->height);
-    return arith_max_f32(1.0f, s_weights.sliders[R2D_SKELETON_WEIGHTS_SIZE] * side * 0.5f);
+    return soft_radius(s_weights.sliders[R2D_SKELETON_WEIGHTS_SIZE]);
+}
+
+static int skeleton_editor_weights_stroking(void)
+{
+    return (s_weights_tool.stroke == WEIGHTS_STROKE_MOVED) || (s_weights.slider != 0u);
 }
 
 // The vertices of the table put at their places in the frame on show, where the brush finds them
@@ -25637,7 +25814,7 @@ static void skeleton_editor_weights_tooled(unsigned int from, unsigned int to)
         return;
     }
     // the tool takes its bones and its settings from the pane
-    s_weights.open = 1;
+    pane_opened(R2D_SKELETON_PANE_WEIGHTS);
     weights_table_read();
     const unsigned long long line =
         (tool->kept && !s_weights.ready) ? skeleton_editor_slot_line(tool->kept_shape - 1u) : 0ULL;
@@ -25710,8 +25887,8 @@ static void weights_brushed(float x, float y)
         const float share = (float)dab / (float)dabs;
         EMBED_CALL(reddo2d_weights.brushed, Reddo2dWeightsCfg, .weights = &s_weights_table,
                    .weights_read = &s_weights_other, .brush_read = &brush, .bone_picks = s_weights.picks,
-                   .vertex_picks = weights_vertices(), .x = tool->last[0] + (across * share),
-                   .y = tool->last[1] + (down * share));
+                   .vertex_picks = weights_vertices(), .shares_read = skeleton_editor_soft_shares(),
+                   .x = tool->last[0] + (across * share), .y = tool->last[1] + (down * share));
     }
     tool->last[0] = x;
     tool->last[1] = y;
@@ -25736,7 +25913,7 @@ unsigned int r2d_skeleton_weights_stroked(const R2dSkeletonEditorCfg *args)
     {
         tool->stroke = WEIGHTS_STROKE_NONE;
         EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = tool->press[0], .y = tool->press[1],
-                   .adds = tool->adds);
+                   .adds = tool->adds, .flips = tool->adds && tool->flips);
         return R2D_SKELETON_WEIGHTS_BOXES;
     }
     tool->stroke = WEIGHTS_STROKE_MOVED;
@@ -25748,7 +25925,8 @@ unsigned int r2d_skeleton_weights_stroked(const R2dSkeletonEditorCfg *args)
     {
         weights_stroke_reset();
         EMBED_CALL(reddo2d_weights.moved, Reddo2dWeightsCfg, .weights = &s_weights_table, .bone_picks = s_weights.picks,
-                   .vertex_picks = weights_vertices(), .value = -down / (tool->press[2] * WEIGHTS_RISE));
+                   .vertex_picks = weights_vertices(), .shares_read = skeleton_editor_soft_shares(),
+                   .value = -down / (tool->press[2] * WEIGHTS_RISE));
     }
     else
     {
@@ -25774,6 +25952,10 @@ int r2d_skeleton_weights_clicked(const R2dSkeletonEditorCfg *args)
     unsigned int slot = REDDO2D_NONE;
     unsigned int vertex = REDDO2D_NONE;
     vertices_nearest(&press, 1, &slot, &vertex);
+    if ((vertex < REDDO2D_EDIT_VERTICES) && tool->adds && tool->flips && skeleton_editor_soft_out(vertex))
+    {
+        return 1;
+    }
     if (vertex < REDDO2D_EDIT_VERTICES)
     {
         const unsigned long long bit = 1ULL << (vertex % 64u);
@@ -25901,7 +26083,7 @@ static int weights_slider_set(const char *key, float share)
     }
     weights_stroke_reset();
     EMBED_CALL(reddo2d_weights.set, Reddo2dWeightsCfg, .weights = &s_weights_table, .bone_picks = s_weights.picks,
-               .vertex_picks = weights_vertices(), .value = share);
+               .vertex_picks = weights_vertices(), .shares_read = skeleton_editor_soft_shares(), .value = share);
     return weights_stroke_put(key);
 }
 
@@ -25972,42 +26154,84 @@ static int weights_bind_turned(const char *key)
     return 0;
 }
 
-void r2d_skeleton_weights_turned(const R2dSkeletonEditorCfg *args)
+// the Weights pane put on show where `opens` is 1, else away
+static void weights_turned(int opens)
 {
-    (void)args;
-    s_weights.open = !s_weights.open;
     s_weights.mode = R2D_SKELETON_WEIGHTS_IDLE;
     s_weights.options = R2D_SKELETON_WEIGHTS_NONE;
-    s_weights.held = 0;
     s_weights.slider = 0u;
-    if (s_weights.open)
+    if (opens)
     {
         weights_table_read();
     }
 }
 
-void r2d_skeleton_weights_held(const R2dSkeletonEditorCfg *args)
+void r2d_skeleton_panes_raised(const R2dSkeletonEditorCfg *args)
 {
-    s_weights.held = s_weights.open;
-    s_weights.grip[0] = args->x;
-    s_weights.grip[1] = args->y;
+    unsigned int place = 0u;
+    while ((place < R2D_SKELETON_PANES) && (s_panes.order[place] != args->at))
+    {
+        place += 1u;
+    }
+    for (; (place + 1u) < R2D_SKELETON_PANES; place += 1u)
+    {
+        s_panes.order[place] = s_panes.order[place + 1u];
+        s_panes.order[place + 1u] = args->at;
+    }
 }
 
-int r2d_skeleton_weights_placed(const R2dSkeletonEditorCfg *args)
+static void pane_opened(unsigned int pane)
 {
-    if (!s_weights.held)
+    s_panes.pane[pane].open = 1;
+    r2d_skeleton_panes_raised(&(R2dSkeletonEditorCfg){.at = pane});
+}
+
+void r2d_skeleton_panes_turned(const R2dSkeletonEditorCfg *args)
+{
+    if (args->at >= R2D_SKELETON_PANES)
+    {
+        return;
+    }
+    const int opens = !s_panes.pane[args->at].open;
+    s_panes.pane[args->at].open = opens;
+    s_panes.held = 0u;
+    if (opens)
+    {
+        r2d_skeleton_panes_raised(args);
+    }
+    if (args->at == R2D_SKELETON_PANE_PREVIEW)
+    {
+        preview_turned(opens);
+    }
+    else if (args->at == R2D_SKELETON_PANE_WEIGHTS)
+    {
+        weights_turned(opens);
+    }
+}
+
+void r2d_skeleton_panes_held(const R2dSkeletonEditorCfg *args)
+{
+    const int open = (args->at < R2D_SKELETON_PANES) && s_panes.pane[args->at].open;
+    s_panes.held = open ? (args->at + 1u) : 0u;
+    s_panes.grip[0] = args->x;
+    s_panes.grip[1] = args->y;
+}
+
+int r2d_skeleton_panes_placed(const R2dSkeletonEditorCfg *args)
+{
+    if (s_panes.held == 0u)
     {
         return 0;
     }
-    s_weights.place[0] = args->x;
-    s_weights.place[1] = args->y;
-    s_weights.placed = 1;
+    R2dSkeletonPane *const pane = &s_panes.pane[s_panes.held - 1u];
+    pane->place[0] = args->x;
+    pane->place[1] = args->y;
+    pane->placed = 1;
     return 1;
 }
 
 static void skeleton_editor_weights_released(void)
 {
-    s_weights.held = 0;
     if (s_weights.slider != 0u)
     {
         weights_stroke_ended(s_skeleton_editor.key);
@@ -26225,7 +26449,7 @@ static void weights_row_made(const Reddo2dEditWeights *table, unsigned int bone,
 static R2dSkeletonWeightsShown skeleton_editor_weights_shown(void)
 {
     const SkeletonWeights *const weights = &s_weights;
-    const unsigned int bones = weights->open ? s_weights_table.bones : 0u;
+    const unsigned int bones = s_panes.pane[R2D_SKELETON_PANE_WEIGHTS].open ? s_weights_table.bones : 0u;
     const unsigned int most = (bones > R2D_SKELETON_WEIGHTS_ROWS) ? (bones - R2D_SKELETON_WEIGHTS_ROWS) : 0u;
     const unsigned int first = (weights->first < most) ? weights->first : most;
     const unsigned int left = bones - first;
@@ -26235,12 +26459,7 @@ static R2dSkeletonWeightsShown skeleton_editor_weights_shown(void)
     {
         weights_row_made(table, first + at, &s_weights_rows[at]);
     }
-    R2dSkeletonWeightsShown shown = {.open = weights->open,
-                                     .placed = weights->placed,
-                                     .place = {weights->place[0], weights->place[1]},
-                                     .held = weights->held,
-                                     .grip = {weights->grip[0], weights->grip[1]},
-                                     .mode = weights->mode,
+    R2dSkeletonWeightsShown shown = {.mode = weights->mode,
                                      .ready = weights->ready,
                                      .bones = bones,
                                      .first = first,

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_preview.c: the floating Preview of the skeleton view, as the Preview view of Spine shows a skeleton. The
-// pane floats over the view, as the Preferences do. Its title and a close mark stand in its top row, and the frame of
-// the tracks plays under them. The list of animations stands at the bottom left. The track controls stand at the
+// frame of the tracks plays at the top of the pane (skeletonview_panes.c). The list of animations stands at the bottom
+// left. The track controls stand at the
 // bottom right: the track buttons, then Speed, Mix and Alpha, then Repeat, Hold Previous and Additive.
 //
 // A press on a track button makes it the active track. Another row of track buttons shows once the last track on show
@@ -23,7 +23,6 @@ _Static_assert(R2D_SKELETONVIEW_PREVIEW_TRACK_COUNT == REDDO2D_TRACKS,
 // the track buttons in one row
 #define PREVIEW_TRACKS_ACROSS 5u
 
-static const char s_preview_title[] = "Preview";
 // the words of the sliders and the switches, as Spine names them, in the order of R2D_SKELETON_PREVIEW_*
 static const char *const s_preview_sliders[R2D_SKELETON_PREVIEW_SLIDERS] = {"Speed", "Mix", "Alpha"};
 static const char *const s_preview_switches[R2D_SKELETON_PREVIEW_SWITCHES] = {"Repeat", "Hold Previous", "Additive"};
@@ -49,17 +48,8 @@ static unsigned int preview_tracks_shown(const R2dSkeletonPreviewShown *preview)
 void skeletonview_preview_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    SkeletonviewLaid *const laid = args->laid_out;
     const R2dSkeletonPreviewShown *const preview = &args->shown->preview;
-    Rect *const parts = laid->preview_parts;
-    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREVIEW_PARTS; at += 1u)
-    {
-        parts[at] = (Rect){0, 0, 0, 0};
-    }
-    if (!preview->open)
-    {
-        return;
-    }
+    Rect *const parts = args->laid_out->panes[R2D_SKELETON_PANE_PREVIEW];
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
@@ -99,24 +89,16 @@ void skeletonview_preview_laid(const SkeletonviewCtx *args)
     const int control_rows = track_rows + (int)R2D_SKELETON_PREVIEW_SLIDERS + switch_rows;
     const int list_rows = (int)R2D_SKELETONVIEW_PREVIEW_ROWS;
     const int rows = (control_rows > list_rows) ? control_rows : list_rows;
-    const int height = (2 * pad) + high + gap + framed + gap + (rows * high);
-    // a place of the pane is a few thousand pixels, far inside a float and an int
-    const int wanted_x = preview->placed ? (view.x + (int)preview->place[0]) : (laid->viewport.x + pad);
-    const int wanted_y = preview->placed ? (view.y + (int)preview->place[1]) : (laid->viewport.y + bar);
-    const int right = view.x + view.width - width;
-    const int foot = view.y + view.height - height;
-    const int x = (wanted_x > right) ? right : ((wanted_x < view.x) ? view.x : wanted_x);
-    const int y = (wanted_y > foot) ? foot : ((wanted_y < view.y) ? view.y : wanted_y);
-    parts[0] = (Rect){x, y, width, height};
-    parts[1] = (Rect){x + pad, y + pad, inner - high, high};
-    parts[2] = (Rect){x + width - pad - high, y + pad, high, high};
-    parts[R2D_SKELETONVIEW_PREVIEW_FRAME] = (Rect){x + pad, y + pad + high + gap, inner, framed};
-    const int lower = y + pad + high + gap + framed + gap;
-    const int controls = x + pad + column + gap;
+    const Rect content = EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
+                                    .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_PREVIEW,
+                                    .rect = {0, 0, width, framed + gap + (rows * high)});
+    parts[R2D_SKELETONVIEW_PREVIEW_FRAME] = (Rect){content.x, content.y, inner, framed};
+    const int lower = content.y + framed + gap;
+    const int controls = content.x + column + gap;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREVIEW_ROWS; at += 1u)
     {
         // a row of the list is one of a few, far inside an int
-        parts[R2D_SKELETONVIEW_PREVIEW_LIST + at] = (Rect){x + pad, lower + ((int)at * high), column, high};
+        parts[R2D_SKELETONVIEW_PREVIEW_LIST + at] = (Rect){content.x, lower + ((int)at * high), column, high};
     }
     const int button = (column - ((int)(PREVIEW_TRACKS_ACROSS - 1u) * gap)) / (int)PREVIEW_TRACKS_ACROSS;
     for (unsigned int at = 0u; at < tracks; at += 1u)
@@ -145,52 +127,21 @@ void skeletonview_preview_laid(const SkeletonviewCtx *args)
     }
 }
 
-int skeletonview_preview_hit(const SkeletonviewCtx *args)
-{
-    const WorkCfg *const work = args->work;
-    const Rect *const parts = args->laid->preview_parts;
-    // a part of the pane stands over its ground, and so the search goes from the last part to the ground
-    for (unsigned int at = R2D_SKELETONVIEW_PREVIEW_PARTS; at > 0u; at -= 1u)
-    {
-        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = parts[at - 1u], .x = work->x, .y = work->y))
-        {
-            *work->index_out = R2D_SKELETONVIEW_PREVIEW + at - 1u;
-            return 1;
-        }
-    }
-    return 0;
-}
-
 // the place of the slider `at` under the pointer, from 0 to the most of the slider
 static float preview_slider_place(const SkeletonviewCtx *args)
 {
-    return skeletonview_slider_share(args->laid->preview_parts[R2D_SKELETONVIEW_PREVIEW_SLIDERS + args->at],
-                                     args->work->x) *
+    return skeletonview_slider_share(
+               args->laid->panes[R2D_SKELETON_PANE_PREVIEW][R2D_SKELETONVIEW_PREVIEW_SLIDERS + args->at],
+               args->work->x) *
            s_preview_most[args->at];
 }
 
 unsigned int skeletonview_preview_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    const unsigned int index = work->index;
     const R2dSkeletonPreviewShown *const preview = &args->shown->preview;
-    if ((index < R2D_SKELETONVIEW_PREVIEW) || (index >= R2D_SKELETONVIEW_PREVIEW + R2D_SKELETONVIEW_PREVIEW_PARTS))
-    {
-        return WORK_PASSED;
-    }
-    const unsigned int part = index - R2D_SKELETONVIEW_PREVIEW;
-    const Rect pane = args->laid->preview_parts[0];
-    if (part == 1u)
-    {
-        // the grip is the place of the press in the pane, a few hundred pixels at most
-        EMBED_CALL(r2d_skeleton_preview.held, R2dSkeletonEditorCfg, .x = (float)(work->x - pane.x),
-                   .y = (float)(work->y - pane.y));
-    }
-    else if (part == 2u)
-    {
-        EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);
-    }
-    else if (part >= R2D_SKELETONVIEW_PREVIEW_LIST)
+    const unsigned int part = args->at;
+    if (part >= R2D_SKELETONVIEW_PREVIEW_LIST)
     {
         (void)EMBED_CALL(r2d_skeleton_preview.animated, R2dSkeletonEditorCfg,
                          .at = preview->first + part - R2D_SKELETONVIEW_PREVIEW_LIST);
@@ -215,13 +166,8 @@ unsigned int skeletonview_preview_press(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_preview_right_press(const SkeletonviewCtx *args)
 {
-    const unsigned int index = args->work->index;
     const R2dSkeletonPreviewShown *const preview = &args->shown->preview;
-    const unsigned int part = index - R2D_SKELETONVIEW_PREVIEW;
-    if ((index < R2D_SKELETONVIEW_PREVIEW) || (part >= R2D_SKELETONVIEW_PREVIEW_PARTS))
-    {
-        return WORK_PASSED;
-    }
+    const unsigned int part = args->at;
     const unsigned int listed = preview->first + part - R2D_SKELETONVIEW_PREVIEW_LIST;
     if ((part >= R2D_SKELETONVIEW_PREVIEW_LIST) && (listed < preview->list_count))
     {
@@ -240,8 +186,7 @@ unsigned int skeletonview_preview_right_press(const SkeletonviewCtx *args)
 int skeletonview_preview_wheel(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    const Rect *const parts = args->laid->preview_parts;
-    const Rect first = parts[R2D_SKELETONVIEW_PREVIEW_LIST];
+    const Rect first = args->laid->panes[R2D_SKELETON_PANE_PREVIEW][R2D_SKELETONVIEW_PREVIEW_LIST];
     const Rect list = {first.x, first.y, first.width, first.height * (int)R2D_SKELETONVIEW_PREVIEW_ROWS};
     if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = list, .x = work->x, .y = work->y))
     {
@@ -255,13 +200,7 @@ int skeletonview_preview_dragged(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const R2dSkeletonPreviewShown *const preview = &args->shown->preview;
-    if (preview->held)
-    {
-        // a place in the view is a few thousand pixels, far inside a float
-        return EMBED_CALL(r2d_skeleton_preview.placed, R2dSkeletonEditorCfg,
-                          .x = (float)(work->x - work->rect.x) - preview->grip[0],
-                          .y = (float)(work->y - work->rect.y) - preview->grip[1]);
-    }
+
     if ((preview->slider == 0u) || (preview->slider > R2D_SKELETON_PREVIEW_SLIDERS))
     {
         return 0;
@@ -277,7 +216,7 @@ static void preview_frame_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const R2dSkeletonPreviewShown *const preview = &args->shown->preview;
-    const Rect area = args->laid->preview_parts[R2D_SKELETONVIEW_PREVIEW_FRAME];
+    const Rect area = args->laid->panes[R2D_SKELETON_PANE_PREVIEW][R2D_SKELETONVIEW_PREVIEW_FRAME];
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = area, .color = work->palette->well);
     if (!preview->ready || !(preview->size[0] > 0.0f) || !(preview->size[1] > 0.0f))
     {
@@ -312,7 +251,8 @@ static void preview_slider_draw(const SkeletonviewCtx *args)
     mmgr_line_decimal(&line, hundredths / 100u, 1u);
     mmgr_line_put(&line, ".");
     mmgr_line_decimal(&line, hundredths % 100u, 2u);
-    const SkeletonviewSlider slider = {.rect = args->laid->preview_parts[R2D_SKELETONVIEW_PREVIEW_SLIDERS + args->at],
+    const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_PREVIEW];
+    const SkeletonviewSlider slider = {.rect = parts[R2D_SKELETONVIEW_PREVIEW_SLIDERS + args->at],
                                        .text = text,
                                        .length = line.at,
                                        .share = value / s_preview_most[args->at],
@@ -323,18 +263,8 @@ static void preview_slider_draw(const SkeletonviewCtx *args)
 void skeletonview_preview_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    const Palette *const palette = work->palette;
-    const Rect *const parts = args->laid->preview_parts;
+    const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_PREVIEW];
     const R2dSkeletonPreviewShown *const preview = &args->shown->preview;
-    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = parts[0]))
-    {
-        return;
-    }
-    EMBED_CALL(skeletonview_panel_draw, SkeletonviewCtx, .work = work, .rect = parts[0]);
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = parts[1], .x = parts[1].x,
-               .text = s_preview_title, .length = sizeof(s_preview_title) - 1u, .color = palette->text);
-    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = parts[2], .text = "close",
-               .lit = 0ULL);
     preview_frame_draw(args);
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREVIEW_ROWS; at += 1u)
     {

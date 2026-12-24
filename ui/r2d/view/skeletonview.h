@@ -150,10 +150,15 @@
 #define R2D_SKELETONVIEW_FILTER 0xa00000u
 // the edges of the kept boxes of the Dopesheet, 2 for each box, the left one first
 #define R2D_SKELETONVIEW_BOX_EDGES 0xb00000u
-// The parts of the floating Preview from R2D_SKELETONVIEW_PREVIEW: the ground, the title, the close mark and the
-// frame. Then come the track buttons, the sliders Speed, Mix and Alpha, and the switches Repeat, Hold Previous and
-// Additive. Last come the rows of the list of animations on show
-#define R2D_SKELETONVIEW_PREVIEW 0xc00000u
+// The parts of the floating panes. The parts of the pane `pane_` of R2D_SKELETON_PANE_* start at
+// R2D_SKELETONVIEW_PANE. The first three are the ground, the title and the close mark, and the parts of its own follow
+#define R2D_SKELETONVIEW_PANE_SPAN 0x1000u
+#define R2D_SKELETONVIEW_PANE_PARTS 64u
+#define R2D_SKELETONVIEW_PANE_OWN 3u
+#define R2D_SKELETONVIEW_PANE(pane_) (0xc00000u + ((pane_) * R2D_SKELETONVIEW_PANE_SPAN))
+// The parts of its own of the Preview. First come the frame, the track buttons, and the sliders Speed, Mix and Alpha.
+// Then come the switches Repeat, Hold Previous and Additive, and the rows of the list of animations on show
+#define R2D_SKELETONVIEW_PREVIEW R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_PREVIEW)
 #define R2D_SKELETONVIEW_PREVIEW_FRAME 3u
 #define R2D_SKELETONVIEW_PREVIEW_TRACKS 4u
 #define R2D_SKELETONVIEW_PREVIEW_TRACK_COUNT 15u
@@ -298,10 +303,10 @@
 #define R2D_SKELETONVIEW_REPLACE_ACTIONS 5u
 #define R2D_SKELETONVIEW_REPLACE_ROW (R2D_SKELETONVIEW_REPLACE_ACTION + R2D_SKELETONVIEW_REPLACE_ACTIONS)
 #define R2D_SKELETONVIEW_REPLACE_PARTS (R2D_SKELETONVIEW_REPLACE_ROW + R2D_SKELETON_REPLACE_ROWS)
-// The parts of the floating Weights pane. They are its ground, its title and its close mark, then the names and the
+// The parts of its own of the Weights pane: the names and the
 // colors of the bones list. Then come the actions, the two options of Weld or of Prune, and the sliders. Last come the
 // three checks and the four modes of the tool
-#define R2D_SKELETONVIEW_WEIGHTS 0x16E0000u
+#define R2D_SKELETONVIEW_WEIGHTS R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_WEIGHTS)
 #define R2D_SKELETONVIEW_WEIGHTS_LIST 3u
 #define R2D_SKELETONVIEW_WEIGHTS_COLOR (R2D_SKELETONVIEW_WEIGHTS_LIST + R2D_SKELETON_WEIGHTS_ROWS)
 #define R2D_SKELETONVIEW_WEIGHTS_ACTION (R2D_SKELETONVIEW_WEIGHTS_COLOR + R2D_SKELETON_WEIGHTS_ROWS)
@@ -310,6 +315,11 @@
 #define R2D_SKELETONVIEW_WEIGHTS_CHECK (R2D_SKELETONVIEW_WEIGHTS_SLIDER + R2D_SKELETON_WEIGHTS_SLIDERS)
 #define R2D_SKELETONVIEW_WEIGHTS_BRUSH (R2D_SKELETONVIEW_WEIGHTS_CHECK + R2D_SKELETON_WEIGHTS_CHECKS)
 #define R2D_SKELETONVIEW_WEIGHTS_PARTS (R2D_SKELETONVIEW_WEIGHTS_BRUSH + R2D_SKELETON_WEIGHTS_BRUSHES)
+// The parts of its own of the Mesh Tools pane: the two checks, then the two sliders
+#define R2D_SKELETONVIEW_SOFT R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_MESH_TOOLS)
+#define R2D_SKELETONVIEW_SOFT_CHECK 3u
+#define R2D_SKELETONVIEW_SOFT_SLIDER (R2D_SKELETONVIEW_SOFT_CHECK + R2D_SKELETON_SOFT_CHECKS)
+#define R2D_SKELETONVIEW_SOFT_PARTS (R2D_SKELETONVIEW_SOFT_SLIDER + R2D_SKELETON_SOFT_SLIDERS)
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local

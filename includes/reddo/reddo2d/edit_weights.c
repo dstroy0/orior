@@ -35,6 +35,13 @@ int edit_weights_vertex_picked(const Reddo2dWeightsCfg *args, unsigned int verte
     return (any == 0ULL) || (((picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL);
 }
 
+// the part of a change that the vertex `vertex` takes: 1 for a picked vertex, else its share of the soft selection
+static float weights_vertex_share(const Reddo2dWeightsCfg *args, unsigned int vertex)
+{
+    const float soft = (args->shares_read != NULL) ? args->shares_read[vertex] : 0.0f;
+    return edit_weights_vertex_picked(args, vertex) ? 1.0f : soft;
+}
+
 // 1 where the bit of the bone `bone` of the list is in `bits`
 static int weights_has(unsigned long long bits, unsigned int bone)
 {
@@ -415,14 +422,16 @@ void reddo2d_weights_ordered(const Reddo2dWeightsCfg *args)
 
 void reddo2d_weights_set(const Reddo2dWeightsCfg *args)
 {
-    float wanted[REDDO2D_BOUND_BONES];
-    for (unsigned int bone = 0u; bone < REDDO2D_BOUND_BONES; bone += 1u)
-    {
-        wanted[bone] = args->value;
-    }
     for (unsigned int vertex = 0u; vertex < args->weights->vertices; vertex += 1u)
     {
-        if (edit_weights_vertex_picked(args, vertex))
+        const float share = weights_vertex_share(args, vertex);
+        float wanted[REDDO2D_BOUND_BONES] = {0.0f};
+        for (unsigned int bone = 0u; bone < args->weights->bones; bone += 1u)
+        {
+            const float own = args->weights->weight[vertex][bone];
+            wanted[bone] = (share < 1.0f) ? (own + ((args->value - own) * share)) : args->value;
+        }
+        if (share > 0.0f)
         {
             weights_asked(args->weights, vertex, args->bone_picks, wanted);
         }
@@ -434,26 +443,17 @@ void reddo2d_weights_moved(const Reddo2dWeightsCfg *args)
     Reddo2dEditWeights *const weights = args->weights;
     for (unsigned int vertex = 0u; vertex < weights->vertices; vertex += 1u)
     {
+        const float share = weights_vertex_share(args, vertex);
         float wanted[REDDO2D_BOUND_BONES] = {0.0f};
         for (unsigned int bone = 0u; bone < weights->bones; bone += 1u)
         {
-            wanted[bone] = weights->weight[vertex][bone] + args->value;
+            wanted[bone] = weights->weight[vertex][bone] + (args->value * share);
         }
-        if (edit_weights_vertex_picked(args, vertex))
+        if (share > 0.0f)
         {
             weights_asked(weights, vertex, args->bone_picks, wanted);
         }
     }
-}
-
-// the share of the strength of `brush` at the square `far` of the way from its middle, 0 outside its size
-static float weights_brush_share(const Reddo2dWeightBrush *brush, float far)
-{
-    const float way = arith_root_f32(far);
-    const float edge = brush->size * arith_clamp_f32(brush->feather, 0.0f, 1.0f);
-    const float inside = brush->size - way;
-    const float share = (edge > 0.0f) ? arith_clamp_f32(inside / edge, 0.0f, 1.0f) : 1.0f;
-    return (inside < 0.0f) ? 0.0f : share;
 }
 
 // The weight that `brush` asks with the share `share`, for a bone whose weight was `press` at the press and is `own`
@@ -481,8 +481,10 @@ void reddo2d_weights_brushed(const Reddo2dWeightsCfg *args)
     {
         const float across = weights->world[2u * vertex] - args->x;
         const float down = weights->world[(2u * vertex) + 1u] - args->y;
-        const float share = weights_brush_share(args->brush_read, (across * across) + (down * down));
-        if ((share <= 0.0f) || !edit_weights_vertex_picked(args, vertex))
+        const float share =
+            edit_feathered(args->brush_read->size, args->brush_read->feather, (across * across) + (down * down)) *
+            weights_vertex_share(args, vertex);
+        if (share <= 0.0f)
         {
             continue;
         }

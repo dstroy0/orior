@@ -177,6 +177,33 @@ static void direct_checked(void)
     s_weights.locked = 0ULL;
 }
 
+// The soft selection on the weights. The vertex 0 is the selection, and the vertex 1 has the share 0.5
+static void soft_weights_checked(void)
+{
+    static const unsigned long long s_picked[REDDO2D_EDIT_VERTEX_WORDS] = {1ULL};
+    static const float s_shares[REDDO2D_EDIT_VERTICES] = {1.0f, 0.5f};
+    static const Reddo2dWeightBrush s_replace = {REDDO2D_BRUSH_REPLACE, 0.2f, 1000.0f, 0.0f};
+    for (unsigned int vertex = 0u; vertex < s_weights.vertices; vertex += 1u)
+    {
+        s_weights.weight[vertex][0] = 0.4f;
+        s_weights.weight[vertex][1] = 0.6f;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_other, .src = &s_weights, .bytes = sizeof(s_other));
+    EMBED_CALL(reddo2d_weights.moved, Reddo2dWeightsCfg, .weights = &s_weights, .bone_picks = 1ULL,
+               .vertex_picks = s_picked, .shares_read = s_shares, .value = 0.2f);
+    cli_check(weighs(0u, 0.6f, 0.4f) && weighs(1u, 0.5f, 0.5f) && weighs(2u, 0.4f, 0.6f),
+              "a drag of Direct changes a near vertex by its share");
+    EMBED_CALL(reddo2d_weights.set, Reddo2dWeightsCfg, .weights = &s_weights, .bone_picks = 1ULL,
+               .vertex_picks = s_picked, .shares_read = s_shares, .value = 0.8f);
+    cli_check(weighs(0u, 0.8f, 0.2f) && weighs(1u, 0.65f, 0.35f) && weighs(2u, 0.4f, 0.6f),
+              "the slider Weight takes a near vertex to its value by its share");
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_weights, .src = &s_other, .bytes = sizeof(s_other));
+    EMBED_CALL(reddo2d_weights.brushed, Reddo2dWeightsCfg, .weights = &s_weights, .weights_read = &s_other,
+               .brush_read = &s_replace, .bone_picks = 1ULL, .vertex_picks = s_picked, .shares_read = s_shares);
+    cli_check(weighs(0u, 0.2f, 0.8f) && weighs(1u, 0.3f, 0.7f) && weighs(2u, 0.4f, 0.6f) && whole(),
+              "a brush changes a near vertex by its share");
+}
+
 static void brush_checked(void)
 {
     static const Reddo2dWeightBrush s_add = {REDDO2D_BRUSH_ADD, 0.2f, 4.0f, 0.5f};
@@ -197,6 +224,7 @@ static void brush_checked(void)
     EMBED_CALL(reddo2d_weights.brushed, Reddo2dWeightsCfg, .weights = &s_weights, .weights_read = &s_other,
                .brush_read = &s_replace, .bone_picks = 1ULL, .x = 10.0f, .y = 0.0f);
     cli_check(weighs(1u, 0.1f, 0.9f), "Replace sets the weight to its strength");
+    soft_weights_checked();
 }
 
 static void tools_checked(void)

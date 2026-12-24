@@ -158,8 +158,55 @@ typedef struct
 #define R2D_SKELETON_PREVIEW_SPEED_MOST 2.0f
 #define R2D_SKELETON_PREVIEW_MIX_MOST 2.0f
 
-// The floating Preview as the view shows it. It holds whether it is open, its place, and its drag, as the Preferences
-// hold theirs. Then come the active track, and the animation of each track, REDDO2D_NONE for none. Then come the
+// The floating panes of the view, one for each view of Spine that stands beside the viewport
+#define R2D_SKELETON_PANE_PREVIEW 0u
+#define R2D_SKELETON_PANE_WEIGHTS 1u
+#define R2D_SKELETON_PANE_MESH_TOOLS 2u
+#define R2D_SKELETON_PANES 3u
+
+// A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
+typedef struct
+{
+    int open;
+    int placed;
+    float place[2];
+} R2dSkeletonPane;
+
+// The floating panes, R2D_SKELETON_PANE_* each, and their order, the pane on top last. Then come the pane that a drag
+// of its title holds plus 1, 0 for none, and the place of that press in the pane
+typedef struct
+{
+    R2dSkeletonPane pane[R2D_SKELETON_PANES];
+    unsigned int order[R2D_SKELETON_PANES];
+    unsigned int held;
+    float grip[2];
+} R2dSkeletonPanesShown;
+
+// The Mesh Tools view of Spine: its checks Soft selection and Hull vertices, and its sliders Size and Feather
+#define R2D_SKELETON_SOFT_ON 0u
+#define R2D_SKELETON_SOFT_HULL 1u
+#define R2D_SKELETON_SOFT_CHECKS 2u
+#define R2D_SKELETON_SOFT_SIZE 0u
+#define R2D_SKELETON_SOFT_FEATHER 1u
+#define R2D_SKELETON_SOFT_SLIDERS 2u
+
+// Mesh Tools as the view shows it. First come a bit for each check, and the values of the sliders from 0 to 1. Then
+// come the size in the world, and the slider of the drag plus 1, 0 for none. The share of each vertex of the selection
+// follows, NULL while the soft selection changes nothing. Last come whether a ring has a middle, and that middle in the
+// frame
+typedef struct
+{
+    unsigned int checks;
+    float sliders[R2D_SKELETON_SOFT_SLIDERS];
+    float size;
+    unsigned int slider;
+    const float *shares;
+    int placed;
+    float middle[2];
+} R2dSkeletonSoftShown;
+
+// The floating Preview as the view shows it. First come the active track, and the animation of each track,
+// REDDO2D_NONE for none. Then come the
 // sliders of each track and its switches, a bit for each. Then come the slider of the drag plus 1, 0 for none, and the
 // first row of the list of animations.
 //
@@ -167,11 +214,6 @@ typedef struct
 // the last pose and the size of the box of the skeleton
 typedef struct
 {
-    int open;
-    int placed;
-    float place[2];
-    int held;
-    float grip[2];
     unsigned int track;
     unsigned int animations[REDDO2D_TRACKS];
     float sliders[REDDO2D_TRACKS][R2D_SKELETON_PREVIEW_SLIDERS];
@@ -527,8 +569,8 @@ typedef struct
     unsigned int mixed;
 } R2dSkeletonWeightsRow;
 
-// The floating Weights pane as the view shows it. It holds whether it is open, its place and its drag, as the Preview
-// holds them. Then come what the next press does, and whether the selection can take weights. Then come the bones of
+// The floating Weights pane as the view shows it. First come what the next press does, and whether the selection can
+// take weights. Then come the bones of
 // the list, the first row on show, and the rows with their count.
 // The open options follow, PRUNE, WELD or NONE, and the Weld on now, one of REDDO2D_WELD_*. Then come the values of
 // the sliders, the slider of the drag plus 1, and the count of the weights that Prune takes.
@@ -539,11 +581,6 @@ typedef struct
 // list of each bone of the skeleton, from 1. Then come whether the pointer is on the viewport, and its place
 typedef struct
 {
-    int open;
-    int placed;
-    float place[2];
-    int held;
-    float grip[2];
     unsigned int mode;
     int ready;
     unsigned int bones;
@@ -1049,6 +1086,8 @@ typedef struct
     unsigned int loop_ends[2];
     const float *sheet_boxes;
     unsigned int sheet_box_count;
+    R2dSkeletonPanesShown panes;
+    R2dSkeletonSoftShown soft;
     R2dSkeletonPreviewShown preview;
     // a bit for each selected bone, and one for each `slot` with a selected attachment, each NULL for none
     const unsigned long long *bone_picks;
@@ -2622,13 +2661,46 @@ EMBED_TABLE_STORAGE R2dSkeletonPathsNs r2d_skeleton_paths EMBED_UNUSED = {
     .made = r2d_skeleton_paths_made,
 };
 
-// The floating Preview opened or closed. A close ends its pose bake, and the tracks keep their animations
-// (skeleton_editor.c)
-void r2d_skeleton_preview_turned(const R2dSkeletonEditorCfg *args);
-// A drag of the title of the Preview begun, with the press at `x`, `y` in the pane. A closed pane begins no drag
-void r2d_skeleton_preview_held(const R2dSkeletonEditorCfg *args);
-// The Preview placed at `x`, `y` from the top left of the view, while a drag holds it. 1, or 0 with no drag
-int r2d_skeleton_preview_placed(const R2dSkeletonEditorCfg *args);
+// The floating pane `at` of R2D_SKELETON_PANE_* opened over the other panes, or closed. A close of the Preview ends its
+// pose bake, and the tracks keep their animations (skeleton_editor.c)
+void r2d_skeleton_panes_turned(const R2dSkeletonEditorCfg *args);
+// the pane `at` put over the other panes (skeleton_editor.c)
+void r2d_skeleton_panes_raised(const R2dSkeletonEditorCfg *args);
+// A drag of the title of the pane `at` begun, with the press at `x`, `y` in the pane. A closed pane begins no drag
+void r2d_skeleton_panes_held(const R2dSkeletonEditorCfg *args);
+// The pane of the drag placed at `x`, `y` from the top left of the view. 1, or 0 with no drag (skeleton_editor.c)
+int r2d_skeleton_panes_placed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    void (*raised)(const R2dSkeletonEditorCfg *args);
+    void (*held)(const R2dSkeletonEditorCfg *args);
+    int (*placed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonPanesNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonPanesNs, turned, raised, held, placed);
+EMBED_TABLE_STORAGE R2dSkeletonPanesNs r2d_skeleton_panes EMBED_UNUSED = {
+    .turned = r2d_skeleton_panes_turned,
+    .raised = r2d_skeleton_panes_raised,
+    .held = r2d_skeleton_panes_held,
+    .placed = r2d_skeleton_panes_placed,
+};
+
+// the check `at` of Mesh Tools turned, and its slider `at` put at the share `place` of its way (skeleton_editor.c)
+void r2d_skeleton_soft_checked(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_soft_slid(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*checked)(const R2dSkeletonEditorCfg *args);
+    void (*slid)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonSoftNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonSoftNs, checked, slid);
+EMBED_TABLE_STORAGE R2dSkeletonSoftNs r2d_skeleton_soft EMBED_UNUSED = {
+    .checked = r2d_skeleton_soft_checked,
+    .slid = r2d_skeleton_soft_slid,
+};
+
 // the track `at` made the active track of the Preview
 void r2d_skeleton_preview_tracked(const R2dSkeletonEditorCfg *args);
 // The animation `at` set on the active track, or the track emptied where it plays that animation. 1, or 0 where the
@@ -2646,9 +2718,6 @@ void r2d_skeleton_preview_scrolled(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
-    void (*turned)(const R2dSkeletonEditorCfg *args);
-    void (*held)(const R2dSkeletonEditorCfg *args);
-    int (*placed)(const R2dSkeletonEditorCfg *args);
     void (*tracked)(const R2dSkeletonEditorCfg *args);
     int (*animated)(const R2dSkeletonEditorCfg *args);
     int (*cleared)(const R2dSkeletonEditorCfg *args);
@@ -2656,11 +2725,9 @@ typedef struct
     void (*switched)(const R2dSkeletonEditorCfg *args);
     void (*scrolled)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonPreviewNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonPreviewNs, turned, held, placed, tracked, animated, cleared, valued, switched, scrolled);
+EMBED_TABLE_LAYOUT(R2dSkeletonPreviewNs, tracked, animated, cleared, valued, switched, scrolled);
 EMBED_TABLE_STORAGE R2dSkeletonPreviewNs r2d_skeleton_preview EMBED_UNUSED = {
-    .turned = r2d_skeleton_preview_turned,
-    .held = r2d_skeleton_preview_held,
-    .placed = r2d_skeleton_preview_placed,
+
     .tracked = r2d_skeleton_preview_tracked,
     .animated = r2d_skeleton_preview_animated,
     .cleared = r2d_skeleton_preview_cleared,
@@ -2820,12 +2887,6 @@ EMBED_TABLE_STORAGE R2dSkeletonReplaceNs r2d_skeleton_replace EMBED_UNUSED = {
     .put = r2d_skeleton_replace_put,
 };
 
-// The floating Weights pane opened or closed (skeleton_editor.c). The other calls of the pane are in that file too
-void r2d_skeleton_weights_turned(const R2dSkeletonEditorCfg *args);
-// a press on its title at `x`, `y` in the pane, and the pane moved to the place `x`, `y` of the view. The move answers
-// 1 while a press holds the pane
-void r2d_skeleton_weights_held(const R2dSkeletonEditorCfg *args);
-int r2d_skeleton_weights_placed(const R2dSkeletonEditorCfg *args);
 // The action `at` of R2D_SKELETON_WEIGHTS_* on the selection of the view `key`. Bind turns its mode, and Prune and Weld
 // show their options. The answer of this call and of the others that answer an int is 1 where the text changed
 int r2d_skeleton_weights_acted(const R2dSkeletonEditorCfg *args);
@@ -2863,9 +2924,6 @@ int r2d_skeleton_weights_pasted(const R2dSkeletonEditorCfg *args);
 // the Weights pane and the Weights tool
 typedef struct
 {
-    void (*turned)(const R2dSkeletonEditorCfg *args);
-    void (*held)(const R2dSkeletonEditorCfg *args);
-    int (*placed)(const R2dSkeletonEditorCfg *args);
     int (*acted)(const R2dSkeletonEditorCfg *args);
     int (*opted)(const R2dSkeletonEditorCfg *args);
     int (*slid)(const R2dSkeletonEditorCfg *args);
@@ -2884,12 +2942,10 @@ typedef struct
     int (*copied)(const R2dSkeletonEditorCfg *args);
     int (*pasted)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonWeightsNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonWeightsNs, turned, held, placed, acted, opted, slid, picked, locked, ordered, scrolled,
-                   pressed, moded, checked, begun, stroked, clicked, emptied, all, copied, pasted);
+EMBED_TABLE_LAYOUT(R2dSkeletonWeightsNs, acted, opted, slid, picked, locked, ordered, scrolled, pressed, moded, checked,
+                   begun, stroked, clicked, emptied, all, copied, pasted);
 EMBED_TABLE_STORAGE R2dSkeletonWeightsNs r2d_skeleton_weights EMBED_UNUSED = {
-    .turned = r2d_skeleton_weights_turned,
-    .held = r2d_skeleton_weights_held,
-    .placed = r2d_skeleton_weights_placed,
+
     .acted = r2d_skeleton_weights_acted,
     .opted = r2d_skeleton_weights_opted,
     .slid = r2d_skeleton_weights_slid,

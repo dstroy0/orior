@@ -139,6 +139,8 @@ static void mesh_lines_draw(const SkeletonviewCtx *args, const R2dSkeletonMeshSh
         mesh_edge_draw(args, mesh->places, vertex, ((vertex + 1u) < mesh->hull) ? (vertex + 1u) : 0u, MESH_HULL_COLOR);
     }
     const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
+    // the mesh of the selection has its picks, and the soft selection has shares for it alone
+    const int selected = mesh->picks == args->shown->vertex_picks;
     // a ring round each vertex says that its change changes other meshes too, as in Spine
     const int ring = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 6);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 5);
@@ -147,7 +149,9 @@ static void mesh_lines_draw(const SkeletonviewCtx *args, const R2dSkeletonMeshSh
         const int lit = R2D_SKELETONVIEW_VERTEX_BIT(mesh->picks, vertex);
         const Color side = (vertex < mesh->hull) ? MESH_HULL_COLOR : MESH_EDGE_COLOR;
         const Color own = R2D_SKELETONVIEW_VERTEX_BIT(mesh->deforms, vertex) ? R2D_SKELETONVIEW_DEFORMED : side;
-        const Color color = lit ? args->work->palette->signal : own;
+        const Color soft =
+            selected ? skeletonview_soft_color(&(SkeletonviewCtx){.shown = args->shown, .at = vertex}, own) : own;
+        const Color color = lit ? args->work->palette->signal : soft;
         if (mesh->shared != 0u)
         {
             skeletonview_frame_mark(args, mesh->places, vertex, ring, color);
