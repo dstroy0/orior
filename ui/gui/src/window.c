@@ -222,7 +222,6 @@ static int window_containers_is(const GuiWindowCtx *args);
 // The Containers pane's command `name` run with its `words`, `count` of them: 1 where it ran, 2 where it refused with
 // a notice
 static int window_containers_run(const GuiWindowCtx *args);
-static int window_marks_run(const GuiWindowCtx *args);
 // Toggle Bookmark and Bookmarks…, the command `name` run (window.c). 1 where `name` is one of them
 static int window_bookmarks_run(const GuiWindowCtx *args);
 // The notebook of a tab (window.c). First whether `name` is one of its commands, and the command run: 1
@@ -232,7 +231,6 @@ static int window_bookmarks_run(const GuiWindowCtx *args);
 static int window_notebook_is(const GuiWindowCtx *args);
 static int window_notebook_run(const GuiWindowCtx *args);
 static int window_notebook_put(const GuiWindowCtx *args);
-static int window_tab_changed(const GuiWindowCtx *args);
 static void window_notebook_closed(const GuiWindowCtx *args);
 static void window_notebook_follow(const GuiWindowCtx *args);
 // r2d started on the file at `name` from the top of the tree, a program of its own that tab lets go
@@ -278,8 +276,6 @@ static void window_displayed(const GuiWindowCtx *args);
 static void window_frame_telemetry(const GuiWindowCtx *args);
 static void window_view_input(const GuiWindowCtx *args);
 static void window_tab_show(const GuiWindowCtx *args);
-static void window_tab_close(const GuiWindowCtx *args);
-static void window_tabs_close(const GuiWindowCtx *args);
 static void window_tab_save(const GuiWindowCtx *args);
 static void window_tabs_save(const GuiWindowCtx *args);
 static void window_save_all(void *context);
@@ -303,7 +299,6 @@ static int window_item_disabled(const CommandLineItem *item);
 static int window_item_checked(const CommandLineItem *item);
 static void window_reader_menus_read(const GuiWindowCtx *args);
 static void window_reader_bar_follow(const GuiWindowCtx *args);
-static unsigned int window_tab_at(const GuiWindowCtx *args);
 static void window_clipboard_put(const GuiWindowCtx *args);
 static void window_rename_accepted(const GuiWindowCtx *args);
 static int window_command_run(const GuiWindowCtx *args);
@@ -337,11 +332,8 @@ static int window_editor_menu(const GuiWindowCtx *args);
 // types. 1 where the box opened
 static int window_words_rest_ask(const GuiWindowCtx *args);
 static void window_view_result_shown(const GuiWindowCtx *args);
+static void window_tab_wish_done(const GuiWindowCtx *args);
 static void window_layout_taken(const GuiWindowCtx *args);
-
-// The commands of the tabs' groups in window.c run with `words`, `count` of them. These are tab-group,
-// tab-ungroup, group-fold, group-rename, group-ungroup and group-close. 1, or 0 where `name` is none of them
-static int window_group_run(const GuiWindowCtx *args);
 
 // A press on the label of the group of the tab `at`, which folds or unfolds the group
 static void window_group_press(const GuiWindowCtx *args);
@@ -2151,39 +2143,6 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
 // The commands that the window runs. It finds the part of the window that a command is for,
 // and writes where each command got to.
 
-// The commands of a tab's menu with their row's `words`, `count` of them. The tab of a path closes, or every tab but
-// it. Returns 1, or 0 where `name` is none of them
-EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const char *const first = (args->count != 0u) ? args->words[0] : "";
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-close"))
-    {
-        const unsigned int at = EMBED_CALL(window_tab_at, GuiWindowCtx, .name = first);
-        if (at < editor_view_count())
-        {
-            EMBED_CALL(window_tab_close, GuiWindowCtx, .window = window, .at = at);
-        }
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-close-others"))
-    {
-        // every other view closed once, the last first, a changed one located for a second close
-        char key[NAME_MAX_LEN];
-        for (unsigned int at = editor_view_count(); at > 0u; at -= 1u)
-        {
-            if (editor_view_key(&(ViewAtCfg){.at = at - 1u, .key_out = key}) &&
-                !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = first, .cap = NAME_MAX_LEN}))
-            {
-                EMBED_CALL(window_tab_close, GuiWindowCtx, .window = window, .at = at - 1u);
-            }
-        }
-        return 1;
-    }
-    return 0;
-}
-
 // The commands of the view's changes and its crumbs. The cursor goes to a declaration's line, its word the line. The
 // crumbs show or not by their word `on` or `off`, else they turn. The change at the cursor's line shows. The cursor
 // goes on the change after or before it. Returns 1, or 0 where `name` is none of them
@@ -2463,7 +2422,7 @@ EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
     if (right || down)
     {
         const unsigned int at = (tab && (args->count != 0u))
-                                    ? EMBED_CALL(window_tab_at, GuiWindowCtx, .name = args->words[0])
+                                    ? cli_tab_commands_at(args->words[0])
                                     : editor_view_count();
         // the tab's view where it is not the one on display, else the one on display before, else the one on display
         const int other = (last >= 0) ? last : displayed;
@@ -2750,28 +2709,6 @@ static int window_command_run(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "close-editor"))
-    {
-        // the view displayed is among the views
-        const int displayed = editor_view_displayed();
-        if (displayed >= 0)
-        {
-            EMBED_CALL(window_tab_close, GuiWindowCtx, .window = window, .at = (unsigned int)displayed);
-        }
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "close-all"))
-    {
-        EMBED_CALL(window_tabs_close, GuiWindowCtx, .window = window);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-used-editor"))
-    {
-        // the view displayed before is among the views
-        const int last = editor_view_last();
-        if (last >= 0)
-        {
-            EMBED_CALL(window_tab_show, GuiWindowCtx, .window = window, .at = (unsigned int)last);
-        }
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "save"))
     {
         // the view displayed is among the views
@@ -2797,22 +2734,11 @@ static int window_command_run(const GuiWindowCtx *args)
     {
         // a breakpoint command ran
     }
-    else if (EMBED_CALL(window_marks_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
-    {
-        // a marked files' command ran
-        window->pending = 1;
-    }
     else if (EMBED_CALL(window_bookmarks_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                         .count = args->count))
     {
         // a bookmarks' command ran
         window->pending = 1;
-    }
-    else if (EMBED_CALL(window_group_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
-    {
-        // a command of the tabs' groups ran
     }
     else if (EMBED_CALL(window_notebook_is, GuiWindowCtx, .name = name))
     {
@@ -2923,11 +2849,6 @@ static int window_command_run(const GuiWindowCtx *args)
         {
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
         }
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_words_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
-    {
         window->pending = 1;
     }
     else if (EMBED_CALL(window_widgets_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
@@ -5613,236 +5534,16 @@ static void window_floated_part_input(const GuiWindowCtx *args)
                .input = args->input);
 }
 
-// The groups of the tabs. A tab goes into a group by name and comes out of it. A group folds, takes
-// another name, lets its tabs go, or closes them. The tabs of a group stay next to each other in the row. Thus a tab
-// that joins a group moves after its last tab, and a tab that leaves a group moves after it first
-
-// whether the tab `at` is in the group `name`
-EMBED_INLINE int window_group_holds(const GuiWindowCtx *args)
-{
-    char group[VIEW_GROUP];
-    return view_group_at(&(ViewAtCfg){.at = args->at, .group_out = group}) && (group[0] != '\0') &&
-           cellul.eq(&(CatenaFinitaCfg){.src = group, .other = args->name, .cap = VIEW_GROUP});
-}
-
-// the first tab of the group `name`, or the count of the tabs where no tab is in it
-EMBED_INLINE unsigned int window_group_first(const GuiWindowCtx *args)
-{
-    const unsigned int count = editor_view_count();
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = args->name))
-        {
-            return at;
-        }
-    }
-    return count;
-}
-
-// the last tab of the group `name`, or the count of the tabs where no tab is in it
-EMBED_INLINE unsigned int window_group_last(const GuiWindowCtx *args)
-{
-    const unsigned int count = editor_view_count();
-    for (unsigned int at = count; at > 0u; at -= 1u)
-    {
-        if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at - 1u, .name = args->name))
-        {
-            return at - 1u;
-        }
-    }
-    return count;
-}
-
-// The tab `at` moved after the last tab of its group, where it is in a group. Thus the group's other tabs stay next to
-// each other when the tab leaves. Gives the tab's place after the move
-EMBED_INLINE unsigned int window_group_leave(const GuiWindowCtx *args)
-{
-    char group[VIEW_GROUP];
-    if (!view_group_at(&(ViewAtCfg){.at = args->at, .group_out = group}) || (group[0] == '\0'))
-    {
-        return args->at;
-    }
-    const unsigned int last = EMBED_CALL(window_group_last, GuiWindowCtx, .name = group);
-    if ((last > args->at) && (last < editor_view_count()))
-    {
-        editor_view_move(&(ViewAtCfg){.at = args->at, .to = last});
-        return last;
-    }
-    return args->at;
-}
-
-// each tab of the group `name` folded where `on`, else unfolded
-EMBED_INLINE void window_group_fold(const GuiWindowCtx *args)
-{
-    const unsigned int count = editor_view_count();
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = args->name))
-        {
-            view_group_set(&(ViewAtCfg){.at = at, .group = args->name, .on = args->on});
-        }
-    }
-}
-
-// The tab `at` put in the group `name`, after the group's last tab where the group has tabs. The group unfolds. Thus
-// the tab that joins it shows
-EMBED_INLINE void window_group_join(const GuiWindowCtx *args)
-{
-    if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = args->at, .name = args->name))
-    {
-        return;
-    }
-    unsigned int at = EMBED_CALL(window_group_leave, GuiWindowCtx, .at = args->at);
-    const unsigned int last = EMBED_CALL(window_group_last, GuiWindowCtx, .name = args->name);
-    if (last < editor_view_count())
-    {
-        const unsigned int to = (at < last) ? last : (last + 1u);
-        editor_view_move(&(ViewAtCfg){.at = at, .to = to});
-        at = to;
-    }
-    view_group_set(&(ViewAtCfg){.at = at, .group = args->name, .on = 0});
-    EMBED_CALL(window_group_fold, GuiWindowCtx, .name = args->name, .on = 0);
-}
-
-// 1 where the name `name` fits a group's bound, else 0 with a notice that tells why
-EMBED_INLINE int window_group_fits(const GuiWindowCtx *args)
-{
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = VIEW_GROUP}) < VIEW_GROUP)
-    {
-        return 1;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
-                                           .out = &err_msg,
-                                           .names = (const char *const[]){"path"},
-                                           .values = (const char *const[]){args->name},
-                                           .count = 1u});
-    notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->name, .failed = 1});
-    return 0;
-}
-
-// The group `name` with the name `value`. Where a group has that name already, it takes the tabs of `name` after its
-// own. Else each tab keeps its fold
-EMBED_INLINE void window_group_rename(const GuiWindowCtx *args)
-{
-    const unsigned int count = editor_view_count();
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->value, .cap = VIEW_GROUP}))
-    {
-        return;
-    }
-    if (EMBED_CALL(window_group_last, GuiWindowCtx, .name = args->value) < count)
-    {
-        // Each join takes one tab out of `name`. Thus the loop ends
-        unsigned int at = EMBED_CALL(window_group_first, GuiWindowCtx, .name = args->name);
-        while (at < count)
-        {
-            EMBED_CALL(window_group_join, GuiWindowCtx, .at = at, .name = args->value);
-            at = EMBED_CALL(window_group_first, GuiWindowCtx, .name = args->name);
-        }
-        return;
-    }
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = args->name))
-        {
-            view_group_set(&(ViewAtCfg){.at = at, .group = args->value, .on = view_folded(&(ViewAtCfg){.at = at})});
-        }
-    }
-}
-
-static int window_group_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const int joins = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-group");
-    const int leaves = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-ungroup");
-    const int folds = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "group-fold");
-    const int renames = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "group-rename");
-    const int lets_go = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "group-ungroup");
-    const int closes = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "group-close");
-    if (!joins && !leaves && !folds && !renames && !lets_go && !closes)
-    {
-        return 0;
-    }
-    // the file or the group comes first, and a join and a rename take a group's name after it
-    if (args->count == 0u)
-    {
-        (void)EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        return 1;
-    }
-    if ((joins || renames) && (args->count == 1u))
-    {
-        (void)EMBED_CALL(window_words_rest_ask, GuiWindowCtx, .window = window, .name = name, .words = args->words);
-        return 1;
-    }
-    if ((joins || renames) && !EMBED_CALL(window_group_fits, GuiWindowCtx, .name = args->words[1]))
-    {
-        return 1;
-    }
-    const char *const first = args->words[0];
-    const unsigned int count = editor_view_count();
-    if (joins || leaves)
-    {
-        const unsigned int at = EMBED_CALL(window_tab_at, GuiWindowCtx, .name = first);
-        if ((at < count) && joins)
-        {
-            EMBED_CALL(window_group_join, GuiWindowCtx, .at = at, .name = args->words[1]);
-        }
-        else if (at < count)
-        {
-            view_group_set(
-                &(ViewAtCfg){.at = EMBED_CALL(window_group_leave, GuiWindowCtx, .at = at), .group = "", .on = 0});
-        }
-    }
-    else if (folds)
-    {
-        // `on` or `off` sets the fold, and no word turns it over
-        const unsigned int at = EMBED_CALL(window_group_first, GuiWindowCtx, .name = first);
-        const char *const word = (args->count > 1u) ? args->words[1] : "";
-        const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "on");
-        const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "off");
-        EMBED_CALL(window_group_fold, GuiWindowCtx, .name = first,
-                   .on = on || (!off && (at < count) && !view_folded(&(ViewAtCfg){.at = at})));
-    }
-    else if (renames)
-    {
-        EMBED_CALL(window_group_rename, GuiWindowCtx, .name = first, .value = args->words[1]);
-    }
-    else if (lets_go)
-    {
-        for (unsigned int at = 0u; at < count; at += 1u)
-        {
-            if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = first))
-            {
-                view_group_set(&(ViewAtCfg){.at = at, .group = "", .on = 0});
-            }
-        }
-    }
-    else
-    {
-        // each tab of the group closed once, the last first. A changed one waits on a second close
-        for (unsigned int at = count; at > 0u; at -= 1u)
-        {
-            if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at - 1u, .name = first))
-            {
-                EMBED_CALL(window_tab_close, GuiWindowCtx, .window = window, .at = at - 1u);
-            }
-        }
-    }
-    view_session_save(&(ViewAtCfg){.root = command_line_root()});
-    window->pending = 1;
-    return 1;
-}
-
 static void window_group_press(const GuiWindowCtx *args)
 {
     char group[VIEW_GROUP];
     if (view_group_at(&(ViewAtCfg){.at = args->at, .group_out = group}) && (group[0] != '\0'))
     {
         const char *const words[1] = {group};
-        (void)EMBED_CALL(window_group_run, GuiWindowCtx, .window = args->window, .name = "group-fold", .words = words,
-                         .count = 1u);
+        int answer = 0;
+        (void)cli_tab_commands_command(&(CliViewCommandsCfg){
+            .name = "group-fold", .words = words, .count = 1u, .root = command_line_root(), .ran_out = &answer});
+        args->window->pending = 1;
     }
 }
 
@@ -6124,7 +5825,9 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
                    .time_ms = clock_milliseconds());
         break;
     case CLI_HIT_TAB_CLOSE:
-        EMBED_CALL(window_tab_close, GuiWindowCtx, .window = window, .at = hit->index);
+        cli_tab_commands_close(hit->index);
+        window_tab_wish_done(args);
+        window->pending = 1;
         break;
     case CLI_HIT_TAB_GROUP:
         EMBED_CALL(window_group_press, GuiWindowCtx, .window = window, .at = hit->index);
@@ -7896,13 +7599,6 @@ static int window_notebook_put(const GuiWindowCtx *args)
     return 1;
 }
 
-// whether the tab under `key` has changes not saved: in its text, or in the notebook open under its key
-static int window_tab_changed(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(view_table.modified, ViewCfg, .key = args->key) ||
-           EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = args->key);
-}
-
 // The model under `key` closed with its view, as its tab closes. The model's changes go with it, as a tab's text
 // changes go with the tab
 static void window_notebook_closed(const GuiWindowCtx *args)
@@ -7977,7 +7673,7 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
     char key[NAME_MAX_LEN];
     char path[PATH_MAX_LEN];
     VerbaLinea line = {key, sizeof(key), 0ULL};
-    const unsigned int named = EMBED_CALL(window_tab_at, GuiWindowCtx, .name = args->words[0]);
+    const unsigned int named = cli_tab_commands_at(args->words[0]);
     if (named >= editor_view_count())
     {
         mmgr_line_put(&line, VIEW_KEY_HEAD);
@@ -7985,11 +7681,11 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
     mmgr_line_put(&line, args->words[0]);
     (void)mmgr_line_finish(&line);
     // a file that no tab has opens in a tab of its own first
-    if ((named >= editor_view_count()) && (EMBED_CALL(window_tab_at, GuiWindowCtx, .name = key) >= editor_view_count()))
+    if ((named >= editor_view_count()) && (cli_tab_commands_at(key) >= editor_view_count()))
     {
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = args->words[0], .place = NULL);
     }
-    const unsigned int at = EMBED_CALL(window_tab_at, GuiWindowCtx, .name = key);
+    const unsigned int at = cli_tab_commands_at(key);
     if ((at >= editor_view_count()) || !view_path_at(&(ViewAtCfg){.at = at, .path_out = path}))
     {
         notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-open-file"), .failed = 1});
@@ -9267,6 +8963,28 @@ static void window_switch_shown(const GuiWindowCtx *args)
     }
 }
 
+// What the commands of the tabs ask of the window. The window draws the view now on display, with its notebook. It also
+// opens the menu of the marked files at the editor
+static void window_tab_wish_done(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    const unsigned int wish = cli_tab_commands_wish_taken();
+    if ((wish & CLI_TAB_WISH_SHOWN) != 0u)
+    {
+        EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+    }
+    if ((wish & CLI_TAB_WISH_MENU) != 0u)
+    {
+        menus_own_open(&(MenusCfg){.rows = NULL,
+                                   .count = menus_own_count(),
+                                   .place = MENU_PLACE_POINT,
+                                   .x = window->frame.editor.x,
+                                   .y = window->frame.editor.y});
+        EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
+    }
+}
+
 // What the commands of folders and projects ask of the window. That is the box for the address of a far tree, whose
 // label and example come from the row of the command in the catalog. It is also the question of the trust, and the
 // plugins read again
@@ -9321,6 +9039,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     }
     window_wish_done(args, &wish);
     window_project_wish_done(args);
+    window_tab_wish_done(args);
     window_opens_done(args);
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)
@@ -10746,86 +10465,6 @@ static int window_debug_run(const GuiWindowCtx *args)
     }
     window->pending = 1;
     return ran ? 1 : 2;
-}
-
-// The marked files' commands with their `words`, `count` of them. Mark File turns the displayed file's mark, and the
-// tab's Mark File its file's. Move Up and Let Go move or let go a file's mark. Marked File 1 to 9 open the file at that
-// place. Marked Files lists the marks in a menu at the editor's top, a row each, which opens its file. 1 where `name`
-// is one of them
-static int window_marks_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const char *const first = (args->count != 0u) ? args->words[0] : NULL;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    char path[PATH_MAX_LEN];
-    unsigned long long row = 0ULL;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "mark-file") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-mark"))
-    {
-        const int named = (first != NULL) || EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window,
-                                                        .value_out = path, .row_out = &row);
-        if (named && (EMBED_CALL(cli_marks.toggle, CliMarksCfg, .path = (first != NULL) ? first : path,
-                                 .err_msg = &err_msg) < 0))
-        {
-            notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                                  ? why
-                                                  : command_line_message("window-notice.cannot-mark-file"),
-                                      .failed = 1});
-        }
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "mark-up") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "mark-let-go"))
-    {
-        if (first != NULL)
-        {
-            (void)(EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "mark-up")
-                       ? EMBED_CALL(cli_marks.up, CliMarksCfg, .path = first, .err_msg = &err_msg)
-                       : EMBED_CALL(cli_marks.let_go, CliMarksCfg, .path = first, .err_msg = &err_msg));
-        }
-        return 1;
-    }
-    // Marked File 1 to 9: the digit after `mark-` is the place, counted from 1
-    if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "mark-", .cap = LABEL_MAX_LEN}) && (name[5] >= '1') &&
-        (name[5] <= '9') && (name[6] == '\0'))
-    {
-        // the digit's place is 0 to 8, far inside what an unsigned int counts
-        if (EMBED_CALL(cli_marks.at, CliMarksCfg, .at = (unsigned int)(name[5] - '1'), .path_out = path))
-        {
-            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = path, .place = NULL);
-        }
-        return 1;
-    }
-    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "marked-files"))
-    {
-        return 0;
-    }
-    if (cli_marks_count() == 0u)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("marks.none"), .failed = 0});
-        return 1;
-    }
-    menus_own_begin();
-    for (unsigned int at = 0u; EMBED_CALL(cli_marks.at, CliMarksCfg, .at = at, .path_out = path); at += 1u)
-    {
-        // the row's label is its place, counted from 1, then its path
-        char label[PATH_MAX_LEN + 8u];
-        VerbaLinea line = {label, sizeof(label), 0ULL};
-        mmgr_line_decimal(&line, at + 1u, 1u);
-        mmgr_line_put(&line, "  ");
-        mmgr_line_put(&line, path);
-        (void)mmgr_line_finish(&line);
-        menus_own_row(&(MenusCfg){.item = &(CommandLineItem){label, "file-open", "", path, "", "", 0, 0, 0, 0, 0u}});
-    }
-    menus_own_open(&(MenusCfg){.rows = NULL,
-                               .count = menus_own_count(),
-                               .place = MENU_PLACE_POINT,
-                               .x = window->frame.editor.x,
-                               .y = window->frame.editor.y});
-    EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
-    return 1;
 }
 
 // Toggle Bookmark turns the bookmark of the displayed file's cursor line. Bookmarks… lists every bookmarked line of
@@ -12900,36 +12539,6 @@ static void window_tab_show(const GuiWindowCtx *args)
     }
 }
 
-// The view at `at` closed and its text let go, as tabs.js closes one. A view with changes not saved closes on a second
-// close. The view after it comes on display where it was the one on display
-static void window_tab_close(const GuiWindowCtx *args)
-{
-    char key[NAME_MAX_LEN];
-    if (!editor_view_key(&(ViewAtCfg){.at = args->at, .key_out = key}))
-    {
-        return;
-    }
-    if (EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = key) && !view_closing(&(ViewAtCfg){.at = args->at}))
-    {
-        view_closing_set(&(ViewAtCfg){.at = args->at, .closing = 1});
-        args->window->pending = 1;
-        return;
-    }
-    EMBED_CALL(window_notebook_closed, GuiWindowCtx, .window = args->window, .key = key);
-    view_file_close(&(ViewAtCfg){.at = args->at});
-    EMBED_CALL(window_displayed, GuiWindowCtx, .window = args->window);
-}
-
-// Every view closed once, the last first, and those before it stay where they were. A changed one stays, and its close
-// waits on a second
-static void window_tabs_close(const GuiWindowCtx *args)
-{
-    for (unsigned int at = editor_view_count(); at > 0u; at -= 1u)
-    {
-        EMBED_CALL(window_tab_close, GuiWindowCtx, .window = args->window, .at = at - 1u);
-    }
-}
-
 // The view under `key`, the file at the whole path `value`, made ready for its file as the settings ask. It gets a
 // format where Format On Save is on and a formatter formats its language. The blanks at its lines' ends go where the
 // setting for them is on and the file is not Markdown. In Markdown, two spaces at a line's end break the line. A line
@@ -13033,7 +12642,7 @@ static void window_tabs_save(const GuiWindowCtx *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) &&
-            EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = key))
+            cli_tab_commands_changed(key))
         {
             EMBED_CALL(window_tab_save, GuiWindowCtx, .window = args->window, .at = at, .on = args->on);
         }
@@ -13518,10 +13127,10 @@ static int window_item_disabled(const CommandLineItem *item)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         changed = changed || (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) &&
-                              EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = key));
+                              cli_tab_commands_changed(key));
     }
     const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    const int displayed_changed = (displayed != NULL) && EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = displayed);
+    const int displayed_changed = (displayed != NULL) && cli_tab_commands_changed(displayed);
     // a step of the Debug pane's bar is off where the bar has it off
     DebugBarItem step;
     const unsigned int step_at = EMBED_CALL(debug_pane_bar.named, DebugPaneBarCfg, .name = item->command);
@@ -13603,22 +13212,6 @@ static int window_item_checked(const CommandLineItem *item)
         return (s_window != NULL) && s_window->macro_recording;
     }
     return terminal_tabs_checked(&(TerminalTabsCfg){.name = checks});
-}
-
-// the view whose key is `name`: its place, or the views' count where none is
-static unsigned int window_tab_at(const GuiWindowCtx *args)
-{
-    const unsigned int count = editor_view_count();
-    char key[NAME_MAX_LEN];
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        if (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = key, .other = args->name, .cap = NAME_MAX_LEN}))
-        {
-            return at;
-        }
-    }
-    return count;
 }
 
 // `text` put on the system's clipboard

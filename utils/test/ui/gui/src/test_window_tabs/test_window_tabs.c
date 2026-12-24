@@ -76,9 +76,9 @@ static int changes_given(const CliChangeCfg *args)
 static const CliDocumentChangeNs s_test_changes = {.find = changes_given};
 
 // no view of the case has an edit it did not save
-static int tab_changed_given(const GuiWindowCtx *args)
+static int tab_changed_given(const char *key)
 {
-    (void)args;
+    (void)key;
     return 0;
 }
 
@@ -88,11 +88,10 @@ static int tab_changed_given(const GuiWindowCtx *args)
 // another name. A call of the source has its function in parentheses, and thus it reaches the stand-in
 static int(window_displayed_place)(const GuiWindowCtx *args);
 static const char *(window_displayed_key)(const GuiWindowCtx *args);
-static int(window_tab_changed)(const GuiWindowCtx *args);
 
 #define window_displayed_place(args_) window_displayed_place_source(args_)
 #define window_displayed_key(args_) window_displayed_key_source(args_)
-#define window_tab_changed(args_) window_tab_changed_source(args_)
+#define cli_tab_commands_changed tab_changed_given
 #define plugins_languages_path s_test_languages
 #define cli_document_change s_test_changes
 #undef EMBED_CALL
@@ -101,7 +100,7 @@ static int(window_tab_changed)(const GuiWindowCtx *args);
 #undef s_window
 #undef window_displayed_place
 #undef window_displayed_key
-#undef window_tab_changed
+#undef cli_tab_commands_changed
 #undef plugins_languages_path
 #undef cli_document_change
 #undef EMBED_CALL
@@ -115,11 +114,6 @@ static int window_displayed_place(const GuiWindowCtx *args)
 static const char *window_displayed_key(const GuiWindowCtx *args)
 {
     return displayed_key_given(args);
-}
-
-static int window_tab_changed(const GuiWindowCtx *args)
-{
-    return tab_changed_given(args);
 }
 
 void setUp(void)

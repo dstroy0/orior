@@ -252,53 +252,6 @@ static void view_set_given(const DebugPaneViewCfg *args)
     called("pane-view");
 }
 
-// The marked files of the case, nine at most, and whether a mark refuses, with why where the case names one
-static char s_marked[9][64];
-static unsigned int s_marks;
-static int s_mark_refused;
-static const char *s_mark_why;
-
-static int marks_toggle_given(const CliMarksCfg *args)
-{
-    if (s_mark_refused)
-    {
-        mmgr_line_put(args->err_msg, s_mark_why);
-        return -1;
-    }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_marked[s_marks], .src = args->path, .cap = sizeof(s_marked[0])});
-    s_marks += 1u;
-    return 1;
-}
-
-static int marks_let_go_given(const CliMarksCfg *args)
-{
-    (void)args;
-    called("let-go");
-    return 1;
-}
-
-static int marks_up_given(const CliMarksCfg *args)
-{
-    (void)args;
-    called("up");
-    return 1;
-}
-
-static int marks_at_given(const CliMarksCfg *args)
-{
-    if (args->at >= s_marks)
-    {
-        return 0;
-    }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_marked[args->at], .cap = PATH_MAX_LEN});
-    return 1;
-}
-
-static unsigned int marks_count_given(void)
-{
-    return s_marks;
-}
-
 // the key of the view on display, NULL for none, and a file opened in a tab
 static const char *s_key_given;
 
@@ -552,8 +505,6 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
     return cell;
 }
 
-static const CliMarksNs s_test_marks = {
-    .toggle = marks_toggle_given, .let_go = marks_let_go_given, .up = marks_up_given, .at = marks_at_given};
 static const WorkNs s_test_work = {.open = work_open_given};
 static const CliFormatNs s_test_format = {.language_get = language_get_given};
 static const CliFormatPathLanguageNs s_test_format_width = {.width = width_given};
@@ -604,8 +555,6 @@ static void(window_tabs_save)(const GuiWindowCtx *args);
 #define debug_root s_test_debug_root
 #define debug_pane_commands s_test_pane_commands
 #define debug_pane_view s_test_pane_view
-#define cli_marks s_test_marks
-#define cli_marks_count marks_count_given
 #define window_displayed_key(args_) window_displayed_key_source(args_)
 #define window_file_open(args_) window_file_open_source(args_)
 #define gui_printform_set printform_set_given
@@ -647,8 +596,6 @@ static void(window_tabs_save)(const GuiWindowCtx *args);
 #undef debug_root
 #undef debug_pane_commands
 #undef debug_pane_view
-#undef cli_marks
-#undef cli_marks_count
 #undef window_displayed_key
 #undef window_file_open
 #undef gui_printform_set
@@ -740,9 +687,6 @@ void setUp(void)
     s_guard.temporary_buf_alloc = temporary_refused;
     s_refused_size = 0u;
     s_filled_after = 0u;
-    s_marks = 0u;
-    s_mark_refused = 0;
-    s_mark_why = "";
     s_key_given = NULL;
     s_print_path[0] = '\0';
     s_prints = 1;
@@ -1208,65 +1152,6 @@ void test_a_request_that_the_pool_has_no_room_to_read_starts_nothing(void)
     TEST_ASSERT_EQUAL_STRING("", s_start_type);
 }
 
-// ---- the marks ----
-
-// the marks' command `name` with `count` words at `words`: what the call returns
-static int marks_ran(const char *name, const char *const *words, unsigned int count)
-{
-    return window_marks_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
-}
-
-void test_a_file_is_marked_by_its_word_or_on_display_and_a_refusal_says_why(void)
-{
-    const char *const named[1] = {"x.c"};
-    TEST_ASSERT_TRUE(marks_ran("mark-file", named, 1u));
-    // no word and no file on display marks nothing; the call marks the file on display
-    TEST_ASSERT_TRUE(marks_ran("tab-mark", NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(1u, s_marks);
-    displayed("y.c", 0ULL);
-    TEST_ASSERT_TRUE(marks_ran("tab-mark", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING("y.c", s_marked[1]);
-    s_mark_refused = 1;
-    s_mark_why = "no more marks";
-    TEST_ASSERT_TRUE(marks_ran("mark-file", named, 1u));
-    TEST_ASSERT_EQUAL_STRING("no more marks", s_notice);
-    s_mark_why = "";
-    TEST_ASSERT_TRUE(marks_ran("mark-file", named, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.cannot-mark-file"), s_notice);
-}
-
-void test_a_mark_moves_up_or_goes_and_a_marked_file_opens_by_its_place(void)
-{
-    const char *const named[1] = {"x.c"};
-    TEST_ASSERT_TRUE(marks_ran("mark-up", named, 1u));
-    TEST_ASSERT_TRUE(marks_ran("mark-let-go", named, 1u));
-    TEST_ASSERT_TRUE(marks_ran("mark-up", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" up let-go", s_calls);
-    TEST_ASSERT_TRUE(marks_ran("mark-file", named, 1u));
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(marks_ran("mark-1", NULL, 0u));
-    TEST_ASSERT_TRUE(marks_ran("mark-9", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" open-x.c", s_calls);
-    // no place 0 or 10, and a name that is no command of the marks
-    TEST_ASSERT_FALSE(marks_ran("mark-0", NULL, 0u));
-    TEST_ASSERT_FALSE(marks_ran("mark-10", NULL, 0u));
-    TEST_ASSERT_FALSE(marks_ran("mark-a", NULL, 0u));
-    TEST_ASSERT_FALSE(marks_ran("mark", NULL, 0u));
-}
-
-void test_the_marked_files_list_in_a_menu_and_none_says_so(void)
-{
-    TEST_ASSERT_TRUE(marks_ran("marked-files", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("marks.none"), s_notice);
-    const char *const one[1] = {"x.c"};
-    const char *const two[1] = {"y.c"};
-    TEST_ASSERT_TRUE(marks_ran("mark-file", one, 1u));
-    TEST_ASSERT_TRUE(marks_ran("mark-file", two, 1u));
-    TEST_ASSERT_TRUE(marks_ran("marked-files", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
-    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
-    menus_close(&(MenusCfg){.level = 0u});
-}
 
 // ---- Attach to Address ----
 
