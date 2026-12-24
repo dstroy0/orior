@@ -3508,6 +3508,13 @@ static void link_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + under) == (int)WORK_CURSOR) &&
                   (shown_read().properties == R2D_SKELETON_PROPERTIES_UNLINK) && (shown_read().picked_row == under),
               "a press on the bone under the skin lights its row and shows Remove");
+    (void)key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BAR + 1u, 0, 0, 0u, 2u);
+    (void)key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BAR, 0, 0, 0u, 2u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((shown_read().tree[under - 1u].closed != 0u) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_GROUP, "Skins")].closed == 0u),
+              "Expand of the whole tree leaves the skins as they are");
+    EMBED_CALL(r2d_skeleton_fold.turned, R2dSkeletonEditorCfg, .at = under - 1u);
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
                   view_holds(key, "bone root.hat y 4\n") && view_holds(key, "skin crown\n"),
               "Remove takes the bone out of the skin, and with no other skin its key `skin` goes too");
@@ -4853,6 +4860,130 @@ static void clean_up_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
     arm_undone(work, frame, glyphs, key);
 }
 
+// 1 where the row of `name` is on show in the tree, under no closed row
+static int tidy_seen(unsigned int kind, const char *name)
+{
+    const unsigned int row = tree_row_found(kind, name);
+    const R2dSkeletonEditorShown shown = shown_read();
+    unsigned int place = 0u;
+    while ((place < shown.seen) && (shown.tree_seen[place] != row))
+    {
+        place += 1u;
+    }
+    return place < shown.seen;
+}
+
+// 1 where the row of `name` is the selection, alone or among others
+static int tidy_led(unsigned int kind, const char *name)
+{
+    return tidy_held(kind, name) || (shown_read().picked_row == tree_row_found(kind, name));
+}
+
+// a press of the right button on the part `index`
+static unsigned int tidy_right_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index)
+{
+    const unsigned int answer =
+        EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    return answer;
+}
+
+// a press on the button `at` of the top of the tree, `clicks` presses in a row
+static void bar_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int at, unsigned int clicks)
+{
+    (void)key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BAR + at, 0, 0, 0u, clicks);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// Expand, Collapse and Auto scroll of the tree, and its keys
+static void tree_bar_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "arm", 0u);
+    bar_pressed(work, frame, glyphs, 1u, 1u);
+    const int closed = !tidy_seen(REDDO2D_TREE_SLOT, "sleeve") && tidy_seen(REDDO2D_TREE_BONE, "leg") &&
+                       tidy_seen(REDDO2D_TREE_EVENT, "step");
+    bar_pressed(work, frame, glyphs, 0u, 1u);
+    cli_check(closed && tidy_seen(REDDO2D_TREE_SLOT, "sleeve"),
+              "Collapse and Expand take the selected bone with the rows under it");
+    bar_pressed(work, frame, glyphs, 1u, 2u);
+    const int all = !tidy_seen(REDDO2D_TREE_BONE, "arm") && !tidy_seen(REDDO2D_TREE_EVENT, "step") &&
+                    tidy_seen(REDDO2D_TREE_BONE, "root");
+    bar_pressed(work, frame, glyphs, 0u, 2u);
+    cli_check(all && tidy_seen(REDDO2D_TREE_SLOT, "sleeve") && tidy_seen(REDDO2D_TREE_EVENT, "step") &&
+                  tidy_seen(REDDO2D_TREE_SKIN, "default"),
+              "a double press takes the whole tree");
+    const unsigned int root = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root");
+    const int folded = (tidy_right_pressed(work, frame, glyphs, root) == WORK_TAKEN) &&
+                       !tidy_seen(REDDO2D_TREE_BONE, "arm") && tidy_led(REDDO2D_TREE_BONE, "arm");
+    (void)tidy_right_pressed(work, frame, glyphs, root);
+    cli_check(folded && tidy_seen(REDDO2D_TREE_SLOT, "sleeve"),
+              "a right press on a row closes it, and another opens it with each row under it");
+    (void)key_typed(work, frame, glyphs, "Alt+Down");
+    const int down = tidy_led(REDDO2D_TREE_SLOT, "sleeve") && !tidy_led(REDDO2D_TREE_BONE, "arm");
+    (void)key_typed(work, frame, glyphs, "Alt+Up");
+    const int up = tidy_led(REDDO2D_TREE_BONE, "arm") && !tidy_led(REDDO2D_TREE_SLOT, "sleeve");
+    (void)key_typed(work, frame, glyphs, "Alt+Left");
+    const int left = !tidy_seen(REDDO2D_TREE_SLOT, "sleeve");
+    (void)key_typed(work, frame, glyphs, "Alt+Right");
+    cli_check(down && up && left && tidy_seen(REDDO2D_TREE_SLOT, "sleeve"),
+              "Alt with an arrow key selects the row before or after, and closes or opens the selected row");
+    (void)editor_stepped(key, "skel/tidy.skeleton");
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "leg", 0u);
+    (void)editor_stepped(key, "skel/tidy.skeleton");
+    bar_pressed(work, frame, glyphs, 2u, 1u);
+    const int off = !shown_read().view_settings[R2D_SKELETON_SETTING_SCROLL];
+    (void)tidy_right_pressed(work, frame, glyphs, root);
+    (void)key_typed(work, frame, glyphs, "PageUp");
+    (void)editor_stepped(key, "skel/tidy.skeleton");
+    const int stays = !tidy_seen(REDDO2D_TREE_BONE, "arm") && tidy_led(REDDO2D_TREE_BONE, "arm");
+    (void)tidy_right_pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BAR + 2u);
+    cli_check(off && stays && tidy_seen(REDDO2D_TREE_BONE, "arm"),
+              "with Auto scroll off the tree stays, and a right press on its button shows the selection");
+    bar_pressed(work, frame, glyphs, 2u, 1u);
+    (void)tidy_right_pressed(work, frame, glyphs, root);
+    (void)key_typed(work, frame, glyphs, "PageDown");
+    cli_check(shown_read().view_settings[R2D_SKELETON_SETTING_SCROLL] && tidy_led(REDDO2D_TREE_BONE, "leg") &&
+                  tidy_seen(REDDO2D_TREE_BONE, "leg"),
+              "with Auto scroll on the tree opens to the selection");
+    (void)key_typed(work, frame, glyphs, "Alt+Right");
+    bar_pressed(work, frame, glyphs, 0u, 2u);
+}
+
+// New Animation, and a double press on a group of the tree
+static void tree_new_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    cli_check((loom_pressed(work, frame, glyphs, REDDO2D_TREE_GROUP, "Events", 2u) == (int)WORK_EDITED) &&
+                  view_holds(key, "event jump\nevent event\n") && tidy_led(REDDO2D_TREE_EVENT, "event"),
+              "a double press on Events makes an event");
+    arm_undone(work, frame, glyphs, key);
+    cli_check((loom_pressed(work, frame, glyphs, REDDO2D_TREE_GROUP, "Constraints", 2u) != (int)WORK_EDITED) &&
+                  view_holds(key, s_tidy),
+              "a double press on Constraints makes nothing");
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_GROUP, "Animations", 1u);
+    const int offered = shown_read().properties == R2D_SKELETON_PROPERTIES_ANIMATIONS;
+    const int made = pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED;
+    cli_check(offered && made && view_holds(key, "end\nanimation animation\nend\n") &&
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_ANIMATION),
+              "New Animation puts an animation at the end, and it is the selection");
+    char text[sizeof(s_tidy) + 64u];
+    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&out, s_tidy);
+    mmgr_line_put(&out, "animation animation\nend\n");
+    (void)mmgr_line_finish(&out);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    baked("skel/tidy.skeleton", text, 2ULL);
+    (void)editor_stepped(key, "skel/tidy.skeleton");
+    cli_check((shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().span->name, .other = "animation",
+                             .cap = REDDO2D_CHAIN_BYTES),
+              "the new animation becomes the active one with its first sheet");
+    arm_undone(work, frame, glyphs, key);
+    baked("skel/tidy.skeleton", s_tidy, 3ULL);
+    (void)editor_stepped(key, "skel/tidy.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(view_holds(key, s_tidy), "one undo takes the animation back");
+}
+
 // the settings Delete confirmation, Double click shortcuts and Hide skeleton names
 static void tree_settings_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
@@ -4901,6 +5032,8 @@ static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)editor_stepped(key, "skel/tidy.skeleton");
     clean_up_checked(work, frame, glyphs, key);
     tree_settings_checked(work, frame, glyphs, key);
+    tree_bar_checked(work, frame, glyphs, key);
+    tree_new_checked(work, frame, glyphs, key);
     (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 0u);
     (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "jump", MOD_CONTROL);
     (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "leg", MOD_CONTROL);

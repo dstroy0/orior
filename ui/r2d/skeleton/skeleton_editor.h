@@ -120,10 +120,11 @@ typedef struct
 
 // The view settings, as Spine names them. Those of the Dopesheet are Toolbar, Rows and Sync. Those of the tree are Show
 // all skin attachments, Hide skin names, Hide skin bones and constraints, Hide viewport skin bones, and Hide skeleton
-// names. Delete confirmation and Double click shortcuts are those of the whole editor.
+// names. Delete confirmation and Double click shortcuts are those of the whole editor. Last comes Auto scroll of the
+// tree.
 //
 // Then come their count, and their first state with a bit for each that is on. Toolbar, Rows, Hide viewport skin bones,
-// Delete confirmation and Double click shortcuts start on
+// Delete confirmation, Double click shortcuts and Auto scroll start on
 #define R2D_SKELETON_SETTING_TOOLBAR 0u
 #define R2D_SKELETON_SETTING_ROWS 1u
 #define R2D_SKELETON_SETTING_SYNC 2u
@@ -134,8 +135,9 @@ typedef struct
 #define R2D_SKELETON_SETTING_SKELETON_NAMES 7u
 #define R2D_SKELETON_SETTING_CONFIRM 8u
 #define R2D_SKELETON_SETTING_DOUBLE 9u
-#define R2D_SKELETON_SETTINGS 10u
-#define R2D_SKELETON_SETTINGS_FIRST 0x343u
+#define R2D_SKELETON_SETTING_SCROLL 10u
+#define R2D_SKELETON_SETTINGS 11u
+#define R2D_SKELETON_SETTINGS_FIRST 0x743u
 
 // the kept boxes of the Dopesheet at most
 #define R2D_SKELETON_SHEET_BOXES 8u
@@ -547,6 +549,8 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_CONSTRAINTS 13u
 // Clean Up and `Layered` of an animation
 #define R2D_SKELETON_PROPERTIES_ANIMATION 14u
+// New Animation of the group Animations
+#define R2D_SKELETON_PROPERTIES_ANIMATIONS 15u
 // Mesh of an attachment: an attachment with no Mesh, a region of an image, a mesh, and a linked mesh
 #define R2D_SKELETON_MESH_NONE 0u
 #define R2D_SKELETON_MESH_OFF 1u
@@ -1080,6 +1084,8 @@ void r2d_skeleton_sheet_current_turned(const R2dSkeletonEditorCfg *args);
 void r2d_skeleton_sheet_setting_turned(const R2dSkeletonEditorCfg *args);
 // the view setting `at` on where `on` is 1, and off where it is 0. Where it is so already, nothing changes
 void r2d_skeleton_sheet_setting_set(const R2dSkeletonEditorCfg *args);
+// 1 where the view setting `at` is on, or 0
+int r2d_skeleton_sheet_setting(const R2dSkeletonEditorCfg *args);
 // A drag of the edge `at` of the kept boxes begun, 2 for each box and 1 for the right edge, with the press at the
 // frame `place`. 1, or 0 for a box of one frame or no selection (skeleton_editor.c)
 int r2d_skeleton_sheet_edged(const R2dSkeletonEditorCfg *args);
@@ -1240,11 +1246,12 @@ typedef struct
     void (*current_turned)(const R2dSkeletonEditorCfg *args);
     void (*setting_turned)(const R2dSkeletonEditorCfg *args);
     void (*setting_set)(const R2dSkeletonEditorCfg *args);
+    int (*setting)(const R2dSkeletonEditorCfg *args);
     int (*edged)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonSheetNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted,
                    shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, current_turned, setting_turned,
-                   setting_set, edged);
+                   setting_set, setting, edged);
 EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
     .framed = r2d_skeleton_sheet_framed,
     .expanded = r2d_skeleton_sheet_expanded,
@@ -1264,6 +1271,7 @@ EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
     .current_turned = r2d_skeleton_sheet_current_turned,
     .setting_turned = r2d_skeleton_sheet_setting_turned,
     .setting_set = r2d_skeleton_sheet_setting_set,
+    .setting = r2d_skeleton_sheet_setting,
     .edged = r2d_skeleton_sheet_edged,
 };
 
@@ -1684,16 +1692,21 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
 // (skeleton_editor.c)
 int r2d_skeleton_animation_cleaned(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_animation_layered(const R2dSkeletonEditorCfg *args);
+// New Animation in the view `key`, as one step of undo. The new animation is the selection, and becomes the active one
+// at the next sheet. The line of its statement from 1, or 0 where the text does not change (skeleton_editor.c)
+unsigned int r2d_skeleton_animation_made(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
     int (*cleaned)(const R2dSkeletonEditorCfg *args);
     int (*layered)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*made)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonAnimationNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonAnimationNs, cleaned, layered);
+EMBED_TABLE_LAYOUT(R2dSkeletonAnimationNs, cleaned, layered, made);
 EMBED_TABLE_STORAGE R2dSkeletonAnimationNs r2d_skeleton_animation EMBED_UNUSED = {
     .cleaned = r2d_skeleton_animation_cleaned,
     .layered = r2d_skeleton_animation_layered,
+    .made = r2d_skeleton_animation_made,
 };
 
 // The answer on the pane of the image resize for the view `key`: Yes for `at` 1, and No for 0. Yes scales the texture
@@ -2460,17 +2473,27 @@ void r2d_skeleton_fold_turned(const R2dSkeletonEditorCfg *args);
 // Each closed row over the record of the line `line` opened. The answer is the place of the row of the record among the
 // rows on show, or REDDO2D_NONE where the tree has no such row
 unsigned int r2d_skeleton_fold_revealed(const R2dSkeletonEditorCfg *args);
+// The selected rows closed with `on`, or opened, and each row under them with them, as Collapse and Expand of Spine.
+// With `every` or with no selection, each row of the tree. Expand of the whole tree leaves the skins as they are
+void r2d_skeleton_fold_put(const R2dSkeletonEditorCfg *args);
+// The row on show after the lead row of the selection with `on`, or the row before it. With no selection, the first row
+// of the tree. The answer is REDDO2D_NONE where there is none
+unsigned int r2d_skeleton_fold_stepped(const R2dSkeletonEditorCfg *args);
 
 // the arrows of the tree
 typedef struct
 {
     void (*turned)(const R2dSkeletonEditorCfg *args);
     unsigned int (*revealed)(const R2dSkeletonEditorCfg *args);
+    void (*put)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*stepped)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonFoldNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonFoldNs, turned, revealed);
+EMBED_TABLE_LAYOUT(R2dSkeletonFoldNs, turned, revealed, put, stepped);
 EMBED_TABLE_STORAGE R2dSkeletonFoldNs r2d_skeleton_fold EMBED_UNUSED = {
     .turned = r2d_skeleton_fold_turned,
     .revealed = r2d_skeleton_fold_revealed,
+    .put = r2d_skeleton_fold_put,
+    .stepped = r2d_skeleton_fold_stepped,
 };
 
 // A press on the visibility dot of the row `at` of the tree, a bone or a `slot`. The dot takes the other of its two

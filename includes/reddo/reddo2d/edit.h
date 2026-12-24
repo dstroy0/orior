@@ -639,6 +639,20 @@ EMBED_TABLE_STORAGE Reddo2dEditEventNs reddo2d_edit_event EMBED_UNUSED = {
     .made = reddo2d_edit_event_made,
 };
 
+// The block of a new animation onto `out`, as New Animation of Spine. Its name is `animation`, or `animation` and the
+// first number from 2 that no other thing has. It goes at the end of the text, and thus `lines_out` takes 0. The answer
+// is 1, or 0 where `out` is full (edit_animation.c)
+int reddo2d_edit_animation_made(const Reddo2dEditCfg *args);
+// New Animation of Spine
+typedef struct
+{
+    int (*made)(const Reddo2dEditCfg *args);
+} Reddo2dEditAnimationNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditAnimationNs, made);
+EMBED_TABLE_STORAGE Reddo2dEditAnimationNs reddo2d_edit_animation EMBED_UNUSED = {
+    .made = reddo2d_edit_animation_made,
+};
+
 // The sequence `sequence_read` given to the attachment `attachment` of `skeleton_read`, a region with no shapes, a
 // mesh or a linked mesh. A count of 0 takes the sequence out, and each of its keys goes too. `value_word` is the new
 // path, and NULL keeps the path. The `length` bytes at `text` are the text of the skeleton, and the cells come from

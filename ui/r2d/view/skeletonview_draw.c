@@ -518,6 +518,7 @@ void skeletonview_drawn(const WorkCfg *args)
                                                                                                  : 0ULL;
     EMBED_CALL(r2d_view_panels.draw, R2dViewPanelsCfg, .work = args, .laid = &laid.panels);
     r2d_consoleview_draw(args, &laid.panels);
+    EMBED_CALL(skeletonview_tree_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box))
     {

@@ -158,6 +158,7 @@ typedef struct
     Rect choose[R2D_SKELETONVIEW_CHOOSE_WORDS];
     Rect split_parts[R2D_SKELETONVIEW_SPLIT_PARTS];
     Rect tree_buttons[R2D_SKELETONVIEW_TREE_BUTTON_COUNT];
+    Rect tree_bar[R2D_SKELETONVIEW_TREE_BAR_PARTS];
     Rect tree_edit_parts[R2D_SKELETONVIEW_TREE_EDIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -818,6 +819,17 @@ unsigned int skeletonview_tree_edit_key(const SkeletonviewCtx *args);
 void skeletonview_tree_edit_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_tree_edit_begun(const SkeletonviewCtx *args);
 unsigned int skeletonview_tree_edit_hotkey(const SkeletonviewCtx *args);
+// The buttons at the top of the tree laid out (skeletonview_tree_bar.c). The next four find a button under the pointer,
+// take a press of the left or of the right button, and take a key. The right button also opens or closes a row with
+// each row under it. Then comes the draw of the buttons. They are in that file too
+void skeletonview_tree_bar_laid(const SkeletonviewCtx *args);
+int skeletonview_tree_bar_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_bar_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_bar_right_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_bar_key(const SkeletonviewCtx *args);
+void skeletonview_tree_bar_draw(const SkeletonviewCtx *args);
+// the row of the cursor shown as skeletonview_row_revealed shows it, while Auto scroll is on (skeletonview_tree_bar.c)
+void skeletonview_row_followed(const SkeletonviewCtx *args);
 // The pane of Split of a bone laid out (skeletonview_split.c). The next five find its part under the pointer, take a
 // press, a move and a key, and draw it. They are in that file too
 void skeletonview_split_laid(const SkeletonviewCtx *args);

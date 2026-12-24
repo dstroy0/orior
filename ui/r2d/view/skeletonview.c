@@ -84,6 +84,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_split_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_tree_edit_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_tree_bar_laid, SkeletonviewCtx, .work = work, .laid_out = laid);
     EMBED_CALL(skeletonview_resize_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paste_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_options_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -119,7 +120,8 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_resize_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_bone_pane_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
+        EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_tree_bar_hit, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return 1;
     }
@@ -291,6 +293,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (edited != WORK_PASSED)
     {
         return edited;
+    }
+    const unsigned int barred = EMBED_CALL(skeletonview_tree_bar_press, SkeletonviewCtx, .work = args);
+    if (barred != WORK_PASSED)
+    {
+        return barred;
     }
     const unsigned int split =
         EMBED_CALL(skeletonview_split_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
@@ -530,7 +537,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         EMBED_CALL(skeletonview_viewport_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     if (picked == WORK_CURSOR)
     {
-        EMBED_CALL(skeletonview_row_revealed, SkeletonviewCtx, .work = args, .key = shown.key, .laid = &laid);
+        EMBED_CALL(skeletonview_row_followed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     }
     return picked;
 }
@@ -656,6 +663,19 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
     if (previewed != WORK_PASSED)
     {
         return previewed;
+    }
+    const unsigned int barred =
+        EMBED_CALL(skeletonview_tree_bar_right_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (barred != WORK_PASSED)
+    {
+        return barred;
+    }
+    // a right press on an annotation selects its node, and the tree stays where it is
+    const unsigned int noted =
+        EMBED_CALL(skeletonview_notes_press, SkeletonviewCtx, .work = args, .shown = &shown, .lit = 1ULL);
+    if (noted != WORK_PASSED)
+    {
+        return noted;
     }
     if ((args->index >= R2D_SKELETONVIEW_ROW_CLIPS) &&
         (args->index < (R2D_SKELETONVIEW_ROW_CLIPS + R2D_SKELETON_EDITOR_TREE_ROWS)))

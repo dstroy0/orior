@@ -174,7 +174,7 @@ static unsigned int tree_edit_taken(const WorkCfg *work, const char *key)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
-    EMBED_CALL(skeletonview_row_revealed, SkeletonviewCtx, .work = work, .key = key, .laid = &laid);
+    EMBED_CALL(skeletonview_row_followed, SkeletonviewCtx, .work = work, .shown = &shown, .laid = &laid);
     return WORK_EDITED;
 }
 

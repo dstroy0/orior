@@ -269,6 +269,9 @@
 #define R2D_SKELETONVIEW_TREE_EDIT_OK 9u
 #define R2D_SKELETONVIEW_TREE_EDIT_PARTS 11u
 #define R2D_SKELETONVIEW_TREE_EDIT_WIDTH 260
+// the buttons at the top of the tree from R2D_SKELETONVIEW_TREE_BAR on: Expand, Collapse and Auto scroll
+#define R2D_SKELETONVIEW_TREE_BAR 0x1580000u
+#define R2D_SKELETONVIEW_TREE_BAR_PARTS 3u
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local

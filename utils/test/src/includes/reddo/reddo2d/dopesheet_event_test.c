@@ -141,5 +141,17 @@ int program_main(int word_count, char **words)
               "with no event it goes before the first animation, with a name that no other thing has");
     cli_check(new_matches("skeleton o\n", "bone root\n", "event event\n", 0u),
               "with no event and no animation it goes at the end");
+    char text[CHECK_TEXT];
+    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    unsigned int at = 0xffffffffu;
+    char whole[CHECK_TEXT];
+    const int made = (body_read("skeleton o\nbone animation\n", "animation go\nend\n", whole) != 0u) &&
+                     EMBED_CALL(reddo2d_edit_animation.made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .out = &out,
+                                .lines_out = &at);
+    (void)mmgr_line_finish(&out);
+    cli_check(made && (at == 0u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = "animation animation2\nend\n",
+                             .cap = CHECK_TEXT),
+              "New Animation goes at the end, with a name that no other thing has");
     return cli_on_check();
 }

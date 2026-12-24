@@ -61,6 +61,7 @@
     "menu.gameobject.move-to-view": "Move To View",
     "menu.gameobject.toggle-active-state": "Toggle Active State",
     "menu.preferences.spine": "Spine",
+    "menu.preferences.spine.auto-scroll": "Auto scroll",
     "menu.preferences.spine.delete-confirmation": "Delete confirmation",
     "menu.preferences.spine.double-click-shortcuts": "Double click shortcuts",
     "menu.preferences.spine.hide-skeleton-names": "Hide skeleton names",

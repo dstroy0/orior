@@ -2476,7 +2476,22 @@ static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
                                                                 "spine.hide-viewport-skin-bones",
                                                                 "spine.hide-skeleton-names",
                                                                 "spine.delete-confirmation",
-                                                                "spine.double-click-shortcuts"};
+                                                                "spine.double-click-shortcuts",
+                                                                "spine.auto-scroll"};
+// the view settings that orior's folder has, a bit for each that is on
+static unsigned int s_spine_on = R2D_SKELETON_SETTINGS_FIRST;
+
+// the view settings that are on now, a bit for each
+static unsigned int r2d_spine_states(void)
+{
+    unsigned int on = 0u;
+    for (unsigned int at = 0u; at < R2D_SKELETON_SETTINGS; at += 1u)
+    {
+        // a setting is on or off, and so it gives the bit 1 or 0
+        on |= (unsigned int)(EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = at) != 0) << at;
+    }
+    return on;
+}
 
 // the view setting whose key is `key`, and R2D_SKELETON_SETTINGS where none is
 static unsigned int r2d_spine_setting(const char *key)
@@ -2615,6 +2630,17 @@ static void r2d_preferences_play_saved(void)
                        .value = s_play_values[at][number]);
         }
     }
+    // a button of the skeleton editor can turn a view setting too, as Auto scroll does
+    const unsigned int on = r2d_spine_states();
+    for (unsigned int at = 0u; at < R2D_SKELETON_SETTINGS; at += 1u)
+    {
+        if ((((on ^ s_spine_on) >> at) & 1u) != 0u)
+        {
+            EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = s_spine_keys[at],
+                       .value = (((on >> at) & 1u) != 0u) ? "true" : "false");
+        }
+    }
+    s_spine_on = on;
 }
 
 // the r2d of a call of Preferences
@@ -2668,6 +2694,7 @@ static void r2d_preferences_applied(const GuiPreferencesViewCfg *args)
         EMBED_CALL(
             r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = at,
             .on = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->value, .other = "true", .cap = LABEL_MAX_LEN));
+        s_spine_on = r2d_spine_states();
         r2d->owed = 1;
     }
 }

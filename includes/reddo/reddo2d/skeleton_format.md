@@ -757,6 +757,10 @@ In animate mode a move is a change that no key holds. The key button of Draw Ord
 and Auto Key. The key has a `draworder` statement for each `slot` that moves, and one with 0 for the order of the setup
 pose. The list shows the order at the frame on show, and the Dopesheet has one row for it.
 
+New Animation in the Inspector puts an animation at the end of the text while Animations is the selection. The new
+animation becomes the selection and the active animation. A double press on Animations, Events or Skins makes a new one
+too, as in Spine.
+
 New Event in the Inspector puts an event after the last one while Events is the selection, and the new event becomes the
 selection. An event shows Integer, Float, String and Audio Path in the Inspector. An event with an audio path shows
 Volume and Balance too. In setup mode a field writes the statement of the event, and a value at its default has no key
@@ -972,7 +976,16 @@ The row whose statement holds the cursor is lit. A press on a row puts the curso
 the viewport. The wheel scrolls the rows.
 
 A row with rows under it has an arrow, and a line goes down from the arrow through those rows. A press on the arrow
-closes or opens the row (`skeleton_editor.c`). A press with Alt gives each row under it the same state, as in the
+closes or opens the row (`skeleton_editor.c`). A right press anywhere on the row closes or opens it with each row under
+it, as in Spine. The buttons Expand and Collapse at the top of the tree take the selected rows and each row under them.
+With no selection, and at a double press, they take the whole tree, and Expand then leaves the skins as they are.
+
+While Auto scroll is on, a selection in the viewport opens and scrolls the tree to its row. A right press on that button
+scrolls to the selection at once. A right press on an annotation selects its node with no scroll. Alt with Left
+collapses, and Alt with Right expands. Alt with Up and with Down select the row before and the row after
+(`skeletonview_tree_bar.c`).
+
+A press on the arrow with Alt gives each row under it the same state, as in the
 Hierarchy of Unity. A press on a bone in the viewport opens the rows over it, and the tree scrolls to its row. A row
 stays closed over an edit of the text while its name and the rows over it stay.
 

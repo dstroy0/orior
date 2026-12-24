@@ -70,7 +70,7 @@ static unsigned int keys_selected(const WorkCfg *work, unsigned int which)
     EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown.key, .line = line);
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = line);
     EMBED_CALL(r2d_skeleton_select.put, R2dSkeletonEditorCfg, .key = shown.key);
-    EMBED_CALL(skeletonview_row_revealed, SkeletonviewCtx, .work = work, .key = shown.key, .laid = &laid);
+    EMBED_CALL(skeletonview_row_followed, SkeletonviewCtx, .work = work, .shown = &shown, .laid = &laid);
     return WORK_CURSOR;
 }
 
@@ -137,6 +137,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     if (pasted != WORK_PASSED)
     {
         return pasted;
+    }
+    const unsigned int barred = EMBED_CALL(skeletonview_tree_bar_key, SkeletonviewCtx, .work = args);
+    if (barred != WORK_PASSED)
+    {
+        return barred;
     }
     const unsigned int selected = keys_selection(args);
     if (selected != WORK_PASSED)

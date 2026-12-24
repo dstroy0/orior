@@ -168,6 +168,8 @@ typedef struct
     int parenting;
     unsigned int mode;
     R2dSheetSpan span;
+    // the name of a new animation that waits for its frames, empty for none
+    char animation_new[REDDO2D_CHAIN_BYTES];
     unsigned int at;
     int playing;
     int loop;
@@ -1811,7 +1813,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKELETON_NAMES),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_CONFIRM),
-                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_DOUBLE)},
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_DOUBLE),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SCROLL)},
         .bones_shown = s_skeleton_editor.bones_viewed,
         .field_open = s_skeleton_editor.field_open,
         .field = s_skeleton_editor.field,
@@ -11216,6 +11219,59 @@ void r2d_skeleton_fold_turned(const R2dSkeletonEditorCfg *args)
     fold_seen_listed();
 }
 
+void r2d_skeleton_fold_put(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int closing = (args->on != 0) ? 1u : 0u;
+    (void)skeleton_editor_tree_followed();
+    skeleton_editor_picks_states();
+    skeleton_editor_constraint_picks_states();
+    const unsigned int lead = tree_row_one();
+    const int among = tree_rows_among();
+    unsigned int taken = (lead < editor->rows) ? 1u : 0u;
+    for (unsigned int at = 0u; among && (at < editor->rows); at += 1u)
+    {
+        taken |= editor->tree[at].selected;
+    }
+    const int whole = args->every || (taken == 0u);
+    // the depth of the row that takes the rows under it along, and a depth past each row for none
+    unsigned int over = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        R2dSkeletonTreeRow *const row = &editor->tree[at];
+        over = (row->depth <= over) ? REDDO2D_NONE : over;
+        const int chosen = whole || (at == lead) || (among && (row->selected != 0u));
+        const int under = over != REDDO2D_NONE;
+        const int stays = whole && (closing == 0u) && (row->kind == REDDO2D_TREE_SKIN);
+        row->closed = ((chosen || under) && !stays) ? (row->parent & closing) : row->closed;
+        over = (chosen && !under) ? row->depth : over;
+    }
+    fold_seen_listed();
+}
+
+unsigned int r2d_skeleton_fold_stepped(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int lead = tree_row_one();
+    if ((lead >= editor->rows) || (editor->seen == 0u))
+    {
+        return (editor->seen != 0u) ? editor->tree_seen[0] : REDDO2D_NONE;
+    }
+    // the count of the rows on show before the lead row. The row after them is the lead row, or it is not on show
+    unsigned int before = 0u;
+    while ((before < editor->seen) && (editor->tree_seen[before] < lead))
+    {
+        before += 1u;
+    }
+    if (args->on == 0)
+    {
+        return (before != 0u) ? editor->tree_seen[before - 1u] : REDDO2D_NONE;
+    }
+    const int seen = (before < editor->seen) && (editor->tree_seen[before] == lead);
+    const unsigned int after = before + (seen ? 1u : 0u);
+    return (after < editor->seen) ? editor->tree_seen[after] : REDDO2D_NONE;
+}
+
 unsigned int r2d_skeleton_fold_revealed(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -16097,9 +16153,45 @@ static void play_stepped(int way, int ranges)
     skeleton_editor_frame_read();
 }
 
+// The new animation made the active one, where the sheet has its frames. 1 where it is, or 0
+static int play_new_found(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((editor->animation_new[0] == '\0') || (editor->head.refusal_length != 0u))
+    {
+        return 0;
+    }
+    unsigned int row = 0u;
+    unsigned int ordinal = 0u;
+    while ((row < editor->rows) && ((editor->tree[row].kind != REDDO2D_TREE_ANIMATION) ||
+                                    !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->tree[row].name,
+                                                .other = editor->animation_new, .cap = REDDO2D_CHAIN_BYTES)))
+    {
+        // a row is an animation or not, and so it adds 1 or 0
+        ordinal += (unsigned int)(editor->tree[row].kind == REDDO2D_TREE_ANIMATION);
+        row += 1u;
+    }
+    R2dSheetSpan span = {0};
+    const int framed = (row < editor->rows) &&
+                       EMBED_CALL(r2d_sheets.span, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                                  .at = ordinal, .span_out = &span) &&
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = span.name, .other = editor->animation_new,
+                                  .cap = REDDO2D_CHAIN_BYTES);
+    if (!framed)
+    {
+        return 0;
+    }
+    editor->animation_new[0] = '\0';
+    return EMBED_CALL(r2d_skeleton_editor.animated, R2dSkeletonEditorCfg, .at = row);
+}
+
 static void skeleton_editor_span_found(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
+    if (play_new_found())
+    {
+        return;
+    }
     // a text that the bake refuses keeps the active animation for the next text that bakes
     if ((editor->span.frames == 0u) || (editor->head.refusal_length != 0u))
     {
@@ -19945,6 +20037,11 @@ void r2d_skeleton_sheet_setting_set(const R2dSkeletonEditorCfg *args)
     }
 }
 
+int r2d_skeleton_sheet_setting(const R2dSkeletonEditorCfg *args)
+{
+    return (args->at < R2D_SKELETON_SETTINGS) && skeleton_editor_setting_on(args->at);
+}
+
 static void skeleton_editor_sync_viewed(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -19996,8 +20093,8 @@ static int skeleton_editor_setting_on(unsigned int at)
 typedef struct
 {
     unsigned int slot;
-    // 1 for the statement of a new event
-    int event;
+    // the call of the edits that gives the block
+    int (*block_made)(const Reddo2dEditCfg *);
     const char *text;
     unsigned long long length;
     char block[SKIN_BLOCK_BYTES];
@@ -20042,6 +20139,10 @@ static unsigned int skeleton_editor_properties(void)
     if (editor->group_picked == REDDO2D_TREE_EVENTS)
     {
         return R2D_SKELETON_PROPERTIES_EVENTS;
+    }
+    if (editor->group_picked == REDDO2D_TREE_ANIMATIONS)
+    {
+        return R2D_SKELETON_PROPERTIES_ANIMATIONS;
     }
     if (editor->group_picked == REDDO2D_TREE_CONSTRAINTS)
     {
@@ -20185,6 +20286,8 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
                .cap = REDDO2D_CHAIN_BYTES);
     editor->skin_row = skin ? args->at : REDDO2D_NONE;
     editor->duplicate_open = 0;
+    // another selection leaves the active animation as it is
+    editor->animation_new[0] = '\0';
     skeleton_editor_tree_edit_closed();
     const int attached = inside && (editor->tree[args->at].kind == REDDO2D_TREE_ATTACHMENT);
     editor->attachment_row = attached ? args->at : REDDO2D_NONE;
@@ -20240,11 +20343,8 @@ static void skin_new_put(const Reddo2dSkeleton *skeleton, void *context)
     (void)mmgr_line_put_n(&out, "\n", open ? 1u : 0u);
     const size_t opened = out.at;
     unsigned int before = 0u;
-    int (*const block)(const Reddo2dEditCfg *) =
-        made->event ? reddo2d_edit_event.made
-                    : ((made->slot != REDDO2D_NONE) ? reddo2d_edit.placeholder_made : reddo2d_edit.skin_made);
-    const int written = EMBED_CALL(block, Reddo2dEditCfg, .skeleton_read = skeleton, .slot = made->slot, .out = &out,
-                                   .lines_out = &before);
+    const int written = EMBED_CALL(made->block_made, Reddo2dEditCfg, .skeleton_read = skeleton, .slot = made->slot,
+                                   .out = &out, .lines_out = &before);
     if (!written)
     {
         return;
@@ -20304,19 +20404,41 @@ unsigned int r2d_skeleton_editor_placeholder_made(const R2dSkeletonEditorCfg *ar
     {
         return 0u;
     }
-    SkinNew made = {.slot = slot, .line = 0u};
+    SkinNew made = {.slot = slot, .block_made = reddo2d_edit.placeholder_made, .line = 0u};
     return skin_new_written(args->key, &made);
 }
 
 static unsigned int skeleton_editor_event_written(const char *key)
 {
-    SkinNew made = {.slot = REDDO2D_NONE, .event = 1, .line = 0u};
+    SkinNew made = {.slot = REDDO2D_NONE, .block_made = reddo2d_edit_event.made, .line = 0u};
     return skin_new_written(key, &made);
+}
+
+unsigned int r2d_skeleton_animation_made(const R2dSkeletonEditorCfg *args)
+{
+    SkinNew made = {.slot = REDDO2D_NONE, .block_made = reddo2d_edit_animation.made, .line = 0u};
+    const unsigned int line = skin_new_written(args->key, &made);
+    if (line == 0u)
+    {
+        return 0u;
+    }
+    skeleton_editor_tree_read();
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned int row = editor->rows;
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        row = ((editor->tree[at].kind == REDDO2D_TREE_ANIMATION) && (editor->tree[at].line == line)) ? at : row;
+    }
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
+    // the sheet has no frames of the new animation yet, and the next sheet makes it the active one
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->animation_new,
+               .src = (row < editor->rows) ? editor->tree[row].name : "", .cap = REDDO2D_CHAIN_BYTES);
+    return line;
 }
 
 unsigned int r2d_skeleton_editor_skin_made(const R2dSkeletonEditorCfg *args)
 {
-    SkinNew made = {.slot = REDDO2D_NONE, .line = 0u};
+    SkinNew made = {.slot = REDDO2D_NONE, .block_made = reddo2d_edit.skin_made, .line = 0u};
     return skin_new_written(args->key, &made);
 }
 

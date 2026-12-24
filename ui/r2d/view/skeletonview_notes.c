@@ -54,7 +54,8 @@ int skeletonview_notes_hit(const SkeletonviewCtx *args)
 unsigned int skeletonview_notes_press(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
-    if (args->work->index < R2D_SKELETONVIEW_NOTES)
+    if ((args->work->index < R2D_SKELETONVIEW_NOTES) ||
+        (args->work->index >= (R2D_SKELETONVIEW_NOTES + (R2D_SKELETON_EDITOR_TREE_ROWS * R2D_SKELETON_NOTES))))
     {
         return WORK_PASSED;
     }
@@ -70,5 +71,12 @@ unsigned int skeletonview_notes_press(const SkeletonviewCtx *args)
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
     EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);
+    if (args->lit == 0ULL)
+    {
+        R2dSkeletonEditorShown after;
+        SkeletonviewLaid laid;
+        EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args->work, .shown_out = &after, .laid_out = &laid);
+        EMBED_CALL(skeletonview_row_followed, SkeletonviewCtx, .work = args->work, .shown = &after, .laid = &laid);
+    }
     return WORK_CURSOR;
 }

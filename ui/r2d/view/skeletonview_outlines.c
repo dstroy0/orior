@@ -340,6 +340,18 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);
         return WORK_CURSOR;
     }
+    // a double press on Skins, Events or Animations makes a new one, as the first press selected the group
+    const int grows = (shown->properties == R2D_SKELETON_PROPERTIES_SKINS) ||
+                      (shown->properties == R2D_SKELETON_PROPERTIES_EVENTS) ||
+                      (shown->properties == R2D_SKELETON_PROPERTIES_ANIMATIONS);
+    if ((kind == REDDO2D_TREE_GROUP) && (row == shown->picked_row) && grows && (args->work->clicks >= 2u) &&
+        (args->work->mods == 0u) && (shown->skin_adding == 0u))
+    {
+        WorkCfg press = *args->work;
+        press.index = R2D_SKELETONVIEW_PROPERTIES;
+        return EMBED_CALL(skeletonview_properties_press, SkeletonviewCtx, .work = &press, .shown = shown,
+                          .laid = args->laid);
+    }
     // a double press renames the node of the row, as the first press selected it
     if ((row < shown->rows) && (args->work->clicks >= 2u) && (args->work->mods == 0u) && (shown->skin_adding == 0u) &&
         ((shown->tree_edit.actions & (1u << R2D_SKELETON_TREE_RENAME)) != 0u))
