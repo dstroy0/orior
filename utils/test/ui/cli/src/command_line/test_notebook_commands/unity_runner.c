@@ -21,7 +21,8 @@ extern void test_a_skeleton_opens_in_r2d_and_its_tab_stays_text(void);
 extern void test_the_kernel_goes_to_the_notebook_on_display(void);
 extern void test_a_row_of_the_menu_of_a_cell_goes_to_its_notebook(void);
 extern void test_a_cell_and_its_output_are_the_words_after_the_notebook(void);
-extern void test_the_kernel_runs_every_cell_restarts_and_stops(void);
+extern void test_each_command_of_the_kernel_goes_to_the_notebook(void);
+extern void test_a_refusal_of_the_kernel_gives_one_notice(void);
 
 
 /*=======Mock Management=====*/
@@ -103,7 +104,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_cell_and_its_output_are_the_words_after_the_notebook");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_kernel_runs_every_cell_restarts_and_stops");
+      UnityPrint("  test_each_command_of_the_kernel_goes_to_the_notebook");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refusal_of_the_kernel_gives_one_notice");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -111,13 +114,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_notebook_commands/test_notebook_commands.c");
-  run_test(test_open_as_opens_the_file_and_turns_its_tab, "test_open_as_opens_the_file_and_turns_its_tab", 252);
-  run_test(test_open_as_refuses_what_it_cannot_open, "test_open_as_refuses_what_it_cannot_open", 278);
-  run_test(test_a_skeleton_opens_in_r2d_and_its_tab_stays_text, "test_a_skeleton_opens_in_r2d_and_its_tab_stays_text", 299);
-  run_test(test_the_kernel_goes_to_the_notebook_on_display, "test_the_kernel_goes_to_the_notebook_on_display", 317);
-  run_test(test_a_row_of_the_menu_of_a_cell_goes_to_its_notebook, "test_a_row_of_the_menu_of_a_cell_goes_to_its_notebook", 336);
-  run_test(test_a_cell_and_its_output_are_the_words_after_the_notebook, "test_a_cell_and_its_output_are_the_words_after_the_notebook", 352);
-  run_test(test_the_kernel_runs_every_cell_restarts_and_stops, "test_the_kernel_runs_every_cell_restarts_and_stops", 368);
+  run_test(test_open_as_opens_the_file_and_turns_its_tab, "test_open_as_opens_the_file_and_turns_its_tab", 268);
+  run_test(test_open_as_refuses_what_it_cannot_open, "test_open_as_refuses_what_it_cannot_open", 294);
+  run_test(test_a_skeleton_opens_in_r2d_and_its_tab_stays_text, "test_a_skeleton_opens_in_r2d_and_its_tab_stays_text", 315);
+  run_test(test_the_kernel_goes_to_the_notebook_on_display, "test_the_kernel_goes_to_the_notebook_on_display", 333);
+  run_test(test_a_row_of_the_menu_of_a_cell_goes_to_its_notebook, "test_a_row_of_the_menu_of_a_cell_goes_to_its_notebook", 352);
+  run_test(test_a_cell_and_its_output_are_the_words_after_the_notebook, "test_a_cell_and_its_output_are_the_words_after_the_notebook", 368);
+  run_test(test_each_command_of_the_kernel_goes_to_the_notebook, "test_each_command_of_the_kernel_goes_to_the_notebook", 387);
+  run_test(test_a_refusal_of_the_kernel_gives_one_notice, "test_a_refusal_of_the_kernel_gives_one_notice", 418);
 
   return UNITY_END();
 }

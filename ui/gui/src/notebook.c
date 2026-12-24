@@ -558,12 +558,11 @@ static unsigned int notebook_press(const WorkCfg *args)
         EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-run-all", .cell = CLI_NOTEBOOK_NONE);
         return WORK_TAKEN;
     case GUI_NOTEBOOK_RESTART_RUN_ALL:
-        (void)EMBED_CALL(cli_notebook_kernel_run.restart_run_all, CliNotebookKernelRunCfg, .key = s_key,
-                         .err_msg = &err_msg);
+        EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-restart-run-all",
+                   .cell = CLI_NOTEBOOK_NONE);
         return WORK_TAKEN;
     case GUI_NOTEBOOK_INTERRUPT:
-        (void)EMBED_CALL(cli_notebook_kernel_stop.interrupt, CliNotebookKernelStopCfg, .key = s_key,
-                         .err_msg = &err_msg);
+        EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-interrupt", .cell = CLI_NOTEBOOK_NONE);
         return WORK_TAKEN;
     case GUI_NOTEBOOK_RESTART:
         EMBED_CALL(notebook_ran, NotebookCtx, .work = args, .name = "notebook-restart", .cell = CLI_NOTEBOOK_NONE);

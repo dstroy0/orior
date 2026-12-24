@@ -455,10 +455,12 @@
         { "label": "menu.tab.notebook-down", "command": "notebook-down", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-clear", "command": "notebook-clear", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-delete", "command": "notebook-delete", "args": "[file]", "hidden": true },
-        { "label": "db-form.add", "command": "notebook-add", "args": "[file] [cell]", "hidden": true },
+        { "label": "menu.tab.notebook-add", "command": "notebook-add", "args": "[file] [cell]", "hidden": true },
         { "label": "tests.run-all", "command": "notebook-run-all", "args": "[file]", "hidden": true },
-        { "label": "menu.services.container-restart", "command": "notebook-restart", "args": "[file]", "hidden": true },
-        { "label": "tests.stop", "command": "notebook-stop", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-interrupt", "command": "notebook-interrupt", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-restart", "command": "notebook-restart", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-restart-run-all", "command": "notebook-restart-run-all", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-stop", "command": "notebook-stop", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-kernel", "command": "notebook-kernel", "args": "<kernel>", "hidden": true }
       ]
     },

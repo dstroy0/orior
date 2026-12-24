@@ -243,13 +243,79 @@ static unsigned int notebook_number(const CliViewCommandsCfg *args, unsigned int
                : (unsigned int)number - 1u;
 }
 
+// the commands of the kernel, and the one that adds a cell. The menu of a cell knows none of these
+static const char *const s_kernel_commands[] = {"notebook-add",     "notebook-interrupt",
+                                                "notebook-restart", "notebook-restart-run-all",
+                                                "notebook-run-all", "notebook-stop"};
+
+static int notebook_kernel_named(const char *name)
+{
+    for (unsigned int at = 0u; at < sizeof(s_kernel_commands) / sizeof(s_kernel_commands[0]); at += 1u)
+    {
+        if (notebook_is(name, s_kernel_commands[at]))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// the notice of the message `id`, which names the notebook under `key`. Always 0
+static int notebook_missing(const char *id, const char *key)
+{
+    char said[ERR_MSG_MAX_LEN];
+    VerbaLinea line = {said, sizeof(said), 0ULL};
+    command_line_message_put(&(MessageCfg){.id = id,
+                                           .out = &line,
+                                           .names = (const char *const[]){"key"},
+                                           .values = (const char *const[]){key},
+                                           .count = 1u});
+    return notebook_refused(&line, said, key);
+}
+
+// A command of the kernel of the notebook under `key`, or a cell added after `cell`. A restart and a run post their own
+// notices where they fail
+static int notebook_kernel_ran(const char *name, const char *key, unsigned int cell)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!notebook_modeled(key))
+    {
+        return notebook_missing("notebook-cells.no-notebook-open-under", key);
+    }
+    if (notebook_is(name, "notebook-add"))
+    {
+        return EMBED_CALL(cli_notebook_edit_cell.add, CliNotebookEditCellCfg, .key = key, .cell = cell,
+                          .type = CLI_NOTEBOOK_CODE);
+    }
+    if (notebook_is(name, "notebook-interrupt"))
+    {
+        return EMBED_CALL(cli_notebook_kernel_stop.interrupt, CliNotebookKernelStopCfg, .key = key,
+                          .err_msg = &err_msg) ||
+               notebook_refused(&err_msg, why, name);
+    }
+    if (notebook_is(name, "notebook-restart"))
+    {
+        return EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = key, .err_msg = &err_msg);
+    }
+    if (notebook_is(name, "notebook-restart-run-all"))
+    {
+        return EMBED_CALL(cli_notebook_kernel_run.restart_run_all, CliNotebookKernelRunCfg, .key = key,
+                          .err_msg = &err_msg);
+    }
+    if (notebook_is(name, "notebook-run-all"))
+    {
+        return EMBED_CALL(cli_notebook_kernel_run.run_all, CliNotebookKernelRunCfg, .key = key, .err_msg = &err_msg);
+    }
+    return EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = key, .err_msg = &err_msg) ||
+           notebook_missing("notebook-kernel.no-kernel-runs", key);
+}
+
 // The command of a cell or of the kernel, for the notebook that the first word names or the one on display. The words
 // after it are the cell and its output. With no word for the cell, the command acts on the cell whose menu opened last
 static int notebook_cell(const CliViewCommandsCfg *args)
 {
     char displayed[NAME_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     notebook_displayed(displayed);
     const char *const key = (args->count != 0u) ? args->words[0] : displayed;
     const unsigned int cell = notebook_number(args, 1u);
@@ -257,25 +323,9 @@ static int notebook_cell(const CliViewCommandsCfg *args)
     {
         return notebook_asked(args);
     }
-    if (notebook_is(args->name, "notebook-add"))
+    if (notebook_kernel_named(args->name))
     {
-        return EMBED_CALL(cli_notebook_edit_cell.add, CliNotebookEditCellCfg, .key = key, .cell = cell,
-                          .type = CLI_NOTEBOOK_CODE);
-    }
-    if (notebook_is(args->name, "notebook-run-all"))
-    {
-        return EMBED_CALL(cli_notebook_kernel_run.run_all, CliNotebookKernelRunCfg, .key = key, .err_msg = &err_msg);
-    }
-    if (notebook_is(args->name, "notebook-restart"))
-    {
-        return EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = key,
-                          .err_msg = &err_msg) ||
-               notebook_refused(&err_msg, why, args->name);
-    }
-    if (notebook_is(args->name, "notebook-stop"))
-    {
-        return EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = key, .err_msg = &err_msg) ||
-               notebook_refused(&err_msg, why, args->name);
+        return notebook_kernel_ran(args->name, key, cell);
     }
     return EMBED_CALL(cli_notebook_edit_menu.command, CliNotebookEditMenuCfg, .key = key, .cell = cell,
                       .output = notebook_number(args, 2u), .menu_word = args->name);
@@ -292,8 +342,7 @@ int cli_notebook_commands_command(const CliViewCommandsCfg *args)
         return 1;
     }
     if (EMBED_CALL(cli_notebook_edit_menu.named, CliNotebookEditMenuCfg, .menu_word = args->name) ||
-        notebook_is(args->name, "notebook-add") || notebook_is(args->name, "notebook-restart") ||
-        notebook_is(args->name, "notebook-run-all") || notebook_is(args->name, "notebook-stop"))
+        notebook_kernel_named(args->name))
     {
         *args->ran_out = notebook_cell(args);
         return 1;

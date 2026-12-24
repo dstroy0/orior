@@ -107,6 +107,20 @@ static int stop_given(const CliNotebookKernelStopCfg *args)
     return s_answer;
 }
 
+static int restart_all_given(const CliNotebookKernelRunCfg *args)
+{
+    const int restarted = all_given(args);
+    text_kept(s_word, sizeof(s_word), "restart all");
+    return restarted;
+}
+
+static int interrupt_given(const CliNotebookKernelStopCfg *args)
+{
+    const int interrupted = stop_given(args);
+    text_kept(s_word, sizeof(s_word), "interrupt");
+    return interrupted;
+}
+
 static int restart_given(const CliNotebookKernelStopCfg *args)
 {
     const int restarted = stop_given(args);
@@ -148,12 +162,14 @@ static const struct
 static const struct
 {
     int (*run_all)(const CliNotebookKernelRunCfg *args);
-} s_test_run = {all_given};
+    int (*restart_run_all)(const CliNotebookKernelRunCfg *args);
+} s_test_run = {all_given, restart_all_given};
 static const struct
 {
     int (*restart)(const CliNotebookKernelStopCfg *args);
     int (*stop)(const CliNotebookKernelStopCfg *args);
-} s_test_stop = {restart_given, stop_given};
+    int (*interrupt)(const CliNotebookKernelStopCfg *args);
+} s_test_stop = {restart_given, stop_given, interrupt_given};
 
 #define cli_notebook_edit_cell s_test_cell
 #define cli_notebook_kernel_run s_test_run
@@ -357,25 +373,62 @@ void test_a_cell_and_its_output_are_the_words_after_the_notebook(void)
         &(CliViewCommandsCfg){.name = "notebook-show-all", .words = words, .count = 3u, .ran_out = &answer});
     TEST_ASSERT_EQUAL_INT(1, answer);
     TEST_ASSERT_TRUE((s_cell == 1u) && (s_output == 2u));
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", "key", "1"));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "notebook"));
+    char key[NAME_MAX_LEN];
+    notebook_displayed(key);
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", key, "1"));
     TEST_ASSERT_EQUAL_UINT(0u, s_cell);
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", "key", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", NULL, NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_NONE, s_cell);
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", "key", "last"));
+    TEST_ASSERT_EQUAL_INT(1, ran("notebook-add", key, "last"));
     TEST_ASSERT_EQUAL_STRING("notebook-add", s_asked);
 }
 
-void test_the_kernel_runs_every_cell_restarts_and_stops(void)
+void test_each_command_of_the_kernel_goes_to_the_notebook(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-run-all", "key", NULL));
-    TEST_ASSERT_EQUAL_STRING("all", s_word);
-    TEST_ASSERT_EQUAL_STRING("key", s_key);
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-restart", "key", NULL));
-    TEST_ASSERT_EQUAL_STRING("restart", s_word);
-    TEST_ASSERT_EQUAL_INT(1, ran("notebook-stop", "key", NULL));
-    TEST_ASSERT_EQUAL_STRING("stop", s_word);
+    static const struct
+    {
+        const char *name;
+        const char *word;
+    } s_calls[5] = {{"notebook-interrupt", "interrupt"},
+                    {"notebook-restart", "restart"},
+                    {"notebook-restart-run-all", "restart all"},
+                    {"notebook-run-all", "all"},
+                    {"notebook-stop", "stop"}};
+    char key[NAME_MAX_LEN];
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "notebook"));
+    notebook_displayed(key);
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, ran(s_calls[at].name, NULL, NULL), s_calls[at].name);
+        TEST_ASSERT_EQUAL_STRING(s_calls[at].word, s_word);
+        TEST_ASSERT_EQUAL_STRING(key, s_key);
+    }
+    // no notebook is open under the key
+    s_word[0] = '\0';
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        s_notice[0] = '\0';
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, ran(s_calls[at].name, "other", NULL), s_calls[at].name);
+        TEST_ASSERT_TRUE_MESSAGE(s_notice[0] != '\0', s_calls[at].name);
+    }
+    TEST_ASSERT_EQUAL_STRING("", s_word);
+}
+
+void test_a_refusal_of_the_kernel_gives_one_notice(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "a.ipynb", "notebook"));
     s_answer = 0;
     s_why = "no kernel runs";
-    TEST_ASSERT_EQUAL_INT(0, ran("notebook-stop", "key", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-interrupt", NULL, NULL));
     TEST_ASSERT_EQUAL_STRING("no kernel runs", s_notice);
+    s_notice[0] = '\0';
+    // the kernel posts why it did not restart, and the command posts no notice
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-restart", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-restart-run-all", NULL, NULL));
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    // a stop with no kernel gives no reason of its own
+    s_why = "";
+    TEST_ASSERT_EQUAL_INT(0, ran("notebook-stop", NULL, NULL));
+    TEST_ASSERT_TRUE(s_notice[0] != '\0');
 }
