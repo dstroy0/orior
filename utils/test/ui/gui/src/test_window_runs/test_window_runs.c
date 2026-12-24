@@ -110,22 +110,6 @@ static int width_given(const CliFormatPathLanguageCfg *args)
     return s_format_width != 0u;
 }
 
-// A mount of a file or a folder beside the tree: whether it refuses, with why where the case names one. A mount that
-// works takes the name m1
-static int s_mount_refused;
-static const char *s_mount_why;
-
-static int mount_given(const PathErrMsgNameCtx *args)
-{
-    if (s_mount_refused)
-    {
-        mmgr_line_put(args->err_msg, s_mount_why);
-        return 0;
-    }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->name_out, .src = "m1", .cap = NAME_MAX_LEN});
-    return 1;
-}
-
 // The trust of the tree: whether the reader answered, and what. The dialog opens where the case says, and records
 // its body. The store of an answer refuses where the case says, with why
 static int s_answered;
@@ -196,7 +180,6 @@ static int environment_read_given(const QueryNameValueCtx *args)
 
 static const CliFormatNs s_test_format = {.language_get = language_get_given};
 static const CliFormatPathLanguageNs s_test_format_width = {.width = width_given};
-static const PathErrMsgNameNs s_test_mount = {.mount = mount_given};
 static const QueryNameValueNs s_test_environment = {.environment_read = environment_read_given};
 static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
 static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
@@ -214,7 +197,6 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #define window_file_open(args_) window_file_open_source(args_)
 #define cli_format_table s_test_format
 #define cli_format_path_language s_test_format_width
-#define path_err_msg_name_internal s_test_mount
 #define query_name_value_internal s_test_environment
 #define cli_trust_answer trust_answer_given
 #define gui_window_dialog_asking s_test_dialog
@@ -231,7 +213,6 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #undef window_file_open
 #undef cli_format_table
 #undef cli_format_path_language
-#undef path_err_msg_name_internal
 #undef query_name_value_internal
 #undef cli_trust_answer
 #undef gui_window_dialog_asking
@@ -257,8 +238,6 @@ void setUp(void)
     cli_unity_begun();
     s_format_language = NULL;
     s_format_width = 0u;
-    s_mount_refused = 0;
-    s_mount_why = "";
     s_answered = 0;
     s_trusted = 0;
     s_dialog_opens = 1;
@@ -369,22 +348,6 @@ void test_a_notice_of_a_failure_names_what_failed(void)
 {
     window_failed_notice(&(GuiWindowCtx){.key = "window-runs.window-could-not-open", .name = "why"});
     TEST_ASSERT_TRUE(holds(s_notice, "why"));
-}
-
-// ---- a window of its own ----
-
-void test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why(void)
-{
-    window_own_file_open(&(GuiWindowCtx){.window = &s_test_window, .name = "/home/me/.orior/settings.json"});
-    TEST_ASSERT_EQUAL_STRING(" open-@m1", s_calls);
-    s_mount_refused = 1;
-    s_mount_why = "no such file";
-    window_own_file_open(&(GuiWindowCtx){.window = &s_test_window, .name = "/nowhere"});
-    TEST_ASSERT_TRUE(holds(s_notice, "no such file"));
-    s_mount_why = "";
-    s_notice[0] = '\0';
-    window_own_file_open(&(GuiWindowCtx){.window = &s_test_window, .name = "/nowhere"});
-    TEST_ASSERT_TRUE(s_notice[0] != '\0');
 }
 
 // ---- the trust and the rights ----

@@ -40,6 +40,7 @@
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/command_line/debug_commands.h"
 #include "../../cli/src/command_line/file_commands.h"
+#include "../../cli/src/command_line/history_commands.h"
 #include "../../cli/src/command_line/line_commands.h"
 #include "../../cli/src/command_line/notebook_commands.h"
 #include "../../cli/src/command_line/pane_commands.h"
@@ -143,15 +144,11 @@
 // the settings of the hints in the text: the types that a server infers, and the names of the parameters
 #define GUI_WINDOW_TYPE_HINTS_KEY "type-hints"
 #define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
-// The Edit menu's settings: the continuation indents, the operator sign's line and the documentation margin. Then the
-// key a kept macro goes under, with the name after it. Last, the max bytes read off the clipboard for a comparison
-#define GUI_WINDOW_CONTINUATION_KEY "continuation"
+// The Edit menu's settings: the operator sign's line and the documentation margin. Then the key a kept macro goes
+// under, with the name after it
 #define GUI_WINDOW_OPERATOR_KEY "operator-next-line"
 #define GUI_WINDOW_DOC_MARGIN_KEY "doc-margin"
 #define GUI_WINDOW_MACRO_KEY "macro."
-#define GUI_WINDOW_CLIPBOARD_BYTES (1u << 20u)
-// the max Local History snapshots of a file read for Undo History, past what a file retains
-#define GUI_WINDOW_SNAPSHOTS 128u
 #define GUI_WINDOW_SESSION_SECONDS 60ULL
 #define GUI_WINDOW_LOGON_MAX_LEN 128u
 #define GUI_WINDOW_MESSAGE_MAX 8192u
@@ -213,7 +210,6 @@ typedef struct
     unsigned int hand;
     int make;
     Rect *rect_out;
-    const unsigned long long *stamps;
     const char **words_out;
     char byte;
     Background *ground;

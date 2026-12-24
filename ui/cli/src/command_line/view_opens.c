@@ -64,8 +64,7 @@ static int opens_file(const char *path, const Position *place)
     return s_opens.waits;
 }
 
-// The file at the whole path `path`, outside the tree, mounted and left for the view to open. 1, or 0 with a notice
-static int opens_own(const char *path)
+int cli_view_opens_own(const char *path)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -226,7 +225,7 @@ static int opens_maven(const CliViewCommandsCfg *args)
     {
         return opens_failed(&err_msg, "window-notice.cannot-open-maven-settings");
     }
-    return opens_own(path);
+    return cli_view_opens_own(path);
 }
 
 // the notes of this release, which the program holds, written to orior's folder
@@ -248,7 +247,7 @@ static int opens_notes(const CliViewCommandsCfg *args)
         notice_post(&(NoticesCfg){.text = command_line_message("help.release-notes-not-written"), .failed = 1});
         return 0;
     }
-    return opens_own(path);
+    return cli_view_opens_own(path);
 }
 
 int cli_view_opens_command(const CliViewCommandsCfg *args)

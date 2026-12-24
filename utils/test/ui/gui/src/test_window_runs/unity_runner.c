@@ -17,7 +17,6 @@ extern void test_a_tool_is_found_by_its_name(void);
 extern void test_the_place_on_display_is_its_file_and_its_cursors_line(void);
 extern void test_the_margin_is_the_formatters_width_of_the_editors_file(void);
 extern void test_a_notice_of_a_failure_names_what_failed(void);
-extern void test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why(void);
 extern void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing(void);
 extern void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void);
 extern void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right(void);
@@ -99,8 +98,6 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_notice_of_a_failure_names_what_failed");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why");
-      UNITY_PRINT_EOL();
       UnityPrint("  test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing");
@@ -115,15 +112,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/gui/src/test_window_runs/test_window_runs.c");
-  run_test(test_a_tool_is_found_by_its_name, "test_a_tool_is_found_by_its_name", 300);
-  run_test(test_the_place_on_display_is_its_file_and_its_cursors_line, "test_the_place_on_display_is_its_file_and_its_cursors_line", 311);
-  run_test(test_the_margin_is_the_formatters_width_of_the_editors_file, "test_the_margin_is_the_formatters_width_of_the_editors_file", 340);
-  run_test(test_a_notice_of_a_failure_names_what_failed, "test_a_notice_of_a_failure_names_what_failed", 368);
-  run_test(test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why, "test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why", 376);
-  run_test(test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing, "test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing", 398);
-  run_test(test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing, "test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing", 431);
-  run_test(test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right, "test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right", 454);
-  run_test(test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked, "test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked", 502);
+  run_test(test_a_tool_is_found_by_its_name, "test_a_tool_is_found_by_its_name", 279);
+  run_test(test_the_place_on_display_is_its_file_and_its_cursors_line, "test_the_place_on_display_is_its_file_and_its_cursors_line", 290);
+  run_test(test_the_margin_is_the_formatters_width_of_the_editors_file, "test_the_margin_is_the_formatters_width_of_the_editors_file", 319);
+  run_test(test_a_notice_of_a_failure_names_what_failed, "test_a_notice_of_a_failure_names_what_failed", 347);
+  run_test(test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing, "test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing", 361);
+  run_test(test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing, "test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing", 394);
+  run_test(test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right, "test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right", 417);
+  run_test(test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked, "test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked", 465);
 
   return UNITY_END();
 }

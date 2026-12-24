@@ -12,6 +12,7 @@ extern void tearDown(void);
 extern void test_a_name_of_no_command_is_left_alone(void);
 extern void test_the_settings_of_the_tree_are_a_file_to_open_once(void);
 extern void test_the_release_notes_are_a_file_of_a_mount(void);
+extern void test_a_file_outside_the_tree_that_does_not_mount_is_refused(void);
 extern void test_a_step_with_no_problem_leaves_no_file(void);
 
 
@@ -88,6 +89,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_release_notes_are_a_file_of_a_mount");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_outside_the_tree_that_does_not_mount_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_step_with_no_problem_leaves_no_file");
       UNITY_PRINT_EOL();
       return 0;
@@ -99,7 +102,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_name_of_no_command_is_left_alone, "test_a_name_of_no_command_is_left_alone", 47);
   run_test(test_the_settings_of_the_tree_are_a_file_to_open_once, "test_the_settings_of_the_tree_are_a_file_to_open_once", 54);
   run_test(test_the_release_notes_are_a_file_of_a_mount, "test_the_release_notes_are_a_file_of_a_mount", 66);
-  run_test(test_a_step_with_no_problem_leaves_no_file, "test_a_step_with_no_problem_leaves_no_file", 80);
+  run_test(test_a_file_outside_the_tree_that_does_not_mount_is_refused, "test_a_file_outside_the_tree_that_does_not_mount_is_refused", 80);
+  run_test(test_a_step_with_no_problem_leaves_no_file, "test_a_step_with_no_problem_leaves_no_file", 86);
 
   return UNITY_END();
 }

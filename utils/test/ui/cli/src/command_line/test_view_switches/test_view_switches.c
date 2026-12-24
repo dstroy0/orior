@@ -136,6 +136,29 @@ void test_a_setting_gives_a_switch_its_state_and_a_start_gives_the_first(void)
     }
 }
 
+// the words of `name`, `count` of them, as the command saves them, or NULL where it saves nothing
+static const char *worded(const char *name, const char *const *words, unsigned int count)
+{
+    static char s_value[PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    int ran = 0;
+    const int known = EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = words,
+                                 .count = count, .root = s_home, .now_ms = 1000ULL, .ran_out = &ran);
+    const int saved =
+        known && ran && EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = s_value);
+    return (saved && cellul.eq(&(CatenaFinitaCfg){.src = key, .other = name, .cap = NAME_MAX_LEN})) ? s_value : NULL;
+}
+
+void test_a_setting_with_words_saves_them_in_their_order(void)
+{
+    const char *const indents[4] = {"4", "8", "2", "16"};
+    TEST_ASSERT_EQUAL_STRING("4 8 2", worded("continuation", indents, 3u));
+    TEST_ASSERT_EQUAL_STRING("4 8 2", worded("continuation", indents, 4u));
+    TEST_ASSERT_EQUAL_STRING("8", worded("doc-margin", indents + 1, 2u));
+    TEST_ASSERT_NULL(worded("continuation", NULL, 0u));
+    TEST_ASSERT_NULL(worded("doc-margin", NULL, 0u));
+}
+
 void test_a_name_or_a_setting_of_no_switch_is_left_alone(void)
 {
     int ran = -1;

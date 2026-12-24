@@ -77,6 +77,12 @@ void test_the_release_notes_are_a_file_of_a_mount(void)
     TEST_ASSERT_NULL(cli_view_opens_taken());
 }
 
+void test_a_file_outside_the_tree_that_does_not_mount_is_refused(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, cli_view_opens_own("/nowhere/at/all.txt"));
+    TEST_ASSERT_NULL(cli_view_opens_taken());
+}
+
 void test_a_step_with_no_problem_leaves_no_file(void)
 {
     int ran = 0;

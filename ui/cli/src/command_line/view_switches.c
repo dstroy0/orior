@@ -102,8 +102,48 @@ int cli_view_switches_checked(const CliViewSwitchesCfg *args)
     return 1;
 }
 
+// The settings that take words and no switch, each with the max count of its words
+static const struct
+{
+    const char *name;
+    unsigned int most;
+} s_worded[2] = {
+    {"continuation", 3u},
+    {"doc-margin", 1u},
+};
+
+// the words of `args` saved as the setting of its command, `most` of them at max, a space between them
+static int switch_words_saved(const CliViewCommandsCfg *args, unsigned int most)
+{
+    if (args->count == 0u)
+    {
+        return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
+    }
+    char value[PATH_MAX_LEN];
+    VerbaLinea line = {value, sizeof(value), 0ULL};
+    for (unsigned int at = 0u; (at < args->count) && (at < most); at += 1u)
+    {
+        mmgr_line_put(&line, (at != 0u) ? " " : "");
+        mmgr_line_put(&line, args->words[at]);
+    }
+    if (mmgr_line_finish(&line) == 0ULL)
+    {
+        return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
+    }
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = value);
+    return 1;
+}
+
 int cli_view_switches_command(const CliViewCommandsCfg *args)
 {
+    for (unsigned int at = 0u; at < sizeof(s_worded) / sizeof(s_worded[0]); at += 1u)
+    {
+        if (switch_is(args->name, s_worded[at].name))
+        {
+            *args->ran_out = switch_words_saved(args, s_worded[at].most);
+            return 1;
+        }
+    }
     const unsigned int at = switch_named(args->name);
     if (at == SWITCHES)
     {

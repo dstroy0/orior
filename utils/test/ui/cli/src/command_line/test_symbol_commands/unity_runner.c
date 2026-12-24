@@ -109,12 +109,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_symbol_commands/test_symbol_commands.c");
-  run_test(test_each_command_needs_a_file_and_the_definition_a_name, "test_each_command_needs_a_file_and_the_definition_a_name", 229);
-  run_test(test_the_definition_opens_its_file_or_a_peek, "test_the_definition_opens_its_file_or_a_peek", 250);
-  run_test(test_the_references_show_in_their_pane_or_in_a_peek, "test_the_references_show_in_their_pane_or_in_a_peek", 272);
-  run_test(test_a_rename_takes_its_word_or_asks_for_the_box, "test_a_rename_takes_its_word_or_asks_for_the_box", 308);
-  run_test(test_the_fixes_are_the_rows_of_a_menu, "test_the_fixes_are_the_rows_of_a_menu", 332);
-  run_test(test_a_fix_writes_its_edits_and_says_what_it_did, "test_a_fix_writes_its_edits_and_says_what_it_did", 366);
+  run_test(test_each_command_needs_a_file_and_the_definition_a_name, "test_each_command_needs_a_file_and_the_definition_a_name", 232);
+  run_test(test_the_definition_opens_its_file_or_a_peek, "test_the_definition_opens_its_file_or_a_peek", 253);
+  run_test(test_the_references_show_in_their_pane_or_in_a_peek, "test_the_references_show_in_their_pane_or_in_a_peek", 275);
+  run_test(test_a_rename_takes_its_word_or_asks_for_the_box, "test_a_rename_takes_its_word_or_asks_for_the_box", 311);
+  run_test(test_the_fixes_are_the_rows_of_a_menu, "test_the_fixes_are_the_rows_of_a_menu", 335);
+  run_test(test_a_fix_writes_its_edits_and_says_what_it_did, "test_a_fix_writes_its_edits_and_says_what_it_did", 369);
 
   return UNITY_END();
 }

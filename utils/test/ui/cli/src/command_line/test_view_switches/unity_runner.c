@@ -13,6 +13,7 @@ extern void tearDown(void);
 extern void test_each_switch_takes_its_word_and_turns_with_none(void);
 extern void test_each_switch_saves_its_setting_and_the_view_takes_it_once(void);
 extern void test_a_setting_gives_a_switch_its_state_and_a_start_gives_the_first(void);
+extern void test_a_setting_with_words_saves_them_in_their_order(void);
 extern void test_a_name_or_a_setting_of_no_switch_is_left_alone(void);
 
 
@@ -89,6 +90,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_setting_gives_a_switch_its_state_and_a_start_gives_the_first");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setting_with_words_saves_them_in_their_order");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_name_or_a_setting_of_no_switch_is_left_alone");
       UNITY_PRINT_EOL();
       return 0;
@@ -100,7 +103,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_switch_takes_its_word_and_turns_with_none, "test_each_switch_takes_its_word_and_turns_with_none", 82);
   run_test(test_each_switch_saves_its_setting_and_the_view_takes_it_once, "test_each_switch_saves_its_setting_and_the_view_takes_it_once", 99);
   run_test(test_a_setting_gives_a_switch_its_state_and_a_start_gives_the_first, "test_a_setting_gives_a_switch_its_state_and_a_start_gives_the_first", 118);
-  run_test(test_a_name_or_a_setting_of_no_switch_is_left_alone, "test_a_name_or_a_setting_of_no_switch_is_left_alone", 139);
+  run_test(test_a_setting_with_words_saves_them_in_their_order, "test_a_setting_with_words_saves_them_in_their_order", 152);
+  run_test(test_a_name_or_a_setting_of_no_switch_is_left_alone, "test_a_name_or_a_setting_of_no_switch_is_left_alone", 162);
 
   return UNITY_END();
 }

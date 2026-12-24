@@ -176,7 +176,10 @@ static void views_ended(void)
 
 void setUp(void)
 {
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_begun();
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     views_ended();
     cli_view_panes_begin();
     cli_unity_folder("build/symbol_tree", s_tree);
@@ -230,9 +233,9 @@ void test_each_command_needs_a_file_and_the_definition_a_name(void)
 {
     static const char *const s_names[7] = {"definition",      "find-all-references", "peek-call-hierarchy",
                                            "peek-definition", "rename",              "quick-fix",
-                                           "refactor-extract"};
+                                           "extract-function"};
     TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", NULL));
-    for (unsigned int at = 0u; at < 6u; at += 1u)
+    for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         s_notice[0] = '\0';
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, ran(s_names[at], NULL), s_names[at]);
@@ -356,10 +359,10 @@ void test_the_fixes_are_the_rows_of_a_menu(void)
     s_count = 1;
     s_why = "";
     s_titles = "Extract it\n";
-    TEST_ASSERT_EQUAL_INT(1, symbol_actions(NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", NULL));
     TEST_ASSERT_EQUAL_STRING("", s_title);
-    TEST_ASSERT_EQUAL_INT(1, symbol_actions("refactor.extract"));
-    TEST_ASSERT_EQUAL_STRING("refactor.extract", s_only);
+    TEST_ASSERT_EQUAL_INT(1, ran("extract-function", NULL));
+    TEST_ASSERT_EQUAL_STRING("refactor.extract.function", s_only);
     TEST_ASSERT_EQUAL_STRING("Extract it", s_title);
 }
 
