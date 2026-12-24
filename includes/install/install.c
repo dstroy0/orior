@@ -11,8 +11,10 @@
 #include "../toolchains/toolchains_internal.h"
 #include "install_internal.h"
 
-const char *const g_install_names[INSTALL_PROGRAMS] = {"imp", "tab"};
-const char *const g_install_companions[INSTALL_COMPANIONS] = {"r2d"};
+// the names of the two programs on the command line, impero's then tabvla's
+static const char *const s_install_names[INSTALL_PROGRAMS] = {"imp", "tab"};
+// the names of the programs that tab starts from its own folder: r2d, the skeleton editor
+static const char *const s_install_companions[INSTALL_COMPANIONS] = {"r2d"};
 
 // the max bytes of a license text displayed, of the record read, and of a text the install builds to say
 #define INSTALL_LICENSE_BYTES (1u << 18u)
@@ -78,7 +80,7 @@ EMBED_INLINE int install_same_folder(const InstallCtx *args)
 // the file name of the program `at` on this system
 EMBED_INLINE unsigned long long install_program_file(const InstallCtx *args)
 {
-    mmgr_line_put(args->line, g_install_names[args->at]);
+    mmgr_line_put(args->line, s_install_names[args->at]);
     mmgr_line_put(args->line, g_system_facts.program_end);
     return mmgr_line_finish(args->line);
 }
@@ -347,7 +349,7 @@ EMBED_INLINE int install_copied(InstallCtx *args)
         VerbaLinea file_line = {file, sizeof(file), 0ULL};
         VerbaLinea from_line = {from, sizeof(from), 0ULL};
         VerbaLinea to_line = {to, sizeof(to), 0ULL};
-        mmgr_line_put(&file_line, g_install_companions[at]);
+        mmgr_line_put(&file_line, s_install_companions[at]);
         mmgr_line_put(&file_line, g_system_facts.program_end);
         (void)mmgr_line_finish(&file_line);
         EMBED_CALL(install_joined, InstallCtx, .line = &from_line, .folder = args->folder, .name = file);
@@ -401,7 +403,7 @@ EMBED_INLINE int install_placed(InstallCtx *args)
     int whole = 1;
     for (unsigned int at = 0u; whole && (at < INSTALL_PROGRAMS); at += 1u)
     {
-        const char *const name = g_install_names[at];
+        const char *const name = s_install_names[at];
         if (args->cfg->options->skipped[at] || !args->present[at])
         {
             continue;

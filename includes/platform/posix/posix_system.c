@@ -131,10 +131,4 @@ int command_line_private_file_write(const PathBytesCtx *args)
     }
     return (kernel_close(file) == 0) && (written == args->size);
 }
-
-// the ending that a name on the PATH answers to, none
-const char *const g_posix_program_ends[1] = {""};
-
-// the folders that hold the reader's settings, XDG's first
-const SystemFolder g_posix_config_folders[2] = {{"XDG_CONFIG_HOME", ""}, {"HOME", "/.config"}};
 #endif

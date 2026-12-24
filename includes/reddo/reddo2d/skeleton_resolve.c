@@ -12,8 +12,8 @@
 static const char s_blanks[] = " \t\r\n";
 
 // the defaults of a bone, of a `slot` and of an attachment, where they leave a value out
-const double g_skeleton_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
-                                                              0.0, 0.0, 0.0, 0x989898ffu, 1.0, 0.0, 1.0};
+static const double s_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
+                                                            0.0, 0.0, 0.0, 0x989898ffu, 1.0, 0.0, 1.0};
 const double g_skeleton_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
 static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0xffffffffu, 0.0,
                                                                1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
@@ -119,7 +119,7 @@ static unsigned int skeleton_bones_resolved(Reddo2dSkeleton *skeleton, unsigned 
             *line_out = bone->line;
             return REDDO2D_NAME_UNKNOWN;
         }
-        skeleton_values_filled(bone->value, bone->given, g_skeleton_bone_defaults, REDDO2D_BONE_VALUES);
+        skeleton_values_filled(bone->value, bone->given, s_bone_defaults, REDDO2D_BONE_VALUES);
     }
     return REDDO2D_READ;
 }

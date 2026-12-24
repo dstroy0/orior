@@ -12,8 +12,9 @@ extern "C"
 #endif
 
 // Exact qubits, ported from exact_qubits.py, mps_qubits.py, symbolic_qubits.py and boundary_lens.py, which sit beside
-// this header. An amplitude is an element of Q(sqrt2)[i] represented as four exact rationals. H's 1/sqrt2 and T's
-// (1 + i)/sqrt2 are carried exactly and never rounded. A value past the exact integer's width errors; it never wraps.
+// this header. An amplitude is an element of Q(sqrt2)[i] represented as four exact rationals. The numbers keep H's
+// 1/sqrt2 and T's (1 + i)/sqrt2 exact, with no rounding. A value past the exact integer's width errors, and it never
+// wraps.
 
 // The widest dense state: 2^30 amplitudes. The index of an amplitude is an unsigned long long either way.
 #define QASM_DENSE_QUBITS_MAX 30u
@@ -51,17 +52,16 @@ extern "C"
         }                                                                                                              \
     }
 
-// Room for any number's text in either form, its terminator included: eight integers of the width's decimal digits
-// (log10 2 < 0.302), each with its sign and separator, and the form's own characters.
+// Room for the text of any number in either form, with its terminator. That is eight integers of the decimal digits of
+// the width (log10 2 < 0.302), each with its sign and separator. The characters of the form itself add to them.
 #define QASM_NUMBER_TEXT_CAPACITY                                                                                      \
     ((8ULL * ((((unsigned long long)(ORIOR_EXACT_BITS) * 302ULL) / 1000ULL) + 4ULL)) + 32ULL)
 
-    // The arithmetic below reads no pointer it is not given; `error` is never NULL.
+    // The arithmetic below reads only the pointers that the caller gives it. `error` is never NULL.
 
     extern const QasmNumber qasm_number_zero;
     extern const QasmNumber qasm_number_one;
     extern const QasmNumber qasm_number_minus_one;
-    extern const QasmNumber qasm_number_i;
     // 1/sqrt2, represented as sqrt2/2
     extern const QasmNumber qasm_number_half_sqrt2;
     // e^{i pi/4} = (1 + i)/sqrt2, the controlled-T phase, and its conjugate e^{-i pi/4}
@@ -71,7 +71,7 @@ extern "C"
     // numerator / denominator, reduced; a zero denominator errors
     long qasm_rational_set(QasmRational *value, long long numerator, long long denominator, EngineError *error);
 
-    // Each result may alias either operand. On an error the result is left unchanged.
+    // Each result may alias either operand. On an error the result does not change.
     long qasm_rational_add(const QasmRational *left, const QasmRational *right, QasmRational *sum, EngineError *error);
 
     long qasm_rational_subtract(const QasmRational *left, const QasmRational *right, QasmRational *difference,
@@ -121,9 +121,9 @@ extern "C"
 
     int qasm_number_is_zero(const QasmNumber *value);
 
-    // A number's bytes for a seal: per rational, the numerator then the denominator, each as its sign (4 bytes) and its
-    // used limbs (a 4-byte count, then 4 bytes a limb), little-endian. Two equal numbers give the same bytes at any
-    // width. With bytes NULL it only counts; it returns the count either way.
+    // The bytes of a number for a seal, little-endian. Each rational gives its numerator, then its denominator. Each of
+    // these gives its sign (4 bytes), then its used limbs (a 4-byte count, then 4 bytes a limb). Two equal numbers give
+    // the same bytes at any width. With bytes NULL it only counts. It returns the count either way.
     size_t qasm_number_bytes(const QasmNumber *value, unsigned char *bytes);
 
     // mps_qubits' f_str without its float: "a + b i", each part "p", "q*sqrt2" or "(p + q*sqrt2)"
@@ -134,8 +134,8 @@ extern "C"
 
     // A field the chain runs over, unchanged: Q(sqrt2)[i] or its rational functions. An element's storage is either
     // filled with zero bytes or contains a live element. Copy and each operation write storage of either type,
-    // releasing what it contained, and release frees what the storage contains and leaves it zero bytes. A result may
-    // alias an operand.
+    // and they release what it contained. Release frees what the storage contains and leaves it zero bytes. A result
+    // may alias an operand.
     typedef struct
     {
         size_t element_bytes;

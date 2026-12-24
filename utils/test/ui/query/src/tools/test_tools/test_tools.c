@@ -111,7 +111,7 @@ void tearDown(void)
 
 void test_every_pattern_of_every_tool_reaches_a_file_of_the_tree(void)
 {
-    for (const QueryTool *tool = g_query_tools; tool->name != NULL; tool += 1)
+    for (const QueryTool *tool = s_query_tools; tool->name != NULL; tool += 1)
     {
         for (unsigned int group = 0u; group < QUERY_TOOL_GROUPS; group += 1u)
         {
@@ -134,7 +134,7 @@ void test_every_pattern_of_every_tool_reaches_a_file_of_the_tree(void)
 void test_no_two_sources_of_a_tool_share_an_object(void)
 {
     static char s_named[3u * QUERY_SOURCES_MAX][QUERY_PATH_MAX_LEN];
-    for (const QueryTool *tool = g_query_tools; tool->name != NULL; tool += 1)
+    for (const QueryTool *tool = s_query_tools; tool->name != NULL; tool += 1)
     {
         unsigned int c = 0u;
         unsigned int cxx = 0u;
@@ -180,7 +180,7 @@ void test_no_two_sources_of_a_tool_share_an_object(void)
 void test_no_tool_links_a_posix_library_on_windows(void)
 {
 #if defined(_WIN32)
-    for (const QueryTool *tool = g_query_tools; tool->name != NULL; tool += 1)
+    for (const QueryTool *tool = s_query_tools; tool->name != NULL; tool += 1)
     {
         for (unsigned int at = 0u; tool->link[at] != NULL; at += 1u)
         {
@@ -199,7 +199,7 @@ void test_the_file_definitions_are_what_every_program_links(void)
 {
     (void)EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &s_found, .count = QUERY_SOURCES_MAX);
     const unsigned int count = EMBED_CALL(query_tools_root_internal.sources, QueryToolsRootCtx, .root = s_root,
-                                          .patterns = g_query_file_defs, .found = &s_found);
+                                          .patterns = s_query_file_defs, .found = &s_found);
     int kfile_lines = 0;
     int kdm = 0;
     for (unsigned int at = 0u; at < count; at += 1u)

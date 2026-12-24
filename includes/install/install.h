@@ -19,11 +19,6 @@
 // the setting the install writes the Linux host the window's checks run on under, which Preferences edits
 #define INSTALL_CHECKS_HOST_KEY "checks.host"
 
-// the names of the two programs on the command line, impero's then tabvla's
-extern const char *const g_install_names[INSTALL_PROGRAMS];
-// the names of the programs that tab starts from its own folder: r2d, the skeleton editor
-extern const char *const g_install_companions[INSTALL_COMPANIONS];
-
 typedef struct
 {
     int (*options)(const InstallCfg *args);

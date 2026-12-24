@@ -381,12 +381,10 @@ examples/qasm/src/qasm_chain_matrix.c	3
 examples/qasm/src/qasm_circuit.h	7
 examples/qasm/src/qasm_device_internal.h	2
 examples/qasm/src/qasm_expression.c	3
-examples/qasm/src/qasm_field_rational.c	3
 examples/qasm/src/qasm_gates.c	1
 examples/qasm/src/qasm_internal.h	4
 examples/qasm/src/qasm_lens_hash.c	2
 examples/qasm/src/qasm_lens_rank.c	2
-examples/qasm/src/qasm_number.h	6
 examples/qasm/src/qasm_pi.h	2
 examples/qasm/src/qasm_read.c	1
 examples/qasm/src/qasm_self_internal.h	8

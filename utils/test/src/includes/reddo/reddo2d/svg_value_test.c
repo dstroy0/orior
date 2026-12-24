@@ -9,6 +9,7 @@
 // SVG does not hold in its place is a refusal
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
+#include "../../../../../../includes/reddo/reddo2d/svg_color.c"
 #include "../../../ui/cli/cli_check.h"
 
 // the piece of the whole terminated `text`, a few dozen bytes
@@ -55,10 +56,10 @@ static void colors_checked(void)
     int ordered = 1;
     for (unsigned int at = 1u; at < REDDO2D_SVG_NAMED; at += 1u)
     {
-        ordered = ordered && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_reddo2d_svg_named[at - 1u].name,
-                                         .other = g_reddo2d_svg_named[at].name, .bytes = REDDO2D_SVG_NAME_BYTES) < 0);
+        ordered = ordered && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_svg_named[at - 1u].name,
+                                         .other = s_svg_named[at].name, .bytes = REDDO2D_SVG_NAME_BYTES) < 0);
     }
-    cli_check(ordered && (g_reddo2d_svg_named[0].name[0] != '\0'), "the named colors are in order, each once");
+    cli_check(ordered && (s_svg_named[0].name[0] != '\0'), "the named colors are in order, each once");
     cli_check(color_is("#c03", 0xffcc0033u) && color_is("#c038", 0x88cc0033u) && color_is("#C03030", 0xffc03030u) &&
                   color_is("#c0303080", 0x80c03030u),
               "a hex color reads in each of its four forms");

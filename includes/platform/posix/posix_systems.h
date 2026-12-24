@@ -47,16 +47,17 @@ void keychain_clear_words(const char **words, const char *named, const char *acc
 #define POSIX_RUST_PROCESSOR "arm"
 #endif
 
-// the ending that a name on the PATH answers to, none, and the folders that hold the reader's settings, XDG's first
-extern const char *const g_posix_program_ends[1];
-extern const SystemFolder g_posix_config_folders[2];
+// The ending that a name on the PATH answers to, none, and the folders that hold the reader's settings, XDG's first.
+// Each is a table of the file that takes it, as it stands in the record of the system
+#define POSIX_PROGRAM_ENDS ((const char *const[1]){""})
+#define POSIX_CONFIG_FOLDERS ((const SystemFolder[2]){{"XDG_CONFIG_HOME", ""}, {"HOME", "/.config"}})
 
 // The facts of a POSIX system, the same on each but for the system's own. They are its name, the program that opens a
 // file or a link, and 1 where zsh is the reader's shell. Then come the three folders of its fonts, Go's name of it,
 // .NET's name of it and the processor, and 1 where it is Linux
 #define POSIX_SYSTEM_FACTS(name_, opener_, zsh_default_, font_folders_, go_system_, dotnet_runtime_, on_linux_)        \
     {.program_end = "",                                                                                                \
-     .program_ends = g_posix_program_ends,                                                                             \
+     .program_ends = POSIX_PROGRAM_ENDS,                                                                               \
      .program_end_count = 1u,                                                                                          \
      .list_separator = ':',                                                                                            \
      .list_quoted = 0,                                                                                                 \
@@ -75,7 +76,7 @@ extern const SystemFolder g_posix_config_folders[2];
      .fonts_nested = 1,                                                                                                \
      .path_in_profiles = 1,                                                                                            \
      .zsh_default = (zsh_default_),                                                                                    \
-     .config_folders = g_posix_config_folders,                                                                         \
+     .config_folders = POSIX_CONFIG_FOLDERS,                                                                           \
      .config_folder_count = 2u,                                                                                        \
      .file_opener = (opener_),                                                                                         \
      .python_name = "python3",                                                                                         \

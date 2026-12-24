@@ -27,9 +27,8 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 
 // the tables of words of the skeleton (skeleton_words.c)
 extern const StatementWords g_skeleton_words[SKELETON_WORDS_TABLES];
-// the values of Spine that a bone, a `slot` and each kind of constraint take where they leave a value out
+// the values of Spine that a `slot` and each kind of constraint take where they leave a value out
 // (skeleton_resolve.c)
-extern const double g_skeleton_bone_defaults[REDDO2D_BONE_VALUES];
 extern const double g_skeleton_slot_defaults[REDDO2D_SLOT_VALUES];
 extern const double g_skeleton_constraint_defaults[4][REDDO2D_CONSTRAINT_VALUES];
 

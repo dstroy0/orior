@@ -38,7 +38,7 @@ enum
     TURING_POINTS = 4
 };
 
-/** @brief The sums of a cell, by name, in the order of TURING_SUM_NAMES. */
+/** @brief The sums of a cell, by name, in the order of the names that the device writes. */
 enum
 {
     SUM_LOW_BEFORE,
@@ -54,9 +54,6 @@ enum
     SUM_LOOSE,
     SUM_COUNT
 };
-
-/** @brief The names of the sums, as the device writes them. */
-extern const char *const TURING_SUM_NAMES[SUM_COUNT];
 
 /** @brief Every constant that the automata read, at 2^62, each within a unit, none of them dependent on the cell. */
 typedef struct

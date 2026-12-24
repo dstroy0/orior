@@ -9,7 +9,7 @@
 #include "svg_internal.h"
 
 // the named colors of CSS in the order of their names
-const Reddo2dSvgNamed g_reddo2d_svg_named[REDDO2D_SVG_NAMED] = {
+static const Reddo2dSvgNamed s_svg_named[REDDO2D_SVG_NAMED] = {
     {"aliceblue", 0xfff0f8ffu},
     {"antiquewhite", 0xfffaebd7u},
     {"aqua", 0xff00ffffu},
@@ -186,11 +186,11 @@ static int svg_color_named(const char *key, embed_u32 *color)
     {
         const unsigned int middle = low + ((high - low) / 2u);
         // the order of two names is -1, 0 or 1, which an int holds
-        const int order = (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_reddo2d_svg_named[middle].name, .other = key,
+        const int order = (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_svg_named[middle].name, .other = key,
                                           .bytes = REDDO2D_SVG_NAME_BYTES);
         if (order == 0)
         {
-            *color = g_reddo2d_svg_named[middle].color;
+            *color = s_svg_named[middle].color;
             return 1;
         }
         low = (order < 0) ? (middle + 1u) : low;

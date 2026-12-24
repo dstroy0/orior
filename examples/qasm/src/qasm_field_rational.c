@@ -10,9 +10,6 @@
 const QasmNumber qasm_number_minus_one = {{QASM_RATIONAL_MINUS_ONE_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER},
                                           {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
 
-const QasmNumber qasm_number_i = {{QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER},
-                                  {QASM_RATIONAL_ONE_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
-
 const QasmNumber qasm_number_half_sqrt2 = {{QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER},
                                            {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
 
@@ -143,7 +140,7 @@ static long qasm_rational_reduce(const OriorExactInteger *numerator, const Orior
 static void qasm_integer_set(OriorExactInteger *value, long long signed_value)
 {
     orior_exact_zero(value);
-    // the magnitude is taken in unsigned arithmetic, where negating LLONG_MIN is defined
+    // unsigned arithmetic gives the magnitude, as it defines the negative of LLONG_MIN
     const unsigned long long magnitude =
         (signed_value < 0LL) ? (0ULL - (unsigned long long)signed_value) : (unsigned long long)signed_value;
     // each limb takes 32 bits of the magnitude

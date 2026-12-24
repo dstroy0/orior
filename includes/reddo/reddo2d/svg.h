@@ -55,9 +55,6 @@ typedef struct
     embed_u32 color;
 } Reddo2dSvgNamed;
 
-// the named colors of CSS in the order of their names
-extern const Reddo2dSvgNamed g_reddo2d_svg_named[REDDO2D_SVG_NAMED];
-
 // The color of `piece` into `color_out` as 0xAARRGGBB: #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), or a named
 // color. The match of a name and of a function ignores case. A channel past its range takes the end of its range. The
 // answer is REDDO2D_READ, REDDO2D_UNKNOWN for a word that names no color, or REDDO2D_NUMBER for a bad number

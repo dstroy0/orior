@@ -1748,7 +1748,7 @@ The query starts, joins, carries into, reads, leaves, stops and keeps a run. It 
 
 **The tools.** `tools.c` holds a row for each tool: `orior_qry_writer`, `orior_cubin_run`, `orior_cubin_listing`, `orior_bus_clock`, `orior_measuring_stick_query`, `orior_khw_learn`, `orior_khw_machine_write` and `orior_sass_listing_seeds`. It also holds `orior_krs_write`, `orior_gsm_write`, `orior_klq_write`, `orior_klq_decoder`, `orior_klq_identity`, `orior_kdecode`, `orior_measuring_stick_read`, `orior_measuring_stick_engine`, `orior_tables_funnel` and `orior_tables_read`.
 - Each row has its sources, includes and flags.
-- `g_query_file_defs` lists, in one place, the file definitions that each of them links: `qry`, `krep_records`, `kfile_lines`, `kqr_record`, `ksc`, `kdm` and `krf`.
+- `s_query_file_defs` lists, in one place, the file definitions that each of them links: `qry`, `krep_records`, `kfile_lines`, `kqr_record`, `ksc`, `kdm` and `krf`.
 - `file_defs.sh` and `qry_run.sh` stay for the scripts that source them: the scaffolding's and the checks'. They are no loop of the query.
 
 **The run.** `query_context_start` joins the run where `QRY` names a `.qry` whose writer runs. Else it makes `query<n>-<datetime>.qry` in the folder, with `n` one past the highest there.

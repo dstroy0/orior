@@ -48,7 +48,8 @@
 /** @brief The bits of the rounding of the bound on the fourth derivative. */
 #define FOURTH_BITS 100
 
-const char *const TURING_SUM_NAMES[SUM_COUNT] = {"low_before",   "low_after",     "high_upto",    "high_after",
+/** @brief The names of the sums, as the device writes them. */
+static const char *const s_sum_names[SUM_COUNT] = {"low_before",   "low_after",     "high_upto",    "high_after",
                                                  "zeros_upto",   "zeros_after",   "zeros_q_upto", "zeros_q_after",
                                                  "zeros_p_upto", "zeros_p_after", "loose"};
 
@@ -1518,7 +1519,7 @@ static void read_cell(embed_i64 nu, embed_i64 p, const char *path, TuringCell *c
         for (int which = 0; which < SUM_COUNT; which += 1)
         {
             if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[0], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = TURING_SUM_NAMES[which], .ci = EMBED_FALSE)) &&
+                            .other = s_sum_names[which], .ci = EMBED_FALSE)) &&
                 (count > 1u))
             {
                 turing_parse_hex(words[1], &cell->sums[which]);
