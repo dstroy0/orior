@@ -241,22 +241,11 @@ static int window_r2d_started(const GuiWindowCtx *args);
 static int window_print_run(const GuiWindowCtx *args);
 static int window_quick_is(const GuiWindowCtx *args);
 static void window_margin_step(const GuiWindowCtx *args);
-static int window_file_is(const GuiWindowCtx *args);
-static void window_path_whole(const GuiWindowCtx *args);
 static void window_joined_notice(const GuiWindowCtx *args);
 static void window_failed_notice(const GuiWindowCtx *args);
-static int window_workspace_folder(const GuiWindowCtx *args);
-static void window_workspace_mounted(void);
 // the file that the window's start setting names, opened as the window starts
 static void window_file_started(const GuiWindowCtx *args);
-static int window_folder_window_open(const GuiWindowCtx *args);
-static int window_remote_window_open(const GuiWindowCtx *args);
-static int window_folder_wanted(const GuiWindowCtx *args);
 static void window_own_file_open(const GuiWindowCtx *args);
-static int window_clone_open(const GuiWindowCtx *args);
-static int window_pick_open(const GuiWindowCtx *args);
-// the ends of the clone and the picker taken on the window's thread, in the order that they came (window.c)
-static void window_runs_ended_step(const GuiWindowCtx *args);
 static int window_trust_ask(const GuiWindowCtx *args);
 static void window_trust_answered(const GuiWindowCtx *args);
 static void window_rights_ask(const GuiWindowCtx *args);
@@ -281,7 +270,6 @@ static void window_macro_recorded(const GuiWindowCtx *args);
 static int window_edit_run(const GuiWindowCtx *args);
 static void window_autosave_after_apply(const GuiWindowCtx *args);
 static void window_autosave_step(const GuiWindowCtx *args);
-static int window_file_run(const GuiWindowCtx *args);
 static void window_panels_take(const GuiWindowCtx *args);
 static void window_panels_hide(const GuiWindowCtx *args);
 static void window_editing(const GuiWindowCtx *args);
@@ -2164,26 +2152,12 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
 // and writes where each command got to.
 
 // The commands of a tab's menu with their row's `words`, `count` of them. The tab of a path closes, or every tab but
-// it. A file opens in a window of its own. Returns 1, or 0 where `name` is none of them
+// it. Returns 1, or 0 where `name` is none of them
 EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const char *const name = args->name;
     const char *const first = (args->count != 0u) ? args->words[0] : "";
-    // the file opened in a window of its own on the same tree, which starts this program again with the file
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-open-window") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-new-window"))
-    {
-        // a start that fails says why in its notice
-        if (args->count == 0u)
-        {
-            (void)EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-            return 1;
-        }
-        (void)EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = command_line_root(), .words = args->words,
-                         .count = 1u);
-        return 1;
-    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-close"))
     {
         const unsigned int at = EMBED_CALL(window_tab_at, GuiWindowCtx, .name = first);
@@ -2776,17 +2750,6 @@ static int window_command_run(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "new-window"))
-    {
-        // a window of its own on the folder named, or on the same tree where the words name none
-        char folder[PATH_MAX_LEN];
-        if (args->count != 0u)
-        {
-            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = args->words[0], .value_out = folder);
-        }
-        ran = EMBED_CALL(window_folder_window_open, GuiWindowCtx,
-                         .name = (args->count != 0u) ? folder : command_line_root());
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "close-editor"))
     {
         // the view displayed is among the views
@@ -2902,12 +2865,6 @@ static int window_command_run(const GuiWindowCtx *args)
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rename"))
     {
         ran = EMBED_CALL(window_symbol_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                         .count = args->count);
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_file_is, GuiWindowCtx, .name = name))
-    {
-        ran = EMBED_CALL(window_file_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count);
         window->pending = 1;
     }
@@ -3570,8 +3527,7 @@ EMBED_INLINE int window_containers_folder(const GuiWindowCtx *args)
         notice_post(&(NoticesCfg){.text = command_line_message("containers.folder-too-long"), .failed = 1});
         return 0;
     }
-    const char *const words[1] = {far};
-    return EMBED_CALL(window_remote_window_open, GuiWindowCtx, .words = words, .count = 1u);
+    return EMBED_CALL(cli_project_commands.remote, CliProjectCfg, .address = far);
 }
 
 static int window_containers_is(const GuiWindowCtx *args)
@@ -4814,293 +4770,6 @@ static void window_autosave_step(const GuiWindowCtx *args)
     }
     window->edited_ms = 0ULL;
     EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window, .on = 1);
-}
-
-// the File menu's commands with their `words`, `count` of them: 1 where one ran, 0 where the window refused it with a
-// notice
-static int window_file_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const char *const first = (args->count != 0u) ? args->words[0] : "";
-    char path[PATH_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "create-file"))
-    {
-        // an empty file made at the path from the tree's top, with the folders above it, and opened in a tab
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        if (!EMBED_CALL(cli_files_root_err_msg_text.create_file, FilesRootErrMsgTextCfg, .root = command_line_root(),
-                        .file = first, .err_msg = &err_msg))
-        {
-            (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.file-could-not-made", .name = why);
-            return 0;
-        }
-        cli_files_explorer_refresh();
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = first, .place = NULL);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "create-folder"))
-    {
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
-        if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path))
-        {
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.folder-could-not-made", .name = path);
-            return 0;
-        }
-        cli_files_explorer_refresh();
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "create-repository"))
-    {
-        // the folder named, made where it is not there yet, else the tree's top
-        if (first[0] != '\0')
-        {
-            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
-            (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
-        }
-        else
-        {
-            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = "", .value_out = path);
-            path[cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}) - 1ULL] = '\0';
-        }
-        char said[ERR_MSG_MAX_LEN];
-        VerbaLinea out = {said, sizeof(said), 0ULL};
-        if (!EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = path, .out = &out, .err_msg = &err_msg))
-        {
-            (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.no-repository-made", .name = why);
-            return 0;
-        }
-        cli_files_explorer_refresh();
-        EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "window-edit.repository", .name = path, .on = 0);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-file"))
-    {
-        // The file named opens in a tab. Where the words name none, the system's picker opens, and the file that the
-        // user picks opens
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_pick_open, GuiWindowCtx, .name = name, .at = PICK_FILE);
-        }
-        EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = path, .place = NULL);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-remote"))
-    {
-        // A far tree opens in a window of its own, which the remote mode joins to the far host's imp. With no words the
-        // box asks for the far tree, and Enter opens it
-        if (args->count == 0u)
-        {
-            // the box's label and example come from the command's row in the catalog
-            CommandLineItem item;
-            const int named = menus_named(&(MenusCfg){.name = "open-remote", .item = &item});
-            EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->remote,
-                       .label = named ? item.input : NULL, .hint = named ? item.hint : NULL);
-            window->pending = 1;
-            return 1;
-        }
-        return EMBED_CALL(window_remote_window_open, GuiWindowCtx, .words = args->words, .count = args->count);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-folder") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-folder-window"))
-    {
-        // a window is on one tree, and a folder opens in a window of its own
-        return EMBED_CALL(window_folder_wanted, GuiWindowCtx, .words = args->words, .count = args->count,
-                          .value_out = path) &&
-               EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = path);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-file") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-folder"))
-    {
-        // a file or a folder from another place, named or picked, beside the tree as a mount. A file opens in a tab
-        const int file = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-file");
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_pick_open, GuiWindowCtx, .name = name, .at = file ? PICK_FILE : PICK_FOLDER);
-        }
-        EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
-        char mounted[NAME_MAX_LEN];
-        if (!EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = path, .err_msg = &err_msg,
-                        .name_out = mounted))
-        {
-            (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.window-cannot-add", .name = why);
-            return 0;
-        }
-        cli_files_explorer_refresh();
-        if (file)
-        {
-            EMBED_CALL(window_own_file_open, GuiWindowCtx, .window = window, .name = path);
-        }
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-workspace"))
-    {
-        // the workspace file named or picked, opened in a window of its own on its first folder
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_pick_open, GuiWindowCtx, .name = name, .at = PICK_FILE);
-        }
-        EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
-        char folder[PATH_MAX_LEN];
-        if (!EMBED_CALL(window_workspace_folder, GuiWindowCtx, .name = path, .at = 0u, .value_out = folder))
-        {
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.workspace-file-names-no", .name = path);
-            return 0;
-        }
-        return EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = folder, .value = path);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-names"))
-    {
-        // the zip's names read in the code page that the second word names, or in the zip's own reading without it
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        if (!cli_archive_names_set(&(CliArchiveNamesCfg){.root = command_line_root(),
-                                                         .path = first,
-                                                         .word = (args->count > 1u) ? args->words[1] : NULL,
-                                                         .err_msg = &err_msg}))
-        {
-            (void)mmgr_line_finish(&err_msg);
-            notice_post(&(NoticesCfg){.text = why, .failed = 1});
-            return 0;
-        }
-        cli_files_explorer_refresh();
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-remove"))
-    {
-        // the mount of that name, with or without its `@`, taken away from beside the tree
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        const char *const mount_name = first + ((first[0] == '@') ? 1 : 0);
-        const unsigned int before = capacity_names_internal.mounts().count;
-        EMBED_CALL(err_msg_name_internal.unmount, ErrMsgNameCtx, .name = mount_name, .err_msg = &err_msg);
-        if (capacity_names_internal.mounts().count == before)
-        {
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.no-file-folder-added", .name = first);
-            return 0;
-        }
-        cli_files_explorer_refresh();
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-repository"))
-    {
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        return EMBED_CALL(window_clone_open, GuiWindowCtx, .name = first);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "create-project"))
-    {
-        // the template, the project's name and the folder for it, the tree's own parent where the words name none
-        if (args->count < 2u)
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        char parent[PATH_MAX_LEN];
-        if (args->count > 2u)
-        {
-            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = args->words[2], .value_out = parent);
-        }
-        else
-        {
-            const char *const root = command_line_root();
-            // the tree's parent is where the words name no folder, and a window with no tree has none
-            if (root == NULL)
-            {
-                notice_post(&(NoticesCfg){.text = command_line_message("root.no-folder-open"), .failed = 1});
-                return 0;
-            }
-            const unsigned long long cut =
-                EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = root,
-                           .at = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = PATH_MAX_LEN}), .set = "/\\");
-            VerbaLinea line = {parent, sizeof(parent), 0ULL};
-            mmgr_line_put_n(&line, root, (cut > 1ULL) ? (cut - 1ULL) : 0ULL);
-            (void)mmgr_line_finish(&line);
-        }
-        if (!EMBED_CALL(cli_templates_template_name.create, CliTemplatesTemplateNameCfg, .template_name = first,
-                        .parent = parent, .name = args->words[1], .made = path, .err_msg = &err_msg))
-        {
-            (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.no-project-made", .name = why);
-            return 0;
-        }
-        return EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = path);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "retain-template"))
-    {
-        // the template's name, the tree's own where the words give none. A window with no tree has none to save
-        const char *const root = command_line_root();
-        if (root == NULL)
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("root.no-folder-open"), .failed = 1});
-            return 0;
-        }
-        const unsigned long long cut =
-            EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = root,
-                       .at = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = PATH_MAX_LEN}), .set = "/\\");
-        if (!cli_templates_save(&(CliTemplatesNameCfg){
-                .name = (first[0] != '\0') ? first : root + cut, .root = root, .made = path, .err_msg = &err_msg}))
-        {
-            (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.window-cannot-save-project",
-                       .name = why);
-            return 0;
-        }
-        EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "window-edit.window-saved-project-template", .name = path,
-                   .on = 0);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "manage-workspace-trust"))
-    {
-        // the trust is a tree's, and a window with no tree has none to trust
-        if (command_line_root() == NULL)
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("root.no-folder-open"), .failed = 1});
-            return 0;
-        }
-        return EMBED_CALL(window_trust_ask, GuiWindowCtx, .window = window);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_AUTOSAVE_AFTER_KEY))
-    {
-        if (first[0] == '\0')
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        EMBED_CALL(window_autosave_after_apply, GuiWindowCtx, .window = window, .value = first);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_AUTOSAVE_AFTER_KEY, .value = first);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "reload-plugins"))
-    {
-        // the window reads the plugins from their folders on each ask: the palette and the view read them anew
-        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
-        return 1;
-    }
-    // environment [place|none]: the tree's environment setting
-    if (first[0] == '\0')
-    {
-        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-    }
-    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = "environment", .value = first);
-    return 1;
 }
 
 // The floated tool's system window on the view's thread. View, Open Tool Window in a Window, moves
@@ -9598,6 +9267,32 @@ static void window_switch_shown(const GuiWindowCtx *args)
     }
 }
 
+// What the commands of folders and projects ask of the window. That is the box for the address of a far tree, whose
+// label and example come from the row of the command in the catalog. It is also the question of the trust, and the
+// plugins read again
+static void window_project_wish_done(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    const unsigned int wish = cli_project_commands_wish_taken();
+    if ((wish & CLI_PROJECT_WISH_REMOTE) != 0u)
+    {
+        CommandLineItem item;
+        const int named = menus_named(&(MenusCfg){.name = "open-remote", .item = &item});
+        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->remote, .label = named ? item.input : NULL,
+                   .hint = named ? item.hint : NULL);
+    }
+    if ((wish & CLI_PROJECT_WISH_TRUST) != 0u)
+    {
+        (void)EMBED_CALL(window_trust_ask, GuiWindowCtx, .window = window);
+    }
+    if ((wish & CLI_PROJECT_WISH_PLUGINS) != 0u)
+    {
+        // the window reads the plugins from their folders on each ask: the palette and the view read them anew
+        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
+    }
+}
+
 // What a command of the CLI left for the window to show. That is its question, the setting that it saved, and the view
 // that it opened over the editor. It is also what the command asked of the zoom and the panes
 static void window_view_result_shown(const GuiWindowCtx *args)
@@ -9625,6 +9320,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = wish.layout);
     }
     window_wish_done(args, &wish);
+    window_project_wish_done(args);
     window_opens_done(args);
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)
@@ -11036,7 +10732,7 @@ static int window_debug_run(const GuiWindowCtx *args)
         char whole[PATH_MAX_LEN];
         if (placed)
         {
-            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = path, .value_out = whole);
+            EMBED_CALL(cli_project_commands.whole, CliProjectCfg, .path = path, .path_out = whole);
         }
         // a line of a file is far inside an unsigned int
         ran = EMBED_CALL(debug_pane_commands.command, DebugPaneCommandCfg, .root = command_line_root(), .name = name,
@@ -11274,41 +10970,6 @@ static void window_margin_step(const GuiWindowCtx *args)
     args->window->pending = 1;
 }
 
-// Whether `name` is one of the File menu's commands. They make a folder or a repository in the tree, and open a folder
-// or a cloned repository in a window of its own. They begin a project from a template, and keep the tree as one. Then
-// come the trust question, and auto save as a switch and setting. Then the plugins read again and the tree's
-// environment set. Last, a file or a folder from another place added beside the tree or taken away, and the code
-// page of a zip's names
-static int window_file_is(const GuiWindowCtx *args)
-{
-    static const char *const s_file_commands[] = {"create-file",     "create-folder",   "create-repository",
-                                                  "open-file",       "open-folder",     "open-folder-window",
-                                                  "create-project",  "retain-template", "manage-workspace-trust",
-                                                  "auto-save-delay", "reload-plugins",  "environment",
-                                                  "open-remote",     "open-repository", "add-file",
-                                                  "add-folder",      "file-remove",     "open-workspace",
-                                                  "file-names"};
-    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_file_commands,
-                      .count = sizeof(s_file_commands) / sizeof(s_file_commands[0]));
-}
-
-// the path `name` as a whole path into `value_out`, sized PATH_MAX_LEN: as it is where it starts at a root, else
-// under the tree's top. Another path with no tree open is empty, as machine_full makes it
-static void window_path_whole(const GuiWindowCtx *args)
-{
-    const char *const name = args->name;
-    const int whole = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = name) != 0ULL;
-    const char *const root = command_line_root();
-    VerbaLinea line = {args->value_out, PATH_MAX_LEN, 0ULL};
-    if (whole || (root != NULL))
-    {
-        mmgr_line_put(&line, whole ? "" : root);
-        mmgr_line_put(&line, whole ? "" : "/");
-        mmgr_line_put(&line, name);
-    }
-    (void)mmgr_line_finish(&line);
-}
-
 // a notice of the message with the ID `key`, with `name` in its place {name}. The notice is a failure where `on` is 1
 static void window_joined_notice(const GuiWindowCtx *args)
 {
@@ -11329,79 +10990,6 @@ static void window_failed_notice(const GuiWindowCtx *args)
     EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = args->key, .name = args->name, .on = 1);
 }
 
-// The folder `at` of the workspace file at `name`, a file in the .code-workspace form. That is the `path` of the item
-// `at` of its `folders` array, a whole path or one from the file's own folder. It goes into `value_out`, sized for
-// PATH_MAX_LEN. 1, or 0 where the file has no such folder
-static int window_workspace_folder(const GuiWindowCtx *args)
-{
-    Json json;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int top =
-        EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json, .path = args->name,
-                   .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_view_owner);
-    const unsigned int folders = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                            .object = top, .name = "folders");
-    const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
-                                         .array = folders, .index = args->at);
-    unsigned long long length = 0ULL;
-    const char *const path = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                           .json_read = &json, .object = item, .name = "path"),
-                                        .length_pointer = &length);
-    char given[PATH_MAX_LEN];
-    VerbaLinea given_line = {given, sizeof(given), 0ULL};
-    if (path != NULL)
-    {
-        mmgr_line_put_n(&given_line, path, length);
-    }
-    int found = (path != NULL) && (length != 0ULL) && (mmgr_line_finish(&given_line) != 0ULL);
-    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    if (found)
-    {
-        VerbaLinea line = {args->value_out, PATH_MAX_LEN, 0ULL};
-        // a path that is not whole starts at the workspace file's own folder, the file's path to its last separator
-        if (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = given) == 0ULL)
-        {
-            const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = PATH_MAX_LEN});
-            mmgr_line_put_n(
-                &line, args->name,
-                whole - cellul.span_not_last(&(CatenaFinitaCfg){.src = args->name, .cap = whole, .other = "/\\"}));
-        }
-        mmgr_line_put(&line, given);
-        found = mmgr_line_finish(&line) != 0ULL;
-    }
-    return found;
-}
-
-// The folders after the first of the workspace file that ORIOR_WORKSPACE names, each beside the tree as a mount. The
-// window that Open Workspace starts reads them as it starts. A folder that is not there gets a notice
-static void window_workspace_mounted(void)
-{
-    char workspace[PATH_MAX_LEN];
-    if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_WORKSPACE",
-                    .value_out = workspace, .capacity = sizeof(workspace)) ||
-        (workspace[0] == '\0'))
-    {
-        return;
-    }
-    char folder[PATH_MAX_LEN];
-    for (unsigned int at = 1u;
-         EMBED_CALL(window_workspace_folder, GuiWindowCtx, .name = workspace, .at = at, .value_out = folder); at += 1u)
-    {
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        char mounted[NAME_MAX_LEN];
-        if (!EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = folder, .err_msg = &err_msg,
-                        .name_out = mounted))
-        {
-            why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-cannot-add-workspace",
-                       .name = why);
-        }
-    }
-}
-
 // The file that ORIOR_FILE names, opened in `window` as it starts. Open in New Window starts the window with it
 static void window_file_started(const GuiWindowCtx *args)
 {
@@ -11412,88 +11000,6 @@ static void window_file_started(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = file, .place = NULL);
     }
-}
-
-// This program started again on the tree at `name`, a window of its own. Where `value` is not NULL, it is the workspace
-// file that the window reads its other folders from. Where `count` is 1, the first of `words` is a file that the window
-// opens at its start. 1, or 0 with a notice
-static int window_folder_window_open(const GuiWindowCtx *args)
-{
-    char program[PATH_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                    .capacity_bytes = sizeof(program)))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("window.no-executable"), .failed = 1});
-        return 0;
-    }
-    // The program starts with no words, and thus no window on the tree takes its start. The start takes out a setting
-    // with no value, and the new window does not get this window's setting
-    const char *const words[2] = {program, NULL};
-    const PlatformSetting settings[3] = {{"ORIOR_ROOT", args->name},
-                                         {"ORIOR_WORKSPACE", args->value},
-                                         {"ORIOR_FILE", (args->count != 0u) ? args->words[0] : NULL}};
-    PlatformProgram spawned;
-    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .words = words, .folder = args->name,
-                    .settings = settings, .count = 3u, .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
-    {
-        (void)mmgr_line_finish(&err_msg);
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-could-not-open", .name = why);
-        return 0;
-    }
-    return 1;
-}
-
-// This program started again on the far tree that the first word names, in a window of its own in the remote mode. The
-// word is `user@host:folder`, `docker:container:folder` or `wsl:distribution:folder`. 1, or 0 with a notice
-static int window_remote_window_open(const GuiWindowCtx *args)
-{
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliLinkAddress address;
-    if (args->count == 0u)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("remote.address-needed"), .failed = 1});
-        return 0;
-    }
-    if (!EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = args->words[0], .address_out = &address,
-                    .err_msg = &err_msg) ||
-        (address.way == CLI_LINK_LOCAL))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("remote.address-needed"), .failed = 1});
-        return 0;
-    }
-    char program[PATH_MAX_LEN];
-    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                    .capacity_bytes = sizeof(program)))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("window.no-executable"), .failed = 1});
-        return 0;
-    }
-    const char *const words[2] = {program, NULL};
-    const PlatformSetting settings[1] = {{"ORIOR_REMOTE", args->words[0]}};
-    PlatformProgram spawned;
-    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .words = words, .settings = settings, .count = 1u,
-                    .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
-    {
-        (void)mmgr_line_finish(&err_msg);
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-could-not-open", .name = why);
-        return 0;
-    }
-    return 1;
-}
-
-// the folder `name` picked by the reader where no word named one, into `value_out`: 1, or 0 where the reader chose none
-static int window_folder_wanted(const GuiWindowCtx *args)
-{
-    if (args->count != 0u)
-    {
-        EMBED_CALL(window_path_whole, GuiWindowCtx, .name = args->words[0], .value_out = args->value_out);
-        return 1;
-    }
-    return EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = args->value_out,
-                      .capacity_bytes = PATH_MAX_LEN, .type = PICK_FOLDER);
 }
 
 // A file of orior's own outside the tree, at the whole path `name`, opened in a tab. The file goes beside the tree as a
@@ -11513,247 +11019,6 @@ static void window_own_file_open(const GuiWindowCtx *args)
         return;
     }
     EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = mounted, .place = NULL);
-}
-
-// the places of the ring of the ended threads as a shift
-#define GUI_WINDOW_ENDS_SHIFT 2u
-
-// The ended threads of the clone and the picker: a ticket ring of embedded_types over its places, behind its
-// turnstiles. A thread pushes its record under the next ticket as its last act, and the window's step pops them in
-// order. The wake moves at each pop. The window's thread alone reads and writes the next ticket that it pops
-static EmbedTicketRingSlot s_end_slots[1u << GUI_WINDOW_ENDS_SHIFT];
-static EmbedTicketRing s_ends = {.mask = (1u << GUI_WINDOW_ENDS_SHIFT) - 1u, .slots = s_end_slots};
-static EmbedTurnstiles s_end_turnstiles;
-static embed_atomic_u32 s_end_ticket;
-static embed_u32 s_end_taken;
-static Wake s_end_wake = WAKE_INIT;
-
-// The record `record` pushed on the ring of the ended threads under the next ticket. The thread waits while the place
-// of the ticket holds the ticket of one lap before. Then the window wakes
-static void window_end_pushed(void *record)
-{
-    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_end_ticket, 1u);
-    for (;;)
-    {
-        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_end_wake);
-        // A clone and a picker each push one record and start no other until the step takes it. Thus two records
-        // wait at most, and the ring's four places always hold room
-        if (ticket_order_room(&s_ends, ticket)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-        {
-            break;
-        }
-        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_end_wake, // GCOVR_EXCL_LINE
-                   .seen = seen);
-    }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
-    // Explicit cast carries the address of the record as the place that the passes enter at
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)record;
-    embed_u64 found = 0u;
-    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_end_turnstiles, address, &s_ends,
-                     stamp, &found);
-    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_end_turnstiles, address, &s_ends,
-                     stamp, record, &found);
-    if (s_window_woken != NULL)
-    {
-        s_window_woken();
-    }
-}
-
-// The record of the next ended thread on the ring, which the window's step pops, and its place released. The record, or
-// NULL where no thread ended
-static void *window_end_taken(void)
-{
-    embed_word stamp = 0u;
-    if (!ticket_order_pushed(&s_ends, s_end_taken, &stamp))
-    {
-        return NULL;
-    }
-    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
-    embed_u64 found = 0u;
-    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_end_turnstiles, address, &s_ends, stamp,
-                     &popped, &found);
-    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_end_turnstiles, &s_ends, stamp,
-                     &found);
-    s_end_taken += 1u;
-    // the thread that waits for the room of its place
-    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_end_wake);
-    return popped;
-}
-
-// The clone of File, Open, Repository, on a thread of its own: the address, and the folder that it clones into. Also
-// why it failed, whether it cloned, its thread, and whether it is out until the step takes it. The window's thread
-// alone reads and writes `out`. It writes the rest only while the clone is not out. The clone's thread writes `why`
-// and `cloned`, and then pushes the record
-typedef struct
-{
-    char url[PATH_MAX_LEN];
-    char target[PATH_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    int cloned;
-    Thread thread;
-    int out;
-} GuiWindowClone;
-
-static GuiWindowClone s_clone;
-
-// a line of the progress of git, which the window does not show
-static void window_clone_line(const EachLineEndedCfg *args)
-{
-    (void)args;
-}
-
-// the clone run on its own thread, with its record pushed on the ring of the ended threads as its last act
-static void window_clone_run(void *context)
-{
-    GuiWindowClone *const clone = (GuiWindowClone *)context;
-    VerbaLinea err_msg = {clone->why, sizeof(clone->why), 0ULL};
-    clone->cloned = EMBED_CALL(cli_git_err_msg.clone, CliGitErrMsgCfg, .url = clone->url, .target = clone->target,
-                               .progress_line = window_clone_line, .context = NULL, .err_msg = &err_msg);
-    clone->why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-    window_end_pushed(clone);
-}
-
-// The repository at the address `name` cloned into its own folder under the repositories' folder of orior. Then it
-// opens in a window of its own. A clone made before opens as it is. The clone runs on a thread of its own, and
-// window_runs_ended_step opens it. 1, or 0 with a notice
-static int window_clone_open(const GuiWindowCtx *args)
-{
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (s_clone.out)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("git.clone-running"), .failed = 1});
-        return 0;
-    }
-    char parent[PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_git_err_msg_folder.opened_parent, CliGitErrMsgFolderCfg, .folder = parent,
-                    .err_msg = &err_msg) ||
-        !EMBED_CALL(cli_git_err_msg_folder.clone_folder, CliGitErrMsgFolderCfg, .url = args->name, .parent = parent,
-                    .folder = s_clone.target, .err_msg = &err_msg))
-    {
-        why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-cannot-clone-repository",
-                   .name = why);
-        return 0;
-    }
-    char git[PATH_MAX_LEN];
-    VerbaLinea git_line = {git, sizeof(git), 0ULL};
-    mmgr_line_put(&git_line, s_clone.target);
-    mmgr_line_put(&git_line, "/.git");
-    if ((mmgr_line_finish(&git_line) != 0ULL) &&
-        EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git))
-    {
-        return EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = s_clone.target);
-    }
-    // the copy cuts a text past its room and counts what it kept. Thus the length, read up to the room, says whether
-    // the address fits
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(s_clone.url)}) == sizeof(s_clone.url))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("git.url-too-long"), .failed = 1});
-        return 0;
-    }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_clone.url, .src = args->name, .cap = sizeof(s_clone.url)});
-    s_clone.thread = (Thread){window_clone_run, &s_clone};
-    s_clone.out = 1;
-    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_clone.thread))
-    {
-        s_clone.out = 0;
-        notice_post(&(NoticesCfg){.text = command_line_message("git.clone-not-started"), .failed = 1});
-        return 0;
-    }
-    EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "window-runs.window-clones-repository-into",
-               .name = s_clone.target, .on = 0);
-    return 1;
-}
-
-// The system's picker for a command of File with no words, on a thread of its own. It holds the command, the kind of
-// pick, the path that the user chose, and whether the user chose one. Then its thread, and whether it is out until the
-// step takes it. The window's thread alone reads and writes `out`. It writes the rest only while the picker is not out.
-// The picker's thread writes the path and `chosen`, and then pushes the record
-typedef struct
-{
-    char name[NAME_MAX_LEN];
-    char path[PATH_MAX_LEN];
-    unsigned int type;
-    int chosen;
-    Thread thread;
-    int out;
-} GuiWindowPick;
-
-static GuiWindowPick s_pick;
-
-// the picker run on its own thread, with its record pushed on the ring of the ended threads as its last act
-static void window_pick_run(void *context)
-{
-    GuiWindowPick *const pick = (GuiWindowPick *)context;
-    pick->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = pick->path,
-                              .capacity_bytes = sizeof(pick->path), .type = pick->type);
-    window_end_pushed(pick);
-}
-
-// The system's picker opened for the command `name` of File, with the kind of pick in `at`. The window goes on while
-// the picker is open, and window_runs_ended_step runs the command on the path that the user chose. 1, or 0 with a
-// notice
-static int window_pick_open(const GuiWindowCtx *args)
-{
-    if (s_pick.out)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("window-runs.system-s-picker-open"), .failed = 1});
-        return 0;
-    }
-    // a command's name past its room would run another command, and so it runs none
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(s_pick.name)}) == sizeof(s_pick.name))
-    {
-        return 0;
-    }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_pick.name, .src = args->name, .cap = sizeof(s_pick.name)});
-    s_pick.type = args->at;
-    s_pick.thread = (Thread){window_pick_run, &s_pick};
-    s_pick.out = 1;
-    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_pick.thread))
-    {
-        s_pick.out = 0;
-        notice_post(&(NoticesCfg){.text = command_line_message("dialog.picker-failed"), .failed = 1});
-        return 0;
-    }
-    return 1;
-}
-
-static void window_runs_ended_step(const GuiWindowCtx *args)
-{
-    for (const void *record = window_end_taken(); record != NULL; record = window_end_taken())
-    {
-        // The clone's end opens the repository in its own window, or tells why it failed
-        if (record == &s_clone)
-        {
-            s_clone.out = 0;
-            if (s_clone.cloned)
-            {
-                (void)EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = s_clone.target);
-            }
-            else
-            {
-                EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-cannot-clone-repository",
-                           .name = s_clone.why);
-            }
-        }
-        // The picker's end runs its command on the path that the user chose. A picker that the user closed with no
-        // path ends with no notice. The clone and the picker alone push their records, and so this record is the
-        // picker's
-        else if (record == &s_pick) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-        {
-            s_pick.out = 0;
-            if (s_pick.chosen)
-            {
-                const char *const words[1] = {s_pick.path};
-                (void)EMBED_CALL(window_file_run, GuiWindowCtx, .window = args->window, .name = s_pick.name,
-                                 .words = words, .count = 1u);
-                args->window->pending = 1;
-            }
-        }
-    }
 }
 
 // the trust question asked in the dialog: Trust or Do not trust, the answer taken at the next tick
@@ -12093,8 +11358,7 @@ static void window_key_take(const GuiWindowCtx *args)
         const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .rename = &window->remote, .name = name);
         if (answer == GUI_RENAME_ACCEPTS)
         {
-            const char *const words[1] = {window->remote.text};
-            (void)EMBED_CALL(window_remote_window_open, GuiWindowCtx, .words = words, .count = 1u);
+            (void)EMBED_CALL(cli_project_commands.remote, CliProjectCfg, .address = window->remote.text);
         }
         if ((answer == GUI_RENAME_ACCEPTS) || (answer == GUI_RENAME_CLOSES))
         {
@@ -12421,7 +11685,8 @@ static void window_start_called(const GuiWindowCfg *args)
     const StateEntries *const entries = &entries_read;
     EMBED_CALL(window_macro_bindings_read, GuiWindowCtx, .entries = entries);
     EMBED_CALL(cli_view_layout.status_read, CliViewLayoutCfg, .entries = entries);
-    window_workspace_mounted();
+    cli_project_commands_begin(args->woken);
+    cli_project_commands_mounted();
     EMBED_CALL(cli_tests_pane.begin, CliTestsPaneCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_runs_pane.begin, CliRunsPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_search_pane.begin, CliSearchPaneCfg, .woken = args->woken, .entries = entries);
@@ -12657,7 +11922,11 @@ static void window_step_called(const GuiWindowCfg *args)
                                  .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                   .table_read = &gui_changes_table)) ||
                       window->pending;
-    EMBED_CALL(window_runs_ended_step, GuiWindowCtx, .window = window);
+    // a picker that ended runs its command, whose result shows as that of any command
+    if (cli_project_commands_step())
+    {
+        window_view_result_shown(&(GuiWindowCtx){.window = window});
+    }
     EMBED_CALL(window_ground_step, GuiWindowCtx, .window = window);
     // the edits that a server asked the window to write, taken and written into the tree's views
     {

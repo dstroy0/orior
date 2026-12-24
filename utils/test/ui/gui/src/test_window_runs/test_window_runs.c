@@ -376,124 +376,6 @@ static int mount_given(const PathErrMsgNameCtx *args)
     return 1;
 }
 
-// This program's own path, known or not; the folder that the reader picks, NULL for none
-static int s_program_known;
-static const char *s_picked;
-
-static int program_own_given(const PathCapacityCtx *args)
-{
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "/bin/tab", .cap = args->capacity_bytes});
-    return s_program_known;
-}
-
-static int file_pick_given(const PathCapacityCtx *args)
-{
-    if (s_picked != NULL)
-    {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_picked, .cap = args->capacity_bytes});
-    }
-    return s_picked != NULL;
-}
-
-// A start of this program again: whether it starts, with why where it does not. Its settings go into the record, a
-// word each as `name=value`. A setting with no value, which the start takes out, goes in as its name alone
-static int s_spawns;
-static const char *s_spawn_why;
-
-static int spawn_given(const WordsErrMsgCtx *args)
-{
-    for (unsigned int at = 0u; at < args->count; at += 1u)
-    {
-        char word[PATH_MAX_LEN + 32u];
-        VerbaLinea line = {word, sizeof(word), 0ULL};
-        mmgr_line_put(&line, args->settings[at].name);
-        if (args->settings[at].value != NULL)
-        {
-            mmgr_line_ch(&line, '=');
-            mmgr_line_put(&line, args->settings[at].value);
-        }
-        (void)mmgr_line_finish(&line);
-        called(word);
-    }
-    if (!s_spawns)
-    {
-        mmgr_line_put(args->err_msg, s_spawn_why);
-    }
-    return s_spawns;
-}
-
-// Git's clones: the parent folder of the clones, a clone's own folder, and the clone. Each refuses where the case says,
-// with why. A clone's folder is `repo` in the parent, or a name past a path's room where the case says
-static int s_parent_refused;
-static int s_folder_refused;
-static int s_long_target;
-static int s_clones;
-static const char *s_git_why;
-static char s_parent[PATH_MAX_LEN];
-
-static int opened_parent_given(const CliGitErrMsgFolderCfg *args)
-{
-    if (s_parent_refused)
-    {
-        mmgr_line_put(args->err_msg, s_git_why);
-        return 0;
-    }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder, .src = s_parent, .cap = PATH_MAX_LEN});
-    return 1;
-}
-
-static int clone_folder_given(const CliGitErrMsgFolderCfg *args)
-{
-    if (s_folder_refused)
-    {
-        mmgr_line_put(args->err_msg, s_git_why);
-        return 0;
-    }
-    if (s_long_target)
-    {
-        memor.set(&(MemoriaCfg){.dst = args->folder, .val = 'r', .bytes = PATH_MAX_LEN - 3u});
-        args->folder[PATH_MAX_LEN - 3u] = '\0';
-        return 1;
-    }
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->parent, .relative = "repo", .joined = args->folder);
-    return 1;
-}
-
-static int clone_given(const CliGitErrMsgCfg *args)
-{
-    args->progress_line(&(EachLineEndedCfg){.context = args->context, .line = "Cloning", .ended = 1});
-    if (!s_clones)
-    {
-        mmgr_line_put(args->err_msg, s_git_why);
-    }
-    return s_clones;
-}
-
-// a thread's start: it runs the thread's call at once, or refuses
-static int s_threads_start;
-
-static int thread_start_given(const ThreadCtx *args)
-{
-    if (s_threads_start)
-    {
-        args->thread->run(args->thread->context);
-    }
-    return s_threads_start;
-}
-
-static int file_run_given(const GuiWindowCtx *args)
-{
-    char word[PATH_MAX_LEN + 16u];
-    VerbaLinea line = {word, sizeof(word), 0ULL};
-    mmgr_line_put(&line, "file-run-");
-    mmgr_line_put(&line, args->name);
-    mmgr_line_ch(&line, '-');
-    mmgr_line_put(&line, args->words[0]);
-    (void)mmgr_line_finish(&line);
-    called(word);
-    return 1;
-}
-
 // The trust of the tree: whether the reader answered, and what. The dialog opens where the case says, and records
 // its body. The store of an answer refuses where the case says, with why
 static int s_answered;
@@ -637,21 +519,11 @@ static void tabs_save_given(const GuiWindowCtx *args)
     called("save-all");
 }
 
-static void woken_given(void)
-{
-    called("woken");
-}
-
-// the workspace file that ORIOR_WORKSPACE names, NULL where the environment has no such name
-static const char *s_workspace;
-
+// the environment of the case has no name
 static int environment_read_given(const QueryNameValueCtx *args)
 {
-    if (s_workspace != NULL)
-    {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->value_out, .src = s_workspace, .cap = args->capacity});
-    }
-    return s_workspace != NULL;
+    (void)args;
+    return 0;
 }
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
@@ -686,13 +558,7 @@ static const WorkNs s_test_work = {.open = work_open_given};
 static const CliFormatNs s_test_format = {.language_get = language_get_given};
 static const CliFormatPathLanguageNs s_test_format_width = {.width = width_given};
 static const PathErrMsgNameNs s_test_mount = {.mount = mount_given};
-static const PathCapacityNs s_test_program = {.program_own = program_own_given, .file_pick = file_pick_given};
-static const WordsErrMsgNs s_test_spawn = {.spawn = spawn_given};
 static const QueryNameValueNs s_test_environment = {.environment_read = environment_read_given};
-static const CliGitErrMsgNs s_test_git = {.clone = clone_given};
-static const CliGitErrMsgFolderNs s_test_git_folder = {.opened_parent = opened_parent_given,
-                                                       .clone_folder = clone_folder_given};
-static const ThreadNs s_test_thread = {.thread_start = thread_start_given};
 static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
 static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
 static const CliScriptsQuestionNs s_test_question = {.question = question_given, .answered = answered_given};
@@ -718,7 +584,6 @@ static int(window_words_ask)(const GuiWindowCtx *args);
 static void(window_menus_positioned)(const GuiWindowCtx *args);
 static const char *(window_displayed_key)(const GuiWindowCtx *args);
 static void(window_file_open)(const GuiWindowCtx *args);
-static int(window_file_run)(const GuiWindowCtx *args);
 static void(window_clipboard_put)(const GuiWindowCtx *args);
 static void(window_tabs_save)(const GuiWindowCtx *args);
 
@@ -749,13 +614,7 @@ static void(window_tabs_save)(const GuiWindowCtx *args);
 #define cli_format_table s_test_format
 #define cli_format_path_language s_test_format_width
 #define path_err_msg_name_internal s_test_mount
-#define path_capacity_internal s_test_program
-#define words_err_msg_internal s_test_spawn
 #define query_name_value_internal s_test_environment
-#define cli_git_err_msg s_test_git
-#define cli_git_err_msg_folder s_test_git_folder
-#define thread_internal s_test_thread
-#define window_file_run(args_) window_file_run_source(args_)
 #define cli_trust_answer trust_answer_given
 #define gui_window_dialog_asking s_test_dialog
 #define cli_trust_folder s_test_trust
@@ -798,13 +657,7 @@ static void(window_tabs_save)(const GuiWindowCtx *args);
 #undef cli_format_table
 #undef cli_format_path_language
 #undef path_err_msg_name_internal
-#undef path_capacity_internal
-#undef words_err_msg_internal
 #undef query_name_value_internal
-#undef cli_git_err_msg
-#undef cli_git_err_msg_folder
-#undef thread_internal
-#undef window_file_run
 #undef cli_trust_answer
 #undef gui_window_dialog_asking
 #undef cli_trust_folder
@@ -864,11 +717,6 @@ static void window_file_open(const GuiWindowCtx *args)
     file_open_given(args);
 }
 
-static int window_file_run(const GuiWindowCtx *args)
-{
-    return file_run_given(args);
-}
-
 static void window_clipboard_put(const GuiWindowCtx *args)
 {
     clipboard_put_given(args);
@@ -903,17 +751,6 @@ void setUp(void)
     s_format_width = 0u;
     s_mount_refused = 0;
     s_mount_why = "";
-    s_program_known = 1;
-    s_picked = NULL;
-    s_spawns = 1;
-    s_spawn_why = "";
-    s_workspace = NULL;
-    s_parent_refused = 0;
-    s_folder_refused = 0;
-    s_long_target = 0;
-    s_clones = 1;
-    s_git_why = "";
-    s_threads_start = 1;
     s_answered = 0;
     s_trusted = 0;
     s_dialog_opens = 1;
@@ -935,10 +772,6 @@ void setUp(void)
     cli_view_panes_begin();
     s_test_window.chrome.side_menu.panes = cli_view_panes_sides();
     memor.set(&(MemoriaCfg){.dst = &s_frame, .val = 0, .bytes = sizeof(s_frame)});
-    // a case that stopped early leaves the end of its clone or picker on the ring, and its mark that one is out
-    window_runs_ended_step(&(GuiWindowCtx){.window = &s_test_window});
-    s_clone.out = 0;
-    s_pick.out = 0;
     s_test_window.pending = 0;
     s_calls[0] = '\0';
     s_notice[0] = '\0';
@@ -949,7 +782,6 @@ void setUp(void)
     s_path_reads = 1;
     cli_unity_folder("window_runs_tree", s_tree);
     s_root = s_tree;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_parent, .src = s_tree, .cap = sizeof(s_parent)});
     s_processes = "[]";
     s_sessions = "[]";
     s_start_type[0] = '\0';
@@ -1008,19 +840,6 @@ void test_a_tool_is_found_by_its_name_and_a_command_of_the_view_by_its_id(void)
     TEST_ASSERT_EQUAL_UINT(g_tools_count, window_tool_named(&(GuiWindowCtx){.name = "nowhere"}));
     TEST_ASSERT_TRUE(window_view_is(&(GuiWindowCtx){.name = "find-slow-plugin"}));
     TEST_ASSERT_FALSE(window_view_is(&(GuiWindowCtx){.name = "debug"}));
-}
-
-// ---- window_path_whole ----
-
-void test_a_path_under_no_tree_is_empty_and_a_whole_one_stays(void)
-{
-    char path[PATH_MAX_LEN];
-    s_root = NULL;
-    EMBED_CALL(window_path_whole, GuiWindowCtx, .name = "a/b.c", .value_out = path);
-    TEST_ASSERT_EQUAL_STRING("", path);
-    EMBED_CALL(window_path_whole, GuiWindowCtx, .name = "/a/b.c", .value_out = path);
-    TEST_ASSERT_EQUAL_STRING("/a/b.c", path);
-    s_root = s_tree;
 }
 
 // ---- the breakpoints ----
@@ -1618,164 +1437,19 @@ void test_the_margin_is_the_formatters_width_of_the_editors_file(void)
 
 // ---- the File menu's paths and notices ----
 
-void test_the_file_menus_commands_and_the_quick_opens_are_known_by_name(void)
+void test_the_quick_opens_are_known_by_name(void)
 {
-    TEST_ASSERT_TRUE(window_file_is(&(GuiWindowCtx){.name = "open-workspace"}));
-    TEST_ASSERT_FALSE(window_file_is(&(GuiWindowCtx){.name = "palette"}));
     TEST_ASSERT_TRUE(window_quick_is(&(GuiWindowCtx){.name = "palette"}));
     TEST_ASSERT_FALSE(window_quick_is(&(GuiWindowCtx){.name = "open-workspace"}));
 }
 
-void test_a_path_is_whole_from_a_root_and_else_under_the_tree_and_a_notice_names_it(void)
+void test_a_notice_of_a_failure_names_what_failed(void)
 {
-    char whole[PATH_MAX_LEN];
-    window_path_whole(&(GuiWindowCtx){.name = "/etc/x", .value_out = whole});
-    TEST_ASSERT_EQUAL_STRING("/etc/x", whole);
-    window_path_whole(&(GuiWindowCtx){.name = "x", .value_out = whole});
-    TEST_ASSERT_TRUE(holds(whole, "window_runs_tree/x"));
     window_failed_notice(&(GuiWindowCtx){.key = "window-runs.window-could-not-open", .name = "why"});
     TEST_ASSERT_TRUE(holds(s_notice, "why"));
 }
 
-// ---- the workspace ----
-
-void test_a_workspaces_folder_is_whole_or_from_its_files_own_folder_and_a_missing_one_is_none(void)
-{
-    cli_unity_file(s_tree, "w.code-workspace",
-                   "{\"folders\":[{\"path\":\"/abs\"},{\"path\":\"rel\"},{\"path\":\"\"},{\"name\":\"x\"}]}");
-    char workspace[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "w.code-workspace", .joined = workspace);
-    char folder[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 0u, .value_out = folder}));
-    TEST_ASSERT_EQUAL_STRING("/abs", folder);
-    TEST_ASSERT_TRUE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 1u, .value_out = folder}));
-    char relative[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "rel", .joined = relative);
-    TEST_ASSERT_EQUAL_STRING(relative, folder);
-    TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 2u, .value_out = folder}));
-    TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 3u, .value_out = folder}));
-    TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 4u, .value_out = folder}));
-    TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = "/nowhere.code-workspace", .value_out = folder}));
-}
-
-void test_a_workspaces_folder_past_a_paths_room_is_none(void)
-{
-    static char s_text[(2u * PATH_MAX_LEN) + 64u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
-    mmgr_line_put(&line, "{\"folders\":[{\"path\":\"");
-    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
-    {
-        mmgr_line_ch(&line, 'f');
-    }
-    mmgr_line_put(&line, "\"},{\"path\":\"");
-    for (unsigned int at = 0u; at < (PATH_MAX_LEN - 8u); at += 1u)
-    {
-        mmgr_line_ch(&line, 'g');
-    }
-    mmgr_line_put(&line, "\"}]}");
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
-    cli_unity_file(s_tree, "long.code-workspace", s_text);
-    char workspace[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "long.code-workspace",
-               .joined = workspace);
-    char folder[PATH_MAX_LEN];
-    TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 0u, .value_out = folder}));
-    TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 1u, .value_out = folder}));
-}
-
-// the workspace file that ORIOR_WORKSPACE names, empty for none and NULL for no such name
-static void workspace_named(const char *path)
-{
-    s_workspace = path;
-}
-
-void test_a_window_of_a_workspace_mounts_each_folder_after_the_first_and_a_refusal_says_why(void)
-{
-    workspace_named(NULL);
-    window_workspace_mounted();
-    workspace_named("");
-    window_workspace_mounted();
-    TEST_ASSERT_EQUAL_STRING("", s_notice);
-    cli_unity_file(s_tree, "w.code-workspace", "{\"folders\":[{\"path\":\"a\"},{\"path\":\"b\"},{\"path\":\"c\"}]}");
-    char workspace[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "w.code-workspace", .joined = workspace);
-    workspace_named(workspace);
-    window_workspace_mounted();
-    TEST_ASSERT_EQUAL_STRING("", s_notice);
-    s_mount_refused = 1;
-    s_mount_why = "no such folder";
-    window_workspace_mounted();
-    TEST_ASSERT_TRUE(holds(s_notice, "no such folder"));
-    s_mount_why = "";
-    s_notice[0] = '\0';
-    window_workspace_mounted();
-    TEST_ASSERT_TRUE(s_notice[0] != '\0');
-}
-
 // ---- a window of its own ----
-
-void test_a_folder_opens_in_a_window_of_its_own_with_its_workspace(void)
-{
-    // the start takes out each setting with no value, and the new window does not get this window's
-    TEST_ASSERT_TRUE(window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = NULL}));
-    TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE ORIOR_FILE", s_calls);
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = "/w.code-workspace"}));
-    TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE=/w.code-workspace ORIOR_FILE", s_calls);
-    // a file named opens in the new window
-    s_calls[0] = '\0';
-    const char *const file[1] = {"/tree/a.c"};
-    TEST_ASSERT_TRUE(
-        window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = NULL, .words = file, .count = 1u}));
-    TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE ORIOR_FILE=/tree/a.c", s_calls);
-    s_calls[0] = '\0';
-    s_spawns = 0;
-    s_spawn_why = "cannot start";
-    TEST_ASSERT_FALSE(window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = NULL}));
-    TEST_ASSERT_TRUE(holds(s_notice, "cannot start"));
-    s_program_known = 0;
-    TEST_ASSERT_FALSE(window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = NULL}));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window.no-executable"), s_notice);
-}
-
-// a far tree's window opened at `address`, NULL for no word: what the call returns
-static int remote_opened(const char *address)
-{
-    const char *const words[1] = {address};
-    return window_remote_window_open(&(GuiWindowCtx){.words = words, .count = (address != NULL) ? 1u : 0u});
-}
-
-void test_a_far_tree_opens_in_a_window_of_its_own_and_an_address_that_is_not_far_says_so(void)
-{
-    TEST_ASSERT_TRUE(remote_opened("me@host:/srv"));
-    TEST_ASSERT_EQUAL_STRING(" ORIOR_REMOTE=me@host:/srv", s_calls);
-    static const char *const s_near[3] = {NULL, "", "local:/srv"};
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        s_notice[0] = '\0';
-        TEST_ASSERT_FALSE(remote_opened(s_near[at]));
-        TEST_ASSERT_EQUAL_STRING(command_line_message("remote.address-needed"), s_notice);
-    }
-    s_spawns = 0;
-    s_spawn_why = "cannot start";
-    TEST_ASSERT_FALSE(remote_opened("me@host:/srv"));
-    TEST_ASSERT_TRUE(holds(s_notice, "cannot start"));
-    s_program_known = 0;
-    TEST_ASSERT_FALSE(remote_opened("me@host:/srv"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window.no-executable"), s_notice);
-}
-
-void test_a_folder_wanted_is_its_word_or_the_one_the_reader_picks(void)
-{
-    char folder[PATH_MAX_LEN];
-    const char *const words[1] = {"/srv"};
-    TEST_ASSERT_TRUE(window_folder_wanted(&(GuiWindowCtx){.words = words, .count = 1u, .value_out = folder}));
-    TEST_ASSERT_EQUAL_STRING("/srv", folder);
-    TEST_ASSERT_FALSE(window_folder_wanted(&(GuiWindowCtx){.count = 0u, .value_out = folder}));
-    s_picked = "/picked";
-    TEST_ASSERT_TRUE(window_folder_wanted(&(GuiWindowCtx){.count = 0u, .value_out = folder}));
-    TEST_ASSERT_EQUAL_STRING("/picked", folder);
-}
 
 void test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why(void)
 {
@@ -1789,114 +1463,6 @@ void test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why(v
     s_notice[0] = '\0';
     window_own_file_open(&(GuiWindowCtx){.window = &s_test_window, .name = "/nowhere"});
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
-}
-
-// ---- the clone and the picker ----
-
-// a clone of the repository at `url`: what the call returns
-static int cloned(const char *url)
-{
-    return window_clone_open(&(GuiWindowCtx){.window = &s_test_window, .name = url});
-}
-
-// the ended threads taken at a step of the window
-static void ends_stepped(void)
-{
-    window_runs_ended_step(&(GuiWindowCtx){.window = &s_test_window});
-}
-
-void test_a_clone_runs_on_its_thread_and_its_end_opens_the_repository_in_a_window_of_its_own(void)
-{
-    s_window_woken = woken_given;
-    TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
-    TEST_ASSERT_TRUE(holds(s_calls, "woken"));
-    TEST_ASSERT_TRUE(holds(s_notice, "repo"));
-    // one clone at a time, until the step takes its end
-    TEST_ASSERT_FALSE(cloned("https://host/other.git"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("git.clone-running"), s_notice);
-    s_calls[0] = '\0';
-    ends_stepped();
-    TEST_ASSERT_TRUE(holds(s_calls, " ORIOR_ROOT="));
-    TEST_ASSERT_TRUE(holds(s_calls, "repo"));
-    // no other thread ended
-    s_calls[0] = '\0';
-    ends_stepped();
-    TEST_ASSERT_EQUAL_STRING("", s_calls);
-}
-
-void test_a_clone_that_fails_says_why_at_its_end_and_one_made_before_opens_at_once(void)
-{
-    s_clones = 0;
-    s_git_why = "no such repository";
-    TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
-    ends_stepped();
-    TEST_ASSERT_TRUE(holds(s_notice, "no such repository"));
-    // the folder holds a repository already: it opens with no clone
-    char git[PATH_MAX_LEN];
-    cli_unity_folder("window_runs_tree/repo/.git", git);
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
-    TEST_ASSERT_TRUE(holds(s_calls, " ORIOR_ROOT="));
-}
-
-void test_a_clone_with_no_folder_an_address_past_its_room_or_no_thread_says_so(void)
-{
-    s_parent_refused = 1;
-    s_git_why = "no home";
-    TEST_ASSERT_FALSE(cloned("https://host/repo.git"));
-    TEST_ASSERT_TRUE(holds(s_notice, "no home"));
-    s_parent_refused = 0;
-    s_folder_refused = 1;
-    s_git_why = "";
-    s_notice[0] = '\0';
-    TEST_ASSERT_FALSE(cloned("https://host/repo.git"));
-    TEST_ASSERT_TRUE(s_notice[0] != '\0');
-    s_folder_refused = 0;
-    static char s_url[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_url, .val = 'u', .bytes = sizeof(s_url) - 1u});
-    TEST_ASSERT_FALSE(cloned(s_url));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("git.url-too-long"), s_notice);
-    s_threads_start = 0;
-    TEST_ASSERT_FALSE(cloned("https://host/repo.git"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("git.clone-not-started"), s_notice);
-    // a folder whose .git passes a path's room clones all the same
-    s_threads_start = 1;
-    s_long_target = 1;
-    TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
-    ends_stepped();
-}
-
-// a picker opened for the File command `name`: what the call returns
-static int picked(const char *name)
-{
-    return window_pick_open(&(GuiWindowCtx){.window = &s_test_window, .name = name, .at = PICK_FOLDER});
-}
-
-void test_a_picker_runs_on_its_thread_and_its_end_runs_its_command_on_the_path_chosen(void)
-{
-    s_picked = "/chosen";
-    TEST_ASSERT_TRUE(picked("open-folder"));
-    TEST_ASSERT_FALSE(picked("open-folder"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.system-s-picker-open"), s_notice);
-    ends_stepped();
-    TEST_ASSERT_EQUAL_STRING(" file-run-open-folder-/chosen", s_calls);
-    TEST_ASSERT_TRUE(s_test_window.pending);
-    // a picker that the reader closes runs nothing
-    s_picked = NULL;
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(picked("open-folder"));
-    ends_stepped();
-    TEST_ASSERT_EQUAL_STRING("", s_calls);
-}
-
-void test_a_picker_for_a_name_past_its_room_or_with_no_thread_does_not_open(void)
-{
-    static char s_name[NAME_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
-    TEST_ASSERT_FALSE(picked(s_name));
-    s_threads_start = 0;
-    TEST_ASSERT_FALSE(picked("open-folder"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("dialog.picker-failed"), s_notice);
 }
 
 // ---- the trust and the rights ----

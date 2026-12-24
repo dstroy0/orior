@@ -40,6 +40,7 @@
 #include "../../cli/src/code/line_history.h"
 #include "../../cli/src/command_line/file_commands.h"
 #include "../../cli/src/command_line/pane_commands.h"
+#include "../../cli/src/command_line/project_commands.h"
 #include "../../cli/src/command_line/view_commands.h"
 #include "../../cli/src/command_line/view_opens.h"
 #include "../../cli/src/command_line/view_settings.h"

@@ -6,6 +6,7 @@
 #include "pane_commands.h"
 
 #include "file_commands.h"
+#include "project_commands.h"
 #include "view_panes.h"
 
 #include "../builds/builds.h"
@@ -316,7 +317,8 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args)
             pane_ran(s_git, GIT_COMMANDS, args) || pane_ran(s_problems, PROBLEMS_COMMANDS, args) ||
             pane_ran(s_panels, PANELS_COMMANDS, args) ||
             pane_ran(s_tests, TESTS_COMMANDS, args) || pane_ran(s_builds, BUILDS_COMMANDS, args) ||
-            cli_view_panes_command(args) || cli_file_commands_command(args));
+            cli_view_panes_command(args) || cli_file_commands_command(args) ||
+            cli_project_commands_command(args));
 }
 
 void cli_pane_commands_views(const CliPaneCommandsCfg *args)
