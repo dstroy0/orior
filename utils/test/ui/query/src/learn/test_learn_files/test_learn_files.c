@@ -156,6 +156,23 @@ void test_a_words_text_with_no_cell_adds_nothing(void)
     TEST_ASSERT_EQUAL_STRING("b", words.word_text[1]);
 }
 
+// The longest word is a switch of two letters before a path at its bound. The next word leaves it whole
+void test_the_longest_words_text_stays_whole_under_the_next_one(void)
+{
+    QueryWords words;
+    memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
+    char longest[QUERY_WORD_TEXT_MAX];
+    memor.set(&(MemoriaCfg){.dst = longest, .val = 'p', .bytes = sizeof(longest)});
+    longest[sizeof(longest) - 1u] = '\0';
+    EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = &words,
+               .text = longest);
+    EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = &words,
+               .text = "b");
+    TEST_ASSERT_EQUAL_UINT(2u, words.count);
+    TEST_ASSERT_EQUAL_STRING(longest, words.word_text[0]);
+    TEST_ASSERT_EQUAL_STRING("b", words.word_text[1]);
+}
+
 static QueryFiles s_files;
 
 static QueryWords s_words;

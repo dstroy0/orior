@@ -19,12 +19,12 @@ void query_words_add(const QueryLoopsWordsWordsCfg *args)
 
 void query_words_text(const QueryLoopsWordsWordsTextCfg *args)
 {
-    static char (*s_texts)[QUERY_PATH_MAX_LEN];
+    static char (*s_texts)[QUERY_WORD_TEXT_MAX];
     static unsigned int s_next;
     if (s_texts == NULL)
     {
         // The process takes the texts once and keeps them to its end: the persistent tier
-        s_texts = g_platform_guard->persistent_buf_alloc((unsigned long long)QUERY_WORD_TEXTS * QUERY_PATH_MAX_LEN,
+        s_texts = g_platform_guard->persistent_buf_alloc((unsigned long long)QUERY_WORD_TEXTS * QUERY_WORD_TEXT_MAX,
                                                          g_query_owner);
     }
     if (s_texts == NULL)

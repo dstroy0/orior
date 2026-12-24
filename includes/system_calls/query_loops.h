@@ -41,6 +41,9 @@ int query_context_end(const QueryLoopsContextRunCfg *args);
 // run
 #define QUERY_WORD_TEXTS 256u
 
+// the room of one such text. The longest is a switch of two letters before a path at its bound
+#define QUERY_WORD_TEXT_MAX (QUERY_PATH_MAX_LEN + 2u)
+
 void query_files_get(const QueryLoopsRootCfg *args);
 // the carrier's words for a live pass, added to `words`. The carrier will not reach the part without the faulted table
 // of the part and the gated list. The words also give the lessons that the conferences taught where `lessons`. Also

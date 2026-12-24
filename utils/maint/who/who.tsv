@@ -4236,3 +4236,9 @@ number	source
 0x108e	utils/test/src/includes/reddo/reddo2d/edit_tree_delete_test.c
 0x108f	utils/test/ui/cli/src/command_line/test_pane_commands/test_pane_commands.c
 0x1090	utils/test/ui/cli/src/command_line/test_pane_commands/unity_runner.c
+0x1091	includes/reddo/reddo2d/edit_tree_duplicate.c
+0x1092	includes/reddo/reddo2d/edit_tree_internal.h
+0x1093	includes/reddo/reddo2d/edit_tree_names.c
+0x1094	includes/reddo/reddo2d/edit_tree_rename.c
+0x1095	utils/test/src/includes/reddo/reddo2d/edit_tree_duplicate_test.c
+0x1096	utils/test/src/includes/reddo/reddo2d/edit_tree_rename_test.c

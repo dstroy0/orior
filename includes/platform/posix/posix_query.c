@@ -328,7 +328,7 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
 // the engine's library linked in, which the program finds at run time in the engine's folder
 void query_engine_link(const QueryNvccCtx *args)
 {
-    char library[QUERY_PATH_MAX_LEN + 2u];
+    char library[QUERY_WORD_TEXT_MAX];
     VerbaLinea library_line = {library, sizeof(library), 0ULL};
     mmgr_line_put(&library_line, "-L");
     mmgr_line_put(&library_line, args->engine);

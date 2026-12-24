@@ -44,7 +44,6 @@ ui/cli/src/code/symbols_read.c	cli_symbols_leaves_at	starting	state	1	bounded	af
 ui/cli/src/code/symbols_signature.c	cli_signature_tree_type	args->signature->needle	path	1	bounded	8d41f72d6b31dc85	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and needle is PATH_MAX_LEN
 ui/cli/src/code/symbols_signature.c	cli_signature_heads	head->path	path	1	bounded	880de780a1c83e98	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and head->path is PATH_MAX_LEN
 ui/cli/src/code/symbols_table.c	cli_branch_exists	above	args->path	1	bounded	17ad681b9a40867a	the check above refuses a path of PATH_MAX_LEN or more, the room of above
-ui/cli/src/command_line/at_terminal.c	at_terminal_test_file	found->last	args->test->file	1	bounded	de0b4433225b1081	the check above copies only a file whose size with its NUL fits the room of last
 includes/command_line/catalog.c	command_line_catalog_text	args->catalog->text + at	args->text	1	bounded	78158707fe41d6db	the check above refuses a text past text_max, the room that the catalog's begin gives
 includes/command_line/catalog.c	command_line_values_append	args->values_out->key[at]	args->key	1	bounded	631255a084761634	each key is NAME_MAX_LEN; a key is a literal param name of the code, or one that command_line.c checks against NAME_MAX_LEN
 includes/command_line/catalog.c	command_line_values_append	args->values_out->text + args->values_out->used	args->value	1	bounded	fe85b607ac0754c8	the check above refuses a value past VALUES_TEXT, the room of the values' text
@@ -62,10 +61,10 @@ ui/cli/src/comms/cli_comms.c	cli_comms_register_run	name	grant	1	bounded	ce56ac6
 ui/cli/src/comms/cli_comms.c	cli_comms_name_get_run	args->name_out	part.name	1	bounded	382702a80de091f6	the contract sizes name_out for NAME_MAX_LEN, part.name's own room
 ui/cli/src/comms/cli_comms.c	cli_comms_listen_run	place.pattern	args->channel	1	bounded	cc08bb6b0f91d8ab	comms_channel_fits refuses a channel past a name's room at the call's start
 ui/cli/src/comms/cli_comms.c	comms_traffic_get	made.name	args->channel	1	bounded	62bc137fa1b5c3ad	the send and the transfer, its two callers, check the channel with comms_channel_fits first
-ui/cli/src/comms/interface_client.c	ipc_next	args->channel_out	entry->channel	1	bounded	edd59def542d9f3c	the entry's channel is a bounded line of NAME_MAX_LEN, and the contract and its one caller give that room
-ui/cli/src/comms/interface_client.c	ipc_next	args->from	entry->from	1	bounded	0302f428eb89e931	the entry's from is a bounded line of NAME_MAX_LEN, and the contract and its one caller give that room
-ui/cli/src/comms/interface_serve.c	serve_recv	entry->channel	args->channel	1	bounded	f04eca80e4ff6111	the comms' send refuses a channel past a name's room before it calls a listener
-ui/cli/src/comms/interface_serve.c	serve_recv	entry->from	args->from	1	bounded	fb15d1a773d10ab4	from is the sender's name, a part's name of NAME_MAX_LEN
+ui/cli/src/comms/interface_client.c	ipc_next	args->channel_out	entry->channel	1	bounded	e86c2741a46ee518	the entry's channel is a bounded line of NAME_MAX_LEN, and the contract and its one caller give that room
+ui/cli/src/comms/interface_client.c	ipc_next	args->from	entry->from	1	bounded	07492503d88674bb	the entry's from is a bounded line of NAME_MAX_LEN, and the contract and its one caller give that room
+ui/cli/src/comms/interface_serve.c	serve_recv	entry->channel	args->channel	1	bounded	7d2417d44918decc	the comms' send refuses a channel past a name's room before it calls a listener
+ui/cli/src/comms/interface_serve.c	serve_recv	entry->from	args->from	1	bounded	60f87e834a0b0ac2	from is the sender's name, a part's name of NAME_MAX_LEN
 ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_ipc_served.address	1	bounded	df6a6f3edf8102b9	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
 ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_ipc_served.address	2	bounded	d65a7929d9472289	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
 ui/cli/src/databases/db_open.c	cli_db_connect	open->root	args->root	1	bounded	aeec6dbace93fff4	open->root is PATH_MAX_LEN, and the root comes from the window's tree root, a PATH_MAX_LEN room
@@ -75,9 +74,9 @@ ui/cli/src/databases/db_results.c	cli_db_results_begin	results->done	results->ha
 ui/cli/src/databases/db_run.c	run_work	running->transaction	EMBED_CALL(cli_db_internal.link_transaction, CliDbCtx, .link_read = link)	1	bounded	4522906ac5dbe5d0	link_transaction gives a literal: open, failed or idle
 ui/cli/src/databases/mysql_sign.c	sign_seal	secret	args->password	1	bounded	5b777b54fe169a25	db_link gives the place's password, refused past NAME_MAX_LEN by cli_db_connect, or the cancel's of that room; the secret holds one byte more
 ui/cli/src/databases/mysql_sign.c	sign_switch	answer	password	1	bounded	a1bb190f1a91233a	db_link gives the place's password, refused past NAME_MAX_LEN by cli_db_connect, or the cancel's of that room; the answer holds one byte more
-ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.host	args->host	1	bounded	d24e8bcb64065dd7	the host is a connection's field of NAME_MAX_LEN, a literal, or a cancel's of the same room
-ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.user	args->user	1	bounded	f00b261818bff451	the user is a connection's field of NAME_MAX_LEN or a cancel's of the same room
-ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.password	args->password	1	bounded	06c204edb1e93cb8	db_link gives the place's password, refused past NAME_MAX_LEN by cli_db_connect, or the cancel's of that room
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.host	args->host	1	bounded	7eaf535e1c03b6e1	the host is a connection's field of NAME_MAX_LEN, a literal, or a cancel's of the same room
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.user	args->user	1	bounded	14ae107eef4eb6e7	the user is a connection's field of NAME_MAX_LEN or a cancel's of the same room
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.password	args->password	1	bounded	a25f4daaf8eed581	db_link gives the place's password, refused past NAME_MAX_LEN by cli_db_connect, or the cancel's of that room
 ui/cli/src/databases/pg_rows.c	cli_pg_finish	args->tag	done_tag	1	bounded	5dd608ef2fe5b189	the one caller gives a tag of CLI_DB_TAG, done_tag's room, as pg.h states
 ui/cli/src/databases/pg_sign.c	cli_pg_signed_in	args->pg->cancel.host	args->host	1	bounded	a1f881585b1e045d	pg.c gives the host of db_link, a connection's field of NAME_MAX_LEN or a literal
 ui/cli/src/debug/dap_start.c	dap_start	dap->path	args->path	1	bounded	eecf3dca0df53a9c	the one caller, debug_launch, gives s_path, a room of PATH_TEXT into one of the same size
@@ -87,14 +86,15 @@ ui/cli/src/debug/debug_find.c	cli_debug_build	args->program	out	1	bounded	6ecd97
 ui/cli/src/debug/debug_processes.c	processes_text_store	args->listing->text + at	args->text	1	bounded	041a13b9e18947f5	the check just above refuses a text past the listing's capacity
 ui/cli/src/debug/debug_start.c	start_parent_language_run	args->language	session->info.language	1	bounded	91d25a858f82fef0	a session's language and the plan's are rooms of NAME_MAX_LEN
 ui/cli/src/debug/debug_start.c	start_adapter	args->plan->language	EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id) ? "rust" : "python"	1	bounded	8288416bb5d8de6e	a literal of 7 bytes at most into a language of NAME_MAX_LEN
-ui/cli/src/debug/recording_replay.c	cli_recording_read	recording->path	args->path	1	bounded	c34463a4e20be60c	the one caller, recording_serve, writes its path through a line of a path's room
-ui/cli/src/debug/recording_replay.c	cli_replay_full	args->full	g_cli_replay->root	1	bounded	06fd3f7a6266da68	the root is a room of a path, and the three callers give locals of that size
-ui/cli/src/debug/recording_replay.c	cli_recording_begin	g_cli_replay->root	args->root	1	bounded	2255f6144a20b45b	the one chain gives the command line window's root, a room of a path
+ui/cli/src/debug/recording_replay.c	cli_recording_read	recording->path	args->path	1	bounded	1c9300e882e79319	the one caller, recording_serve, writes its path through a line of a path's room
+ui/cli/src/debug/recording_replay.c	cli_replay_full	args->full	s_cli_replay->root	1	bounded	3c1e7113ee7d2c5e	the root is a room of a path, and the three callers give locals of that size
+ui/cli/src/debug/recording_replay.c	cli_recording_begin	s_cli_replay->root	args->root	1	bounded	5ed0b8e151f46f1f	the one chain gives the command line window's root, a room of a path
 ui/cli/src/deploy/deploy_tar.c	tar_header	args->header	args->name	1	bounded	27b70f73193fa4d2	the copy takes 100 bytes at most, the name field of a ustar header
 includes/deploy/devcontainer.c	devcontainer_find	args->file	found_read.min	1	bounded	6313fa8b7041ade1	min is PATH_MAX_LEN, filled from a line-checked path of that size, and the same call writes args->file as a line of PATH_MAX_LEN
 ui/cli/src/deploy/devcontainer_plan.c	cli_plan_append	args->plan->text + at	args->text	1	bounded	ea2cafc796903e68	the check above refuses a text past PLAN_TEXT, the room of the plan's text
 ui/cli/src/deploy/devcontainer_read.c	cli_plan_read	base	root	1	bounded	8cfb57c44d4bfbe9	base is PATH_MAX_LEN, and the one production caller passes root_text, a PATH_MAX_LEN local of command_line_console.c
 ui/cli/src/deploy/devcontainer_up.c	cli_compose_up	container	output	1	bounded	b6bd347b490857db	the line above clamps the length to the room of container less the NUL
+ui/cli/src/editor/code_page.c	cli_code_page_read	kept->word	args->word	1	bounded	dcfff535c5d2cd3e	the check above refuses a word of CLI_CODE_PAGE_WORD_MAX or more, the room of the word kept
 ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	full	1	bounded	bf9b08405e98c33a	machine_inside refuses a join past a path's room, and the four callers give files of that room
 ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	above	1	bounded	939906a581ddbc82	a parent of a path's room into a file of the same room
 ui/cli/src/editor/archive_path.c	cli_archive_split	args->inner	rest	1	bounded	c5de0bb01c7ccf4d	the rest is a tail of the joined path, and the four callers give inner rooms of a path
@@ -102,8 +102,6 @@ ui/cli/src/editor/archive_path.c	json_tree_text_store	args->found->text + at	arg
 ui/cli/src/editor/archive_path.c	cli_archive_open	args->descent->name	base	1	bounded	6c6136e21d666117	the base is a tail of a file of a path's room, into a name of that room
 ui/cli/src/editor/archive_path.c	cli_archive_list	prefix	args->path	1	bounded	2c9512455743084a	the listing passes a folder from a room of a path: a walked entry, an archive child, a crumb or the explorer's row
 ui/cli/src/editor/bridge.c	cli_file_each	files->file[files->count].name	args->name	1	bounded	2d4ab19fdfd3ec48	the check above refuses a name of NAME_MAX_LEN or more, the room of each name
-ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->index.path	args->path	1	bounded	7a368f10d423019e	index.path is PATH_MAX_LEN, and both callers pass a PATH_MAX_LEN path: a line that files_read.c joins, and the terminal tab's field
-ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->path	args->path	1	bounded	230d54573691d394	one->path is PATH_MAX_LEN, and both callers pass a PATH_MAX_LEN path: a line that files_read.c joins, and the terminal tab's field
 ui/cli/src/editor/document_branch.c	branch_find	text	leaves->ended	1	bounded	a14a7bf881845227	the record's words count ended, and the check above refuses a record past found_capacity
 ui/cli/src/editor/document_branch.c	colored_by_owned	one->grammar	args->grammar	1	bounded	3fd27c11eebabb84	the check above copies only a grammar below NAME_MAX_LEN, the room of one->grammar
 ui/cli/src/editor/editorconfig.c	cli_folders_read	relative	inside	1	bounded	97a645e7111372d0	inside ends the file's path, and the one caller, the view, refuses a path past a path's room
@@ -194,7 +192,7 @@ ui/cli/src/servers/servers_check_files.c	check_files_language	one->id	args->id	1
 ui/cli/src/servers/servers_check_files.c	servers_check_files	text + used	full	1	bounded	e98c0e70c2acd3a5	the check just above skips a path past the bytes left
 ui/cli/src/servers/servers_check_one.c	received_waited_job	wait->key	change->key	1	bounded	baa61aa6ef6f24d4	both waits give the key that lsp_key_get made in a local of a path's room
 ui/cli/src/servers/servers_edits.c	edits_file	args->editing->edited[file]	args->path	1	bounded	f723127de276ebc4	both callers give locals of a path's room, into an edited room of the same size
-ui/cli/src/servers/servers_own.c	servers_check_tree_own	job + at_byte	path	1	bounded	4323984c385f7610	the cell holds the sum of the same lengths, measured in the loop above
+ui/cli/src/servers/servers_own.c	servers_check_tree_own	job + at_byte	path	1	bounded	c1c87d9947168a68	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_request.c	request_items_alloc	text	one->type	1	bounded	404854d45a1b09f9	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_start.c	start_spec	args->spec->id_extension[args->spec->ids]	key	1	bounded	83669f643a7e62ae	the call checks the key against id_extension's room just above
 ui/cli/src/tests/cargo_scan.c	found_visit	args->walk->seen_text + args->walk->seen_used	args->file	1	bounded	77618304737c45b5	the check above refuses a name past seen_text_capacity, CLI_CARGO_TEXT, the size of the text's part of the seen cell
@@ -233,7 +231,7 @@ includes/toolchains/toolchains_path.c	shell_asked	args->path	s_shell_path	1	boun
 includes/toolchains/toolchains_path.c	toolchains_chosen_each	chosen->folders[chosen->count]	args->folder	1	bounded	fbadcc39a8f61a84	each row is PATH_MAX_LEN, and chosen_records_job records only a folder below PATH_MAX_LEN, with its NUL
 includes/command_line/commands_list.c	query_names_walk	stem	args->name	1	bounded	26be2e94180f0cd7	the check above refuses a stem of QUERY_NAME_MAX_LEN or more, the room of stem
 includes/learn/cross.c	query_list_carried	s_other.qry	args->latest	1	bounded	a1f006bf8a672922	the one caller passes latest, a QUERY_PATH_MAX_LEN local that latest_run writes by a line of its room, and s_other.qry is QUERY_PATH_MAX_LEN
-includes/learn/learn_files.c	query_words_text	text	args->text	1	bounded	bacdc23256657f9e	each text row is QUERY_PATH_MAX_LEN; the callers pass QUERY_PATH_MAX_LEN locals that lines fill, a 64-byte reader and a 32-byte count
+includes/learn/learn_files.c	query_words_text	text	args->text	1	bounded	d06fc7f20172e3df	each text row is QUERY_WORD_TEXT_MAX; the callers pass locals that lines fill, of QUERY_WORD_TEXT_MAX, of QUERY_PATH_MAX_LEN, of 64 bytes and of 32
 includes/learn/learn_steps.c	query_offline_files	args->machine	files->machine	1	bounded	6eaa43a78d633cbe	files->machine is a QUERY_PATH_MAX_LEN field, and the one caller passes a QUERY_PATH_MAX_LEN local
 includes/learn/learn_steps.c	query_offline_files	args->costs	files->costs	1	bounded	4cabd92d80125384	files->costs is a QUERY_PATH_MAX_LEN field, and the one caller passes a QUERY_PATH_MAX_LEN local
 includes/learn/learn_steps.c	query_offline_files	args->record	files->record	1	bounded	857d92e33a20eaf7	files->record is a QUERY_PATH_MAX_LEN field, and the one caller passes a QUERY_PATH_MAX_LEN local
@@ -242,12 +240,12 @@ includes/learn/pairs_modes.c	query_text_identity	run_folder	folder	1	bounded	1bc
 includes/runs/query_run.c	query_run_writer	args->run->writer.qry	args->qry	1	bounded	93273014294b0799	the callers give context->open, the QRY variable read in a path's room, or a full path of the same room
 includes/runs/query_run.c	query_run_writer	args->run->writer.top	root	1	bounded	2be37354f9796901	root is the context's s_root, of QUERY_PATH_MAX_LEN
 includes/runs/query_run.c	query_run_start	run->folder	args->folder	1	bounded	842ecf51f08c99ce	the line above joins the folder and the run's name into a QUERY_PATH_MAX_LEN room and refuses one that does not fit, and run->folder is QUERY_PATH_MAX_LEN
-includes/runs/query_run.c	query_run_read	args->run->read.path[args->run->read.count]	args->paths_characters[at]	1	bounded	dcb7df8caa3ca3cf	the loop refuses a path of QUERY_PATH_MAX_LEN or more before it gets here, the room of a record
+includes/runs/query_run.c	query_run_read	args->run->read.path[args->run->read.count]	args->paths_characters[at]	1	bounded	aa117124344ff4f6	the loop refuses a path of QUERY_PATH_MAX_LEN or more before it gets here, the room of a record
 includes/runs/query_run.c	query_run_leave	args->run->left.path[args->run->left.count]	args->paths_characters[at]	1	bounded	bb6a0f912213f6ba	both callers in stick.c give locals of QUERY_PATH_MAX_LEN, the room of a record
 includes/runs/retention.c	query_folder_level	args->all->found[at]	args->folder	1	bounded	7897cfa621c273b7	each row is QUERY_PATH_MAX_LEN; a nested folder comes from a QUERY_PATH_MAX_LEN local that the walk writes by a line and refuses when it does not fit, and the top one is the query's root, a QUERY_PATH_MAX_LEN room filled by a line in query_commands.c
 includes/runs/retention.c	query_writer_get	writer->qry	args->qry	1	bounded	615647d28949e96e	the three callers give list paths or a local, each of QUERY_PATH_MAX_LEN
-includes/runs/retention.c	query_writers_read	names[rates]	name	1	bounded	d40d1b34e92997a2	name is the tail of a runs_alloc path, a QUERY_PATH_MAX_LEN row that the walk writes by a line, and each names row is QUERY_PATH_MAX_LEN
+includes/runs/retention.c	query_writers_read	names[rates]	name	1	bounded	1d9b2999d67e37db	name is the tail of a runs_alloc path, a QUERY_PATH_MAX_LEN row that the walk writes by a line, and each names row is QUERY_PATH_MAX_LEN
 includes/runs/retention.c	query_retention_folder	newest_path	(list_entries.count != 0u) ? list_entries.path[0] : ""	1	bounded	623ba32db6909a15	a list path of QUERY_PATH_MAX_LEN, or an empty text, into a local of that room
 includes/runs/retention_part.c	query_on_the_part	plain	args->apps	1	bounded	8c27cf59a3c76240	plain is a cell of size plus 1 bytes, measured from the same text the copy takes
-includes/runs/writer_records.c	query_writer_records_import_list	names	args->list_entries	1	bounded	9444f61e27df520c	names is a cell of size plus 1 bytes, measured from the same text the copy takes
+includes/runs/writer_records.c	query_writer_records_import_list	names	args->list_entries	1	bounded	6e0102956f4f8f6b	names is a cell of size plus 1 bytes, measured from the same text the copy takes
 ui/query/src/tools/query_programs.c	query_cl_install	s_walk.folder	s_bases[base]	1	bounded	2c78e2aa6937ece8	the source is one of two literals, each shorter than the QUERY_PATH_MAX_LEN folder
