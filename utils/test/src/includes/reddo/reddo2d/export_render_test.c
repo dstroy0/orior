@@ -143,6 +143,74 @@ static int file_has(const char *part)
                       .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_FILE)) != 0;
 }
 
+static Reddo2dExportPreview s_preview;
+
+// The frame `frame` of the export of the settings previewed, with its picture in the raster of the check
+static unsigned int previewed(unsigned int frame)
+{
+    PlatformText pixels;
+    platform_text_begun(&pixels, sizeof(s_pixels), (unsigned int)g_view_owner->place, PLATFORM_TIER_MOVABLE);
+    const unsigned int answer = EMBED_CALL(
+        reddo2d_export.previewed, Reddo2dExportCfg, .text = s_text, .length = sizeof(s_text) - 1u, .folder = s_root,
+        .settings_read = &s_settings, .animation = 0u, .skin = REDDO2D_NONE, .sheet = &s_sheet, .owner = g_view_owner,
+        .line_out = &s_line, .step_out = &s_step, .frame = frame, .preview_out = &s_preview, .pixels_out = &pixels);
+    s_raster.width = s_preview.shown[0];
+    s_raster.height = s_preview.shown[1];
+    const int whole = (answer == REDDO2D_READ) &&
+                      platform_text_read(&pixels, 0ULL, s_pixels,
+                                         (unsigned long long)s_raster.width * s_raster.height * sizeof(Color));
+    platform_text_ended(&pixels);
+    return whole ? REDDO2D_READ : ((answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer);
+}
+
+static void previewed_checked(void)
+{
+    const unsigned long long before = mmgr_owner_in_use(g_view_owner);
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.max_bounds = 1u;
+    s_settings.scale = 200.0;
+    cli_check((previewed(3u) == REDDO2D_READ) && (s_preview.frame == 3u) && (s_preview.frames == 10u) &&
+                  (s_preview.width == 56u) && (s_preview.height == 20u) && (s_preview.shown[0] == 56u) &&
+                  (pixel(12u, 5u) == CHECK_RED) && (pixel(11u, 5u) == 0u) && (pixel(32u, 5u) == 0u),
+              "a preview gives a frame of the export, at the size of its file");
+    const int drew = drawn("preview/", REDDO2D_NONE) == REDDO2D_READ;
+    unsigned long long bytes = 0ULL;
+    for (unsigned int at = 0u; at < 10u; at += 1u)
+    {
+        char name[] = "preview/move_0.png";
+        // the number of a frame is one digit
+        name[sizeof("preview/move_") - 1u] = (char)('0' + (int)at);
+        bytes += file_read(name);
+    }
+    cli_check(drew && (s_preview.bytes >= (bytes - (bytes / 5ULL))) && (s_preview.bytes <= (bytes + (bytes / 5ULL))),
+              "the bytes of a preview are about those of the files");
+    s_settings.fit[0] = 60.0;
+    s_settings.fit[1] = 60.0;
+    s_settings.enlarge = 1u;
+    s_settings.pad = 1u;
+    s_settings.crop_place[0] = 5.0;
+    s_settings.crop_place[1] = -10.0;
+    s_settings.crop_size[0] = 20.0;
+    s_settings.crop_size[1] = 10.0;
+    cli_check((previewed(99u) == REDDO2D_READ) && (s_preview.frame == 9u) && (s_preview.width == 60u) &&
+                  (s_preview.height == 60u) && (s_preview.box[0] == 0u) && (s_preview.box[1] == 15u) &&
+                  (s_preview.box[2] == 60u) && (s_preview.box[3] == 30u) && (s_preview.scale == 3.0f) &&
+                  (s_preview.place[0] == 5.0f) && (s_preview.place[1] == 0.0f),
+              "a preview has the box of Crop in the frame, with its place in the world");
+    static const unsigned int s_kinds[6] = {REDDO2D_FORMAT_GIF,  REDDO2D_FORMAT_APNG, REDDO2D_FORMAT_PSD,
+                                            REDDO2D_FORMAT_JPEG, REDDO2D_FORMAT_AVI,  REDDO2D_FORMAT_MOV};
+    int each = 1;
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        settings_begun(s_kinds[at]);
+        const int own = (previewed(0u) == REDDO2D_READ) && (s_preview.bytes != 0ULL) && (pixel(5u, 5u) != 0u) &&
+                        ((pixel(5u, 5u) & 0x00c00000u) == 0x00c00000u);
+        each = each && own;
+    }
+    cli_check(each, "each format of images has a preview");
+    cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of a preview goes back");
+}
+
 static void packed_checked(void)
 {
     settings_begun(REDDO2D_FORMAT_PNG);
@@ -444,8 +512,8 @@ static void refused_checked(void)
 
 int program_main(int word_count, char **words)
 {
-    static const char *const s_folders[] = {"png",  "bounds", "range", "skins", "each",
-                                            "jpeg", "pair",   "gone",  "packed"};
+    static const char *const s_folders[] = {"png",  "bounds", "range", "skins",  "each",
+                                            "jpeg", "pair",   "gone",  "packed", "preview"};
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
@@ -458,6 +526,7 @@ int program_main(int word_count, char **words)
     }
     frames_checked();
     packed_checked();
+    previewed_checked();
     sizes_checked();
     colors_checked();
     overlay_checked();

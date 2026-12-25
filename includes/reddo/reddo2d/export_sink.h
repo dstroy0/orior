@@ -52,6 +52,10 @@ unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args);
 unsigned int reddo2d_export_sink_put(const Reddo2dExportSinkCfg *args);
 // the file of `sink` closed after its last frame, with `out` as for the call above
 unsigned int reddo2d_export_sink_closed(const Reddo2dExportSinkCfg *args);
+// The raster `raster` as a frame of the settings `settings_read`, with no file. The bytes that it takes in a file go
+// into `size_out`. Its pixels take the colors that a reader of the file shows, and they carry their alpha. `out` is as
+// for the put, and the answer is that of the put
+unsigned int reddo2d_export_sink_measured(const Reddo2dExportSinkCfg *args);
 
 struct Reddo2dExportSinkCfg
 {
@@ -71,6 +75,7 @@ struct Reddo2dExportSinkCfg
     unsigned int merged;
     unsigned char *out;
     unsigned long long room;
+    unsigned long long *size_out;
     const CellOwner *owner;
 };
 
@@ -81,14 +86,16 @@ typedef struct
     unsigned int (*opened)(const Reddo2dExportSinkCfg *args);
     unsigned int (*put)(const Reddo2dExportSinkCfg *args);
     unsigned int (*closed)(const Reddo2dExportSinkCfg *args);
+    unsigned int (*measured)(const Reddo2dExportSinkCfg *args);
 } Reddo2dExportSinkNs;
-EMBED_TABLE_LAYOUT(Reddo2dExportSinkNs, room, extension, opened, put, closed);
+EMBED_TABLE_LAYOUT(Reddo2dExportSinkNs, room, extension, opened, put, closed, measured);
 EMBED_TABLE_STORAGE Reddo2dExportSinkNs reddo2d_export_sink EMBED_UNUSED = {
     .room = reddo2d_export_sink_room,
     .extension = reddo2d_export_sink_extension,
     .opened = reddo2d_export_sink_opened,
     .put = reddo2d_export_sink_put,
     .closed = reddo2d_export_sink_closed,
+    .measured = reddo2d_export_sink_measured,
 };
 
 #endif

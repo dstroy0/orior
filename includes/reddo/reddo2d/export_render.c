@@ -5,6 +5,8 @@
 // of the images of each pose. The second pass draws each pose into its file (export_sink.c). Both passes step the
 // physics the same way, and so they give the same poses.
 //
+// A preview has a second pass that draws one frame, gives its pixels to the caller, and ends there.
+//
 // With Pack, the frames of an export of PNG files go into a texture atlas, and no frame has a file (export_frames.c).
 //
 // A file of frames has the box of all its frames, and an image of one frame has the box of that frame. With Maximum
@@ -13,6 +15,7 @@
 #include "../../compositor/compositor.h"
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
+#include "../../raster/raster_resampled.h"
 #include "../../raster/raster_smooth.h"
 #include "../../raster/raster_straight.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -32,6 +35,7 @@
 // the passes of the walk
 #define RENDER_BOUNDS 0u
 #define RENDER_DRAW 1u
+#define RENDER_PREVIEW 2u
 // The parts of a picture: its background, its images, and the bones with the other attachments
 #define RENDER_GROUND 1u
 #define RENDER_IMAGES 2u
@@ -70,8 +74,8 @@ typedef struct
 //
 // The files follow with their count, and the file
 // and the frame of the walk. Then come the outlines of a pose with their places, and the images of the attachments.
-// Next are the open file, the raster of a frame, and the room of the encoder. Last are the bytes of the frames of a
-// video, and the frames that wait for the pack
+// Next are the open file, the raster of a frame, and the room of the encoder. Then come the bytes of the frames of a
+// video, and the frames that wait for the pack. Last are the frames that the pass of a preview went by
 typedef struct
 {
     const Reddo2dExportCfg *args;
@@ -101,6 +105,7 @@ typedef struct
     unsigned long long room_bytes;
     unsigned int *sizes;
     ExportFrames packed;
+    unsigned int passed;
 } ExportRender;
 
 // 1 where each frame of the export has a file of its own
@@ -677,10 +682,87 @@ static unsigned int render_layers_drawn(ExportRender *render, unsigned int at)
                : answer;
 }
 
+// The raster `raster` put onto the text of a preview, with its longer side at REDDO2D_EXPORT_PREVIEW_SIDE at most
+static unsigned int render_picture_put(const ExportRender *render, const Raster *raster)
+{
+    const Reddo2dExportCfg *const args = render->args;
+    unsigned int *const sides = args->preview_out->shown;
+    const unsigned int longest = (raster->width > raster->height) ? raster->width : raster->height;
+    const unsigned int most = (longest < REDDO2D_EXPORT_PREVIEW_SIDE) ? longest : REDDO2D_EXPORT_PREVIEW_SIDE;
+    // each side is under 2^15 pixels, and a product of two fits an unsigned int
+    const unsigned int across = (raster->width * most) / longest;
+    const unsigned int down = (raster->height * most) / longest;
+    Raster picture = {.width = (across != 0u) ? across : 1u, .height = (down != 0u) ? down : 1u};
+    sides[0] = picture.width;
+    sides[1] = picture.height;
+    const size_t bytes = (size_t)picture.width * picture.height * sizeof(Color);
+    unsigned int answer = REDDO2D_READ;
+    if (most == longest)
+    {
+        (void)mmgr_line_put_n(&args->pixels_out->line, (const char *)(const void *)raster->pixels, bytes);
+    }
+    else
+    {
+        picture.pixels = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
+        if (picture.pixels == NULL)
+        {
+            return REDDO2D_NO_CELL;
+        }
+        answer = (EMBED_CALL(raster_resample.put, RasterResampledCfg, .target = &picture, .source = raster,
+                             .way = RASTER_RESAMPLED_AUTO) != 0u)
+                     ? REDDO2D_READ
+                     : REDDO2D_RANGE;
+        (void)mmgr_line_put_n(&args->pixels_out->line, (const char *)(const void *)picture.pixels, bytes);
+        g_platform_guard->buf_release(picture.pixels, args->owner);
+    }
+    return ((answer == REDDO2D_READ) && !mmgr_line_ok(&args->pixels_out->line)) ? REDDO2D_NO_CELL : answer;
+}
+
+// The pose of the render drawn as the frame of a preview, at the size of the file `at`. REDDO2D_STOPPED ends the walk
+static unsigned int render_previewed(ExportRender *render, unsigned int at)
+{
+    const RenderFile *const file = &render->files[at];
+    Reddo2dExportPreview *const preview = render->args->preview_out;
+    const unsigned int format = render->settings->format;
+    Raster raster;
+    unsigned long long size = 0ULL;
+    unsigned int answer = render_painted(render, file, RENDER_EACH, &raster);
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_export_sink.measured, Reddo2dExportSinkCfg, .settings_read = render->settings,
+                              .raster = &raster, .out = render->room, .room = render->room_bytes, .size_out = &size,
+                              .owner = render->args->owner)
+                 : answer;
+    // a video has a frame for each of its times, and a PSD has its merged image too
+    const int video = (format == REDDO2D_FORMAT_AVI) || (format == REDDO2D_FORMAT_MOV);
+    const unsigned int times = video ? render->times : (render->frames + ((format == REDDO2D_FORMAT_PSD) ? 1u : 0u));
+    *preview = (Reddo2dExportPreview){
+        .frame = render->passed,
+        .frames = render->frames,
+        .width = file->width,
+        .height = file->height,
+        .box = {file->left, file->top, file->view.width, file->view.height},
+        .scale = file->view.scale,
+        .place = {-file->view.x / file->view.scale, -file->view.y / file->view.scale},
+        // a frame is under 2^31 bytes, and the times are 2^20 at most
+        .bytes = size * times,
+    };
+    answer = (answer == REDDO2D_READ) ? render_picture_put(render, &raster) : answer;
+    return (answer == REDDO2D_READ) ? REDDO2D_STOPPED : answer;
+}
+
 // The pose of the render at the frame `index` of the animation `animation` in the skin `skin`, for the file `at`. The
-// first pass boxes it, and the second one draws it. It stays for `times` frames
+// first pass boxes it, and the second one draws it. The pass of a preview goes on to its frame. The pose stays for
+// `times` frames
 static unsigned int render_visited(ExportRender *render, const RenderFile *named, unsigned int at, unsigned int times)
 {
+    if (render->pass == RENDER_PREVIEW)
+    {
+        const unsigned int last = render->frames - 1u;
+        const unsigned int wanted = (render->args->frame < last) ? render->args->frame : last;
+        const int here = render->passed == wanted;
+        render->passed += here ? 0u : 1u;
+        return here ? render_previewed(render, at) : REDDO2D_READ;
+    }
     if (render->pass == RENDER_DRAW)
     {
         return render_layered(render->settings) ? render_layers_drawn(render, at)
@@ -859,8 +941,8 @@ static unsigned int render_packed(ExportRender *render)
                  : REDDO2D_TEXT_LONG;
 }
 
-// The two passes of the render, with the cells of the second one
-static unsigned int render_ran(ExportRender *render)
+// The two passes of the render, with the cells of the second one, which is `pass`
+static unsigned int render_ran(ExportRender *render, unsigned int pass)
 {
     const Reddo2dExportCfg *const args = render->args;
     Reddo2dBakeView view = {.width = 1u, .height = 1u, .scale = 1.0f};
@@ -885,12 +967,13 @@ static unsigned int render_ran(ExportRender *render)
     }
     render->raster.pixels = (Color *)(void *)cell;
     render->room = cell + raster;
-    const int packs = render_packs(render->settings);
+    const int packs = (pass == RENDER_DRAW) && render_packs(render->settings);
     answer = packs ? EMBED_CALL(reddo2d_export_frames.begun, ExportFramesCfg, .frames = &render->packed,
                                 .count = render->frames, .owner = args->owner)
                    : REDDO2D_READ;
     answer = (answer == REDDO2D_READ) ? render_bake_begun(render, &view) : answer;
-    answer = (answer == REDDO2D_READ) ? render_walked(render, RENDER_DRAW) : answer;
+    answer = (answer == REDDO2D_READ) ? render_walked(render, pass) : answer;
+    answer = (answer == REDDO2D_STOPPED) ? REDDO2D_READ : answer;
     g_platform_guard->buf_release(cell, args->owner);
     if (packs)
     {
@@ -900,7 +983,8 @@ static unsigned int render_ran(ExportRender *render)
     return answer;
 }
 
-unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args)
+// The skeleton of the call read and rendered, with `pass` as its second pass
+static unsigned int render_called(const Reddo2dExportCfg *args, unsigned int pass)
 {
     Reddo2dSheet *const sheet = args->sheet;
     const Reddo2dExportSettings *const settings = args->settings_read;
@@ -931,7 +1015,7 @@ unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args)
         void *const tables = (answer == REDDO2D_READ) ? render_tables_laid(render) : NULL;
         if (tables != NULL)
         {
-            answer = render_ran(render);
+            answer = render_ran(render, pass);
             EMBED_CALL(reddo2d_bake.pose_ended, Reddo2dBakeCfg, .pose_bake = &sheet->pose_bake, .owner = args->owner);
             g_platform_guard->buf_release(tables, args->owner);
         }
@@ -947,4 +1031,14 @@ unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args)
     }
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = sheet, .owner = args->owner);
     return answer;
+}
+
+unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args)
+{
+    return render_called(args, RENDER_DRAW);
+}
+
+unsigned int reddo2d_export_previewed(const Reddo2dExportCfg *args)
+{
+    return render_called(args, RENDER_PREVIEW);
 }

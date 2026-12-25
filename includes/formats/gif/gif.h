@@ -69,6 +69,9 @@ unsigned long long gif_frame_bound(const GifCfg *args);
 // GIF_DITHER_FULL. `alpha_type` and `alpha_option` are the way and the range of the alpha dither. `quality` is from 1
 // to GIF_QUALITY_MOST, with 0 for the default.
 //
+// Where `shown` is not NULL, each of its pixels takes the color that a reader of the file shows. It has the size of
+// the frame, and it can be `raster`.
+//
 // The answer is GIF_WRITTEN, or why not:
 // - GIF_RANGE for a value outside its range.
 // - GIF_LARGE for a room below the bound of the frame.
@@ -84,6 +87,7 @@ struct GifCfg
     unsigned int height;
     int forever;
     const Raster *raster;
+    Raster *shown;
     unsigned int colors;
     unsigned int color_dither;
     unsigned int alpha_threshold;

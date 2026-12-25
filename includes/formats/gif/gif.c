@@ -704,6 +704,12 @@ unsigned int gif_frame(const GifCfg *args)
     unsigned char *const indexes = (unsigned char *)colors;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = errors, .val = 0, .bytes = errors_bytes);
     gif_indexes_put(args, work, taken, indexes, errors);
+    for (unsigned long long at = 0ULL; (args->shown != NULL) && (at < pixels); at += 1ULL)
+    {
+        // the index after the palette's last is the empty one
+        const unsigned int entry = indexes[at];
+        args->shown->pixels[at] = (entry < work->palette_count) ? (work->palette[entry] | 0xff000000u) : 0u;
+    }
     unsigned int bits = 1u;
     while ((1u << bits) < (work->palette_count + empty))
     {

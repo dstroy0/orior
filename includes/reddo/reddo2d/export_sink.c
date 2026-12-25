@@ -8,6 +8,7 @@
 #include "../../codecs/deflate/deflate.h"
 #include "../../formats/avi/avi.h"
 #include "../../formats/gif/gif.h"
+#include "../../formats/jpeg/jpeg.h"
 #include "../../formats/jpeg/jpeg_write.h"
 #include "../../formats/mov/mov.h"
 #include "../../formats/png/apng.h"
@@ -192,23 +193,24 @@ static unsigned int sink_delay(Reddo2dExportSink *sink, unsigned int times, doub
     return (unsigned int)((delay > most) ? most : delay);
 }
 
-// The frame of a GIF put into `out`
-static unsigned int sink_gif_put(const Reddo2dExportSinkCfg *args, unsigned int delay, unsigned long long *size)
+// The frame of a GIF put into `out`. Its colors go into `shown` where that is not NULL
+static unsigned int sink_gif_put(const Reddo2dExportSinkCfg *args, unsigned int delay, Raster *shown,
+                                 unsigned long long *size)
 {
     const Reddo2dExportSettings *const settings = args->sink->settings;
     const unsigned int ground = (settings->transparent == 0u)      ? GIF_GROUND_FULL
                                 : (settings->has_background != 0u) ? GIF_GROUND_MATTE
                                                                    : GIF_GROUND_EMPTY;
     const Color color = (settings->has_background != 0u) ? (settings->background | 0xff000000u) : SINK_GROUND;
-    return EMBED_CALL(formats_gif.frame, GifCfg, .width = args->raster->width, .height = args->raster->height,
-                      .raster = args->raster, .colors = sink_whole(settings->colors, GIF_COLORS_MIN, GIF_COLORS_MAX),
-                      .color_dither = sink_dither(settings->color_dither),
-                      .alpha_threshold = sink_whole(settings->alpha_threshold, 0u, 255u),
-                      .alpha_dither = sink_dither(settings->alpha_dither), .alpha_type = settings->alpha_dither_type,
-                      .alpha_option = settings->alpha_dither_option,
-                      .quality = sink_whole(settings->quality, 1u, GIF_QUALITY_MOST), .ground_kind = ground,
-                      .ground = color, .delay = delay, .out = args->out, .room = args->room, .size_out = size,
-                      .owner = args->owner);
+    return EMBED_CALL(
+        formats_gif.frame, GifCfg, .width = args->raster->width, .height = args->raster->height, .raster = args->raster,
+        .shown = shown, .colors = sink_whole(settings->colors, GIF_COLORS_MIN, GIF_COLORS_MAX),
+        .color_dither = sink_dither(settings->color_dither),
+        .alpha_threshold = sink_whole(settings->alpha_threshold, 0u, 255u),
+        .alpha_dither = sink_dither(settings->alpha_dither), .alpha_type = settings->alpha_dither_type,
+        .alpha_option = settings->alpha_dither_option, .quality = sink_whole(settings->quality, 1u, GIF_QUALITY_MOST),
+        .ground_kind = ground, .ground = color, .delay = delay, .out = args->out, .room = args->room, .size_out = size,
+        .owner = args->owner);
 }
 
 // The frame of `args` encoded into its room at `from`, with its bytes into `size`. The colors of a raster with an alpha
@@ -388,7 +390,7 @@ unsigned int reddo2d_export_sink_put(const Reddo2dExportSinkCfg *args)
     if (format == REDDO2D_FORMAT_GIF)
     {
         const unsigned int delay = sink_delay(sink, args->times, SINK_GIF_PARTS, GIF_DELAY_MAX);
-        const unsigned int written = sink_gif_put(args, delay, &size);
+        const unsigned int written = sink_gif_put(args, delay, NULL, &size);
         answer = (written == GIF_WRITTEN)   ? sink_grown(sink, args->out, size)
                  : (written == GIF_NO_CELL) ? REDDO2D_NO_CELL
                                             : REDDO2D_RANGE;
@@ -415,6 +417,52 @@ unsigned int reddo2d_export_sink_put(const Reddo2dExportSinkCfg *args)
     answer = sink_encoded(args, 0u, &size);
     sink->put += 1u;
     return (answer == REDDO2D_READ) ? sink_grown(sink, args->out, size) : answer;
+}
+
+unsigned int reddo2d_export_sink_measured(const Reddo2dExportSinkCfg *args)
+{
+    const Reddo2dExportSettings *const settings = args->settings_read;
+    Raster *const raster = args->raster;
+    Reddo2dExportSink sink = {.settings = settings, .width = raster->width, .height = raster->height, .frames = 1u};
+    Reddo2dExportSinkCfg frame = *args;
+    frame.sink = &sink;
+    if (settings->format == REDDO2D_FORMAT_GIF)
+    {
+        const unsigned int written = sink_gif_put(&frame, 1u, raster, args->size_out);
+        return (written == GIF_WRITTEN) ? REDDO2D_READ : ((written == GIF_NO_CELL) ? REDDO2D_NO_CELL : REDDO2D_RANGE);
+    }
+    // both sides of a raster widen to a size
+    const size_t pixels = (size_t)raster->width * raster->height;
+    unsigned int answer = REDDO2D_READ;
+    if (settings->format == REDDO2D_FORMAT_PSD)
+    {
+        for (size_t at = 0u; at < pixels; at += 1u)
+        {
+            raster->pixels[at] = raster_straight(raster->pixels[at]);
+        }
+        unsigned int sizes[PSD_CHANNELS] = {0u, 0u, 0u, 0u};
+        answer = sink_psd_answer(EMBED_CALL(formats_psd.layer, PsdCfg, .width = raster->width, .height = raster->height,
+                                            .layers = 1u, .encoding = sink_layered(settings),
+                                            .level = sink_level(settings), .sizes = sizes, .raster = raster,
+                                            .out = args->out, .room = args->room, .size_out = args->size_out));
+    }
+    else
+    {
+        answer = sink_encoded(&frame, 0u, args->size_out);
+    }
+    if ((answer == REDDO2D_READ) && sink_jpeg(settings))
+    {
+        // a JPEG has no alpha, and the loss of its colors shows
+        const unsigned int read = EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = args->out, .size = *args->size_out,
+                                             .raster = raster, .capacity = pixels, .width_max = raster->width,
+                                             .height_max = raster->height, .owner = args->owner);
+        return (read == JPEG_READ) ? REDDO2D_READ : ((read == JPEG_NO_CELL) ? REDDO2D_NO_CELL : REDDO2D_RANGE);
+    }
+    for (size_t at = 0u; at < pixels; at += 1u)
+    {
+        raster->pixels[at] = raster_premultiplied(raster->pixels[at]);
+    }
+    return answer;
 }
 
 // the index and the head of an AVI, or the description and the head of a MOV, put in a cell of the owner

@@ -14,6 +14,26 @@
 
 typedef struct Reddo2dExportCfg Reddo2dExportCfg;
 
+// the most pixels of a side of the picture of a preview
+#define REDDO2D_EXPORT_PREVIEW_SIDE 2048u
+
+// A frame of an export on show. First are the place of the frame, the count of the frames, and the size of the frame.
+// Then comes the box of the skeleton or of Crop in it, as left, top, width and height. `scale` is the pixels of a unit,
+// and `place` is the left and the top of the box in the world. `bytes` is about the size of all files of the export,
+// from the bytes of this frame. Last is the size of the picture
+typedef struct
+{
+    unsigned int frame;
+    unsigned int frames;
+    unsigned int width;
+    unsigned int height;
+    unsigned int box[4];
+    float scale;
+    float place[2];
+    unsigned long long bytes;
+    unsigned int shown[2];
+} Reddo2dExportPreview;
+
 // the forms of the data export: the JSON of Spine, and its binary
 #define REDDO2D_EXPORT_JSON 0u
 #define REDDO2D_EXPORT_BINARY 1u
@@ -74,6 +94,13 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args);
 // - REDDO2D_TABLE_FULL for more than 1048576 frames, and REDDO2D_TOO_LARGE for a side past REDDO2D_PNG_SIDE.
 // - REDDO2D_UNWRITTEN for a file that does not write, and REDDO2D_NO_CELL.
 unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args);
+// The frame `frame` of an export of images, as the Preview of Spine shows it, with no file. The call does not read
+// `out` or `notes_out`. The frame counts over all files of the export, and one past the last frame gives the last.
+//
+// The facts of the export go into `preview_out`. The pixels go onto `pixels_out`, which the caller begins, and each
+// color carries its alpha. A side past REDDO2D_EXPORT_PREVIEW_SIDE shrinks there. The answers are those of
+// reddo2d_export_rendered
+unsigned int reddo2d_export_previewed(const Reddo2dExportCfg *args);
 // The export that the format of `settings_read` asks for, into the folder `out`, which has no `/` at its end. A data
 // format goes through reddo2d_export_data, with the settings in place of the arguments. A format of images goes through
 // reddo2d_export_rendered. The answer is that of the call
@@ -120,19 +147,24 @@ struct Reddo2dExportCfg
     const unsigned int *pins_read;
     unsigned int pins;
     const Reddo2dPose *pose_read;
+    unsigned int frame;
+    Reddo2dExportPreview *preview_out;
+    PlatformText *pixels_out;
 };
 
 typedef struct
 {
     unsigned int (*data)(const Reddo2dExportCfg *args);
     unsigned int (*rendered)(const Reddo2dExportCfg *args);
+    unsigned int (*previewed)(const Reddo2dExportCfg *args);
     unsigned int (*ran)(const Reddo2dExportCfg *args);
     unsigned int (*folder)(const Reddo2dExportCfg *args);
 } Reddo2dExportNs;
-EMBED_TABLE_LAYOUT(Reddo2dExportNs, data, rendered, ran, folder);
+EMBED_TABLE_LAYOUT(Reddo2dExportNs, data, rendered, previewed, ran, folder);
 EMBED_TABLE_STORAGE Reddo2dExportNs reddo2d_export EMBED_UNUSED = {
     .data = reddo2d_export_data,
     .rendered = reddo2d_export_rendered,
+    .previewed = reddo2d_export_previewed,
     .ran = reddo2d_export_ran,
     .folder = reddo2d_export_folder,
 };
