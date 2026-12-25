@@ -136,11 +136,11 @@ CHAIN_FORMATS=("${FILE_DEFS_FORMATS[@]}" "${CHAIN_BASE[@]}")
 CHAIN_INTEGERS=("${EXACT_TYPES_ARITHMETIC[@]}")
 # the run channel, the overseer and the interface, which the checks of a round link. The run channel reads a probe's
 # schedule through the vendor's tables, as the carrier does
-CHAIN_CHANNEL=("$PROTOCOL/teacher/run_channel/run_channel.c")
+CHAIN_CHANNEL=("$PROTOCOL/teacher/run_channel/run_channel.c" "$PROTOCOL/teacher/run_channel/run_channel_lines.c")
 CHAIN_BESIDE=("$PROTOCOL/overseer/overseer.c" "$INTERFACE/lstar_interface.c"
     "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c"
     "$NVIDIA/tables/nvidia_print.c" "$NVIDIA/sass_machine/schedule.c")
-# the check of the scheduler includes the source of the run channel, and links the rest alone
+# the check of the scheduler includes the source of the run channel, and links the rest alone, its logic among them
 CHAIN_ROUND=("${CHAIN_CHANNEL[@]}" "${CHAIN_BESIDE[@]}")
 # the teacher's sources but its program, khw_learn.c, which the relation's check and the frame round's check link
 TEACHER=()
@@ -242,7 +242,7 @@ chain_programs()
         "$TOP/includes/file_defs/krs/krs_write/krs_write_words.c" "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" \
         "${CHAIN_FORMATS[@]}"
     chain_program survivors_check "$CHECKS/lstar/protocol/survivors_check.c" "$PROTOCOL/gate/survivors.c" "${CHAIN_BASE[@]}"
-    chain_program scheduler_check "$CHECKS/lstar/protocol/scheduler_check.c" "$PROTOCOL/order/scheduler.c" \
+    chain_program scheduler_check "$CHECKS/lstar/protocol/scheduler_check.c" "$PROTOCOL/order/scheduler.c" "$PROTOCOL/teacher/run_channel/run_channel_lines.c" \
         "${CHAIN_BESIDE[@]}" "${CHAIN_FORMATS[@]}"
     chain_program overseer_check "$CHECKS/lstar/protocol/overseer_check.c" "${CHAIN_ROUND[@]}" "${CHAIN_FORMATS[@]}"
     chain_program record_identity_check "$CHECKS/lstar/protocol/record_identity_check.c" "${CHAIN_ROUND[@]}" \
