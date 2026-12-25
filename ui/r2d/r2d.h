@@ -229,8 +229,8 @@ int r2d_exported(const R2dWordsCfg *args);
 // images into the atlas of the name. The answer is the exit of the program (r2d_pack.c)
 int r2d_packed(const R2dWordsCfg *args);
 
-// The word `unpack`: `r2d unpack <atlas> <folder> [<pages>] [--unpremultiply]` writes each image of the atlas into the
-// folder. The answer is the exit of the program (r2d_pack.c)
+// The word `unpack`: `r2d unpack <atlas> <folder> [<pages>] [--unpremultiply] [--project <skeleton>]` writes each image
+// of the atlas into the folder. The answer is the exit of the program (r2d_pack.c)
 int r2d_unpacked(const R2dWordsCfg *args);
 
 // a path, and the text for the name of its file, of REDDO2D_CHAIN_BYTES bytes

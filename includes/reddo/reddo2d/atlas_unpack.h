@@ -8,6 +8,7 @@
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"
+#include "sheet.h"
 
 typedef struct Reddo2dAtlasUnpackCfg Reddo2dAtlasUnpackCfg;
 
@@ -15,8 +16,14 @@ typedef struct Reddo2dAtlasUnpackCfg Reddo2dAtlasUnpackCfg;
 // `pages`, or beside the atlas where `pages` is NULL. The colors of a page with `pma: true` go back to straight ones,
 // and so do those of each page where `straight` is 1. The count of the images goes into `count_out`.
 //
-// The cells come from `owner` on the temporary tier, and go back before the call returns. The answer is REDDO2D_READ, a
-// refusal of the read of the atlas (atlas.h), a refusal of a page (image_file.h), or one of these:
+// An atlas by Polygons has parts of other images in the box of an image. The skeletons `projects_read` give the meshes
+// of the images. The pixels outside the triangles of an image that only meshes show are then clear. `sheet` is the room
+// for the read of a skeleton, and it can be NULL with no skeleton.
+//
+// The cells come from `owner` on the temporary tier and the movable tier, and go back before the call returns.
+//
+// The answer is REDDO2D_READ or a refusal. It is that of the read of the atlas (atlas.h), of a page (image_file.h) or of
+// a skeleton (sheet.h), or one of these:
 // - REDDO2D_NAME_UNKNOWN for an atlas that does not open.
 // - REDDO2D_UNKNOWN for a region whose name goes out of the folder, such as `../a`.
 // - REDDO2D_RANGE for a region past its page or past its image, or with a turn that is not a quarter.
@@ -32,6 +39,9 @@ struct Reddo2dAtlasUnpackCfg
     const char *pages;
     const char *out;
     unsigned int straight;
+    const char *const *projects_read;
+    unsigned int projects;
+    Reddo2dSheet *sheet;
     unsigned int *count_out;
     char *refused_out;
     unsigned int *line_out;

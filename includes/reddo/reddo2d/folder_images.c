@@ -155,9 +155,7 @@ static void folder_recorded(FolderWalk *walk, unsigned int above)
     folder_cut(walk, was);
 }
 
-// the number after the last `_` of the `length` bytes at `name` into `index`: the bytes before that `_`, or `length`
-// where the name has no number there
-static size_t folder_index(const char *name, size_t length, embed_i32 *index)
+size_t reddo2d_folder_image_index(const char *name, size_t length, embed_i32 *index)
 {
     static const char s_digits[] = "0123456789";
     const char *const line = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = length, .byte = '_');
@@ -202,7 +200,7 @@ static void folder_image_named(const FolderWalk *walk, const Reddo2dPackSettings
         length -= (size_t)(slash + 1 - name);
         name = slash + 1;
     }
-    length = (settings->use_indexes != 0u) ? folder_index(name, length, &image->index) : length;
+    length = (settings->use_indexes != 0u) ? reddo2d_folder_image_index(name, length, &image->index) : length;
     // the name is under REDDO2D_CHAIN_BYTES, as the path in the folder is
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->name, .src = name, .bytes = length);
     const char *dot = walk->args->chained ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = image->name,

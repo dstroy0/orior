@@ -23,7 +23,6 @@ typedef struct Reddo2dAtlasPackCfg Reddo2dAtlasPackCfg;
 // the image. Then `uvs` is the box of the UVs of its meshes: the left, the top, the right and the foot. `whole` is 1
 // where a region shows the image, which Polygons then packs by its box.
 //
-//
 // `patch` is 1 for a ninepatch, which keeps its whitespace and does not turn. `split` is its left, its right, its top
 // and its foot where `has_split` is 1, and `pad` is the same for its content
 typedef struct

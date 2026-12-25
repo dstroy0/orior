@@ -230,6 +230,12 @@ static const char s_meshed[] = "skeleton meshed\nsize 40 40\nfps 10\nimages imag
                                "attachment root.torso.body mesh path body width 8 height 8\n"
                                "uvs 0 0 0.5 0 0.5 1 0 1\ntriangles 0 1 2 0 2 3\nvertices 0 0 4 0 4 8 0 8\nend\nend\n";
 
+// the same mesh, which shows the image with the index 7
+static const char s_indexed[] = "skeleton indexed\nsize 40 40\nfps 10\nimages images\nbone root\n"
+                                "slot root.torso attachment body\nskin default\n"
+                                "attachment root.torso.body mesh path body_7 width 8 height 8\n"
+                                "uvs 0 0 0.5 0 0.5 1 0 1\ntriangles 0 1 2 0 2 3\nvertices 0 0 4 0 4 8 0 8\nend\nend\n";
+
 static void meshes_checked(void)
 {
     static Color s_pixels[64];
@@ -248,6 +254,13 @@ static void meshes_checked(void)
     cli_check((packed("project/images", "kept", "project/meshed.skeleton") == REDDO2D_READ) &&
                   (atlas_read("kept/ui.atlas") == 1u) && (region_of("body", REDDO2D_ATLAS_NO_INDEX).width == 4u),
               "with a skeleton, an image keeps the box of its mesh");
+    raster_written("project/images/body_7.png", &raster);
+    text_written("project/indexed.skeleton", s_indexed);
+    s_packer.use_indexes = 1u;
+    cli_check((packed("project/images", "indexed", "project/indexed.skeleton") == REDDO2D_READ) &&
+                  (atlas_read("indexed/ui.atlas") == 2u) && (region_of("body", 7).width == 4u) &&
+                  (region_of("body", REDDO2D_ATLAS_NO_INDEX).width == 1u),
+              "with Indexes, an image with the index of a mesh keeps its box");
 }
 
 // Two images of 32 by 32 whose meshes are the two halves of a box, and one that a region shows too
@@ -333,14 +346,19 @@ static void source_checked(void)
               "Attachments packs the images on show alone, and an atlas for each skeleton has its name");
 }
 
-// the atlas `relative` of the check unpacked into the folder `out` of the check
-static unsigned int unpacked(const char *relative, const char *out, unsigned int *count)
+// the atlas `relative` of the check unpacked into the folder `out` of the check, with the skeleton `project`, NULL for
+// none
+static unsigned int unpacked(const char *relative, const char *out, const char *project, unsigned int *count)
 {
     char path[PATH_MAX_LEN];
     char into[PATH_MAX_LEN];
+    char skeleton[PATH_MAX_LEN];
+    path_of((project != NULL) ? project : "", skeleton);
+    const char *const projects[] = {skeleton};
     path_of(relative, path);
     path_of(out, into);
     return EMBED_CALL(reddo2d_atlas_unpack.unpacked, Reddo2dAtlasUnpackCfg, .path = path, .out = into,
+                      .projects_read = projects, .projects = (project != NULL) ? 1u : 0u, .sheet = &s_sheet,
                       .count_out = count, .refused_out = s_refused, .line_out = &s_line, .owner = g_view_owner);
 }
 
@@ -382,6 +400,42 @@ static int images_same(const char *one, const char *other)
            pixels_near(s_pixels[0], s_pixels[1], rasters[0].width * rasters[0].height);
 }
 
+// the count of the pixels of the image file `relative` with the color `color`, and the pixel `x`, `y` into `one`
+static unsigned int pixels_counted(const char *relative, Color color, unsigned int x, unsigned int y, Color *one)
+{
+    static Color s_pixels[CHECK_SIDE * CHECK_SIDE];
+    char path[PATH_MAX_LEN];
+    path_of(relative, path);
+    Raster raster = {.width = CHECK_SIDE, .height = CHECK_SIDE, .pixels = s_pixels};
+    const unsigned int answer = EMBED_CALL(reddo2d_image_file.read, Reddo2dImageFileCfg, .path = path,
+                                           .raster = &raster, .owner = g_view_owner);
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < (CHECK_SIDE * CHECK_SIDE)); at += 1u)
+    {
+        count += (s_pixels[at] == color) ? 1u : 0u;
+    }
+    *one = s_pixels[(y * CHECK_SIDE) + x];
+    return count;
+}
+
+static void cleared_checked(void)
+{
+    const Color red = 0xffff0000u;
+    const Color green = 0xff00ff00u;
+    unsigned int count = 0u;
+    Color corner = 0u;
+    Color inside = 0u;
+    cli_check((unpacked("polygons/ui.atlas", "joined", NULL, &count) == REDDO2D_READ) && (count == 3u) &&
+                  (pixels_counted("joined/low.png", green, 0u, 0u, &corner) != 0u),
+              "with no skeleton, an image from Polygons has parts of the other images");
+    cli_check((unpacked("polygons/ui.atlas", "cleared", "halved/halved.skeleton", &count) == REDDO2D_READ) &&
+                  (count == 3u) && (pixels_counted("cleared/low.png", green, 31u, 0u, &corner) == 0u) &&
+                  (corner == 0u) && (pixels_counted("cleared/low.png", red, 0u, 31u, &inside) > 512u) &&
+                  (inside == red) &&
+                  (pixels_counted("cleared/both.png", 0xff0000ffu, 0u, 31u, &inside) == (CHECK_SIDE * CHECK_SIDE)),
+              "with a skeleton, the pixels outside the meshes are clear, and an image of a region is whole");
+}
+
 static void unpack_checked(void)
 {
     // three bars, which a page of 16 pixels across takes with a turn. No two pixels of one have the same color
@@ -411,24 +465,24 @@ static void unpack_checked(void)
     cli_check((answer == REDDO2D_READ) && (atlas_read("barred/ui.atlas") == 3u) &&
                   ((s_regions[0].rotate + s_regions[1].rotate + s_regions[2].rotate) > 0.0f),
               "a bar turns on a page that is not wide");
-    cli_check((unpacked("barred/ui.atlas", "unbarred", &count) == REDDO2D_READ) && (count == 3u) &&
+    cli_check((unpacked("barred/ui.atlas", "unbarred", NULL, &count) == REDDO2D_READ) && (count == 3u) &&
                   images_same("bars/one_1.png", "unbarred/one_1.png") &&
                   images_same("bars/one_2.png", "unbarred/one_2.png") &&
                   images_same("bars/deep/three.png", "unbarred/deep/three.png"),
               "the unpack gives each image back, with no turn and with its whitespace");
     s_packer.premultiply = 1u;
     cli_check((packed("bars", "carried", NULL) == REDDO2D_READ) &&
-                  (unpacked("carried/ui.atlas", "uncarried", &count) == REDDO2D_READ) &&
+                  (unpacked("carried/ui.atlas", "uncarried", NULL, &count) == REDDO2D_READ) &&
                   images_same("bars/deep/three.png", "uncarried/deep/three.png"),
               "the colors of a page with pma go back to straight ones");
-    cli_check((unpacked("patched/ui.atlas", "unpatched", &count) == REDDO2D_READ) && (count == 1u) &&
+    cli_check((unpacked("patched/ui.atlas", "unpatched", NULL, &count) == REDDO2D_READ) && (count == 1u) &&
                   images_same("patch/panel.9.png", "unpatched/panel.9.png"),
               "a ninepatch comes back with its lines");
     text_written("barred/out.atlas", "ui.png\nsize:16,16\na\nbounds:0,0,2,2\n../../b\nbounds:0,0,2,2\n");
-    cli_check((unpacked("barred/out.atlas", "unsafe", &count) == REDDO2D_UNKNOWN) && (s_line == 5u),
+    cli_check((unpacked("barred/out.atlas", "unsafe", NULL, &count) == REDDO2D_UNKNOWN) && (s_line == 5u),
               "a name that goes out of the folder refuses at its line");
     text_written("barred/past.atlas", "ui.png\nsize:16,16\na\nbounds:10,0,20,2\n");
-    cli_check((unpacked("barred/past.atlas", "unsafe", &count) == REDDO2D_RANGE) && (s_line == 3u),
+    cli_check((unpacked("barred/past.atlas", "unsafe", NULL, &count) == REDDO2D_RANGE) && (s_line == 3u),
               "a region past its page refuses at its line");
 }
 
@@ -465,6 +519,7 @@ int program_main(int argument_count, char **argument_values)
     polygons_checked();
     source_checked();
     unpack_checked();
+    cleared_checked();
     refused_checked();
     cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of a pack goes back, after a refusal too");
     return cli_on_check();

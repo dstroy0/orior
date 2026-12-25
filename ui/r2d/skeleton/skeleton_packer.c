@@ -63,7 +63,8 @@ unsigned int r2d_skeleton_packer_unpacked(const R2dSkeletonPackerCfg *args)
     unsigned int images = 0u;
     const unsigned int answer =
         EMBED_CALL(reddo2d_atlas_unpack.unpacked, Reddo2dAtlasUnpackCfg, .path = args->path, .pages = args->pages,
-                   .out = args->out, .straight = args->straight, .count_out = &images, .refused_out = args->refused_out,
-                   .line_out = args->line_out, .owner = args->owner);
+                   .out = args->out, .straight = args->straight, .projects_read = args->projects_read,
+                   .projects = args->projects, .sheet = args->sheet, .count_out = &images,
+                   .refused_out = args->refused_out, .line_out = args->line_out, .owner = args->owner);
     return packer_answered(args, answer);
 }

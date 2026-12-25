@@ -17,7 +17,8 @@ unsigned int r2d_skeleton_packer_loaded(const R2dSkeletonPackerCfg *args);
 // The path of the refusal goes into `refused_out`, of REDDO2D_ART_PATH bytes, and its line into `line_out`
 unsigned int r2d_skeleton_packer_packed(const R2dSkeletonPackerCfg *args);
 // The images of the atlas at `path` written into the folder `out`, with straight colors where `straight` is 1. The
-// answer and its refusal are those of the pack
+// meshes of the skeletons say which pixels of an image from Polygons stay. The answer and its refusal are those of the
+// pack
 unsigned int r2d_skeleton_packer_unpacked(const R2dSkeletonPackerCfg *args);
 
 struct R2dSkeletonPackerCfg

@@ -5,13 +5,26 @@
 // gives the packer the triangles of each image side by side (texture_mask.h)
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
-#include "bake_internal.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "export_internal.h"
+#include "folder_images.h"
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"
 
 // the bytes of the records at most
 #define TRIANGLES_BYTES (64ULL << 20u)
+
+size_t export_name_length(const char *one, const Reddo2dAtlasImage *other)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = REDDO2D_CHAIN_BYTES);
+    if (other->index == REDDO2D_ATLAS_NO_INDEX)
+    {
+        return length;
+    }
+    embed_i32 index = REDDO2D_ATLAS_NO_INDEX;
+    const size_t before = reddo2d_folder_image_index(one, length, &index);
+    return (index == other->index) ? before : 0u;
+}
 
 int export_groups_masked(const Reddo2dAtlasGroup *groups, unsigned int count)
 {
@@ -73,7 +86,7 @@ unsigned int export_triangles_put(const Reddo2dExportCfg *args, const Reddo2dAtl
             }
             for (unsigned int one = 0u; one < count; one += 1u)
             {
-                if ((images[one].whole == 0u) && meets(named.name, images[one].name))
+                if ((images[one].whole == 0u) && meets(named.name, &images[one]))
                 {
                     triangles_mesh_put(skeleton, mesh, one, triangles);
                 }

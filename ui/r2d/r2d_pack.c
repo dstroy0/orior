@@ -6,11 +6,13 @@
 // The third argument is the path of a settings file where a file is at that path. The atlas then has the name `<name>`,
 // or that of the settings file. Else the argument is the name of the atlas, and the packer has the settings that Spine
 // starts from. A `pack.json` in a folder of images changes the settings for that folder.
-// Each `--project` gives a skeleton, and the images that its meshes show keep the boxes of those meshes.
 //
-// The word `unpack` is `r2d unpack <atlas> <folder> [<pages>] [--unpremultiply]`. It writes each image of the atlas
-// into the folder (atlas_unpack.h). The pages are in the folder `<pages>`, or beside the atlas. The work of the two
-// words is that of the two panes of r2d (skeleton_packer.h).
+// Each `--project` gives a skeleton, and the images that its meshes show keep the boxes of those meshes.
+// The word `unpack` is `r2d unpack <atlas> <folder> [<pages>] [--unpremultiply] [--project <skeleton>]`. It writes each
+// image of the atlas into the folder (atlas_unpack.h). The pages are in the folder `<pages>`, or beside the atlas. With
+// `--project`, the pixels outside the meshes of an image from Polygons are clear.
+//
+// The work of the two words is that of the two panes of r2d (skeleton_packer.h).
 //
 // The two words open no window. A refusal goes to the standard error with the path of its file, the line and the reason
 #include "../../includes/command_line/command_line_base_calls.h"
@@ -23,22 +25,31 @@
 #define R2D_PACK_OWNER g_r2d_owner
 // the arguments of an unpack at most, the two words of the program among them
 #define R2D_UNPACK_ARGUMENTS 5u
-// the skeletons of a pack at most
+// the option for straight colors
+#define R2D_UNPACK_STRAIGHT "--unpremultiply"
+// the skeletons of a pack or of an unpack at most
 #define R2D_PACK_PROJECTS 64u
 // the arguments before the first option, the two words of the program among them
 #define R2D_PACK_ARGUMENTS 6u
 
-// the words of a pack: the images, the folder, the name or the settings, and the name, NULL for each that is not there.
-// Then come the skeletons and their count
+// The words of a pack: the images, the folder, the name or the settings, and the name. Those of an unpack are the
+// atlas, the folder and the pages. A word that is not there is NULL. Then come the skeletons and their count, and 1 in
+// `straight` for the option of an unpack
 typedef struct
 {
     const char *words[R2D_PACK_ARGUMENTS];
     const char *projects[R2D_PACK_PROJECTS];
     unsigned int projects_count;
+    unsigned int straight;
 } R2dPackWords;
 
-// the arguments of the word put into `words`. 1, or 0 where they are not those of a pack
-static int pack_words_read(const R2dWordsCfg *args, R2dPackWords *words)
+// a run of r2d packs one folder or unpacks one atlas
+static R2dPackWords s_words;
+static Reddo2dSheet s_sheet;
+
+// The arguments of the word put into `words`. The answer is the count of those that are no option, or 0 where they are
+// those of no pack and of no unpack
+static unsigned int pack_words_read(const R2dWordsCfg *args, R2dPackWords *words)
 {
     unsigned int count = 0u;
     for (int at = 0; at < args->count; at += 1)
@@ -54,6 +65,11 @@ static int pack_words_read(const R2dWordsCfg *args, R2dPackWords *words)
             words->projects[words->projects_count] = args->words[at];
             words->projects_count += 1u;
         }
+        else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = R2D_UNPACK_STRAIGHT,
+                            .cap = sizeof(R2D_UNPACK_STRAIGHT)))
+        {
+            words->straight = 1u;
+        }
         else if (count < R2D_PACK_ARGUMENTS)
         {
             words->words[count] = word;
@@ -64,7 +80,7 @@ static int pack_words_read(const R2dWordsCfg *args, R2dPackWords *words)
             return 0;
         }
     }
-    return count >= (R2D_PACK_ARGUMENTS - 1u);
+    return count;
 }
 
 // the refusal `answer` at the line `line` of the file at `path` said. The answer is 1
@@ -88,25 +104,8 @@ static int pack_refused(const char *path, unsigned int answer, unsigned int line
 
 int r2d_unpacked(const R2dWordsCfg *args)
 {
-    static const char s_option[] = "--unpremultiply";
-    const char *words[R2D_UNPACK_ARGUMENTS] = {NULL};
-    unsigned int count = 0u;
-    unsigned int straight = 0u;
-    int right = 1;
-    for (int at = 0; at < args->count; at += 1)
-    {
-        const char *const word = args->words[at];
-        const int option =
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_option, .cap = sizeof(s_option)) != 0;
-        straight |= option ? 1u : 0u;
-        right = right && (option || (count < R2D_UNPACK_ARGUMENTS));
-        if (!option && right)
-        {
-            words[count] = word;
-            count += 1u;
-        }
-    }
-    if (!right || (count < (R2D_UNPACK_ARGUMENTS - 1u)))
+    const unsigned int count = pack_words_read(args, &s_words);
+    if ((count < (R2D_UNPACK_ARGUMENTS - 1u)) || (count > R2D_UNPACK_ARGUMENTS))
     {
         EMBED_CALL(r2d_said, R2dCfg, .text = command_line_message("r2d.unpack-usage"));
         EMBED_CALL(r2d_said, R2dCfg, .text = "\n");
@@ -114,19 +113,19 @@ int r2d_unpacked(const R2dWordsCfg *args)
     }
     char refused[REDDO2D_ART_PATH] = {0};
     unsigned int line = 0u;
-    const unsigned int answer = EMBED_CALL(r2d_skeleton_packer.unpacked, R2dSkeletonPackerCfg, .path = words[2],
-                                           .out = words[3], .pages = words[4], .straight = straight,
-                                           .refused_out = refused, .line_out = &line, .owner = R2D_PACK_OWNER);
+    const unsigned int answer =
+        EMBED_CALL(r2d_skeleton_packer.unpacked, R2dSkeletonPackerCfg, .path = s_words.words[2],
+                   .out = s_words.words[3], .pages = s_words.words[4], .straight = s_words.straight,
+                   .projects_read = s_words.projects, .projects = s_words.projects_count, .sheet = &s_sheet,
+                   .refused_out = refused, .line_out = &line, .owner = R2D_PACK_OWNER);
     return (answer == REDDO2D_READ) ? 0 : pack_refused(refused, answer, line);
 }
 
 int r2d_packed(const R2dWordsCfg *args)
 {
     // a run of r2d packs one folder
-    static R2dPackWords s_words;
     static Reddo2dExportSettings s_settings;
-    static Reddo2dSheet s_sheet;
-    if (!pack_words_read(args, &s_words))
+    if ((pack_words_read(args, &s_words) < (R2D_PACK_ARGUMENTS - 1u)) || (s_words.straight != 0u))
     {
         EMBED_CALL(r2d_said, R2dCfg, .text = command_line_message("r2d.pack-usage"));
         EMBED_CALL(r2d_said, R2dCfg, .text = "\n");

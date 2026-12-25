@@ -17,10 +17,12 @@
 #include "art.h"
 #include "atlas.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "export_internal.h"
 #include "image_file.h"
 #include "memoria_operor/memoria_operor.h"
 #include "ninepatch.h"
 #include "png_write.h"
+#include "texture_mask.h"
 #include "verba_scribo/verba_linea.h"
 
 // the bytes of an atlas at most
@@ -28,12 +30,15 @@
 // the permission bits of a folder that the call makes
 #define UNPACK_MODE 0755u
 
-// an unpack: its call, the atlas, and the page at hand
+// An unpack: its call, the atlas, and the page at hand. With skeletons, `images` has what their meshes show of each
+// region, in the order of the regions, and `triangles` has the triangles. Else `images` is NULL
 typedef struct
 {
     const Reddo2dAtlasUnpackCfg *args;
     Reddo2dAtlas atlas;
     Raster page;
+    Reddo2dAtlasImage *images;
+    ExportTriangles triangles;
 } AtlasUnpack;
 
 // the refusal `answer` of the file at `path`, with that path for the caller
@@ -118,6 +123,50 @@ static int unpack_pixels_put(const AtlasUnpack *unpack, const Reddo2dAtlasRegion
     return 1;
 }
 
+// The pixels of `raster` outside the triangles of the region `at` made clear, where only meshes show it. The answer is
+// REDDO2D_READ or REDDO2D_NO_CELL
+static unsigned int unpack_masked(const AtlasUnpack *unpack, unsigned int at, const Raster *raster)
+{
+    const Reddo2dAtlasRegion *const region = &unpack->atlas.regions[at];
+    const CellOwner *const owner = unpack->args->owner;
+    const Reddo2dAtlasImage *const image = (unpack->images != NULL) ? &unpack->images[at] : NULL;
+    const unsigned int first = texture_mask_first(unpack->triangles.table, unpack->triangles.count, at);
+    const unsigned int end = texture_mask_first(unpack->triangles.table, unpack->triangles.count, at + 1u);
+    if ((image == NULL) || (image->whole != 0u) || (region->has_split != 0u) || (first == end) ||
+        (region->width == 0u) || (region->height == 0u))
+    {
+        return REDDO2D_READ;
+    }
+    // the box of the region is inside its image, as the copy of its pixels checks
+    const Reddo2dTextureImage box = {.width = region->original_width,
+                                     .height = region->original_height,
+                                     .left = (unsigned int)region->offset_x,
+                                     .top = region->original_height - (unsigned int)region->offset_y - region->height,
+                                     .trim_width = region->width,
+                                     .trim_height = region->height};
+    const unsigned int words = PACK_GROUND_WORDS(box.trim_width);
+    embed_u64 *const mask = g_platform_guard->temporary_buf_alloc(
+        texture_mask_words(box.trim_width, box.trim_height) * sizeof(embed_u64), owner);
+    if (mask == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    texture_mask_drawn(&box, unpack->triangles.table + first, end - first, mask);
+    for (unsigned int line = 0u; line < box.trim_height; line += 1u)
+    {
+        Color *const row = raster->pixels + ((size_t)(box.top + line) * raster->width) + box.left;
+        const embed_u64 *const bits = mask + ((size_t)line * words);
+        for (unsigned int across = 0u; across < box.trim_width; across += 1u)
+        {
+            // the bit of the pixel, 0 or 1, becomes a word of 0 or of all ones
+            const Color kept = 0u - (Color)((bits[across / PACK_GROUND_BITS] >> (across % PACK_GROUND_BITS)) & 1ULL);
+            row[across] &= kept;
+        }
+    }
+    g_platform_guard->buf_release(mask, owner);
+    return REDDO2D_READ;
+}
+
 // the raster `raster` written as the PNG at `path`, in a folder that the call makes
 static unsigned int unpack_written(const AtlasUnpack *unpack, char *path, const Raster *raster)
 {
@@ -168,9 +217,10 @@ static int unpack_path(const AtlasUnpack *unpack, const Reddo2dAtlasRegion *regi
     return mmgr_line_finish(&line) != 0u;
 }
 
-// The image of `region` made in a cell and written. The answer is REDDO2D_READ or a refusal
-static unsigned int unpack_region(const AtlasUnpack *unpack, const Reddo2dAtlasRegion *region)
+// The image of the region `at` made in a cell and written. The answer is REDDO2D_READ or a refusal
+static unsigned int unpack_region(const AtlasUnpack *unpack, unsigned int at)
 {
+    const Reddo2dAtlasRegion *const region = &unpack->atlas.regions[at];
     const CellOwner *const owner = unpack->args->owner;
     const Reddo2dAtlasPage *const page = &unpack->atlas.pages[region->page];
     const unsigned int edge = (region->has_split != 0u) ? 1u : 0u;
@@ -199,6 +249,7 @@ static unsigned int unpack_region(const AtlasUnpack *unpack, const Reddo2dAtlasR
     EMBED_CALL(memor.set, MemoriaCfg, .dst = raster.pixels, .val = 0u, .bytes = bytes);
     const unsigned int straight = ((unpack->args->straight != 0u) || (page->pma != 0u)) ? 1u : 0u;
     unsigned int answer = unpack_pixels_put(unpack, region, straight, edge, &raster) ? REDDO2D_READ : REDDO2D_RANGE;
+    answer = (answer == REDDO2D_READ) ? unpack_masked(unpack, at, &raster) : answer;
     if ((answer == REDDO2D_READ) && (edge != 0u))
     {
         Reddo2dAtlasImage lines = {.has_split = region->has_split, .has_pad = region->has_pad};
@@ -258,7 +309,7 @@ static unsigned int unpack_page(AtlasUnpack *unpack, unsigned int at)
     {
         if (unpack->atlas.regions[region].page == at)
         {
-            answer = unpack_region(unpack, &unpack->atlas.regions[region]);
+            answer = unpack_region(unpack, region);
             const int named = (answer != REDDO2D_READ) && (args->refused_out[0] == '\0');
             *args->line_out = named ? unpack->atlas.regions[region].line : *args->line_out;
             answer = named ? unpack_refused(args, args->path, answer) : answer;
@@ -267,6 +318,42 @@ static unsigned int unpack_page(AtlasUnpack *unpack, unsigned int at)
     }
     g_platform_guard->buf_release(unpack->page.pixels, args->owner);
     return answer;
+}
+
+// What the meshes of the skeletons show of each region read into a cell and into the triangles. The answer is
+// REDDO2D_READ or a refusal
+static unsigned int unpack_projects(AtlasUnpack *unpack)
+{
+    const Reddo2dAtlasUnpackCfg *const args = unpack->args;
+    const unsigned int count = unpack->atlas.regions_count;
+    if ((args->projects == 0u) || (count == 0u))
+    {
+        return REDDO2D_READ;
+    }
+    // the regions are no more than the bytes of the atlas, and the product fits a size
+    const size_t bytes = (size_t)count * sizeof(Reddo2dAtlasImage);
+    unpack->images = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
+    if (unpack->images == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = unpack->images, .val = 0u, .bytes = bytes);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const Reddo2dAtlasRegion *const region = &unpack->atlas.regions[at];
+        unpack->images[at].index = (region->index >= 0) ? region->index : REDDO2D_ATLAS_NO_INDEX;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = unpack->images[at].name, .src = region->name,
+                   .bytes = REDDO2D_CHAIN_BYTES);
+    }
+    unsigned int step = 0u;
+    const Reddo2dExportCfg call = {.projects_read = args->projects_read,
+                                   .projects = args->projects,
+                                   .refused_out = args->refused_out,
+                                   .sheet = args->sheet,
+                                   .owner = args->owner,
+                                   .line_out = args->line_out,
+                                   .step_out = &step};
+    return export_projects_boxed(&call, unpack->images, count, &unpack->triangles);
 }
 
 // The `length` bytes at `text` read as the atlas of the unpack, and the images of each page written. The answer is
@@ -296,10 +383,14 @@ static unsigned int unpack_text(AtlasUnpack *unpack, const char *text, unsigned 
                                    .pages_room = pages};
     answer = EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length, .atlas = &unpack->atlas,
                         .line_out = args->line_out, .owner = args->owner);
-    answer = (answer == REDDO2D_READ) ? answer : unpack_refused(args, args->path, answer);
+    answer = (answer == REDDO2D_READ) ? unpack_projects(unpack) : unpack_refused(args, args->path, answer);
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < unpack->atlas.pages_count); at += 1u)
     {
         answer = unpack_page(unpack, at);
+    }
+    if (unpack->images != NULL)
+    {
+        g_platform_guard->buf_release(unpack->images, args->owner);
     }
     g_platform_guard->buf_release(cell, args->owner);
     return answer;
@@ -327,9 +418,12 @@ unsigned int reddo2d_atlas_unpacked(const Reddo2dAtlasUnpackCfg *args)
     }
     unsigned long long got = 0ULL;
     AtlasUnpack unpack = {.args = args};
+    const Reddo2dExportCfg call = {.owner = args->owner};
+    export_triangles_begun(&call, &unpack.triangles);
     const unsigned int answer = platform_file_read(args->path, text, size, &got)
                                     ? unpack_text(&unpack, text, (unsigned int)got)
                                     : unpack_refused(args, args->path, REDDO2D_NAME_UNKNOWN);
+    export_triangles_ended(&call, &unpack.triangles);
     g_platform_guard->buf_release(text, args->owner);
     return answer;
 }

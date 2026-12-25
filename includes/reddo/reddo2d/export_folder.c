@@ -14,30 +14,31 @@
 // the bytes of the text of a skeleton at most
 #define FOLDER_SKELETON_BYTES (1ULL << 26u)
 
-// 1 where the shorter of the two paths `one` and `other` is the end of the longer one, from the start of a folder
-static int export_paths_meet(const char *one, const char *other)
+// 1 where the shorter of the path `one` and the path of `other` is the end of the longer one, from the start of a
+// folder
+static int export_paths_meet(const char *one, const Reddo2dAtlasImage *other)
 {
-    const size_t lengths[2] = {EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = REDDO2D_CHAIN_BYTES),
-                               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other, .cap = REDDO2D_CHAIN_BYTES)};
+    const size_t lengths[2] = {export_name_length(one, other),
+                               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other->name, .cap = REDDO2D_CHAIN_BYTES)};
     const int first = lengths[0] >= lengths[1];
-    const char *const longer = first ? one : other;
-    const char *const shorter = first ? other : one;
+    const char *const longer = first ? one : other->name;
+    const char *const shorter = first ? other->name : one;
     const size_t bytes = first ? lengths[1] : lengths[0];
     const size_t before = (first ? lengths[0] : lengths[1]) - bytes;
     return (bytes != 0u) && ((before == 0u) || (longer[before - 1u] == '/')) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = longer + before, .other = shorter, .bytes = bytes) == 0);
 }
 
-// The boxes of the meshes of `found` added to the images of the folder. A box goes round the box that is there
-static void export_folder_boxed(const ExportImages *found, Reddo2dFolderImages *images)
+// The boxes of the meshes of `found` added to the `count` images. A box goes round the box that is there
+static void export_folder_boxed(const ExportImages *found, Reddo2dAtlasImage *images, unsigned int count)
 {
     for (unsigned int at = 0u; at < found->count; at += 1u)
     {
         const ExportImage *const own = &found->images[at];
-        for (unsigned int one = 0u; one < images->count; one += 1u)
+        for (unsigned int one = 0u; one < count; one += 1u)
         {
-            Reddo2dAtlasImage *const image = &images->images[one];
-            if (!export_paths_meet(own->name, image->name))
+            Reddo2dAtlasImage *const image = &images[one];
+            if (!export_paths_meet(own->name, image))
             {
                 continue;
             }
@@ -69,10 +70,10 @@ static int export_folder_of(const char *path, char *folder)
     return mmgr_line_finish(&line) != 0u;
 }
 
-// The skeleton at `path` read, and the boxes of its meshes put on the images of the folder. The triangles of the meshes
-// go into `triangles`. The answer is REDDO2D_READ or a refusal, with its line and its step in the call
-static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const char *path, Reddo2dFolderImages *images,
-                                         ExportTriangles *triangles)
+// The skeleton at `path` read, and the boxes of its meshes put on the `count` images. The triangles of the meshes go
+// into `triangles`. The answer is REDDO2D_READ or a refusal, with its line and its step in the call
+static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const char *path, Reddo2dAtlasImage *images,
+                                         unsigned int count, ExportTriangles *triangles)
 {
     char folder[REDDO2D_ART_PATH];
     unsigned long long size = 0ULL;
@@ -112,8 +113,8 @@ static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const cha
         }
         if (answer == REDDO2D_READ)
         {
-            export_folder_boxed(&found, images);
-            answer = export_triangles_put(args, images->images, images->count, export_paths_meet, triangles);
+            export_folder_boxed(&found, images, count);
+            answer = export_triangles_put(args, images, count, export_paths_meet, triangles);
         }
         if (found.images != NULL)
         {
@@ -123,6 +124,23 @@ static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const cha
     }
     g_platform_guard->buf_release(text, args->owner);
     return answer;
+}
+
+unsigned int export_projects_boxed(const Reddo2dExportCfg *args, Reddo2dAtlasImage *images, unsigned int count,
+                                   ExportTriangles *triangles)
+{
+    for (unsigned int at = 0u; at < args->projects; at += 1u)
+    {
+        const unsigned int answer = export_project_boxed(args, args->projects_read[at], images, count, triangles);
+        if (answer != REDDO2D_READ)
+        {
+            VerbaLinea line = mmgr_line_over(args->refused_out, REDDO2D_ART_PATH);
+            mmgr_line_put(&line, args->projects_read[at]);
+            (void)mmgr_line_finish(&line);
+            return answer;
+        }
+    }
+    return export_triangles_sorted(args, triangles);
 }
 
 unsigned int reddo2d_export_folder(const Reddo2dExportCfg *args)
@@ -139,18 +157,8 @@ unsigned int reddo2d_export_folder(const Reddo2dExportCfg *args)
     }
     ExportTriangles triangles;
     export_triangles_begun(args, &triangles);
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < args->projects); at += 1u)
-    {
-        answer = export_project_boxed(args, args->projects_read[at], &images, &triangles);
-        if (answer != REDDO2D_READ)
-        {
-            VerbaLinea line = mmgr_line_over(args->refused_out, REDDO2D_ART_PATH);
-            mmgr_line_put(&line, args->projects_read[at]);
-            (void)mmgr_line_finish(&line);
-        }
-    }
+    answer = export_projects_boxed(args, images.images, images.count, &triangles);
     unsigned int refused = REDDO2D_NONE;
-    answer = (answer == REDDO2D_READ) ? export_triangles_sorted(args, &triangles) : answer;
     answer =
         (answer == REDDO2D_READ)
             ? EMBED_CALL(reddo2d_atlas_pack.packed, Reddo2dAtlasPackCfg, .settings_read = args->packer_read,

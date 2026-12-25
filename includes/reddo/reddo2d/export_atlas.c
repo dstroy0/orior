@@ -96,20 +96,23 @@ static Reddo2dAtlasImage export_atlas_of(const ExportImage *image)
     return made;
 }
 
+// 1 where the name `one` of the image of an attachment is the name of `other`, with its index
+static int export_names_meet(const char *one, const Reddo2dAtlasImage *other)
+{
+    const size_t length = export_name_length(one, other);
+    return (length != 0u) &&
+           (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other->name, .cap = REDDO2D_CHAIN_BYTES) == length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other->name, .bytes = length) == 0);
+}
+
 // What the attachments keep of `image` put on it from the image of `found` with its name. With no such image, `image`
 // stays as it is
 static void export_boxes_put(const ExportImages *found, Reddo2dAtlasImage *image)
 {
-    unsigned int low = 0u;
-    unsigned int high = found->count;
-    while (low < high)
+    for (unsigned int at = 0u; at < found->count; at += 1u)
     {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const ExportImage *const own = &found->images[middle];
-        // each name is 0 after its end, and the difference of two bytes fits an int
-        const int order = (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = own->name, .other = image->name,
-                                          .bytes = REDDO2D_CHAIN_BYTES);
-        if (order == 0)
+        const ExportImage *const own = &found->images[at];
+        if (export_names_meet(own->name, image))
         {
             image->covered = own->covered;
             image->whole = own->covered;
@@ -117,8 +120,6 @@ static void export_boxes_put(const ExportImages *found, Reddo2dAtlasImage *image
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->uvs, .src = own->uvs, .bytes = sizeof(image->uvs));
             return;
         }
-        low = (order < 0) ? (middle + 1u) : low;
-        high = (order < 0) ? high : middle;
     }
 }
 
@@ -131,12 +132,6 @@ static const Reddo2dPackSettings *export_packer(const Reddo2dExportCfg *args, Re
     }
     EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = defaults);
     return &defaults->packer;
-}
-
-// 1 where the names `one` and `other` are the same
-static int export_names_meet(const char *one, const char *other)
-{
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = REDDO2D_CHAIN_BYTES) != 0;
 }
 
 static unsigned int export_atlas_ran(ExportAtlas *atlas, const Reddo2dAtlasPackCfg *pack);

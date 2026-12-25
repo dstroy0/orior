@@ -44,8 +44,6 @@ typedef struct Reddo2dExportCfg Reddo2dExportCfg;
 // files of that folder change the settings (folder_images.h). An SVG file is no folder, and its groups go in as for the
 // attachments.
 //
-//
-//
 // Spine has no inline shapes. With `pack` at 1, a region of them goes out as a region of an image, with one pixel for
 // each unit. The name of the image is the skin, the `slot` and the name of the attachment. With no Pack, such a region
 // is a refusal at its line.
