@@ -23,9 +23,8 @@
 
 typedef struct GuiChromeCfg GuiChromeCfg;
 
-// The chrome. It holds the base every frame starts from and the ground under it. Then the base that the last whole
-// frame put down, and whether it holds that base. A frame of changes alone copies its part of the base from there,
-// because the lattice and the grounds change only with a whole frame.
+// The chrome. It holds the base every frame starts from and the ground under it. chrome.c keeps the base that the
+// last whole frame put down.
 //
 // Then the claim, and whether its slides or the beads ran at the last tick. Then the stages of the movement, the stage
 // on show, NULL at rest, and whether the next layout sets out the stages again. Then the strip, the side pane and the
@@ -43,8 +42,6 @@ typedef struct
 {
     Base base;
     Background background_fill;
-    Raster base_retained;
-    int base_retained_whole;
     Autohide claim;
     int autohide_moving;
     int buttons_moving;

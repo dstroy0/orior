@@ -9,6 +9,17 @@
 #include "../../../includes/window/window_calls.h"
 #include "window_ground.h"
 
+// The base that the last whole frame put down, and whether it holds that base. A frame of changes alone copies its part
+// of the base from there, because the lattice and the grounds change only with a whole frame. A program has one
+// chrome. Each call of this file reads and writes the base
+typedef struct
+{
+    Raster raster;
+    int whole;
+} ChromeBase;
+
+static ChromeBase s_chrome_base;
+
 // The chrome of a call, the raster that it draws on and the part of the raster that the call copies
 typedef struct
 {
@@ -32,16 +43,16 @@ EMBED_INLINE const Raster *chrome_ground_read(const ChromeCtx *args)
 // whether the chrome keeps a whole base at the size of `raster`
 EMBED_INLINE int chrome_retained_fits(const ChromeCtx *args)
 {
-    const Raster *const retained = &args->chrome_read->base_retained;
-    return args->chrome_read->base_retained_whole && (retained->pixels != NULL) &&
-           (retained->width == args->raster->width) && (retained->height == args->raster->height);
+    const Raster *const retained = &s_chrome_base.raster;
+    return s_chrome_base.whole && (retained->pixels != NULL) && (retained->width == args->raster->width) &&
+           (retained->height == args->raster->height);
 }
 
 // The part `part` of the kept base copied onto `raster`, row by row. The part lies on both rasters, both of the same
 // size, and its sides are not negative
 EMBED_INLINE void chrome_base_copy(const ChromeCtx *args)
 {
-    const Raster *const retained = &args->chrome_read->base_retained;
+    const Raster *const retained = &s_chrome_base.raster;
     Raster *const raster = args->raster;
     const Rect part = args->part;
     for (int y = part.y; y < part.y + part.height; y += 1)
@@ -56,10 +67,9 @@ EMBED_INLINE void chrome_base_copy(const ChromeCtx *args)
 // changed. Where the block has no place for it, no base stays, and each frame of changes lays its own base
 EMBED_INLINE void chrome_base_retain(const ChromeCtx *args)
 {
-    GuiChrome *const chrome = args->chrome;
     const Raster *const raster = args->raster;
-    Raster *const retained = &chrome->base_retained;
-    chrome->base_retained_whole = 0;
+    Raster *const retained = &s_chrome_base.raster;
+    s_chrome_base.whole = 0;
     if ((retained->pixels == NULL) || (retained->width != raster->width) || (retained->height != raster->height))
     {
         retained->pixels = NULL;
@@ -73,7 +83,7 @@ EMBED_INLINE void chrome_base_retain(const ChromeCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = retained->pixels,
                             .src = raster->pixels,
                             .bytes = (embed_word)raster->width * raster->height * sizeof(Color)});
-    chrome->base_retained_whole = 1;
+    s_chrome_base.whole = 1;
 }
 
 // whether a bead of the strip, the bar, the controls or `buttons_more_read` moves at `time_ms`
@@ -142,8 +152,7 @@ void gui_chrome_end(const GuiChromeCfg *args)
     chrome->stages.stage = NULL;
     chrome->stages.count = 0u;
     chrome->stage = NULL;
-    chrome->base_retained.pixels = NULL;
-    chrome->base_retained_whole = 0;
+    s_chrome_base = (ChromeBase){0};
     chrome->base.tile_red_blue = NULL;
     chrome->base.tile_green = NULL;
     chrome->base.tile_remainder = NULL;
@@ -473,7 +482,7 @@ void gui_chrome_panes(const GuiChromeCfg *args)
     if ((clip.width <= 0) || (clip.height <= 0))
     {
         // the base of a whole frame stays for the frames of changes alone after it
-        EMBED_CALL(chrome_base_retain, ChromeCtx, .chrome = chrome, .raster = raster);
+        EMBED_CALL(chrome_base_retain, ChromeCtx, .raster = raster);
     }
     // the table that the panes lie on: the lattice with the sheet's tint and grain. Each pane gets round corners on it
     const Under table = EMBED_CALL(
