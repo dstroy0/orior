@@ -48,6 +48,10 @@
 #include "../gui/src/window_ground.h"
 #include "console.h"
 #include "game/game_editor.h"
+#include "r2d_bar.h"
+#include "r2d_pace.h"
+#include "r2d_settings.h"
+#include "r2d_started.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
 #include "view/gameview.h"
@@ -56,21 +60,11 @@
 #include "view/skeletonview.h"
 #include "view/viewpanels.h"
 
-// 1 where a menu of the bar or a popup menu has a row whose command is `text`, and else 0. A setting of Preferences is
-// no command
-static int r2d_command_named(const R2dCfg *args);
 // 1 where the reader cannot choose `item` in r2d. No menu has it, or it works on the other kind of file.
 // Else the selection of the game gives it no use
 static int r2d_item_disabled(const CommandLineItem *item);
-// the count of the titles that the bar shows given to the menus, after the titles took their places
-static void r2d_menus_laid(const R2dCfg *args);
 // each open menu closed
 static void r2d_menus_closed(const R2dCfg *args);
-// The rectangles of the titles and of the open menus into `rects_out`, sized for R2D_HIT_CLIENTS. The caption gives
-// way to them. The answer is their count
-static unsigned int r2d_menus_clients(const R2dCfg *args);
-// 1 where the place of `input` is on a title or on an open menu, and else 0
-static int r2d_menus_holds(const R2dCfg *args);
 // The press `input` on a title or on a row of an open menu. A press on neither closes each open menu. 1 where the menus
 // took the press
 static int r2d_menus_pressed(const R2dCfg *args);
@@ -86,18 +80,10 @@ static void r2d_menus_popped(const R2dCfg *args);
 // the end of a rest on a row, which opens the rows beside it
 static void r2d_menus_ticked(const R2dCfg *args);
 
-// 1 where the command `text` is of no use now, and else 0. Step needs a game that plays, or the animate mode of a
-// skeleton. Pause needs the play of a skeleton. No command of the other type of file is of use
-static int r2d_toolbar_off(const R2dCfg *args);
-// 1 where the place of `input` is on a button of the toolbar, and else 0
-static int r2d_toolbar_holds(const R2dCfg *args);
 // the press `input` on a button of the toolbar, which runs its command. 1 where a button took it
 static int r2d_toolbar_pressed(const R2dCfg *args);
 // the button under the move `input` marked, and none for a NULL input
 static void r2d_toolbar_moved(const R2dCfg *args);
-// The label of the button at the place of `input`, with its rectangle in `rects_out` and its command in `command_out`.
-// NULL where no button is there
-static const char *r2d_toolbar_tip(const R2dCfg *args);
 // the command `text` run where it is one of the toolbar: 1, and else 0
 static int r2d_toolbar_run(const R2dCfg *args);
 // the buttons of the toolbar drawn, after a read of the state `shown` of the skeleton editor
@@ -107,13 +93,6 @@ static void r2d_toolbar_drawn(const R2dCfg *args);
 // or the play, or opens and closes Preview or Preferences. Import Spine Skeleton imports the files that its words name.
 // 1 where r2d ran it, 0 with the reason said where it refused it, and REACH_NONE where r2d has no such command
 static int r2d_command_run(const R2dCfg *args);
-// The tools of the strip: those of the game editor where the file of `r2d` is a .game, and else those of the skeleton
-// editor
-static const R2dToolSet *r2d_tool_set(const R2dCfg *args);
-// the place among the tools of `r2d` of the tool whose command is `text`, their count where no tool has it
-static unsigned int r2d_tool_of(const R2dCfg *args);
-// 1 where `text` is the command of a tool of the other kind of file alone, and else 0
-static int r2d_tool_foreign(const R2dCfg *args);
 // The tool `at` of the strip used. For a skeleton, a mode set, a view put at the foot, or the play started or stopped.
 // Preview and Preferences each open or close their window. For a game, the light batches or the 2D profiler opened
 // or closed
@@ -147,8 +126,6 @@ static void r2d_art_changed(void);
 static void r2d_framed(const R2dCfg *args);
 // the pacer, which wakes the window at each deadline that the window gives it, until r2d ends
 static void r2d_paced(void *context);
-// the word of the pacer for the next wake: each refresh, a wait to the next deadline, or still
-static embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args);
 // the pacer told the word of the next wake, where the word changed and r2d does not end
 static void r2d_pace_told(const R2dCfg *args);
 // The chrome begun with the tools of r2d, its eye home in the bar and the claim's switch on. The frame holds one view,
@@ -211,8 +188,6 @@ static void r2d_preferences_play_saved(void);
 static void r2d_scene_begun(const R2dCfg *args);
 // the state of the Scene saved in orior's folder, before the editor closes the game
 static void r2d_scene_ended(const R2dCfg *args);
-// the time of the next frame of Preferences, 0 where none is due
-static unsigned long long r2d_preferences_deadline_ms(const R2dCfg *args);
 // the window of Preferences closed, and its lattice and rasters let go
 static void r2d_preferences_ended(const R2dCfg *args);
 
@@ -221,25 +196,6 @@ static R2d s_r2d;
 
 // the events of the window of r2d
 static const SystemEvents s_r2d_events;
-
-// The message `id` said with the end of a line
-static void r2d_message_said(const char *id)
-{
-    char text[ERR_MSG_MAX_LEN];
-    VerbaLinea said = mmgr_line_over(text, sizeof(text));
-    mmgr_line_put(&said, command_line_message(id));
-    mmgr_line_ch(&said, '\n');
-    (void)mmgr_line_finish(&said);
-    EMBED_CALL(r2d_said, R2dCfg, .text = text);
-}
-
-// The setting `name` read into `value`, sized for `capacity`. 1, or 0 where the setting is not there or is empty
-static int r2d_setting_read(const char *name, char *value, size_t capacity)
-{
-    return EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = name, .value_out = value,
-                      .capacity = capacity) &&
-           (value[0] != '\0');
-}
 
 // The word and the settings of r2d read into `r2d`. They are the path of the file, the top of the tree, and the width
 // of the window of tab. The whole path of the file goes into the state too. 1, or 0 where the path or the top does not
@@ -1081,7 +1037,7 @@ static SidePanes s_r2d_panes;
 static int r2d_chrome_begun(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    const R2dToolSet *const set = r2d_tool_set(args);
+    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = args->r2d);
     // the lights placed over the largest monitor, once: a size of the window moves no light
     EMBED_CALL(lights_table.display, LightsCfg, .width = r2d->monitor_width, .height = r2d->monitor_height);
     r2d->raster = &r2d->framebuffer.raster[0];
@@ -1166,7 +1122,7 @@ static int r2d_chrome_sized(const R2dCfg *args)
     (void)EMBED_CALL(gui_chrome.claim, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
                      .palette = r2d->palette, .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .on = 1,
                      .time_ms = clock_milliseconds());
-    EMBED_CALL(r2d_menus_laid, R2dCfg, .r2d = r2d);
+    EMBED_CALL(r2d_menus_laid, R2dReadCfg, .r2d = r2d);
     r2d->owed = 1;
     return 1;
 }
@@ -1176,7 +1132,7 @@ static unsigned int r2d_chrome_hit(const R2dCfg *args)
     const R2d *const r2d = args->r2d;
     Rect client[R2D_HIT_CLIENTS];
     ViewHits hits = {.client = client,
-                     .clients = EMBED_CALL(r2d_menus_clients, R2dCfg, .r2d = args->r2d, .rects_out = client)};
+                     .clients = EMBED_CALL(r2d_menus_clients, R2dReadCfg, .r2d = args->r2d, .rects_out = client)};
     // the row of the toolbar is the client's too, as in tab
     client[hits.clients] = r2d->frame.reader_bar;
     hits.clients += 1u;
@@ -1234,12 +1190,12 @@ static int r2d_chrome_pointed(const R2dCfg *args)
                           .y = r2d->pointer.y, .shape = r2d->pointer.shape, .shown = 0);
     }
     // over an open menu and over a title the pointer is the arrow, whatever is under the menu
-    if (EMBED_CALL(r2d_menus_holds, R2dCfg, .r2d = r2d, .input = input))
+    if (EMBED_CALL(r2d_menus_holds, R2dReadCfg, .r2d = r2d, .input = input))
     {
         return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &r2d->pointer, .x = input->x,
                           .y = input->y, .shape = POINTER_ARROW, .shown = 1);
     }
-    if (r2d_toolbar_holds(args))
+    if (EMBED_CALL(r2d_toolbar_holds, R2dReadCfg, .r2d = args->r2d, .input = args->input))
     {
         return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &r2d->pointer, .x = input->x,
                           .y = input->y, .shape = POINTER_HAND, .shown = 1);
@@ -1299,7 +1255,7 @@ static int r2d_chrome_pressed(const R2dCfg *args)
     // the tools are fewer than an int counts
     EMBED_CALL(gui_chrome.tool_press, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame, .at = (int)at,
                .time_ms = clock_milliseconds());
-    const R2dToolSet *const set = r2d_tool_set(args);
+    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = args->r2d);
     if (at < set->count)
     {
         (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = set->tools[at].command);
@@ -1336,69 +1292,11 @@ static int r2d_view_saved(R2d *r2d)
     return 1;
 }
 
-// a command that puts a panel on show: its command, whether the panel is one of the middle, and the place of the panel
-typedef struct
-{
-    const char *command;
-    int middle;
-    unsigned int at;
-} ChromePanel;
-
-static const ChromePanel s_panels[] = {
-    {R2D_COMMAND_CONSOLE, 0, R2D_FOOT_CONSOLE},
-    {R2D_COMMAND_PROJECT, 0, R2D_FOOT_PROJECT},
-    {R2D_COMMAND_SCENE, 1, R2D_MIDDLE_SCENE},
-    {R2D_COMMAND_GAME, 1, R2D_MIDDLE_GAME},
-};
-#define CHROME_PANELS ((unsigned int)(sizeof(s_panels) / sizeof(s_panels[0])))
-
-// the panel of the command `name` put on show. 1, or 0 where `name` is no such command
-static int chrome_panel_run(const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < CHROME_PANELS) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = s_panels[at].command, .cap = LABEL_MAX_LEN))
-    {
-        at += 1u;
-    }
-    if (at == CHROME_PANELS)
-    {
-        return 0;
-    }
-    if (s_panels[at].middle)
-    {
-        EMBED_CALL(r2d_view_panels.middled, R2dViewPanelsCfg, .at = s_panels[at].at);
-        EMBED_CALL(gameview_play.focused, GameviewPlayCfg, .on = s_panels[at].at == R2D_MIDDLE_GAME);
-    }
-    else
-    {
-        EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = s_panels[at].at);
-    }
-    return 1;
-}
-
-// the command of each floating pane in the menu Window, in the order of R2D_SKELETON_PANE_*
-static const char *const s_pane_commands[R2D_SKELETON_PANES] = {
-    "r2d-preview",    "r2d-weights",  "r2d-mesh-tools", "r2d-animations", "r2d-skins",   "r2d-playback",
-    "r2d-slot-color", "r2d-ghosting", "r2d-metrics",    "r2d-outline",    "r2d-timeline"};
-
-// the pane whose command is `text`, R2D_SKELETON_PANES where no pane has it
-static unsigned int panes_place(const char *text)
-{
-    unsigned int at = 0u;
-    while ((at < R2D_SKELETON_PANES) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_pane_commands[at], .other = text, .cap = LABEL_MAX_LEN))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
 static int r2d_command_run(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     const char *const name = args->text;
-    if (!EMBED_CALL(r2d_command_named, R2dCfg, .text = name))
+    if (!EMBED_CALL(r2d_command_named, R2dReadCfg, .text = name))
     {
         return REACH_NONE;
     }
@@ -1420,7 +1318,7 @@ static int r2d_command_run(const R2dCfg *args)
         return EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
                           .name = "F") != (int)WORK_PASSED;
     }
-    if (chrome_panel_run(name) || r2d_toolbar_run(args) ||
+    if (r2d_chrome_panel_run(name) || r2d_toolbar_run(args) ||
         EMBED_CALL(r2d_game_camera.commanded, R2dGameEditorCfg, .name = name))
     {
         return 1;
@@ -1435,14 +1333,14 @@ static int r2d_command_run(const R2dCfg *args)
     {
         return helped;
     }
-    const unsigned int pane = panes_place(name);
+    const unsigned int pane = r2d_panes_place(name);
     if ((pane < R2D_SKELETON_PANES) && !r2d->game)
     {
         EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = pane);
         return 1;
     }
-    const unsigned int at = r2d_tool_of(args);
-    if (at == r2d_tool_set(args)->count)
+    const unsigned int at = EMBED_CALL(r2d_tool_of, R2dReadCfg, .r2d = args->r2d, .text = args->text);
+    if (at == EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = args->r2d)->count)
     {
         return r2d_import_run(args);
     }
@@ -1487,7 +1385,7 @@ static void r2d_chrome_tip_cleared(const R2dCfg *args)
 static void r2d_tip_pointed(R2d *r2d, int x, int y)
 {
     static const char *const s_control_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
-    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dCfg, .r2d = r2d);
+    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = r2d);
     const char *label = NULL;
     const char *keys = NULL;
     Rect anchor = {x, y, 1, 1};
@@ -1522,7 +1420,7 @@ static void r2d_tip_pointed(R2d *r2d, int x, int y)
         const char *command = NULL;
         const Input place = {.type = INPUT_MOVED, .x = x, .y = y};
         CommandLineItem item;
-        label = EMBED_CALL(r2d_toolbar_tip, R2dCfg, .r2d = r2d, .input = &place, .rects_out = &anchor,
+        label = EMBED_CALL(r2d_toolbar_tip, R2dReadCfg, .r2d = r2d, .input = &place, .rects_out = &anchor,
                            .command_out = &command);
         keys = ((command != NULL) && menus_named(&(MenusCfg){.name = command, .item = &item})) ? item.keys : NULL;
     }
@@ -1549,18 +1447,12 @@ static void r2d_chrome_moved(const R2dCfg *args)
                    .x = args->input->x, .y = args->input->y, .time_ms = clock_milliseconds());
     r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
     // a menu that is open, or a title, has no tip
-    if ((menus_levels() != 0u) || EMBED_CALL(r2d_menus_holds, R2dCfg, .r2d = r2d, .input = args->input))
+    if ((menus_levels() != 0u) || EMBED_CALL(r2d_menus_holds, R2dReadCfg, .r2d = r2d, .input = args->input))
     {
         EMBED_CALL(r2d_chrome_tip_cleared, R2dCfg, .r2d = r2d);
         return;
     }
     r2d_tip_pointed(r2d, args->input->x, args->input->y);
-}
-
-// 1 where a rest of the pointer shows a tip: Tooltips of the settings of Spine is on
-static int r2d_tips_rest(void)
-{
-    return EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLTIPS);
 }
 
 static void r2d_chrome_ticked(const R2dCfg *args)
@@ -1648,30 +1540,6 @@ static void menus_shut(R2d *r2d)
     }
 }
 
-// What the place x, y is on, one of CLI_HIT_*. The level of the menu goes into `level`, and the place of the title or
-// of the row into `index`
-static unsigned int menus_hit(const R2d *r2d, const Input *input, unsigned int *level, unsigned int *index)
-{
-    return EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = &r2d->menubar, .scale = r2d->frame.scale,
-                      .x = input->x, .y = input->y, .level = level, .index = index);
-}
-
-static int r2d_command_named(const R2dCfg *args)
-{
-    CommandLineItem item;
-    const unsigned int titles = menu_titles();
-    for (unsigned int at = 0u; at < titles; at += 1u)
-    {
-        if (command_line_menu_command(&(CommandsMenuCfg){
-                .menu = menu_title_menu(&(MenusCfg){.at = at}), .word_text = args->text, .item = &item}))
-        {
-            return 1;
-        }
-    }
-    // a popup menu stands on no title of the bar, and the settings of Preferences are in one
-    return menus_named(&(MenusCfg){.name = args->text, .item = &item}) && (item.setting == 0);
-}
-
 static int r2d_item_disabled(const CommandLineItem *item)
 {
     // a skeleton takes Frame Selected too
@@ -1680,17 +1548,9 @@ static int r2d_item_disabled(const CommandLineItem *item)
     {
         return 0;
     }
-    return !EMBED_CALL(r2d_command_named, R2dCfg, .text = item->command) ||
-           EMBED_CALL(r2d_toolbar_off, R2dCfg, .r2d = &s_r2d, .text = item->command) ||
+    return !EMBED_CALL(r2d_command_named, R2dReadCfg, .text = item->command) ||
+           EMBED_CALL(r2d_toolbar_off, R2dReadCfg, .r2d = &s_r2d, .text = item->command) ||
            EMBED_CALL(r2d_game_selection.barred, R2dGameEditorCfg, .name = item->command);
-}
-
-static void r2d_menus_laid(const R2dCfg *args)
-{
-    const GuiMenubar *const menubar = &args->r2d->menubar;
-    const unsigned int titles = menu_titles();
-    const int folded = menubar->folded_from < titles;
-    menus_bar(&(MenusCfg){.displayed = folded ? menubar->folded_from : titles, .folded = folded});
 }
 
 static void r2d_menus_closed(const R2dCfg *args)
@@ -1698,37 +1558,12 @@ static void r2d_menus_closed(const R2dCfg *args)
     menus_shut(args->r2d);
 }
 
-static unsigned int r2d_menus_clients(const R2dCfg *args)
-{
-    const GuiMenubar *const menubar = &args->r2d->menubar;
-    unsigned int clients = 0u;
-    for (unsigned int at = 0u; at < menubar->titles; at += 1u)
-    {
-        args->rects_out[clients] = menubar->title[at].rect;
-        clients += 1u;
-    }
-    const unsigned int levels = menus_levels();
-    for (unsigned int level = 0u; (level < levels) && (level < MENUBAR_MENU_LEVELS); level += 1u)
-    {
-        args->rects_out[clients] = menubar->menu_rect[level];
-        clients += 1u;
-    }
-    return clients;
-}
-
-static int r2d_menus_holds(const R2dCfg *args)
-{
-    unsigned int level = 0u;
-    unsigned int index = 0u;
-    return menus_hit(args->r2d, args->input, &level, &index) != CLI_HIT_NONE;
-}
-
 static int r2d_menus_pressed(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     unsigned int level = 0u;
     unsigned int index = 0u;
-    const unsigned int hit = menus_hit(r2d, args->input, &level, &index);
+    const unsigned int hit = r2d_menus_hit(r2d, args->input, &level, &index);
     if (hit == CLI_HIT_NONE)
     {
         menus_shut(r2d);
@@ -1778,7 +1613,7 @@ static void r2d_menus_moved(const R2dCfg *args)
                 r2d->owed;
     unsigned int level = 0u;
     unsigned int index = 0u;
-    const unsigned int hit = menus_hit(r2d, args->input, &level, &index);
+    const unsigned int hit = r2d_menus_hit(r2d, args->input, &level, &index);
     if (hit == CLI_HIT_MENU_TITLE)
     {
         menus_title_move(&(MenusCfg){.at = index});
@@ -1838,111 +1673,17 @@ static void r2d_menus_ticked(const R2dCfg *args)
 // faded. A game plays its world, and a skeleton plays its animation. A pause of a skeleton keeps the way that the
 // animation went, and the pause taken off goes on that way
 
-// the buttons, from the left
-#define TOOLBAR_PLAY 0u
-#define TOOLBAR_PAUSE 1u
-#define TOOLBAR_STEP 2u
-#define TOOLBAR_BUTTONS 3u
-
-// a button: its command, the message of its label, and its icon
-typedef struct
-{
-    const char *command;
-    const char *label;
-    const char *icon;
-} ToolbarButton;
-
-static const ToolbarButton s_buttons[TOOLBAR_BUTTONS] = {
-    {"r2d-play", "menu.edit.r2d-play", "play"},
-    {"r2d-pause", "menu.edit.r2d-pause", "pause"},
-    {"r2d-step", "menu.edit.r2d-step", "last"},
-};
-
-// the place of the button whose command is `command`, TOOLBAR_BUTTONS where none has it
-static unsigned int toolbar_place(const char *command)
-{
-    unsigned int at = 0u;
-    while ((at < TOOLBAR_BUTTONS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_buttons[at].command,
-                                                 .other = command, .cap = LABEL_MAX_LEN))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-// the rectangle of the button `at`. The three stand side by side at the middle of the window
-static Rect toolbar_button(const WindowFrame *frame, unsigned int at)
-{
-    const int side =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_BUTTON, .scale = frame->scale);
-    const int gap =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_GAP, .scale = frame->scale);
-    const int buttons = (int)TOOLBAR_BUTTONS;
-    const int start = ((int)frame->width - (buttons * side) - ((buttons - 1) * gap)) / 2;
-    // a place among the buttons is far inside what an int represents
-    return (Rect){start + ((int)at * (side + gap)), frame->reader_bar.y + ((frame->reader_bar.height - side) / 2), side,
-                  side};
-}
-
-// 1 where the button `at` is on: the play, or the pause
-static int toolbar_lit(const R2d *r2d, unsigned int at)
-{
-    if (r2d->game)
-    {
-        return ((at == TOOLBAR_PLAY) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL)) ||
-               ((at == TOOLBAR_PAUSE) && EMBED_CALL(r2d_game_play.pausing, R2dGameEditorCfg, .key = NULL));
-    }
-    const int paused = r2d->paused_way != 0;
-    return ((at == TOOLBAR_PLAY) && (paused || (r2d->shown.playing != 0))) || ((at == TOOLBAR_PAUSE) && paused);
-}
-
-static int r2d_toolbar_off(const R2dCfg *args)
-{
-    const R2d *const r2d = args->r2d;
-    const unsigned int at = toolbar_place(args->text);
-    if (at == TOOLBAR_BUTTONS)
-    {
-        const int gamed =
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->text, .other = R2D_COMMAND_GAME, .cap = LABEL_MAX_LEN);
-        return (gamed && !r2d->game) || r2d_tool_foreign(args) ||
-               (r2d->game && (panes_place(args->text) < R2D_SKELETON_PANES));
-    }
-    if (r2d->game)
-    {
-        // the pause of a game goes on before its play too, and the play then begins with the pause
-        return (at == TOOLBAR_STEP) && !toolbar_lit(r2d, TOOLBAR_PLAY);
-    }
-    const int animate = r2d->shown.mode == R2D_SKELETON_EDITOR_ANIMATE;
-    return ((at == TOOLBAR_PAUSE) && !toolbar_lit(r2d, TOOLBAR_PLAY)) || ((at == TOOLBAR_STEP) && !animate);
-}
-
-// the button at the place of `input`, TOOLBAR_BUTTONS where none is
-static unsigned int toolbar_hit(const R2d *r2d, const Input *input)
-{
-    unsigned int at = 0u;
-    while ((at < TOOLBAR_BUTTONS) && !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                                                 .rect = toolbar_button(&r2d->frame, at), .x = input->x, .y = input->y))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-static int r2d_toolbar_holds(const R2dCfg *args)
-{
-    return toolbar_hit(args->r2d, args->input) < TOOLBAR_BUTTONS;
-}
-
 static int r2d_toolbar_pressed(const R2dCfg *args)
 {
-    const unsigned int at = toolbar_hit(args->r2d, args->input);
+    const unsigned int at = r2d_toolbar_hit(args->r2d, args->input);
     if ((at == TOOLBAR_BUTTONS) || (args->input->button != BUTTON_LEFT))
     {
         return at < TOOLBAR_BUTTONS;
     }
-    if (!EMBED_CALL(r2d_toolbar_off, R2dCfg, .r2d = args->r2d, .text = s_buttons[at].command))
+    if (!EMBED_CALL(r2d_toolbar_off, R2dReadCfg, .r2d = args->r2d, .text = r2d_toolbar_entry(at)->command))
     {
-        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = args->r2d, .text = s_buttons[at].command, .asking = 1);
+        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = args->r2d, .text = r2d_toolbar_entry(at)->command,
+                         .asking = 1);
     }
     return 1;
 }
@@ -1950,21 +1691,9 @@ static int r2d_toolbar_pressed(const R2dCfg *args)
 static void r2d_toolbar_moved(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    const unsigned int at = (args->input != NULL) ? toolbar_hit(r2d, args->input) : TOOLBAR_BUTTONS;
+    const unsigned int at = (args->input != NULL) ? r2d_toolbar_hit(r2d, args->input) : TOOLBAR_BUTTONS;
     r2d->owed = (at != r2d->toolbar_pointed) || r2d->owed;
     r2d->toolbar_pointed = at;
-}
-
-static const char *r2d_toolbar_tip(const R2dCfg *args)
-{
-    const unsigned int at = toolbar_hit(args->r2d, args->input);
-    if (at == TOOLBAR_BUTTONS)
-    {
-        return NULL;
-    }
-    *args->rects_out = toolbar_button(&args->r2d->frame, at);
-    *args->command_out = s_buttons[at].command;
-    return command_line_message(s_buttons[at].label);
 }
 
 // The Play, the Pause or the Step of the animation of a skeleton. The foot shows in animate mode alone, and thus a play
@@ -2006,7 +1735,7 @@ static void toolbar_skeleton_run(R2d *r2d, unsigned int at)
 
 static int r2d_toolbar_run(const R2dCfg *args)
 {
-    const unsigned int at = toolbar_place(args->text);
+    const unsigned int at = r2d_toolbar_place(args->text);
     if (at == TOOLBAR_BUTTONS)
     {
         return 0;
@@ -2045,9 +1774,9 @@ static void r2d_toolbar_drawn(const R2dCfg *args)
                                                             .pixels = GUI_READER_BAR_ICON, .scale = frame->scale);
     for (unsigned int at = 0u; at < TOOLBAR_BUTTONS; at += 1u)
     {
-        const Rect button = toolbar_button(frame, at);
-        const int off = EMBED_CALL(r2d_toolbar_off, R2dCfg, .r2d = r2d, .text = s_buttons[at].command);
-        const int lit = toolbar_lit(r2d, at);
+        const Rect button = r2d_toolbar_button(frame, at);
+        const int off = EMBED_CALL(r2d_toolbar_off, R2dReadCfg, .r2d = r2d, .text = r2d_toolbar_entry(at)->command);
+        const int lit = r2d_toolbar_lit(r2d, at);
         const int pointed = !off && (r2d->toolbar_pointed == at);
         if (lit || pointed)
         {
@@ -2056,8 +1785,8 @@ static void r2d_toolbar_drawn(const R2dCfg *args)
                        .radius = radius, .color = lit ? palette->signal : palette->top_menu_title_hover, .corners = 0u);
         }
         const RasterMask *const mask_bits =
-            EMBED_CALL(window_icons.icon, IconsCfg, .icons = &r2d->icons, .name = s_buttons[at].icon, .size = icon_side,
-                       .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS);
+            EMBED_CALL(window_icons.icon, IconsCfg, .icons = &r2d->icons, .name = r2d_toolbar_entry(at)->icon,
+                       .size = icon_side, .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS);
         if (mask_bits != NULL)
         {
             const Color drawn = lit ? palette->well : (pointed ? palette->top_menu_bright : palette->top_menu_text);
@@ -2081,73 +1810,6 @@ static void r2d_toolbar_drawn(const R2dCfg *args)
 // For a game, one tool opens and closes the light batches of the frame, and one the 2D profiler. Preferences is at the
 // foot of the strip there too. Each is lit while its own is open
 
-// The tools of the strip at their places. Each opens no menu and has no side pane. The label of a tool is the label of
-// its command in the menus, and a press runs that command
-static const Tool s_skeleton_tools[R2D_TOOLS] = {
-    {"r2d.setup", "structure", "menu.window.r2d-setup", "r2d-setup", TOOL_TOP, 0, 0},
-    {"r2d.animate", "sim", "menu.window.r2d-animate", "r2d-animate", TOOL_TOP, 0, 0},
-    {"r2d.dopesheet", "pipeline", "menu.window.r2d-dopesheet", "r2d-dopesheet", TOOL_TOP, 0, 0},
-    {"r2d.graph", "profile", "menu.window.r2d-graph", "r2d-graph", TOOL_TOP, 0, 0},
-    {"r2d.play", "play", "menu.edit.r2d-play", "r2d-play", TOOL_TOP, 0, 0},
-    {"r2d.preview", "view", "menu.window.r2d-preview", "r2d-preview", TOOL_TOP, 0, 0},
-    {"r2d.weights", "transform", "menu.window.r2d-weights", "r2d-weights", TOOL_TOP, 0, 0},
-    {"r2d.preferences", "gear", "menu.edit.r2d-preferences", R2D_COMMAND_PREFERENCES, TOOL_FOOTER, 0, 0},
-};
-static const Tool s_game_tools[R2D_GAME_TOOLS] = {
-    {"r2d.batching", "stage", "menu.window.r2d-batching", "r2d-batching", TOOL_TOP, 0, 0},
-    {"r2d.profiler", "profile", "menu.window.r2d-profiler", "r2d-profiler", TOOL_TOP, 0, 0},
-    {"r2d.preferences", "gear", "menu.edit.r2d-preferences", R2D_COMMAND_PREFERENCES, TOOL_FOOTER, 0, 0},
-};
-static const R2dToolSet s_skeleton_set = {s_skeleton_tools, R2D_TOOLS};
-static const R2dToolSet s_game_set = {s_game_tools, R2D_GAME_TOOLS};
-
-static const R2dToolSet *r2d_tool_set(const R2dCfg *args)
-{
-    return args->r2d->game ? &s_game_set : &s_skeleton_set;
-}
-
-// the place in `set` of the tool whose command is `text`, the count of `set` where no tool has it
-static unsigned int tools_place(const R2dToolSet *set, const char *text)
-{
-    unsigned int at = 0u;
-    while ((at < set->count) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = set->tools[at].command, .other = text, .cap = LABEL_MAX_LEN))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-static unsigned int r2d_tool_of(const R2dCfg *args)
-{
-    return tools_place(r2d_tool_set(args), args->text);
-}
-
-static int r2d_tool_foreign(const R2dCfg *args)
-{
-    const R2dToolSet *const own = r2d_tool_set(args);
-    const R2dToolSet *const other = (own == &s_game_set) ? &s_skeleton_set : &s_game_set;
-    return (tools_place(own, args->text) == own->count) && (tools_place(other, args->text) != other->count);
-}
-
-// the tool `at` of the strip of a skeleton used. The editor works on the view that it shows
-static void tools_skeleton_used(unsigned int at)
-{
-    if ((at == R2D_TOOL_SETUP) || (at == R2D_TOOL_ANIMATE))
-    {
-        EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg,
-                   .mode = (at == R2D_TOOL_SETUP) ? R2D_SKELETON_EDITOR_SETUP : R2D_SKELETON_EDITOR_ANIMATE);
-    }
-    else if ((at == R2D_TOOL_DOPESHEET) || (at == R2D_TOOL_GRAPH))
-    {
-        // the Animation panel shows in animate mode alone
-        EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
-        EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_ANIMATION);
-        EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
-                   .at = (at == R2D_TOOL_DOPESHEET) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH);
-    }
-}
-
 static void r2d_tool_used(const R2dCfg *args)
 {
     if (args->at == (args->r2d->game ? R2D_GAME_TOOL_PREFERENCES : R2D_TOOL_PREFERENCES))
@@ -2156,7 +1818,7 @@ static void r2d_tool_used(const R2dCfg *args)
     }
     else if (!args->r2d->game)
     {
-        tools_skeleton_used(args->at);
+        r2d_tools_skeleton_used(args->at);
     }
     else if (args->at == R2D_GAME_TOOL_BATCHING)
     {
@@ -2329,56 +1991,6 @@ typedef struct
 
 static R2dPick s_pick;
 
-// 1 where the path `path` ends in `end`, after a name of its own
-static int r2d_path_ends(const char *path, const char *end)
-{
-    const unsigned long long length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
-    const unsigned long long tail = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = LABEL_MAX_LEN);
-    return (length > tail) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path + (length - tail), .other = end, .cap = LABEL_MAX_LEN);
-}
-
-// R2d started on the file `relative` of the tree `root`, beside this r2d, and let go. 1, or 0 where it does not
-// start
-static int r2d_import_started(const char *root, const char *relative)
-{
-    char program[PATH_MAX_LEN];
-    const PlatformSetting settings[1u] = {{R2D_SETTING_ROOT, root}};
-    const char *const words[3u] = {program, relative, NULL};
-    unsigned int id = 0u;
-    // the new r2d starts outside the job of this r2d, which ends each process in it, and so it runs on alone
-    return EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                      .capacity_bytes = PATH_MAX_LEN) &&
-           EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id, .settings = settings,
-                      .count = 1u);
-}
-
-// Tab, the program beside this r2d, started on the tree `root` with the command `command` of its File menu on the path
-// `path`, and let go. 1, or 0 where it does not start
-static int r2d_tab_started(const char *root, const char *command, const char *path)
-{
-    char program[PATH_MAX_LEN];
-    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
-                    .capacity_bytes = PATH_MAX_LEN))
-    {
-        return 0;
-    }
-    VerbaLinea line = mmgr_line_over(program, sizeof(program));
-    line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
-                         .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
-    mmgr_line_put(&line, "tab");
-    mmgr_line_put(&line, system_facts()->program_end);
-    // the start takes out a setting with no value, and thus tab does not get a file or a workspace that r2d started
-    // with
-    const PlatformSetting settings[3u] = {{R2D_SETTING_ROOT, root}, {"ORIOR_FILE", NULL}, {"ORIOR_WORKSPACE", NULL}};
-    const char *const words[5u] = {program, "file", command, path, NULL};
-    unsigned int id = 0u;
-    // tab starts outside the job of this r2d, which ends each process in it, and so it runs on alone
-    return (mmgr_line_finish(&line) != 0ULL) &&
-           EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id, .settings = settings,
-                      .count = 3u);
-}
-
 // The command `command` of the File menu of tab run on the path `path`. The request goes to the other windows of the
 // tree, as this thread answers the door of r2d. Where no window of tab is open on the tree, tab starts and runs the
 // command itself. 1, or 0 with the reason shown
@@ -2518,52 +2130,8 @@ static int r2d_import_run(const R2dCfg *args)
 // The system moves the focus while it opens or closes a window, and so it can call the main window inside that call.
 // The frame of such a call leaves Preferences alone (preferences_turning)
 
-// the place of a window whose side is `size`, in the middle of the side `over` that starts at `from`
-EMBED_INLINE int r2d_middle_of(int from, unsigned int over, unsigned int size)
-{
-    // a window's sides are far inside what an int represents
-    return from + (((int)over - (int)size) / 2);
-}
-
-// The keys of the view settings of the skeleton editor in orior's folder, in the order of R2D_SKELETON_SETTING_*
-static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
-                                                                "spine.rows",
-                                                                "spine.sync",
-                                                                "spine.show-all-skin-attachments",
-                                                                "spine.hide-skin-names",
-                                                                "spine.hide-skin-bones",
-                                                                "spine.hide-viewport-skin-bones",
-                                                                "spine.hide-skeleton-names",
-                                                                "spine.delete-confirmation",
-                                                                "spine.double-click-shortcuts",
-                                                                "spine.auto-scroll",
-                                                                "spine.tooltips"};
 // the view settings that orior's folder has, a bit for each that is on
 static unsigned int s_spine_on = R2D_SKELETON_SETTINGS_FIRST;
-
-// the view settings that are on now, a bit for each
-static unsigned int r2d_spine_states(void)
-{
-    unsigned int on = 0u;
-    for (unsigned int at = 0u; at < R2D_SKELETON_SETTINGS; at += 1u)
-    {
-        // a setting is on or off, and so it gives the bit 1 or 0
-        on |= (unsigned int)(EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = at) != 0) << at;
-    }
-    return on;
-}
-
-// the view setting whose key is `key`, and R2D_SKELETON_SETTINGS where none is
-static unsigned int r2d_spine_setting(const char *key)
-{
-    unsigned int at = 0u;
-    while ((at < R2D_SKELETON_SETTINGS) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = s_spine_keys[at], .cap = LABEL_MAX_LEN))
-    {
-        at += 1u;
-    }
-    return at;
-}
 
 // The keys of the sizes of the panels in orior's folder, in the order of R2D_PANEL_*, and the size of each that the
 // folder has
@@ -2617,28 +2185,12 @@ static void r2d_preferences_panels_saved(void)
     }
 }
 
-// The states of the play in orior's folder: the key of each and its values, in the order of the numbers of the state.
-// Then the number of each that the folder has. The shape copies the sizes of the panels above
-#define R2D_PLAY_MODE 0u
-#define R2D_PLAY_MUTE 1u
 #define R2D_PLAY_SHORTCUTS 2u
 #define R2D_PLAY_STATES 3u
 static const char *const s_play_keys[R2D_PLAY_STATES] = {"r2d.play-mode", "r2d.mute-audio", "r2d.unity-shortcuts"};
 static const char *const s_play_values[R2D_PLAY_STATES][R2D_GAMEVIEW_PLAYS] = {
     {"focused", "maximized", "unfocused"}, {"false", "true", NULL}, {"false", "true", NULL}};
 static unsigned int s_play_states[R2D_PLAY_STATES];
-
-// the number of the state `at` of the play now
-static unsigned int r2d_play_state(unsigned int at)
-{
-    if (at == R2D_PLAY_MODE)
-    {
-        return EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL);
-    }
-    const int on = (at == R2D_PLAY_MUTE) ? EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL)
-                                         : EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = NULL);
-    return on ? 1u : 0u;
-}
 
 // The state of the play taken from the setting `key`. A value that the state does not have changes nothing. 1 where the
 // key names a state, or 0
@@ -2696,7 +2248,7 @@ static void r2d_preferences_play_saved(void)
     {
         if ((((on ^ s_spine_on) >> at) & 1u) != 0u)
         {
-            EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = s_spine_keys[at],
+            EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = r2d_spine_key(at),
                        .value = (((on >> at) & 1u) != 0u) ? "true" : "false");
         }
     }
@@ -2757,13 +2309,6 @@ static void r2d_preferences_applied(const GuiPreferencesViewCfg *args)
         s_spine_on = r2d_spine_states();
         r2d->owed = 1;
     }
-}
-
-// whether the switch `key` is on where orior's folder keeps no value of it: a view setting that the editor starts on
-static int r2d_preferences_switched(const GuiPreferencesViewCfg *args)
-{
-    const unsigned int at = r2d_spine_setting(args->key);
-    return (at < R2D_SKELETON_SETTINGS) && (((R2D_SKELETON_SETTINGS_FIRST >> at) & 1u) != 0u);
 }
 
 static int r2d_preferences_run(const GuiPreferencesViewCfg *args)
@@ -2860,12 +2405,6 @@ static void r2d_preferences_displayed(const CallbackCfgEachDisplayedCfg *args)
     R2d *const r2d = (R2d *)args->context;
     r2d->preferences_view.pending = 1;
     r2d_preferences_told(r2d);
-}
-
-// a wake and a change of the wish for less motion go to the main window
-static void r2d_preferences_nothing(void *context)
-{
-    (void)context;
 }
 
 // The window of Preferences opened in the middle of the main window. It has the size that its rows want, no taller than
@@ -2971,20 +2510,6 @@ static void r2d_preferences_framed(const R2dCfg *args)
     }
 }
 
-static unsigned long long r2d_preferences_deadline_ms(const R2dCfg *args)
-{
-    const GuiPreferencesView *const view = &args->r2d->preferences_view;
-    if (!view->preferences.displayed)
-    {
-        return 0ULL;
-    }
-    const unsigned long long now_ms = clock_milliseconds();
-    return (view->preferences.buttons_moving || view->pending)
-               ? (now_ms + 1ULL)
-               : EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg, .background_fill = &view->ground,
-                            .now_ms = now_ms);
-}
-
 static void r2d_preferences_ended(const R2dCfg *args)
 {
     r2d_preferences_closed(args->r2d);
@@ -2994,57 +2519,6 @@ static void r2d_preferences_ended(const R2dCfg *args)
 // The state of the Scene of each game in orior's folder (game/game_editor.h). It has a key for each file of
 // a game, as the bookmarks have one for each tree (ui/cli/src/editor/bookmarks.c). The first frame that shows the game
 // puts the state back, and the end of r2d saves it
-
-// the key of the state of a game in orior's folder, with the path of the game after it
-#define SCENE_KEY "r2d.scene:"
-
-// The key of the game of `r2d` into the `capacity` bytes of `key`, and orior's folder into `folder`. 1, or 0 where the
-// path does not fit or there is no folder
-static int scene_keyed(const R2d *r2d, char *key, size_t capacity, char *folder)
-{
-    VerbaLinea line = mmgr_line_over(key, capacity);
-    mmgr_line_put(&line, SCENE_KEY);
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r2d->path, .cap = PATH_MAX_LEN);
-    for (size_t at = 0u; at < size;)
-    {
-        // the folders of the path have one separator between them, whichever of those of the system the root came with
-        const size_t part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = r2d->path + at, .cap = size - at,
-                                       .other = system_facts()->path_separators);
-        mmgr_line_put_n(&line, r2d->path + at, part);
-        at += part;
-        if (at < size)
-        {
-            mmgr_line_put(&line, "/");
-            at += 1u;
-        }
-    }
-    return (mmgr_line_finish(&line) != 0ULL) &&
-           EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
-}
-
-// the state of the key `key` in `folder` put into the open editor
-static void scene_put(const char *folder, const char *key)
-{
-    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-    const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = &entries, .key = key});
-    char *const text = ((size != STATE_NONE) && (size != 0ULL))
-                           ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_view_owner)
-                           : NULL;
-    const char *const saved =
-        (text != NULL)
-            ? state_entry_value(&(StateEntryCfg){.entries = &entries, .key = key, .out = text, .capacity = size + 1ULL})
-            : NULL;
-    if (saved != NULL)
-    {
-        // a state has a line for each row of a tree, far inside 32 bits
-        (void)EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = saved, .length = (unsigned int)size);
-    }
-    if (text != NULL)
-    {
-        g_platform_guard->buf_release(text, g_view_owner);
-    }
-    state_entries_release(&(StateEntriesCfg){.entries = &entries});
-}
 
 static void r2d_scene_begun(const R2dCfg *args)
 {
@@ -3057,9 +2531,9 @@ static void r2d_scene_begun(const R2dCfg *args)
     r2d->scene_begun = 1;
     char folder[PATH_MAX_LEN];
     char key[PATH_MAX_LEN + sizeof(SCENE_KEY)];
-    if (scene_keyed(r2d, key, sizeof(key), folder))
+    if (r2d_scene_keyed(r2d, key, sizeof(key), folder))
     {
-        scene_put(folder, key);
+        r2d_scene_put(folder, key);
         r2d->owed = 1;
     }
 }
@@ -3070,7 +2544,7 @@ static void r2d_scene_ended(const R2dCfg *args)
     char folder[PATH_MAX_LEN];
     char key[PATH_MAX_LEN + sizeof(SCENE_KEY)];
     // a state that never came back stays as orior's folder has it
-    if (!r2d->game || !r2d->scene_begun || !scene_keyed(r2d, key, sizeof(key), folder))
+    if (!r2d->game || !r2d->scene_begun || !r2d_scene_keyed(r2d, key, sizeof(key), folder))
     {
         return;
     }
@@ -3096,55 +2570,8 @@ static void r2d_scene_ended(const R2dCfg *args)
 // animation plays or a game plays. Else it wakes the window at the next deadline of the chrome. The window gives it the
 // next wake in one word at the end of each frame
 
-// The word of the pacer for a wake at each refresh: the chrome moves or an animation plays. A word past it is a wait
-// of its value less R2D_PACER_DELAYED milliseconds. The longest wait is R2D_PACER_LONGEST_MS, and the window then
-// reads its deadlines again
-#define R2D_PACER_REFRESH 1u
-#define R2D_PACER_DELAYED 2u
-#define R2D_PACER_LONGEST_MS 1000ULL
 // the pause of the pacer where the system has no refresh to wait for
 #define R2D_PAUSE_MS 16ULL
-
-static embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
-{
-    const R2d *const r2d = args->r2d;
-    const unsigned long long playing = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
-    const int moving = r2d->game && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL);
-    if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL) || moving ||
-        r2d_skeletonview_drag_waits())
-    {
-        return R2D_PACER_REFRESH;
-    }
-    const unsigned long long now_ms = clock_milliseconds();
-    unsigned long long deadlines[GUI_CHROME_WAKES];
-    EMBED_CALL(gui_chrome.deadlines, GuiChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
-               .deadlines_out = deadlines, .time_ms = now_ms);
-    // the end of the rest of a tip is a deadline beside those of the chrome
-    unsigned long long next_ms =
-        r2d_tips_rest() ? EMBED_CALL(window_tip_read.deadline_ms, TipReadCfg, .tip_read = &r2d->tip) : 0ULL;
-    // the next frame of Preferences, while its window is open
-    const unsigned long long preferences_ms = r2d_preferences_deadline_ms(args);
-    next_ms =
-        ((preferences_ms != 0ULL) && ((next_ms == 0ULL) || (preferences_ms < next_ms))) ? preferences_ms : next_ms;
-    // the end of the rest on a row of a menu
-    const unsigned long long rest_ms = menus_rest_due();
-    next_ms = ((rest_ms != 0ULL) && ((next_ms == 0ULL) || (rest_ms < next_ms))) ? rest_ms : next_ms;
-    for (unsigned int at = 0u; at < GUI_CHROME_WAKES; at += 1u)
-    {
-        if ((deadlines[at] != 0ULL) && ((next_ms == 0ULL) || (deadlines[at] < next_ms)))
-        {
-            next_ms = deadlines[at];
-        }
-    }
-    if (next_ms == 0ULL)
-    {
-        return R2D_PACER_STILL;
-    }
-    // a deadline that passed waits the least, 1 millisecond
-    const unsigned long long wait_ms = (next_ms > now_ms) ? (next_ms - now_ms) : 1ULL;
-    return (embed_atomic_word_value)(((wait_ms < R2D_PACER_LONGEST_MS) ? wait_ms : R2D_PACER_LONGEST_MS) +
-                                     R2D_PACER_DELAYED);
-}
 
 static void r2d_paced(void *context)
 {
@@ -3192,7 +2619,7 @@ static void r2d_paced(void *context)
 static void r2d_pace_told(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    const embed_atomic_word_value next = r2d_chrome_paced(args);
+    const embed_atomic_word_value next = EMBED_CALL(r2d_chrome_paced, R2dReadCfg, .r2d = args->r2d);
     const embed_atomic_word_value was =
         EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->paced);
     if ((was != R2D_PACER_ENDED) && (was != next))

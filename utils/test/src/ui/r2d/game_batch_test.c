@@ -286,11 +286,12 @@ int program_main(int word_count, char **words)
     const unsigned int keys = shown.rows;
     cli_check((shown.framed != 0u) && (shown.batching == 0u) && (keys > 5u), "the inspector shows the keys at first");
     s_r2d.game = 1;
-    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dCfg, .r2d = &s_r2d);
-    cli_check((set->count == R2D_GAME_TOOLS) &&
-                  (EMBED_CALL(r2d_tool_of, R2dCfg, .r2d = &s_r2d, .text = "r2d-batching") == R2D_GAME_TOOL_BATCHING) &&
-                  (EMBED_CALL(r2d_tool_of, R2dCfg, .r2d = &s_r2d, .text = "r2d-setup") == set->count),
-              "the strip of a game holds the tools of the game editor alone");
+    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = &s_r2d);
+    cli_check(
+        (set->count == R2D_GAME_TOOLS) &&
+            (EMBED_CALL(r2d_tool_of, R2dReadCfg, .r2d = &s_r2d, .text = "r2d-batching") == R2D_GAME_TOOL_BATCHING) &&
+            (EMBED_CALL(r2d_tool_of, R2dReadCfg, .r2d = &s_r2d, .text = "r2d-setup") == set->count),
+        "the strip of a game holds the tools of the game editor alone");
     cli_check(command_run("r2d-setup") == REACH_NONE, "a command of the skeleton editor is no command of a game");
     cli_check(command_run("r2d-batching") == 1, "the command opens the light batches");
     // the start of the chrome gives the strip its panes, and this check starts none

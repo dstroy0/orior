@@ -194,6 +194,17 @@ typedef struct
     const char **command_out;
 } R2dCfg;
 
+// The r2d of a call that reads it and does not change it. Then a text and an input of the window. Last the rectangles
+// and the command that the call gives
+typedef struct
+{
+    const R2d *r2d;
+    const char *text;
+    const Input *input;
+    Rect *rects_out;
+    const char **command_out;
+} R2dReadCfg;
+
 // the tools of a strip at their places, and their count
 typedef struct
 {

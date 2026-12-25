@@ -452,7 +452,7 @@ static void scene_checked(void)
     cli_check((EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &s_r2d, .text = "isolate") == 1), "the command runs again");
     EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
     cli_check(eyes.isolating == 0u, "and ends the isolation");
-    cli_check(!EMBED_CALL(r2d_command_named, R2dCfg, .text = "freeze-lattice"), "a setting is no command");
+    cli_check(!EMBED_CALL(r2d_command_named, R2dReadCfg, .text = "freeze-lattice"), "a setting is no command");
     cli_check(right_dragged(scene, 0u, 40, 0) == 0u, "a right drag opens no menu");
     (void)shown_read();
     (void)EMBED_CALL(game_camera_middle, GameCameraCfg, .x_out = &after[0], .y_out = &after[1]);

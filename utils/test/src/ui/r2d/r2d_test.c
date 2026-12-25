@@ -332,7 +332,7 @@ static void r2d_help_checked(R2d *r2d)
     static const char *const s_names[] = {"r2d-keys", "report-issue", "show-release-notes", "about"};
     for (unsigned int at = 0u; at < (sizeof(s_names) / sizeof(s_names[0])); at += 1u)
     {
-        cli_check(EMBED_CALL(r2d_command_named, R2dCfg, .text = s_names[at]), s_names[at]);
+        cli_check(EMBED_CALL(r2d_command_named, R2dReadCfg, .text = s_names[at]), s_names[at]);
     }
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
     const R2dConsoleRow *row = NULL;
@@ -638,7 +638,7 @@ static int r2d_button_found(R2d *r2d, const char *command, Input *place)
         Rect button;
         const char *found = "";
         *place = (Input){.type = INPUT_DOWN, .x = x, .y = row.y + (row.height / 2)};
-        if ((EMBED_CALL(r2d_toolbar_tip, R2dCfg, .r2d = r2d, .input = place, .rects_out = &button,
+        if ((EMBED_CALL(r2d_toolbar_tip, R2dReadCfg, .r2d = r2d, .input = place, .rects_out = &button,
                         .command_out = &found) != NULL) &&
             r2d_words_same(found, command))
         {
