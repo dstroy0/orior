@@ -14,6 +14,7 @@
 #include "../../raster/raster_straight.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "export.h"
+#include "export_overlay.h"
 #include "export_sink.h"
 #include "memoria_operor/memoria_operor.h"
 #include "png_write.h"
@@ -244,29 +245,45 @@ static unsigned int render_counted(ExportRender *render)
     return (frames == 0ULL) ? REDDO2D_RANGE : REDDO2D_READ;
 }
 
-// the corners of the images of the pose of `render` put into the box of `file`
+// the `count` places at `place`, x and y of each, put into the box of `file`
+static void render_places_boxed(RenderFile *file, const float *place, unsigned int count)
+{
+    for (unsigned int vertex = 0u; vertex < count; vertex += 1u)
+    {
+        const float x = place[2u * vertex];
+        const float y = place[(2u * vertex) + 1u];
+        const int first = file->boxed == 0u;
+        file->box[0] = first ? x : arith_min_f32(file->box[0], x);
+        file->box[1] = first ? y : arith_min_f32(file->box[1], y);
+        file->box[2] = first ? x : arith_max_f32(file->box[2], x);
+        file->box[3] = first ? y : arith_max_f32(file->box[3], y);
+        file->boxed = 1u;
+    }
+}
+
+// The corners of what the pose of `render` draws put into the box of `file`. The settings ask for its images, its bones
+// and its other attachments, each on its own
 static void render_boxed(ExportRender *render, RenderFile *file)
 {
+    const Reddo2dExportSettings *const settings = render->settings;
     EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = render->skeleton, .pose_read = &render->pose,
                .images_read = render->images, .images = render->skeleton->count.attachments,
                .outlines_out = render->outlines, .places_out = render->places);
     for (unsigned int at = 0u; at < render->outlines_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &render->outlines[at];
-        const int drawn = (outline->attachment != REDDO2D_NONE) &&
+        const int image = (outline->attachment != REDDO2D_NONE) &&
                           ((outline->type == REDDO2D_ATTACHMENT_REGION) || (outline->type == REDDO2D_ATTACHMENT_MESH));
-        const float *const place = &render->places[2u * outline->first];
-        for (unsigned int vertex = 0u; vertex < (drawn ? outline->count : 0u); vertex += 1u)
-        {
-            const float x = place[2u * vertex];
-            const float y = place[(2u * vertex) + 1u];
-            const int first = file->boxed == 0u;
-            file->box[0] = first ? x : arith_min_f32(file->box[0], x);
-            file->box[1] = first ? y : arith_min_f32(file->box[1], y);
-            file->box[2] = first ? x : arith_max_f32(file->box[2], x);
-            file->box[3] = first ? y : arith_max_f32(file->box[3], y);
-            file->boxed = 1u;
-        }
+        const int other = EMBED_CALL(reddo2d_export_overlay.other, Reddo2dExportOverlayCfg, .outline_read = outline);
+        const int drawn = (image && (settings->images != 0u)) || (other && (settings->others != 0u));
+        render_places_boxed(file, &render->places[2u * outline->first], drawn ? outline->count : 0u);
+    }
+    for (unsigned int bone = 0u; (settings->bones != 0u) && (bone < render->skeleton->count.bones); bone += 1u)
+    {
+        float corners[8];
+        const int shown = EMBED_CALL(reddo2d_export_overlay.corners, Reddo2dExportOverlayCfg,
+                                     .pose_read = &render->pose, .bone = bone, .corners_out = corners);
+        render_places_boxed(file, corners, shown ? 4u : 0u);
     }
 }
 
@@ -438,7 +455,7 @@ static unsigned int render_drawn(ExportRender *render, unsigned int at, unsigned
         render->open = (answer == REDDO2D_READ) ? at : render->open;
     }
     Reddo2dPoseBake *const bake = &args->sheet->pose_bake;
-    answer = (answer == REDDO2D_READ)
+    answer = ((answer == REDDO2D_READ) && (settings->images != 0u))
                  ? EMBED_CALL(reddo2d_bake.posed, Reddo2dBakeCfg, .pose_bake = bake, .view_read = &file->view,
                               .pose_read = &render->pose, .refused_out = args->line_out)
                  : answer;
@@ -465,6 +482,28 @@ static unsigned int render_drawn(ExportRender *render, unsigned int at, unsigned
         const Color *const source = bake->frame.pixels + ((size_t)row * bake->frame.width) + box[0];
         EMBED_CALL(compositor_blend.over, CompositorOverCfg, .target = target, .source = source,
                    .count = right - box[0]);
+    }
+    if ((settings->bones != 0u) || (settings->others != 0u))
+    {
+        Reddo2dBakeView view = file->view;
+        // the room beside an image is inside the most of a side, which a float holds whole
+        view.x += (float)file->left;
+        view.y += (float)file->top;
+        if (settings->others != 0u)
+        {
+            EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = render->skeleton,
+                       .pose_read = &render->pose, .images_read = render->images,
+                       .images = render->skeleton->count.attachments, .outlines_out = render->outlines,
+                       .places_out = render->places);
+        }
+        answer = EMBED_CALL(reddo2d_export_overlay.drawn, Reddo2dExportOverlayCfg, .pose_read = &render->pose,
+                            .bones = settings->bones, .others = settings->others, .outlines_read = render->outlines,
+                            .outlines = render->outlines_count, .places_read = render->places, .view_read = &view,
+                            .raster = &raster, .owner = args->owner);
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
     }
     return EMBED_CALL(reddo2d_export_sink.put, Reddo2dExportSinkCfg, .sink = &render->sink, .raster = &raster,
                       .times = times, .out = render->room, .room = render->room_bytes, .owner = args->owner);

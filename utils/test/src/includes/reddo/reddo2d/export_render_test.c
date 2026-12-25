@@ -164,6 +164,44 @@ static void sizes_checked(void)
               "Crop takes its box, with the y of Spine");
 }
 
+// a bone of 20 units to the right with a `boundingbox` of 10 by 10 under it, and no image
+static const char s_bones[] = "skeleton rig\nsize 40 40\nfps 10\nbone root length 20 color 00ff00ff\n"
+                              "slot root.b attachment hit\nskin default\n"
+                              "attachment root.b.hit boundingbox color ff00ffff\nvertices 0 10 10 10 10 20 0 20\nend\n"
+                              "end\n";
+
+static void overlay_checked(void)
+{
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.export_type = REDDO2D_EXPORT_POSE;
+    s_settings.bones = 1u;
+    s_settings.scale = 200.0;
+    char path[PATH_MAX_LEN];
+    path_of("bones.png", path);
+    Reddo2dExportCfg rig = {.text = s_bones,
+                            .length = sizeof(s_bones) - 1u,
+                            .folder = s_root,
+                            .out = path,
+                            .settings_read = &s_settings,
+                            .skin = REDDO2D_NONE,
+                            .sheet = &s_sheet,
+                            .owner = g_view_owner,
+                            .line_out = &s_line,
+                            .step_out = &s_step};
+    // the sides are 12 hundredths of the length from the middle line, 2.4 units
+    cli_check((reddo2d_export.rendered(&rig) == REDDO2D_READ) && png_is("bones.png", 40u, 10u) &&
+                  (pixel(8u, 5u) == 0xff00ff00u) && (pixel(20u, 5u) == 0xff00ff00u),
+              "with Bones, a bone draws in its color and gives its box");
+    s_settings.others = 1u;
+    s_settings.bones = 0u;
+    cli_check((reddo2d_export.rendered(&rig) == REDDO2D_READ) && png_is("bones.png", 20u, 20u) &&
+                  (pixel(0u, 10u) == 0xffff00ffu) && (pixel(10u, 10u) == 0u),
+              "with Others, a box draws its lines in its color");
+    s_settings.others = 0u;
+    cli_check((reddo2d_export.rendered(&rig) == REDDO2D_READ) && png_is("bones.png", 1u, 1u) && (pixel(0u, 0u) == 0u),
+              "a pose with nothing on show is one clear pixel");
+}
+
 static void colors_checked(void)
 {
     settings_begun(REDDO2D_FORMAT_PNG);
@@ -266,6 +304,7 @@ int program_main(int word_count, char **words)
     frames_checked();
     sizes_checked();
     colors_checked();
+    overlay_checked();
     moving_checked();
     refused_checked();
     return cli_on_check();
