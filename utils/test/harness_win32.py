@@ -456,6 +456,16 @@ def job_processor_seconds(job):
     return (accounting.TotalUserTime + accounting.TotalKernelTime) / 10_000_000
 
 
+def job_processes_started(job):
+    """How many processes started in the job, the ended ones with those that run. None where the system does not answer
+    for the job."""
+    accounting = JobAccounting()
+    if not kernel32.QueryInformationJobObject(job, JOB_BASIC_ACCOUNTING, ctypes.byref(accounting),
+                                              ctypes.sizeof(JobAccounting), None):
+        return None
+    return accounting.TotalProcesses
+
+
 def idle_processor_seconds():
     """The time that the processors of the machine had no work, summed over each of them, in seconds. None where the
     system does not answer."""

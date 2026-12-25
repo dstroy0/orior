@@ -15,7 +15,7 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
                                           `cli coverage report`.
 
     `harness.py run --at HASH`            the suites of orior as it was at a commit.
-    `harness.py run --idle SECONDS`       a suite silent this long once admitted is hung (1800; 0 never).
+    `harness.py run --idle SECONDS`       a suite this long with no output and no new process is hung (1800; 0 never).
     `harness.py run --host | --device`    each job on the host, with the suites that measure the device left out. Or
                                           each job on the device, which says to run with --host on a machine with none.
 
@@ -628,9 +628,38 @@ def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, place
     return cmd, env
 
 
-def script_end_tree(process):
+def script_started(cmd, root, env, output):
+    """The process of a suite and its job on Windows, or None for the job elsewhere. The process starts suspended and
+    joins the job before it runs. Every process under it is then in the job, also one whose parent ended."""
+    if os.name != "nt":
+        return subprocess.Popen(cmd, cwd=root, env=env, stdout=output, stderr=subprocess.STDOUT,
+                                start_new_session=True), None
+    import harness_win32 as win
+
+    process = subprocess.Popen(cmd, cwd=root, env=env, stdout=output, stderr=subprocess.STDOUT,
+                               creationflags=win.CREATE_SUSPENDED)
+    job = win.job_joined(process._handle)
+    if win.threads_resumed(process.pid) == 0:
+        process.kill()
+    return process, job
+
+
+def script_processes(job):
+    """How many processes a suite started, or 0 where no job counts them."""
+    if job is None:
+        return 0
+    import harness_win32 as win
+
+    return win.job_processes_started(job) or 0
+
+
+def script_end_tree(process, job):
     """End a suite's job and every process it started."""
-    if os.name == "nt":
+    if job is not None:
+        import harness_win32 as win
+
+        win.job_ended(job)
+    elif os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
     else:
         try:
@@ -641,25 +670,33 @@ def script_end_tree(process):
 
 
 def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=IDLE_SECONDS, place=()):
-    """Run one env's suite. Returns (name, status, checks, failed, exit, log path, seconds). After the daemon admits
-    it, a suite is hung where its log does not grow for `idle` seconds (the env's "idle_seconds" where it names one).
-    The harness then ends its job and every process it started, and the suite fails. The wait for the daemon prints
-    nothing, and the count of idle seconds starts after it. The count for a WSL suite starts at the suite's start."""
+    """Run one env's suite. Returns (name, status, checks, failed, exit, log path, seconds).
+
+    After the daemon admits it, a suite is hung where its log does not grow and it starts no process for `idle`
+    seconds. The env's "idle_seconds" goes before `idle`. A build that prints nothing starts a compiler for each
+    source, and is not hung. The harness ends the job of a hung suite with every process in it, and the suite fails.
+
+    The wait for the daemon prints nothing, and the count of idle seconds starts after it. The count for a WSL suite
+    starts at the suite's start."""
     cmd, env = script_command(name, e, tessera, root, script_build, place)
     log = os.path.join(script_build, name + ".log")
     idle = e.get("idle_seconds", idle)
     t0 = time.time()
     hung = False
     with open(log, "w", encoding="utf-8", errors="replace") as fh:
-        process = subprocess.Popen(cmd, cwd=root, env=env, stdout=fh, stderr=subprocess.STDOUT,
-                                   start_new_session=(os.name != "nt"))
+        process, job = script_started(cmd, root, env, fh)
         # a WSL suite is no tessera job: nothing admits it, and its clock starts with it
         admitted = under_wsl(e)
         size = 0
+        started = 0
         grew = time.time()
         while process.poll() is None:
             time.sleep(5.0)
             now_size = os.fstat(fh.fileno()).st_size
+            now_started = script_processes(job)
+            if now_started != started:
+                started = now_started
+                grew = time.time()
             if now_size != size:
                 size = now_size
                 grew = time.time()
@@ -668,10 +705,10 @@ def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=
                         admitted = " admitted after " in seen.read()
             elif admitted and idle > 0 and time.time() - grew > idle:
                 hung = True
-                script_end_tree(process)
+                script_end_tree(process, job)
         rc = process.returncode
         if hung:
-            fh.write("\n  harness: no output for %d s once admitted; the suite's processes were ended\n" % idle)
+            fh.write("\n  harness: no output and no process started for %d s once admitted; the suite's processes were ended\n" % idle)
             rc = rc or 1
     secs = time.time() - t0
     with open(log, encoding="utf-8", errors="replace") as fh:
@@ -873,7 +910,7 @@ def build_parser():
     p.add_argument("-v", "--verbose", action="store_true", help="print every suite's log path, not only the ones that did not pass")
     p.add_argument("--report-out", metavar="PATH", help="write the run's summary here")
     p.add_argument("--at", metavar="HASH", help="run the suites of orior as it was at this commit (fetched from origin if need be)")
-    p.add_argument("--idle", type=int, default=IDLE_SECONDS, metavar="SECONDS", help="end a suite whose log has not grown this long once admitted (0: never)")
+    p.add_argument("--idle", type=int, default=IDLE_SECONDS, metavar="SECONDS", help="end a suite this long with no output and no new process once admitted (0: never)")
     p.add_argument("--coverage", action="store_true", help="build each suite with GCC's counters and merge their counts into the .gcda that `cli coverage report` reads")
     place = p.add_mutually_exclusive_group()
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")

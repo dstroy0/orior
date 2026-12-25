@@ -142,7 +142,7 @@ def cmd_build_tessera(a):
     env = dict(os.environ)
     env["BUILD_OUT"] = out.replace("\\", "/")
     log = os.path.join(BUILD, "tessera_build.log")
-    words = [harness_cli.bash(), os.path.join(ROOT, "src", "cu", "engine", "runtime", "daemon", "build.sh")]
+    words = [harness_cli.bash(), os.path.join(ROOT, "includes", "tessera", "build.sh")]
     with open(log, "wb") as written:
         built = subprocess.run(words, cwd=ROOT, env=env, stdout=written, stderr=subprocess.STDOUT)
     if built.returncode != 0:
