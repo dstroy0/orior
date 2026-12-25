@@ -87,8 +87,8 @@ static unsigned int spine_kind_read(SpineImport *import, unsigned int node, unsi
 {
     char type[REDDO2D_CHAIN_BYTES];
     const SpineRules rules = spine_record_rules(import, spine_ruled(import, spine_kind_words[0], NULL));
-    const unsigned int answer = spine_text(import, spine_key_member(import, node, rules, "type"), NULL, SPINE_NAME,
-                                           type, REDDO2D_CHAIN_BYTES);
+    const unsigned int answer =
+        spine_text(import, spine_key_member(import, node, rules, "type"), NULL, SPINE_NAME, type, REDDO2D_CHAIN_BYTES);
     *kind = REDDO2D_NONE;
     for (unsigned int at = 0u; at <= REDDO2D_CONSTRAINT_PHYSICS; at += 1u)
     {
@@ -283,8 +283,7 @@ static unsigned int spine_tables_laid(SpineImport *import, unsigned int root, co
     unsigned int first = 0u;
     for (unsigned int kind = 0u; kind < (listed ? 1u : SPINE_ROWS(spine_kind_words)); kind += 1u)
     {
-        const unsigned int group =
-            spine_record_member(import, root, spine_ruled(import, spine_kind_words[kind], NULL));
+        const unsigned int group = spine_record_member(import, root, spine_ruled(import, spine_kind_words[kind], NULL));
         answer = (answer == REDDO2D_READ)
                      ? spine_records_filled(import, SPINE_CONSTRAINTS, group, first, listed ? REDDO2D_NONE : kind)
                      : answer;
@@ -426,7 +425,7 @@ static unsigned int spine_minimal_imported(const Reddo2dSpineCfg *args)
     // the JSON grows across many writes, and so it takes the movable tier, as the JSON of a binary does
     PlatformText json;
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&json, REDDO2D_FILE_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&json, REDDO2D_FILE_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     unsigned int answer = EMBED_CALL(reddo2d_json_minimal.put, Reddo2dJsonMinimalCfg, .text = args->text,
                                      .length = args->length, .text_out = &json, .line_out = args->line_out);
     const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;
@@ -476,7 +475,7 @@ unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
     // the JSON of the binary grows across many writes, and so it takes the movable tier, as the text of an import does
     PlatformText json;
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&json, REDDO2D_FILE_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&json, REDDO2D_FILE_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     unsigned int answer = spine_binary_written(args, &json);
     const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;
     answer = ((answer == REDDO2D_READ) && (bytes == NULL)) ? REDDO2D_NO_CELL : answer;

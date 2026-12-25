@@ -40,7 +40,7 @@ void export_triangles_begun(const Reddo2dExportCfg *args, ExportTriangles *trian
 {
     *triangles = (ExportTriangles){.table = NULL, .count = 0u};
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&triangles->text, TRIANGLES_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&triangles->text, TRIANGLES_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
 }
 
 // the triangles of `mesh` put on the records as those of the image `image`

@@ -143,7 +143,7 @@ static int export_written(const char *path, const char *out, const Reddo2dExport
     char name[REDDO2D_CHAIN_BYTES];
     const int named = EMBED_CALL(r2d_path_stemmed, R2dPathCfg, .path = path, .name_out = name);
     PlatformText notes;
-    platform_text_begun(&notes, R2D_EXPORT_NOTES, (unsigned int)R2D_EXPORT_OWNER->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&notes, R2D_EXPORT_NOTES, platform_owner_place(R2D_EXPORT_OWNER), PLATFORM_TIER_MOVABLE);
     // the text is under 64 MiB, as the read checks, and fits an unsigned int
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = (unsigned int)got,

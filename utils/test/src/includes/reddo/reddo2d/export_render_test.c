@@ -185,7 +185,7 @@ static Reddo2dExportPreview s_preview;
 static unsigned int previewed(unsigned int frame)
 {
     PlatformText pixels;
-    platform_text_begun(&pixels, sizeof(s_pixels), (unsigned int)g_view_owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&pixels, sizeof(s_pixels), platform_owner_place(g_view_owner), PLATFORM_TIER_MOVABLE);
     const unsigned int answer = EMBED_CALL(
         reddo2d_export.previewed, Reddo2dExportCfg, .text = s_text, .length = sizeof(s_text) - 1u, .folder = s_root,
         .settings_read = &s_settings, .animation = 0u, .skin = REDDO2D_NONE, .sheet = &s_sheet, .owner = g_view_owner,

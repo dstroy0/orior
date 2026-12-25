@@ -412,7 +412,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     // the images of the meshes take half of their measure, and their one copy takes the other half
     const unsigned long long images = bake_mesh_image_bytes(args) / 2ULL;
     // the place of an owner in the table of owners is far inside an unsigned int
-    platform_text_begun(&bake->mesh_text, (images == 0ULL) ? 1ULL : images, (unsigned int)args->owner->place,
+    platform_text_begun(&bake->mesh_text, (images == 0ULL) ? 1ULL : images, platform_owner_place(args->owner),
                         PLATFORM_TIER_MOVABLE);
     unsigned int answer = bake_kinds_found(bake);
     answer = (answer == REDDO2D_READ) ? bake_mesh_kinds_found(bake) : answer;
@@ -500,7 +500,7 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
                .x = (float)-skeleton->x, .y = (float)-skeleton->y);
     // the images of the meshes take half of their measure, and their one copy takes the other half
     const unsigned long long images = bake_mesh_image_bytes(args) / 2ULL;
-    platform_text_begun(&bake->mesh_text, (images == 0ULL) ? 1ULL : images, (unsigned int)args->owner->place,
+    platform_text_begun(&bake->mesh_text, (images == 0ULL) ? 1ULL : images, platform_owner_place(args->owner),
                         PLATFORM_TIER_MOVABLE);
     unsigned int answer = bake_kinds_found(bake);
     answer = (answer == REDDO2D_READ) ? bake_mesh_kinds_found(bake) : answer;

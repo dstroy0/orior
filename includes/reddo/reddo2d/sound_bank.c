@@ -110,7 +110,7 @@ unsigned int reddo2d_sound_bank_digest(const Reddo2dSoundBankCfg *args)
     PlatformText text;
     // each event puts a path and a time, and the text grows with the events
     platform_text_begun(&text, (unsigned long long)REDDO2D_EVENTS * (REDDO2D_ART_PATH + sizeof(unsigned long long)),
-                        (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+                        platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     for (unsigned int event = 0u; event < skeleton->count.events; event += 1u)
     {
         unsigned int length = 0u;

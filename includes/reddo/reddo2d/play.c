@@ -400,7 +400,7 @@ static unsigned int play_spine_imported(Reddo2dPlay *play, const char *path, con
     // the images that the skeleton names grow across many writes, as the text of the skeleton does
     PlatformText parts;
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&parts, PLAY_FILE_BYTES, (unsigned int)owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&parts, PLAY_FILE_BYTES, platform_owner_place(owner), PLATFORM_TIER_MOVABLE);
     unsigned int answer = EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = text, .length = length,
                                      .name = name, .text_out = skeleton_out, .owner = owner, .line_out = &line,
                                      .images_out = images, .parts = &parts, .boxed_out = &boxed);
@@ -442,7 +442,7 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, unsigned int file, const char *
     const embed_bool of_spine = play_of_spine(path);
     PlatformText imported;
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&imported, PLAY_FILE_BYTES, (unsigned int)owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&imported, PLAY_FILE_BYTES, platform_owner_place(owner), PLATFORM_TIER_MOVABLE);
     const char *text = read;
     if (of_spine)
     {

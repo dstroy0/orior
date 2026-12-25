@@ -34,6 +34,14 @@ unsigned long long platform_pool_sorts(void);
 // reads the live cells, and not every page that a take touched. A thread that no cell work runs on calls it
 void platform_pool_idle_released(void);
 
+// The place of `owner` in the list of platform_places.h, which each call of the platform takes. MMgr counts the places
+// of its table from 1, and that list counts from 0
+static inline unsigned int platform_owner_place(const CellOwner *owner)
+{
+    // the table has at most MMGR_CARCER_OWNERS owners, which an unsigned int holds
+    return (unsigned int)(owner->place - 1u);
+}
+
 EMBED_END_DECLS
 
 #endif

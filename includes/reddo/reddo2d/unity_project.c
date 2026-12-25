@@ -299,7 +299,7 @@ static unsigned int project_walked(UnityWalk *walk)
 {
     const UnityProject *const project = walk->args->project;
     static const char *const s_tops[PROJECT_TOPS] = {s_assets, s_packages, s_library};
-    platform_text_begun(&walk->folders, REDDO2D_FILE_BYTES, (unsigned int)walk->args->owner->place,
+    platform_text_begun(&walk->folders, REDDO2D_FILE_BYTES, platform_owner_place(walk->args->owner),
                         PLATFORM_TIER_MOVABLE);
     for (unsigned int at = 0u; (project->whole != 0u) && (at < PROJECT_TOPS); at += 1u)
     {

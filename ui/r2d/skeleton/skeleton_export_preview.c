@@ -173,7 +173,7 @@ static void preview_drawn(const char *text, unsigned int length, const Reddo2dPo
         platform_text_ended(&preview->pixels[back]);
     }
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&preview->pixels[back], PREVIEW_PIXELS, (unsigned int)PREVIEW_OWNER->place,
+    platform_text_begun(&preview->pixels[back], PREVIEW_PIXELS, platform_owner_place(PREVIEW_OWNER),
                         PLATFORM_TIER_MOVABLE);
     preview->begun[back] = 1u;
     preview->line = 0u;

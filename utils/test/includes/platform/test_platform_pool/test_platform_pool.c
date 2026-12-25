@@ -14,14 +14,14 @@
 // with its bytes. The cases run in source order. The case of the mover is last, because the
 // pool does not start again once the case sets the option
 #include "embed_types.h"
-#include "includes/code/symbols.h"
-#include "ui/cli/src/code/symbols_internal.h"
 #include "includes/callback_cfg/callback_cfg.h"
+#include "includes/code/symbols.h"
+#include "includes/plugins/plugins.h"
 #include "includes/pool/pool.h"
+#include "includes/text/text.h"
+#include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
-#include "includes/plugins/plugins.h"
-#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define PAGE 4096ULL
@@ -131,6 +131,33 @@ void test_a_take_is_counted_to_its_owner(void)
     const unsigned long long in_use = mmgr_owner_in_use(g_checks_owner);
     g_platform_guard->buf_release(counted, g_checks_owner);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(1000ULL, in_use);
+}
+
+void test_a_text_is_counted_to_the_owner_at_its_place(void)
+{
+    static char s_page[4096];
+    PlatformText text;
+    const unsigned long long before = mmgr_owner_in_use(g_checks_owner);
+    TEST_ASSERT_EQUAL_UINT(platform_place_g_checks_owner, platform_owner_place(g_checks_owner));
+    platform_text_begun(&text, 1ULL << 20u, platform_owner_place(g_checks_owner), PLATFORM_TIER_MOVABLE);
+    for (unsigned int page = 0u; page < 16u; page += 1u)
+    {
+        (void)mmgr_line_put_n(&text.line, s_page, sizeof(s_page));
+    }
+    const unsigned long long in_use = mmgr_owner_in_use(g_checks_owner);
+    const int whole = mmgr_line_ok(&text.line);
+    platform_text_ended(&text);
+    TEST_ASSERT_TRUE(whole);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(before + (32ULL << 10u), in_use);
+}
+
+void test_the_last_owner_of_the_table_takes_a_movable_cell(void)
+{
+    const CellOwner *const last = &mmgr_owner_table[mmgr_owner_table_count - 1u];
+    const unsigned int place = platform_owner_place(last);
+    const void *const cell = platform_movable_taken(1000ULL, place);
+    TEST_ASSERT_NOT_NULL(cell);
+    platform_movable_released(cell, place);
 }
 
 void test_the_audit_lists_the_owner_with_its_bytes(void)
@@ -250,8 +277,7 @@ void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports
     (void)mmgr_line_finish(&pool_line);
     TEST_ASSERT_TRUE_MESSAGE(cellul.starts(&(CatenaFinitaCfg){.src = text, .other = pool, .cap = sizeof(text)}), text);
     TEST_ASSERT_TRUE_MESSAGE(
-        EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = text, .size = out.at, .suffix = " 0"),
-        text);
+        EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = text, .size = out.at, .suffix = " 0"), text);
     TEST_ASSERT_EQUAL_UINT64(
         2ULL, EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = text, .size = out.at, .byte = ' '));
     // a process in no run reports nothing, and the telemetry line goes to the error stream

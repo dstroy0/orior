@@ -56,8 +56,8 @@ static unsigned int pack_entry(const SpinePack *pack, const SpinePackList *list,
 {
     const embed_bool keyed = pack->json.tokens[list->node].type == CFG_JSON_OBJECT;
     const unsigned int node = keyed ? (*element + 1u) : *element;
-    *name = keyed ? *element
-                  : spine_key_member(&pack->json, node, spine_record_rules(&pack->json, list->record), "chain");
+    *name =
+        keyed ? *element : spine_key_member(&pack->json, node, spine_record_rules(&pack->json, list->record), "chain");
     *element = pack->json.tokens[node].next;
     return node;
 }
@@ -374,7 +374,7 @@ unsigned int reddo2d_spine_packed(const Reddo2dSpineWriteCfg *args)
     // the JSON grows across many writes, and so it takes the movable tier, as the JSON of a binary does (spine.c)
     PlatformText json;
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&json, REDDO2D_FILE_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&json, REDDO2D_FILE_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     Reddo2dSpineWriteCfg write = *args;
     write.text_out = &json;
     write.data_format = REDDO2D_DATA_JSON;

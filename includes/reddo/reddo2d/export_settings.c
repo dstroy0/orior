@@ -621,7 +621,7 @@ static unsigned int setting_text_read(const Reddo2dExportSettingsCfg *args)
     // takes the movable tier, as the JSON of an import does
     PlatformText json;
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&json, 2ULL * SETTING_FILE_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&json, 2ULL * SETTING_FILE_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     answer = EMBED_CALL(reddo2d_json_minimal.put, Reddo2dJsonMinimalCfg, .text = args->text, .length = args->length,
                         .text_out = &json, .line_out = args->line_out);
     const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;

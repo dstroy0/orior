@@ -65,7 +65,7 @@ static void read_checked(void)
 static int again(void)
 {
     PlatformText text;
-    platform_text_begun(&text, CHECK_TEXT, (unsigned int)g_view_owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&text, CHECK_TEXT, platform_owner_place(g_view_owner), PLATFORM_TIER_MOVABLE);
     int whole = EMBED_CALL(reddo2d_export_settings.written, Reddo2dExportSettingsCfg, .settings_read = &s_settings,
                            .text_out = &text) == REDDO2D_READ;
     const char *const bytes = platform_text_bytes(&text);
@@ -148,7 +148,7 @@ static void packer_checked(void)
     s_settings.packer.current_project = 0u;
     s_settings.packer.flatten_paths = 1u;
     PlatformText text;
-    platform_text_begun(&text, 65536u, (unsigned int)g_view_owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&text, 65536u, platform_owner_place(g_view_owner), PLATFORM_TIER_MOVABLE);
     const unsigned int written = EMBED_CALL(reddo2d_export_settings.packer_written, Reddo2dExportSettingsCfg,
                                             .packer = &s_settings.packer, .text_out = &text);
     // the file is a few hundred bytes, far inside an unsigned int

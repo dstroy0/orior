@@ -372,7 +372,7 @@ static void exporter_exported(const char *text, unsigned int length, const Reddo
     char name[REDDO2D_CHAIN_BYTES];
     const int named = EMBED_CALL(r2d_path_stemmed, R2dPathCfg, .path = exporter->path, .name_out = name);
     PlatformText notes;
-    platform_text_begun(&notes, EXPORTER_NOTES, (unsigned int)EXPORTER_OWNER->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&notes, EXPORTER_NOTES, platform_owner_place(EXPORTER_OWNER), PLATFORM_TIER_MOVABLE);
     exporter->answer =
         EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = length, .folder = exporter->folder,
                    .out = exporter->run.output, .settings_read = &exporter->run, .project = named ? name : NULL,
@@ -621,7 +621,7 @@ static void exporter_saved(int packs)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_exporter.settings[s_exporter.format].input,
                .src = s_exporter.path, .cap = REDDO2D_ART_PATH);
     PlatformText text;
-    platform_text_begun(&text, EXPORTER_FILE_BYTES, (unsigned int)EXPORTER_OWNER->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&text, EXPORTER_FILE_BYTES, platform_owner_place(EXPORTER_OWNER), PLATFORM_TIER_MOVABLE);
     unsigned int answer = (mmgr_line_finish(&line) != 0ULL) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
     if (answer == REDDO2D_READ)
     {

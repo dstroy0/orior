@@ -102,7 +102,7 @@ static unsigned int sheet_atlas_written(const Reddo2dSheetCfg *args)
         return REDDO2D_TEXT_LONG;
     }
     PlatformText text;
-    platform_text_begun(&text, SHEET_ATLAS_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&text, SHEET_ATLAS_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &args->sheet->atlas, .text_out = &text);
     const unsigned long long size = platform_text_size(&text);
     const char *const bytes = platform_text_bytes(&text);

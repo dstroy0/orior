@@ -27,7 +27,7 @@ unsigned int export_frames_begun(const ExportFramesCfg *args)
     const size_t images = (size_t)args->count * sizeof(Reddo2dAtlasImage);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(streams + images, args->owner);
     // the place of an owner is a row of the list of owners, which an unsigned int holds
-    platform_text_begun(&frames->text, FRAMES_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&frames->text, FRAMES_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;

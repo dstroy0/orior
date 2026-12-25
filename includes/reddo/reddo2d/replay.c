@@ -22,7 +22,7 @@ static const char s_released[] = "released";
 void reddo2d_replay_begun(const Reddo2dReplayCfg *args)
 {
     Reddo2dReplay *const replay = args->replay;
-    platform_text_begun(&replay->text, REDDO2D_REPLAY_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&replay->text, REDDO2D_REPLAY_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     mmgr_line_put(&replay->text.line, "replay ");
     mmgr_line_put(&replay->text.line, args->game_read->name);
     mmgr_line_ch(&replay->text.line, '\n');

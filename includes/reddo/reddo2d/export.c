@@ -187,8 +187,8 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args)
 {
     PlatformText data;
     PlatformText notes;
-    platform_text_begun(&data, EXPORT_DATA_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
-    platform_text_begun(&notes, EXPORT_NOTES_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&data, EXPORT_DATA_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&notes, EXPORT_NOTES_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     char *cleaned = NULL;
     Reddo2dExportCfg each = *args;
     unsigned int answer = REDDO2D_READ;
