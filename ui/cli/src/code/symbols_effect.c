@@ -10,10 +10,10 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/edits.h"
+#include "../../../../includes/text/sift.h"
 #include "../../../../includes/text/text.h"
 #include "../builds/compile_db.h"
 #include "../editor/files.h"
-#include "../text/sift.h"
 #include "../text/sort.h"
 #include "embed_dispatch_layout.h"
 #include "symbols_calls.h"
@@ -376,8 +376,8 @@ int symbols_effect_sift_read(const EffectSiftCtx *args)
         0u,      0u,          continued, cellul.len(&(CatenaFinitaCfg){.src = continued, .cap = LANGUAGE_MARK_MAX})};
     if (leaved && (mark_length != 0ULL))
     {
-        (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)text,
-                         .length = size, .needle = (const unsigned char *)mark, .needle_length = mark_length, .fold = 0,
+        (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = (const unsigned char *)text, .length = size,
+                         .needle = (const unsigned char *)mark, .needle_length = mark_length, .fold = 0,
                          .found = effect_sift_hit, .context = &hit);
     }
     const unsigned int view_from = args->starting ? effect->view_from : 0u;
@@ -390,8 +390,8 @@ int symbols_effect_sift_read(const EffectSiftCtx *args)
     for (unsigned int name = 0u; leaved && (name < effect->sift_names); name += 1u)
     {
         hit.length = effect->sift_length[name];
-        (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)text,
-                         .length = size, .needle = (const unsigned char *)effect->sift_name[name],
+        (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = (const unsigned char *)text, .length = size,
+                         .needle = (const unsigned char *)effect->sift_name[name],
                          .needle_length = effect->sift_length[name], .fold = 0, .found = effect_sift_hit,
                          .context = &hit);
     }

@@ -5,7 +5,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/text/sift.h"
+#include "includes/text/sift.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

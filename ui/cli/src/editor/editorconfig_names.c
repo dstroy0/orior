@@ -169,7 +169,7 @@ EMBED_INLINE int cli_build(const EditorconfigNamesCtx *args)
 
 // the whole number written in `length` characters at `at`, with an optional sign before its digits. The call gives 1,
 // or 0 where they are not one or it is past what a long long stores
-EMBED_INLINE int cli_span_is_whole_word(const EditorconfigNamesCtx *args)
+EMBED_INLINE int span_is_whole_word(const EditorconfigNamesCtx *args)
 {
     long long *number = args->number;
     const int below = (args->length != 0ULL) && (args->at[0] == '-');
@@ -319,8 +319,8 @@ static int cli_brace(const EditorconfigNamesCtx *args)
     long long from = 0LL;
     long long to = 0LL;
     if (((dots + 1ULL) < inner_length) &&
-        EMBED_CALL(cli_span_is_whole_word, EditorconfigNamesCtx, .at = inner, .length = dots, .number = &from) &&
-        EMBED_CALL(cli_span_is_whole_word, EditorconfigNamesCtx, .at = inner + dots + 2u,
+        EMBED_CALL(span_is_whole_word, EditorconfigNamesCtx, .at = inner, .length = dots, .number = &from) &&
+        EMBED_CALL(span_is_whole_word, EditorconfigNamesCtx, .at = inner + dots + 2u,
                    .length = inner_length - dots - 2ULL, .number = &to))
     {
         return EMBED_CALL(cli_brace_numbers, EditorconfigNamesCtx, .spreading = args->spreading, .built = built,

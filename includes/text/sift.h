@@ -6,16 +6,16 @@
 // search without case reads in ASCII case: each character of the text and of the needle goes to its lower case.
 #ifndef SIFT_H
 #define SIFT_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliSiftLengthCfg CliSiftLengthCfg;
+typedef struct SiftLengthCfg SiftLengthCfg;
 
 // every offset at which `needle`, `needle_length` bytes, is in the `length` bytes of `text`. The call passes each to
 // `found` with `context` in order, without case where `fold` is on. It returns their count, 0 for an empty needle or
 // one longer than the text
-unsigned long long cli_sift_find_all(const CliSiftLengthCfg *args);
-struct CliSiftLengthCfg
+unsigned long long sift_find_all(const SiftLengthCfg *args);
+struct SiftLengthCfg
 {
     unsigned long long length;
     int fold;
@@ -28,11 +28,11 @@ struct CliSiftLengthCfg
 
 typedef struct
 {
-    unsigned long long (*find_all)(const CliSiftLengthCfg *args);
-} CliSiftLengthNs;
-EMBED_TABLE_LAYOUT(CliSiftLengthNs, find_all);
-EMBED_TABLE_STORAGE CliSiftLengthNs cli_sift_length EMBED_UNUSED = {
-    .find_all = cli_sift_find_all,
+    unsigned long long (*find_all)(const SiftLengthCfg *args);
+} SiftLengthNs;
+EMBED_TABLE_LAYOUT(SiftLengthNs, find_all);
+EMBED_TABLE_STORAGE SiftLengthNs sift_length_table EMBED_UNUSED = {
+    .find_all = sift_find_all,
 };
 
 #endif

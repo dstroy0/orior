@@ -5,8 +5,8 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/text/sift.h"
 #include "../../../../includes/text/text.h"
-#include "../text/sift.h"
 #include "files_internal.h"
 
 // A line's characters as the call steps over them: the byte, the character's place, and the character before, read in
@@ -216,7 +216,7 @@ void cli_files_hits_in(const CliFilesContextCtx *args)
     {
         CliHitting hitting = {
             args->bytes_bytes, args->size, args->needle, args->put, args->context, 1ULL, 0ULL, 0ULL, 0u};
-        EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = args->bytes_bytes, .length = args->size,
+        EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = args->bytes_bytes, .length = args->size,
                    .needle = (const unsigned char *)args->needle->query, .needle_length = args->needle->length,
                    .fold = !args->needle->how.match_case, .found = cli_hit_at, .context = &hitting);
         return;

@@ -54,8 +54,8 @@ ui/cli/src/command_line/catalog_read.c	cli_find_dir	args->found	dir	1	bounded	31
 includes/system_calls/words.c	command_line_words_append	args->words_words_pointer->text + args->words_words_pointer->used	args->word_text	1	bounded	00c67aa063dd6fa9	the check above refuses a word past WORDS_TEXT, the room of the words' text
 ui/cli/src/command_line/command_line_console.c	command_line_file_word	supplied	args->word_text	1	bounded	4a2bd10ac0290183	the check above refuses a path of PATH_MAX_LEN or more, the room of supplied, and the copy leaves out the NUL
 ui/cli/src/command_line/command_line_run.c	run_launch	args->outcome->text + args->outcome->used	arguments[at]	1	bounded	6905528fc34f91df	the check above refuses an argument past LAUNCH_TEXT, the room of the outcome's text
-ui/cli/src/command_line/notices.c	notices_away_copy	copy	s_notices.away_read	1	bounded	ef53924199e23eb0	copy is a cell of size plus 1 bytes, measured from the same text the copy takes
-ui/cli/src/command_line/notices.c	notices_built	positioned	args->text	1	bounded	2c86af2d0e7b5474	positioned is a cell of size plus the first line plus 2 bytes, measured from the same text the copy takes
+includes/command_line/notices.c	notices_away_copy	copy	s_notices.away_read	1	bounded	ef53924199e23eb0	copy is a cell of size plus 1 bytes, measured from the same text the copy takes
+includes/command_line/notices.c	notices_built	positioned	args->text	1	bounded	2c86af2d0e7b5474	positioned is a cell of size plus the first line plus 2 bytes, measured from the same text the copy takes
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.key	args->key_out	1	bounded	bfdbc4305aeac214	the call writes key_out just above as a line of COMMS_KEY, the key's room
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.name	args->name	1	bounded	f7393a81fe3d4f82	both callers, in reach.c, name the part with a literal
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	name	grant	1	bounded	4a77b7de4db01776	both callers, in reach.c, grant the literals command and answer/*

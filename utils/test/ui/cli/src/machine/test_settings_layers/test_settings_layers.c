@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_settings_layers.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/machine/settings_layers.c
+// includes/machine/settings_layers.c
 //
 // Each case writes the reader's settings and the tree's into a folder of its own, reads both chains, and then the
 // layers over them. The pool's temporary cells refuse the one that a case names. The start of the layers' texts is a
@@ -42,7 +42,7 @@ static void text_begun_given(PlatformText *text, unsigned long long max, unsigne
 
 #define g_platform_guard s_test_guard
 #define platform_text_begun text_begun_given
-#include "ui/cli/src/machine/settings_layers.c"
+#include "includes/machine/settings_layers.c"
 #undef g_platform_guard
 #undef platform_text_begun
 

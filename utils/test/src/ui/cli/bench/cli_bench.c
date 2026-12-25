@@ -13,10 +13,10 @@
 #include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/json_tree/json_tree.h"
 #include "../../../../../../includes/regexp/regexp.h"
+#include "../../../../../../includes/text/sift.h"
 #include "../../../../../../includes/text/text.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../../ui/cli/src/editor/highlight.h"
-#include "../../../../../../ui/cli/src/text/sift.h"
 #include "bench.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
@@ -148,7 +148,7 @@ static void sift_found(const EachAtCfg *args)
 static void each_sift(const BenchEachCfg *args)
 {
     void *context = args->context;
-    (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = args->bytes, .length = args->size,
+    (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = args->bytes, .length = args->size,
                      .needle = (const unsigned char *)BENCH_NEEDLE, .needle_length = sizeof(BENCH_NEEDLE) - 1u,
                      .fold = 0, .found = sift_found, .context = context);
 }
@@ -177,7 +177,7 @@ static void bench_sift_file(unsigned long long whole)
     {
         unsigned long long sum = 0ULL;
         const unsigned long long began = clock_microseconds();
-        (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = text, .length = used,
+        (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = text, .length = used,
                          .needle = (const unsigned char *)BENCH_NEEDLE, .needle_length = sizeof(BENCH_NEEDLE) - 1u,
                          .fold = 0, .found = sift_found, .context = &sum);
         const unsigned long long consumed = clock_microseconds() - began;

@@ -5,8 +5,8 @@
 // them for the compilers that they name
 #include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/sift.h"
 #include "../../../../includes/text/text.h"
-#include "../text/sift.h"
 #include "compile_db_internal.h"
 
 // the bytes of the tree's own database that the code reads and sifts at once. Also the bytes that each piece reads on
@@ -243,7 +243,7 @@ static void cli_of_file(const CompileDbGatherCtx *args)
         CliCompilerSift sift = {args->database, piece, got, last ? got : CLI_COMPILER_PIECE};
         for (unsigned int key = 0u; key < (sizeof(s_keys) / sizeof(s_keys[0])); key += 1u)
         {
-            (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = piece, .length = got,
+            (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = piece, .length = got,
                              .needle = (const unsigned char *)s_keys[key],
                              .needle_length = cellul.len(&(CatenaFinitaCfg){.src = s_keys[key], .cap = 16u}), .fold = 0,
                              .found = cli_compiler_found, .context = &sift);

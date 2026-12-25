@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // document.c: a text's lines of UTF-16 units as the page splits them, and find over them. The sift finds text. The
 // regular expressions that the colorer reads find a pattern, or text without case outside ASCII
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/regexp/regexp.h"
-#include "../../../../includes/text/text.h"
+#include "document.h"
+#include "../callback_cfg/callback_cfg.h"
+#include "../json_tree/json_tree.h"
+#include "../messages/messages.h"
+#include "../pool/pool.h"
+#include "../regexp/regexp.h"
 #include "../text/sift.h"
+#include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 
@@ -21,23 +21,23 @@ typedef struct
     unsigned long long used;
     unsigned long long *start;
     unsigned int lines;
-} CliJoined;
+} MatchJoined;
 // A search's work state, each part in a cell sized to what it holds. That is the text's lines joined, and the sought
 // units. Also the found matches, with work state for as many as the joined units hold of the sought units,
-// CLI_FIND_MATCHES at max
+// FIND_MATCHES at max
 typedef struct
 {
-    CliJoined joined;
+    MatchJoined joined;
     unsigned short *required;
     unsigned long long (*match)[3];
     unsigned long long match_capacity;
-} CliFindWorkState;
+} FindWorkState;
 typedef struct
 {
     Lines *lines_out;
     unsigned int character;
     const Lines *lines;
-    CliJoined *joined;
+    MatchJoined *joined;
     unsigned short unit;
     const unsigned short *line;
     unsigned long long length;
@@ -52,28 +52,28 @@ typedef struct
     Found3 each;
     void *context;
     VerbaLinea *err_msg;
-    CliFindWorkState *work_state;
+    FindWorkState *work_state;
     unsigned long long size;
 } DocumentCtx;
 
 // the two units outside ASCII that a search without case folds into it: the long s and the Kelvin sign
-#define CLI_LONG_S 0x017fu
-#define CLI_KELVIN 0x212au
+#define LONG_S 0x017fu
+#define KELVIN 0x212au
 
 // `unit` as a search without case reads it. A capital goes to its small character, the long s to s, and the Kelvin sign
 // to k. Every other unit stays itself
-EMBED_INLINE unsigned short cli_unit_folded(const DocumentCtx *args)
+EMBED_INLINE unsigned short unit_folded(const DocumentCtx *args)
 {
     if ((args->unit >= 0x41u) && (args->unit <= 0x5au))
     {
         // a capital and its small character differ in the one bit 0x20
         return (unsigned short)(args->unit | 0x20u);
     }
-    if (args->unit == CLI_LONG_S)
+    if (args->unit == LONG_S)
     {
         return (unsigned short)'s';
     }
-    if (args->unit == CLI_KELVIN)
+    if (args->unit == KELVIN)
     {
         return (unsigned short)'k';
     }
@@ -81,7 +81,7 @@ EMBED_INLINE unsigned short cli_unit_folded(const DocumentCtx *args)
 }
 
 // a character put after the lines' units, as UTF-16
-EMBED_INLINE void cli_unit_append(const DocumentCtx *args)
+EMBED_INLINE void unit_append(const DocumentCtx *args)
 {
     const unsigned long long need = (args->character > 0xffffu) ? 2ULL : 1ULL;
     if ((args->lines_out->used + need) > args->lines_out->units_max)
@@ -142,7 +142,7 @@ void document_lines_get(const DocumentTextSizeCfg *args)
             place += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                 .text_bytes = (const unsigned char *)args->text, .length = at + length, .at = place,
                                 .character = &character);
-            EMBED_CALL(cli_unit_append, DocumentCtx, .lines_out = lines, .character = character);
+            EMBED_CALL(unit_append, DocumentCtx, .lines_out = lines, .character = character);
         }
         lines->length[lines->lines] = lines->used - lines->start[lines->lines];
         lines->lines += 1u;
@@ -214,12 +214,12 @@ void document_units_utf8(const DocumentUnitsCountCfg *args)
     }
 }
 
-// the lines joined into `joined`, in a cell taken for them, given back with cli_joined_let_go: 1, or 0 where the cells
+// the lines joined into `joined`, in a cell taken for them, given back with joined_let_go: 1, or 0 where the cells
 // cannot meet them
-EMBED_INLINE int cli_joined_get(const DocumentCtx *args)
+EMBED_INLINE int joined_get(const DocumentCtx *args)
 {
     const Lines *lines = args->lines;
-    CliJoined *joined = args->joined;
+    MatchJoined *joined = args->joined;
     unsigned long long units = lines->lines;
     for (unsigned int at = 0u; at < lines->lines; at += 1u)
     {
@@ -229,7 +229,8 @@ EMBED_INLINE int cli_joined_get(const DocumentCtx *args)
     const unsigned long long unit_bytes = ((units * sizeof(unsigned short)) + 7ULL) & ~7ULL;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
         unit_bytes + (((unsigned long long)lines->lines + 1ULL) * sizeof(unsigned long long)), g_editor_owner);
-    *joined = (CliJoined){(unsigned short *)(void *)cell, 0ULL, (unsigned long long *)(void *)(cell + unit_bytes), 0u};
+    *joined =
+        (MatchJoined){(unsigned short *)(void *)cell, 0ULL, (unsigned long long *)(void *)(cell + unit_bytes), 0u};
     if (cell == NULL)
     {
         return 0;
@@ -250,16 +251,16 @@ EMBED_INLINE int cli_joined_get(const DocumentCtx *args)
 }
 
 // the cell that the code joined the lines in, given back
-EMBED_INLINE void cli_joined_let_go(const DocumentCtx *args)
+EMBED_INLINE void joined_let_go(const DocumentCtx *args)
 {
-    CliJoined *joined = args->joined;
+    MatchJoined *joined = args->joined;
     g_platform_guard->buf_release(joined->unit, g_editor_owner);
-    *joined = (CliJoined){NULL, 0ULL, NULL, 0u};
+    *joined = (MatchJoined){NULL, 0ULL, NULL, 0u};
 }
 
 // a word's character as find reads one for whole words, where it is ASCII: a character, a digit, `_` or `$`. 1 or 0, or
 // -1 for a unit outside ASCII, which the regular expressions' tables read
-EMBED_INLINE int cli_word_unit(const DocumentCtx *args)
+EMBED_INLINE int word_unit(const DocumentCtx *args)
 {
     if (args->unit >= 0x80u)
     {
@@ -271,12 +272,11 @@ EMBED_INLINE int cli_word_unit(const DocumentCtx *args)
 }
 
 // whether the span [from, to) of a line is a whole word: 1 or 0, or -1 where a unit beside it is outside ASCII
-EMBED_INLINE int cli_span_is_whole_word(const DocumentCtx *args)
+EMBED_INLINE int span_is_whole_word(const DocumentCtx *args)
 {
     const int before =
-        (args->from == 0ULL) ? 0 : EMBED_CALL(cli_word_unit, DocumentCtx, .unit = args->line[args->from - 1ULL]);
-    const int after =
-        (args->to == args->length) ? 0 : EMBED_CALL(cli_word_unit, DocumentCtx, .unit = args->line[args->to]);
+        (args->from == 0ULL) ? 0 : EMBED_CALL(word_unit, DocumentCtx, .unit = args->line[args->from - 1ULL]);
+    const int after = (args->to == args->length) ? 0 : EMBED_CALL(word_unit, DocumentCtx, .unit = args->line[args->to]);
     if ((before < 0) || (after < 0))
     {
         return -1;
@@ -285,10 +285,10 @@ EMBED_INLINE int cli_span_is_whole_word(const DocumentCtx *args)
 }
 
 // the max found matches that the code buffers until it knows that the sift's search is whole
-#define CLI_FIND_MATCHES (1u << 20u)
+#define FIND_MATCHES (1u << 20u)
 
 // whether `character` is a character of a word as find reads one for whole words: a character, a number, `_` or `$`
-EMBED_INLINE int cli_word_character(const DocumentCtx *args)
+EMBED_INLINE int word_character(const DocumentCtx *args)
 {
     unsigned int character = args->character;
     return (character == '_') || (character == '$') ||
@@ -299,7 +299,7 @@ EMBED_INLINE int cli_word_character(const DocumentCtx *args)
 
 // the query of `needle` written into `out` as a pattern's source: the query itself where it is a pattern, else with
 // each sign a pattern reads escaped
-EMBED_INLINE void cli_pattern_source(const DocumentCtx *args)
+EMBED_INLINE void pattern_source(const DocumentCtx *args)
 {
     VerbaLinea *out = args->out;
     if (args->needle->regex)
@@ -314,7 +314,7 @@ EMBED_INLINE void cli_pattern_source(const DocumentCtx *args)
 
 // the line `line` of `lines` as code points into `characters`, each one's col in UTF-16 units into `cols` and the
 // line's length after the last: how many
-EMBED_INLINE unsigned long long cli_line_characters(const DocumentCtx *args)
+EMBED_INLINE unsigned long long match_line_characters(const DocumentCtx *args)
 {
     const unsigned short *const unit = args->lines->unit + args->lines->start[args->line_u32];
     const unsigned long long length = args->lines->length[args->line_u32];
@@ -344,12 +344,12 @@ EMBED_INLINE unsigned long long cli_line_characters(const DocumentCtx *args)
 // found.
 //
 // 1, or 0 with why given where the pattern does not read or the cells cannot meet it
-static int cli_found_pattern(const DocumentCtx *args)
+static int found_pattern(const DocumentCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;
     char source[2u * REGEXP_CHARACTERS];
     VerbaLinea written = {source, sizeof(source), 0ULL};
-    EMBED_CALL(cli_pattern_source, DocumentCtx, .needle = args->needle, .out = &written);
+    EMBED_CALL(pattern_source, DocumentCtx, .needle = args->needle, .out = &written);
     if (mmgr_line_finish(&written) == 0ULL)
     {
         mmgr_line_put(err_msg, command_line_message("document.query-too-long-read"));
@@ -386,7 +386,7 @@ static int cli_found_pattern(const DocumentCtx *args)
     unsigned long long found = 0ULL;
     for (unsigned int line = 0u; read && (line < args->lines->lines) && (found < args->max); line += 1u)
     {
-        const unsigned long long count = EMBED_CALL(cli_line_characters, DocumentCtx, .lines = args->lines,
+        const unsigned long long count = EMBED_CALL(match_line_characters, DocumentCtx, .lines = args->lines,
                                                     .line_u32 = line, .characters = characters, .cols = cols);
         for (unsigned long long at = 0ULL; at < count;)
         {
@@ -401,8 +401,8 @@ static int cli_found_pattern(const DocumentCtx *args)
             const unsigned long long to = matched ? groups[0].to : at;
             const int whole =
                 !args->needle->word_text ||
-                (((at == 0ULL) || !EMBED_CALL(cli_word_character, DocumentCtx, .character = characters[at - 1ULL])) &&
-                 ((to == count) || !EMBED_CALL(cli_word_character, DocumentCtx, .character = characters[to])));
+                (((at == 0ULL) || !EMBED_CALL(word_character, DocumentCtx, .character = characters[at - 1ULL])) &&
+                 ((to == count) || !EMBED_CALL(word_character, DocumentCtx, .character = characters[to])));
             if (matched && whole)
             {
                 EMBED_CALL(args->each, Found3Cfg, .context = args->context, .line = line, .from = cols[at],
@@ -421,7 +421,7 @@ static int cli_found_pattern(const DocumentCtx *args)
 // the search of `size` sought units through the work state's joined lines, the lines `lines`, with each match passed to
 // `each`. Where the search seeks whole words and a unit beside a match is outside ASCII, the code searches again as a
 // pattern. 1, or 0 with why given
-EMBED_INLINE int cli_found_each(const DocumentCtx *args);
+EMBED_INLINE int found_each(const DocumentCtx *args);
 
 int document_find_each(const DocumentLinesCfg *args)
 {
@@ -431,13 +431,13 @@ int document_find_each(const DocumentLinesCfg *args)
                                  .size = cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = POOL_BYTES}));
     if (args->needle->regex || (!args->needle->match_case && !ascii_only))
     {
-        return EMBED_CALL(cli_found_pattern, DocumentCtx, .lines = args->lines, .needle = args->needle,
-                          .max = args->max, .each = args->each, .context = args->context, .err_msg = args->err_msg);
+        return EMBED_CALL(found_pattern, DocumentCtx, .lines = args->lines, .needle = args->needle, .max = args->max,
+                          .each = args->each, .context = args->context, .err_msg = args->err_msg);
     }
     const unsigned long long query_size = cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = POOL_BYTES});
     // a unit of the query takes a byte of it at the least. The code writes the unit after the last as a pair's
     // second
-    CliFindWorkState work_state = {
+    FindWorkState work_state = {
         {NULL, 0ULL, NULL, 0u},
         g_platform_guard->temporary_buf_alloc((query_size + 1ULL) * sizeof(unsigned short), g_editor_owner),
         NULL,
@@ -468,11 +468,11 @@ int document_find_each(const DocumentLinesCfg *args)
     }
     const int needle_any = (size != 0ULL) && !newline;
     const int joined =
-        needle_any && EMBED_CALL(cli_joined_get, DocumentCtx, .lines = args->lines, .joined = &work_state.joined);
+        needle_any && EMBED_CALL(joined_get, DocumentCtx, .lines = args->lines, .joined = &work_state.joined);
     if (joined)
     {
         const unsigned long long fit = (work_state.joined.used / size) + 1ULL;
-        work_state.match_capacity = (fit < CLI_FIND_MATCHES) ? fit : CLI_FIND_MATCHES;
+        work_state.match_capacity = (fit < FIND_MATCHES) ? fit : FIND_MATCHES;
         work_state.match = g_platform_guard->temporary_buf_alloc(work_state.match_capacity * sizeof(*work_state.match),
                                                                  g_editor_owner);
     }
@@ -483,11 +483,11 @@ int document_find_each(const DocumentLinesCfg *args)
     }
     const int done =
         with_capacity &&
-        (!needle_any || EMBED_CALL(cli_found_each, DocumentCtx, .work_state = &work_state, .lines = args->lines,
+        (!needle_any || EMBED_CALL(found_each, DocumentCtx, .work_state = &work_state, .lines = args->lines,
                                    .size = size, .needle = args->needle, .max = args->max, .each = args->each,
                                    .context = args->context, .err_msg = args->err_msg));
     g_platform_guard->buf_release(work_state.match, g_editor_owner);
-    EMBED_CALL(cli_joined_let_go, DocumentCtx, .joined = &work_state.joined);
+    EMBED_CALL(joined_let_go, DocumentCtx, .joined = &work_state.joined);
     g_platform_guard->buf_release(work_state.required, g_editor_owner);
     return done;
 }
@@ -497,7 +497,7 @@ int document_find_each(const DocumentLinesCfg *args)
 // is as the page searches each line whole, and stops before the first line that it starts with `max` found
 typedef struct
 {
-    CliFindWorkState *work_state;
+    FindWorkState *work_state;
     const DocNeedle *needle;
     unsigned long long size;
     unsigned long long max;
@@ -507,18 +507,18 @@ typedef struct
     unsigned long long next;
     int stopped;
     int patterned;
-} CliFindWalk;
+} FindWalk;
 
-static void cli_found_at(const EachAtCfg *args)
+static void match_found_at(const EachAtCfg *args)
 {
-    CliFindWalk *const walk = (CliFindWalk *)args->context;
+    FindWalk *const walk = (FindWalk *)args->context;
     const unsigned long long hit = args->at / 2ULL;
     // a hit between two units, or inside the match before, is none
     if (walk->stopped || walk->patterned || ((args->at % 2ULL) != 0ULL) || (hit < walk->next))
     {
         return;
     }
-    const CliJoined *const joined = &walk->work_state->joined;
+    const MatchJoined *const joined = &walk->work_state->joined;
     while (joined->start[walk->line + 1u] <= hit)
     {
         walk->line += 1u;
@@ -533,9 +533,8 @@ static void cli_found_at(const EachAtCfg *args)
     if (walk->needle->word_text)
     {
         const unsigned long long length = joined->start[walk->line + 1u] - joined->start[walk->line] - 1ULL;
-        const int whole =
-            EMBED_CALL(cli_span_is_whole_word, DocumentCtx, .line = joined->unit + joined->start[walk->line],
-                       .length = length, .from = from, .to = to);
+        const int whole = EMBED_CALL(span_is_whole_word, DocumentCtx, .line = joined->unit + joined->start[walk->line],
+                                     .length = length, .from = from, .to = to);
         if (whole < 0)
         {
             walk->patterned = 1;
@@ -561,7 +560,7 @@ static void cli_found_at(const EachAtCfg *args)
     walk->next = hit + walk->size;
 }
 
-EMBED_INLINE int cli_found_each(const DocumentCtx *args)
+EMBED_INLINE int found_each(const DocumentCtx *args)
 {
     // a search without case folds the work state's units and the needle's first, each unit to the one that the page's
     // search folds it to. The sift reads them as they are: the units searched as their bytes, and the needle's laid out
@@ -572,22 +571,22 @@ EMBED_INLINE int cli_found_each(const DocumentCtx *args)
         for (unsigned long long at = 0ULL; at < args->work_state->joined.used; at += 1ULL)
         {
             args->work_state->joined.unit[at] =
-                EMBED_CALL(cli_unit_folded, DocumentCtx, .unit = args->work_state->joined.unit[at]);
+                EMBED_CALL(unit_folded, DocumentCtx, .unit = args->work_state->joined.unit[at]);
         }
         for (unsigned long long at = 0ULL; at < args->size; at += 1ULL)
         {
             args->work_state->required[at] =
-                EMBED_CALL(cli_unit_folded, DocumentCtx, .unit = args->work_state->required[at]);
+                EMBED_CALL(unit_folded, DocumentCtx, .unit = args->work_state->required[at]);
         }
     }
-    CliFindWalk walk = {args->work_state, args->needle, args->size, args->max, 0ULL, 0u, 0xffffffffu, 0ULL, 0, 0};
+    FindWalk walk = {args->work_state, args->needle, args->size, args->max, 0ULL, 0u, 0xffffffffu, 0ULL, 0, 0};
     (void)EMBED_CALL(
-        cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)args->work_state->joined.unit,
+        sift_length_table.find_all, SiftLengthCfg, .text = (const unsigned char *)args->work_state->joined.unit,
         .length = args->work_state->joined.used * 2ULL, .needle = (const unsigned char *)args->work_state->required,
-        .needle_length = args->size * 2ULL, .fold = 0, .found = cli_found_at, .context = &walk);
+        .needle_length = args->size * 2ULL, .fold = 0, .found = match_found_at, .context = &walk);
     if (walk.patterned)
     {
-        return cli_found_pattern(args);
+        return found_pattern(args);
     }
     for (unsigned long long one = 0ULL; (one < walk.found) && (one < args->work_state->match_capacity); one += 1ULL)
     {
@@ -602,11 +601,11 @@ typedef struct
 {
     VerbaLinea *out;
     unsigned long long written;
-} CliMatchesOut;
+} MatchesOut;
 
-static void cli_match_write(const Found3Cfg *args)
+static void match_write(const Found3Cfg *args)
 {
-    CliMatchesOut *const matches = (CliMatchesOut *)args->context;
+    MatchesOut *const matches = (MatchesOut *)args->context;
     mmgr_line_put(matches->out, (matches->written != 0ULL) ? ",[" : "[");
     mmgr_line_decimal(matches->out, args->line, 0u);
     mmgr_line_ch(matches->out, ',');
@@ -622,10 +621,10 @@ int document_find_in(const DocumentLinesOutCfg *args)
     // the matches written into `out` as they come, taken back out where the cells refuse the search
     const unsigned long long start = args->out->at;
     mmgr_line_ch(args->out, '[');
-    CliMatchesOut matches = {args->out, 0ULL};
+    MatchesOut matches = {args->out, 0ULL};
     const int found =
         EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = args->lines, .needle = args->needle,
-                   .max = args->max, .each = cli_match_write, .context = &matches, .err_msg = args->err_msg);
+                   .max = args->max, .each = match_write, .context = &matches, .err_msg = args->err_msg);
     mmgr_line_ch(args->out, ']');
     args->out->at = found ? args->out->at : start;
     return found;

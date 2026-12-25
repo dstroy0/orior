@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_parts.c: the parts of a settings file, each with where it is. That is its own settings and its system's, and
 // on the reader's own settings.json its machine's. Also a type of file's settings, each set aside
-#include "../../../../includes/machine/settings_internal.h"
-#include "../../../../includes/messages/messages.h"
+#include "../messages/messages.h"
+#include "settings_internal.h"
 
 typedef struct
 {
@@ -27,7 +27,7 @@ typedef struct
 } SettingsPartsCtx;
 
 // the members of the object `object` of `json`: how many
-EMBED_INLINE unsigned int cli_members_counted(const SettingsPartsCtx *args)
+EMBED_INLINE unsigned int members_counted(const SettingsPartsCtx *args)
 {
     unsigned int count = 0u;
     for (unsigned int member = args->json->node[args->object].first; member != JSON_NONE;
@@ -43,7 +43,7 @@ unsigned int settings_file_members(const MachineSettingsLayersCtx *args)
     const Json *const json = &args->chain->json;
     const unsigned int object = args->chain->values[args->file];
     unsigned int count =
-        EMBED_CALL(cli_members_counted, SettingsPartsCtx, .lists = args->lists, .json = json, .object = object);
+        EMBED_CALL(members_counted, SettingsPartsCtx, .lists = args->lists, .json = json, .object = object);
     const unsigned int set = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                         .object = object, .name = args->layers->system);
     const unsigned int machine = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -51,19 +51,18 @@ unsigned int settings_file_members(const MachineSettingsLayersCtx *args)
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = set,
                    .type = CFG_JSON_OBJECT))
     {
-        count += EMBED_CALL(cli_members_counted, SettingsPartsCtx, .lists = args->lists, .json = json, .object = set);
+        count += EMBED_CALL(members_counted, SettingsPartsCtx, .lists = args->lists, .json = json, .object = set);
     }
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = machine,
                    .type = CFG_JSON_OBJECT))
     {
-        count +=
-            EMBED_CALL(cli_members_counted, SettingsPartsCtx, .lists = args->lists, .json = json, .object = machine);
+        count += EMBED_CALL(members_counted, SettingsPartsCtx, .lists = args->lists, .json = json, .object = machine);
     }
     return count;
 }
 
 // a problem of a file put after the layers', its file first
-EMBED_INLINE void cli_file_problem(const SettingsPartsCtx *args)
+EMBED_INLINE void file_problem(const SettingsPartsCtx *args)
 {
     Layers *layers = args->layers;
     // `first` is the catalog ID of the problem, with the file as `{file}`, `second` as `{key}` and `third` as `{part}`
@@ -81,7 +80,7 @@ EMBED_INLINE void cli_file_problem(const SettingsPartsCtx *args)
 }
 
 // a part of a file put after the parts, its values from `first`
-EMBED_INLINE unsigned int cli_part_append(const SettingsPartsCtx *args)
+EMBED_INLINE unsigned int part_append(const SettingsPartsCtx *args)
 {
     if (args->parts < args->lists->parts_capacity)
     {
@@ -93,7 +92,7 @@ EMBED_INLINE unsigned int cli_part_append(const SettingsPartsCtx *args)
 }
 
 // a value a part sets put after the values: the count after
-EMBED_INLINE unsigned int cli_value_append(const SettingsPartsCtx *args)
+EMBED_INLINE unsigned int part_value_append(const SettingsPartsCtx *args)
 {
     if (args->values < args->lists->values_capacity)
     {
@@ -132,18 +131,18 @@ unsigned int settings_file_parts(const MachineSettingsLayersCtx *args)
             else if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = member,
                                  .type = CFG_JSON_OBJECT))
             {
-                EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers,
-                           .file = name, .first = "settings-parts.key-is-object", .second = key);
+                EMBED_CALL(file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
+                           .first = "settings-parts.key-is-object", .second = key);
             }
         }
         else if (args->of_tree && EMBED_CALL(settings_key_internal.tree_scope, SettingsKeyCtx, .key = key))
         {
-            EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
+            EMBED_CALL(file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
                        .first = "settings-parts.user-setting-in-project", .second = key);
         }
         else if (!EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = key))
         {
-            *values = EMBED_CALL(cli_value_append, SettingsPartsCtx, .lists = args->lists, .values = *values,
+            *values = EMBED_CALL(part_value_append, SettingsPartsCtx, .lists = args->lists, .values = *values,
                                  .key = key, .value = member);
         }
     }
@@ -160,7 +159,7 @@ unsigned int settings_file_parts(const MachineSettingsLayersCtx *args)
     {
         rank = RANK_UNDER;
     }
-    parts = EMBED_CALL(cli_part_append, SettingsPartsCtx, .lists = args->lists, .parts = parts, .chain = args->chain,
+    parts = EMBED_CALL(part_append, SettingsPartsCtx, .lists = args->lists, .parts = parts, .chain = args->chain,
                        .file_u32 = args->file, .part = NULL, .first_u32 = first, .values = *values, .rank = rank);
     const unsigned int set = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                         .object = object, .name = args->layers->system);
@@ -173,29 +172,27 @@ unsigned int settings_file_parts(const MachineSettingsLayersCtx *args)
             const char *const key = json->text + json->node[member].key;
             if (EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = key))
             {
-                EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers,
-                           .file = name, .first = "settings-parts.file-key-in-part", .second = key,
-                           .third = args->layers->system);
+                EMBED_CALL(file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
+                           .first = "settings-parts.file-key-in-part", .second = key, .third = args->layers->system);
             }
             else if (args->of_tree && EMBED_CALL(settings_key_internal.tree_scope, SettingsKeyCtx, .key = key))
             {
-                EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers,
-                           .file = name, .first = "settings-parts.user-setting-in-project", .second = key);
+                EMBED_CALL(file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
+                           .first = "settings-parts.user-setting-in-project", .second = key);
             }
             else
             {
-                *values = EMBED_CALL(cli_value_append, SettingsPartsCtx, .lists = args->lists, .values = *values,
+                *values = EMBED_CALL(part_value_append, SettingsPartsCtx, .lists = args->lists, .values = *values,
                                      .key = key, .value = member);
             }
         }
-        parts =
-            EMBED_CALL(cli_part_append, SettingsPartsCtx, .lists = args->lists, .parts = parts, .chain = args->chain,
-                       .file_u32 = args->file, .part = args->layers->system, .first_u32 = system_first,
-                       .values = *values, .rank = (rank == RANK_UNDER) ? RANK_UNDER : RANK_OVER);
+        parts = EMBED_CALL(part_append, SettingsPartsCtx, .lists = args->lists, .parts = parts, .chain = args->chain,
+                           .file_u32 = args->file, .part = args->layers->system, .first_u32 = system_first,
+                           .values = *values, .rank = (rank == RANK_UNDER) ? RANK_UNDER : RANK_OVER);
     }
     else if (set != JSON_NONE)
     {
-        EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
+        EMBED_CALL(file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
                    .first = "settings-parts.key-is-object", .second = args->layers->system);
     }
     const unsigned int machine = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -209,13 +206,13 @@ unsigned int settings_file_parts(const MachineSettingsLayersCtx *args)
             const char *const key = json->text + json->node[member].key;
             if (!EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = key))
             {
-                *values = EMBED_CALL(cli_value_append, SettingsPartsCtx, .lists = args->lists, .values = *values,
+                *values = EMBED_CALL(part_value_append, SettingsPartsCtx, .lists = args->lists, .values = *values,
                                      .key = key, .value = member);
             }
         }
-        parts = EMBED_CALL(cli_part_append, SettingsPartsCtx, .lists = args->lists, .parts = parts,
-                           .chain = args->chain, .file_u32 = args->file, .part = "machine", .first_u32 = machine_first,
-                           .values = *values, .rank = RANK_OVER);
+        parts = EMBED_CALL(part_append, SettingsPartsCtx, .lists = args->lists, .parts = parts, .chain = args->chain,
+                           .file_u32 = args->file, .part = "machine", .first_u32 = machine_first, .values = *values,
+                           .rank = RANK_OVER);
     }
     return parts;
 }

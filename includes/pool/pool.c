@@ -3,12 +3,12 @@
 // pool.c: the CLI's memory on the one pool of the platform (platform_pool.c). That is the pool opened and emptied for a
 // program's request while no cell is out. Also the lines that grow on the temporary tier, and the reports. The reports
 // read the cellblock's peaks and the owner table off their atomic words. The call writes them at a command's end
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/command_line/rings.h"
-#include "../../../../includes/job_ring/job_ring.h"
+#include "pool.h"
+#include "../command_line/rings.h"
+#include "../job_ring/job_ring.h"
 
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/text/text.h"
+#include "../command_line/command_line_base.h"
+#include "../text/text.h"
 
 // One owner as the table holds it. The call reads its counts off their atomic words and writes them after. A line that
 // it writes to can take a cell of the same cellblock
@@ -105,13 +105,13 @@ unsigned long long library_pool_bytes(void)
 }
 
 // the max bytes of orior's settings that the budget's read takes
-#define CLI_POOL_BUDGET_SETTINGS (1u << 20u)
+#define POOL_BUDGET_SETTINGS (1u << 20u)
 
 unsigned long long pool_budget_bytes(void)
 {
     // The settings go into a static buffer at its bound, with a terminator past them. The buffer is for the one read
     // before the pool is there
-    static char s_settings[CLI_POOL_BUDGET_SETTINGS + 1u];
+    static char s_settings[POOL_BUDGET_SETTINGS + 1u];
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     VerbaLinea named = {path, sizeof(path), 0ULL};
@@ -122,7 +122,7 @@ unsigned long long pool_budget_bytes(void)
     }
     mmgr_line_put(&named, folder);
     mmgr_line_put(&named, "/settings.json");
-    if ((mmgr_line_finish(&named) == 0ULL) || !platform_file_read(path, s_settings, CLI_POOL_BUDGET_SETTINGS, &size))
+    if ((mmgr_line_finish(&named) == 0ULL) || !platform_file_read(path, s_settings, POOL_BUDGET_SETTINGS, &size))
     {
         return POOL_BYTES;
     }
@@ -221,7 +221,7 @@ static unsigned long long s_pool_telemetry_in_use[MMGR_CARCER_OWNERS];
 // The jobs of the telemetry lines, on a claim and job ring of their own. Only a job reads and writes them
 static JobRing s_pool_telemetry_jobs = JOB_RING_INIT(s_pool_telemetry_jobs);
 
-static void cli_pool_telemetry_log_run(void)
+static void pool_telemetry_log_run(void)
 {
     // The reads come first and the writes after them, because a line can take a cell of the same cellblock
     PoolOwnerRead owners[MMGR_CARCER_OWNERS];
@@ -308,15 +308,15 @@ static void cli_pool_telemetry_log_run(void)
 }
 
 // pool_telemetry_log as a job, with no context
-static void cli_pool_telemetry_log_job(void *context)
+static void pool_telemetry_log_job(void *context)
 {
     (void)context;
-    cli_pool_telemetry_log_run();
+    pool_telemetry_log_run();
 }
 
 void pool_telemetry_log(void)
 {
-    job_ring_run(&s_pool_telemetry_jobs, cli_pool_telemetry_log_job, NULL);
+    job_ring_run(&s_pool_telemetry_jobs, pool_telemetry_log_job, NULL);
 }
 
 void pool_peaks_report(void)

@@ -56,7 +56,7 @@ typedef struct
 } FilesFindCtx;
 // a whole number as Rust reads one, a plus before it or none, from `length` bytes of `text`: 1 with it into `value`,
 // or 0 where it is none
-EMBED_INLINE int cli_span_is_whole_word(const FilesFindCtx *args)
+EMBED_INLINE int span_is_whole_word(const FilesFindCtx *args)
 {
     unsigned long long *value = args->value;
     unsigned long long at = ((args->length > 0ULL) && (args->text[0] == '+')) ? 1ULL : 0ULL;
@@ -141,9 +141,8 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
         // The path is the line's first field, which starts at or before the line's end. Thus git's field reader always
         // gives it
         if ((path == NULL) || (number == NULL) || (col == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/8
-            !EMBED_CALL(cli_span_is_whole_word, FilesFindCtx, .text = number, .length = number_length,
-                        .value = &line) ||
-            !EMBED_CALL(cli_span_is_whole_word, FilesFindCtx, .text = col, .length = col_length, .value = &column))
+            !EMBED_CALL(span_is_whole_word, FilesFindCtx, .text = number, .length = number_length, .value = &line) ||
+            !EMBED_CALL(span_is_whole_word, FilesFindCtx, .text = col, .length = col_length, .value = &column))
         {
             continue;
         }

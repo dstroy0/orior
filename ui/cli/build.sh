@@ -161,7 +161,7 @@ done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/
               "$TOP/includes/system_calls" "$TOP/includes/job_ring" "$TOP/includes/messages" \
               "$TOP/includes/command_line" "$TOP/includes/container" "$TOP/includes/deploy" "$TOP/includes/executables" \
               "$TOP/includes/install" "$TOP/includes/json_tree" "$TOP/includes/jupyter" "$TOP/includes/learn" \
-              "$TOP/includes/machine" "$TOP/includes/runner" "$TOP/includes/runs" "$TOP/includes/sea" \
+              "$TOP/includes/editor" "$TOP/includes/pool" "$TOP/includes/machine" "$TOP/includes/runner" "$TOP/includes/runs" "$TOP/includes/sea" \
               "$TOP/includes/servers" "$TOP/includes/tessera_service" "$TOP/includes/text" "$TOP/includes/tls" \
               "$TOP/includes/toolchains" "$TOP/includes/tools" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
 # the calls of the command line into the system, from the folders of the platform. They are the files of each

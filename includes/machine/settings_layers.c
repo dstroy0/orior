@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_layers.c: the settings in force from the reader's chain and the tree's. Each part of a file goes over the
 // parts before it, and the call reads each `${name}`. It reports every problem once
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/machine/settings_internal.h"
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/messages/messages.h"
+#include "../callback_cfg/callback_cfg.h"
+#include "../messages/messages.h"
+#include "settings_internal.h"
+#include "state.h"
 
 // A setting as every part sets it, the last located: its key, and the chain and the node of its value
 typedef struct
@@ -13,14 +13,14 @@ typedef struct
     const char *key;
     const MachineChain *chain;
     unsigned int value;
-} CliRaw;
+} LayerRaw;
 
 // What a `${name}` reads: the settings in force by key, in the read's cell with the max records that it holds. Also the
 // tree's folder, the reader's home folder and the system, and the names that nothing gives. Last, the texts that the
 // call reads a value into, one, and one for each depth where a name reads another
 typedef struct
 {
-    CliRaw *raw;
+    LayerRaw *raw;
     unsigned int raws;
     unsigned int raw_capacity;
     const char *root;
@@ -39,7 +39,7 @@ typedef struct
     Part *parts;
     PartValue *values;
     TypeSet *types;
-} CliLayerLists;
+} LayerLists;
 
 // the bytes the layers' texts are first taken with
 
@@ -121,12 +121,12 @@ typedef struct
     const char *type;
     unsigned long long type_length;
     Names *names;
-    CliLayerLists *lists;
+    LayerLists *lists;
 } SettingsLayersCtx;
-EMBED_INLINE void cli_value_write(const SettingsLayersCtx *args);
+EMBED_INLINE void value_write(const SettingsLayersCtx *args);
 
 // what `${name}` reads into `out`. 1, or 0 where nothing gives it, with the name recorded among the absent ones
-static int cli_look(const EachNameLengthOutCfg *args)
+static int layers_look(const EachNameLengthOutCfg *args)
 {
     const char *name = args->name;
     VerbaLinea *out = args->out;
@@ -161,13 +161,13 @@ static int cli_look(const EachNameLengthOutCfg *args)
         unsigned int at = names->raws;
         while (!found && (at > 0u))
         {
-            const CliRaw *const raw = &names->raw[at - 1u];
+            const LayerRaw *const raw = &names->raw[at - 1u];
             if ((cellul.len(&(CatenaFinitaCfg){.src = raw->key, .cap = POOL_BYTES}) == (args->length - 8ULL)) &&
                 (memor.cmp(&(MemoriaCfg){.src = raw->key, .other = name + 8, .bytes = args->length - 8ULL}) == 0))
             {
                 names->depth += 1u;
                 // the value read goes on with the same names, which its own `${name}` reads
-                EMBED_CALL(cli_value_write, SettingsLayersCtx, .names = names, .chain = raw->chain, .value = raw->value,
+                EMBED_CALL(value_write, SettingsLayersCtx, .names = names, .chain = raw->chain, .value = raw->value,
                            .out = out);
                 names->depth -= 1u;
                 found = 1;
@@ -186,9 +186,9 @@ static int cli_look(const EachNameLengthOutCfg *args)
 }
 
 // a value with each `${name}` in its texts read, as the page reads it back: a string's text, else compact JSON
-static void cli_json_expand(const SettingsLayersCtx *args);
+static void json_expand(const SettingsLayersCtx *args);
 
-EMBED_INLINE void cli_value_write(const SettingsLayersCtx *args)
+EMBED_INLINE void value_write(const SettingsLayersCtx *args)
 {
     unsigned long long length = 0ULL;
     const char *const text =
@@ -196,14 +196,14 @@ EMBED_INLINE void cli_value_write(const SettingsLayersCtx *args)
                    .node = args->value, .length_pointer = &length);
     if (text != NULL)
     {
-        EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length, .look = cli_look,
+        EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length, .look = layers_look,
                    .context = args->names, .out_verba_linea_pointer = args->out);
         return;
     }
-    cli_json_expand(args);
+    json_expand(args);
 }
 
-static void cli_json_expand(const SettingsLayersCtx *args)
+static void json_expand(const SettingsLayersCtx *args)
 {
     VerbaLinea *out = args->out;
     const JsonTreeJsonNode *const node = &args->chain->json.node[args->value];
@@ -216,7 +216,7 @@ static void cli_json_expand(const SettingsLayersCtx *args)
         const char *const text =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->chain->json,
                        .node = args->value, .length_pointer = &length);
-        EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length, .look = cli_look,
+        EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length, .look = layers_look,
                    .context = args->names, .out_verba_linea_pointer = &line);
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = capacity,
                    .length = mmgr_line_ok(&line) ? line.at : 0ULL);
@@ -240,14 +240,14 @@ static void cli_json_expand(const SettingsLayersCtx *args)
                        .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}));
             mmgr_line_ch(out, ':');
         }
-        EMBED_CALL(cli_json_expand, SettingsLayersCtx, .names = args->names, .lists = args->lists, .chain = args->chain,
+        EMBED_CALL(json_expand, SettingsLayersCtx, .names = args->names, .lists = args->lists, .chain = args->chain,
                    .value = child, .out = out);
     }
     mmgr_line_ch(out, object ? '}' : ']');
 }
 
 // each name `missing` that the setting `key` of `file` names and nothing gives, reported as a problem
-EMBED_INLINE void cli_missing_report(const SettingsLayersCtx *args)
+EMBED_INLINE void missing_report(const SettingsLayersCtx *args)
 {
     Layers *layers = args->layers;
     for (unsigned int at = 0u; at < args->names->missings; at += 1u)
@@ -268,9 +268,9 @@ EMBED_INLINE void cli_missing_report(const SettingsLayersCtx *args)
 }
 
 // A text put among the layers' over or under, where they hold none for the same key. The call reads the parts from the
-// one in force first. A key ranks again only past the sources' max, where cli_set_before misses its first part. Then
+// one in force first. A key ranks again only past the sources' max, where set_before misses its first part. Then
 // the text set first stays in force
-EMBED_INLINE void cli_text_set(const SettingsLayersCtx *args)
+EMBED_INLINE void layer_text_set(const SettingsLayersCtx *args)
 {
     Layers *layers = args->layers;
     unsigned int *count = args->count;
@@ -295,7 +295,7 @@ EMBED_INLINE void cli_text_set(const SettingsLayersCtx *args)
 }
 
 // whether `from` contains a part that sets `key` already
-EMBED_INLINE int cli_set_before(const SettingsLayersCtx *args)
+EMBED_INLINE int set_before(const SettingsLayersCtx *args)
 {
     for (unsigned int at = 0u; at < args->layers_read->froms; at += 1u)
     {
@@ -310,7 +310,7 @@ EMBED_INLINE int cli_set_before(const SettingsLayersCtx *args)
 }
 
 // a part that sets `key` put after `from`
-EMBED_INLINE void cli_source_append(const SettingsLayersCtx *args)
+EMBED_INLINE void source_append(const SettingsLayersCtx *args)
 {
     Layers *layers = args->layers;
     unsigned int text = args->text;
@@ -335,14 +335,14 @@ EMBED_INLINE void cli_source_append(const SettingsLayersCtx *args)
 
 // a value read with each `${name}` in it read, stored in the layers' texts. The call reports each name that nothing
 // gives as a problem of the file and the key. Its place
-EMBED_INLINE unsigned int cli_read_store(const SettingsLayersCtx *args)
+EMBED_INLINE unsigned int layer_read_store(const SettingsLayersCtx *args)
 {
     Layers *layers = args->layers;
     VerbaLinea line = {args->names->value_text, LAYER_VALUE, 0ULL};
     args->names->depth = 0u;
-    EMBED_CALL(cli_value_write, SettingsLayersCtx, .names = args->names, .lists = args->lists, .chain = args->chain,
+    EMBED_CALL(value_write, SettingsLayersCtx, .names = args->names, .lists = args->lists, .chain = args->chain,
                .value = args->value, .out = &line);
-    EMBED_CALL(cli_missing_report, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
+    EMBED_CALL(missing_report, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
                .file = args->file, .key = args->key);
     return EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
                       .text = args->names->value_text, .length = mmgr_line_ok(&line) ? line.at : 0ULL);
@@ -351,7 +351,7 @@ EMBED_INLINE unsigned int cli_read_store(const SettingsLayersCtx *args)
 // the layers begun: every count and every key's place 0, and the texts begun anew with the empty text at their first
 // place. Also the system named, the last file of the `reader` its own, and the problems that the `reader` and the
 // `tree` found
-EMBED_INLINE void cli_layers_begun(const SettingsLayersCtx *args)
+EMBED_INLINE void layers_begun(const SettingsLayersCtx *args)
 {
     Layers *const layers = args->layers;
     memor.set(&(MemoriaCfg){.dst = layers, .val = 0, .bytes = sizeof(*layers)});
@@ -378,7 +378,7 @@ EMBED_INLINE void cli_layers_begun(const SettingsLayersCtx *args)
 
 // every setting the first `parts` of the parts set, each as its part sets it, the last located, for
 // `${setting:name}`
-EMBED_INLINE void cli_raws_put(const SettingsLayersCtx *args)
+EMBED_INLINE void raws_put(const SettingsLayersCtx *args)
 {
     for (unsigned int at = 0u; at < args->parts; at += 1u)
     {
@@ -387,7 +387,7 @@ EMBED_INLINE void cli_raws_put(const SettingsLayersCtx *args)
              each += 1u)
         {
             const PartValue *const value = &args->lists->values[part->first + each];
-            args->names->raw[args->names->raws] = (CliRaw){value->key, part->chain, value->value};
+            args->names->raw[args->names->raws] = (LayerRaw){value->key, part->chain, value->value};
             args->names->raws += 1u;
         }
     }
@@ -396,7 +396,7 @@ EMBED_INLINE void cli_raws_put(const SettingsLayersCtx *args)
 // the value `value` of `part_at`, which sets `key` to the stored text `text`, put among the layers' over or under by
 // the part's rank. It goes over where it ranks over, or where it is the reader's own and names another value. Then the
 // key is the reader's own. It goes under where it ranks under
-EMBED_INLINE void cli_value_ranked(const SettingsLayersCtx *args)
+EMBED_INLINE void value_ranked(const SettingsLayersCtx *args)
 {
     Layers *const layers = args->layers;
     const Part *const part = args->part_at;
@@ -409,7 +409,7 @@ EMBED_INLINE void cli_value_ranked(const SettingsLayersCtx *args)
         cellul.find(&(CatenaFinitaCfg){.src = raw, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES}) != NULL;
     if ((part->rank == RANK_OVER) || ((part->rank == RANK_OWN) && named))
     {
-        EMBED_CALL(cli_text_set, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
+        EMBED_CALL(layer_text_set, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
                    .texts = layers->over, .count = &layers->overs, .key = args->key, .text = args->text);
     }
     if ((part->rank == RANK_OWN) && named && (layers->owner < LAYERS_KEYS))
@@ -421,38 +421,38 @@ EMBED_INLINE void cli_value_ranked(const SettingsLayersCtx *args)
     }
     if (part->rank == RANK_UNDER)
     {
-        EMBED_CALL(cli_text_set, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
+        EMBED_CALL(layer_text_set, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
                    .texts = layers->under, .count = &layers->unders, .key = args->key, .text = args->text);
     }
 }
 
 // each value `part_at` sets read and stored, ranked where no part read before it sets its key, and its source put
 // after the layers' sources
-EMBED_INLINE void cli_part_read(const SettingsLayersCtx *args)
+EMBED_INLINE void layer_part_read(const SettingsLayersCtx *args)
 {
     const Part *const part = args->part_at;
     const char *const file = part->chain->file[part->file];
     for (unsigned int each = 0u; each < part->count; each += 1u)
     {
         const PartValue *const value = &args->lists->values[part->first + each];
-        const unsigned int text = EMBED_CALL(cli_read_store, SettingsLayersCtx, .names = args->names,
+        const unsigned int text = EMBED_CALL(layer_read_store, SettingsLayersCtx, .names = args->names,
                                              .lists = args->lists, .layers = args->layers, .chain = part->chain,
                                              .value = value->value, .file = file, .key = value->key);
-        if (!EMBED_CALL(cli_set_before, SettingsLayersCtx, .names = args->names, .lists = args->lists,
+        if (!EMBED_CALL(set_before, SettingsLayersCtx, .names = args->names, .lists = args->lists,
                         .layers_read = args->layers, .key = value->key))
         {
-            EMBED_CALL(cli_value_ranked, SettingsLayersCtx, .names = args->names, .lists = args->lists,
+            EMBED_CALL(value_ranked, SettingsLayersCtx, .names = args->names, .lists = args->lists,
                        .layers = args->layers, .part_at = part, .value = value->value, .key = value->key, .text = text);
         }
-        EMBED_CALL(cli_source_append, SettingsLayersCtx, .names = args->names, .lists = args->lists,
-                   .layers = args->layers, .key = value->key, .file = file, .part = part->part, .text = text);
+        EMBED_CALL(source_append, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = args->layers,
+                   .key = value->key, .file = file, .part = part->part, .text = text);
     }
 }
 
 // the member `value` of the settings object that a type of file's key sets in `set`, of the type `type`, read. That is
 // a problem where it is not theme.dark or theme.light. Else the call stores it, among the layers' types where the type
 // and the key are not there yet. It puts its source, the set's key and its own, after the layers' sources
-EMBED_INLINE void cli_type_member_read(const SettingsLayersCtx *args)
+EMBED_INLINE void type_member_read(const SettingsLayersCtx *args)
 {
     Layers *const layers = args->layers;
     const TypeSet *const set = args->set;
@@ -475,7 +475,7 @@ EMBED_INLINE void cli_type_member_read(const SettingsLayersCtx *args)
         return;
     }
     const unsigned int text =
-        EMBED_CALL(cli_read_store, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
+        EMBED_CALL(layer_read_store, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
                    .chain = set->chain, .value = args->value, .file = file, .key = key);
     const unsigned int type_text = EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx,
                                               .layers = layers, .text = args->type, .length = args->type_length);
@@ -503,12 +503,12 @@ EMBED_INLINE void cli_type_member_read(const SettingsLayersCtx *args)
     mmgr_line_ch(&named, ' ');
     mmgr_line_put(&named, key);
     mmgr_line_finish(&named);
-    EMBED_CALL(cli_source_append, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
+    EMBED_CALL(source_append, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
                .key = from, .file = file, .part = NULL, .text = text);
 }
 
 // each member of the settings object a type of file's key sets in `set` read
-EMBED_INLINE void cli_type_set_read(const SettingsLayersCtx *args)
+EMBED_INLINE void type_set_read(const SettingsLayersCtx *args)
 {
     const TypeSet *const set = args->set;
     const Json *const json = &set->chain->json;
@@ -518,7 +518,7 @@ EMBED_INLINE void cli_type_set_read(const SettingsLayersCtx *args)
                .length_pointer = &type_length);
     for (unsigned int member = json->node[set->object].first; member != JSON_NONE; member = json->node[member].next)
     {
-        EMBED_CALL(cli_type_member_read, SettingsLayersCtx, .names = args->names, .lists = args->lists,
+        EMBED_CALL(type_member_read, SettingsLayersCtx, .names = args->names, .lists = args->lists,
                    .layers = args->layers, .set = set, .value = member, .type = type, .type_length = type_length);
     }
 }
@@ -528,12 +528,12 @@ void settings_layers(const SettingsRootCfg *args)
     const char *root = args->root;
     // the names that the read expands and its lists, records of this call
     Names names_read;
-    CliLayerLists lists_read;
+    LayerLists lists_read;
     memor.set(&(MemoriaCfg){.dst = &names_read, .val = 0, .bytes = sizeof(names_read)});
     memor.set(&(MemoriaCfg){.dst = &lists_read, .val = 0, .bytes = sizeof(lists_read)});
     Names *const names = &names_read;
-    CliLayerLists *const lists = &lists_read;
-    EMBED_CALL(cli_layers_begun, SettingsLayersCtx, .names = names, .lists = lists, .layers = args->layers,
+    LayerLists *const lists = &lists_read;
+    EMBED_CALL(layers_begun, SettingsLayersCtx, .names = names, .lists = lists, .layers = args->layers,
                .reader = args->reader, .tree = args->tree);
     // the files' members counted first: they bound the values and the types' settings; a file has three parts at most.
     // The lists, the settings in force and the value texts are one cell of the read, given back as it ends
@@ -549,7 +549,7 @@ void settings_layers(const SettingsRootCfg *args)
     const unsigned long long parts_bytes = (unsigned long long)files * LAYER_FILE_PARTS * sizeof(Part);
     const unsigned long long values_bytes = (unsigned long long)members * sizeof(PartValue);
     const unsigned long long types_bytes = (unsigned long long)members * sizeof(TypeSet);
-    const unsigned long long raws_bytes = (unsigned long long)members * sizeof(CliRaw);
+    const unsigned long long raws_bytes = (unsigned long long)members * sizeof(LayerRaw);
     const unsigned long long texts_bytes = ((unsigned long long)SETTINGS_NAMES_DEEP + 2ULL) * LAYER_VALUE;
     char *const cell = g_platform_guard->temporary_buf_alloc(
         parts_bytes + values_bytes + types_bytes + raws_bytes + texts_bytes, g_settings_owner);
@@ -560,7 +560,7 @@ void settings_layers(const SettingsRootCfg *args)
     lists->parts = (Part *)(void *)cell;
     lists->values = (PartValue *)(void *)(cell + parts_bytes);
     lists->types = (TypeSet *)(void *)(cell + parts_bytes + values_bytes);
-    names->raw = (CliRaw *)(void *)(cell + parts_bytes + values_bytes + types_bytes);
+    names->raw = (LayerRaw *)(void *)(cell + parts_bytes + values_bytes + types_bytes);
     names->raw_capacity = members;
     names->value_text = cell + parts_bytes + values_bytes + types_bytes + raws_bytes;
     names->depth_text = names->value_text + LAYER_VALUE;
@@ -594,15 +594,15 @@ void settings_layers(const SettingsRootCfg *args)
     names->system = args->layers->system;
     names->missings = 0u;
     EMBED_CALL(settings_internal.home, MachineSettingsCtx, .out = names->home);
-    EMBED_CALL(cli_raws_put, SettingsLayersCtx, .names = names, .lists = lists, .parts = parts);
+    EMBED_CALL(raws_put, SettingsLayersCtx, .names = names, .lists = lists, .parts = parts);
     for (unsigned int at = parts; at > 0u; at -= 1u)
     {
-        EMBED_CALL(cli_part_read, SettingsLayersCtx, .names = names, .lists = lists, .layers = args->layers,
+        EMBED_CALL(layer_part_read, SettingsLayersCtx, .names = names, .lists = lists, .layers = args->layers,
                    .part_at = &lists->parts[at - 1u]);
     }
     for (unsigned int at = types; at > 0u; at -= 1u)
     {
-        EMBED_CALL(cli_type_set_read, SettingsLayersCtx, .names = names, .lists = lists, .layers = args->layers,
+        EMBED_CALL(type_set_read, SettingsLayersCtx, .names = names, .lists = lists, .layers = args->layers,
                    .set = &lists->types[at - 1u]);
     }
     g_platform_guard->buf_release(cell, g_settings_owner);

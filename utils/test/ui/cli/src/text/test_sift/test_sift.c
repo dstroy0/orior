@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_sift.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/text/sift.c
+// includes/text/sift.c
 //
 // Its cases come from the first suite test_sift.
 //
@@ -12,7 +12,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/text/sift.h"
+#include "includes/text/sift.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the max offsets a search records, and the bytes of the long text
@@ -60,7 +60,7 @@ static void assert_sift_agrees(const unsigned char *text, unsigned long long len
                                unsigned long long needle_length, int fold)
 {
     s_found_count = 0ULL;
-    (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = text, .length = length, .needle = needle,
+    (void)EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = text, .length = length, .needle = needle,
                      .needle_length = needle_length, .fold = fold, .found = offset_recorded, .context = NULL);
     s_every_count = 0ULL;
     for (unsigned long long at = 0ULL; (needle_length > 0ULL) && (at + needle_length <= length); at += 1ULL)
@@ -172,18 +172,18 @@ void test_a_search_without_case_finds_each_character_in_either_case(void)
 {
     const unsigned long long length = case_text_written();
     TEST_ASSERT_EQUAL_UINT64(4ULL * 50ULL + 50ULL,
-                             EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = s_texts[0],
-                                        .length = length, .needle = (const unsigned char *)"FOX", .needle_length = 3ULL,
-                                        .fold = 1, .found = offset_recorded, .context = NULL));
+                             EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = s_texts[0], .length = length,
+                                        .needle = (const unsigned char *)"FOX", .needle_length = 3ULL, .fold = 1,
+                                        .found = offset_recorded, .context = NULL));
 }
 
 void test_only_characters_fold(void)
 {
     const unsigned long long length = case_text_written();
     TEST_ASSERT_EQUAL_UINT64(50ULL,
-                             EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = s_texts[0],
-                                        .length = length, .needle = (const unsigned char *)"f@x", .needle_length = 3ULL,
-                                        .fold = 1, .found = offset_recorded, .context = NULL));
+                             EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = s_texts[0], .length = length,
+                                        .needle = (const unsigned char *)"f@x", .needle_length = 3ULL, .fold = 1,
+                                        .found = offset_recorded, .context = NULL));
 }
 
 void test_a_needle_at_the_ends_and_in_the_middle_of_a_long_text_is_found_once_each(void)
@@ -205,7 +205,7 @@ void test_a_text_with_zero_bytes_is_searched_past_them(void)
 
 void test_an_empty_needle_is_found_nowhere(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg,
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(sift_length_table.find_all, SiftLengthCfg,
                                               .text = (const unsigned char *)"text", .length = 4ULL,
                                               .needle = (const unsigned char *)"", .needle_length = 0ULL, .fold = 0,
                                               .found = offset_recorded, .context = NULL));
@@ -213,7 +213,7 @@ void test_an_empty_needle_is_found_nowhere(void)
 
 void test_a_needle_longer_than_the_text_is_found_nowhere(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg,
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(sift_length_table.find_all, SiftLengthCfg,
                                               .text = (const unsigned char *)"text", .length = 4ULL,
                                               .needle = (const unsigned char *)"longer text", .needle_length = 11ULL,
                                               .fold = 0, .found = offset_recorded, .context = NULL));
@@ -222,7 +222,7 @@ void test_a_needle_longer_than_the_text_is_found_nowhere(void)
 void test_an_empty_text_contains_nothing(void)
 {
     TEST_ASSERT_EQUAL_UINT64(0ULL,
-                             EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)"",
+                             EMBED_CALL(sift_length_table.find_all, SiftLengthCfg, .text = (const unsigned char *)"",
                                         .length = 0ULL, .needle = (const unsigned char *)"x", .needle_length = 1ULL,
                                         .fold = 0, .found = offset_recorded, .context = NULL));
 }

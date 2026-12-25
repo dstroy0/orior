@@ -87,7 +87,7 @@ EMBED_INLINE void cli_keys_get(const SettingsSyncImportCtx *args)
 }
 
 // a setting's value written as JSON in a string, or null where nothing sets it
-EMBED_INLINE void cli_value_write(const SettingsSyncImportCtx *args)
+EMBED_INLINE void value_write(const SettingsSyncImportCtx *args)
 {
     VerbaLinea *out = args->out;
     const unsigned long long line_capacity =
@@ -162,9 +162,9 @@ EMBED_INLINE int cli_settings_differ(const SettingsSyncImportCtx *args)
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = s_alloc.key[at],
                    .length = cellul.len(&(CatenaFinitaCfg){.src = s_alloc.key[at], .cap = POOL_BYTES}));
         mmgr_line_put(out, ",\"here\":");
-        EMBED_CALL(cli_value_write, SettingsSyncImportCtx, .out = out, .value = here);
+        EMBED_CALL(value_write, SettingsSyncImportCtx, .out = out, .value = here);
         mmgr_line_put(out, ",\"there\":");
-        EMBED_CALL(cli_value_write, SettingsSyncImportCtx, .out = out, .value = away);
+        EMBED_CALL(value_write, SettingsSyncImportCtx, .out = out, .value = away);
         mmgr_line_ch(out, '}');
         written += 1u;
     }

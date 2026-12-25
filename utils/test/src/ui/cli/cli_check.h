@@ -12,8 +12,8 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/json_tree/json_tree.h"
 
-// The system's pages the window's block lays out in, the CLI's (ui/gui/src/gui_pages.c). Then the faces the window's
-// glyphs read, this system's (ui/gui/src/faces.c)
+// The system's pages the window's block lays out in, the CLI's (includes/window/window_pages.c). Then the faces the
+// window's glyphs read, this system's (ui/gui/src/faces.c)
 const BlockPages *window_block_pages(void);
 const GlyphsFaces *window_glyph_faces(void);
 

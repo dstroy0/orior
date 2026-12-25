@@ -17,7 +17,7 @@ typedef struct
 
 typedef struct
 {
-    const CliSiftLengthCfg *cfg;
+    const SiftLengthCfg *cfg;
     const unsigned char *text;
     unsigned long long starts;
     SiftAnchor *anchor;
@@ -44,7 +44,7 @@ EMBED_INLINE const unsigned char *sift_anchor_next(const SiftCtx *args)
 
 // the first byte's other case where the needle's first byte is an ASCII character and the search folds case, else the
 // byte itself
-EMBED_INLINE unsigned char sift_first_other_case(const CliSiftLengthCfg *args)
+EMBED_INLINE unsigned char sift_first_other_case(const SiftLengthCfg *args)
 {
     const unsigned char first = args->needle[0];
     const unsigned char lower = (unsigned char)(first | 0x20u);
@@ -55,7 +55,7 @@ EMBED_INLINE unsigned char sift_first_other_case(const CliSiftLengthCfg *args)
     return (unsigned char)(first ^ 0x20u);
 }
 
-unsigned long long cli_sift_find_all(const CliSiftLengthCfg *args)
+unsigned long long sift_find_all(const SiftLengthCfg *args)
 {
     const unsigned char *const text = args->text;
     const unsigned long long needle_length = args->needle_length;
