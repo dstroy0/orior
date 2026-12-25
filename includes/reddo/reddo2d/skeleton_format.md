@@ -1201,8 +1201,12 @@ The tab Graph stands beside the tab Dopesheet, and one of them is on show. The G
 each timeline under the selected bones. With no selected bone, it shows the curves of each bone. The plot puts the
 frame across and the value up.
 
-The name of each row stands at the left after its dot, and a press on a dot shows or hides its curves. A press on a name
-selects its item, and a right press on a key of the plot selects the item of the key.
+The name of each row stands at the left after its dot. A property has one row for its curves, and a property with no
+curve, such as Attach, has a row too. The events and the draw order with keys come last.
+
+A press on a dot shows the curves of its row alone, and a second press hides them. With Ctrl, or with the right button,
+the press turns the dot of its row, and each other dot stays. A press on a name selects its item, and a right press on a
+key of the plot selects the item of the key.
 
 Frame fits the plot to the selected keys, and Auto fits it to each curve on show at each read. The wheel zooms the plot
 round the pointer. A right drag pans it, and Alt with a right drag zooms each axis apart.

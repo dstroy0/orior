@@ -2241,7 +2241,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     drawn(raster, work, frame, palette);
     cli_check((shown_read().graph[2].shown == 0u) && (shown_read().graph[1].shown == 0u) &&
                   !column_holds(raster, middle_x, middle_y, palette->mark[1]),
-              "a press on the dot of the curve hides it");
+              "a press on the dot of the curve that shows alone hides it");
     (void)pressed(work, frame, R2D_SKELETONVIEW_DOTS + 1u);
     cli_check(shown_read().graph[2].shown == 1u, "a press on the dot of the bone shows its curves");
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = shown_read().graph[2].first_key);
@@ -11485,6 +11485,72 @@ static void bone_rows_checked(Work *work, const WindowFrame *frame)
     view_ended(key);
 }
 
+// the timelines whose dots are on in the Graph, a bit for each, and the row of the timeline `timeline` into `row_out`
+static unsigned int graph_dots(unsigned int timeline, unsigned int *row_out)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    unsigned int dots = 0u;
+    for (unsigned int row = 0u; row < shown.graph_rows; row += 1u)
+    {
+        const unsigned int line = shown.graph[row].timeline;
+        const int own = line < 32u;
+        dots |= (own && (shown.graph[row].shown != 0u)) ? (1u << line) : 0u;
+        *row_out = (own && (line == timeline) && (shown.graph[row].part == 0u)) ? row : *row_out;
+    }
+    return dots;
+}
+
+// The dots of the Graph as in Spine. A press shows one property alone, with each of its curves. Ctrl or a right press
+// adds a property
+static void graph_dots_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_porch[] = "skeleton porch\nsize 32 32\nfps 10\nbone root length 10\n"
+                                  "bone root.post length 8\nanimation sway\ntime 0\nroot.post.rotate(deg 0)\n"
+                                  "root.post.translate(px 0 0)\nroot.post.scale(1 1)\ntime 1\n"
+                                  "root.post.rotate(deg 9)\nroot.post.translate(px 3 5)\n"
+                                  "root.post.scale(2 3)\nend\n";
+    file_written("skel/porch.skeleton", s_porch);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/porch.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/porch.skeleton", s_porch, 1ULL);
+    (void)editor_stepped(key, "skel/porch.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_MODE + 1u);
+    (void)pressed(work, frame, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_GRAPH);
+    bones_selected(work, frame, "post", "");
+    (void)editor_stepped(key, "skel/porch.skeleton");
+    const unsigned int rotate = 1u << REDDO2D_TIMELINE_ROTATE;
+    const unsigned int translate = 1u << REDDO2D_TIMELINE_TRANSLATE;
+    const unsigned int scale = 1u << REDDO2D_TIMELINE_SCALE;
+    unsigned int row = 0u;
+    unsigned int turn = 0u;
+    const unsigned int every = graph_dots(REDDO2D_TIMELINE_TRANSLATE, &row);
+    (void)graph_dots(REDDO2D_TIMELINE_ROTATE, &turn);
+    int x = 0;
+    int y = 0;
+    cli_check((every == (rotate | translate | scale)) && (row != 0u) && (turn != 0u) &&
+                  part_found(work, frame, R2D_SKELETONVIEW_CURVES + row, &x, &y) &&
+                  !part_found(work, frame, R2D_SKELETONVIEW_CURVES + row + 1u, &x, &y),
+              "a property with two curves has one name, and each dot of a selected bone is on");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_DOTS + row);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((graph_dots(REDDO2D_TIMELINE_TRANSLATE, &row) == translate) && (shown_read().graph[row].shown == 1u) &&
+                  (shown_read().graph[row + 1u].shown == 1u),
+              "a press on a dot shows its property alone, with each curve");
+    (void)pressed_with(work, frame, R2D_SKELETONVIEW_DOTS + turn, MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(graph_dots(REDDO2D_TIMELINE_TRANSLATE, &row) == (rotate | translate), "Ctrl adds a property");
+    (void)right_pressed(work, frame, R2D_SKELETONVIEW_DOTS + row);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(graph_dots(REDDO2D_TIMELINE_TRANSLATE, &row) == rotate,
+              "a right press turns the dot of a property, and each other dot stays");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_DOPESHEET);
+    (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // The pixels between the part `left` of the view and the part `right` after it, along the first row of `left`. 0 where
 // one of them does not show
 static int parts_apart(Work *work, const WindowFrame *frame, unsigned int left, unsigned int right)
@@ -11759,6 +11825,7 @@ int program_main(int word_count, char **words)
     slot_parent_checked(&work, &frame);
     deform_paste_checked(&work, &frame);
     bone_rows_checked(&work, &frame);
+    graph_dots_checked(&work, &frame);
     row_items_checked(&work, &frame);
     bone_split_checked(&work, &frame);
     bone_checked(&raster, &work, &frame, palette);

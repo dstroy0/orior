@@ -39,6 +39,7 @@
 #include "skeleton_deform.h"
 #include "skeleton_folder.h"
 #include "skeleton_frame_outline.h"
+#include "skeleton_graph_row.h"
 #include "skeleton_graph_store.h"
 #include "skeleton_key_mark.h"
 #include "skeleton_key_type.h"
@@ -9631,20 +9632,19 @@ unsigned int r2d_skeleton_fold_revealed(const R2dSkeletonEditorCfg *args)
 }
 
 // The Graph of the skeleton editor, as Spine shows it beside the Dopesheet. The Graph shows
-// the curves of the record whose statement or key holds the cursor of the text. With no such record, it shows the
-// curves of each bone. Lock keeps the record on show, or each bone, while the cursor moves (skeleton_editor.c).
-// Its rows are the overview, then each record, then each curve of each timeline of the record.
+// the curves of each selected bone, or of each bone with no selection. Lock keeps the bones on show while the selection
+// changes.
 //
-// A curve with a set dot shows in the plot. A new record sets the dot of each of its curves. With each bone on show,
-// the dots of the first bone alone stay set where more than R2D_SKELETON_GRAPH_FEW bones show. The set dots stay as the
-// whole name of their record and their mark. A dot thus keeps its state where the text moves its record.
+// Its rows are the overview, then each bone, then each curve of each timeline of the bone. The events and the draw
+// order with keys come last. A property has one name and one dot for its curves (skeleton_graph_row.h).
+//
+// A curve with a set dot shows in the plot. A new record sets the dot of each of its properties. With each bone on
+// show, the dots of the first bone alone stay set where more than R2D_SKELETON_GRAPH_FEW bones show. The set dots stay
+// as the whole name of their record and their timeline. A dot thus keeps its state where the text moves its record.
 //
 // The Graph reads the text at each new sheet, at each change of the text, and at each move of the cursor to another
 // line. The rows and the keys of the Dopesheet go first into temporary cells, and the curves into others. Then each
 // goes into the tables of the editor at the frames of the skeleton, and the cells go back
-
-// the mark of the curve `value_` of the timeline `timeline_`
-#define GRAPH_MARK(timeline_, value_) (((timeline_) << 8u) | (value_))
 
 // the line that the read of the view under way holds, and whether one is under way
 static unsigned long long s_cursor_line;
@@ -9669,14 +9669,15 @@ static unsigned long long skeleton_editor_cursor_line(void)
                : 0ULL;
 }
 
-// the place among the set dots of the curve `mark` of the record `record`, R2D_SKELETON_GRAPH_SHOWN where none is
-static unsigned int graph_shown_at(const char *record, unsigned int mark)
+// the place among the set dots of the timeline `timeline` of the record `record`, R2D_SKELETON_GRAPH_SHOWN where none
+// is
+static unsigned int graph_shown_at(const char *record, unsigned int timeline)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
     unsigned int found = R2D_SKELETON_GRAPH_SHOWN;
     for (unsigned int at = 0u; at < editor->shown_count; at += 1u)
     {
-        const int same = (editor->shown_curves[at] == mark) &&
+        const int same = (editor->shown_curves[at] == timeline) &&
                          EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->shown_records[at], .other = record,
                                     .cap = REDDO2D_CHAIN_BYTES);
         found = same ? at : found;
@@ -9687,8 +9688,7 @@ static unsigned int graph_shown_at(const char *record, unsigned int mark)
 static void skeleton_editor_graph_dot_put(const R2dSkeletonGraphRow *row, int set)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int mark = GRAPH_MARK(row->timeline, row->value);
-    const unsigned int at = graph_shown_at(row->record, mark);
+    const unsigned int at = graph_shown_at(row->record, row->timeline);
     if (!set && (at != R2D_SKELETON_GRAPH_SHOWN))
     {
         // the last dot takes the place of the cleared one, and the order of the dots means nothing
@@ -9701,9 +9701,16 @@ static void skeleton_editor_graph_dot_put(const R2dSkeletonGraphRow *row, int se
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->shown_records[editor->shown_count], .src = row->record,
                    .cap = REDDO2D_CHAIN_BYTES);
-        editor->shown_curves[editor->shown_count] = mark;
+        editor->shown_curves[editor->shown_count] = row->timeline;
         editor->shown_count += 1u;
     }
+}
+
+// 1 where the row `at` of the Graph keeps a dot of its own
+static int graph_row_dotted(unsigned int at)
+{
+    return EMBED_CALL(r2d_skeleton_graph_row.dotted, R2dSkeletonGraphRowCfg, .rows = s_skeleton_editor.graph,
+                      .count = s_skeleton_editor.graph_rows, .at = at);
 }
 
 static void skeleton_editor_graph_dots_read(void)
@@ -9713,12 +9720,11 @@ static void skeleton_editor_graph_dots_read(void)
     for (unsigned int at = 0u; at < editor->graph_rows; at += 1u)
     {
         R2dSkeletonGraphRow *const row = &editor->graph[at];
-        const int curve = row->kind == REDDO2D_DOPESHEET_TIMELINE;
         record = (row->kind == REDDO2D_DOPESHEET_RECORD) ? at : record;
         // a search gives a place, and the place of no dot is the room of the dots
-        row->shown = curve ? (unsigned int)(graph_shown_at(row->record, GRAPH_MARK(row->timeline, row->value)) !=
-                                            R2D_SKELETON_GRAPH_SHOWN)
-                           : 0u;
+        row->shown = graph_row_dotted(at)
+                         ? (unsigned int)(graph_shown_at(row->record, row->timeline) != R2D_SKELETON_GRAPH_SHOWN)
+                         : 0u;
         editor->graph[record].shown |= row->shown;
         editor->graph[0].shown |= row->shown;
     }
@@ -9738,7 +9744,7 @@ static void graph_dots_begun(unsigned int records, int each)
         // a row of a record adds 1, and another row adds 0
         record += (unsigned int)(row->kind == REDDO2D_DOPESHEET_RECORD);
         const int set = !each || (records <= R2D_SKELETON_GRAPH_FEW) || (record == 1u);
-        if ((row->kind == REDDO2D_DOPESHEET_TIMELINE) && set)
+        if (graph_row_dotted(at) && set)
         {
             skeleton_editor_graph_dot_put(row, 1);
         }
@@ -9795,7 +9801,12 @@ static void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     skeleton_editor_graph_dots_read();
     skeleton_editor_graph_selected();
     skeleton_editor_store_matched();
-    editor->graph_first = (editor->graph_first < editor->graph_rows) ? editor->graph_first : 0u;
+    // the first row on show is a row with a name
+    editor->graph_first =
+        (editor->graph_first < editor->graph_rows)
+            ? EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = editor->graph,
+                         .count = editor->graph_rows, .at = editor->graph_first)
+            : 0u;
     // the plot stays under the pointer while a drag of keys holds it
     if (!skeleton_editor_curve_held() && !skeleton_editor_favor_held() &&
         (editor->graph_auto || changed || (editor->plot[2] <= 0.0f)))
@@ -15119,19 +15130,17 @@ void r2d_skeleton_graph_dotted(const R2dSkeletonEditorCfg *args)
     {
         return;
     }
-    const R2dSkeletonGraphRow *const row = &editor->graph[args->at];
-    // the dot of the overview reaches each row, the dot of a record its curves, and the dot of a curve itself
-    const unsigned int last = (row->kind == REDDO2D_DOPESHEET_OVERVIEW) ? editor->graph_rows : (args->at + 1u);
-    unsigned int end = last;
-    while ((row->kind == REDDO2D_DOPESHEET_RECORD) && (end < editor->graph_rows) &&
-           (editor->graph[end].kind == REDDO2D_DOPESHEET_TIMELINE))
-    {
-        end += 1u;
-    }
-    const int set = row->shown == 0u;
+    // A press shows the rows of the dot alone, and a press on the dot of rows that stand alone hides them. With `adds`,
+    // the press turns the rows of the dot, and each other dot stays
+    const unsigned int end = EMBED_CALL(r2d_skeleton_graph_row.reached, R2dSkeletonGraphRowCfg, .rows = editor->graph,
+                                        .count = editor->graph_rows, .at = args->at);
+    const int set = (args->adds != 0) ? (editor->graph[args->at].shown == 0u)
+                                      : !EMBED_CALL(r2d_skeleton_graph_row.alone, R2dSkeletonGraphRowCfg,
+                                                    .rows = editor->graph, .count = editor->graph_rows, .at = args->at);
+    editor->shown_count = (args->adds != 0) ? editor->shown_count : 0u;
     for (unsigned int at = args->at; at < end; at += 1u)
     {
-        if (editor->graph[at].kind == REDDO2D_DOPESHEET_TIMELINE)
+        if (graph_row_dotted(at))
         {
             skeleton_editor_graph_dot_put(&editor->graph[at], set);
         }
@@ -16688,10 +16697,15 @@ static int skeleton_editor_key_shown(unsigned int drag)
             graph ? ((editor->graph[row].kind == REDDO2D_DOPESHEET_TIMELINE) && (editor->graph[row].shown != 0u))
                   : (editor->sheet[row].kind != REDDO2D_DOPESHEET_OVERVIEW);
         const unsigned int first = graph ? editor->graph[row].first_key : editor->sheet[row].first;
-        const unsigned int keys = taken ? (graph ? editor->graph[row].keys : editor->sheet[row].keys) : 0u;
+        // a property with no curve gives the line of its first key
+        const int plain = graph && (editor->graph[row].curves == 0u);
+        const unsigned int held = plain ? 1u : (graph ? editor->graph[row].keys : editor->sheet[row].keys);
+        const unsigned int keys = taken ? held : 0u;
         for (unsigned int at = 0u; (at < keys) && (count < R2D_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
         {
-            s_pose_shown[count] = graph ? editor->graph_keys[first + at].line : editor->keys[first + at].line;
+            s_pose_shown[count] = plain   ? editor->graph[row].line
+                                  : graph ? editor->graph_keys[first + at].line
+                                          : editor->keys[first + at].line;
             count += 1u;
         }
     }
@@ -20123,9 +20137,9 @@ static void skeleton_editor_sync_found(void)
     for (unsigned int at = 0u; at < editor->graph_rows; at += 1u)
     {
         const R2dSkeletonGraphRow *const row = &editor->graph[at];
-        const int curve = (row->kind == REDDO2D_DOPESHEET_TIMELINE) && (row->shown != 0u);
+        const int shown = graph_row_dotted(at) && (row->shown != 0u);
         s_sync_curves[count] = SYNC_PAIR(sync_item(row->target, row->attachment), row->timeline);
-        count += curve ? 1u : 0u;
+        count += shown ? 1u : 0u;
     }
     // a table that no sort put in order keeps no curve, and so the Dopesheet shows no key
     s_sync_count = EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = s_sync_curves, .count = count,
@@ -20139,9 +20153,11 @@ static int skeleton_editor_sync_kept(const Reddo2dSkeleton *skeleton, const Redd
     {
         return 1;
     }
-    const unsigned int item =
-        sync_item(key->target, EMBED_CALL(reddo2d_dopesheet_row.attachment, Reddo2dDopesheetRowCfg,
-                                          .skeleton_read = skeleton, .key_read = key));
+    // the keys of the draw order of each `slot` go on one record
+    const unsigned int target =
+        (key->timeline == REDDO2D_TIMELINE_DRAWORDER) ? REDDO2D_DOPESHEET_DRAW_ORDER : key->target;
+    const unsigned int item = sync_item(target, EMBED_CALL(reddo2d_dopesheet_row.attachment, Reddo2dDopesheetRowCfg,
+                                                           .skeleton_read = skeleton, .key_read = key));
     return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = s_sync_curves, .count = s_sync_count,
                       .bytes = sizeof(s_sync_curves[0]), .name = SYNC_PAIR(item, key->timeline), .wide = 1);
 }

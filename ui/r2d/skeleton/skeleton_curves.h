@@ -26,8 +26,12 @@ typedef struct R2dSkeletonCurvesCfg R2dSkeletonCurvesCfg;
 // values of the curve at rest, in the units of its keys: the default of Spine, then the setup pose (skeleton.h).
 //
 // Last come its item, a place of the table of names, and the place of the attachment that it keys. Each is
-// REDDO2D_NONE where the row has none. The line of the statement of the item follows (dopesheet_row.h). The type of its
-// keys ends the record (skeleton_key_type.h)
+// REDDO2D_NONE where the row has none. The line of the statement of the item follows (dopesheet_row.h). Then comes the
+// type of its keys (skeleton_key_type.h). The place among the curves on show of its property ends the record.
+// The row whose place is 0 shows the name of the property (skeleton_graph_row.h).
+//
+// A property with no curve, such as Attach, has one row with no key and no point. The row of an event and the row of
+// the draw order are rows of a record with their timeline
 typedef struct
 {
     unsigned int kind;
@@ -49,6 +53,7 @@ typedef struct
     unsigned int attachment;
     unsigned int item;
     unsigned int type;
+    unsigned int part;
 } R2dSkeletonGraphRow;
 
 // a point of a curve of the Graph: its frame and its value
@@ -85,8 +90,9 @@ typedef struct
 } R2dSkeletonCurvesCount;
 
 // The overview, each bone of `places`, and each curve under it that `filter` shows, from the animation
-// `animation` of `skeleton_read`. They go into the tables `rows_out`, `keys_out` and `points_out`, at the frames of the
-// skeleton. A full table keeps what fits. The counts are 0 where the pool of `owner` gives no cell
+// `animation` of `skeleton_read`. The events and the draw order with keys come last. The rows go into the tables
+// `rows_out`, `keys_out` and `points_out`, at the frames of the skeleton. A full table keeps what fits. The counts are
+// 0 where the pool of `owner` gives no cell
 R2dSkeletonCurvesCount r2d_skeleton_curves_made(const R2dSkeletonCurvesCfg *args);
 // the same for each bone of the skeleton, in place of `places`
 R2dSkeletonCurvesCount r2d_skeleton_curves_traced(const R2dSkeletonCurvesCfg *args);

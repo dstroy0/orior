@@ -1,12 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_graph.c: the Graph of the skeleton editor, in the room of the Dopesheet where its tab is on show. The
-// names of its rows stand at the left, each after its dot. The plot stands at the right, under the ruler of its frames.
+// names of its rows stand at the left, each after its dot. A property has one name for its curves, as in Spine
+// (skeleton_graph_row.h). The plot stands at the right, under the ruler of its frames.
 //
 // The plot puts the frame across and the value up. Each curve with a set dot is a line through its points, in the
-// color of its value. Each key is a square on its curve, and the selected key stands in the signal color. A key of a
+// color of its keys. Each key is a square on its curve, and the selected key stands in the signal color. A key of a
 // bezier joins its handles by lines. A line of the signal color marks the frame on show. The wheel zooms the plot round
 // the pointer, and scrolls the names
+#include "../skeleton/skeleton_graph_row.h"
 #include "../skeleton/skeleton_key_type.h"
 #include "skeletonview_internal.h"
 
@@ -35,9 +37,9 @@ EMBED_INLINE unsigned int graph_row_at(const SkeletonviewCtx *args)
 {
     const SkeletonviewLaid *const laid = args->laid;
     // the place is inside the names, and the row under it is not negative
-    const unsigned int row =
-        args->shown->graph_first + (unsigned int)((args->y - laid->names.y) / ((laid->row > 0) ? laid->row : 1));
-    return (row < args->shown->graph_rows) ? row : args->shown->graph_rows;
+    return EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = args->shown->graph,
+                      .count = args->shown->graph_rows, .at = args->shown->graph_first,
+                      .steps = (args->y - laid->names.y) / ((laid->row > 0) ? laid->row : 1));
 }
 
 int skeletonview_graph_hit(const SkeletonviewCtx *args)
@@ -83,7 +85,8 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
     }
     if ((index >= R2D_SKELETONVIEW_DOTS) && (index < R2D_SKELETONVIEW_DOTS + shown->graph_rows))
     {
-        EMBED_CALL(r2d_skeleton_graph.dotted, R2dSkeletonEditorCfg, .at = index - R2D_SKELETONVIEW_DOTS);
+        EMBED_CALL(r2d_skeleton_graph.dotted, R2dSkeletonEditorCfg, .at = index - R2D_SKELETONVIEW_DOTS,
+                   .adds = (work->mods & MOD_CONTROL) != 0u);
         return WORK_TAKEN;
     }
     if ((index >= R2D_SKELETONVIEW_CURVES) && (index < R2D_SKELETONVIEW_CURVES + shown->graph_rows))
@@ -114,10 +117,16 @@ int skeletonview_graph_wheel(const SkeletonviewCtx *args)
     {
         return 0;
     }
-    // the rows of a Graph are far fewer than an int counts
-    const long long asked = (long long)args->shown->graph_first + (long long)work->rows;
-    // the first row lies between 0 and the last row, inside an unsigned int
-    EMBED_CALL(r2d_skeleton_graph.scrolled, R2dSkeletonEditorCfg, .at = (asked < 0LL) ? 0u : (unsigned int)asked);
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    const unsigned int asked =
+        EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = shown->graph,
+                   .count = shown->graph_rows, .at = shown->graph_first, .steps = (long long)work->rows);
+    // past the last name, the row of the last name stays the first one on show
+    EMBED_CALL(r2d_skeleton_graph.scrolled, R2dSkeletonEditorCfg,
+               .at = (asked < shown->graph_rows)
+                         ? asked
+                         : EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = shown->graph,
+                                      .count = shown->graph_rows, .at = asked, .steps = -1LL));
     return 1;
 }
 
@@ -135,6 +144,13 @@ EMBED_INLINE SkeletonviewPlotPlace graph_share(const SkeletonviewCtx *args)
 unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
+    // a right press on a dot turns it, and each other dot stays, as in Spine
+    if ((work->index >= R2D_SKELETONVIEW_DOTS) && (work->index < R2D_SKELETONVIEW_DOTS + args->shown->graph_rows))
+    {
+        EMBED_CALL(r2d_skeleton_graph.dotted, R2dSkeletonEditorCfg, .at = work->index - R2D_SKELETONVIEW_DOTS,
+                   .adds = 1);
+        return WORK_TAKEN;
+    }
     if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->laid->keys, .x = work->x, .y = work->y))
     {
         return WORK_PASSED;
@@ -333,7 +349,7 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
 }
 
 // The name of the row `at` in `rect`: its dot, filled where it is on, then its icon and its name stepped in by its
-// kind. The dot of a curve has the color of the curve
+// kind. The dot of a property, of an event and of the draw order has the color of its keys
 EMBED_INLINE void graph_name_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -346,7 +362,7 @@ EMBED_INLINE void graph_name_draw(const SkeletonviewCtx *args)
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_KEY);
     const Rect dot = {rect.x + ((rect.height - side) / 2), rect.y + ((rect.height - side) / 2), side, side};
     const int curve = row->kind == REDDO2D_DOPESHEET_TIMELINE;
-    const Color color = curve ? graph_color(palette, row) : palette->text;
+    const Color color = (row->timeline != REDDO2D_NONE) ? skeletonview_key_color(palette, row->type) : palette->text;
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = dot, .color = palette->line);
     if (row->shown != 0u)
     {
@@ -377,7 +393,7 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
     for (unsigned int at = 0u; at < shown->graph_rows; at += 1u)
     {
         const R2dSkeletonGraphRow *const row = &shown->graph[at];
-        if ((row->kind == REDDO2D_DOPESHEET_TIMELINE) && (row->shown != 0u))
+        if ((row->kind == REDDO2D_DOPESHEET_TIMELINE) && (row->shown != 0u) && (row->points != 0u))
         {
             EMBED_CALL(graph_curve_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at);
         }
@@ -393,6 +409,11 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
     Rect rect = {laid->names.x, laid->names.y, laid->names.width, laid->row};
     for (unsigned int at = shown->graph_first; (at < shown->graph_rows) && (rect.y < bottom); at += 1u)
     {
+        // a curve after the first of its property has no name
+        if (shown->graph[at].part != 0u)
+        {
+            continue;
+        }
         if ((unsigned long long)shown->graph[at].line == args->lit)
         {
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed, .rect = rect,
