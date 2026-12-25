@@ -3236,7 +3236,16 @@ static void cursors_checked(void)
     cli_check(asked("cursor-below", NULL) && asked("cursor-below", NULL) && (editor_frame() != NULL) &&
                   (editor_frame()->others == 2u),
               "Add Cursor Below twice gives two cursors beside the view's own");
+    // The claim of the edges slides as the edit begins. Its rest sizes the view again, and that starts the blink
+    // again. Thus the check waits for the rest before it reads the start of the blink
+    Wake pause = WAKE_INIT;
+    const unsigned long long until = clock_milliseconds() + 5000ULL;
     stepped();
+    while (s_window.chrome.autohide_moving && (clock_milliseconds() < until))
+    {
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
+        stepped();
+    }
     // The second half of a blink, where the caret hides. The other parts of the window come to rest at that moment
     // first. The change of the caret then owes the frame by itself
     const unsigned long long hidden_ms =
@@ -5439,10 +5448,13 @@ int program_main(int word_count, char **words)
         &(MemoriaCfg){.dst = s_root,
                       .src = command_line_root(),
                       .bytes = cellul.len(&(CatenaFinitaCfg){.src = command_line_root(), .cap = PATH_MAX_LEN}) + 1u});
-    // Leave the name's pane, which takes every key and all text while it is, after the tree's read.
+    // Leave the name's pane, which takes every key and all text while it is, after the tree's read. Then let the
+    // flight of the name to the bar and its fade end, so that no check starts while the name still owes frames.
     Wake pause = WAKE_INIT;
     const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
-    while (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists && (clock_milliseconds() < last_ms))
+    while ((EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists ||
+            (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exit_start_ms != 0ULL)) &&
+           (clock_milliseconds() < last_ms))
     {
         stepped();
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
