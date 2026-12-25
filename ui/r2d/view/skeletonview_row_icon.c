@@ -43,7 +43,8 @@ static int row_icon_put(const SkeletonviewCtx *args, int x, const char *name, Co
     if (icon != NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon, .x = x,
-                   .y = args->rect.y + ((args->rect.height - side) / 2), .color = color, .clip = args->rect);
+                   .y = args->rect.y + ((args->rect.height - side) / 2), .color = color,
+                   .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
     }
     return x + side + EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
 }

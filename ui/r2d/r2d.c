@@ -693,6 +693,7 @@ static void r2d_framed(const R2dCfg *args)
         r2d->owed = EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
                                .now_ms = clock_milliseconds()) ||
                     r2d->owed;
+        r2d->owed = r2d_skeletonview_slides_stepped(clock_milliseconds()) || r2d->owed;
         // a drag in the tree goes on while its pointer stands still
         int x = 0;
         int y = 0;

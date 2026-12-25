@@ -8,6 +8,7 @@
 // A line joins two keys of a row of a timeline, as its curve gives it. The line is straight for linear, dotted for
 // stepped, and bent for bezier
 #include "skeletonview_internal.h"
+#include "skeletonview_slides.h"
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
@@ -454,8 +455,13 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
     // a row that the foot of the names cuts stays above it
     WorkCfg listed = *work;
     listed.rect = (Rect){laid->names.x, laid->names.y, laid->names.width + laid->keys.width, laid->names.height};
-    Rect rect = {laid->names.x, laid->names.y, laid->names.width + laid->keys.width, laid->foot_row};
-    for (unsigned int at = shown->sheet_first; (at < shown->sheet_rows) && (rect.y < bottom); at += 1u)
+    const R2dSkeletonSlidePlace slide = EMBED_CALL(skeletonview_slides.place, SkeletonviewSlidesCfg,
+                                                   .at = SKELETONVIEW_SLIDE_SHEET, .row = laid->foot_row);
+    // the rows of a Dopesheet are far fewer than an int counts, and the row at the top is not negative
+    const int top = (int)shown->sheet_first + slide.steps;
+    const unsigned int first = (top > 0) ? (unsigned int)top : 0u;
+    Rect rect = {laid->names.x, laid->names.y - slide.up, laid->names.width + laid->keys.width, laid->foot_row};
+    for (unsigned int at = first; (at < shown->sheet_rows) && (rect.y < bottom); at += 1u)
     {
         const Rect name = {rect.x, rect.y, laid->names.width, rect.height};
         if ((unsigned long long)shown->sheet[at].line == args->lit)

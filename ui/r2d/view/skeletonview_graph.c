@@ -11,6 +11,7 @@
 #include "../skeleton/skeleton_graph_row.h"
 #include "../skeleton/skeleton_key_type.h"
 #include "skeletonview_internal.h"
+#include "skeletonview_slides.h"
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
@@ -101,6 +102,17 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
     return ((plotted != WORK_PASSED) || (index != R2D_SKELETONVIEW_SHEET)) ? plotted : WORK_TAKEN;
 }
 
+// the count of the names of the Graph from the row `from` to before the row `end`
+EMBED_INLINE long long graph_names(const R2dSkeletonEditorShown *shown, unsigned int from, unsigned int end)
+{
+    long long names = 0LL;
+    for (unsigned int at = from; at < end; at += 1u)
+    {
+        names += (shown->graph[at].part == 0u) ? 1LL : 0LL;
+    }
+    return names;
+}
+
 int skeletonview_graph_wheel(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -122,11 +134,14 @@ int skeletonview_graph_wheel(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = shown->graph,
                    .count = shown->graph_rows, .at = shown->graph_first, .steps = (long long)work->rows);
     // past the last name, the row of the last name stays the first one on show
-    EMBED_CALL(r2d_skeleton_graph.scrolled, R2dSkeletonEditorCfg,
-               .at = (asked < shown->graph_rows)
-                         ? asked
-                         : EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = shown->graph,
-                                      .count = shown->graph_rows, .at = asked, .steps = -1LL));
+    const unsigned int first =
+        (asked < shown->graph_rows)
+            ? asked
+            : EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = shown->graph,
+                         .count = shown->graph_rows, .at = asked, .steps = -1LL);
+    EMBED_CALL(r2d_skeleton_graph.scrolled, R2dSkeletonEditorCfg, .at = first);
+    EMBED_CALL(skeletonview_slides.moved, SkeletonviewSlidesCfg, .at = SKELETONVIEW_SLIDE_GRAPH,
+               .rows = graph_names(shown, shown->graph_first, first) - graph_names(shown, first, shown->graph_first));
     return 1;
 }
 
@@ -422,8 +437,12 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
     // a row that the foot of the names cuts stays above it
     WorkCfg listed = *work;
     listed.rect = laid->names;
-    Rect rect = {laid->names.x, laid->names.y, laid->names.width, laid->foot_row};
-    for (unsigned int at = shown->graph_first; (at < shown->graph_rows) && (rect.y < bottom); at += 1u)
+    const R2dSkeletonSlidePlace slide = EMBED_CALL(skeletonview_slides.place, SkeletonviewSlidesCfg,
+                                                   .at = SKELETONVIEW_SLIDE_GRAPH, .row = laid->foot_row);
+    const unsigned int first = EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = shown->graph,
+                                          .count = shown->graph_rows, .at = shown->graph_first, .steps = slide.steps);
+    Rect rect = {laid->names.x, laid->names.y - slide.up, laid->names.width, laid->foot_row};
+    for (unsigned int at = first; (at < shown->graph_rows) && (rect.y < bottom); at += 1u)
     {
         // a curve after the first of its property has no name
         if (shown->graph[at].part != 0u)

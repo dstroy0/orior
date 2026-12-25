@@ -1610,6 +1610,12 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, const cha
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
 }
 
+// a view setting put on or off
+static void setting_put(unsigned int at, int on)
+{
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = at, .on = on);
+}
+
 // The columns of the Dopesheet of the animation turn, 3 of them. The wheel over the ruler zooms them round the pointer,
 // and a right drag pans them and the rows. While Current is on, the columns follow the frame on show in a playback
 static void sheet_view_checked(Work *work, const WindowFrame *frame, const char *key)
@@ -1624,6 +1630,18 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, const char 
               "the Dopesheet shows each frame and the end of the last at first");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = ruler_x + width - 1, .y = ruler_y,
                      .rows = -10);
+    (void)r2d_skeletonview_slides_stepped(clock_milliseconds() + 1000ULL);
+    const unsigned int row_first = shown_read().sheet_first;
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = rect.x + 20, .y = row_y, .rows = 1);
+    cli_check((shown_read().sheet_first == (row_first + 1u)) && r2d_skeletonview_slides_move() &&
+                  r2d_skeletonview_slides_stepped(clock_milliseconds() + 1000ULL) && !r2d_skeletonview_slides_move(),
+              "with Smooth scrolling, the rows of the Dopesheet slide for a moment after the wheel");
+    setting_put(R2D_SKELETON_SETTING_SMOOTH_SCROLL, 0);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = rect.x + 20, .y = row_y,
+                     .rows = -1);
+    cli_check((shown_read().sheet_first == row_first) && !r2d_skeletonview_slides_move(),
+              "with Smooth scrolling off, the rows stand at their places at once");
+    setting_put(R2D_SKELETON_SETTING_SMOOTH_SCROLL, 1);
     const float from = shown_read().sheet_from;
     // the middle of the column of frame 2 is a few hundred pixels from the ruler, far inside an int
     const int key_x = ruler_x + (int)((2.5f - from) * ((float)width / 2.0f));
@@ -2022,12 +2040,6 @@ static void sheet_box_checked(Work *work, const WindowFrame *frame, const char *
 
 // 1 where the key `at` of the bone row of the Dopesheet is in the selection
 static int key_selected(unsigned int at);
-
-// a view setting put on or off
-static void setting_put(unsigned int at, int on)
-{
-    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = at, .on = on);
-}
 
 // a press of the button at the part `index` and its release, with no move between them. The answer is the frame on show
 static unsigned int foot_clicked(Work *work, const WindowFrame *frame, unsigned int index, int x, int y)

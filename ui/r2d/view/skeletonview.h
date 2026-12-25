@@ -518,6 +518,10 @@ int r2d_skeletonview_drag_held(void);
 // move again now, with the place of that move into `x_out` and `y_out` (skeletonview_tree_drag.c)
 int r2d_skeletonview_drag_waits(void);
 int r2d_skeletonview_drag_due(int *x_out, int *y_out);
+// 1 while the rows of a list slide after a scroll, with Smooth scrolling, or 0. Then 1 where the slides need a new
+// frame at the time `now_ms`, with the frame that ends them (skeletonview_slides.c)
+int r2d_skeletonview_slides_move(void);
+int r2d_skeletonview_slides_stepped(unsigned long long now_ms);
 
 // The panels of the skeleton view beside the Scene in the mode `mode_`. The foot holds the Project and the Console
 // (consoleview.h), and the Animation panel in animate mode

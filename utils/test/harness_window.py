@@ -269,14 +269,25 @@ def cmd_chars(a):
 
 
 def cmd_wheel(a):
-    """The wheel turned at x, y of the window's client, by notches toward the reader where positive."""
+    """The wheel turned at x, y of the window's client, by notches toward the reader where positive. With --shots, the
+    call reads the window's pixels that many times right after the turn, and then writes them to wheel0.png and on."""
     win = screen()
 
     found = window_of(a.id)
     if not found:
         return 1
-    process_id, handle, _ = found
+    process_id, handle, rect = found
     win.wheel_sent(handle, a.x, a.y, a.rows)
+    begun = time.monotonic()
+    shots = []
+    for _ in range(a.shots):
+        rows = win.screen_pixels(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], handle)
+        shots.append((time.monotonic() - begun, rows))
+    for at, (after, rows) in enumerate(shots):
+        path = shot_path("wheel%d" % at)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        win.png_written(path, rows)
+        print("shot after %d ms: %s" % (after * 1000, path))
     print("window %d wheel turned %d at %d,%d" % (process_id, a.rows, a.x, a.y))
     return 0
 
@@ -1785,6 +1796,7 @@ def register(sub):
     p.add_argument("x", type=int)
     p.add_argument("y", type=int)
     p.add_argument("rows", type=int, help="the notches, toward the reader where positive")
+    p.add_argument("--shots", type=int, default=0, help="the pictures of the window read one after the other right after the turn")
     p.add_argument("--id", type=int, default=0, help="the window's process, the started one where 0")
     p.set_defaults(fn=cmd_wheel)
     p = window.add_parser("scroll", help="a drag or a wheel driven at a pace and the window's frame times over it")

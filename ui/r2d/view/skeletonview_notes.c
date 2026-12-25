@@ -29,7 +29,7 @@ void skeletonview_notes_draw(const SkeletonviewCtx *args)
         if (icon != NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
-                       .x = place.x, .y = place.y, .color = work->palette->text_2, .clip = args->rect);
+                       .x = place.x, .y = place.y, .color = work->palette->text_2, .clip = work->rect);
         }
     }
 }

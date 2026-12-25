@@ -22,6 +22,7 @@
 // pointer, and at the release each bone whose origin lies in it becomes selected. With Ctrl, the box adds to the
 // selection
 #include "skeletonview_internal.h"
+#include "skeletonview_slides.h"
 
 #include "../../../includes/window/input_event.h"
 
@@ -359,8 +360,11 @@ void skeletonview_tree_scrolled(const SkeletonviewCtx *args)
     const unsigned int most = (args->shown->seen > seen) ? (args->shown->seen - seen) : 0u;
     // the scroll and the rows are far fewer than an int counts
     const long long asked = (long long)args->laid->first + (long long)args->work->rows;
+    const long long scroll = (asked < 0LL) ? 0LL : ((asked > (long long)most) ? (long long)most : asked);
     // the scroll lies between 0 and `most`, inside an unsigned int
-    args->work->work->scroll = (asked < 0LL) ? 0u : ((asked > (long long)most) ? most : (unsigned int)asked);
+    args->work->work->scroll = (unsigned int)scroll;
+    EMBED_CALL(skeletonview_slides.moved, SkeletonviewSlidesCfg, .at = SKELETONVIEW_SLIDE_TREE,
+               .rows = scroll - (long long)args->laid->first);
 }
 
 int skeletonview_bones_swept(const SkeletonviewCtx *args)

@@ -4,6 +4,7 @@
 // the toolbar, the Dopesheet or the Graph, and the tree. The draw reads the cursor of the text once, and lights the
 // bone and the row of its statement
 #include "skeletonview_internal.h"
+#include "skeletonview_slides.h"
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
@@ -481,14 +482,23 @@ EMBED_INLINE void skeletonview_row_guides_draw(const SkeletonviewCtx *args)
 // group picked, each record whose statement holds the cursor of the text stands there
 EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
 {
-    const WorkCfg *const work = args->work;
-    const Palette *const palette = work->palette;
     const SkeletonviewLaid *const laid = args->laid;
+    // a row that slides in stays inside the tree
+    WorkCfg listed = *args->work;
+    listed.rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = laid->tree, .other = args->work->rect);
+    const WorkCfg *const work = &listed;
+    const Palette *const palette = work->palette;
     const R2dSkeletonEditorShown *const shown = args->shown;
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->tree, .color = palette->surface);
     const int bottom = laid->tree.y + laid->tree.height;
+    const R2dSkeletonSlidePlace slide =
+        EMBED_CALL(skeletonview_slides.place, SkeletonviewSlidesCfg, .at = SKELETONVIEW_SLIDE_TREE, .row = laid->row);
+    // a tree holds a few thousand rows at most, far inside an int, and the row at the top is not negative
+    const int top = (int)laid->first + slide.steps;
+    const unsigned int first = (top > 0) ? (unsigned int)top : 0u;
     Rect rect = EMBED_CALL(skeletonview_row_rect, SkeletonviewCtx, .laid = laid, .at = laid->first);
-    for (unsigned int place = laid->first; (place < shown->seen) && (rect.y < bottom); place += 1u)
+    rect.y -= slide.up;
+    for (unsigned int place = first; (place < shown->seen) && (rect.y < bottom); place += 1u)
     {
         const unsigned int at = shown->tree_seen[place];
         const R2dSkeletonTreeRow *const row = &shown->tree[at];

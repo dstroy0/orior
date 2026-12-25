@@ -81,7 +81,7 @@ embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
     const unsigned long long playing = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
     const int moving = r2d->game && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL);
     if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL) || moving ||
-        r2d_skeletonview_drag_waits())
+        r2d_skeletonview_drag_waits() || r2d_skeletonview_slides_move())
     {
         return R2D_PACER_REFRESH;
     }

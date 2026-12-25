@@ -274,7 +274,7 @@ void skeletonview_clip_draw(const SkeletonviewCtx *args)
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
                    .x = args->rect.x, .y = args->rect.y,
                    .color = (args->at == R2D_SKELETON_TREE_CLIP_ON) ? work->palette->text : work->palette->text_2,
-                   .clip = args->rect);
+                   .clip = work->rect);
     }
 }
 
@@ -295,7 +295,7 @@ void skeletonview_dot_draw(const SkeletonviewCtx *args)
         if (icon != NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
-                       .x = args->rect.x, .y = args->rect.y, .color = palette->text_2, .clip = args->rect);
+                       .x = args->rect.x, .y = args->rect.y, .color = palette->text_2, .clip = work->rect);
         }
         return;
     }

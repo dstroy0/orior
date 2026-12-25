@@ -1408,6 +1408,9 @@ turns an image to its back.
 
 With Pan momentum, a fast pan of the viewport or of the Outline goes on for a moment after its release.
 
+With Smooth scrolling, the rows of the tree, of the Dopesheet and of the Graph slide to their places after a turn of
+the wheel. With it off, they stand there at once.
+
 With Highlight attachments, the edge of each selected image and of the image under the pointer shows over the frame.
 With Highlight smoothing off, that edge shows its pixels where the viewport is larger than the frame.
 

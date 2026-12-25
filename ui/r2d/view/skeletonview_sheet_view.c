@@ -7,6 +7,7 @@
 // The wheel over the ruler zooms the columns round the pointer, and the wheel over the rows scrolls them. A right drag
 // pans the columns and the rows, as Spine navigates its Dopesheet
 #include "skeletonview_internal.h"
+#include "skeletonview_slides.h"
 
 #include "../../../includes/arith/arith.h"
 
@@ -52,8 +53,12 @@ int skeletonview_sheet_wheel(const SkeletonviewCtx *args)
     }
     // the rows of a Dopesheet are far fewer than an int counts
     const long long asked = (long long)args->shown->sheet_first + (long long)work->rows;
+    const long long last = (args->shown->sheet_rows != 0u) ? ((long long)args->shown->sheet_rows - 1LL) : 0LL;
+    const long long first = (asked < 0LL) ? 0LL : ((asked > last) ? last : asked);
     // the first row lies between 0 and the last row, inside an unsigned int
-    EMBED_CALL(r2d_skeleton_sheet.scrolled, R2dSkeletonEditorCfg, .at = (asked < 0LL) ? 0u : (unsigned int)asked);
+    EMBED_CALL(r2d_skeleton_sheet.scrolled, R2dSkeletonEditorCfg, .at = (unsigned int)first);
+    EMBED_CALL(skeletonview_slides.moved, SkeletonviewSlidesCfg, .at = SKELETONVIEW_SLIDE_SHEET,
+               .rows = first - (long long)args->shown->sheet_first);
     return 1;
 }
 
