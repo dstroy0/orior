@@ -156,7 +156,7 @@ A font is a program from somebody else. It goes through the same model as the pl
 - the comms layer (`includes/comms/comms.h`): a part registers and gets a key. The key names the channels that the
   part listens on and sends on. The layer refuses and counts a message on a channel that the key does not name. A
   part grants the parts it starts only channels of its own.
-- the script plugins (`ui/cli/src/scripts/scripts.h`): `plugin.json` declares rights, the reader answers each right,
+- the script plugins: `plugin.json` declares rights, the reader answers each right,
   and the answer stays in `plugin_state/<id>.rights.json`. An overseer holds a host to its declared resources.
 
 The font declares:
@@ -181,7 +181,7 @@ whose key names only its granted channels. The layer refuses and counts any othe
 
 ## 9. Localization
 
-Every internal command maps to an id, with English as the fallback. The messages are in `ui/cli/messages/en.json` by
+Every internal command maps to an id, with English as the fallback. The messages are in the file `en.json` of the program by
 id, and `commands.json` labels each command by id. A file of a locale, as `zh-CN`, replaces the texts, and English
 fills each id that it leaves out.
 

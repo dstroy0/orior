@@ -252,8 +252,7 @@ it. The mask of a glyph is its cell, with its top at the baseline and its advanc
 ## The font plugin
 
 A font plugin is a folder that holds `plugin.json` of type `font`. Its code is the file that `main` names, and
-`font.pen` where `main` names none. orior checks each font before any part of it loads
-(`ui/cli/src/plugins/plugins_font.c`):
+`font.pen` where `main` names none. orior checks each font before any part of it loads:
 
 - its `plugin.json` declares no right but `reads`.
 - its program reads whole.
@@ -261,7 +260,7 @@ A font plugin is a folder that holds `plugin.json` of type `font`. Its code is t
 
 A font that fails a check does not load, and a notice gives its reason. The window loads every font that passes, in
 the order of the plugins, at most 8 of them. Each one is a part of the comms layer, with a key that sends on the
-channels of text entry alone (`ui/cli/src/comms/entry.h`).
+channels of text entry alone.
 
 The command `input <name>` turns on the input of that name, from the first loaded font that has it, and `input off`
 turns it off. With no word, a notice names the inputs of the loaded fonts. While an input is on, the keys typed into

@@ -62,7 +62,7 @@ MINGW* | MSYS* | CYGWIN*)
     ;;
 esac
 FILE_DEFS_LTO_CC=(-flto)
-# A coverage build has no LTO, as in ui/cli/build.sh: gcov reads each object as its compile made it. The key below
+# A coverage build has no LTO: gcov reads each object as its compile made it. The key below
 # then keeps its objects apart from those of the plain build
 if [[ -n "${PLATFORM_COVERAGE_WORDS[*]+set}" ]] && [ "${#PLATFORM_COVERAGE_WORDS[@]}" -gt 0 ]; then
     FILE_DEFS_LTO_NVCC=()

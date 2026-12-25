@@ -56,7 +56,7 @@ Linux) PLATFORM_LINUX_PROGRAM=("$PLATFORM_TOP/posix/linux/linux_runtime.c"
     "$PLATFORM_TOP/../mmgr/src/config/mmgr_string_shim.c") ;;
 *) PLATFORM_LINUX_PROGRAM=() ;;
 esac
-# The words that compile a program of Linux with no C library, as ui/cli/build.sh compiles one. No math call sets
+# The words that compile a program of Linux with no C library, as each build of a program compiles one. No math call sets
 # errno. An atomic on aarch64 is the processor's own instruction, with no call into libgcc. C++ compiles with no
 # exceptions: nothing throws, and the unwind of an exception is a call into the runtime of C++. A function has no
 # stack protector, which a gcc of a distribution adds by default. Its failure is a call into the C library
@@ -83,7 +83,7 @@ esac
 # these out (exact_types.sh). Clang's counters take another runtime (linux_gcov.c). A coverage build here
 # thus takes GCC alone.
 #
-# The functions of MMgr and embedded_types carry no counters, as in ui/cli/build.sh: their own suites and scan measure
+# The functions of MMgr and embedded_types carry no counters: their own suites and scan measure
 # them, and the report leaves them out. Every check still runs their code. Their counters made a check of sha256 take
 # twelve times its plain time on the Pi 5, and two times without them. A build reaches their sources as
 # includes/mmgr and as includes/file_defs/../mmgr. The filter thus names the folders alone

@@ -473,7 +473,7 @@ one it bound.
 The system has one daemon. It gates the host's processors and every GPU that NVML lists, in one ledger of every job of
 every user, and answers at one endpoint. Two daemons would each count a device as theirs, and race for it.
 
-**`imp file tessera <job>` runs a job of the service,** and only when the reader names it. No build and no test runs
+**`file tessera <job>` runs a job of the service,** and only when the reader names it. No build and no test runs
 one (`includes/tessera_service/tessera_service.c`, with a file of each system: `linux_tessera_service.c`,
 `macos_tessera_service.c`, `windows_tessera_service.c` under `includes/platform`):
 
@@ -485,10 +485,10 @@ one (`includes/tessera_service/tessera_service.c`, with a file of each system: `
 | `reinstall` | builds the daemon, stops the service as `stop` does, puts the daemon and the files in place again, and starts the service |
 | `clean` | stops the service as `stop` does, then removes the service, the daemon, its user and its folder |
 
-`install`, `reinstall` and `clean` act only once the daemon ends. Each stops the service first, and waits. Where imp
-does not hold the system's rights, it runs itself again as `imp tessera-raised`. The system prompts the reader for the
+`install`, `reinstall` and `clean` act only once the daemon ends. Each stops the service first, and waits. Where the
+program does not hold the system's rights, it runs itself again as `tessera-raised`. The system prompts the reader for the
 rights: pkexec on Linux, the system's authorization on macOS, the system's prompt on Windows.
-The raised imp writes its account to a file in the reader's own folder, and the reader's imp prints it. An imp that
+The raised program writes its account to a file in the reader's own folder, and the reader's program prints it. One that
 holds the rights already, as one run with sudo does, runs the job itself and builds nothing. It installs the daemon
 that the reader built.
 
@@ -510,7 +510,7 @@ that the reader built.
   closes every connection that waits on the socket before it exits. The client errs, and systemd has nothing queued to
   start it for again. `StartLimitIntervalSec=0` keeps systemd's start limit from turning away the next real client.
 
-On the Pi (Raspberry Pi OS, systemd) `imp file tessera install`, `start`, `stop`, `reinstall` and `clean` each ran with
+On the Pi (Raspberry Pi OS, systemd) `file tessera install`, `start`, `stop`, `reinstall` and `clean` each ran with
 root's rights. The installed socket admitted a job of `tessera_run`. The daemon ran as systemd's user with
 `/var/lib/tessera`, and ended after its 5 s idle. The socket then started it again. `systemd-analyze verify` passes
 both units.
@@ -537,7 +537,7 @@ plist in `/Library/LaunchDaemons`, then gives launchd the job (`launchctl bootst
 - A stop is the service manager's. The daemon tells the manager on each 2 s beat that it still stops, and the job
   waits until the manager reports it stopped.
 
-CI compiles imp's jobs on macOS and on Windows. No CI job builds the daemon there, and no compiler has read its
+CI compiles the jobs on macOS and on Windows. No CI job builds the daemon there, and no compiler has read its
 launchd socket, or its service and pipe code for Windows. No Mac and no Windows machine ran them yet.
 
 **Docker.** Mount the host's endpoint folder into the container at the same path:
