@@ -289,9 +289,11 @@ physics comes to rest there. The bake and the preview start there, then go to th
 A play in a game can give a start of its own. A start past the last key is a refusal.
 
 `animation <name> layered true` says that the animation goes on top of other animations, as the checkbox `Layered` of Spine says it. Its
-default is false. It changes no pose. `animation <name> export false` keeps the animation out of an export of data, and
-out of an export of all animations as images. Clean Up then keeps the first key of each timeline, as that key can hide the
-value of an animation under it.
+default is false. It changes no pose. Clean Up then keeps the first key of each timeline, as that key can hide the value of
+an animation under it.
+
+`animation <name> export false` keeps the animation out of an export of data, and out of an export of all animations as
+images. The property `Export` of a skin, of an attachment and of an animation turns this key in the editor.
 
 `time <seconds> curve <curve>` gives the curve from each key at that time to the next key of its timeline. The curve
 is `linear`, `stepped`, or `bezier cx1 cy1 cx2 cy2`. The four numbers of a bezier go from 0 to 1 across the time and
@@ -601,7 +603,8 @@ origin. In the number fields, a plain number goes onto each one, and `+`, `*` an
 
 Ctrl with a press on a row of the tree puts it into the selection or out of it, for a row of each kind. Shift with a press
 selects each row from the first selected one to it. Delete, Rename and Duplicate take the whole selection. Clean Up and
-`Layered` of an animation take each selected animation, and each is one step of undo.
+`Layered` of an animation take each selected animation, and each is one step of undo. `Export` takes each selected skin,
+attachment and animation.
 
 The tree lights each selected bone and attachment. A press with Ctrl on its row or on its image puts it into the
 selection or out of it. So does a press on a vertex of its outline. Setup mode alone changes the attachments, and Shear

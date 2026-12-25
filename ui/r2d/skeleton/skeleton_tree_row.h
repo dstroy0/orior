@@ -20,6 +20,11 @@ typedef struct R2dSkeletonTreeRowCfg R2dSkeletonTreeRowCfg;
 #define R2D_SKELETON_TREE_DOT_ON 2u
 #define R2D_SKELETON_TREE_DOT_SKIN 3u
 
+// The property `Export` of a node: a node that has none, then off and on
+#define R2D_SKELETON_EXPORT_NONE 0u
+#define R2D_SKELETON_EXPORT_OFF 1u
+#define R2D_SKELETON_EXPORT_ON 2u
+
 // Mesh of an attachment: an attachment with no Mesh, a region of an image, a mesh, and a linked mesh
 #define R2D_SKELETON_MESH_NONE 0u
 #define R2D_SKELETON_MESH_OFF 1u
@@ -66,6 +71,9 @@ typedef struct R2dSkeletonTreeRowCfg R2dSkeletonTreeRowCfg;
 // where its arrow hides them. `selected` is 1 for a row of the selection.
 // `taken` is 1 where the selection keeps the row by its identity, as it does a row that is no bone and no constraint.
 // `layered` is 1 for an animation with its checkbox on.
+//
+// `exports` is the property `Export` of a skin, of an attachment or of an animation, one of
+// R2D_SKELETON_EXPORT_*.
 // `matched` is 1 where the text of the search matches the name of the row.
 //
 // `filter` is the type of the node for the filters, R2D_SKELETON_TREE_FILTER_*, or R2D_SKELETON_TREE_FILTERS for a row
@@ -100,6 +108,7 @@ typedef struct
     unsigned int selected;
     unsigned int taken;
     unsigned int layered;
+    unsigned int exports;
     // a bit for each type of node that the row belongs to or uses, in the order of R2D_SKELETON_RELATED_*
     unsigned int related;
     unsigned int hidden;

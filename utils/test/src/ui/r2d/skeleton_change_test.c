@@ -139,20 +139,47 @@ static void animations_checked(void)
 {
     const unsigned int nodes[2] = {REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, 0u),
                                    REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, 1u)};
-    R2dSkeletonChangeAnimations both = {.nodes = nodes, .count = 2u, .lead = 1u};
+    R2dSkeletonChangeNodes both = {.nodes = nodes, .count = 2u, .lead = nodes[1]};
     cli_check((changed(s_plays, r2d_skeleton_change.layered, &both, &both.run) == 4u) &&
                   made_has("animation walk layered true\n") && made_has("animation run layered true\ntime 0\n"),
               "each selected animation takes the state of the lead one");
-    R2dSkeletonChangeAnimations clean = {.nodes = nodes, .count = 1u, .lead = 0u};
+    R2dSkeletonChangeNodes clean = {.nodes = nodes, .count = 1u, .lead = nodes[0]};
     cli_check((changed(s_plays, r2d_skeleton_change.cleaned, &clean, &clean.run) != 0u) &&
                   !made_has("time 0\nroot.rotate(deg 0)") && made_has("time 0.1\nroot.rotate(deg 0)") &&
                   made_has("root.rotate(deg 5)"),
               "Clean Up takes the keys out of the selected animation alone");
     const unsigned int bone = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u);
-    R2dSkeletonChangeAnimations other = {.nodes = &bone, .count = 1u, .lead = 0u};
+    R2dSkeletonChangeNodes other = {.nodes = &bone, .count = 1u, .lead = bone};
     cli_check((changed(s_plays, r2d_skeleton_change.layered, &other, &other.run) == 0u) &&
-                  (changed(s_plays, r2d_skeleton_change.cleaned, &other, &other.run) == 0u),
+                  (changed(s_plays, r2d_skeleton_change.cleaned, &other, &other.run) == 0u) &&
+                  (changed(s_plays, r2d_skeleton_change.exported, &other, &other.run) == 0u),
               "a node of another kind changes nothing");
+}
+
+// `Export` of a skin, its attachment, an attachment of the skin `default` and an animation, in one edit
+static void exports_checked(void)
+{
+    static const char s_dressed[] =
+        "skeleton o\nfps 30\nbone root\nslot root.hand attachment fist\nskin default\n"
+        "attachment root.hand.fist region path export\nrect 0 0 4 4 color ffffffff\nend\nend\n"
+        "skin red bones root\nattachment root.hand.fist region\nrect 0 0 4 4 color ff0000ff\nend\nend\n"
+        "animation walk\ntime 0\nroot.rotate(deg 0)\nend\nanimation run export false\ntime 0\n"
+        "root.rotate(deg 5)\nend\n";
+    const unsigned int nodes[4] = {
+        REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SKIN, 1u), REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, 0u),
+        REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, 0u), REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, 1u)};
+    R2dSkeletonChangeNodes off = {.nodes = nodes, .count = 4u, .lead = nodes[0]};
+    cli_check((changed(s_dressed, r2d_skeleton_change.exported, &off, &off.run) == 6u) &&
+                  made_has("\nskin default\nattachment root.hand.fist region path export export false\nrect") &&
+                  made_has("\nskin red bones root export false\nattachment root.hand.fist region export false\nrect") &&
+                  made_has("\nanimation walk export false\ntime 0\n") && made_has("\nanimation run export false\n"),
+              "Export goes off for each node of the selection");
+    const unsigned int plays[2] = {REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, 0u),
+                                   REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, 1u)};
+    R2dSkeletonChangeNodes on = {.nodes = plays, .count = 2u, .lead = plays[1]};
+    cli_check((changed(s_dressed, r2d_skeleton_change.exported, &on, &on.run) != 0u) &&
+                  made_has("\nanimation walk\n") && made_has("\nanimation run\n") && !made_has("export false"),
+              "Export goes on again with no key in the text");
 }
 
 static void numbers_checked(void)
@@ -231,6 +258,7 @@ int program_main(int word_count, char **words)
     words_checked();
     bones_checked();
     animations_checked();
+    exports_checked();
     numbers_checked();
     keys_checked();
     return cli_on_check();

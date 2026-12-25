@@ -1012,6 +1012,8 @@ typedef struct
     // has its checkbox `Layered` on
     unsigned int rows_taken;
     unsigned int animation_layered;
+    // the property `Export` of the lead node of the selection, one of R2D_SKELETON_EXPORT_*
+    unsigned int exports;
     // the rows of the tree on show, as their places in the tree, and their count
     const unsigned int *tree_seen;
     unsigned int seen;
@@ -1793,6 +1795,9 @@ void r2d_skeleton_tree_deselected(const R2dSkeletonEditorCfg *args);
 // The nodes of the type `at` of R2D_SKELETON_RELATED_* that the selection belongs to or uses, as the new selection. The
 // answer is the line from 1 that the cursor of the text takes, or 0 where there is none
 unsigned int r2d_skeleton_tree_linked(const R2dSkeletonEditorCfg *args);
+// `Export` of the selected skins, attachments and animations in the view `key` turned on or off, as one step of undo.
+// Each one takes the state that the lead one goes to. 1, or 0 where the text does not change (skeleton_editor.c)
+int r2d_skeleton_tree_exported(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1804,8 +1809,9 @@ typedef struct
     unsigned int (*ranged)(const R2dSkeletonEditorCfg *args);
     void (*deselected)(const R2dSkeletonEditorCfg *args);
     unsigned int (*linked)(const R2dSkeletonEditorCfg *args);
+    int (*exported)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonTreeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, deselected, linked);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, deselected, linked, exported);
 EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .opened = r2d_skeleton_tree_opened,
     .turned = r2d_skeleton_tree_turned,
@@ -1815,6 +1821,7 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .ranged = r2d_skeleton_tree_ranged,
     .deselected = r2d_skeleton_tree_deselected,
     .linked = r2d_skeleton_tree_linked,
+    .exported = r2d_skeleton_tree_exported,
 };
 
 // Clean Up of the selected animations in the view `key`, and `Layered` of them turned on or off, each as one step of

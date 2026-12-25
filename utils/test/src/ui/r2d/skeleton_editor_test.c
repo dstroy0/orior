@@ -4837,6 +4837,23 @@ static void clean_up_checked(Work *work, const WindowFrame *frame, const char *k
               "a second press turns Layered off again");
     arm_undone(work, frame, key);
     arm_undone(work, frame, key);
+    cli_check((shown_read().exports == R2D_SKELETON_EXPORT_ON) &&
+                  (pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES + 2u) == (int)WORK_EDITED) &&
+                  view_holds(key, "animation wave export false\n") &&
+                  view_holds(key, "animation swing export false\n") &&
+                  (shown_read().exports == R2D_SKELETON_EXPORT_OFF),
+              "Export goes off for both animations");
+    arm_undone(work, frame, key);
+    (void)tidy_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "tidy/cuff", 0u);
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_NONE) &&
+                  (pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "tidy/cuff region export false\n") &&
+                  (shown_read().exports == R2D_SKELETON_EXPORT_OFF),
+              "Export goes off for an attachment that has no other word");
+    arm_undone(work, frame, key);
+    (void)tidy_pressed(work, frame, REDDO2D_TREE_BONE, "arm", 0u);
+    cli_check(shown_read().exports == R2D_SKELETON_EXPORT_NONE, "a bone has no Export");
+    (void)tidy_pressed(work, frame, REDDO2D_TREE_ANIMATION, "wave", 0u);
 }
 
 // 1 where the row of `name` is on show in the tree, under no closed row
@@ -8171,6 +8188,11 @@ static void duplicate_checked(Work *work, const WindowFrame *frame)
     int x = 0;
     int y = 0;
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SKIN, "red"));
+    cli_check((shown_read().exports == R2D_SKELETON_EXPORT_ON) &&
+                  (pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "\nskin red export false\n") && (shown_read().exports == R2D_SKELETON_EXPORT_OFF) &&
+                  (pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) && view_holds(key, s_twin),
+              "a press on Export turns it off for a skin, and a second one turns it on");
     cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_SKIN) &&
                   (pressed(work, frame, R2D_SKELETONVIEW_TREE_BUTTONS) == (int)WORK_TAKEN) &&
                   shown_read().duplicate_open && part_found(work, frame, part + 1u, &x, &y) &&

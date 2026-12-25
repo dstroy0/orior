@@ -141,6 +141,27 @@ int r2d_skeleton_tree_row_deforms(const R2dSkeletonTreeRowCfg *args)
            (type == REDDO2D_ATTACHMENT_CLIPPING);
 }
 
+// The property `Export` of the row `from`, one of R2D_SKELETON_EXPORT_*. The skin `default`, at the place `plain`, is
+// no node of Spine and has none
+static unsigned int tree_exports(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *from, unsigned int plain)
+{
+    const unsigned int place = from->place;
+    if ((from->kind == REDDO2D_TREE_ATTACHMENT) && (place < skeleton->count.attachments))
+    {
+        return (skeleton->attachments[place].value[REDDO2D_ATTACHMENT_EXPORT] != 0.0) ? R2D_SKELETON_EXPORT_ON
+                                                                                      : R2D_SKELETON_EXPORT_OFF;
+    }
+    if ((from->kind == REDDO2D_TREE_SKIN) && (place < skeleton->count.skins) && (place != plain))
+    {
+        return (skeleton->skins[place].exported != 0u) ? R2D_SKELETON_EXPORT_ON : R2D_SKELETON_EXPORT_OFF;
+    }
+    if ((from->kind == REDDO2D_TREE_ANIMATION) && (place < skeleton->count.animations))
+    {
+        return (skeleton->animations[place].exported != 0u) ? R2D_SKELETON_EXPORT_ON : R2D_SKELETON_EXPORT_OFF;
+    }
+    return R2D_SKELETON_EXPORT_NONE;
+}
+
 R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -159,6 +180,7 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     row.dot =
         (!args->in_skin && tree_skinned(skeleton, from)) ? R2D_SKELETON_TREE_DOT_SKIN : R2D_SKELETON_TREE_DOT_NONE;
     row.layered = animates ? skeleton->animations[from->place].layered : 0u;
+    row.exports = tree_exports(skeleton, from, args->plain);
     row.mesh = (attachment != NULL) ? tree_meshed(attachment) : R2D_SKELETON_MESH_NONE;
     row.wireframe = ((attachment != NULL) && (attachment->value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0)) ? 1u : 0u;
     row.inherits = ((attachment != NULL) && (row.mesh == R2D_SKELETON_MESH_LINKED) &&

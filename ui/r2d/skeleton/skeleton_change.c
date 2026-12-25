@@ -6,10 +6,12 @@
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/reddo/reddo2d/constraint_order.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
+#include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/text/text.h"
 #include "skeleton_slot_order.h"
+#include "skeleton_sorted.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -22,8 +24,8 @@
 #define CHANGE_ORDER_ADDS 16u
 // the bytes that Clean Up adds at most: new keys of the draw order in place of those that go
 #define CHANGE_CLEAN_ADDS (1u << 16u)
-// the bytes that `Layered` adds to the statement of an animation at most
-#define CHANGE_LAYERED_ADDS 32u
+// the bytes that `Layered` or `Export` adds to a statement at most
+#define CHANGE_LINED_ADDS 32u
 // the bytes of the longest block: the word `placeholder` and a blank, a chain, two line breaks and the end of the text
 #define CHANGE_BLOCK_BYTES (REDDO2D_CHAIN_BYTES + 16u)
 // the bytes that Tint Black adds at most, for the `slot` and for each key
@@ -137,11 +139,9 @@ void r2d_skeleton_change_order(const Reddo2dSkeleton *skeleton, void *context)
                .line = made ? skeleton->constraints[resets ? order[0] : change->moved].line : 0u);
 }
 
-// the place in the table of the node `at` of `change`, REDDO2D_NONE for a node that is no animation of `skeleton`
-static unsigned int change_animation(const Reddo2dSkeleton *skeleton, const R2dSkeletonChangeAnimations *change,
-                                     unsigned int at)
+// the place in the table of the node `node`, REDDO2D_NONE for a node that is no animation of `skeleton`
+static unsigned int change_animation(const Reddo2dSkeleton *skeleton, unsigned int node)
 {
-    const unsigned int node = change->nodes[at];
     const int own = (REDDO2D_SKELETON_KIND(node) == REDDO2D_SKELETON_ANIMATION) &&
                     (REDDO2D_SKELETON_INDEX(node) < skeleton->count.animations);
     return own ? REDDO2D_SKELETON_INDEX(node) : REDDO2D_NONE;
@@ -149,12 +149,12 @@ static unsigned int change_animation(const Reddo2dSkeleton *skeleton, const R2dS
 
 void r2d_skeleton_change_cleaned(const Reddo2dSkeleton *skeleton, void *context)
 {
-    R2dSkeletonChangeAnimations *const change = (R2dSkeletonChangeAnimations *)context;
+    R2dSkeletonChangeNodes *const change = (R2dSkeletonChangeNodes *)context;
     unsigned long long picked[REDDO2D_ANIMATIONS / 64u] = {0ULL};
     _Static_assert((REDDO2D_ANIMATIONS % 64u) == 0u, "skeleton_change.c: the bits of the animations fill their words");
     for (unsigned int node = 0u; node < change->count; node += 1u)
     {
-        const unsigned int at = change_animation(skeleton, change, node);
+        const unsigned int at = change_animation(skeleton, change->nodes[node]);
         picked[(at != REDDO2D_NONE) ? (at / 64u) : 0u] |= (at != REDDO2D_NONE) ? (1ULL << (at % 64u)) : 0ULL;
     }
     VerbaLinea out;
@@ -172,33 +172,24 @@ void r2d_skeleton_change_cleaned(const Reddo2dSkeleton *skeleton, void *context)
                .line = (made && (gone != 0u)) ? places[0] : 0u);
 }
 
-// The animations of the table are in the order of the text, and so are the sorted nodes. The run goes from the
-// statement of the first one to that of the last one
-void r2d_skeleton_change_layered(const Reddo2dSkeleton *skeleton, void *context)
+// The statements at the sorted lines `lines`, `count` of them, with the value `word` for the key `key_word`. A `word`
+// of NULL takes the key out. The run goes from the first statement to the last one
+static void change_lined(R2dSkeletonRun *run, const unsigned int *lines, unsigned int count, const char *key_word,
+                         const char *word)
 {
-    R2dSkeletonChangeAnimations *const change = (R2dSkeletonChangeAnimations *)context;
     VerbaLinea out;
-    if ((change->lead >= skeleton->count.animations) ||
-        !change_begun(&change->run, (size_t)change->run.length + ((size_t)change->count * CHANGE_LAYERED_ADDS) + 1u,
-                      &out))
+    if ((count == 0u) || !change_begun(run, (size_t)run->length + ((size_t)count * CHANGE_LINED_ADDS) + 1u, &out))
     {
         return;
     }
-    const char *const word = (skeleton->animations[change->lead].layered != 0u) ? NULL : "true";
-    const char *const end = change->run.text + change->run.length;
-    const char *from = change->run.text;
-    unsigned int places[2] = {0u, 1u};
+    const char *const end = run->text + run->length;
+    const char *from = run->text;
+    unsigned int places[2] = {lines[0], 1u};
     int put = 1;
-    for (unsigned int node = 0u; put && (node < change->count); node += 1u)
+    for (unsigned int at = 0u; put && (at < count); at += 1u)
     {
-        const unsigned int at = change_animation(skeleton, change, node);
-        if (at == REDDO2D_NONE)
-        {
-            continue;
-        }
-        const unsigned int line = skeleton->animations[at].line;
         const char *const start = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = from,
-                                             .end = end, .lines = line - places[1]);
+                                             .end = end, .lines = lines[at] - places[1]);
         const char *const stop = (start != NULL) ? EMBED_CALL(memor.chr, MemoriaCfg, .src = start, .val = '\n',
                                                               .bytes = (size_t)(end - start))
                                                  : NULL;
@@ -207,21 +198,107 @@ void r2d_skeleton_change_layered(const Reddo2dSkeleton *skeleton, void *context)
         {
             continue;
         }
-        if (places[0] != 0u)
-        {
-            (void)mmgr_line_put_n(&out, from, (size_t)(start - from));
-        }
+        (void)mmgr_line_put_n(&out, from, (at != 0u) ? (size_t)(start - from) : 0u);
         // a statement is under REDDO2D_FILE_BYTES, and its length fits an unsigned int
-        put = EMBED_CALL(reddo2d_edit.keyed, Reddo2dEditCfg, .text = start, .length = (unsigned int)(stop - start),
-                         .key_word = "layered", .value_word = word, .out = &out);
+        const Reddo2dEditCfg keyed = {.text = start,
+                                      .length = (unsigned int)(stop - start),
+                                      .key_word = key_word,
+                                      .value_word = word,
+                                      .out = &out};
+        // the edit of an attachment refuses each other statement before it writes
+        put = reddo2d_edit.attachment_keyed(&keyed) || reddo2d_edit.keyed(&keyed);
         mmgr_line_ch(&out, '\n');
-        places[0] = (places[0] != 0u) ? places[0] : line;
-        places[1] = line + 1u;
+        places[1] = lines[at] + 1u;
         from = stop + 1;
     }
     const int whole = put && (mmgr_line_ok(&out) != EMBED_FALSE);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places, .bytes = out.at,
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
                .line = whole ? places[0] : 0u);
+}
+
+// The key `key_word` of the nodes of `change` as change_lined gives it. `line` gives the line of the statement of a
+// node, and 0 for a node that does not take the key
+static void change_noded(const Reddo2dSkeleton *skeleton, R2dSkeletonChangeNodes *change,
+                         unsigned int (*line)(const Reddo2dSkeleton *skeleton, unsigned int node), const char *key_word,
+                         const char *word)
+{
+    unsigned int *const lines =
+        g_platform_guard->temporary_buf_alloc(((size_t)change->count + 1u) * sizeof(unsigned int), change->run.owner);
+    if (lines == NULL)
+    {
+        return;
+    }
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < change->count; at += 1u)
+    {
+        lines[count] = line(skeleton, change->nodes[at]);
+        count += (lines[count] != 0u) ? 1u : 0u;
+    }
+    // a skin and its attachments are in the order of their kinds, and the text has them in another one
+    count = (count != 0u) ? EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = lines, .count = count,
+                                       .owner = change->run.owner)
+                          : 0u;
+    change_lined(&change->run, lines, count, key_word, word);
+    g_platform_guard->buf_release(lines, change->run.owner);
+}
+
+// the line of the statement of the node `node`, 0 for a node that is no animation of `skeleton`
+static unsigned int change_animation_line(const Reddo2dSkeleton *skeleton, unsigned int node)
+{
+    const unsigned int at = change_animation(skeleton, node);
+    return (at != REDDO2D_NONE) ? skeleton->animations[at].line : 0u;
+}
+
+void r2d_skeleton_change_layered(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonChangeNodes *const change = (R2dSkeletonChangeNodes *)context;
+    const unsigned int lead = change_animation(skeleton, change->lead);
+    if (lead != REDDO2D_NONE)
+    {
+        change_noded(skeleton, change, change_animation_line, "layered",
+                     (skeleton->animations[lead].layered != 0u) ? NULL : "true");
+    }
+}
+
+// The line of the statement of the node `node`, with its property `Export` into `exports`. The line is 0 for a node
+// of another kind than a skin, an attachment and an animation, and for one past its table
+static unsigned int change_export_read(const Reddo2dSkeleton *skeleton, unsigned int node, int *exports)
+{
+    const unsigned int kind = REDDO2D_SKELETON_KIND(node);
+    const unsigned int at = REDDO2D_SKELETON_INDEX(node);
+    *exports = 0;
+    if ((kind == REDDO2D_SKELETON_SKIN) && (at < skeleton->count.skins))
+    {
+        *exports = skeleton->skins[at].exported != 0u;
+        return skeleton->skins[at].line;
+    }
+    if ((kind == REDDO2D_NODE_ATTACHMENT) && (at < skeleton->count.attachments))
+    {
+        *exports = skeleton->attachments[at].value[REDDO2D_ATTACHMENT_EXPORT] != 0.0;
+        return skeleton->attachments[at].line;
+    }
+    if ((kind == REDDO2D_SKELETON_ANIMATION) && (at < skeleton->count.animations))
+    {
+        *exports = skeleton->animations[at].exported != 0u;
+        return skeleton->animations[at].line;
+    }
+    return 0u;
+}
+
+static unsigned int change_export_line(const Reddo2dSkeleton *skeleton, unsigned int node)
+{
+    int exports = 0;
+    return change_export_read(skeleton, node, &exports);
+}
+
+void r2d_skeleton_change_exported(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonChangeNodes *const change = (R2dSkeletonChangeNodes *)context;
+    int exports = 0;
+    if (change_export_read(skeleton, change->lead, &exports) != 0u)
+    {
+        change_noded(skeleton, change, change_export_line, "export", exports ? "false" : NULL);
+    }
 }
 
 void r2d_skeleton_change_rate(const Reddo2dSkeleton *skeleton, void *context)

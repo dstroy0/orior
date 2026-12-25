@@ -1377,6 +1377,7 @@ static void skeleton_editor_rows_emptied(void);
 static void skeleton_editor_nodes_put(const unsigned int *nodes, unsigned int count, int on);
 static int skeleton_editor_animation_led(void);
 static unsigned int skeleton_editor_animation_layered(void);
+static unsigned int skeleton_editor_exports(void);
 // The box of the bones ended at the release, and the bones whose origin lies in it selected. The cursor of the text
 // goes to the first of them, where it is on none of them (skeleton_editor.c)
 static void skeleton_editor_picks_released(void);
@@ -1961,6 +1962,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .picked_row = skeleton_editor_picked_row(),
         .rows_taken = skeleton_editor_rows_taken() ? 1u : 0u,
         .animation_layered = skeleton_editor_animation_layered(),
+        .exports = skeleton_editor_exports(),
         .skin_adding = editor->skin_adding ? 1u : 0u,
         .duplicate_open = editor->duplicate_open,
         .duplicate_offers = skeleton_editor_duplicate_offers(),
@@ -6991,13 +6993,29 @@ static unsigned int skeleton_editor_animation_layered(void)
     return (row < s_skeleton_editor.rows) ? s_skeleton_editor.tree[row].layered : 0u;
 }
 
-// The edit `use` of the selected animations put into the text of the view `key`. The selection stays, and the cursor
-// goes with the statement of the lead animation. 1, or 0 where the text does not change
-static int animations_written(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context))
+// the row of the selection whose property `Export` shows, the count of the rows for none
+static unsigned int exports_row_led(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int row = tree_row_one();
+    const int shows =
+        !editor->skin_adding && (row < editor->rows) && (editor->tree[row].exports != R2D_SKELETON_EXPORT_NONE);
+    return shows ? row : editor->rows;
+}
+
+static unsigned int skeleton_editor_exports(void)
+{
+    const unsigned int row = exports_row_led();
+    return (row < s_skeleton_editor.rows) ? s_skeleton_editor.tree[row].exports : R2D_SKELETON_EXPORT_NONE;
+}
+
+// The edit `use` of the selected nodes put into the text of the view `key`. The selection stays, and the cursor goes
+// with the statement of the row `lead`. 1, or 0 where the text does not change
+static int nodes_written(const char *key, unsigned int lead,
+                         void (*use)(const Reddo2dSkeleton *skeleton, void *context))
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int lead = animation_row_led();
-    R2dSkeletonChangeAnimations read = {.nodes = NULL};
+    R2dSkeletonChangeNodes read = {.nodes = NULL};
     if (lead >= editor->rows)
     {
         return 0;
@@ -7009,7 +7027,7 @@ static int animations_written(const char *key, void (*use)(const Reddo2dSkeleton
         return 0;
     }
     read.nodes = nodes;
-    read.lead = REDDO2D_SKELETON_INDEX(own);
+    read.lead = own;
     skeleton_editor_text_used(key, use, &read, &read.run);
     const int written = skeleton_editor_run_put(key, &read.run) != 0u;
     g_platform_guard->buf_release(nodes, g_skeleton_owner);
@@ -7032,12 +7050,17 @@ static int animations_written(const char *key, void (*use)(const Reddo2dSkeleton
 
 int r2d_skeleton_animation_cleaned(const R2dSkeletonEditorCfg *args)
 {
-    return animations_written(args->key, r2d_skeleton_change.cleaned);
+    return nodes_written(args->key, animation_row_led(), r2d_skeleton_change.cleaned);
 }
 
 int r2d_skeleton_animation_layered(const R2dSkeletonEditorCfg *args)
 {
-    return animations_written(args->key, r2d_skeleton_change.layered);
+    return nodes_written(args->key, animation_row_led(), r2d_skeleton_change.layered);
+}
+
+int r2d_skeleton_tree_exported(const R2dSkeletonEditorCfg *args)
+{
+    return nodes_written(args->key, exports_row_led(), r2d_skeleton_change.exported);
 }
 
 // The edits that the selection takes, a bit for each at R2D_SKELETON_TREE_*. The skin `default` takes Duplicate alone,

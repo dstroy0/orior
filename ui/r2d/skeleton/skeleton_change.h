@@ -52,15 +52,15 @@ typedef struct
     unsigned int before;
 } R2dSkeletonChangeOrder;
 
-// An edit of the `count` sorted nodes at `nodes` that are animations. The first one of the selection is at the place
-// `lead` of the table
+// An edit of the `count` sorted nodes at `nodes` of the kinds that take it. The node of the lead row of the selection
+// is `lead`
 typedef struct
 {
     R2dSkeletonRun run;
     const unsigned int *nodes;
     unsigned int count;
     unsigned int lead;
-} R2dSkeletonChangeAnimations;
+} R2dSkeletonChangeNodes;
 
 // the text at the Timeline FPS `fps`
 typedef struct
@@ -105,10 +105,12 @@ void r2d_skeleton_change_attachment(const Reddo2dSkeleton *skeleton, void *conte
 void r2d_skeleton_change_bones(const Reddo2dSkeleton *skeleton, void *context);
 // the change of a R2dSkeletonChangeOrder
 void r2d_skeleton_change_order(const Reddo2dSkeleton *skeleton, void *context);
-// Clean Up of a R2dSkeletonChangeAnimations: each key that changes no pose goes (dopesheet_clean.c)
+// Clean Up of a R2dSkeletonChangeNodes: each key that changes no pose goes (dopesheet_clean.c)
 void r2d_skeleton_change_cleaned(const Reddo2dSkeleton *skeleton, void *context);
-// `Layered` of a R2dSkeletonChangeAnimations: each animation takes the state that the lead one goes to
+// `Layered` of a R2dSkeletonChangeNodes: each animation takes the state that the lead one goes to
 void r2d_skeleton_change_layered(const Reddo2dSkeleton *skeleton, void *context);
+// `Export` of a R2dSkeletonChangeNodes: each skin, attachment and animation takes the state that the lead one goes to
+void r2d_skeleton_change_exported(const Reddo2dSkeleton *skeleton, void *context);
 // the change of a R2dSkeletonChangeRate
 void r2d_skeleton_change_rate(const Reddo2dSkeleton *skeleton, void *context);
 // The change of a R2dSkeletonChangeBlock. A place past the last line is the end of the text. A text with no line break
@@ -177,6 +179,7 @@ typedef struct
     void (*order)(const Reddo2dSkeleton *skeleton, void *context);
     void (*cleaned)(const Reddo2dSkeleton *skeleton, void *context);
     void (*layered)(const Reddo2dSkeleton *skeleton, void *context);
+    void (*exported)(const Reddo2dSkeleton *skeleton, void *context);
     void (*rate)(const Reddo2dSkeleton *skeleton, void *context);
     void (*block)(const Reddo2dSkeleton *skeleton, void *context);
     void (*tint)(const Reddo2dSkeleton *skeleton, void *context);
@@ -186,14 +189,15 @@ typedef struct
     void (*drawn)(const Reddo2dSkeleton *skeleton, void *context);
     void (*stated)(const EachTextLengthCfg *args);
 } R2dSkeletonChangeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonChangeNs, attachment, bones, order, cleaned, layered, rate, block, tint, word, boned,
-                   slotted, drawn, stated);
+EMBED_TABLE_LAYOUT(R2dSkeletonChangeNs, attachment, bones, order, cleaned, layered, exported, rate, block, tint, word,
+                   boned, slotted, drawn, stated);
 EMBED_TABLE_STORAGE R2dSkeletonChangeNs r2d_skeleton_change EMBED_UNUSED = {
     .attachment = r2d_skeleton_change_attachment,
     .bones = r2d_skeleton_change_bones,
     .order = r2d_skeleton_change_order,
     .cleaned = r2d_skeleton_change_cleaned,
     .layered = r2d_skeleton_change_layered,
+    .exported = r2d_skeleton_change_exported,
     .rate = r2d_skeleton_change_rate,
     .block = r2d_skeleton_change_block,
     .tint = r2d_skeleton_change_tint,
