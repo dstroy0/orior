@@ -6,6 +6,7 @@
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit_mesh.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
+#include "skeleton_change.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -163,4 +164,78 @@ void r2d_skeleton_attachment_change_meshed(const R2dSkeletonAttachmentChangeCfg 
         .image_height = args->size_read[1], .out = &out, .places_out = places, .lines_out = &line, .owner = run->owner);
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
                .line = made ? line : 0u);
+}
+
+// 1 where the names `one` and `other` are the same
+static int attachment_names_equal(const char *one, const char *other)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = REDDO2D_CHAIN_BYTES) !=
+           EMBED_FALSE;
+}
+
+// the place of the attachment of `read` in `skeleton`, REDDO2D_NONE for none
+static unsigned int attachment_moved_found(const Reddo2dSkeleton *skeleton, const R2dSkeletonAttachmentMove *read)
+{
+    return EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                      .kind = REDDO2D_LINE_ATTACHMENT, .line = read->line);
+}
+
+// the run of the new `slot` in `skeleton`
+void r2d_skeleton_attachment_change_goes_slotted(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonAttachmentMove *const read = (R2dSkeletonAttachmentMove *)context;
+    // the new `slot` is the last one of the table
+    read->slot = skeleton->count.slots;
+    EMBED_CALL(r2d_skeleton_attachment_change.slot_made, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
+               .run = &read->run, .line = read->line, .bone = read->bone);
+}
+
+// the run of the move to the `slot` in `skeleton`
+void r2d_skeleton_attachment_change_goes_moved(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonAttachmentMove *const read = (R2dSkeletonAttachmentMove *)context;
+    const unsigned int at = attachment_moved_found(skeleton, read);
+    if (at == REDDO2D_NONE)
+    {
+        return;
+    }
+    read->from = skeleton->attachments[at].slot;
+    read->rode = skeleton->slots[read->from].bone;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->name, .src = skeleton->attachments[at].name,
+               .cap = REDDO2D_CHAIN_BYTES);
+    EMBED_CALL(r2d_skeleton_attachment_change.slotted, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
+               .run = &read->run, .line = read->line, .slot = read->slot);
+}
+
+// the run of the `slot` that shows the attachment in `skeleton`, where it shows nothing
+void r2d_skeleton_attachment_change_goes_shown(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonAttachmentMove *const read = (R2dSkeletonAttachmentMove *)context;
+    const unsigned int at = attachment_moved_found(skeleton, read);
+    if ((at == REDDO2D_NONE) || (skeleton->slots[read->slot].attachment[0] != '\0'))
+    {
+        return;
+    }
+    R2dSkeletonChangeWord word = {.run = read->run, .slot = read->slot, .attachment = at};
+    r2d_skeleton_change.word(skeleton, &word);
+    read->run = word.run;
+}
+
+// the run of the old `slot` with no attachment in `skeleton`, where it shows the old name and no skin has it there
+void r2d_skeleton_attachment_change_goes_hidden(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonAttachmentMove *const read = (R2dSkeletonAttachmentMove *)context;
+    int shown = attachment_names_equal(skeleton->slots[read->from].attachment, read->name);
+    for (unsigned int at = 0u; shown && (at < skeleton->count.attachments); at += 1u)
+    {
+        const Reddo2dAttachment *const other = &skeleton->attachments[at];
+        shown = (other->slot != read->from) || !attachment_names_equal(other->name, read->name);
+    }
+    if (!shown)
+    {
+        return;
+    }
+    R2dSkeletonChangeWord word = {.run = read->run, .slot = read->from, .attachment = REDDO2D_NONE};
+    r2d_skeleton_change.word(skeleton, &word);
+    read->run = word.run;
 }

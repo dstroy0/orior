@@ -9,6 +9,20 @@
 
 typedef struct R2dSkeletonAttachmentChangeCfg R2dSkeletonAttachmentChangeCfg;
 
+// An attachment that goes to another `slot`, or to a new `slot` on a bone. First come the run of a step, and the line
+// of the attachment from 1. Then come the bone of a new `slot` and the new `slot`. Last come the old `slot`, its bone,
+// and the old name
+typedef struct
+{
+    R2dSkeletonRun run;
+    unsigned int line;
+    unsigned int bone;
+    unsigned int slot;
+    unsigned int from;
+    unsigned int rode;
+    char name[REDDO2D_CHAIN_BYTES];
+} R2dSkeletonAttachmentMove;
+
 // Each call puts its change of the attachment at the line `line` from 1 into the run `run`, with a cell of the owner of
 // the run. A run with no line is no change
 //
@@ -23,6 +37,14 @@ void r2d_skeleton_attachment_change_slot_made(const R2dSkeletonAttachmentChangeC
 // A region turned into a mesh with a vertex in each corner, or a mesh back into its region, in the pose `pose_read`.
 // The image of the attachment has the width and the height at `size_read`
 void r2d_skeleton_attachment_change_meshed(const R2dSkeletonAttachmentChangeCfg *args);
+
+// The steps of a R2dSkeletonAttachmentMove, each one a use of a skeleton (skeleton_run.h). The first makes the new
+// `slot`, and the second moves the attachment. The third shows it in a `slot` that shows nothing. The last hides the
+// old name in the old `slot`, where no skin has an attachment of that name there now
+void r2d_skeleton_attachment_change_goes_slotted(const Reddo2dSkeleton *skeleton, void *context);
+void r2d_skeleton_attachment_change_goes_moved(const Reddo2dSkeleton *skeleton, void *context);
+void r2d_skeleton_attachment_change_goes_shown(const Reddo2dSkeleton *skeleton, void *context);
+void r2d_skeleton_attachment_change_goes_hidden(const Reddo2dSkeleton *skeleton, void *context);
 
 struct R2dSkeletonAttachmentChangeCfg
 {

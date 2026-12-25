@@ -72,6 +72,7 @@
 #include "skeleton_value_field.h"
 #include "skeleton_weight_act.h"
 #include "skeleton_weight_list.h"
+#include "skeleton_wire.h"
 
 typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 
@@ -732,21 +733,6 @@ typedef struct
     unsigned int trace_most[R2D_SKELETON_TRACE_SETTINGS];
 } R2dSkeletonMeshShown;
 
-// The edges of a mesh outside of Edit Mesh. First come the place of its attachment, 1 where Wireframe is on, and 1
-// where another mesh has the same vertices. The counts of its vertices and of the vertices of its hull follow. Then
-// come its manual edges and its triangles, as the places of their vertices, each with its count
-typedef struct
-{
-    unsigned int attachment;
-    unsigned int wireframe;
-    unsigned int shared;
-    unsigned int vertices;
-    unsigned int hull;
-    const unsigned int *edge;
-    unsigned int edges;
-    const unsigned int *triangle;
-    unsigned int triangles;
-} R2dSkeletonWire;
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 

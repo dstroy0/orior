@@ -39,6 +39,7 @@
 #include "skeleton_curve_drag.h"
 #include "skeleton_deform.h"
 #include "skeleton_drawn_row.h"
+#include "skeleton_field.h"
 #include "skeleton_folder.h"
 #include "skeleton_frame_outline.h"
 #include "skeleton_glide.h"
@@ -55,6 +56,7 @@
 #include "skeleton_row_set.h"
 #include "skeleton_separate.h"
 #include "skeleton_sequence.h"
+#include "skeleton_sheet_pick.h"
 #include "skeleton_sheet_view.h"
 #include "skeleton_skin_copy.h"
 #include "skeleton_skin_link.h"
@@ -440,12 +442,11 @@ static unsigned long long physics_failed(void);
 static int physics_ticked(unsigned long long now_ms);
 static unsigned long long physics_deadline(void);
 static void physics_rested(unsigned int constraint);
-// The place on show in parts of a frame (dopesheet.h), and the parts after its frame. A play counts whole frames. Then
-// the place as a count of frames, and the place of the key `key` of `skeleton`
+// The place on show in parts of a frame (dopesheet.h), and the parts after its frame. A play counts whole frames. Last
+// is the place as a count of frames
 static unsigned int skeleton_editor_place(void);
 static unsigned int skeleton_editor_part(void);
 static float skeleton_editor_frames(void);
-static unsigned int skeleton_editor_key_place(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
 // the place `part` parts after the frame `at` put on show, with no play
 static void position_put(unsigned int at, unsigned int part);
 // 1 while the play shows poses between the frames, and 1 where the viewport takes a pose of the text for a check of
@@ -7960,25 +7961,19 @@ static void skeleton_editor_event_keys(const Reddo2dSkeleton *skeleton, unsigned
         // the text can change while a play goes on, and while the Audio pane shows the keys
         event_audio_read(skeleton, NULL);
     }
-    const Reddo2dAnimation *const held = &skeleton->animations[animation];
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; (at < held->keys) && (count < R2D_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
+    s_event.key_count = EMBED_CALL(r2d_skeleton_timeline_key.read, R2dSkeletonTimelineKeyCfg, .skeleton_read = skeleton,
+                                   .animation = animation, .timeline = REDDO2D_TIMELINE_EVENT, .keys = s_event.keys,
+                                   .count = R2D_SKELETON_EDITOR_SHEET_KEYS, .owner = g_skeleton_owner);
+    for (unsigned int at = 0u; at < s_event.key_count; at += 1u)
     {
-        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
-        if (key->timeline != REDDO2D_TIMELINE_EVENT)
-        {
-            continue;
-        }
-        const Reddo2dDopesheetRow row = {
-            .kind = REDDO2D_DOPESHEET_TIMELINE, .target = key->target, .timeline = REDDO2D_TIMELINE_EVENT};
+        const Reddo2dDopesheetRow row = {.kind = REDDO2D_DOPESHEET_TIMELINE,
+                                         .target =
+                                             REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT, s_event.keys[at].target),
+                                         .timeline = REDDO2D_TIMELINE_EVENT};
         const int named = skeleton_editor_filter_passed(skeleton, &row, 0u, R2D_SKELETON_EDITOR_DOPESHEET) ||
                           skeleton_editor_filter_passed(skeleton, &row, 0u, R2D_SKELETON_EDITOR_GRAPH);
-        s_event.keys[count] = (R2dSkeletonTimelineKey){
-            REDDO2D_SKELETON_INDEX(key->target), skeleton_editor_key_place(skeleton, key), at, (unsigned int)named};
-        count += 1u;
+        s_event.keys[at].value = named ? 1u : 0u;
     }
-    s_event.key_count = EMBED_CALL(r2d_skeleton_timeline_key.sorted, R2dSkeletonTimelineKeyCfg, .keys = s_event.keys,
-                                   .count = count, .owner = g_skeleton_owner);
 }
 
 static void skeleton_editor_event_states(void)
@@ -8466,18 +8461,8 @@ static float skeleton_editor_favor_place(void)
 // Loop Start and End set their end to the frame on show, and a second press clears it. While the range has both ends
 // and Repeat is on, a playback stays inside the range. The range is not part of the text
 
-// the bytes that a field of the bar takes, and those that a field of a transform tool takes
-#define FIELD_DIGITS "0123456789"
-#define FIELD_NUMBERS "0123456789+-*/."
-// the bytes that no text of an event takes, as a quoted word of the grammar has no escape
-#define FIELD_UNWORDED "\"\r\n\t"
-// the bytes that no name of a thing takes, as a statement would end the name there
-#define FIELD_UNNAMED "\" \t\r\n(),"
 // the share of a step of Length while Shift is down
 #define FIELD_FINE 0.1f
-
-// the bytes of a frame, which can stand between two frames
-#define FIELD_FRAMES "0123456789."
 
 // the number that the field `field` shows, REDDO2D_NONE for an end that the loop range does not hold
 static unsigned int field_number(unsigned int field)
@@ -8487,40 +8472,16 @@ static unsigned int field_number(unsigned int field)
     return ends[(field < R2D_SKELETON_FIELDS) ? field : 0u];
 }
 
-// 1 where the field `field` is one of Slot Color, and 1 where it has hex digits
-static int field_tinted(unsigned int field)
+// the field `field` for the calls of skeleton_field.h
+static R2dSkeletonFieldCfg field_read(unsigned int field)
 {
-    return (field >= R2D_SKELETON_FIELD_TINT) && (field < R2D_SKELETON_FIELD_EVENT);
+    return (R2dSkeletonFieldCfg){.field = field, .paths = skeleton_editor_files_offered()};
 }
 
-static int field_hexed(unsigned int field)
+// The text of the field `at` of the Export pane. A text that has no room in a field gives NULL
+static const char *field_export_text(unsigned int at)
 {
-    return (field == R2D_SKELETON_FIELD_COLOR) || (field == (R2D_SKELETON_FIELD_TINT + R2D_SKELETON_TINT_HEX));
-}
-
-// 1 where the field `field` is one of an event
-static int field_evented(unsigned int field)
-{
-    return (field >= R2D_SKELETON_FIELD_EVENT) && (field < R2D_SKELETON_FIELD_CONSTRAINT);
-}
-
-// 1 where the field `field` is one of a constraint
-static int field_constrained(unsigned int field)
-{
-    return (field >= R2D_SKELETON_FIELD_CONSTRAINT) && (field < R2D_SKELETON_FIELD_EXPORT);
-}
-
-// 1 where the field `field` is one of the Export pane
-static int field_exported(unsigned int field)
-{
-    return (field >= R2D_SKELETON_FIELD_EXPORT) && (field < R2D_SKELETON_FIELD_SLIDER);
-}
-
-// The text of the field `field` of the Export pane. A text that has no room in a field gives NULL
-static const char *field_export_text(unsigned int field)
-{
-    const char *const text =
-        EMBED_CALL(r2d_skeleton_exporter.text, R2dSkeletonExporterCfg, .at = field - R2D_SKELETON_FIELD_EXPORT);
+    const char *const text = EMBED_CALL(r2d_skeleton_exporter.text, R2dSkeletonExporterCfg, .at = at);
     const int fits = (text != NULL) && (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = REDDO2D_ART_PATH) <
                                         R2D_SKELETON_FIELD_LONG);
     return fits ? text : NULL;
@@ -8534,81 +8495,44 @@ static void field_export_put(void)
                .text = editor->field_text, .length = editor->field_length);
 }
 
-// 1 where the field `field` is the number of a slider of a floating pane
-static int field_slides(unsigned int field)
+// the text on show of a field with the owner `own`, NULL where it takes no change
+static const char *field_text_shown(R2dSkeletonFieldOwner own)
 {
-    return field >= R2D_SKELETON_FIELD_SLIDER;
+    switch (own.owner)
+    {
+    case R2D_SKELETON_FIELD_OF_COLOR:
+        return skeleton_editor_bone_color_text();
+    case R2D_SKELETON_FIELD_OF_LENGTH:
+        return skeleton_editor_bone_length_text();
+    case R2D_SKELETON_FIELD_OF_SPLIT:
+        return skeleton_editor_split_text();
+    case R2D_SKELETON_FIELD_OF_RENAME:
+        return skeleton_editor_tree_name_text();
+    case R2D_SKELETON_FIELD_OF_SEARCH:
+        return s_skeleton_editor.search_text;
+    case R2D_SKELETON_FIELD_OF_REPLACE:
+        return skeleton_editor_replace_text(R2D_SKELETON_FIELD_FIND + own.at);
+    case R2D_SKELETON_FIELD_OF_TINT:
+        return skeleton_editor_tint_text(own.at);
+    case R2D_SKELETON_FIELD_OF_EVENT:
+        return skeleton_editor_event_text(own.at);
+    case R2D_SKELETON_FIELD_OF_CONSTRAINT:
+        return skeleton_editor_constraint_text(own.at);
+    case R2D_SKELETON_FIELD_OF_EXPORT:
+        return field_export_text(own.at);
+    case R2D_SKELETON_FIELD_OF_SLIDER:
+        return skeleton_editor_slider_text(own.at);
+    default:
+        return skeleton_editor_value_text(own.at);
+    }
 }
 
-// 1 where the field `field` is Find or Replace of the pane of Find and replace
-static int field_replaces(unsigned int field)
-{
-    return (field == R2D_SKELETON_FIELD_FIND) || (field == R2D_SKELETON_FIELD_REPLACE);
-}
-
-// 1 where the field `field` has a text of an event, a text to find or to put, or the name of Rename. Each but the last
-// takes each byte but a quote and a control byte
-static int field_worded(unsigned int field)
-{
-    return (field == R2D_SKELETON_FIELD_RENAME) || (field == R2D_SKELETON_FIELD_SEARCH) || field_replaces(field) ||
-           field_exported(field) || (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
-           (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_AUDIO)) ||
-           (field_constrained(field) && skeleton_editor_files_offered());
-}
-
-// the field `field` of a transform tool opened with its number selected, where the toolbar shows it
+// the field `field` past those of the bar opened with its text selected, where the view shows it
 static void field_value_opened(unsigned int field)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const char *text = NULL;
-    if (field == R2D_SKELETON_FIELD_COLOR)
-    {
-        text = skeleton_editor_bone_color_text();
-    }
-    else if (field == R2D_SKELETON_FIELD_LENGTH)
-    {
-        text = skeleton_editor_bone_length_text();
-    }
-    else if (field == R2D_SKELETON_FIELD_SPLIT)
-    {
-        text = skeleton_editor_split_text();
-    }
-    else if (field == R2D_SKELETON_FIELD_RENAME)
-    {
-        text = skeleton_editor_tree_name_text();
-    }
-    else if (field == R2D_SKELETON_FIELD_SEARCH)
-    {
-        text = editor->search_text;
-    }
-    else if (field_replaces(field))
-    {
-        text = skeleton_editor_replace_text(field);
-    }
-    else if (field_tinted(field))
-    {
-        text = skeleton_editor_tint_text(field - R2D_SKELETON_FIELD_TINT);
-    }
-    else if (field_evented(field))
-    {
-        text = skeleton_editor_event_text(field - R2D_SKELETON_FIELD_EVENT);
-    }
-    else if (field_constrained(field))
-    {
-        text = skeleton_editor_constraint_text(field - R2D_SKELETON_FIELD_CONSTRAINT);
-    }
-    else if (field_exported(field))
-    {
-        text = field_export_text(field);
-    }
-    else if (field_slides(field))
-    {
-        text = skeleton_editor_slider_text(field - R2D_SKELETON_FIELD_SLIDER);
-    }
-    else
-    {
-        text = skeleton_editor_value_text(field - R2D_SKELETON_FIELD_VALUES);
-    }
+    const R2dSkeletonFieldCfg read = field_read(field);
+    const char *const text = field_text_shown(r2d_skeleton_field_rule.owner(&read));
     editor->field_open = text != NULL;
     if (text != NULL)
     {
@@ -8655,104 +8579,37 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    // the number of bones of Split and a number of Slot Color have digits alone, as a frame has
-    const int valued = (editor->field >= R2D_SKELETON_FIELD_VALUES) && (editor->field != R2D_SKELETON_FIELD_SPLIT) &&
-                       !field_tinted(editor->field);
-    const int colored = field_hexed(editor->field);
-    const unsigned int numbers = valued ? (R2D_SKELETON_FIELD_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
+    R2dSkeletonFieldCfg put = field_read(editor->field);
     // a color has its own count of digits
-    const int worded = field_worded(editor->field);
-    const unsigned int hexed = field_tinted(editor->field) ? COLOR_DIGITS_ALPHA : skeleton_editor_bone_color_digits();
-    const unsigned int kinds = colored ? hexed : numbers;
-    const unsigned int room = worded ? (R2D_SKELETON_FIELD_LONG - 1u) : kinds;
-    const char *const whole = (editor->field == R2D_SKELETON_FIELD_FRAME) ? FIELD_FRAMES : FIELD_DIGITS;
-    const char *const taken = colored ? R2D_SKELETON_COLOR_DIGITS : (valued ? FIELD_NUMBERS : whole);
-    const char *const refused = (editor->field == R2D_SKELETON_FIELD_RENAME) ? FIELD_UNNAMED : FIELD_UNWORDED;
-    const unsigned long long digits =
-        worded ? cellul.span_not(&(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = refused})
-               : cellul.span(&(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = taken});
-    const unsigned int kept = editor->field_selected ? 0u : editor->field_length;
-    // a typed text of digits that has no room or holds another byte changes nothing
-    if ((digits != args->length) || (args->length > (unsigned long long)(room - kept)))
+    put.digits = (r2d_skeleton_field_rule.owner(&put).owner == R2D_SKELETON_FIELD_OF_TINT)
+                     ? COLOR_DIGITS_ALPHA
+                     : skeleton_editor_bone_color_digits();
+    put.text = args->text;
+    put.length = args->length;
+    put.kept = editor->field_selected ? 0u : editor->field_length;
+    put.text_out = editor->field_text;
+    const unsigned int length = r2d_skeleton_field_rule.put(&put);
+    // a text that the field does not take changes nothing
+    if (length == REDDO2D_NONE)
     {
         return 1;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->field_text + kept, .src = args->text, .bytes = args->length);
-    // the digits are fewer than R2D_SKELETON_FIELD_BYTES, far inside an unsigned int
-    editor->field_length = kept + (unsigned int)args->length;
+    editor->field_length = length;
     editor->field_selected = 0;
     tree_search_typed();
     skeleton_editor_replace_typed();
     return 1;
 }
 
-// The number of the open field put. The frame field shows its frame, and a box sets its end of the loop range, or
-// clears it where it is empty. Each end is the last frame at most. A field of a transform tool puts its value. 1 where
-// a value changed
-static int field_put(void)
+// The number of the open field `field` of the bar put. The frame field shows its frame, and a box sets its end of the
+// loop range, or clears it where it is empty. Each end is the last frame at most
+static void field_bar_put(unsigned int field)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int field = editor->field;
-    editor->field_open = 0;
-    editor->field_text[editor->field_length] = '\0';
-    if (field == R2D_SKELETON_FIELD_COLOR)
-    {
-        return skeleton_editor_bone_color_typed(editor->field_text, editor->field_length);
-    }
-    if (field == R2D_SKELETON_FIELD_SPLIT)
-    {
-        skeleton_editor_split_typed(editor->field_text, editor->field_length);
-        return 0;
-    }
-    if (field == R2D_SKELETON_FIELD_RENAME)
-    {
-        skeleton_editor_tree_name_typed(editor->field_text);
-        return 0;
-    }
-    if ((field == R2D_SKELETON_FIELD_SEARCH) || field_replaces(field))
-    {
-        // each typed character is in the search and in the pane
-        return 0;
-    }
-    if (field == R2D_SKELETON_FIELD_LENGTH)
-    {
-        return skeleton_editor_bone_length_typed(editor->field_text, editor->field_length);
-    }
-    if (field_tinted(field))
-    {
-        return skeleton_editor_tint_typed(field - R2D_SKELETON_FIELD_TINT, editor->field_text, editor->field_length);
-    }
-    if (field_evented(field))
-    {
-        return skeleton_editor_event_typed(field - R2D_SKELETON_FIELD_EVENT, editor->field_text, editor->field_length);
-    }
-    if (field_constrained(field))
-    {
-        return skeleton_editor_constraint_typed(field - R2D_SKELETON_FIELD_CONSTRAINT, editor->field_text,
-                                                editor->field_length);
-    }
-    if (field_exported(field))
-    {
-        field_export_put();
-        return 0;
-    }
-    if (field_slides(field))
-    {
-        return skeleton_editor_slider_typed(field - R2D_SKELETON_FIELD_SLIDER, editor->field_text,
-                                            editor->field_length);
-    }
-    if (field >= R2D_SKELETON_FIELD_VALUES)
-    {
-        return skeleton_editor_value_typed(field - R2D_SKELETON_FIELD_VALUES, editor->field_text, editor->field_length);
-    }
     if (editor->span.frames == 0u)
     {
-        return 0;
+        return;
     }
-    const unsigned long long asked = cellul.to_ulong(&(TransfiguroCfg){.src = editor->field_text});
-    const unsigned int last = editor->span.frames - 1u;
-    // the number is the last frame at most, inside an unsigned int
-    const unsigned int frame = (asked < (unsigned long long)last) ? (unsigned int)asked : last;
     if (field == R2D_SKELETON_FIELD_FRAME)
     {
         char act = '=';
@@ -8765,59 +8622,98 @@ static int field_put(void)
             const unsigned int place = (unsigned int)arith_round_f32(most * (float)REDDO2D_DOPESHEET_PARTS);
             position_put(place / REDDO2D_DOPESHEET_PARTS, place % REDDO2D_DOPESHEET_PARTS);
         }
-        return 0;
+        return;
     }
+    const unsigned long long asked = cellul.to_ulong(&(TransfiguroCfg){.src = editor->field_text});
+    const unsigned int last = editor->span.frames - 1u;
+    // the number is the last frame at most, inside an unsigned int
+    const unsigned int frame = (asked < (unsigned long long)last) ? (unsigned int)asked : last;
     editor->loop_ends[field - R2D_SKELETON_FIELD_START] = (editor->field_length != 0u) ? frame : REDDO2D_NONE;
-    return 0;
 }
 
-// The key `name` as a step of the open field of a transform tool: up adds one step, down takes one, and Shift makes it
-// smaller. The field shows the new value, whole as the selection. 1 where the value changed
+// the text of the open field put, 1 where a value of the skeleton changed
+static int field_put(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const R2dSkeletonFieldCfg read = field_read(editor->field);
+    const R2dSkeletonFieldOwner own = r2d_skeleton_field_rule.owner(&read);
+    const char *const text = editor->field_text;
+    const unsigned int length = editor->field_length;
+    editor->field_open = 0;
+    editor->field_text[length] = '\0';
+    switch (own.owner)
+    {
+    case R2D_SKELETON_FIELD_OF_BAR:
+        field_bar_put(editor->field);
+        return 0;
+    case R2D_SKELETON_FIELD_OF_COLOR:
+        return skeleton_editor_bone_color_typed(text, length);
+    case R2D_SKELETON_FIELD_OF_SPLIT:
+        skeleton_editor_split_typed(text, length);
+        return 0;
+    case R2D_SKELETON_FIELD_OF_RENAME:
+        skeleton_editor_tree_name_typed(text);
+        return 0;
+    case R2D_SKELETON_FIELD_OF_SEARCH:
+    case R2D_SKELETON_FIELD_OF_REPLACE:
+        // each typed character is in the search and in the pane
+        return 0;
+    case R2D_SKELETON_FIELD_OF_LENGTH:
+        return skeleton_editor_bone_length_typed(text, length);
+    case R2D_SKELETON_FIELD_OF_TINT:
+        return skeleton_editor_tint_typed(own.at, text, length);
+    case R2D_SKELETON_FIELD_OF_EVENT:
+        return skeleton_editor_event_typed(own.at, text, length);
+    case R2D_SKELETON_FIELD_OF_CONSTRAINT:
+        return skeleton_editor_constraint_typed(own.at, text, length);
+    case R2D_SKELETON_FIELD_OF_EXPORT:
+        field_export_put();
+        return 0;
+    case R2D_SKELETON_FIELD_OF_SLIDER:
+        return skeleton_editor_slider_typed(own.at, text, length);
+    default:
+        return skeleton_editor_value_typed(own.at, text, length);
+    }
+}
+
+// the step `step` given to the field with the owner `own`, 1 where a value of the skeleton changed
+static int field_step_put(R2dSkeletonFieldOwner own, R2dSkeletonFieldStep step)
+{
+    const float share = step.fine ? (step.steps * FIELD_FINE) : step.steps;
+    switch (own.owner)
+    {
+    case R2D_SKELETON_FIELD_OF_SPLIT:
+        skeleton_editor_split_stepped(step.steps > 0.0f);
+        return 0;
+    case R2D_SKELETON_FIELD_OF_TINT:
+        return skeleton_editor_tint_stepped(own.at, step.steps);
+    case R2D_SKELETON_FIELD_OF_EVENT:
+        return skeleton_editor_event_stepped(own.at, share);
+    case R2D_SKELETON_FIELD_OF_CONSTRAINT:
+        return skeleton_editor_constraint_stepped(own.at, share);
+    case R2D_SKELETON_FIELD_OF_SLIDER:
+        return skeleton_editor_slider_stepped(own.at, share);
+    case R2D_SKELETON_FIELD_OF_LENGTH:
+        return skeleton_editor_bone_length_stepped(share);
+    default:
+        return skeleton_editor_value_stepped(own.at, step.steps, step.fine);
+    }
+}
+
+// The key `name` as a step of the open field: up adds one step, down takes one, and Shift makes it smaller. The field
+// shows the new value, whole as the selection. 1 where the value changed
 static int field_stepped(const char *name)
 {
-    static const char *const s_steps[4] = {"Up", "Down", "Shift+Up", "Shift+Down"};
     const unsigned int field = s_skeleton_editor.field;
-    int changed = 0;
-    // the digits of a color and a text have no step
-    const int steps_on = (field >= R2D_SKELETON_FIELD_VALUES) && !field_hexed(field) && !field_worded(field);
-    for (unsigned int at = 0u; steps_on && (at < 4u); at += 1u)
+    R2dSkeletonFieldCfg read = field_read(field);
+    read.text = name;
+    const R2dSkeletonFieldStep step = r2d_skeleton_field_rule.stepped(&read);
+    if ((step.steps == 0.0f) || !r2d_skeleton_field_rule.steps(&read))
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_steps[at], .cap = 16ULL}))
-        {
-            const float steps = ((at % 2u) == 0u) ? 1.0f : -1.0f;
-            const int fine = at >= 2u;
-            if (field == R2D_SKELETON_FIELD_SPLIT)
-            {
-                skeleton_editor_split_stepped(steps > 0.0f);
-                field_value_opened(field);
-                continue;
-            }
-            const float share = fine ? (steps * FIELD_FINE) : steps;
-            if (field_tinted(field))
-            {
-                changed = skeleton_editor_tint_stepped(field - R2D_SKELETON_FIELD_TINT, steps);
-            }
-            else if (field_evented(field))
-            {
-                changed = skeleton_editor_event_stepped(field - R2D_SKELETON_FIELD_EVENT, share);
-            }
-            else if (field_constrained(field))
-            {
-                changed = skeleton_editor_constraint_stepped(field - R2D_SKELETON_FIELD_CONSTRAINT, share);
-            }
-            else if (field_slides(field))
-            {
-                changed = skeleton_editor_slider_stepped(field - R2D_SKELETON_FIELD_SLIDER, share);
-            }
-            else
-            {
-                changed = (field == R2D_SKELETON_FIELD_LENGTH)
-                              ? skeleton_editor_bone_length_stepped(share)
-                              : skeleton_editor_value_stepped(field - R2D_SKELETON_FIELD_VALUES, steps, fine);
-            }
-            field_value_opened(field);
-        }
+        return 0;
     }
+    const int changed = field_step_put(r2d_skeleton_field_rule.owner(&read), step);
+    field_value_opened(field);
     return changed;
 }
 
@@ -8837,15 +8733,9 @@ int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
     }
     if (erases)
     {
-        const unsigned int held = editor->field_selected ? 0u : editor->field_length;
-        unsigned int left = held - (held != 0u);
-        // a character of a text has 4 bytes at most, and each byte after its first begins with the bits 10
-        for (unsigned int at = 0u; (at < 3u) && (left != 0u); at += 1u)
-        {
-            // a byte read with no sign
-            left -= (unsigned int)(((unsigned char)editor->field_text[left] & 0xC0u) == 0x80u);
-        }
-        editor->field_length = left;
+        editor->field_length =
+            EMBED_CALL(r2d_skeleton_field_rule.erased, R2dSkeletonFieldCfg, .text = editor->field_text,
+                       .kept = editor->field_selected ? 0u : editor->field_length);
         editor->field_selected = 0;
         tree_search_typed();
         skeleton_editor_replace_typed();
@@ -8864,7 +8754,8 @@ void r2d_skeleton_field_closed(const R2dSkeletonEditorCfg *args)
         editor->field_text[editor->field_length] = '\0';
         skeleton_editor_tree_name_typed(editor->field_text);
     }
-    if (editor->field_open && field_exported(editor->field))
+    const R2dSkeletonFieldCfg read = field_read(editor->field);
+    if (editor->field_open && (r2d_skeleton_field_rule.owner(&read).owner == R2D_SKELETON_FIELD_OF_EXPORT))
     {
         // a press on Export takes the typed text too
         field_export_put();
@@ -9630,25 +9521,10 @@ static SkeletonInherit s_inherit;
 
 static void skeleton_editor_inherit_keys(const Reddo2dSkeleton *skeleton, unsigned int animation)
 {
-    SkeletonInherit *const inherit = &s_inherit;
-    inherit->key_count = 0u;
-    const Reddo2dAnimation *const held = &skeleton->animations[animation];
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; (at < held->keys) && (count < R2D_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
-    {
-        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
-        if (key->timeline != REDDO2D_TIMELINE_INHERIT)
-        {
-            continue;
-        }
-        const unsigned int frame = skeleton_editor_key_place(skeleton, key);
-        // the value is a code of REDDO2D_INHERIT_*, a small whole number
-        inherit->keys[count] =
-            (R2dSkeletonTimelineKey){REDDO2D_SKELETON_INDEX(key->target), frame, at, (unsigned int)key->value[0]};
-        count += 1u;
-    }
-    inherit->key_count = EMBED_CALL(r2d_skeleton_timeline_key.sorted, R2dSkeletonTimelineKeyCfg, .keys = inherit->keys,
-                                    .count = count, .owner = g_skeleton_owner);
+    s_inherit.key_count =
+        EMBED_CALL(r2d_skeleton_timeline_key.read, R2dSkeletonTimelineKeyCfg, .skeleton_read = skeleton,
+                   .animation = animation, .timeline = REDDO2D_TIMELINE_INHERIT, .keys = s_inherit.keys,
+                   .count = R2D_SKELETON_EDITOR_SHEET_KEYS, .owner = g_skeleton_owner);
 }
 
 static int skeleton_editor_inherit_animates(void)
@@ -9815,67 +9691,39 @@ static void skeleton_editor_selection_sorted(void)
     skeleton_editor_graph_selected();
 }
 
-// the row of the Dopesheet that holds the key `at`, REDDO2D_NONE where none holds it
-static unsigned int keys_row_found(unsigned int at)
+// the rows and the keys of the Dopesheet, for the calls of skeleton_sheet_pick.h on the key or the row `at`
+static R2dSkeletonSheetPickCfg keys_pick_read(unsigned int at)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int row = 0u; row < editor->sheet_rows; row += 1u)
-    {
-        const R2dSkeletonSheetRow *const held = &editor->sheet[row];
-        found = ((at >= held->first) && ((at - held->first) < held->keys)) ? row : found;
-    }
-    return found;
+    return (R2dSkeletonSheetPickCfg){.rows_read = editor->sheet,
+                                     .count = editor->sheet_rows,
+                                     .keys_read = editor->keys,
+                                     .key_count = editor->key_count,
+                                     .at = at,
+                                     .owner = g_skeleton_owner};
+}
+
+// the `under` sorted lines at `lines` chosen in the selection, for a press on the key of the line `line`
+static void keys_lines_chosen(unsigned int line, const unsigned int *lines, unsigned int under, int adds)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    editor->selections =
+        EMBED_CALL(r2d_skeleton_sheet_pick.chosen, R2dSkeletonSheetPickCfg, .under_read = lines, .under = under,
+                   .picked = editor->selections, .held = skeleton_editor_key_selected(line), .adds = adds != 0,
+                   .lines_out = editor->selection);
+    skeleton_editor_selection_sorted();
 }
 
 // the lines of the keys under the pressed key
 static unsigned int s_keys_under[R2D_SKELETON_EDITOR_SHEET_KEYS];
 
-// The lines of the keys of the row of the key `at` at its frame into s_keys_under, sorted. A press on a key of the
-// overview or of a record selects the keys under it, as in Spine. The answer is their count
-static unsigned int keys_under_found(unsigned int at)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int row = keys_row_found(at);
-    if (row == REDDO2D_NONE)
-    {
-        return 0u;
-    }
-    const R2dSkeletonSheetRow *const held = &editor->sheet[row];
-    unsigned int count = 0u;
-    for (unsigned int key = held->first; key < (held->first + held->keys); key += 1u)
-    {
-        // a key at another place leaves its place to the next key
-        s_keys_under[count] = editor->keys[key].line;
-        count += (unsigned int)((editor->keys[key].frame == editor->keys[at].frame) &&
-                                (editor->keys[key].part == editor->keys[at].part));
-    }
-    return EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = s_keys_under, .count = count,
-                      .owner = g_skeleton_owner);
-}
-
-// The keys under the key `at` chosen. With `adds` they leave a selection that holds the key, and join one that does
-// not. Without `adds`, a key outside the selection makes them the whole selection
+// the keys under the key `at` chosen
 static void keys_under_chosen(unsigned int at, int adds)
 {
-    SkeletonEditor *const editor = &s_skeleton_editor;
-    const int held = skeleton_editor_key_selected(editor->keys[at].line);
-    const unsigned int under = keys_under_found(at);
-    const unsigned int before = ((adds == 0) && !held) ? 0u : editor->selections;
-    unsigned int kept = 0u;
-    for (unsigned int each = 0u; each < before; each += 1u)
-    {
-        editor->selection[kept] = editor->selection[each];
-        kept +=
-            (unsigned int)!EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = s_keys_under,
-                                      .count = under, .bytes = sizeof(unsigned int), .name = editor->selection[each]);
-    }
-    // the selection holds only the lines of keys, each once, and thus the keys outside it have room
-    const unsigned int joined = ((adds != 0) && held) ? 0u : under;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &editor->selection[kept], .src = s_keys_under,
-               .bytes = (size_t)joined * sizeof(unsigned int));
-    editor->selections = kept + joined;
-    skeleton_editor_selection_sorted();
+    R2dSkeletonSheetPickCfg pick = keys_pick_read(at);
+    pick.lines_out = s_keys_under;
+    const unsigned int under = r2d_skeleton_sheet_pick.under(&pick);
+    keys_lines_chosen(s_skeleton_editor.keys[at].line, s_keys_under, under, adds);
 }
 
 unsigned long long r2d_skeleton_sheet_keyed(const R2dSkeletonEditorCfg *args)
@@ -9887,7 +9735,8 @@ unsigned long long r2d_skeleton_sheet_keyed(const R2dSkeletonEditorCfg *args)
     }
     const R2dSkeletonSheetKey *const key = &editor->keys[args->at];
     const unsigned int line = key->line;
-    editor->anchor = keys_row_found(args->at);
+    const R2dSkeletonSheetPickCfg pressed = keys_pick_read(args->at);
+    editor->anchor = r2d_skeleton_sheet_pick.row(&pressed);
     const unsigned int frame = key->frame;
     const unsigned int part = key->part;
     // a press on a key outside the selection ends the kept boxes
@@ -9902,42 +9751,16 @@ unsigned long long r2d_skeleton_sheet_keyed(const R2dSkeletonEditorCfg *args)
 
 static void skeleton_editor_line_chosen(unsigned int line, int adds)
 {
-    SkeletonEditor *const editor = &s_skeleton_editor;
-    const int held = skeleton_editor_key_selected(line);
-    unsigned int kept = 0u;
-    for (unsigned int at = 0u; at < editor->selections; at += 1u)
-    {
-        editor->selection[kept] = editor->selection[at];
-        // the line of the key leaves the selection, and each other line stays
-        kept += (unsigned int)(editor->selection[at] != line);
-    }
-    // Without `adds`, a key outside the selection becomes the whole selection. The key stays in the selection, except
-    // where `adds` takes it out. The selection holds only the lines of keys. Thus a key outside the selection has room
-    kept = ((adds == 0) && !held) ? 0u : kept;
-    editor->selection[kept] = line;
-    // the key joins or not, and so it adds 1 or 0
-    editor->selections = kept + (unsigned int)!((adds != 0) && held);
-    skeleton_editor_selection_sorted();
+    keys_lines_chosen(line, &line, 1u, adds);
 }
 
 void r2d_skeleton_sheet_all(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const int anchored = editor->anchor < editor->sheet_rows;
-    const R2dSkeletonSheetRow *const row = anchored ? &editor->sheet[editor->anchor] : NULL;
-    int whole = 1;
-    for (unsigned int at = 0u; anchored && (at < row->keys); at += 1u)
-    {
-        whole = whole && (editor->keys[row->first + at].selected != 0u);
-    }
-    const unsigned int first = (anchored && !whole) ? row->first : 0u;
-    const unsigned int count = (anchored && !whole) ? row->keys : editor->key_count;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        editor->selection[at] = editor->keys[first + at].line;
-    }
-    editor->selections = count;
+    R2dSkeletonSheetPickCfg pick = keys_pick_read(editor->anchor);
+    pick.lines_out = editor->selection;
+    editor->selections = r2d_skeleton_sheet_pick.all(&pick);
     editor->sheet_box_count = 0u;
     skeleton_editor_selection_sorted();
 }
@@ -9972,32 +9795,13 @@ static void keys_box_swept(float place, float row_place, unsigned long long now_
     editor->box[3] = row_place;
     editor->box_moved_ms = now_ms;
     editor->box_moved = 1;
-    float ends[2] = {3.0e38f, -3.0e38f};
-    const Reddo2dSelectBox box = skeleton_editor_box(editor->box);
-    editor->selections = 0u;
-    for (unsigned int row = 0u; row < editor->sheet_rows; row += 1u)
-    {
-        const R2dSkeletonSheetRow *const held = &editor->sheet[row];
-        // a row of the Dopesheet is far inside the places of a float
-        const int crossed = (box.top < (float)(row + 1u)) && (box.bottom > (float)row);
-        for (unsigned int at = held->first; at < (held->first + held->keys); at += 1u)
-        {
-            const R2dSkeletonSheetKey *const key = &editor->keys[at];
-            // a frame of an animation is far inside the places of a float
-            const float stands = r2d_skeleton_key_frames(key);
-            const int inside = crossed && (box.left <= stands) && (stands <= box.right);
-            ends[0] = (inside && (stands < ends[0])) ? stands : ends[0];
-            ends[1] = (inside && (stands > ends[1])) ? stands : ends[1];
-            const int chosen =
-                inside || EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = editor->base,
-                                     .count = editor->bases, .bytes = sizeof(unsigned int), .name = key->line);
-            // each key adds its line once at most, and the keys fit the selection
-            editor->selection[editor->selections] = key->line;
-            editor->selections += (unsigned int)chosen;
-        }
-    }
-    editor->box_ends[0] = ends[0];
-    editor->box_ends[1] = ends[1];
+    R2dSkeletonSheetPickCfg pick = keys_pick_read(0u);
+    pick.box = skeleton_editor_box(editor->box);
+    pick.under_read = editor->base;
+    pick.under = editor->bases;
+    pick.lines_out = editor->selection;
+    pick.ends_out = editor->box_ends;
+    editor->selections = r2d_skeleton_sheet_pick.swept(&pick);
     skeleton_editor_selection_sorted();
 }
 
@@ -10914,65 +10718,23 @@ static void skeleton_editor_mesh_text(const EachTextLengthCfg *args)
 // whole mesh move its vertices and change `rotation`, `scaleX` and `scaleY` of its statement. Freeze takes the three
 // keys out, and the vertices stay
 
-// The most meshes whose edges the viewport draws, and the room of the places of their triangles and manual edges. The
-// selected mesh comes first, and a mesh past the room draws no edges
-#define MESH_WIRES 64u
-#define MESH_WIRE_PLACES 65536u
-
 // the write of a block of an attachment that the next replace of the view takes
 static R2dSkeletonVertexWrite s_vertex_write;
 
-static R2dSkeletonWire s_wires[MESH_WIRES];
-static unsigned int s_wire_count;
-static unsigned int s_wire_place[MESH_WIRE_PLACES];
-static unsigned int s_wire_places;
+static R2dSkeletonWires s_wires;
 
-// the `count` places of vertices from the number `first` of `skeleton`, kept in the room of the wires
-static const unsigned int *wire_places_kept(const Reddo2dSkeleton *skeleton, unsigned int first, unsigned int count)
-{
-    unsigned int *const kept = &s_wire_place[s_wire_places];
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        // the read keeps each place of a vertex a whole number that is not past the count of the vertices
-        kept[at] = (unsigned int)skeleton->numbers[first + at];
-    }
-    s_wire_places += count;
-    return kept;
-}
-
-// The edges of the attachment `at` of `skeleton` kept, where it is a mesh and the room holds them. A linked mesh has
-// the edges of its parent
+// the edges of the attachment `at` of `skeleton` kept
 static void wire_kept(const Reddo2dSkeleton *skeleton, unsigned int at)
 {
-    const Reddo2dAttachment *const own = &skeleton->attachments[at];
-    const Reddo2dMeshSourceCfg source = {.skeleton_read = skeleton, .attachment = at};
-    const Reddo2dAttachment *const mesh = reddo2d_mesh_source.of(&source);
-    const unsigned int room = MESH_WIRE_PLACES - s_wire_places;
-    if ((mesh->type != REDDO2D_ATTACHMENT_MESH) || (s_wire_count == MESH_WIRES) || (mesh->triangles > room) ||
-        (mesh->edges > (room - mesh->triangles)))
-    {
-        return;
-    }
-    const unsigned int hull = reddo2d_mesh_source.hull(&source);
-    const unsigned int *const triangle = wire_places_kept(skeleton, mesh->first_triangle, mesh->triangles);
-    const unsigned int *const edge = wire_places_kept(skeleton, mesh->first_edge, mesh->edges);
-    s_wires[s_wire_count] = (R2dSkeletonWire){.attachment = at,
-                                              .wireframe = (own->value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0) ? 1u : 0u,
-                                              .shared = reddo2d_mesh_source.shared(&source) ? 1u : 0u,
-                                              .vertices = mesh->vertices,
-                                              .hull = (hull != 0u) ? hull : mesh->vertices,
-                                              .edge = edge,
-                                              .edges = mesh->edges / 2u,
-                                              .triangle = triangle,
-                                              .triangles = mesh->triangles / 3u};
-    s_wire_count += 1u;
+    EMBED_CALL(r2d_skeleton_wire.kept, R2dSkeletonWireCfg, .skeleton_read = skeleton, .attachment = at,
+               .wires_out = &s_wires);
 }
 
 static void skeleton_editor_wires_read(const Reddo2dSkeleton *skeleton, unsigned int selected)
 {
     skeleton_editor_ghosts_read(skeleton);
-    s_wire_count = 0u;
-    s_wire_places = 0u;
+    s_wires.count = 0u;
+    s_wires.places = 0u;
     if (selected != REDDO2D_NONE)
     {
         wire_kept(skeleton, selected);
@@ -10989,18 +10751,13 @@ static void skeleton_editor_wires_read(const Reddo2dSkeleton *skeleton, unsigned
 
 static void skeleton_editor_wires_shown(R2dSkeletonEditorShown *shown)
 {
-    shown->wires = s_wires;
-    shown->wire_count = s_wire_count;
+    shown->wires = s_wires.wires;
+    shown->wire_count = s_wires.count;
 }
 
 static unsigned int skeleton_editor_wire_shared(unsigned int attachment)
 {
-    unsigned int shared = 0u;
-    for (unsigned int at = 0u; at < s_wire_count; at += 1u)
-    {
-        shared |= (s_wires[at].attachment == attachment) ? s_wires[at].shared : 0u;
-    }
-    return shared;
+    return EMBED_CALL(r2d_skeleton_wire.shared, R2dSkeletonWireCfg, .wires_read = &s_wires, .attachment = attachment);
 }
 
 static int skeleton_editor_mesh_shaped(void)
@@ -11956,9 +11713,9 @@ static Reddo2dEditSoft skeleton_editor_soft(void)
         shown = (editor->shape == (editor->outlines[at].slot + 1u)) ? editor->outlines[at].attachment : shown;
     }
     unsigned int hull = 0u;
-    for (unsigned int at = 0u; !hulls && (shown != REDDO2D_NONE) && (at < s_wire_count); at += 1u)
+    for (unsigned int at = 0u; !hulls && (shown != REDDO2D_NONE) && (at < s_wires.count); at += 1u)
     {
-        hull = (s_wires[at].attachment == shown) ? s_wires[at].hull : hull;
+        hull = (s_wires.wires[at].attachment == shown) ? s_wires.wires[at].hull : hull;
     }
     return (Reddo2dEditSoft){.size = on ? soft_radius(s_soft.sliders[R2D_SKELETON_SOFT_SIZE]) : 0.0f,
                              .feather = s_soft.sliders[R2D_SKELETON_SOFT_FEATHER],
@@ -12250,58 +12007,12 @@ static unsigned int parent_moved(const char *key, unsigned int row)
 // An attachment that goes to another `slot`, or to a new `slot` on a bone. It keeps its place in the world. The `slot`
 // shows it where it shows nothing else, and the old `slot` shows it no longer.
 //
-// The read of the move: its run, the line of the attachment from 1, the bone of a new `slot` and the new `slot`. Then
-// come the old `slot`, its bone, and the old name
-typedef struct
-{
-    R2dSkeletonRun run;
-    unsigned int line;
-    unsigned int bone;
-    unsigned int slot;
-    unsigned int from;
-    unsigned int rode;
-    char name[REDDO2D_CHAIN_BYTES];
-} AttachmentParentRead;
-
-// the place of the attachment of `read` in `skeleton`, REDDO2D_NONE for none
-static unsigned int attachment_parent_found(const Reddo2dSkeleton *skeleton, const AttachmentParentRead *read)
-{
-    return EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
-                      .kind = REDDO2D_LINE_ATTACHMENT, .line = read->line);
-}
-
-// the run of the new `slot` in `skeleton`
-static void attachment_parent_slotted(const Reddo2dSkeleton *skeleton, void *context)
-{
-    AttachmentParentRead *const read = (AttachmentParentRead *)context;
-    // the new `slot` is the last one of the table
-    read->slot = skeleton->count.slots;
-    EMBED_CALL(r2d_skeleton_attachment_change.slot_made, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
-               .run = &read->run, .line = read->line, .bone = read->bone);
-}
-
-// the run of the move to the `slot` in `skeleton`
-static void attachment_parent_moved(const Reddo2dSkeleton *skeleton, void *context)
-{
-    AttachmentParentRead *const read = (AttachmentParentRead *)context;
-    const unsigned int at = attachment_parent_found(skeleton, read);
-    if (at == REDDO2D_NONE)
-    {
-        return;
-    }
-    read->from = skeleton->attachments[at].slot;
-    read->rode = skeleton->slots[read->from].bone;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->name, .src = skeleton->attachments[at].name,
-               .cap = REDDO2D_CHAIN_BYTES);
-    EMBED_CALL(r2d_skeleton_attachment_change.slotted, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
-               .run = &read->run, .line = read->line, .slot = read->slot);
-}
-
 // The run of the attachment at its place in the world, in `skeleton`. A linked mesh has its vertices in its parent
 static void attachment_parent_placed(const Reddo2dSkeleton *skeleton, void *context)
 {
-    AttachmentParentRead *const read = (AttachmentParentRead *)context;
-    const unsigned int at = attachment_parent_found(skeleton, read);
+    R2dSkeletonAttachmentMove *const read = (R2dSkeletonAttachmentMove *)context;
+    const unsigned int at = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                       .kind = REDDO2D_LINE_ATTACHMENT, .line = read->line);
     const unsigned int bone = skeleton->slots[read->slot].bone;
     if ((at == REDDO2D_NONE) || (bone == read->rode))
     {
@@ -12321,43 +12032,10 @@ static void attachment_parent_placed(const Reddo2dSkeleton *skeleton, void *cont
     read->run = placed.run;
 }
 
-// the run of the `slot` that shows the attachment in `skeleton`, where it shows nothing
-static void attachment_parent_shown(const Reddo2dSkeleton *skeleton, void *context)
-{
-    AttachmentParentRead *const read = (AttachmentParentRead *)context;
-    const unsigned int at = attachment_parent_found(skeleton, read);
-    if ((at == REDDO2D_NONE) || (skeleton->slots[read->slot].attachment[0] != '\0'))
-    {
-        return;
-    }
-    R2dSkeletonChangeWord word = {.run = read->run, .slot = read->slot, .attachment = at};
-    r2d_skeleton_change.word(skeleton, &word);
-    read->run = word.run;
-}
-
-// the run of the old `slot` with no attachment in `skeleton`, where it shows the old name and no skin has it there
-static void attachment_parent_hidden(const Reddo2dSkeleton *skeleton, void *context)
-{
-    AttachmentParentRead *const read = (AttachmentParentRead *)context;
-    int shown = tree_names_equal(skeleton->slots[read->from].attachment, read->name);
-    for (unsigned int at = 0u; shown && (at < skeleton->count.attachments); at += 1u)
-    {
-        const Reddo2dAttachment *const other = &skeleton->attachments[at];
-        shown = (other->slot != read->from) || !tree_names_equal(other->name, read->name);
-    }
-    if (!shown)
-    {
-        return;
-    }
-    R2dSkeletonChangeWord word = {.run = read->run, .slot = read->from, .attachment = REDDO2D_NONE};
-    r2d_skeleton_change.word(skeleton, &word);
-    read->run = word.run;
-}
-
 // The run that `use` makes with `read`, put into the text of the view `key`. It joins the step of undo with `joins` at
 // 1. The line that the cursor takes, 0 where the text does not change
 static unsigned int attachment_parent_put(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
-                                          AttachmentParentRead *read, int joins)
+                                          R2dSkeletonAttachmentMove *read, int joins)
 {
     read->run = (R2dSkeletonRun){.drag = joins ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
     skeleton_editor_text_used(key, use, read, &read->run);
@@ -12381,12 +12059,13 @@ unsigned int r2d_skeleton_parent_attachment_put(const R2dSkeletonEditorCfg *args
     {
         return 0u;
     }
-    AttachmentParentRead read = {.line = editor->tree[editor->attachment_row].line,
-                                 .bone = renews ? editor->tree[args->at].bone : REDDO2D_NONE,
-                                 .slot = renews ? REDDO2D_NONE : editor->tree_places[args->at]};
+    R2dSkeletonAttachmentMove read = {.line = editor->tree[editor->attachment_row].line,
+                                      .bone = renews ? editor->tree[args->at].bone : REDDO2D_NONE,
+                                      .slot = renews ? REDDO2D_NONE : editor->tree_places[args->at]};
     if (renews)
     {
-        const unsigned int slotted = attachment_parent_put(args->key, attachment_parent_slotted, &read, 0);
+        const unsigned int slotted =
+            attachment_parent_put(args->key, r2d_skeleton_attachment_change_goes_slotted, &read, 0);
         if (slotted == 0u)
         {
             return 0u;
@@ -12394,7 +12073,8 @@ unsigned int r2d_skeleton_parent_attachment_put(const R2dSkeletonEditorCfg *args
         // the new `slot` stands before the skins, and thus the attachment goes down by a line
         read.line += 1u;
     }
-    const unsigned int moved = attachment_parent_put(args->key, attachment_parent_moved, &read, renews);
+    const unsigned int moved =
+        attachment_parent_put(args->key, r2d_skeleton_attachment_change_goes_moved, &read, renews);
     if (moved == 0u)
     {
         return 0u;
@@ -12402,8 +12082,8 @@ unsigned int r2d_skeleton_parent_attachment_put(const R2dSkeletonEditorCfg *args
     read.line = moved;
     const unsigned int placed = attachment_parent_put(args->key, attachment_parent_placed, &read, 1);
     read.line = (placed != 0u) ? placed : read.line;
-    (void)attachment_parent_put(args->key, attachment_parent_shown, &read, 1);
-    (void)attachment_parent_put(args->key, attachment_parent_hidden, &read, 1);
+    (void)attachment_parent_put(args->key, r2d_skeleton_attachment_change_goes_shown, &read, 1);
+    (void)attachment_parent_put(args->key, r2d_skeleton_attachment_change_goes_hidden, &read, 1);
     editor->parenting = 0;
     editor->attachment_row = REDDO2D_NONE;
     skeleton_editor_cursor_placed(args->key, read.line);
@@ -13943,10 +13623,17 @@ static void skeleton_editor_replace_followed(void)
     }
 }
 
+// 1 where the last open field is Find or Replace of the pane
+static int replace_fielded(void)
+{
+    const R2dSkeletonFieldCfg read = field_read(s_skeleton_editor.field);
+    return r2d_skeleton_field_rule.owner(&read).owner == R2D_SKELETON_FIELD_OF_REPLACE;
+}
+
 static void skeleton_editor_replace_typed(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    if (!s_replace.open || !field_replaces(editor->field))
+    if (!s_replace.open || !replace_fielded())
     {
         return;
     }
@@ -13963,7 +13650,7 @@ void r2d_skeleton_replace_opened(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     s_replace.open = args->on != 0;
-    editor->field_open = editor->field_open && !field_replaces(editor->field);
+    editor->field_open = editor->field_open && !replace_fielded();
     if (s_replace.open)
     {
         replace_missing_found();
@@ -14287,11 +13974,6 @@ static float skeleton_editor_frames(void)
 {
     // a place on the timeline is a few million parts at most, inside the places of a float
     return (float)skeleton_editor_place() / (float)REDDO2D_DOPESHEET_PARTS;
-}
-
-static unsigned int skeleton_editor_key_place(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
-{
-    return EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = key->time, .fps = skeleton->fps);
 }
 
 // the place `part` parts after the frame `at` put on show, with no play. The changes that no key holds go with a new
@@ -21909,23 +21591,16 @@ static void skeleton_editor_visible_setup(const Reddo2dSkeleton *skeleton)
 static void skeleton_editor_visible_keys(const Reddo2dSkeleton *skeleton, unsigned int animation)
 {
     SkeletonVisible *const visible = &s_visible;
-    visible->key_count = 0u;
-    const Reddo2dAnimation *const held = &skeleton->animations[animation];
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; (at < held->keys) && (count < R2D_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
+    visible->key_count =
+        EMBED_CALL(r2d_skeleton_timeline_key.read, R2dSkeletonTimelineKeyCfg, .skeleton_read = skeleton,
+                   .animation = animation, .timeline = REDDO2D_TIMELINE_ATTACHMENT, .keys = visible->keys,
+                   .count = R2D_SKELETON_EDITOR_SHEET_KEYS, .owner = g_skeleton_owner);
+    const Reddo2dKey *const keys = &skeleton->keys[skeleton->animations[animation].first_key];
+    for (unsigned int at = 0u; at < visible->key_count; at += 1u)
     {
-        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
-        if (key->timeline != REDDO2D_TIMELINE_ATTACHMENT)
-        {
-            continue;
-        }
-        const unsigned int slot = REDDO2D_SKELETON_INDEX(key->target);
-        visible->keys[count] = (R2dSkeletonTimelineKey){slot, skeleton_editor_key_place(skeleton, key), at,
-                                                        visible_found(skeleton, slot, key->name)};
-        count += 1u;
+        R2dSkeletonTimelineKey *const key = &visible->keys[at];
+        key->value = visible_found(skeleton, key->target, keys[key->place].name);
     }
-    visible->key_count = EMBED_CALL(r2d_skeleton_timeline_key.sorted, R2dSkeletonTimelineKeyCfg, .keys = visible->keys,
-                                    .count = count, .owner = g_skeleton_owner);
 }
 
 // the last key of the `slot` `slot` up to the frame on show in animate mode, or NULL

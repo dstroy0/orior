@@ -3,6 +3,7 @@
 // skeleton_timeline_key.c: the keys of one timeline of an animation, sorted by their record and their frame
 #include "skeleton_timeline_key.h"
 
+#include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "skeleton_sorted.h"
 
 // the record of the key `key` over its frame, in one word
@@ -26,6 +27,31 @@ unsigned int r2d_skeleton_timeline_key_sorted(const R2dSkeletonTimelineKeyCfg *a
 {
     return EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = args->keys, .count = args->count,
                       .bytes = sizeof(R2dSkeletonTimelineKey), .order = key_order, .owner = args->owner);
+}
+
+unsigned int r2d_skeleton_timeline_key_read(const R2dSkeletonTimelineKeyCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dAnimation *const held = &skeleton->animations[args->animation];
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; (at < held->keys) && (count < args->count); at += 1u)
+    {
+        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
+        if (key->timeline != args->timeline)
+        {
+            continue;
+        }
+        args->keys[count] = (R2dSkeletonTimelineKey){
+            .target = REDDO2D_SKELETON_INDEX(key->target),
+            .frame = EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = key->time,
+                                .fps = skeleton->fps),
+            .place = at,
+            // a code of a timeline is a small whole number, and another value has no reader
+            .value = (args->timeline == REDDO2D_TIMELINE_INHERIT) ? (unsigned int)key->value[0] : 0u};
+        count += 1u;
+    }
+    return EMBED_CALL(r2d_skeleton_timeline_key_sorted, R2dSkeletonTimelineKeyCfg, .keys = args->keys, .count = count,
+                      .owner = args->owner);
 }
 
 // The count of the sorted keys of `args` before the record `target` and the frame `frame`. The keys at that frame count
