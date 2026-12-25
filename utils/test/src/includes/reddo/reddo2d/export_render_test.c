@@ -136,6 +136,39 @@ static void frames_checked(void)
               "a range keeps its frames alone");
 }
 
+// 1 where the last file read has the text `part`
+static int file_has(const char *part)
+{
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)s_file, .cap = (size_t)s_size, .other = part,
+                      .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_FILE)) != 0;
+}
+
+static void packed_checked(void)
+{
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.pack = 1u;
+    s_settings.max_bounds = 1u;
+    s_settings.last_frame = 1u;
+    s_settings.packer.use_indexes = 1u;
+    s_settings.packer.edge_padding = 0u;
+    const unsigned long long before = mmgr_owner_in_use(g_view_owner);
+    cli_check((drawn("packed/", REDDO2D_NONE) == REDDO2D_READ) && (file_read("packed/move_00.png") == 0ULL) &&
+                  (file_read("packed/box.atlas") != 0ULL) && (counted("\nmove\n", 6u) == 11u) &&
+                  (counted("index:", 6u) == 11u) && file_has("index:10") && file_has("offsets:20,0,30,10"),
+              "with Pack, the frames go into an atlas with their indexes, and no frame has a file");
+    // the squares have the same pixels, and one place has them all
+    cli_check(png_is("packed/box.png", 16u, 16u) && (pixel(0u, 0u) == CHECK_RED) && (pixel(9u, 9u) == CHECK_RED) &&
+                  (pixel(10u, 9u) == 0u),
+              "the page has the pixels of the frames");
+    s_settings.packer.use_indexes = 0u;
+    s_settings.packer.scales[0] = 0.5;
+    cli_check((drawn("packed/halves.png", REDDO2D_NONE) == REDDO2D_READ) &&
+                  (file_read("packed/halves.atlas") != 0ULL) && (counted("index:", 6u) == 0u) &&
+                  file_has("\nmove_10\n") && file_has("offsets:10,0,15,5"),
+              "the atlas has the name after the folder, and a scale of the packer goes over each frame");
+    cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of a pack of frames goes back");
+}
+
 static void sizes_checked(void)
 {
     settings_begun(REDDO2D_FORMAT_PNG);
@@ -411,7 +444,8 @@ static void refused_checked(void)
 
 int program_main(int word_count, char **words)
 {
-    static const char *const s_folders[] = {"png", "bounds", "range", "skins", "each", "jpeg", "pair", "gone"};
+    static const char *const s_folders[] = {"png",  "bounds", "range", "skins", "each",
+                                            "jpeg", "pair",   "gone",  "packed"};
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
@@ -423,6 +457,7 @@ int program_main(int word_count, char **words)
         (void)platform_folder_made(path);
     }
     frames_checked();
+    packed_checked();
     sizes_checked();
     colors_checked();
     overlay_checked();

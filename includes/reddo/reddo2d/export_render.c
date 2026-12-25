@@ -5,6 +5,8 @@
 // of the images of each pose. The second pass draws each pose into its file (export_sink.c). Both passes step the
 // physics the same way, and so they give the same poses.
 //
+// With Pack, the frames of an export of PNG files go into a texture atlas, and no frame has a file (export_frames.c).
+//
 // A file of frames has the box of all its frames, and an image of one frame has the box of that frame. With Maximum
 // bounds, each file has the box of all of them. With Crop, each file has the box of the settings
 #include "../../arith/arith.h"
@@ -15,6 +17,7 @@
 #include "../../raster/raster_straight.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "export.h"
+#include "export_frames.h"
 #include "export_overlay.h"
 #include "export_sink.h"
 #include "memoria_operor/memoria_operor.h"
@@ -67,7 +70,8 @@ typedef struct
 //
 // The files follow with their count, and the file
 // and the frame of the walk. Then come the outlines of a pose with their places, and the images of the attachments.
-// Last are the open file, the raster of a frame, and the room of the encoder
+// Next are the open file, the raster of a frame, and the room of the encoder. Last are the bytes of the frames of a
+// video, and the frames that wait for the pack
 typedef struct
 {
     const Reddo2dExportCfg *args;
@@ -96,6 +100,7 @@ typedef struct
     unsigned char *room;
     unsigned long long room_bytes;
     unsigned int *sizes;
+    ExportFrames packed;
 } ExportRender;
 
 // 1 where each frame of the export has a file of its own
@@ -103,6 +108,12 @@ static int render_apart(const Reddo2dExportSettings *settings)
 {
     return (settings->format == REDDO2D_FORMAT_PNG) || (settings->format == REDDO2D_FORMAT_JPEG) ||
            (settings->output_type == REDDO2D_OUTPUT_FRAMES);
+}
+
+// 1 where the frames of the export go into a texture atlas
+static int render_packs(const Reddo2dExportSettings *settings)
+{
+    return (settings->format == REDDO2D_FORMAT_PNG) && (settings->pack != 0u);
 }
 
 // 1 where the export has one pose: the current pose, or one frame
@@ -563,6 +574,15 @@ static unsigned int render_frame_drawn(ExportRender *render, const RenderFile *n
     render_frame_put(render, named, 1, &line);
     (void)mmgr_line_finish(&line);
     Raster raster;
+    if (render_packs(render->settings))
+    {
+        const unsigned int painted = render_painted(render, &render->files[at], RENDER_EACH, &raster);
+        return (painted == REDDO2D_READ)
+                   ? EMBED_CALL(reddo2d_export_frames.put, ExportFramesCfg, .frames = &render->packed,
+                                .raster = &raster, .name = name, .indexed = render->settings->packer.use_indexes,
+                                .out = render->room, .bytes = render->room_bytes)
+                   : painted;
+    }
     unsigned int answer = render_opened(render, at, render->files[at].frames, psd ? render_names_most(render) : 0u);
     answer = (answer == REDDO2D_READ) ? render_painted(render, &render->files[at], RENDER_EACH, &raster) : answer;
     return (answer == REDDO2D_READ)
@@ -810,6 +830,35 @@ static void *render_tables_laid(ExportRender *render)
     return cell;
 }
 
+// The frames of the second pass packed. The atlas goes into the folder of `out`. Its name is what follows the folder,
+// or that of the skeleton where nothing follows. The answer is that of the pack, or REDDO2D_TEXT_LONG
+static unsigned int render_packed(ExportRender *render)
+{
+    const char *const out = render->args->out;
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = REDDO2D_ART_PATH);
+    const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = length, .byte = '/');
+    const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = length, .byte = '\\');
+    // each mark lies inside the path
+    const size_t ends[2] = {(slash != NULL) ? (size_t)(slash + 1 - out) : 0u,
+                            (back != NULL) ? (size_t)(back + 1 - out) : 0u};
+    const size_t begun = (ends[0] > ends[1]) ? ends[0] : ends[1];
+    const size_t png = sizeof(".png") - 1u;
+    const int ended = (length > (begun + png)) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = out + length - png,
+                                                              .other = ".png", .bytes = png) == 0);
+    char folder[REDDO2D_ART_PATH];
+    char name[REDDO2D_ART_PATH];
+    VerbaLinea line = mmgr_line_over(folder, sizeof(folder));
+    (void)mmgr_line_put_n(&line, (begun != 0u) ? out : ".", (begun != 0u) ? begun : 1u);
+    int whole = mmgr_line_finish(&line) != 0u;
+    line = mmgr_line_over(name, sizeof(name));
+    (void)mmgr_line_put_n(&line, out + begun, length - begun - (ended ? png : 0u));
+    mmgr_line_put(&line, (begun == length) ? render->skeleton->name : "");
+    whole = (mmgr_line_finish(&line) != 0u) && whole;
+    return whole ? EMBED_CALL(reddo2d_export_frames.packed, ExportFramesCfg, .frames = &render->packed,
+                              .packer_read = &render->settings->packer, .folder = folder, .name = name)
+                 : REDDO2D_TEXT_LONG;
+}
+
 // The two passes of the render, with the cells of the second one
 static unsigned int render_ran(ExportRender *render)
 {
@@ -836,9 +885,18 @@ static unsigned int render_ran(ExportRender *render)
     }
     render->raster.pixels = (Color *)(void *)cell;
     render->room = cell + raster;
-    answer = render_bake_begun(render, &view);
+    const int packs = render_packs(render->settings);
+    answer = packs ? EMBED_CALL(reddo2d_export_frames.begun, ExportFramesCfg, .frames = &render->packed,
+                                .count = render->frames, .owner = args->owner)
+                   : REDDO2D_READ;
+    answer = (answer == REDDO2D_READ) ? render_bake_begun(render, &view) : answer;
     answer = (answer == REDDO2D_READ) ? render_walked(render, RENDER_DRAW) : answer;
     g_platform_guard->buf_release(cell, args->owner);
+    if (packs)
+    {
+        answer = (answer == REDDO2D_READ) ? render_packed(render) : answer;
+        EMBED_CALL(reddo2d_export_frames.ended, ExportFramesCfg, .frames = &render->packed);
+    }
     return answer;
 }
 

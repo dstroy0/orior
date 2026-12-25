@@ -60,6 +60,9 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args);
 // file for each frame has the number of the frame after it. The name of the skin comes first where the export has more
 // than one skin.
 //
+// An export of PNG files with Pack writes a texture atlas in their place. The atlas has the name that follows the
+// folder of `out`, or that of the skeleton. The packer of the settings gives its form.
+//
 // The current animation is `animation`, and the current skins are `skin` with the `pins` pinned skins at `pins_read`.
 // The current pose is `pose_read`, a pose of the world, and the setup pose where that is NULL. The cells come from
 // `owner` on the temporary tier and go back before the call returns.
