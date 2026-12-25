@@ -1396,6 +1396,9 @@ Smoothing goes from 0 to 11, and it is the Smoothing of an export. At 0, a large
 Anisotropic filtering, a smaller image takes the mean of the pixels that each pixel covers. With Keep edges, a pixel
 that is not whole has no smoothing.
 
+A region or a mesh whose image is not there shows a red picture at the size of the image. With `Missing images` off, that
+picture is black. A bake to files, a game and an export refuse such a skeleton.
+
 Three settings are the colors of the viewport, each as six or eight hex digits: Background, Background: Checkers and
 Background: Gradient. The last two digits of eight are the alpha, and an alpha of 0 hides that part. The gradient is
 clear at the top of the viewport and has its whole alpha at the foot. A setting with no color takes one from the theme.

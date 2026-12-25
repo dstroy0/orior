@@ -79,7 +79,8 @@ typedef struct CliServersSheetsCfg CliServersSheetsCfg;
 // The sheet of the skeleton at the whole path `path`, whose text is the `size` bytes at `text`, baked and put. A
 // refusal names the path from the top of the tree `root`, where the path is inside it. A text and art with the digest
 // of the last put bake nothing, and keep the refusal of that put. `run` is the count of the bakes of r2d. A put of a
-// lower count than the last put of the file puts nothing.
+// lower count than the last put of the file puts nothing. `missing` is what the bake does with an image
+// that no art has (bake.h).
 //
 // Where `stopped` is not NULL, the bake asks it with `run` before each frame, and an answer of 1 ends the bake with no
 // put. Such a bake of a file with no sheet first puts the setup pose alone, and then calls `put` where it is not NULL
@@ -120,6 +121,7 @@ struct CliServersSheetsCfg
     const char *text;
     unsigned long long size;
     unsigned long long run;
+    unsigned int missing;
     int (*stopped)(unsigned long long run);
     void (*put)(void);
     unsigned long long puts;

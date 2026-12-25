@@ -166,6 +166,7 @@ typedef struct
     unsigned long long double_click_deadline_ms;
     unsigned long long baked_serial;
     unsigned long long bakes;
+    embed_atomic_word missing;
     embed_atomic_word art_changed;
     embed_atomic_word_value art_baked;
     int door;

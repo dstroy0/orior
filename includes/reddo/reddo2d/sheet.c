@@ -76,6 +76,25 @@ static unsigned int sheet_skeleton_read(const Reddo2dSheetCfg *args, const char 
                       .skeleton = &sheet->skeleton, .owner = args->owner, .line_out = args->line_out);
 }
 
+// The art of the skeleton read. Where `missing` draws a picture, art that is not on the disk is art with no images. The
+// answer is that of the read
+static unsigned int sheet_art_read(const Reddo2dSheetCfg *args, unsigned int persistent)
+{
+    Reddo2dSheet *const sheet = args->sheet;
+    *args->step_out = REDDO2D_SHEET_ART;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_art.read, Reddo2dArtCfg, .folder = args->folder, .images = sheet->skeleton.images,
+                   .art = &sheet->art, .owner = args->owner, .line_out = args->line_out, .persistent = persistent);
+    if ((answer != REDDO2D_NAME_UNKNOWN) || (args->missing == REDDO2D_MISSING_REFUSED))
+    {
+        return answer;
+    }
+    // the refusal gave back each cell of the art
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sheet->art, .val = 0u, .bytes = sizeof(Reddo2dArt));
+    *args->line_out = 0u;
+    return REDDO2D_READ;
+}
+
 // The live limbs of a skeleton of strokes alone laid in a cell at their counts, where the call asks for them. The
 // answer is REDDO2D_READ, or REDDO2D_NO_CELL
 static unsigned int sheet_live_laid(const Reddo2dSheetCfg *args, unsigned int frames)
@@ -168,7 +187,7 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
                       .stopped = args->stopped, .context = args->context, .owner = args->owner,
                       .refused_out = args->line_out, .live = (sheet->live_cell != NULL) ? &sheet->live : NULL,
                       .bones_out = sheet->bones, .outlines_out = sheet->outlines, .places_out = sheet->places,
-                      .images_out = sheet->images, .setup = args->setup);
+                      .images_out = sheet->images, .setup = args->setup, .missing = args->missing);
 }
 
 unsigned int reddo2d_sheet_read(const Reddo2dSheetCfg *args)
@@ -186,13 +205,10 @@ unsigned int reddo2d_sheet_read(const Reddo2dSheetCfg *args)
 
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)
 {
-    Reddo2dSheet *const sheet = args->sheet;
     unsigned int answer = reddo2d_sheet_read(args);
     if (answer == REDDO2D_READ)
     {
-        *args->step_out = REDDO2D_SHEET_ART;
-        answer = EMBED_CALL(reddo2d_art.read, Reddo2dArtCfg, .folder = args->folder, .images = sheet->skeleton.images,
-                            .art = &sheet->art, .owner = args->owner, .line_out = args->line_out);
+        answer = sheet_art_read(args, 0u);
     }
     if (answer == REDDO2D_READ)
     {
@@ -235,9 +251,7 @@ unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args)
     unsigned int answer = sheet_skeleton_read(args, sheet->text_cell, 1);
     if (answer == REDDO2D_READ)
     {
-        *args->step_out = REDDO2D_SHEET_ART;
-        answer = EMBED_CALL(reddo2d_art.read, Reddo2dArtCfg, .folder = args->folder, .images = sheet->skeleton.images,
-                            .art = &sheet->art, .owner = args->owner, .line_out = args->line_out, .persistent = 1u);
+        answer = sheet_art_read(args, 1u);
     }
     if (answer == REDDO2D_READ)
     {
@@ -247,7 +261,7 @@ unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args)
                             .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL,
                             .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
                             .skin = REDDO2D_NONE, .scale = args->scale, .owner = args->owner,
-                            .refused_out = args->line_out, .pose_bake = &sheet->pose_bake);
+                            .refused_out = args->line_out, .pose_bake = &sheet->pose_bake, .missing = args->missing);
     }
     if (answer != REDDO2D_READ)
     {

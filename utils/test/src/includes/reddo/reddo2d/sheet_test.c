@@ -231,6 +231,56 @@ static int file_read(const char *relative, unsigned long long *size)
     return platform_file_read(path, s_file, sizeof(s_file) - 1u, size);
 }
 
+// the count of the pixels `color` of the pose bake
+static unsigned int posed_count(Color color)
+{
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < (16u * 16u); at += 1u)
+    {
+        count += (posed_pixel(at % 16u, at / 16u) == color) ? 1u : 0u;
+    }
+    return count;
+}
+
+// a skeleton whose art is not on the disk: a sheet with `missing` draws the image in red or in black
+static void missing_checked(void)
+{
+    static const char s_gone[] = "skeleton gone\n"
+                                 "size 16 16\n"
+                                 "images gone\n"
+                                 "bone root x 8 y 8\n"
+                                 "slot root.one attachment one\n"
+                                 "skin default\n"
+                                 "attachment root.one.one region width 8 height 8\n"
+                                 "end\n";
+    static const unsigned int s_ways[2] = {REDDO2D_MISSING_SHOWN, REDDO2D_MISSING_BLACK};
+    static const Color s_colors[2] = {0xffb01c2cu, 0xff000000u};
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    cli_check(sheet_of(s_gone, NULL, &line, &step) == REDDO2D_NAME_UNKNOWN, "missing art refuses a build");
+    for (unsigned int way = 0u; way < 2u; way += 1u)
+    {
+        const unsigned int begun = EMBED_CALL(
+            reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_gone, .length = length_of(s_gone), .folder = s_root,
+            .sheet = &s_sheet, .owner = g_view_owner, .line_out = &line, .step_out = &step, .missing = s_ways[way]);
+        cli_check(begun == REDDO2D_READ, "a sheet that draws missing images makes with no art");
+        if (begun != REDDO2D_READ)
+        {
+            continue;
+        }
+        static Reddo2dPose pose;
+        EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_sheet.skeleton, .pose = &pose,
+                   .skin = REDDO2D_NONE);
+        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
+        const unsigned int drawn =
+            EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose, .line_out = &line);
+        const unsigned int pixels = posed_count(s_colors[way]);
+        cli_check((drawn == REDDO2D_READ) && ((way == 0u) ? ((pixels > 16u) && (pixels < 64u)) : (pixels == 64u)),
+                  "a missing image is red with a cross, or black, at the size of the image");
+        EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
+    }
+}
+
 static void made_checked(void)
 {
     unsigned int line = 0u;
@@ -362,6 +412,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     cli_check_folder("sheet_tree", s_root);
     made_checked();
+    missing_checked();
     bones_checked();
     setup_checked();
     pose_bake_checked();

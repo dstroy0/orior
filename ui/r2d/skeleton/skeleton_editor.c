@@ -2024,7 +2024,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_MIDDLE),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_ZOOM),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_ANISOTROPIC),
-                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_EDGES)},
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_EDGES),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_MISSING)},
         .bones_shown = s_skeleton_editor.bones_viewed,
         .field_open = s_skeleton_editor.field_open,
         .field = s_skeleton_editor.field,
@@ -15655,6 +15656,12 @@ static void pose_bones_put(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
+// what the pose bakes do with an image that no art has, by the setting `Missing images`
+static unsigned int skeleton_editor_missing(void)
+{
+    return skeleton_editor_setting_on(R2D_SKELETON_SETTING_MISSING) ? REDDO2D_MISSING_SHOWN : REDDO2D_MISSING_BLACK;
+}
+
 // The pose bake of the text of the view begun, at the whole scale 1 of the bake of the servers. The art reads from the
 // folder of the file. A text past the bound of the servers begins nothing, and a refusal leaves the pose bake closed
 static void skeleton_editor_pose_begun(const EachTextLengthCfg *args)
@@ -15669,7 +15676,8 @@ static void skeleton_editor_pose_begun(const EachTextLengthCfg *args)
         // the length is under R2D_SHEETS_TEXT, as checked, and fits an unsigned int
         (void)EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = args->text,
                          .length = (unsigned int)args->length, .folder = folder, .sheet = &editor->pose_sheet,
-                         .owner = g_skeleton_owner, .line_out = &line, .step_out = &step);
+                         .owner = g_skeleton_owner, .line_out = &line, .step_out = &step,
+                         .missing = skeleton_editor_missing());
     }
 }
 
@@ -17200,7 +17208,8 @@ static void preview_sheet_begun(const EachTextLengthCfg *args)
         // the length is under R2D_SHEETS_TEXT, as checked, and fits an unsigned int
         preview->ready = EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = args->text,
                                     .length = (unsigned int)args->length, .folder = folder, .sheet = &preview->sheet,
-                                    .owner = g_skeleton_owner, .line_out = &line, .step_out = &step) == REDDO2D_READ;
+                                    .owner = g_skeleton_owner, .line_out = &line, .step_out = &step,
+                                    .missing = skeleton_editor_missing()) == REDDO2D_READ;
     }
 }
 

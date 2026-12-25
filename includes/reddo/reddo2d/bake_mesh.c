@@ -61,6 +61,25 @@ unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args)
     return 2ULL * taken * area * sizeof(Color);
 }
 
+// The pictures of a mesh whose image no art has: squares of two reds, and black
+#define MESH_MISSING_SIDE 4u
+#define MESH_MISSING_RED 0xffb01c2cu
+#define MESH_MISSING_LIGHT 0xffffb0b8u
+static Color s_mesh_missing[MESH_MISSING_SIDE * MESH_MISSING_SIDE] = {
+    MESH_MISSING_LIGHT, MESH_MISSING_RED,   MESH_MISSING_LIGHT, MESH_MISSING_RED,
+    MESH_MISSING_RED,   MESH_MISSING_LIGHT, MESH_MISSING_RED,   MESH_MISSING_LIGHT,
+    MESH_MISSING_LIGHT, MESH_MISSING_RED,   MESH_MISSING_LIGHT, MESH_MISSING_RED,
+    MESH_MISSING_RED,   MESH_MISSING_LIGHT, MESH_MISSING_RED,   MESH_MISSING_LIGHT};
+static Color s_mesh_black[1] = {0xff000000u};
+
+// the picture of a mesh whose image no art has, as `missing` of the bake asks
+static Raster mesh_missing(unsigned int missing)
+{
+    const unsigned int side = (missing == REDDO2D_MISSING_BLACK) ? 1u : MESH_MISSING_SIDE;
+    return (Raster){
+        .pixels = (missing == REDDO2D_MISSING_BLACK) ? s_mesh_black : s_mesh_missing, .width = side, .height = side};
+}
+
 unsigned int bake_mesh_kinds_found(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
@@ -79,10 +98,15 @@ unsigned int bake_mesh_kinds_found(Bake *bake)
             region->kind = BAKE_MESH_PART;
             region->image = *args->rasters[args->parts_read[region->source].file];
         }
-        if (region->kind == BAKE_NONE)
+        if ((region->kind == BAKE_NONE) && (args->missing == REDDO2D_MISSING_REFUSED))
         {
             *args->refused_out = attachment->line;
             return REDDO2D_NAME_UNKNOWN;
+        }
+        if (region->kind == BAKE_NONE)
+        {
+            region->kind = BAKE_MESH_PART;
+            region->image = mesh_missing(args->missing);
         }
     }
     return REDDO2D_READ;

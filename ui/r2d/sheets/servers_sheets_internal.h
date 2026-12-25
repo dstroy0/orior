@@ -9,8 +9,8 @@
 #include "sheets.h"
 
 // The mark of a bake. It holds the digest of the text, and the art that the skeleton names with its stamp. Then it
-// holds the refusal of the bake with its line and its step. A check whose text and art match the mark bakes nothing,
-// and takes its refusal
+// holds the refusal of the bake with its line and its step. Last is what the bake did with an image that no art has. A
+// check whose text and art match the mark bakes nothing, and takes its refusal
 typedef struct
 {
     unsigned char digest[BLAKE3_BYTES];
@@ -19,6 +19,7 @@ typedef struct
     unsigned int answer;
     unsigned int line;
     unsigned int step;
+    unsigned int missing;
 } R2dSheetMark;
 
 // A sheet as the bake makes it. It holds its mark and its head. Then it holds the movable cell of each page, of the

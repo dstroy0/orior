@@ -63,7 +63,8 @@ typedef struct
 // until reddo2d_sheet_ended, which the caller calls before it returns.
 //
 // The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
-// refusal gives back each cell that the make took
+// refusal gives back each cell that the make took. `missing` is a REDDO2D_MISSING_* of bake.h. With one that draws, art
+// that is not on the disk is art with no images
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args);
 // The skeleton of the `length` bytes at `text` read into `sheet`, with no art and no bake. The text and the cells are
 // as for reddo2d_sheet_made, and the art of the sheet is for the caller to read. The answer is REDDO2D_READ, or the
@@ -124,6 +125,7 @@ struct Reddo2dSheetCfg
     unsigned int step;
     VerbaLinea *text_out;
     const Reddo2dPose *pose_read;
+    unsigned int missing;
 };
 
 typedef struct

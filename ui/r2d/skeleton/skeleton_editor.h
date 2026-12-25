@@ -162,8 +162,9 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_SETTING_ZOOM 21u
 #define R2D_SKELETON_SETTING_ANISOTROPIC 22u
 #define R2D_SKELETON_SETTING_EDGES 23u
-#define R2D_SKELETON_SETTINGS 24u
-#define R2D_SKELETON_SETTINGS_FIRST 0x6BCF43u
+#define R2D_SKELETON_SETTING_MISSING 24u
+#define R2D_SKELETON_SETTINGS 25u
+#define R2D_SKELETON_SETTINGS_FIRST 0x16BCF43u
 
 // the kept boxes of the Dopesheet at most
 #define R2D_SKELETON_SHEET_BOXES 8u

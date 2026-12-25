@@ -19,7 +19,15 @@
 #define ART_TEXT_ENDS 96ULL
 #define ART_TEXT_GROUP 48ULL
 #define ART_TEXT_SHAPE 360ULL
-#define ART_TEXT_IMAGE 224ULL
+#define ART_TEXT_MISSING (3ULL * ART_TEXT_SHAPE)
+#define ART_TEXT_IMAGE 320ULL
+
+// the side of an image that no art has, where it gives no size. Then the colors of its ground, of its cross, and of
+// black
+#define ART_MISSING_SIDE 32u
+#define ART_MISSING_GROUND 0xb01c2cffu
+#define ART_MISSING_CROSS 0xffb0b8ffu
+#define ART_MISSING_BLACK 0x000000ffu
 
 // the significant digits of a number of the text
 #define ART_DIGITS 7u
@@ -52,11 +60,13 @@ unsigned int bake_kinds_found(Bake *bake)
         region->kind = (attachment->shapes > 0u)
                            ? BAKE_SHAPES
                            : bake_image_found(args, attachment, region->image_index, "", &region->source);
-        if (region->kind == BAKE_NONE)
+        if ((region->kind == BAKE_NONE) && (args->missing == REDDO2D_MISSING_REFUSED))
         {
             *args->refused_out = attachment->line;
             return REDDO2D_NAME_UNKNOWN;
         }
+        // an image that no art has is a region of shapes, and the bake gives it the shapes of its picture
+        region->kind = (region->kind == BAKE_NONE) ? BAKE_SHAPES : region->kind;
     }
     return REDDO2D_READ;
 }
@@ -158,6 +168,30 @@ static void art_image_size(const Reddo2dAttachment *attachment, const Raster *ra
     size[1] = tall ? (float)attachment->value[REDDO2D_ATTACHMENT_HEIGHT] : (float)raster->height;
 }
 
+// The picture of `attachment` put on the line at the size of its image, which is in no art. It has a red ground with a
+// cross, or a black ground
+static void art_missing(const Bake *bake, VerbaLinea *line, const Reddo2dAttachment *attachment)
+{
+    const Raster size = {.width = ART_MISSING_SIDE, .height = ART_MISSING_SIDE};
+    float image[2];
+    art_image_size(attachment, &size, image);
+    const float half[2] = {0.5f * image[0], 0.5f * image[1]};
+    const int black = bake->args->missing == REDDO2D_MISSING_BLACK;
+    Reddo2dShape shape = {.kind = REDDO2D_SHAPE_RECT,
+                          .color = black ? ART_MISSING_BLACK : ART_MISSING_GROUND,
+                          .number = {-half[0], -half[1], image[0], image[1]}};
+    art_shape(bake, line, &shape);
+    for (unsigned int side = 0u; !black && (side < 2u); side += 1u)
+    {
+        const float up = (side == 0u) ? half[1] : -half[1];
+        shape = (Reddo2dShape){.kind = REDDO2D_SHAPE_LINE,
+                               .color = ART_MISSING_CROSS,
+                               .stroke = 0.04f * arith_min_f32(image[0], image[1]),
+                               .number = {-0.9f * half[0], -0.9f * up, 0.9f * half[0], 0.9f * up}};
+        art_shape(bake, line, &shape);
+    }
+}
+
 // The text of the document of the shapes and the parts put on `line`. Each region of either kind is a group whose id
 // is `a` and its place. The groups go in the order of the regions, as the document keeps them
 static void art_text_put(const Bake *bake, VerbaLinea *line)
@@ -178,6 +212,10 @@ static void art_text_put(const Bake *bake, VerbaLinea *line)
         for (unsigned int shape = 0u; (region->kind == BAKE_SHAPES) && (shape < attachment->shapes); shape += 1u)
         {
             art_shape(bake, line, &skeleton->shapes[attachment->first_shape + shape]);
+        }
+        if ((region->kind == BAKE_SHAPES) && (attachment->shapes == 0u))
+        {
+            art_missing(bake, line, attachment);
         }
         if (region->kind == BAKE_PART)
         {
@@ -202,7 +240,7 @@ unsigned long long bake_art_bytes(const Reddo2dSkeleton *skeleton)
     {
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
         // each image of a sequence has a region of its own
-        bytes += (1ULL + bake_sequence_images(attachment)) * (ART_TEXT_GROUP + ART_TEXT_IMAGE);
+        bytes += (1ULL + bake_sequence_images(attachment)) * (ART_TEXT_GROUP + ART_TEXT_MISSING);
         for (unsigned int shape = 0u; shape < attachment->shapes; shape += 1u)
         {
             bytes += ART_TEXT_SHAPE + skeleton->shapes[attachment->first_shape + shape].data_length;

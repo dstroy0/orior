@@ -24,6 +24,12 @@
 
 typedef struct Reddo2dBakeCfg Reddo2dBakeCfg;
 
+// What a bake does with a region or a mesh whose image is in no art. It refuses, or it draws a picture at the size of
+// the image. It takes red or black, as the setting `Missing images` of Spine gives them
+#define REDDO2D_MISSING_REFUSED 0u
+#define REDDO2D_MISSING_SHOWN 1u
+#define REDDO2D_MISSING_BLACK 2u
+
 // The side of a page where the caller gives none, as the texture packer of Spine takes it at most. Then the pixels
 // between two frames of a page, as that packer pads them
 #define REDDO2D_BAKE_SIDE 2048u
@@ -239,6 +245,7 @@ struct Reddo2dBakeCfg
     unsigned int *box_out;
     unsigned int smoothing;
     unsigned int samples;
+    unsigned int missing;
 };
 
 typedef struct
