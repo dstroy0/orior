@@ -703,6 +703,10 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
 #define PLATFORM_PRIORITY_GUEST 2u
 #define PLATFORM_PRIORITY_IDLE 3u
 
+// This program put at `level`, one of the levels above. On Linux and macOS, WORK and RUN leave the program at the level
+// that it started at. A rise takes a right that the program does not ask for
+void platform_process_priority(unsigned int level);
+
 // The box of a confined program, which every child of it inherits. On Linux the program reads the files beneath
 // `reads`, reads and writes the files beneath `writes`, and runs the programs beneath `runs`. It also reads and runs
 // the programs of the system's own folders, and it reaches no network. On macOS the box holds the writes, the runs and

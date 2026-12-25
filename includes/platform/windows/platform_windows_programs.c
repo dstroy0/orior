@@ -330,6 +330,13 @@ static DWORD platform_start_class(unsigned int priority)
     return s_classes[(priority < 4u) ? priority : PLATFORM_PRIORITY_WORK];
 }
 
+void platform_process_priority(unsigned int level)
+{
+    // a class of 0 is no class of its own, and a program at the default level has the normal one
+    const DWORD class_of_level = platform_start_class(level);
+    (void)SetPriorityClass(GetCurrentProcess(), (class_of_level != 0u) ? class_of_level : NORMAL_PRIORITY_CLASS);
+}
+
 // a handle as the integer of a record, and back. A handle is a pointer's width, which an unsigned long long holds
 static unsigned long long platform_handle_word(HANDLE handle)
 {

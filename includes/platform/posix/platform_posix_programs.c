@@ -113,16 +113,16 @@ int platform_program_shared(const PlatformStart *start, long long *code)
     return 1;
 }
 
-// The child put at the priority of `start` before it runs its program. The call nices a guest or an idle child. A run's
-// child keeps the level that it starts at, because a raise takes a privilege that this process does not ask for. The
-// system then puts it on its processors and its policy (platform_child_placed)
-static void platform_child_lowered(const PlatformStart *start)
+// The call nices a guest or an idle program. A run keeps the level that it starts at, because a raise takes a privilege
+// that this process does not ask for. A child calls this before it runs its program. The system then puts the child on
+// its processors and its policy (platform_child_placed)
+void platform_process_priority(unsigned int level)
 {
-    if ((start->priority != PLATFORM_PRIORITY_GUEST) && (start->priority != PLATFORM_PRIORITY_IDLE))
+    if ((level != PLATFORM_PRIORITY_GUEST) && (level != PLATFORM_PRIORITY_IDLE))
     {
         return;
     }
-    const int target = (start->priority == PLATFORM_PRIORITY_IDLE) ? 19 : 10;
+    const int target = (level == PLATFORM_PRIORITY_IDLE) ? 19 : 10;
     kernel_error_set(0);
     const int current = kernel_getpriority(KERNEL_PRIO_PROCESS, 0);
     // a nicer level already set stays, as under a parent that set it so
@@ -262,7 +262,7 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
         }
     }
     platform_child_placed(start);
-    platform_child_lowered(start);
+    platform_process_priority(start->priority);
     char **const environment = platform_settings_made(start);
     if ((start->folder != NULL) && (kernel_chdir(start->folder) != 0))
     {
