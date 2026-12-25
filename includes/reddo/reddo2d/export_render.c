@@ -842,8 +842,9 @@ static void render_sound_animated(ExportRender *render, unsigned int animation, 
     }
 }
 
-// The frames of the animation of `named` in its skin, each at its file. The files go on from `*file`. The physics steps
-// through the plays of `Warm Up` first
+// The frames of the animation of `named` in its skin, each at its file. The files go on from `*file`. The physics goes
+// from the start of the play to each frame, through the plays of `Warm Up` first. Thus the FPS of the export does not
+// change it
 static unsigned int render_animation_walked(ExportRender *render, RenderFile *named, unsigned int *file)
 {
     const Reddo2dExportSettings *const settings = render->settings;
@@ -855,20 +856,24 @@ static unsigned int render_animation_walked(ExportRender *render, RenderFile *na
         .track = &render->track, .pose = &render->pose, .pose_read = &render->setup, .physics = &render->physics};
     EMBED_CALL(reddo2d_track.begun, Reddo2dPoseCfg, .skeleton_read = render->skeleton, .track = &render->track,
                .animation = named->animation, .physics = &render->physics, .loop = 1u);
-    for (double time = 0.0; time < warm; time += 1.0 / settings->fps)
-    {
-        step.time = time;
-        (void)reddo2d_track.stepped(&step);
-    }
+
     render_sound_animated(render, named->animation, run.first);
     unsigned int answer = REDDO2D_READ;
     const int apart = render_apart(settings);
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at <= run.last); at += 1u)
     {
-        step.time = warm + ((double)at / settings->fps);
-        // the last frame of the last play is the end of the animation, and not its start again
-        render->track.loop = (step.time < (end - (RENDER_FORGIVEN / settings->fps))) ? 1u : 0u;
-        (void)reddo2d_track.stepped(&step);
+        // The last frame of the last play is the end of the animation, and not its start again. The physics goes up to
+        // that end in the loop
+        const double before = end - (RENDER_FORGIVEN / settings->fps);
+        const double time = warm + ((double)at / settings->fps);
+        step.time = (time < before) ? time : before;
+        (void)reddo2d_track.forwarded(&step);
+        if (time >= before)
+        {
+            render->track.loop = 0u;
+            step.time = time;
+            (void)reddo2d_track.forwarded(&step);
+        }
         if (at >= run.first)
         {
             named->index = at;

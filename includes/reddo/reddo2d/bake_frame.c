@@ -533,7 +533,7 @@ void bake_pose_stepped(Bake *bake, unsigned int animation, double time)
     }
     else
     {
-        (void)EMBED_CALL(reddo2d_track.stepped, Reddo2dPoseCfg, .track = &bake->track, .pose = &bake->pose,
+        (void)EMBED_CALL(reddo2d_track.forwarded, Reddo2dPoseCfg, .track = &bake->track, .pose = &bake->pose,
                          .pose_read = &bake->setup, .physics = &bake->physics, .time = time);
     }
 }

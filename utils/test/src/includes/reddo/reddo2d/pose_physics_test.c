@@ -174,6 +174,36 @@ static void starts_checked(void)
               "an animation with start twice is a refusal");
 }
 
+// The place of the arm at the time 1 of a play that `forwarded` moves in `calls` equal parts
+static double forwarded_to(unsigned int calls)
+{
+    begun();
+    for (unsigned int at = 1u; at <= calls; at += 1u)
+    {
+        (void)EMBED_CALL(reddo2d_track.forwarded, Reddo2dPoseCfg, .track = &s_track, .pose = &s_pose,
+                         .pose_read = &s_setup, .physics = &s_physics, .time = (double)at / (double)calls);
+    }
+    // a place of the check is a few units
+    return (double)arm()->world_y;
+}
+
+static void forwards_checked(void)
+{
+    cli_check(
+        read_of(text_of(" y 1 gravity 10 damping 0.9 fps 60",
+                        "animation walk\ntime 0\nroot.translate(px 0 0)\ntime 1.5\nroot.translate(px 0 40)\nend\n")) ==
+            REDDO2D_READ,
+        "a play with physics and a move reads");
+    const double once = forwarded_to(1u);
+    const double coarse = forwarded_to(7u);
+    const double fine = forwarded_to(240u);
+    cli_check(!near(once, 0.0, 0.5) && near(coarse, once, 1e-5) && near(fine, once, 1e-5),
+              "a fast forward gives one pose for each count of its calls");
+    begun();
+    (void)played(0.0, 1.0);
+    cli_check(near((double)arm()->world_y, once, 1e-3), "it is the pose of a play at the FPS of the physics");
+}
+
 static void resets_checked(void)
 {
     (void)read_of(text_of(" y 1 gravity 10 damping 0.9", "animation fall\ntime 2\nroot.sway.reset()\nend\n"));
@@ -193,5 +223,6 @@ int program_main(int word_count, char **words)
     moves_checked();
     starts_checked();
     resets_checked();
+    forwards_checked();
     return cli_on_check();
 }

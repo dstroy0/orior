@@ -108,7 +108,8 @@ typedef struct
 
 // A track entry, as AnimationState of Spine plays one animation. It holds the animation and the time of the
 // animation where the play starts. Then come the time since the start and the time of the animation at the step
-// before. Last is whether the play loops: a loop goes from the start to the end, then from 0 back to the start
+// before. Then comes whether the play loops: a loop goes from the start to the end, then from 0 back to the start.
+// Last is the count of the steps of the physics that the calls of `forwarded` took
 typedef struct
 {
     unsigned int animation;
@@ -116,6 +117,7 @@ typedef struct
     double track_time;
     double last;
     unsigned int loop;
+    unsigned int steps;
 } Reddo2dTrackEntry;
 
 // A pose of `skeleton` in its skin `skin`, REDDO2D_NONE for the default skin alone. The skins of the pose follow, the
@@ -306,16 +308,23 @@ void reddo2d_track_begun(const Reddo2dPoseCfg *args);
 // the animation at its time, and the world, with the physics of `physics` in the mode `update`. A reset key that the
 // step passes brings its constraint to rest. The answer is the time of the animation
 double reddo2d_track_stepped(const Reddo2dPoseCfg *args);
+// The play of `track` moved to the time `time` as Spine fast forwards its physics. The physics steps from the start of
+// the play at the highest FPS of the physics constraints. Thus the pose at a time is the same for each count of the
+// calls before it. The pose between two steps takes a copy of the state, and the state stays at the step before. The
+// answer is that of `stepped`. One play takes the calls of one of the two alone
+double reddo2d_track_forwarded(const Reddo2dPoseCfg *args);
 
 typedef struct
 {
     void (*begun)(const Reddo2dPoseCfg *args);
     double (*stepped)(const Reddo2dPoseCfg *args);
+    double (*forwarded)(const Reddo2dPoseCfg *args);
 } Reddo2dTrackNs;
-EMBED_TABLE_LAYOUT(Reddo2dTrackNs, begun, stepped);
+EMBED_TABLE_LAYOUT(Reddo2dTrackNs, begun, stepped, forwarded);
 EMBED_TABLE_STORAGE Reddo2dTrackNs reddo2d_track EMBED_UNUSED = {
     .begun = reddo2d_track_begun,
     .stepped = reddo2d_track_stepped,
+    .forwarded = reddo2d_track_forwarded,
 };
 
 #endif

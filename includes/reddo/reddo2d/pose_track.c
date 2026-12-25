@@ -6,9 +6,16 @@
 //
 // The time of the play only grows, and the physics steps by it. The time of the animation goes from the start to the
 // end, then from 0 back to the start for a loop. A reset key brings its constraint to rest where a step passes it, as
-// PhysicsConstraintResetTimeline of Spine fires
+// PhysicsConstraintResetTimeline of Spine fires.
+//
+// A bake and an export move the play on a grid of steps, as Spine fast forwards its physics from the start. The time of
+// a step comes from its count, and thus no error of a sum grows
 #include "memoria_operor/memoria_operor.h"
 #include "pose_internal.h"
+
+// the most steps of a second of the fast forward, and the part of a second that the time of a step forgives
+#define TRACK_RATE_MOST 1000.0
+#define TRACK_FORGIVEN 1.0e-9
 
 void reddo2d_track_begun(const Reddo2dPoseCfg *args)
 {
@@ -19,6 +26,7 @@ void reddo2d_track_begun(const Reddo2dPoseCfg *args)
     track->track_time = 0.0;
     track->last = track->start;
     track->loop = args->loop;
+    track->steps = 0u;
     if (args->physics == NULL)
     {
         return;
@@ -105,4 +113,49 @@ double reddo2d_track_stepped(const Reddo2dPoseCfg *args)
                .physics_mode = REDDO2D_PHYSICS_UPDATE, .time = track->track_time);
     track->last = time;
     return time;
+}
+
+// the highest FPS of the physics constraints of `skeleton`, and 0 where it has none
+static double track_rate(const Reddo2dSkeleton *skeleton)
+{
+    double rate = 0.0;
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
+        const double own = constraint->value[REDDO2D_PHYSICS_FPS];
+        rate = ((constraint->kind == REDDO2D_CONSTRAINT_PHYSICS) && (own > rate)) ? own : rate;
+    }
+    return (rate < TRACK_RATE_MOST) ? rate : TRACK_RATE_MOST;
+}
+
+double reddo2d_track_forwarded(const Reddo2dPoseCfg *args)
+{
+    Reddo2dTrackEntry *const track = args->track;
+    const double rate = (args->physics != NULL) ? track_rate(args->pose_read->skeleton) : 0.0;
+    if (!(rate > 0.0))
+    {
+        return reddo2d_track_stepped(args);
+    }
+    Reddo2dPoseCfg step = *args;
+    const double last = args->time + TRACK_FORGIVEN;
+    double time = track->last;
+    int here = 0;
+    step.time = (double)track->steps / rate;
+    while (step.time <= last)
+    {
+        here = step.time >= (args->time - TRACK_FORGIVEN);
+        time = reddo2d_track_stepped(&step);
+        track->steps += 1u;
+        step.time = (double)track->steps / rate;
+    }
+    if (here)
+    {
+        return time;
+    }
+    Reddo2dPhysics physics = *args->physics;
+    Reddo2dTrackEntry between = *track;
+    step.physics = &physics;
+    step.track = &between;
+    step.time = args->time;
+    return reddo2d_track_stepped(&step);
 }
