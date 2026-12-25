@@ -7,6 +7,7 @@
 // frames by the system's own pace of display. A thread that finds nothing to do tests its rings again after it reads
 // the wake's generation, and sleeps on that generation. Thus a write after the test ends the sleep.
 #include "thread.h"
+#include "dialog_window.h"
 
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/command_line/command_line_base.h"
@@ -544,19 +545,19 @@ static void view_presented(const ViewThreadCtx *args)
 static void view_event(const ViewThreadCtx *args)
 {
     WindowWindow *const window = &s_view.window;
+    const DialogWindow *const dialog = EMBED_CALL(gui_dialog_window.read, DialogWindowCfg);
     switch (args->event->type)
     {
     case CLI_VIEW_EVENT_INPUT:
         // While the dialog shows, it is modal. The window that owns it takes no input but the focus that comes and goes
-        if (window->dialog.displayed && (args->event->surface == window->dialog_owner) &&
+        if (dialog->dialog.displayed && (args->event->surface == dialog->owner) &&
             (args->event->input.type != INPUT_FOCUS) && (args->event->input.type != INPUT_BLUR))
         {
             break;
         }
         if (args->event->surface == VIEW_DIALOG)
         {
-            EMBED_CALL(gui_window_dialog_input_type.input, GuiWindowInputTypeCfg, .window = window,
-                       .input = &args->event->input);
+            EMBED_CALL(gui_window_dialog_table.input, DialogWindowCfg, .input = &args->event->input);
         }
         else if (args->event->surface == VIEW_PREFERENCES)
         {
@@ -575,7 +576,7 @@ static void view_event(const ViewThreadCtx *args)
     case CLI_VIEW_EVENT_CLOSING:
         if (args->event->surface == VIEW_DIALOG)
         {
-            EMBED_CALL(gui_window_dialog_table.close, GuiWindowCfg, .window = window);
+            EMBED_CALL(gui_window_dialog_table.close, DialogWindowCfg);
         }
         else if (args->event->surface == VIEW_FLOATED)
         {
@@ -601,7 +602,7 @@ static void view_event(const ViewThreadCtx *args)
     case CLI_VIEW_EVENT_REFUSED:
         if (args->event->surface == VIEW_DIALOG)
         {
-            EMBED_CALL(gui_window_dialog_table.close, GuiWindowCfg, .window = window);
+            EMBED_CALL(gui_window_dialog_table.close, DialogWindowCfg);
             s_view.dialog_opened = 0;
             break;
         }
@@ -649,8 +650,9 @@ static void view_sized(const CliViewResizeCfg *args)
     }
     else if (args->surface == VIEW_DIALOG)
     {
-        EMBED_CALL(gui_window_dialog_width.resize, GuiWindowWidthCfg, .window = window, .width = args->width,
-                   .height = args->height, .system_scale = args->scale);
+        EMBED_CALL(gui_window_dialog_table.resize, DialogWindowCfg, .palette = window->palette, .width = args->width,
+                   .height = args->height, .system_scale = args->scale, .display_width = window->display_width,
+                   .display_height = window->display_height);
     }
     else if (args->surface == VIEW_FLOATED)
     {
@@ -813,41 +815,41 @@ static void view_preferences_follow(void)
 static void view_dialog_follow(void)
 {
     WindowWindow *const window = &s_view.window;
-    if (window->dialog.displayed && !s_view.dialog_opened)
+    const DialogWindow *const dialog = EMBED_CALL(gui_dialog_window.read, DialogWindowCfg);
+    if (dialog->dialog.displayed && !s_view.dialog_opened)
     {
-        CliViewOrder order = {
-            .type = CLI_VIEW_ORDER_DIALOG_OPEN, .surface = VIEW_DIALOG, .owner = window->dialog_owner};
-        EMBED_CALL(gui_window_dialog_wanting.want, GuiWindowDialogWantCfg, .window = window,
+        CliViewOrder order = {.type = CLI_VIEW_ORDER_DIALOG_OPEN, .surface = VIEW_DIALOG, .owner = dialog->owner};
+        EMBED_CALL(gui_window_dialog_table.want, GuiWindowDialogWantCfg, .scale = window->system_scale,
                    .width_pointer = &order.width, .height_pointer = &order.height);
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.dialog_opened = 1;
         }
     }
-    else if (!window->dialog.displayed && s_view.dialog_opened)
+    else if (!dialog->dialog.displayed && s_view.dialog_opened)
     {
         const CliViewOrder order = {
-            .type = CLI_VIEW_ORDER_DIALOG_CLOSE, .surface = VIEW_DIALOG, .owner = window->dialog_owner};
+            .type = CLI_VIEW_ORDER_DIALOG_CLOSE, .surface = VIEW_DIALOG, .owner = dialog->owner};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.dialog_opened = 0;
             s_view.presenting_dialog = 0;
         }
     }
-    if (s_view.dialog_opened && window->dialog_pending && !s_view.presenting_dialog)
+    if (s_view.dialog_opened && dialog->pending && !s_view.presenting_dialog)
     {
-        EMBED_CALL(gui_window_dialog_table.draw, GuiWindowCfg, .window = window);
-        if (window->dialog_raster.pixels != NULL)
+        EMBED_CALL(gui_window_dialog_table.draw, DialogWindowCfg, .palette = window->palette);
+        if (dialog->raster.pixels != NULL)
         {
             ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_DIALOG);
             if (map != NULL)
             {
-                EMBED_CALL(gui_window_dialog_hits_table.hits, GuiWindowHitsCfg, .window = window, .hits = map);
+                EMBED_CALL(gui_window_dialog_table.hits, DialogWindowCfg, .hits = map);
                 EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_DIALOG);
             }
             const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
                                         .surface = VIEW_DIALOG,
-                                        .raster = window->dialog_raster,
+                                        .raster = dialog->raster,
                                         .border_active = window->palette->signal,
                                         .border_inactive = window->palette->line};
             if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
@@ -856,7 +858,7 @@ static void view_dialog_follow(void)
             }
             else
             {
-                window->dialog_pending = 1;
+                EMBED_CALL(gui_dialog_window.owed, DialogWindowCfg);
             }
         }
     }
@@ -872,8 +874,8 @@ static void view_floated_follow(void)
     if (floated && !s_view.floated_opened)
     {
         CliViewOrder order = {.type = CLI_VIEW_ORDER_FLOATED_OPEN, .surface = VIEW_FLOATED};
-        EMBED_CALL(gui_window_floated.want, GuiWindowDialogWantCfg, .window = window, .width_pointer = &order.width,
-                   .height_pointer = &order.height);
+        EMBED_CALL(gui_window_floated.want, GuiWindowDialogWantCfg, .scale = window->frame.scale,
+                   .width_pointer = &order.width, .height_pointer = &order.height);
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.floated_opened = 1;
@@ -1020,14 +1022,16 @@ static void view_frame(void)
 static void view_pointer_follow(void)
 {
     WindowWindow *const window = &s_view.window;
+    const DialogWindow *const dialog = EMBED_CALL(gui_dialog_window.read, DialogWindowCfg);
+    Pointer *const dialog_pointer = EMBED_CALL(gui_dialog_window.pointer, DialogWindowCfg);
     Pointer *record = &window->pointer;
     unsigned int surface = VIEW_MAIN;
     int scale = window->frame.scale;
-    if (window->dialog_pointer.shown && window->dialog.displayed)
+    if (dialog_pointer->shown && dialog->dialog.displayed)
     {
-        record = &window->dialog_pointer;
+        record = dialog_pointer;
         surface = VIEW_DIALOG;
-        scale = window->dialog.scale;
+        scale = dialog->dialog.scale;
     }
     else if (window->preferences_view.pointer.shown && window->preferences_view.preferences.displayed)
     {

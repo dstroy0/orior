@@ -15,6 +15,7 @@
 #include "includes/editor/view.h"
 #include "includes/messages/messages.h"
 #include "includes/plugins/plugins.h"
+#include "ui/gui/src/dialog_window.h"
 #include "ui/gui/src/window_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -224,6 +225,7 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #undef cli_trust_folder
 #undef cli_scripts_question_table
 #undef cli_save_commands_all
+#include "ui/gui/src/dialog_window.c"
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) entry_(&(ArgsType_){__VA_ARGS__})
 
@@ -392,7 +394,7 @@ void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_o
 static void trust_answered(int asked, unsigned int type, unsigned int button)
 {
     s_test_window.trust_asked = asked;
-    s_test_window.dialog_answer = (DialogChange){type, button};
+    s_dialog_window.answer = (DialogChange){type, button};
     window_trust_answered(&(GuiWindowCtx){.window = &s_test_window});
 }
 
@@ -428,9 +430,9 @@ void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refus
     s_test_window.trust_asked = 1;
     rights_asked();
     s_test_window.trust_asked = 0;
-    s_test_window.dialog.displayed = 1;
+    s_dialog_window.dialog.displayed = 1;
     rights_asked();
-    s_test_window.dialog.displayed = 0;
+    s_dialog_window.dialog.displayed = 0;
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     // no question that waits, then one asked, then one whose dialog does not open
     s_question_waits = 0;
@@ -463,7 +465,7 @@ void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refus
 static void rights_answered(int asked, unsigned int type, unsigned int button)
 {
     s_test_window.rights_asked = asked;
-    s_test_window.dialog_answer = (DialogChange){type, button};
+    s_dialog_window.answer = (DialogChange){type, button};
     window_rights_answered(&(GuiWindowCtx){.window = &s_test_window});
 }
 

@@ -21,6 +21,7 @@
 #include "../../cli/src/command_line/view_panes.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "chrome.h"
+#include "dialog_window.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
 #include "hover.h"
@@ -186,7 +187,6 @@ typedef struct WindowWindow
     // the same for each time that a command asked to minimize the window
     unsigned int displays_moved;
     unsigned int minimized_asked;
-    Pointer dialog_pointer;
     // Preferences, with its window's rasters and pointer
     GuiPreferencesView preferences_view;
     unsigned int display_width;
@@ -236,17 +236,6 @@ typedef struct WindowWindow
     // the union of the parts of the frame that changed since it was last displayed, empty for none; a frame owed whole,
     // `pending`, draws it all
     Rect damage;
-    Dialog dialog;
-    Raster dialog_raster;
-    unsigned long long dialog_capacity;
-    Background dialog_ground;
-    Raster dialog_ground_raster;
-    Raster dialog_ground_next;
-    int dialog_pending;
-    int dialog_system_scale;
-    unsigned int dialog_owner;
-    int dialog_held;
-    DialogChange dialog_answer;
     // The window beside the main one, which holds a tool, the view over the editor or the preview (view_panes.h). The
     // pane state of a tool in it is the tool's own in `panes`. First the frame that its pane or the terminal draws in.
     // Next the screen of the terminal that a drag began in, one past it, 0 for none.
@@ -653,109 +642,6 @@ typedef struct
 EMBED_TABLE_LAYOUT(CliWindowIconNs, icon);
 EMBED_TABLE_STORAGE CliWindowIconNs cli_window_icon EMBED_UNUSED = {
     .icon = gui_window_icon,
-};
-
-// The dialog's system window (window.c) is modal over the surface that owns it. A caller asks it with the
-// texts and the surface that owns it. Where `held` is 1, the open interface command takes the answer. The answer is
-// the pressed button's label, or nothing for a close. Else `dialog_answer` keeps the answer for the caller. The
-// dialog shows one ask at a time and refuses a second ask while one shows.
-typedef struct GuiWindowDialogAskCfg GuiWindowDialogAskCfg;
-typedef struct GuiWindowDialogWantCfg GuiWindowDialogWantCfg;
-int gui_window_dialog_ask(const GuiWindowDialogAskCfg *args);
-// the size the dialog's client wants at the main window's scale
-void gui_window_dialog_want(const GuiWindowDialogWantCfg *args);
-// Its client takes the size at the scale the system draws it at. Then an input in it, and where the pointer on the
-// input is. Then what a pixel is on, written into `hits`, and its frame drawn into its own raster. Last, the dialog
-// closed with no answer, as the system asks
-void gui_window_dialog_resize(const GuiWindowWidthCfg *args);
-void gui_window_dialog_input(const GuiWindowInputTypeCfg *args);
-unsigned int gui_window_dialog_hit(const GuiWindowInputCfg *args);
-void gui_window_dialog_hits(const GuiWindowHitsCfg *args);
-void gui_window_dialog_draw(const GuiWindowCfg *args);
-void gui_window_dialog_close(const GuiWindowCfg *args);
-struct GuiWindowDialogAskCfg
-{
-    WindowWindow *window;
-    unsigned int owner;
-    const char *title;
-    const char *body;
-    const char *const *labels;
-    unsigned int count;
-    unsigned int preferred;
-    int held;
-    int error;
-};
-
-struct GuiWindowDialogWantCfg
-{
-    WindowWindow *window;
-    unsigned int *width_pointer;
-    unsigned int *height_pointer;
-};
-
-typedef struct
-{
-    int (*ask)(const GuiWindowDialogAskCfg *args);
-} GuiWindowDialogAskNs;
-EMBED_TABLE_LAYOUT(GuiWindowDialogAskNs, ask);
-EMBED_TABLE_STORAGE GuiWindowDialogAskNs gui_window_dialog_asking EMBED_UNUSED = {
-    .ask = gui_window_dialog_ask,
-};
-
-typedef struct
-{
-    void (*want)(const GuiWindowDialogWantCfg *args);
-} GuiWindowDialogWantNs;
-EMBED_TABLE_LAYOUT(GuiWindowDialogWantNs, want);
-EMBED_TABLE_STORAGE GuiWindowDialogWantNs gui_window_dialog_wanting EMBED_UNUSED = {
-    .want = gui_window_dialog_want,
-};
-
-typedef struct
-{
-    void (*resize)(const GuiWindowWidthCfg *args);
-} GuiWindowDialogWidthNs;
-EMBED_TABLE_LAYOUT(GuiWindowDialogWidthNs, resize);
-EMBED_TABLE_STORAGE GuiWindowDialogWidthNs gui_window_dialog_width EMBED_UNUSED = {
-    .resize = gui_window_dialog_resize,
-};
-
-typedef struct
-{
-    void (*input)(const GuiWindowInputTypeCfg *args);
-} GuiWindowDialogInputTypeNs;
-EMBED_TABLE_LAYOUT(GuiWindowDialogInputTypeNs, input);
-EMBED_TABLE_STORAGE GuiWindowDialogInputTypeNs gui_window_dialog_input_type EMBED_UNUSED = {
-    .input = gui_window_dialog_input,
-};
-
-typedef struct
-{
-    unsigned int (*hit)(const GuiWindowInputCfg *args);
-} GuiWindowDialogInputNs;
-EMBED_TABLE_LAYOUT(GuiWindowDialogInputNs, hit);
-EMBED_TABLE_STORAGE GuiWindowDialogInputNs gui_window_dialog_input_hit EMBED_UNUSED = {
-    .hit = gui_window_dialog_hit,
-};
-
-typedef struct
-{
-    void (*hits)(const GuiWindowHitsCfg *args);
-} GuiWindowDialogHitsNs;
-EMBED_TABLE_LAYOUT(GuiWindowDialogHitsNs, hits);
-EMBED_TABLE_STORAGE GuiWindowDialogHitsNs gui_window_dialog_hits_table EMBED_UNUSED = {
-    .hits = gui_window_dialog_hits,
-};
-
-typedef struct
-{
-    void (*draw)(const GuiWindowCfg *args);
-    void (*close)(const GuiWindowCfg *args);
-} GuiWindowDialogNs;
-EMBED_TABLE_LAYOUT(GuiWindowDialogNs, draw, close);
-EMBED_TABLE_STORAGE GuiWindowDialogNs gui_window_dialog_table EMBED_UNUSED = {
-    .draw = gui_window_dialog_draw,
-    .close = gui_window_dialog_close,
 };
 
 // The floated tool's system window (window.c) shows one tool's pane beside the main window. The size its client

@@ -8,6 +8,7 @@
 #include "includes/editor/view.h"
 #include "includes/messages/messages.h"
 #include "includes/plugins/plugins.h"
+#include "ui/gui/src/dialog_window.h"
 #include "ui/gui/src/window_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -112,14 +113,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/gui/src/test_window_runs/test_window_runs.c");
-  run_test(test_a_tool_is_found_by_its_name, "test_a_tool_is_found_by_its_name", 284);
-  run_test(test_the_place_on_display_is_its_file_and_its_cursors_line, "test_the_place_on_display_is_its_file_and_its_cursors_line", 295);
-  run_test(test_the_margin_is_the_formatters_width_of_the_editors_file, "test_the_margin_is_the_formatters_width_of_the_editors_file", 324);
-  run_test(test_a_notice_of_a_failure_names_what_failed, "test_a_notice_of_a_failure_names_what_failed", 352);
-  run_test(test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing, "test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing", 366);
-  run_test(test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing, "test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing", 399);
-  run_test(test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right, "test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right", 422);
-  run_test(test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked, "test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked", 470);
+  run_test(test_a_tool_is_found_by_its_name, "test_a_tool_is_found_by_its_name", 286);
+  run_test(test_the_place_on_display_is_its_file_and_its_cursors_line, "test_the_place_on_display_is_its_file_and_its_cursors_line", 297);
+  run_test(test_the_margin_is_the_formatters_width_of_the_editors_file, "test_the_margin_is_the_formatters_width_of_the_editors_file", 326);
+  run_test(test_a_notice_of_a_failure_names_what_failed, "test_a_notice_of_a_failure_names_what_failed", 354);
+  run_test(test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing, "test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing", 368);
+  run_test(test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing, "test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing", 401);
+  run_test(test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right, "test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right", 424);
+  run_test(test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked, "test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked", 472);
 
   return UNITY_END();
 }

@@ -47,6 +47,7 @@
 #include "../../../../../ui/cli/src/plugins/templates.h"
 #include "../../../../../ui/cli/src/preview/preview.h"
 #include "../../../../../ui/cli/src/tests/testing.h"
+#include "../../../../../ui/gui/src/dialog_window.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
@@ -4447,7 +4448,9 @@ static void file_checked(void)
             // Explicit cast widens the index the view count bounds
             mmgr_line_decimal(&edited_line, (embed_u64)editor_view_displayed(), 1u);
         }
-        mmgr_line_put(&edited_line, s_window.dialog.displayed ? ", dialog up" : ", dialog down");
+        mmgr_line_put(&edited_line, EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.displayed
+                                        ? ", dialog up"
+                                        : ", dialog down");
         mmgr_line_put(&edited_line, terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"})
                                         ? ", terminal keys"
                                         : ", editor keys");
@@ -4512,10 +4515,11 @@ static void file_checked(void)
     int trusted = 0;
     cli_check(!cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}),
               "the tree has no trust answer yet");
-    cli_check(asked("manage-workspace-trust", NULL) && s_window.dialog.displayed && s_window.trust_asked &&
-                  same(s_window.dialog.label[0], "Trust"),
+    cli_check(asked("manage-workspace-trust", NULL) &&
+                  EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.displayed && s_window.trust_asked &&
+                  same(EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.label[0], "Trust"),
               "trust-tree asks in the dialog");
-    s_window.dialog_answer = (DialogChange){DIALOG_ANSWERED, 0u};
+    EMBED_CALL(gui_window_dialog_table.input, DialogWindowCfg, .input = &(Input){.type = INPUT_KEY, .name = "Enter"});
     stepped();
     cli_check(!s_window.trust_asked && cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}) &&
                   trusted,
