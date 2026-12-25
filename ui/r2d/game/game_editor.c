@@ -2901,7 +2901,7 @@ static int game_create_parent_written(const GameCreateParentCfg *args)
 // as the write of a parent does (game_editor.c)
 
 // The frame of the room in the game editor (game_editor.h). The draw copies the show of the game
-// compositor (game_compositor/game_frame.c) at the scale of the view. The cell of the frame is on the persistent tier.
+// compositor (ui/reddo2d/game_frame.c) at the scale of the view. The cell of the frame is on the persistent tier.
 // The frame lives as long as the game of the editor, as the view of the runner does.
 //
 // A Scene with a zoom below 1 has a second raster, which holds the mean of each square of the frame. Both rasters take

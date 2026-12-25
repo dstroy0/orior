@@ -11,7 +11,6 @@
 #include "../../includes/messages/messages.h"
 #include "../../includes/pool/pool.h"
 #include "../../includes/raster/raster.h"
-#include "../../includes/reddo/reddo2d/reddo_icon.h"
 #include "../../includes/servers/servers_internal.h"
 #include "../../includes/system_calls/query_calls.h"
 #include "../../includes/system_calls/system_calls.h"

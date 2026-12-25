@@ -4,7 +4,7 @@
 # build.sh: r2d, `build.sh [target]`, into build/cli/<target>/ under its name in bin_names.tsv. It links its own
 # sources with the system's body of the window and with the archive of ui/cli/build.sh window-library. It links the
 # library of ui/cli/build.sh library too. The shape copies the build of the game compositor
-# (includes/reddo/reddo2d/game_compositor/build.sh). The compiler is CC where the caller sets it, else clang.
+# (ui/reddo2d/build.sh). The compiler is CC where the caller sets it, else clang.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
@@ -74,7 +74,7 @@ cmp -s "$OUT/r2d_bundled.now" "$OUT/r2d_bundled.c" || cp "$OUT/r2d_bundled.now" 
 # on Windows the program holds the icon of reddo, which the shell shows for its file and in the taskbar
 case "$TARGET" in
     *windows*)
-        ( cd "$TOP/includes/reddo/reddo2d" && llvm-rc -no-preprocess -fo "$OUT/$NAME.res" reddo.rc ) ||
+        ( cd "$TOP/ui/reddo2d" && llvm-rc -no-preprocess -fo "$OUT/$NAME.res" reddo.rc ) ||
             { echo "  build failed: the resources of $NAME did not compile"; exit 1; }
         LIBRARIES+=("$OUT/$NAME.res") ;;
     *) ;;

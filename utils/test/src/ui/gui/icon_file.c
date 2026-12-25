@@ -6,11 +6,12 @@
 // 32-bit bitmap with its alpha and an empty mask
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/reddo/reddo2d/reddo_icon.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/pages.h"
+#include "../../../../../includes/window/path_icon.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/window.h"
+#include "../../../../../ui/reddo2d/reddo_icon.h"
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows
 static const unsigned int s_sizes[] = {16u, 24u, 32u, 48u, 64u, 128u, 256u};
@@ -30,7 +31,7 @@ typedef struct
 // the window that the draw of the eye reads its icons and its colors from
 static WindowWindow s_window;
 // the pixels of one icon, at the largest side
-static Color s_pixels[REDDO_ICON_SIDE * REDDO_ICON_SIDE];
+static Color s_pixels[PATH_ICON_SIDE * PATH_ICON_SIDE];
 
 static void put_line(const char *name, const char *text)
 {
@@ -76,7 +77,7 @@ static int eye_drawn(unsigned int size)
 static int prism_drawn(unsigned int size)
 {
     const Raster icon = {.width = size, .height = size, .pixels = s_pixels};
-    return EMBED_CALL(reddo_icon.drawn, ReddoIconCfg, .raster = &icon, .owner = g_raster_owner);
+    return EMBED_CALL(path_icon.drawn, PathIconCfg, .icon = &s_reddo_icon, .raster = &icon, .owner = g_raster_owner);
 }
 
 // the pixels of the program put on the line as one image of the file at `size`

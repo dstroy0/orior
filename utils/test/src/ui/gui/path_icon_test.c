@@ -1,34 +1,36 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// reddo_icon_test.c: the check of the icon of reddo. The prism has its three sides, one beam at its left and three at
-// its right, and its hollows show the ground. Each size has the prism, and each pixel is opaque. A raster with no size,
-// past the most, or not a square is a refusal. The pair for a window has the two sides that the systems take
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/reddo/reddo2d/reddo_icon.h"
-#include "../../../../../../includes/window_thread/window_thread_calls.h"
-#include "../../../ui/cli/cli_check.h"
+// path_icon_test.c: the check of the draw of an icon, on the icon of reddo. The prism has its three sides, one beam at
+// its left and three at its right, and its hollows show the ground. Each size has the prism, and each pixel is opaque.
+// A raster with no size, past the most, or not a square is a refusal. The pair for a window has the two sides that the
+// systems take
+#include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/window/path_icon.h"
+#include "../../../../../includes/window_thread/window_thread_calls.h"
+#include "../../../../../ui/reddo2d/reddo_icon.h"
+#include "../cli/cli_check.h"
 
 // the units of the square of the icon, 768 across
 #define CHECK_UNITS 768u
 
-static Color s_pixels[REDDO_ICON_SIDE * REDDO_ICON_SIDE];
+static Color s_pixels[PATH_ICON_SIDE * PATH_ICON_SIDE];
 
 // the icon drawn at `width` by `height` into the pixels of the check: the answer
 static int drawn(unsigned int width, unsigned int height)
 {
     const Raster raster = {.width = width, .height = height, .pixels = s_pixels};
-    return EMBED_CALL(reddo_icon.drawn, ReddoIconCfg, .raster = &raster, .owner = g_view_owner);
+    return EMBED_CALL(path_icon.drawn, PathIconCfg, .icon = &s_reddo_icon, .raster = &raster, .owner = g_view_owner);
 }
 
 // the color of the icon of the largest side at x, y of its units
 static Color at(unsigned int x, unsigned int y)
 {
-    return s_pixels[(((y * REDDO_ICON_SIDE) / CHECK_UNITS) * REDDO_ICON_SIDE) + ((x * REDDO_ICON_SIDE) / CHECK_UNITS)];
+    return s_pixels[(((y * PATH_ICON_SIDE) / CHECK_UNITS) * PATH_ICON_SIDE) + ((x * PATH_ICON_SIDE) / CHECK_UNITS)];
 }
 
 static void shape_checked(void)
 {
-    cli_check(drawn(REDDO_ICON_SIDE, REDDO_ICON_SIDE), "the icon draws at its largest side");
+    cli_check(drawn(PATH_ICON_SIDE, PATH_ICON_SIDE), "the icon draws at its largest side");
     cli_check((at(384u, 624u) == REDDO_ICON_MARK) && (at(155u, 545u) == REDDO_ICON_MARK) &&
                   (at(612u, 545u) == REDDO_ICON_MARK),
               "the prism has its base and its two sides");
@@ -72,7 +74,7 @@ static void sizes_checked(void)
 
 static void refusals_checked(void)
 {
-    cli_check(!drawn(0u, 0u) && !drawn(32u, 16u) && !drawn(REDDO_ICON_SIDE + 1u, REDDO_ICON_SIDE + 1u),
+    cli_check(!drawn(0u, 0u) && !drawn(32u, 16u) && !drawn(PATH_ICON_SIDE + 1u, PATH_ICON_SIDE + 1u),
               "no side, two sides that differ and a side past the most are refusals");
 }
 
@@ -80,8 +82,8 @@ static void window_checked(void)
 {
     Raster title;
     Raster taskbar;
-    const int answer =
-        EMBED_CALL(reddo_icon.window, ReddoIconCfg, .title = &title, .taskbar = &taskbar, .owner = g_view_owner);
+    const int answer = EMBED_CALL(path_icon.window, PathIconCfg, .icon = &s_reddo_icon, .title = &title,
+                                  .taskbar = &taskbar, .owner = g_view_owner);
     cli_check(answer && (title.width == THREAD_ICON_SMALL) && (title.height == THREAD_ICON_SMALL) &&
                   (taskbar.width == ICON_LARGE) && (taskbar.height == ICON_LARGE),
               "a window takes the icon at the two sides of the systems");

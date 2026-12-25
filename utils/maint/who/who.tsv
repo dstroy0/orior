@@ -3289,9 +3289,9 @@ number	source
 0x0cdb	includes/reddo/reddo2d/bake_pack.c
 0x0cdc	includes/reddo/reddo2d/game.c
 0x0cdd	includes/reddo/reddo2d/game.h
-0x0cde	includes/reddo/reddo2d/game_compositor/game_compositor.h
-0x0cdf	includes/reddo/reddo2d/game_compositor/game_frame.c
-0x0ce0	includes/reddo/reddo2d/game_compositor/main.c
+0x0cde	ui/reddo2d/game_compositor.h
+0x0cdf	ui/reddo2d/game_frame.c
+0x0ce0	ui/reddo2d/main.c
 0x0ce1	includes/reddo/reddo2d/game_internal.h
 0x0ce2	includes/reddo/reddo2d/game_rule.c
 0x0ce3	includes/reddo/reddo2d/game_statement.c
@@ -3990,8 +3990,8 @@ number	source
 0x0f98	includes/reddo/reddo2d/edit_vertex_tool.c
 0x0f99	includes/reddo/reddo2d/mesh.c
 0x0f9a	includes/reddo/reddo2d/mesh.h
-0x0f9b	includes/reddo/reddo2d/reddo_icon.c
-0x0f9c	includes/reddo/reddo2d/reddo_icon.h
+0x0f9b	includes/window/path_icon.c
+0x0f9c	includes/window/path_icon.h
 0x0f9d	includes/reddo/reddo2d/svg_paint_internal.h
 0x0f9e	includes/regexp/regexp_names.c
 0x0f9f	utils/test/includes/codecs/kcr/kcr_damage_check.c
@@ -4007,7 +4007,7 @@ number	source
 0x0fa9	utils/test/src/includes/reddo/reddo2d/edit_mesh_vertex_test.c
 0x0faa	utils/test/src/includes/reddo/reddo2d/edit_parent_test.c
 0x0fab	utils/test/src/includes/reddo/reddo2d/mesh_test.c
-0x0fac	utils/test/src/includes/reddo/reddo2d/reddo_icon_test.c
+0x0fac	utils/test/src/ui/gui/path_icon_test.c
 0x0fad	utils/test/src/platform/platform_device_bound_test.cu
 0x0fae	utils/test/src/platform/platform_device_close_test.cu
 0x0faf	utils/test/src/ui/r2d/console_test.c

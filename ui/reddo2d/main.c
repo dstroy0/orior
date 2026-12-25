@@ -6,16 +6,16 @@
 // it opens the window at the largest whole scale of the view that fits three quarters of that monitor, and runs it. A
 // save under the folder of the game gives back the cells of the play and takes them again. The frame and the window
 // stay. As the window closes, it writes the record and gives each cell back
-#include "../../../arith/arith.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../system_calls/system_calls.h"
-#include "../answer.h"
-#include "../game_internal.h"
-#include "../play_internal.h"
-#include "../reddo_icon.h"
+#include "../../includes/arith/arith.h"
+#include "../../includes/pool/pool.h"
+#include "../../includes/reddo/reddo2d/answer.h"
+#include "../../includes/reddo/reddo2d/game_internal.h"
+#include "../../includes/reddo/reddo2d/play_internal.h"
+#include "../../includes/system_calls/query_calls.h"
+#include "../../includes/system_calls/system_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_compositor.h"
+#include "reddo_icon.h"
 
 // The pool of the game compositor, the regions of the temporary tier among them. The frames of a skeleton bake at the
 // scale of the window, and thus they take the square of the scale times their pixels. A game on a large monitor needs
@@ -190,7 +190,8 @@ static int game_window_opened(GameCompositor *game)
     // the system copies both icons, and the window opens without them where the pool has no cell
     Raster title;
     Raster taskbar;
-    if (EMBED_CALL(reddo_icon.window, ReddoIconCfg, .title = &title, .taskbar = &taskbar, .owner = g_game_owner))
+    if (EMBED_CALL(path_icon.window, PathIconCfg, .icon = &s_reddo_icon, .title = &title, .taskbar = &taskbar,
+                   .owner = g_game_owner))
     {
         EMBED_CALL(system_title_icon.icon, SystemTitleIconCfg, .system = game->system, .title_icon = &title,
                    .taskbar_icon = &taskbar);

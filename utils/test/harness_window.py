@@ -824,7 +824,7 @@ def cmd_icon(a):
     import harness_cli
     import shutil
 
-    icons = (("orior.ico", ("ui", "gui", "src")), ("reddo.ico", ("includes", "reddo", "reddo2d")))
+    icons = (("orior.ico", ("ui", "gui", "src")), ("reddo.ico", ("ui", "reddo2d")))
     written = [os.path.join(ROOT, "build", "gui_test", name) for name, _ in icons]
     for path in written:
         if os.path.exists(path):

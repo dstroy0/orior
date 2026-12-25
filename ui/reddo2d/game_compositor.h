@@ -21,9 +21,9 @@
 // (main.c, game_frame.c)
 #ifndef REDDO2D_GAME_COMPOSITOR_H
 #define REDDO2D_GAME_COMPOSITOR_H
-#include "../../../window/system.h"
-#include "../replay.h"
-#include "../runner.h"
+#include "../../includes/reddo/reddo2d/replay.h"
+#include "../../includes/reddo/reddo2d/runner.h"
+#include "../../includes/window/system.h"
 
 // what the game does with a replay file: nothing, a record, or a play again
 #define GAME_REPLAY_NONE 0u

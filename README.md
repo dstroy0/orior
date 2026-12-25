@@ -77,7 +77,7 @@ of the regions of an atlas.
 - **Physics** ([`includes/reddo/physics/`](includes/reddo/physics)). One fixed step moves the pose of
   a skeleton and the world of a game. The world moves in 16.16 fixed point. Thus the same inputs give
   the same places on each run. A ragdoll is points that joints link, and a joint can have limits.
-- **The game compositor** ([`includes/reddo/reddo2d/game_compositor/`](includes/reddo/reddo2d/game_compositor)),
+- **The game compositor** ([`ui/reddo2d/`](ui/reddo2d)),
   the program `reddo2d`, plays a `.game` in a window of its own. It records the inputs of a play,
   and it plays a record again.
 
@@ -173,7 +173,7 @@ The atlas unpacks all the same.
 ui/cli/build.sh library                          # the library that each program links
 ui/cli/build.sh window-library                   # the objects of the window, for r2d
 ui/r2d/build.sh                                  # r2d, into build/cli/<target>/
-includes/reddo/reddo2d/game_compositor/build.sh  # reddo2d, into build/cli/<target>/
+ui/reddo2d/build.sh  # reddo2d, into build/cli/<target>/
 imp tab tab-open-as examples/reddo2d/raze.skeleton skeleton  # the skeleton in r2d, with tab open
 imp r2d import-spine art/hero.json                           # a Spine JSON export into r2d
 build/cli/<target>/reddo2d examples/reddo2d/demo.game          # the demo game

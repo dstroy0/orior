@@ -8,7 +8,7 @@
 // It reads the catalog of the commands first. It takes the block and the glyphs at the size of the largest monitor, and
 // begins the chrome. It opens the window at the width of tab on that monitor, opens its door on the tree, and runs
 // the window until it closes. As the window closes, it closes the door and gives each part back. The shape copies the
-// game compositor (includes/reddo/reddo2d/game_compositor/main.c)
+// game compositor (ui/reddo2d/main.c)
 #include "r2d.h"
 #include "../../includes/command_line/command_line_base.h"
 #include "../../includes/command_line/commands.h"
@@ -19,7 +19,6 @@
 #include "../../includes/messages/messages.h"
 #include "../../includes/pool/pool.h"
 #include "../../includes/raster/raster.h"
-#include "../../includes/reddo/reddo2d/reddo_icon.h"
 #include "../../includes/servers/servers_internal.h"
 #include "../../includes/system_calls/query_calls.h"
 #include "../../includes/system_calls/system_calls.h"
@@ -38,6 +37,7 @@
 #include "../../includes/window/menubar.h"
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
+#include "../../includes/window/path_icon.h"
 #include "../../includes/window/pointer.h"
 #include "../../includes/window/preferences_view.h"
 #include "../../includes/window/statusbar.h"
@@ -45,6 +45,7 @@
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
+#include "../reddo2d/reddo_icon.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d_bar.h"
@@ -375,7 +376,8 @@ static int r2d_window_opened(R2d *r2d)
     // the system copies both icons, and the window opens without them where the pool has no cell
     Raster title;
     Raster taskbar;
-    if (EMBED_CALL(reddo_icon.window, ReddoIconCfg, .title = &title, .taskbar = &taskbar, .owner = g_r2d_owner))
+    if (EMBED_CALL(path_icon.window, PathIconCfg, .icon = &s_reddo_icon, .title = &title, .taskbar = &taskbar,
+                   .owner = g_r2d_owner))
     {
         EMBED_CALL(system_title_icon.icon, SystemTitleIconCfg, .system = r2d->system, .title_icon = &title,
                    .taskbar_icon = &taskbar);

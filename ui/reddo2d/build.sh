@@ -7,7 +7,7 @@
 # The compiler is CC where the caller sets it, else clang.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOP="$(cd "$HERE/../../../.." && pwd)"
+TOP="$(cd "$HERE/../.." && pwd)"
 CC="${CC:-clang}"
 
 # the system's body for this machine, with the libraries it links
@@ -44,7 +44,7 @@ esac
 # MMgr's include roots and capabilities, and the window block's own parts, as ui/cli/build.sh gives them. The regions
 # of the pool are those of reddo
 MMGR="$TOP/includes/mmgr"
-source "$HERE/../pool_words.sh"
+source "$TOP/includes/reddo/reddo2d/pool_words.sh"
 MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/include" -DMMGR_ENABLE_DMA=0
     -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
     -DMMGR_CARCER_OWNERS=1024u -include "$TOP/ui/cli/src/cli_owners.h"
@@ -59,7 +59,7 @@ OUT="$TOP/build/cli/$TARGET"
 # on Windows the program holds the icon of reddo, which the shell shows for its file and in the taskbar
 case "$TARGET" in
     *windows*)
-        ( cd "$TOP/includes/reddo/reddo2d" && llvm-rc -no-preprocess -fo "$OUT/$NAME.res" reddo.rc ) ||
+        ( cd "$HERE" && llvm-rc -no-preprocess -fo "$OUT/$NAME.res" reddo.rc ) ||
             { echo "  build failed: the resources of $NAME did not compile"; exit 1; }
         LIBRARIES+=("$OUT/$NAME.res") ;;
     *) ;;
