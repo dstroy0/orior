@@ -624,7 +624,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     {
         return stroked;
     }
-    if (EMBED_CALL(skeletonview_parent_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+    if (EMBED_CALL(skeletonview_click_still, SkeletonviewCtx, .work = args) ||
+        EMBED_CALL(skeletonview_parent_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_drawn_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_camera_moved, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &laid.panels) ||
@@ -797,6 +798,7 @@ static void skeletonview_released(const WorkCfg *args)
     EMBED_CALL(skeletonview_weights_clicked, SkeletonviewCtx, .work = args, .shown = &shown);
     (void)EMBED_CALL(r2d_skeleton_playback.released, R2dSkeletonEditorCfg, .key = shown.key);
     EMBED_CALL(skeletonview_item_released, SkeletonviewCtx, .work = args);
+    EMBED_CALL(skeletonview_click_released, SkeletonviewCtx, .work = args);
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 
@@ -828,8 +830,35 @@ static void skeletonview_pointed(const WorkCfg *args)
                .at = inside ? 1u : 0u);
 }
 
+// The press of the middle button with Middle mouse pans on. It pans the viewport, the view at the foot, or the frame of
+// the Outline or of the preview of an export
+static unsigned int skeletonview_middle_panned(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    if (work->index == R2D_SKELETONVIEW_VIEWPORT)
+    {
+        EMBED_CALL(skeletonview_camera_middle_press, SkeletonviewCtx, .work = work, .laid = args->laid);
+        return WORK_TAKEN;
+    }
+    if ((work->index >= R2D_SKELETONVIEW_PANE(0u)) && (work->index < R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANES)))
+    {
+        const unsigned int pane = (work->index - R2D_SKELETONVIEW_PANE(0u)) / R2D_SKELETONVIEW_PANE_SPAN;
+        const int pans = (pane == R2D_SKELETON_PANE_OUTLINE) || (pane == R2D_SKELETON_PANE_EXPORT);
+        return pans ? EMBED_CALL(skeletonview_panes_right_press, SkeletonviewCtx, .work = work, .shown = args->shown,
+                                 .laid = args->laid)
+                    : WORK_PASSED;
+    }
+    // the foot takes the press as one of the right button in empty room, which pans
+    WorkCfg room = *work;
+    room.index = R2D_SKELETONVIEW_SHEET;
+    return (args->shown->tab == R2D_SKELETON_EDITOR_GRAPH)
+               ? EMBED_CALL(skeletonview_graph_right_press, SkeletonviewCtx, .work = &room, .shown = args->shown,
+                            .laid = args->laid)
+               : EMBED_CALL(skeletonview_sheet_right_press, SkeletonviewCtx, .work = &room, .laid = args->laid);
+}
+
 // A press of the middle button in the viewport begins a box, as in Spine. On a folder of the tree it selects the
-// records in it. The view passes it elsewhere
+// records in it. The view passes it elsewhere. With Middle mouse pans on, it pans
 static unsigned int skeletonview_middle_press(const WorkCfg *args)
 {
     R2dSkeletonEditorShown shown;
@@ -839,6 +868,12 @@ static unsigned int skeletonview_middle_press(const WorkCfg *args)
     {
         return EMBED_CALL(skeletonview_row_middle_press, SkeletonviewCtx, .work = args, .shown = &shown,
                           .at = args->index - R2D_SKELETONVIEW_ROWS);
+    }
+    if (shown.view_settings[R2D_SKELETON_SETTING_MIDDLE])
+    {
+        EMBED_CALL(skeletonview_half_taken, SkeletonviewCtx, .work = args);
+        EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+        return EMBED_CALL(skeletonview_middle_panned, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     }
     return EMBED_CALL(skeletonview_viewport_boxed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
 }

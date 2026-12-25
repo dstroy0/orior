@@ -247,6 +247,8 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
     {
         EMBED_CALL(r2d_skeleton_sheet.boxed, R2dSkeletonEditorCfg, .place = place.frame, .row_place = place.row,
                    .adds = control);
+        const int jumps = !control && shown->view_settings[R2D_SKELETON_SETTING_SHEET_FRAME];
+        skeletonview_click_held(&(SkeletonviewCtx){.work = work}, jumps ? SKELETONVIEW_CLICK_SHEET : 0u);
     }
     return WORK_TAKEN;
 }

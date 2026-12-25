@@ -130,10 +130,14 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 // The view settings, as Spine names them. Those of the Dopesheet are Toolbar, Rows and Sync. Those of the tree are Show
 // all skin attachments, Hide skin names, Hide skin bones and constraints, Hide viewport skin bones, and Hide skeleton
 // names. Delete confirmation and Double click shortcuts are those of the whole editor. Then come Auto scroll of the
-// tree and Tooltips. Last come Show slot folders under bones and Show slot paths of the tree.
+// tree and Tooltips. Show slot folders under bones and Show slot paths of the tree follow.
+//
+// Then come the settings of the behavior. Those of the Dopesheet are Box select pause, Jump to frame and Jump to key.
+// Those of the Graph are Drag to edit, Jump to frame and Jump to key. Last come Middle mouse pans and Zoom to mouse.
 //
 // Then come their count, and their first state with a bit for each that is on. Toolbar, Rows, Hide viewport skin bones,
-// Delete confirmation, Double click shortcuts and Auto scroll start on
+// Delete confirmation, Double click shortcuts and Auto scroll start on. Of the behavior, Jump to frame of the Graph and
+// Middle mouse pans start off, as in Spine
 #define R2D_SKELETON_SETTING_TOOLBAR 0u
 #define R2D_SKELETON_SETTING_ROWS 1u
 #define R2D_SKELETON_SETTING_SYNC 2u
@@ -148,8 +152,16 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_SETTING_TOOLTIPS 11u
 #define R2D_SKELETON_SETTING_SLOT_FOLDERS 12u
 #define R2D_SKELETON_SETTING_SLOT_PATHS 13u
-#define R2D_SKELETON_SETTINGS 14u
-#define R2D_SKELETON_SETTINGS_FIRST 0xF43u
+#define R2D_SKELETON_SETTING_SHEET_PAUSE 14u
+#define R2D_SKELETON_SETTING_SHEET_FRAME 15u
+#define R2D_SKELETON_SETTING_SHEET_KEY 16u
+#define R2D_SKELETON_SETTING_GRAPH_DRAG 17u
+#define R2D_SKELETON_SETTING_GRAPH_FRAME 18u
+#define R2D_SKELETON_SETTING_GRAPH_KEY 19u
+#define R2D_SKELETON_SETTING_MIDDLE 20u
+#define R2D_SKELETON_SETTING_ZOOM 21u
+#define R2D_SKELETON_SETTINGS 22u
+#define R2D_SKELETON_SETTINGS_FIRST 0x2BCF43u
 
 // the kept boxes of the Dopesheet at most
 #define R2D_SKELETON_SHEET_BOXES 8u

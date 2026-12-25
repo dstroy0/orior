@@ -714,8 +714,11 @@ static void plot_edits_checked(Work *work, const WindowFrame *frame, const char 
         EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = middle_x, .y = middle_y);
     cli_check((room == R2D_SKELETONVIEW_PLOT) &&
                   (key_pressed(work, frame, room, middle_x, middle_y, 0u, 1u) == (int)WORK_TAKEN) &&
-                  !plot_key_selected(0u) && !plot_key_selected(1u),
-              "a press on empty room of the plot begins a box, and the selection is empty");
+                  plot_key_selected(0u),
+              "a press on empty room of the plot holds the selected key for a drag");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(!plot_key_selected(0u) && !plot_key_selected(1u), "a click there ends the selection of the keys");
+    (void)key_pressed(work, frame, room, middle_x, middle_y, 0u, 1u);
     cli_check((moved_to(work, frame, far_x, far_y, 0u) == WORK_CURSOR) && !plot_key_selected(0u) &&
                   plot_key_selected(1u) && shown_read().plot_boxing,
               "the box of the plot selects the key inside it");
@@ -2006,6 +2009,88 @@ static void sheet_box_checked(Work *work, const WindowFrame *frame, const char *
     cli_check(undone(work, frame, key), "one undo takes back the scale of the box");
 }
 
+// 1 where the key `at` of the bone row of the Dopesheet is in the selection
+static int key_selected(unsigned int at);
+
+// a view setting put on or off
+static void setting_put(unsigned int at, int on)
+{
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = at, .on = on);
+}
+
+// a press of the button at the part `index` and its release, with no move between them. The answer is the frame on show
+static unsigned int foot_clicked(Work *work, const WindowFrame *frame, unsigned int index, int x, int y)
+{
+    (void)key_pressed(work, frame, index, x, y, 0u, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    return shown_read().at;
+}
+
+// Box select pause, Jump to frame, Jump to key and Drag to edit of Spine, each of them on and off. The keys of the
+// animation are at the frames 0 and 2, and the room between them holds the frame 1
+static void foot_settings_checked(Work *work, const WindowFrame *frame, const char *key)
+{
+    (void)EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_DOPESHEET);
+    // the columns keep the pan of the checks before
+    EMBED_CALL(r2d_skeleton_timeline.fitted, R2dSkeletonEditorCfg, .key = NULL);
+    int x[2] = {0, 0};
+    int y[2] = {0, 0};
+    const int found = part_found(work, frame, R2D_SKELETONVIEW_KEYS, &x[0], &y[0]) &&
+                      part_found(work, frame, R2D_SKELETONVIEW_KEYS + 1u, &x[1], &y[1]);
+    const int between = (x[0] + x[1]) / 2;
+    const unsigned int first = foot_clicked(work, frame, R2D_SKELETONVIEW_KEYS, x[0], y[0]);
+    const unsigned int room = foot_clicked(work, frame, R2D_SKELETONVIEW_SHEET, between, y[0]);
+    const unsigned int last = foot_clicked(work, frame, R2D_SKELETONVIEW_KEYS + 1u, x[1], y[1]);
+    cli_check(found && (first == 0u) && (room == 1u) && (last == 2u),
+              "a click on a key of the Dopesheet or in its empty room shows the frame there");
+    setting_put(R2D_SKELETON_SETTING_SHEET_FRAME, 0);
+    setting_put(R2D_SKELETON_SETTING_SHEET_KEY, 0);
+    cli_check((foot_clicked(work, frame, R2D_SKELETONVIEW_SHEET, between, y[0]) == 2u) &&
+                  (foot_clicked(work, frame, R2D_SKELETONVIEW_KEYS, x[0], y[0]) == 2u) && key_selected(0u),
+              "with both jumps of the Dopesheet off, the frame on show stays, and a key is still selected");
+    setting_put(R2D_SKELETON_SETTING_SHEET_FRAME, 1);
+    setting_put(R2D_SKELETON_SETTING_SHEET_KEY, 1);
+    setting_put(R2D_SKELETON_SETTING_SHEET_PAUSE, 0);
+    sheet_boxed(-0.4f, 2.4f, 0, 1000ULL, 1010ULL);
+    cli_check(shown_read().sheet_box_count == 1u, "with Box select pause off, a quick release keeps the box");
+    setting_put(R2D_SKELETON_SETTING_SHEET_PAUSE, 1);
+    sheet_boxed(-0.4f, 2.4f, 0, 2000ULL, 2010ULL);
+
+    (void)EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_GRAPH);
+    // Auto on and off fits the plot to the curve, and the plot then stays
+    (void)pressed(work, frame, R2D_SKELETONVIEW_PLOTTING + 1u);
+    (void)shown_read();
+    (void)pressed(work, frame, R2D_SKELETONVIEW_PLOTTING + 1u);
+    const unsigned int keys = R2D_SKELETONVIEW_PLOT_KEYS + shown_read().graph[2].first_key;
+    const int plotted = part_found(work, frame, keys, &x[0], &y[0]) && part_found(work, frame, keys + 1u, &x[1], &y[1]);
+    const int across = (x[0] + x[1]) / 2;
+    // the room in the corner over the curve, which rises from the first key to the last one
+    const unsigned int start = foot_clicked(work, frame, keys, x[0], y[0]);
+    const unsigned int kept = foot_clicked(work, frame, R2D_SKELETONVIEW_PLOT, across, y[1]);
+    setting_put(R2D_SKELETON_SETTING_GRAPH_FRAME, 1);
+    const unsigned int jumped = foot_clicked(work, frame, R2D_SKELETONVIEW_PLOT, across, y[1]);
+    setting_put(R2D_SKELETON_SETTING_GRAPH_FRAME, 0);
+    setting_put(R2D_SKELETON_SETTING_GRAPH_KEY, 0);
+    const unsigned int stays = foot_clicked(work, frame, keys + 1u, x[1], y[1]);
+    setting_put(R2D_SKELETON_SETTING_GRAPH_KEY, 1);
+    cli_check(plotted && (start == 0u) && (kept == 0u) && (jumped == 1u) && (stays == 1u) && plot_key_selected(1u),
+              "in the Graph, a click in empty room shows its frame with Jump to frame on, and a key with Jump to key");
+    (void)key_pressed(work, frame, R2D_SKELETONVIEW_PLOT, across, y[1], 0u, 1u);
+    const int still = moved_to(work, frame, across + 1, y[1] + 1, 0u) == WORK_TAKEN;
+    cli_check(still && (moved_to(work, frame, across, y[1] + 12, 0u) == WORK_EDITED) && !view_holds(key, "deg 180)") &&
+                  plot_key_selected(1u) && !shown_read().plot_boxing,
+              "with Drag to edit, a drag from empty room moves the selected key");
+    cli_check(undone(work, frame, key), "one undo takes back the drag from empty room");
+    (void)foot_clicked(work, frame, keys + 1u, x[1], y[1]);
+    setting_put(R2D_SKELETON_SETTING_GRAPH_DRAG, 0);
+    (void)key_pressed(work, frame, R2D_SKELETONVIEW_PLOT, across, y[1], 0u, 1u);
+    cli_check(!plot_key_selected(1u) && shown_read().plot_boxing,
+              "with Drag to edit off, a press in empty room begins a box");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    setting_put(R2D_SKELETON_SETTING_GRAPH_DRAG, 1);
+    (void)EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_DOPESHEET);
+}
+
 // Space, Escape and a double press in the viewport each end the selection of the bone. The cursor goes from the
 // statement of the bone to the statement of the active animation
 static void deselect_checked(Work *work, const WindowFrame *frame, const char *key)
@@ -2053,6 +2138,7 @@ static void box_deselect_checked(Work *work, const WindowFrame *frame, const cha
     Position cursor = {0ULL, 0ULL};
     (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
     sheet_box_checked(work, frame, key);
+    foot_settings_checked(work, frame, key);
     deselect_checked(work, frame, key);
     cursor_stepped(key, cursor.line);
     // a box with no sweep empties the selection and keeps no box
@@ -5654,6 +5740,23 @@ static void camera_checked(Raster *raster, Work *work, const WindowFrame *frame,
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = middle_x + 40, .y = middle_y,
                      .rows = 1);
     cli_check(camera_at(8.0f, 8.0f, 8.0f), "the wheel down zooms out the same way");
+    setting_put(R2D_SKELETON_SETTING_ZOOM, 0);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = middle_x + 40, .y = middle_y,
+                     .rows = -1);
+    const int centered = camera_at(10.0f, 8.0f, 8.0f);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = middle_x + 40, .y = middle_y,
+                     .rows = 1);
+    setting_put(R2D_SKELETON_SETTING_ZOOM, 1);
+    cli_check(centered && camera_at(8.0f, 8.0f, 8.0f), "with Zoom to mouse off, the wheel zooms round the middle");
+    setting_put(R2D_SKELETON_SETTING_MIDDLE, 1);
+    (void)EMBED_CALL(window_work.middle_press, WorkCfg, .work = work, .frame = frame,
+                     .index = R2D_SKELETONVIEW_VIEWPORT, .x = middle_x, .y = middle_y);
+    (void)moved_to(work, frame, middle_x + 16, middle_y - 8, 0u);
+    const int panned = camera_at(8.0f, 6.0f, 9.0f) && !shown_read().bone_boxing;
+    (void)moved_to(work, frame, middle_x, middle_y, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    setting_put(R2D_SKELETON_SETTING_MIDDLE, 0);
+    cli_check(panned && camera_at(8.0f, 8.0f, 8.0f), "with Middle mouse pans on, the middle button pans");
     (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .index = R2D_SKELETONVIEW_VIEWPORT,
                      .x = middle_x, .y = middle_y);
     (void)moved_to(work, frame, middle_x + 16, middle_y - 8, 0u);

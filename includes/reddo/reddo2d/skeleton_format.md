@@ -447,7 +447,7 @@ gives the text back. The tab stays a view of the text, and each edit of the edit
 
 The viewport fills the editor left of the tree. The frame of the setup pose stands in its middle, at the largest whole
 zoom that fits, 8 at most. The wheel over the viewport zooms it round the pointer, and a drag with the right button
-pans it. The slider at the foot of the viewport, on its left, zooms round the middle. The key F puts the selection in
+pans it. With the setting Zoom to mouse off, the wheel zooms round the middle. The slider at the foot of the viewport, on its left, zooms round the middle. The key F puts the selection in
 the middle, and with no selection it shows the whole frame.
 
 The button above the slider shows the rulers. They count in the units of the world, and a red line with its number
@@ -598,7 +598,8 @@ With no selection, a drag in empty space draws a box. It selects each bone whose
 attachment whose outline meets it. A drag with Ctrl draws a box from each place, a bone or an attachment too, and what
 it takes joins the selection.
 
-The middle button draws a box over a selection too. With a bone or an attachment selected, a drag from empty
+The middle button draws a box over a selection too. With the setting Middle mouse pans on, it pans the viewport, the
+Dopesheet or the Graph instead. With a bone or an attachment selected, a drag from empty
 space works on it. Page Up and Page Down go back and forward through the last selections. Ctrl and a digit keep the
 selection as a group, and the digit alone selects the group again.
 
@@ -1178,7 +1179,13 @@ the last press on a key. Where the selection holds each of them, Ctrl+A selects 
 draws a box, and the box selects each key whose frame and row it holds. With Ctrl the box adds its keys to the
 selection. With Ctrl down before the press, a drag that starts on a key draws a box too.
 
-A quick release leaves no box. A pause before the release keeps the box round the keys that it holds. Ctrl keeps the
+A click in empty room of the Dopesheet shows its frame, and so does a press on a key. The settings Jump to frame and Jump
+to key turn each of them off.
+
+A quick release leaves no box. A pause before the release keeps the box round the keys that it holds. With the setting
+Box select pause off, a quick release keeps the box too.
+
+Ctrl keeps the
 boxes before it, and a box without Ctrl takes their place. A drag of an edge of a kept box scales the selected keys in
 time from its other edge. The keys move by whole frames, or with the pointer with Shift. A press on a key outside the
 selection, Ctrl+A, a delete and a move of the keys end the kept boxes.
@@ -1216,6 +1223,10 @@ the names pans the rows up and down.
 A press on a key of the plot selects it and shows its frame. With Ctrl the press adds the key to the selection, or
 takes it out. The Graph and the Dopesheet share one selection. A drag in empty room of the plot draws a box, and the box
 selects each key of a curve on show that it holds. With Ctrl the box adds its keys to the selection.
+
+The setting Drag to edit starts on. A drag in empty room then moves the selected keys on show, and a click ends their
+selection. With the setting Jump to frame on, a click shows its frame too, and it starts off. With Jump to key
+off, a press on a key leaves the frame on show as it is.
 
 Ctrl+A selects each key of the curve of the last press on a key or a handle. A second Ctrl+A selects each key on show.
 

@@ -2014,7 +2014,15 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SCROLL),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_TOOLTIPS),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SLOT_FOLDERS),
-                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SLOT_PATHS)},
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SLOT_PATHS),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SHEET_PAUSE),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SHEET_FRAME),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SHEET_KEY),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_GRAPH_DRAG),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_GRAPH_FRAME),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_GRAPH_KEY),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_MIDDLE),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_ZOOM)},
         .bones_shown = s_skeleton_editor.bones_viewed,
         .field_open = s_skeleton_editor.field_open,
         .field = s_skeleton_editor.field,
@@ -3934,8 +3942,10 @@ static void skeleton_editor_box_kept(unsigned long long now_ms)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     const unsigned int count = editor->sheet_box_count;
-    const int paused = editor->boxing && editor->box_moved && (now_ms >= editor->box_moved_ms) &&
-                       ((now_ms - editor->box_moved_ms) >= SHEET_BOX_PAUSE_MS);
+    // with Box select pause off, a quick release keeps the box too
+    const int still = (now_ms >= editor->box_moved_ms) && ((now_ms - editor->box_moved_ms) >= SHEET_BOX_PAUSE_MS);
+    const int paused =
+        editor->boxing && editor->box_moved && (still || !skeleton_editor_setting_on(R2D_SKELETON_SETTING_SHEET_PAUSE));
     // a box that holds no key, or no room for one more, keeps nothing
     if (!paused || !(editor->box_ends[1] >= editor->box_ends[0]) || (count >= R2D_SKELETON_SHEET_BOXES))
     {
@@ -5971,6 +5981,10 @@ unsigned long long r2d_skeleton_graph_keyed(const R2dSkeletonEditorCfg *args)
     const unsigned int line = editor->graph_keys[args->at].line;
     const float frame = editor->graph_keys[args->at].frame;
     skeleton_editor_line_chosen(line, args->adds);
+    if (!skeleton_editor_setting_on(R2D_SKELETON_SETTING_GRAPH_KEY))
+    {
+        return line;
+    }
     // the frame of the curve is the time of its key at the fps of the text
     const unsigned int place = EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg,
                                           .seconds = (double)frame / s_playback.own, .fps = s_playback.own);
@@ -10353,7 +10367,10 @@ unsigned long long r2d_skeleton_sheet_keyed(const R2dSkeletonEditorCfg *args)
     // a press on a key outside the selection ends the kept boxes
     editor->sheet_box_count = ((args->adds != 0) || skeleton_editor_key_selected(line)) ? editor->sheet_box_count : 0u;
     keys_under_chosen(args->at, args->adds);
-    (void)r2d_skeleton_sheet_framed(&(R2dSkeletonEditorCfg){.at = frame, .part = part});
+    if (skeleton_editor_setting_on(R2D_SKELETON_SETTING_SHEET_KEY))
+    {
+        (void)r2d_skeleton_sheet_framed(&(R2dSkeletonEditorCfg){.at = frame, .part = part});
+    }
     return line;
 }
 
@@ -18998,7 +19015,7 @@ void r2d_skeleton_sheet_setting_turned(const R2dSkeletonEditorCfg *args)
         s_skeleton_editor.sheet_turned ^= 1u << args->at;
     }
     // Each setting of the tree changes its rows. Hide viewport skin bones changes the active bones and the pose too
-    if (args->at >= R2D_SKELETON_SETTING_SKIN_ATTACHMENTS)
+    if ((args->at >= R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) && (args->at <= R2D_SKELETON_SETTING_SLOT_PATHS))
     {
         skeleton_editor_tree_read();
     }

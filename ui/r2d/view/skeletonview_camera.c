@@ -293,7 +293,10 @@ int skeletonview_camera_wheel(const SkeletonviewCtx *args)
     const float zoom = (work->rows < 0) ? above : below;
     if ((work->rows != 0) && (zoom != laid->units))
     {
-        camera_zoomed(laid, args->at, zoom, work->x, work->y);
+        // with Zoom to mouse off, the middle of the view stays where it is
+        const int mouse = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_ZOOM);
+        const CameraMiddle middle = camera_middle(laid);
+        camera_zoomed(laid, args->at, zoom, mouse ? work->x : middle.x, mouse ? work->y : middle.y);
     }
     return 1;
 }
@@ -362,7 +365,16 @@ void skeletonview_camera_right_press(const SkeletonviewCtx *args)
     camera_held(args, zooms ? CAMERA_ZOOMING : CAMERA_CLICKS);
 }
 
-// The zoom of the hold with the pointer `down` pixels under the press. The place of the press stays where it is
+void skeletonview_camera_middle_press(const SkeletonviewCtx *args)
+{
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box))
+    {
+        camera_held(args, CAMERA_PANS);
+    }
+}
+
+// The zoom of the hold with the pointer `down` pixels under the press. The place of the press stays where it is. With
+// Zoom to mouse off, the middle of the view stays where it is
 static void camera_drag_zoomed(const SkeletonviewCtx *args, float down)
 {
     const float doubles =
@@ -371,8 +383,10 @@ static void camera_drag_zoomed(const SkeletonviewCtx *args, float down)
     const float zoom = arith_clamp_f32(asked, s_zooms[0], s_zooms[CAMERA_ZOOMS - 1u]);
     const CameraMiddle middle = camera_middle(args->laid);
     // a place in the view is a few thousand pixels, far inside a float
-    const float across = (float)(s_hold.pressed_x - middle.x);
-    const float under = (float)(s_hold.pressed_y - middle.y);
+    const float mouse =
+        EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_ZOOM) ? 1.0f : 0.0f;
+    const float across = (float)(s_hold.pressed_x - middle.x) * mouse;
+    const float under = (float)(s_hold.pressed_y - middle.y) * mouse;
     const float shift = (1.0f / s_hold.units) - (1.0f / zoom);
     EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .at = args->at, .zoom = zoom,
                .x = s_hold.x + (across * shift), .y = s_hold.y + (under * shift));

@@ -162,7 +162,18 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
     {
         return WORK_PASSED;
     }
-    EMBED_CALL(r2d_skeleton_graph.boxed, R2dSkeletonEditorCfg, .x = place.frame, .y = place.value, .adds = control);
+    // With Drag to edit, a drag in empty room moves the selected keys, and a click ends their selection. A drag with no
+    // selected key on show draws a box
+    const int edits = !control && shown->view_settings[R2D_SKELETON_SETTING_GRAPH_DRAG] &&
+                      EMBED_CALL(r2d_skeleton_graph.grabbed, R2dSkeletonEditorCfg, .at = REDDO2D_NONE, .x = place.frame,
+                                 .y = place.value);
+    const int jumps = !control && shown->view_settings[R2D_SKELETON_SETTING_GRAPH_FRAME];
+    if (!edits)
+    {
+        EMBED_CALL(r2d_skeleton_graph.boxed, R2dSkeletonEditorCfg, .x = place.frame, .y = place.value, .adds = control);
+    }
+    skeletonview_click_held(&(SkeletonviewCtx){.work = work},
+                            (edits ? SKELETONVIEW_CLICK_DROPS : 0u) | (jumps ? SKELETONVIEW_CLICK_PLOT : 0u));
     return WORK_TAKEN;
 }
 

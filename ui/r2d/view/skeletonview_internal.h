@@ -646,6 +646,17 @@ unsigned int skeletonview_item_held(const SkeletonviewCtx *args);
 int skeletonview_item_dragged(const SkeletonviewCtx *args);
 // The end of the hold. A row that did not move selects its bone, as `skeletonview_item_press` does
 void skeletonview_item_released(const SkeletonviewCtx *args);
+// What a click in empty room of the view at the foot does at its release. It puts the frame under it on show in the
+// Dopesheet or in the Graph, and it can end the selection of the keys
+#define SKELETONVIEW_CLICK_SHEET 1u
+#define SKELETONVIEW_CLICK_PLOT 2u
+#define SKELETONVIEW_CLICK_DROPS 4u
+// a press in empty room, whose release with no drag does the bits `does`, SKELETONVIEW_CLICK_* (skeletonview_click.c)
+void skeletonview_click_held(const SkeletonviewCtx *args, unsigned int does);
+// 1 while the press is still a click. A move past a few pixels makes it a drag
+int skeletonview_click_still(const SkeletonviewCtx *args);
+// the end of the press: a click does what its press asked for
+void skeletonview_click_released(const SkeletonviewCtx *args);
 // The press of the middle button on the row `at` of the tree. On a folder it selects the records in it, and a double
 // press selects those of its folders too. WORK_PASSED for another row (skeletonview_outlines.c)
 unsigned int skeletonview_row_middle_press(const SkeletonviewCtx *args);
@@ -940,6 +951,8 @@ int skeletonview_camera_wheel(const SkeletonviewCtx *args);
 int skeletonview_camera_key_press(const SkeletonviewCtx *args);
 // a press of the right button on the viewport, which its next moves turn into a pan, and into a zoom with Ctrl
 void skeletonview_camera_right_press(const SkeletonviewCtx *args);
+// a press of the middle button on the viewport, which holds a pan where Middle mouse pans is on
+void skeletonview_camera_middle_press(const SkeletonviewCtx *args);
 // a move with a button down: 1 where the camera holds the press
 int skeletonview_camera_moved(const SkeletonviewCtx *args);
 // the end of the press: 1 where it was a click of the right button with no pan

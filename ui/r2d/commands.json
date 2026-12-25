@@ -193,7 +193,15 @@
             { "label": "menu.preferences.spine.delete-confirmation", "command": "delete-confirmation", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.double-click-shortcuts", "command": "double-click-shortcuts", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.auto-scroll", "command": "auto-scroll", "args": "[on|off]", "setting": true },
-            { "label": "menu.preferences.spine.tooltips", "command": "tooltips", "args": "[on|off]", "setting": true }
+            { "label": "menu.preferences.spine.tooltips", "command": "tooltips", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.middle-mouse-pans", "command": "middle-mouse-pans", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.zoom-to-mouse", "command": "zoom-to-mouse", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.dopesheet-box-select-pause", "command": "dopesheet-box-select-pause", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.dopesheet-jump-to-frame", "command": "dopesheet-jump-to-frame", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.dopesheet-jump-to-key", "command": "dopesheet-jump-to-key", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.graph-drag-to-edit", "command": "graph-drag-to-edit", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.graph-jump-to-frame", "command": "graph-jump-to-frame", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.graph-jump-to-key", "command": "graph-jump-to-key", "args": "[on|off]", "setting": true }
           ]
         },
         { "label": "menu.preferences.keys", "command": "keys", "args": "<command> [keys]", "setting": true, "each": true }
