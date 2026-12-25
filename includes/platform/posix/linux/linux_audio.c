@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_audio.c: the device of Linux (audio_device.h). It plays on the PCM devices of ALSA in the kernel, with no
-// library. The thread of the device opens the first device for output, /dev/snd/pcmC0D0p, then the next card where one
-// refuses. Its parameters ask for PCM of 16 bits in two channels at AUDIO_RATE, interleaved, with a buffer of 50 ms at
-// most. The kernel picks the rest
+// library. The thread of the device opens the output of the id of the device, which is its path. With no id it
+// opens the first device for output, /dev/snd/pcmC0D0p, then the next card where one refuses. Its parameters ask for
+// PCM of 16 bits in two channels at AUDIO_RATE, interleaved, with a buffer of 50 ms at most. The kernel picks the rest
 //
 // The thread mixes LINUX_AUDIO_PERIOD frames at a time and writes them. Each write waits for room. A write that comes
 // after the buffer ran out prepares the device again and goes on. An output that another program holds, as a sound
@@ -12,7 +12,6 @@
 #include "../../../reddo/audio/audio_device.h"
 #include "../posix_kernel.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stddef.h>
 
 // The cards that the open tries, and the frames of one write, 10 ms. Then the longest buffer of the output, in
 // microseconds
@@ -23,6 +22,9 @@
 // The path of the output of card 0, and the place of the digit of its card
 #define LINUX_AUDIO_PATH "/dev/snd/pcmC0D0p"
 #define LINUX_AUDIO_PATH_CARD 13u
+// the path of the control of card 0, and the place of the digit of its card
+#define LINUX_AUDIO_CONTROL "/dev/snd/controlC0"
+#define LINUX_AUDIO_CONTROL_CARD 17u
 
 // The parameters of a PCM device, as asound.h of Linux lays them out. Each mask holds 256 bits. The masks are the
 // access, the format and the subformat, and five more are kept for the kernel. The intervals run from the bits of a
@@ -87,6 +89,41 @@ typedef struct
     unsigned long count;
 } LinuxAudioTransfer;
 
+// What the control of a card tells of the card, as asound.h lays it out: its number, then its texts
+typedef struct
+{
+    int card;
+    int filled;
+    char id[16];
+    char driver[16];
+    char name[32];
+    char long_name[80];
+    char kept[16];
+    char mixer[80];
+    char components[128];
+} LinuxAudioCard;
+
+// What it tells of a PCM device: the device and the stream that the caller asks for, and its card. Then its texts, its
+// class, and the counts of its subdevices
+typedef struct
+{
+    unsigned int device;
+    unsigned int subdevice;
+    int stream;
+    int card;
+    char id[64];
+    char name[80];
+    char subname[32];
+    int class;
+    int subclass;
+    unsigned int subdevices;
+    unsigned int subdevices_free;
+    char sync[16];
+    char kept[64];
+} LinuxAudioInfo;
+
+_Static_assert((sizeof(LinuxAudioCard) == 376u) && (sizeof(LinuxAudioInfo) == 288u),
+               "the texts of a card and of a device lay out as asound.h lays them out");
 _Static_assert(sizeof(LinuxAudioInterval) == 12u, "an interval of asound.h is two bounds and a word of bits");
 _Static_assert((sizeof(long) != 8u) || (offsetof(LinuxAudioParams, fifo_frames) == 536u),
                "the parameters lay out as asound.h lays them out on a 64-bit system");
@@ -99,6 +136,13 @@ _Static_assert((sizeof(long) != 8u) || (offsetof(LinuxAudioParams, fifo_frames) 
 #define LINUX_AUDIO_HW_PARAMS LINUX_AUDIO_IOCTL(3u, 0x11u, sizeof(LinuxAudioParams))
 #define LINUX_AUDIO_PREPARE LINUX_AUDIO_IOCTL(0u, 0x40u, 0u)
 #define LINUX_AUDIO_WRITE LINUX_AUDIO_IOCTL(1u, 0x50u, sizeof(LinuxAudioTransfer))
+// the ioctls of the control of a card have the type 'U'
+#define LINUX_AUDIO_CONTROL_IOCTL(direction_, number_, size_)                                                          \
+    (((unsigned long)(direction_) << 30u) | ((unsigned long)(size_) << 16u) | ((unsigned long)'U' << 8u) |             \
+     (unsigned long)(number_))
+#define LINUX_AUDIO_CARD_INFO LINUX_AUDIO_CONTROL_IOCTL(2u, 0x01u, sizeof(LinuxAudioCard))
+#define LINUX_AUDIO_NEXT_DEVICE LINUX_AUDIO_CONTROL_IOCTL(2u, 0x30u, sizeof(int))
+#define LINUX_AUDIO_DEVICE_INFO LINUX_AUDIO_CONTROL_IOCTL(3u, 0x31u, sizeof(LinuxAudioInfo))
 
 // The parameters `params` set to take any value, then kept to the format of the mixer and a short buffer
 static void linux_audio_asked(LinuxAudioParams *params)
@@ -118,28 +162,44 @@ static void linux_audio_asked(LinuxAudioParams *params)
     params->asked = 0xffffffffu;
 }
 
-// The first output of the cards that takes the parameters, opened and prepared. The answer is its descriptor, or -1
-// where no card takes them
-static int linux_audio_opened(void)
+// The output at `path` opened and prepared. The answer is its descriptor, or -1 where it refuses the parameters
+static int linux_audio_prepared(const char *path)
 {
+    const int descriptor = kernel_open(path, KERNEL_O_RDWR | KERNEL_O_CLOEXEC, 0);
+    if (descriptor < 0)
+    {
+        return -1;
+    }
+    LinuxAudioParams params;
+    linux_audio_asked(&params);
+    if ((kernel_ioctl(descriptor, LINUX_AUDIO_HW_PARAMS, &params) == 0) &&
+        (kernel_ioctl(descriptor, LINUX_AUDIO_PREPARE, NULL) == 0))
+    {
+        return descriptor;
+    }
+    (void)kernel_close(descriptor);
+    return -1;
+}
+
+// The output of the id `id`, or the first output of the cards that takes the parameters, opened and prepared. The
+// answer is its descriptor, or -1 where no card takes them
+static int linux_audio_opened(const char *id)
+{
+    const int own = (id[0] != '\0') ? linux_audio_prepared(id) : -1;
+    if (own >= 0)
+    {
+        return own;
+    }
     char path[] = LINUX_AUDIO_PATH;
     for (unsigned int card = 0u; card < LINUX_AUDIO_CARDS; card += 1u)
     {
         // a card below LINUX_AUDIO_CARDS is one decimal digit
         path[LINUX_AUDIO_PATH_CARD] = (char)('0' + card);
-        const int descriptor = kernel_open(path, KERNEL_O_RDWR | KERNEL_O_CLOEXEC, 0);
-        if (descriptor < 0)
-        {
-            continue;
-        }
-        LinuxAudioParams params;
-        linux_audio_asked(&params);
-        if ((kernel_ioctl(descriptor, LINUX_AUDIO_HW_PARAMS, &params) == 0) &&
-            (kernel_ioctl(descriptor, LINUX_AUDIO_PREPARE, NULL) == 0))
+        const int descriptor = linux_audio_prepared(path);
+        if (descriptor >= 0)
         {
             return descriptor;
         }
-        (void)kernel_close(descriptor);
     }
     return -1;
 }
@@ -173,7 +233,7 @@ static long linux_audio_written(int descriptor, const embed_i16 *frames, unsigne
 static void linux_audio_run(void *context)
 {
     AudioDevice *const device = (AudioDevice *)context;
-    const int descriptor = linux_audio_opened();
+    const int descriptor = linux_audio_opened(device->id);
     if (descriptor < 0)
     {
         return;
@@ -196,12 +256,70 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
 {
     AudioDevice *const device = args->device;
     device->mixer = args->mixer;
+    audio_device_named(args);
     device->output = NULL;
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->stopped, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->given, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->playing, 0u);
     device->open = platform_worker_started(&device->worker, linux_audio_run, device) ? 1u : 0u;
     return (device->open != 0u) ? AUDIO_READ : AUDIO_NO_DEVICE;
+}
+
+// The outputs of the card `card` after the first `count` of `outputs`. The control `control` of the card tells them.
+// The name of an output is that of its card, then that of the device. The answer is the new count
+static unsigned int linux_audio_card_listed(int control, unsigned int card, AudioOutput *outputs, unsigned int count)
+{
+    LinuxAudioCard told = {0};
+    int device = -1;
+    unsigned int listed = count;
+    if (kernel_ioctl(control, LINUX_AUDIO_CARD_INFO, &told) != 0)
+    {
+        return count;
+    }
+    while ((listed < AUDIO_OUTPUTS) && (kernel_ioctl(control, LINUX_AUDIO_NEXT_DEVICE, &device) == 0) && (device >= 0))
+    {
+        // a device from the kernel is not negative here
+        LinuxAudioInfo info = {.device = (unsigned int)device};
+        if (kernel_ioctl(control, LINUX_AUDIO_DEVICE_INFO, &info) != 0)
+        {
+            // the device records, and has no output
+            continue;
+        }
+        VerbaLinea id = mmgr_line_over(outputs[listed].id, AUDIO_OUTPUT_BYTES);
+        mmgr_line_put(&id, "/dev/snd/pcmC");
+        mmgr_line_decimal(&id, card, 1u);
+        mmgr_line_ch(&id, 'D');
+        mmgr_line_decimal(&id, info.device, 1u);
+        mmgr_line_ch(&id, 'p');
+        // each text ends inside its bytes, and the two names fit an output
+        told.name[sizeof(told.name) - 1u] = '\0';
+        info.name[sizeof(info.name) - 1u] = '\0';
+        VerbaLinea name = mmgr_line_over(outputs[listed].name, AUDIO_OUTPUT_BYTES);
+        mmgr_line_put(&name, told.name);
+        mmgr_line_put(&name, ", ");
+        mmgr_line_put(&name, info.name);
+        const int whole = (mmgr_line_finish(&id) != 0u) && (mmgr_line_finish(&name) != 0u);
+        listed += whole ? 1u : 0u;
+    }
+    return listed;
+}
+
+unsigned int audio_device_listed(const AudioDeviceCfg *args)
+{
+    char path[] = LINUX_AUDIO_CONTROL;
+    unsigned int count = 0u;
+    for (unsigned int card = 0u; card < LINUX_AUDIO_CARDS; card += 1u)
+    {
+        // a card below LINUX_AUDIO_CARDS is one decimal digit
+        path[LINUX_AUDIO_CONTROL_CARD] = (char)('0' + card);
+        const int control = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0);
+        if (control >= 0)
+        {
+            count = linux_audio_card_listed(control, card, args->outputs_out, count);
+            (void)kernel_close(control);
+        }
+    }
+    return count;
 }
 
 void audio_device_closed(const AudioDeviceCfg *args)

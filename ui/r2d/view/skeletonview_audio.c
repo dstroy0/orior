@@ -6,7 +6,8 @@
 //
 // A press on a key of the list shows its frame and dims the other waves. A second press on it lights them again. The
 // slider sets the volume of all sounds, and the button beside it mutes them. A press on the plot scrubs, as one on the
-// ruler does
+// ruler does. The select box under the slider shows the output, and its press puts the outputs of the system into the
+// list
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -50,7 +51,7 @@ void skeletonview_audio_laid(const SkeletonviewCtx *args)
     const int listed = (int)R2D_SKELETON_AUDIO_ROWS * high;
     const Rect content = EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
                                     .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_AUDIO,
-                                    .rect = {0, 0, width, (3 * high) + listed + (3 * gap)});
+                                    .rect = {0, 0, width, (4 * high) + listed + (4 * gap)});
     EMBED_CALL(skeletonview_ruled_laid, SkeletonviewCtx, .work = work, .laid_out = args->laid_out,
                .at = R2D_SKELETON_PANE_AUDIO, .rect = content);
     const Rect keys = parts[R2D_SKELETONVIEW_TIMELINE_KEYS];
@@ -64,6 +65,7 @@ void skeletonview_audio_laid(const SkeletonviewCtx *args)
     row += gap;
     parts[R2D_SKELETONVIEW_AUDIO_VOLUME] = (Rect){content.x, row, across - high - gap, high};
     parts[R2D_SKELETONVIEW_AUDIO_MUTE] = (Rect){keys.x, row, high, high};
+    parts[R2D_SKELETONVIEW_AUDIO_OUTPUT] = (Rect){content.x, row + high + gap, across, high};
 }
 
 // the volume at the place of the pointer on the slider
@@ -87,6 +89,15 @@ unsigned int skeletonview_audio_press(const SkeletonviewCtx *args)
     else if (part == R2D_SKELETONVIEW_AUDIO_VOLUME)
     {
         audio_slid(args);
+    }
+    else if (part == R2D_SKELETONVIEW_AUDIO_OUTPUT)
+    {
+        EMBED_CALL(r2d_skeleton_audio.choosing, R2dSkeletonAudioCfg, .event = 0u);
+    }
+    else if ((part >= R2D_SKELETONVIEW_AUDIO_ROW) && audio->choosing)
+    {
+        EMBED_CALL(r2d_skeleton_audio.chosen, R2dSkeletonAudioCfg,
+                   .row = audio->output_first + (part - R2D_SKELETONVIEW_AUDIO_ROW));
     }
     else if (part >= R2D_SKELETONVIEW_AUDIO_ROW)
     {
@@ -158,6 +169,35 @@ static void audio_list_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = name, .text = audio->keys[key].name,
                    .lit = (key == audio->chosen) ? 1ULL : 0ULL);
     }
+}
+
+// The outputs of the system in the list, on the ground of an open field. The chosen one stands on the ground of the
+// selection. Then the select box with the name of the chosen one
+static void audio_outputs_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const R2dSkeletonAudioShown *const audio = &args->shown->audio;
+    const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_AUDIO];
+    // the first one is the default, and it shows for an output that the system has no more
+    const char *named = audio->outputs[0].name;
+    for (unsigned int at = 0u; at < audio->output_count; at += 1u)
+    {
+        const AudioOutput *const output = &audio->outputs[at];
+        const int own = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = output->id, .other = audio->output,
+                                   .cap = AUDIO_OUTPUT_BYTES);
+        named = own ? output->name : named;
+        const unsigned int row = at - audio->output_first;
+        if (!audio->choosing || (at < audio->output_first) || (row >= R2D_SKELETON_AUDIO_ROWS))
+        {
+            continue;
+        }
+        const Rect rect = parts[R2D_SKELETONVIEW_AUDIO_ROW + row];
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = work->palette->well);
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = rect, .text = output->name,
+                   .lit = own ? 1ULL : 0ULL);
+    }
+    EMBED_CALL(skeletonview_box_draw, SkeletonviewCtx, .work = work, .rect = parts[R2D_SKELETONVIEW_AUDIO_OUTPUT],
+               .text = named, .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = named));
 }
 
 // The wave of the key `at` in the plot `rect` of the ruler `laid`. The foot of the plot is silence, and a full sample
@@ -250,11 +290,15 @@ void skeletonview_audio_draw(const SkeletonviewCtx *args)
     skeletonview_slider_draw(work, &slider);
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = parts[R2D_SKELETONVIEW_AUDIO_MUTE],
                .text = "mute", .lit = (audio->muted != 0u) ? 1ULL : 0ULL);
+    audio_outputs_draw(args);
     if ((shown->mode != R2D_SKELETON_EDITOR_ANIMATE) || (shown->frames == 0u))
     {
         return;
     }
-    audio_list_draw(args);
+    if (!audio->choosing)
+    {
+        audio_list_draw(args);
+    }
     const Rect plot = {whole.x, whole.y + head, whole.width, whole.height - head};
     if ((plot.width <= 0) || (audio->fps <= 0.0))
     {

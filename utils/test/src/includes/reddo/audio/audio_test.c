@@ -326,6 +326,28 @@ static void device_checked(void)
               "the close stops the thread, and no frame goes to the output after it");
     EMBED_CALL(audio_device.closed, AudioDeviceCfg, .device = &s_device);
     cli_check(s_device.open == 0u, "a close of a device that is not open changes nothing");
+    static AudioOutput s_outputs[AUDIO_OUTPUTS];
+    const unsigned int count = EMBED_CALL(audio_device.listed, AudioDeviceCfg, .outputs_out = s_outputs);
+    int whole = count <= AUDIO_OUTPUTS;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        whole = whole && (s_outputs[at].id[0] != '\0') && (s_outputs[at].name[0] != '\0');
+    }
+    cli_check(whole, "each output of the list has an id and a name");
+    // a system that plays by default plays by the id of an output too, and by an id that no output has
+    const char *const ids[2] = {s_outputs[0].id, "no output"};
+    int plays = 1;
+    for (unsigned int each = 0u; playing && (each < 2u); each += 1u)
+    {
+        (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &s_device, .mixer = &s_mixer, .id = ids[each]);
+        for (waited = 0u; (waited < DEVICE_TEST_WAIT_MS) && (EMBED_ATOMIC_LOAD(&s_device.playing) == 0u); waited += 10u)
+        {
+            platform_paused(10u);
+        }
+        plays = plays && (EMBED_ATOMIC_LOAD(&s_device.playing) != 0u);
+        EMBED_CALL(audio_device.closed, AudioDeviceCfg, .device = &s_device);
+    }
+    cli_check(plays, "an open by an id plays on that output, and on the default one for an id that is gone");
 }
 
 int program_main(int word_count, char **words)

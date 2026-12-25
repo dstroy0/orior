@@ -7847,6 +7847,12 @@ static void audio_pane_checked(Raster *raster, Work *work, const WindowFrame *fr
     cli_check((quiet.volume == 40u) && (quiet.muted == 1u) && (shown_read().audio.volume == 100u) &&
                   (shown_read().audio.muted == 0u),
               "the slider takes a typed volume, and Mute turns on and off");
+    (void)list_pressed(work, frame, first + R2D_SKELETONVIEW_AUDIO_OUTPUT, 1u);
+    const R2dSkeletonAudioShown choosing = shown_read().audio;
+    (void)list_pressed(work, frame, first + R2D_SKELETONVIEW_AUDIO_ROW, 1u);
+    cli_check(choosing.choosing && (choosing.output_count >= 1u) && !shown_read().audio.choosing &&
+                  (shown_read().audio.output[0] == '\0'),
+              "the select box lists the outputs, and a press on the first one takes the default output");
     int x = 0;
     int y = 0;
     const unsigned int ruler = first + R2D_SKELETONVIEW_TIMELINE_RULER;

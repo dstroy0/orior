@@ -387,11 +387,13 @@
 #define R2D_SKELETONVIEW_TIMELINE_KEYS (R2D_SKELETONVIEW_TIMELINE_SLIDER + 1u)
 #define R2D_SKELETONVIEW_TIMELINE_RULER (R2D_SKELETONVIEW_TIMELINE_KEYS + 1u)
 #define R2D_SKELETONVIEW_TIMELINE_PARTS (R2D_SKELETONVIEW_TIMELINE_RULER + 1u)
-// The parts of the Audio pane: those of the Timeline pane, the rows of its list, the slider of the volume, and Mute
+// The parts of the Audio pane: those of the Timeline pane, the rows of its list, and the slider of the volume. Then
+// come Mute and the select box of the output
 #define R2D_SKELETONVIEW_AUDIO_ROW R2D_SKELETONVIEW_TIMELINE_PARTS
 #define R2D_SKELETONVIEW_AUDIO_VOLUME (R2D_SKELETONVIEW_AUDIO_ROW + R2D_SKELETON_AUDIO_ROWS)
 #define R2D_SKELETONVIEW_AUDIO_MUTE (R2D_SKELETONVIEW_AUDIO_VOLUME + 1u)
-#define R2D_SKELETONVIEW_AUDIO_PARTS (R2D_SKELETONVIEW_AUDIO_MUTE + 1u)
+#define R2D_SKELETONVIEW_AUDIO_OUTPUT (R2D_SKELETONVIEW_AUDIO_MUTE + 1u)
+#define R2D_SKELETONVIEW_AUDIO_PARTS (R2D_SKELETONVIEW_AUDIO_OUTPUT + 1u)
 // The parts of the Export pane: the formats, the settings of the format on show, the output folder and its picker. Then
 // come Defaults, Preview, Load, Save and Export.
 //

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_audio.c: the device of Windows (audio_device.h). It plays through WASAPI. The thread of the device opens the
-// default output in shared mode, with an event that the output sets each time it has room. The output takes PCM of 16
-// bits in two channels at AUDIO_RATE, and the system converts it to the format of the output. At each event, the
-// thread mixes the frames that fill the room and gives them to the output
+// output of the id of the device, or the default one, in shared mode. The output sets an event each time it has room.
+// The output takes PCM of 16 bits in two channels at AUDIO_RATE, and the system converts it to the format of the
+// output. At each event, the thread mixes the frames that fill the room and gives them to the output
 //
 // The handles of COM live on the stack of the thread, from its start to its end. A wait of the event ends after
 // WINDOWS_AUDIO_WAIT_MS, and then the thread reads the word that stops it. An output that the system takes away ends
@@ -11,6 +11,7 @@
 #if defined(_WIN32)
 #define COBJMACROS
 #include "../../reddo/audio/audio_device.h"
+#include "platform_windows.h"
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 #include <windows.h>
@@ -30,6 +31,9 @@ static const IID s_client_id = {
     0x1cb9ad4cu, 0xdbfau, 0x4c32u, {0xb1u, 0x78u, 0xc2u, 0xf5u, 0x68u, 0xa7u, 0x03u, 0xb2u}};
 static const IID s_render_id = {
     0xf294acfcu, 0x3146u, 0x4483u, {0xa7u, 0xbfu, 0xadu, 0xdcu, 0xa7u, 0xc2u, 0x60u, 0xe2u}};
+// the key of the name that the system shows for an output
+static const PROPERTYKEY s_name_key = {
+    {0xa45c254eu, 0xdf1cu, 0x4efdu, {0x80u, 0x20u, 0x67u, 0xd1u, 0x46u, 0xa8u, 0x50u, 0xe0u}}, 14u};
 
 // The output of the thread: the enumerator, the endpoint, its client and its render service. Then the event that the
 // output sets, and the frames of its buffer
@@ -43,9 +47,29 @@ typedef struct
     UINT32 frames;
 } WindowsAudio;
 
-// The default output opened into `output` and started. The answer is 1, or 0 where a call of the system refuses. A
-// refusal leaves each handle that it took in `output`, for windows_audio_ended
-static int windows_audio_begun(WindowsAudio *output)
+// The endpoint of the id `id` into `output`, or the default one for an empty id and for an id that the system has no
+// more
+static int windows_audio_found(WindowsAudio *output, const char *id)
+{
+    wchar_t wide[AUDIO_OUTPUT_BYTES];
+    if ((id[0] != '\0') && platform_wide(id, wide, AUDIO_OUTPUT_BYTES) &&
+        SUCCEEDED(IMMDeviceEnumerator_GetDevice(output->enumerator, wide, &output->endpoint)))
+    {
+        DWORD state = 0u;
+        if (SUCCEEDED(IMMDevice_GetState(output->endpoint, &state)) && (state == DEVICE_STATE_ACTIVE))
+        {
+            return 1;
+        }
+        (void)IMMDevice_Release(output->endpoint);
+        output->endpoint = NULL;
+    }
+    return SUCCEEDED(
+        IMMDeviceEnumerator_GetDefaultAudioEndpoint(output->enumerator, eRender, eConsole, &output->endpoint));
+}
+
+// The output of the id `id` opened into `output` and started. The answer is 1, or 0 where a call of the system refuses.
+// A refusal leaves each handle that it took in `output`, for windows_audio_ended
+static int windows_audio_begun(WindowsAudio *output, const char *id)
 {
     const WAVEFORMATEX format = {.wFormatTag = WAVE_FORMAT_PCM,
                                  .nChannels = AUDIO_CHANNELS,
@@ -58,7 +82,7 @@ static int windows_audio_begun(WindowsAudio *output)
                         AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
     if (FAILED(
             CoCreateInstance(&s_enumerator_class, NULL, CLSCTX_ALL, &s_enumerator_id, (void **)&output->enumerator)) ||
-        FAILED(IMMDeviceEnumerator_GetDefaultAudioEndpoint(output->enumerator, eRender, eConsole, &output->endpoint)) ||
+        !windows_audio_found(output, id) ||
         FAILED(IMMDevice_Activate(output->endpoint, &s_client_id, CLSCTX_ALL, NULL, (void **)&output->client)) ||
         FAILED(IAudioClient_Initialize(output->client, AUDCLNT_SHAREMODE_SHARED, flags, WINDOWS_AUDIO_BUFFER_UNITS, 0,
                                        &format, NULL)))
@@ -133,7 +157,7 @@ static void windows_audio_run(void *context)
     AudioDevice *const device = (AudioDevice *)context;
     const HRESULT entered = CoInitializeEx(NULL, COINIT_MULTITHREADED);
     WindowsAudio output = {0};
-    if (windows_audio_begun(&output))
+    if (windows_audio_begun(&output, device->id))
     {
         (void)EMBED_ATOMIC_EXCHANGE_32(&device->playing, 1u);
         windows_audio_played(device, &output);
@@ -150,12 +174,69 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
 {
     AudioDevice *const device = args->device;
     device->mixer = args->mixer;
+    audio_device_named(args);
     device->output = NULL;
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->stopped, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->given, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->playing, 0u);
     device->open = platform_worker_started(&device->worker, windows_audio_run, device) ? 1u : 0u;
     return (device->open != 0u) ? AUDIO_READ : AUDIO_NO_DEVICE;
+}
+
+// The id and the name of the endpoint `endpoint` into `output`. The answer is 1, or 0 where the system gives no whole
+// text
+static int windows_audio_described(IMMDevice *endpoint, AudioOutput *output)
+{
+    LPWSTR id = NULL;
+    IPropertyStore *properties = NULL;
+    PROPVARIANT name = {0};
+    int whole = SUCCEEDED(IMMDevice_GetId(endpoint, &id)) && platform_narrow(id, output->id, AUDIO_OUTPUT_BYTES) &&
+                SUCCEEDED(IMMDevice_OpenPropertyStore(endpoint, STGM_READ, &properties)) &&
+                SUCCEEDED(IPropertyStore_GetValue(properties, &s_name_key, &name)) && (name.vt == VT_LPWSTR) &&
+                platform_narrow(name.pwszVal, output->name, AUDIO_OUTPUT_BYTES);
+    (void)PropVariantClear(&name);
+    if (properties != NULL)
+    {
+        (void)IPropertyStore_Release(properties);
+    }
+    CoTaskMemFree(id);
+    return whole;
+}
+
+unsigned int audio_device_listed(const AudioDeviceCfg *args)
+{
+    // the thread of the caller can have COM in another mode, which serves these calls too
+    const HRESULT entered = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    IMMDeviceEnumerator *enumerator = NULL;
+    IMMDeviceCollection *outputs = NULL;
+    UINT most = 0u;
+    unsigned int count = 0u;
+    const int listed =
+        SUCCEEDED(CoCreateInstance(&s_enumerator_class, NULL, CLSCTX_ALL, &s_enumerator_id, (void **)&enumerator)) &&
+        SUCCEEDED(IMMDeviceEnumerator_EnumAudioEndpoints(enumerator, eRender, DEVICE_STATE_ACTIVE, &outputs)) &&
+        SUCCEEDED(IMMDeviceCollection_GetCount(outputs, &most));
+    for (UINT at = 0u; listed && (at < most) && (count < AUDIO_OUTPUTS); at += 1u)
+    {
+        IMMDevice *endpoint = NULL;
+        if (SUCCEEDED(IMMDeviceCollection_Item(outputs, at, &endpoint)))
+        {
+            count += windows_audio_described(endpoint, &args->outputs_out[count]) ? 1u : 0u;
+            (void)IMMDevice_Release(endpoint);
+        }
+    }
+    if (outputs != NULL)
+    {
+        (void)IMMDeviceCollection_Release(outputs);
+    }
+    if (enumerator != NULL)
+    {
+        (void)IMMDeviceEnumerator_Release(enumerator);
+    }
+    if (SUCCEEDED(entered))
+    {
+        CoUninitialize();
+    }
+    return count;
 }
 
 void audio_device_closed(const AudioDeviceCfg *args)

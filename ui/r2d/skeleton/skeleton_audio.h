@@ -7,6 +7,7 @@
 #ifndef R2D_SKELETON_AUDIO_H
 #define R2D_SKELETON_AUDIO_H
 #include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/reddo/audio/audio_device.h"
 #include "../../../includes/reddo/reddo2d/sound_bank.h"
 
 typedef struct R2dSkeletonAudioCfg R2dSkeletonAudioCfg;
@@ -32,7 +33,10 @@ typedef struct
 
 // What the Audio pane shows: the keys, and the places of those whose event has its visibility dot on, with their count.
 // Then come the first of them in the list, and the chosen key, REDDO2D_NONE for none. The sounds, the frames a second,
-// the volume and the silence are next. Last is 1 while a drag holds the slider
+// the volume and the silence are next. `held` is 1 while a drag holds the slider.
+//
+// Then come the outputs of the select box, the default one first, with their count and the first one in the list. Last
+// is the id of the chosen one, and 1 while the list shows the outputs
 typedef struct
 {
     const R2dSkeletonAudioKey *keys;
@@ -45,6 +49,11 @@ typedef struct
     unsigned int volume;
     unsigned int muted;
     int held;
+    const AudioOutput *outputs;
+    unsigned int output_count;
+    unsigned int output_first;
+    const char *output;
+    int choosing;
 } R2dSkeletonAudioShown;
 
 // The event keys of the animation `animation` of `skeleton_read` read, with their sounds. The folder of the skeleton
@@ -70,7 +79,12 @@ void r2d_skeleton_audio_view(const R2dSkeletonAudioCfg *args);
 // The key in the row `row` of the list chosen, or no key chosen where it was the chosen one. The answer is its place,
 // and REDDO2D_NONE for a row with no key
 unsigned int r2d_skeleton_audio_picked(const R2dSkeletonAudioCfg *args);
-// the list scrolled by `rows` rows
+// The select box pressed: the list shows the outputs of the system in place of the keys, and a second press shows the
+// keys again
+void r2d_skeleton_audio_choosing(const R2dSkeletonAudioCfg *args);
+// The output in the row `row` of the list chosen, and the keys on show again. The next sound opens it
+void r2d_skeleton_audio_chosen(const R2dSkeletonAudioCfg *args);
+// the list on show scrolled by `rows` rows
 void r2d_skeleton_audio_scrolled(const R2dSkeletonAudioCfg *args);
 // the volume `volume` from a drag of the slider, which holds it up to the release
 void r2d_skeleton_audio_slid(const R2dSkeletonAudioCfg *args);
@@ -110,13 +124,15 @@ typedef struct
     void (*hidden)(const R2dSkeletonAudioCfg *args);
     void (*view)(const R2dSkeletonAudioCfg *args);
     unsigned int (*picked)(const R2dSkeletonAudioCfg *args);
+    void (*choosing)(const R2dSkeletonAudioCfg *args);
+    void (*chosen)(const R2dSkeletonAudioCfg *args);
     void (*scrolled)(const R2dSkeletonAudioCfg *args);
     void (*slid)(const R2dSkeletonAudioCfg *args);
     void (*released)(const R2dSkeletonAudioCfg *args);
     float (*peak)(const R2dSkeletonAudioCfg *args);
 } R2dSkeletonAudioNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonAudioNs, read, played, stopped, sounding, loudness, ended, hidden, view, picked, scrolled,
-                   slid, released, peak);
+EMBED_TABLE_LAYOUT(R2dSkeletonAudioNs, read, played, stopped, sounding, loudness, ended, hidden, view, picked, choosing,
+                   chosen, scrolled, slid, released, peak);
 EMBED_TABLE_STORAGE R2dSkeletonAudioNs r2d_skeleton_audio EMBED_UNUSED = {
     .read = r2d_skeleton_audio_read,
     .played = r2d_skeleton_audio_played,
@@ -127,6 +143,8 @@ EMBED_TABLE_STORAGE R2dSkeletonAudioNs r2d_skeleton_audio EMBED_UNUSED = {
     .hidden = r2d_skeleton_audio_hidden,
     .view = r2d_skeleton_audio_view,
     .picked = r2d_skeleton_audio_picked,
+    .choosing = r2d_skeleton_audio_choosing,
+    .chosen = r2d_skeleton_audio_chosen,
     .scrolled = r2d_skeleton_audio_scrolled,
     .slid = r2d_skeleton_audio_slid,
     .released = r2d_skeleton_audio_released,

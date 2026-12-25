@@ -7,7 +7,6 @@
 // (skeletonview_audio.c)
 #include "skeleton_audio.h"
 
-#include "../../../includes/reddo/audio/audio_device.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -48,6 +47,19 @@ typedef struct
 } SkeletonAudioList;
 
 static SkeletonAudioList s_list = {.chosen = REDDO2D_NONE};
+
+// The select box of the outputs. The default one is the first of `outputs`, with an empty id. Then come the count, the
+// first one in the list, the id of the chosen one, and 1 while the list shows the outputs
+typedef struct
+{
+    AudioOutput outputs[AUDIO_OUTPUTS + 1u];
+    unsigned int count;
+    unsigned int first;
+    char id[AUDIO_OUTPUT_BYTES];
+    int choosing;
+} SkeletonAudioOutputs;
+
+static SkeletonAudioOutputs s_outputs = {.outputs = {{"", "Default audio device"}}, .count = 1u};
 _Static_assert((REDDO2D_EVENTS % 64u) == 0u, "skeleton_audio.c: the bits of the events fill whole words");
 
 // the peaks of a sound of `frames` frames
@@ -224,7 +236,8 @@ unsigned int r2d_skeleton_audio_played(const R2dSkeletonAudioCfg *args)
                        .sounds_count = s_audio.bank.count);
             audio_loudness_put();
             // a system with no device plays with no sound
-            (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &s_audio.device, .mixer = &s_audio.mixer);
+            (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &s_audio.device, .mixer = &s_audio.mixer,
+                             .id = s_outputs.id);
         }
         const unsigned int answer = EMBED_CALL(audio.played, AudioCfg, .mixer = &s_audio.mixer, .sound = key->sound,
                                                .gain = key->gain, .balance = key->balance);
@@ -283,7 +296,12 @@ void r2d_skeleton_audio_view(const R2dSkeletonAudioCfg *args)
                                                .fps = s_list.fps,
                                                .volume = s_audio.volume,
                                                .muted = s_audio.muted,
-                                               .held = s_list.held};
+                                               .held = s_list.held,
+                                               .outputs = s_outputs.outputs,
+                                               .output_count = s_outputs.count,
+                                               .output_first = s_outputs.first,
+                                               .output = s_outputs.id,
+                                               .choosing = s_outputs.choosing};
 }
 
 unsigned int r2d_skeleton_audio_picked(const R2dSkeletonAudioCfg *args)
@@ -297,13 +315,38 @@ unsigned int r2d_skeleton_audio_picked(const R2dSkeletonAudioCfg *args)
     return key;
 }
 
+void r2d_skeleton_audio_choosing(const R2dSkeletonAudioCfg *args)
+{
+    (void)args;
+    s_outputs.choosing = !s_outputs.choosing;
+    s_outputs.first = 0u;
+    if (s_outputs.choosing)
+    {
+        s_outputs.count = 1u + EMBED_CALL(audio_device.listed, AudioDeviceCfg, .outputs_out = &s_outputs.outputs[1]);
+    }
+}
+
+void r2d_skeleton_audio_chosen(const R2dSkeletonAudioCfg *args)
+{
+    if (args->row >= s_outputs.count)
+    {
+        return;
+    }
+    s_outputs.choosing = 0;
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_outputs.id, .src = s_outputs.outputs[args->row].id,
+                     .cap = AUDIO_OUTPUT_BYTES);
+    r2d_skeleton_audio_stopped(args);
+}
+
 void r2d_skeleton_audio_scrolled(const R2dSkeletonAudioCfg *args)
 {
-    // the keys are R2D_SKELETON_AUDIO_KEYS at most, and a turn of the wheel is a few rows
-    const int most = (int)s_list.row_count - (int)R2D_SKELETON_AUDIO_ROWS;
-    const int asked = (int)s_list.first + args->rows;
+    unsigned int *const first = s_outputs.choosing ? &s_outputs.first : &s_list.first;
+    const unsigned int count = s_outputs.choosing ? s_outputs.count : s_list.row_count;
+    // the rows are R2D_SKELETON_AUDIO_KEYS at most, and a turn of the wheel is a few rows
+    const int most = (int)count - (int)R2D_SKELETON_AUDIO_ROWS;
+    const int asked = (int)*first + args->rows;
     const int low = (asked < most) ? asked : most;
-    s_list.first = (low > 0) ? (unsigned int)low : 0u;
+    *first = (low > 0) ? (unsigned int)low : 0u;
 }
 
 void r2d_skeleton_audio_slid(const R2dSkeletonAudioCfg *args)
