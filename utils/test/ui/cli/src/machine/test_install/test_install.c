@@ -175,14 +175,14 @@ static int remove_given(const QueryPathSecondsCtx *args)
 
 static const ToolchainsErrMsgFolderOnPathNs s_test_own = {.own = own_given};
 static const InstallSystemNs s_test_system = {.default_found = default_found_given,
-                                                 .runnable = runnable_given,
-                                                 .place = place_given,
-                                                 .answers = answers_given,
-                                                 .home = home_given,
-                                                 .removed_later = removed_later_given};
+                                              .runnable = runnable_given,
+                                              .place = place_given,
+                                              .answers = answers_given,
+                                              .home = home_given,
+                                              .removed_later = removed_later_given};
 static const ToolchainsErrMsgFolderNs s_test_path_folder = {.path_folder_add = path_folder_add_given,
-                                                               .path_folder_remove = path_folder_remove_given,
-                                                               .profile_line_remove = profile_line_remove_given};
+                                                            .path_folder_remove = path_folder_remove_given,
+                                                            .profile_line_remove = profile_line_remove_given};
 static const ToolchainsJsonNsTable s_test_json = {.find_release = find_release_given};
 static const FolderNs s_test_folder = {.home_folder = home_folder_given};
 static const QueryPathSecondsNs s_test_paths = {
@@ -223,6 +223,14 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #undef folder_internal
 #undef query_path_seconds_internal
 
+// the programs of the cases: one that the install needs, one with a message, and one off the PATH
+static const InstallProgram s_programs[] = {
+    {.name = "imp", .required = 1, .on_path = 1},
+    {.name = "tab", .absent = "install.window-program-absent", .on_path = 1},
+    {.name = "r2d"},
+};
+#define PROGRAMS .programs = s_programs, .program_count = 3u
+
 // the options of the case, and why a call failed
 static InstallOptions s_options;
 static char s_why[ERR_MSG_MAX_LEN];
@@ -238,15 +246,15 @@ static const char *why_read(void)
 static int installed(void)
 {
     s_err.at = 0ULL;
-    return install_install_run(
-        &(InstallCfg){.options = &s_options, .err_msg = &s_err, .say = said, .asked = asked, .context = NULL});
+    return install_install_run(&(InstallCfg){PROGRAMS, .options = &s_options, .err_msg = &s_err, .say = said,
+                                             .asked = asked, .context = NULL});
 }
 
 static int uninstalled(void)
 {
     s_err.at = 0ULL;
-    return uninstall_run(
-        &(InstallCfg){.options = &s_options, .err_msg = &s_err, .say = said, .asked = asked, .context = NULL});
+    return uninstall_run(&(InstallCfg){PROGRAMS, .options = &s_options, .err_msg = &s_err, .say = said, .asked = asked,
+                                       .context = NULL});
 }
 
 // the words `words` read as options: what the read answers
@@ -254,7 +262,7 @@ static int options_read(const char *const *words, unsigned int count)
 {
     s_err.at = 0ULL;
     return install_options(
-        &(InstallCfg){.words = words, .count = count, .options = &s_options, .err_msg = &s_err});
+        &(InstallCfg){PROGRAMS, .words = words, .count = count, .options = &s_options, .err_msg = &s_err});
 }
 
 // `folder`/`name`
@@ -543,8 +551,8 @@ void test_an_install_with_no_orior_folder_says_so(void)
     TEST_ASSERT_FALSE(installed());
     TEST_ASSERT_EQUAL_STRING(command_line_message("install.orior-s-folder-could"), why_read());
     s_home_named = 1;
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_home, .src = path_of(s_own, program_named("imp", "/home")), .cap = PATH_MAX_LEN});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_home, .src = path_of(s_own, program_named("imp", "/home")), .cap = PATH_MAX_LEN});
     TEST_ASSERT_FALSE(installed());
 }
 
@@ -603,10 +611,10 @@ void test_the_shared_parts_say_join_record_and_compare_for_each_system(void)
 {
     const InstallCfg cfg = {.options = &s_options, .err_msg = &s_err, .say = said, .asked = asked};
     install_install_said(&(InstallCtx){.cfg = &cfg,
-                                   .message = "install.removed",
-                                   .names = (const char *const[]){"path"},
-                                   .values = (const char *const[]){"/x"},
-                                   .count = 1u});
+                                       .message = "install.removed",
+                                       .names = (const char *const[]){"path"},
+                                       .values = (const char *const[]){"/x"},
+                                       .count = 1u});
     TEST_ASSERT_TRUE(said_any("/x"));
     char joined[PATH_MAX_LEN];
     VerbaLinea line = {joined, sizeof(joined), 0ULL};
@@ -693,8 +701,8 @@ void test_the_words_fill_the_options(void)
 {
     const char *const words[] = {"--accept", "--no-tab", "D:/somewhere/orior", "--checks-host", "me@box", "--yes"};
     InstallOptions options;
-    TEST_ASSERT_TRUE(EMBED_CALL(install_install.options, InstallCfg, .words = words, .count = 6u, .options = &options,
-                                .err_msg = &s_err));
+    TEST_ASSERT_TRUE(EMBED_CALL(install_install.options, InstallCfg, PROGRAMS, .words = words, .count = 6u,
+                                .options = &options, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_INT(1, options.accepted);
     TEST_ASSERT_EQUAL_INT(1, options.yes);
     TEST_ASSERT_EQUAL_INT(0, options.skipped[0]);
@@ -709,17 +717,31 @@ void test_the_checks_host_without_a_host_is_refused(void)
 {
     const char *const words[] = {"--checks-host"};
     InstallOptions options;
-    TEST_ASSERT_FALSE(EMBED_CALL(install_install.options, InstallCfg, .words = words, .count = 1u, .options = &options,
-                                 .err_msg = &s_err));
+    TEST_ASSERT_FALSE(EMBED_CALL(install_install.options, InstallCfg, PROGRAMS, .words = words, .count = 1u,
+                                 .options = &options, .err_msg = &s_err));
     CLI_TEST_ASSERT_CONTAINS("--checks-host needs a host", s_why);
+}
+
+void test_a_program_off_the_path_is_copied_and_has_no_word(void)
+{
+    // An install without it is no refusal and has no message. An install with it copies it beside the others
+    s_options.accepted = 1;
+    TEST_ASSERT_TRUE(query_remove(&(QueryPathSecondsCtx){.path = path_of(s_own, program_named("tab", ""))}));
+    TEST_ASSERT_TRUE(installed());
+    TEST_ASSERT_FALSE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("r2d", ""))}));
+    cli_unity_file(s_own, program_named("r2d", ""), "r2d");
+    TEST_ASSERT_TRUE(installed());
+    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("r2d", ""))}));
+    const char *const words[] = {"--no-r2d"};
+    TEST_ASSERT_FALSE(options_read(words, 1u));
 }
 
 void test_a_word_not_taken_is_refused(void)
 {
     const char *const words[] = {"--bogus"};
     InstallOptions options;
-    TEST_ASSERT_FALSE(EMBED_CALL(install_install.options, InstallCfg, .words = words, .count = 1u, .options = &options,
-                                 .err_msg = &s_err));
+    TEST_ASSERT_FALSE(EMBED_CALL(install_install.options, InstallCfg, PROGRAMS, .words = words, .count = 1u,
+                                 .options = &options, .err_msg = &s_err));
     TEST_ASSERT_TRUE(mmgr_line_finish(&s_err) > 0ULL);
 }
 

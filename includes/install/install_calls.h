@@ -9,14 +9,23 @@
 
 typedef struct InstallCfg InstallCfg;
 
-// the programs that an install places, in the order of the options' switches. Then the programs that tab starts from
-// its own folder, which take no name on the PATH. Then the record that the install leaves in its folder. Also the
-// folder of the shims on Windows and of the links elsewhere. Last, the setting that the install writes a default for
-#define INSTALL_PROGRAMS 2u
-#define INSTALL_COMPANIONS 1u
+// The most programs that an install places. Then the record that the install leaves in its folder, the folder of the
+// shims on Windows, and that of the links elsewhere
+#define INSTALL_PROGRAMS_MOST 8u
 #define INSTALL_RECORD "install.tsv"
 #define INSTALL_SHIMS "bin"
 #define INSTALL_LINKS ".local/bin"
+
+// A program that an install places, from the caller. First its name, with no end of the system. Then the ID of the
+// message for a folder without it, NULL to say nothing. Then whether an install without it is a refusal, and whether
+// its name goes on the PATH. The word `--no-<name>` leaves a name off the PATH
+typedef struct
+{
+    const char *name;
+    const char *absent;
+    int required;
+    int on_path;
+} InstallProgram;
 
 // what the install's or the uninstall's words asked for: the install folder, "" for the default, and the license
 // accepted on the command line. Also every question answered yes, shell aliases in place of links, and each program
@@ -28,12 +37,13 @@ typedef struct
     int accepted;
     int yes;
     int aliases;
-    int skipped[INSTALL_PROGRAMS];
+    int skipped[INSTALL_PROGRAMS_MOST];
     char checks_host[PATH_MAX_LEN];
     int files;
 } InstallOptions;
 
-// the words after `install` or `uninstall` read into `options`: 1, or 0 with why written to `err_msg`
+// The words after `install` or `uninstall` read into `options`, for the `program_count` programs at `programs`: 1, or 0
+// with why written to `err_msg`
 int install_options(const InstallCfg *args);
 // the default install folder into `folder_out`: Programs/orior under `local_app_data` on Windows, .local/orior under
 // `home` elsewhere; 1, or 0 where the base is empty
@@ -51,6 +61,8 @@ struct InstallCfg
 {
     const char *const *words;
     unsigned int count;
+    const InstallProgram *programs;
+    unsigned int program_count;
     InstallOptions *options;
     VerbaLinea *err_msg;
     const char *name;
@@ -88,7 +100,7 @@ struct InstallCtx
     VerbaLinea *line;
     VerbaLinea *record;
     unsigned int at;
-    int present[INSTALL_PROGRAMS];
+    int present[INSTALL_PROGRAMS_MOST];
     int placed;
 };
 

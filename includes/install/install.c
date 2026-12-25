@@ -1,20 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// install.c: orior installed from the folder that its programs are in, and taken out again. That is the license shown
-// and accepted, and the programs and the license texts copied. Also imp and tab put on the PATH where neither name is
-// in use, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform
-// file, windows_install.c and posix_install.c
+// install.c: programs installed from the folder that they are in, and taken out again. That is the license shown and
+// accepted, and the programs and the license texts copied. Also each name put on the PATH where no other program has
+// it, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform file,
+// windows_install.c and posix_install.c
 #include "../machine/state.h"
 #include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "../toolchains/toolchains_internal.h"
 #include "install_internal.h"
-
-// the names of the two programs on the command line, impero's then tabvla's
-static const char *const s_install_names[INSTALL_PROGRAMS] = {"imp", "tab"};
-// the names of the programs that tab starts from its own folder: r2d, the skeleton editor
-static const char *const s_install_companions[INSTALL_COMPANIONS] = {"r2d"};
 
 // the max bytes of a license text displayed, of the record read, and of a text the install builds to say
 #define INSTALL_LICENSE_BYTES (1u << 18u)
@@ -80,7 +75,7 @@ EMBED_INLINE int install_same_folder(const InstallCtx *args)
 // the file name of the program `at` on this system
 EMBED_INLINE unsigned long long install_program_file(const InstallCtx *args)
 {
-    mmgr_line_put(args->line, s_install_names[args->at]);
+    mmgr_line_put(args->line, args->cfg->programs[args->at].name);
     mmgr_line_put(args->line, system_facts()->program_end);
     return mmgr_line_finish(args->line);
 }
@@ -114,6 +109,27 @@ int install_install_same_folder(const InstallCtx *args)
     return install_same_folder(args);
 }
 
+// The place among the programs of the one that the word `--no-<name>` leaves off the PATH. It is the count of the
+// programs where the word names none of them
+EMBED_INLINE unsigned int install_left_out(const InstallCtx *args)
+{
+    static const char s_no[] = "--no-";
+    const InstallCfg *const cfg = args->cfg;
+    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->text, .other = s_no, .cap = POOL_BYTES}))
+    {
+        return cfg->program_count;
+    }
+    const char *const name = args->text + (sizeof(s_no) - 1u);
+    unsigned int at = 0u;
+    while ((at < cfg->program_count) &&
+           ((cfg->programs[at].on_path == 0) ||
+            !cellul.eq(&(CatenaFinitaCfg){.src = name, .other = cfg->programs[at].name, .cap = POOL_BYTES})))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
 int install_options(const InstallCfg *args)
 {
     InstallOptions *const options = args->options;
@@ -121,6 +137,7 @@ int install_options(const InstallCfg *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const char *const given = args->words[at];
+        const unsigned int left_out = EMBED_CALL(install_left_out, InstallCtx, .cfg = args, .text = given);
         if (cellul.eq(&(CatenaFinitaCfg){.src = given, .other = "--accept", .cap = POOL_BYTES}))
         {
             options->accepted = 1;
@@ -133,13 +150,9 @@ int install_options(const InstallCfg *args)
         {
             options->aliases = 1;
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = given, .other = "--no-imp", .cap = POOL_BYTES}))
+        else if (left_out < args->program_count)
         {
-            options->skipped[0] = 1;
-        }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = given, .other = "--no-tab", .cap = POOL_BYTES}))
-        {
-            options->skipped[1] = 1;
+            options->skipped[left_out] = 1;
         }
         else if (cellul.eq(&(CatenaFinitaCfg){.src = given, .other = "--files", .cap = POOL_BYTES}))
         {
@@ -276,7 +289,7 @@ static void install_license_copied(const EachNameIsFolderCfg *args)
 }
 
 // the programs and the license texts copied from `folder` into `into`, with `present` marked for each program found.
-// An absent impero refuses, and an absent tabvla installs the command line alone
+// An absent program that the install needs is a refusal. The account names each other absent one that has a message
 EMBED_INLINE int install_copied(InstallCtx *args)
 {
     const int same = EMBED_CALL(install_same_folder, InstallCtx, .folder = args->folder, .other = args->into);
@@ -289,21 +302,22 @@ EMBED_INLINE int install_copied(InstallCtx *args)
                                                .count = 1u});
         return 0;
     }
-    for (unsigned int at = 0u; at < INSTALL_PROGRAMS; at += 1u)
+    for (unsigned int at = 0u; at < args->cfg->program_count; at += 1u)
     {
+        const InstallProgram *const program = &args->cfg->programs[at];
         char file[64];
         char from[PATH_MAX_LEN];
         char to[PATH_MAX_LEN];
         VerbaLinea file_line = {file, sizeof(file), 0ULL};
         VerbaLinea from_line = {from, sizeof(from), 0ULL};
         VerbaLinea to_line = {to, sizeof(to), 0ULL};
-        EMBED_CALL(install_program_file, InstallCtx, .line = &file_line, .at = at);
+        EMBED_CALL(install_program_file, InstallCtx, .cfg = args->cfg, .line = &file_line, .at = at);
         EMBED_CALL(install_joined, InstallCtx, .line = &from_line, .folder = args->folder, .name = file);
         EMBED_CALL(install_joined, InstallCtx, .line = &to_line, .folder = args->into, .name = file);
         args->present[at] = EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = from);
         if (!args->present[at])
         {
-            if (at == 0u)
+            if (program->required != 0)
             {
                 command_line_message_put(&(MessageCfg){.id = "install.not-install-runs-folder",
                                                        .out = args->cfg->err_msg,
@@ -312,7 +326,10 @@ EMBED_INLINE int install_copied(InstallCtx *args)
                                                        .count = 1u});
                 return 0;
             }
-            EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.window-program-absent");
+            if (program->absent != NULL)
+            {
+                EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = program->absent);
+            }
             continue;
         }
         if (!same && !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to))
@@ -339,37 +356,6 @@ EMBED_INLINE int install_copied(InstallCtx *args)
     {
         return 1;
     }
-    // Each program that tab starts goes beside tab and becomes runnable. The install skips an absent one, and tab says
-    // so when it cannot start it
-    for (unsigned int at = 0u; at < INSTALL_COMPANIONS; at += 1u)
-    {
-        char file[64];
-        char from[PATH_MAX_LEN];
-        char to[PATH_MAX_LEN];
-        VerbaLinea file_line = {file, sizeof(file), 0ULL};
-        VerbaLinea from_line = {from, sizeof(from), 0ULL};
-        VerbaLinea to_line = {to, sizeof(to), 0ULL};
-        mmgr_line_put(&file_line, s_install_companions[at]);
-        mmgr_line_put(&file_line, system_facts()->program_end);
-        (void)mmgr_line_finish(&file_line);
-        EMBED_CALL(install_joined, InstallCtx, .line = &from_line, .folder = args->folder, .name = file);
-        EMBED_CALL(install_joined, InstallCtx, .line = &to_line, .folder = args->into, .name = file);
-        if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = from))
-        {
-            continue;
-        }
-        const int copied = EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to);
-        if (!copied || !EMBED_CALL(install_system.runnable, InstallCtx, .path = to))
-        {
-            command_line_message_put(
-                &(MessageCfg){.id = copied ? "install.could-not-made-run" : "deploy-send.cannot-write",
-                              .out = args->cfg->err_msg,
-                              .names = (const char *const[]){"to"},
-                              .values = (const char *const[]){to},
-                              .count = 1u});
-            return 0;
-        }
-    }
     char from[PATH_MAX_LEN];
     char to[PATH_MAX_LEN];
     VerbaLinea from_line = {from, sizeof(from), 0ULL};
@@ -394,22 +380,21 @@ EMBED_INLINE int install_copied(InstallCtx *args)
     return 1;
 }
 
-// imp and tab put on the PATH: each name that the install wants and has, and that no other program's folder takes. Then
+// The names put on the PATH: each name that the install wants and has, and that no other program's folder takes. Then
 // the folder that they answer from goes on the PATH where it is not on it
 EMBED_INLINE int install_placed(InstallCtx *args)
 {
     const char (*folders)[PATH_MAX_LEN] = NULL;
     const unsigned int count = toolchains_find_path(&folders);
     int whole = 1;
-    for (unsigned int at = 0u; whole && (at < INSTALL_PROGRAMS); at += 1u)
+    for (unsigned int at = 0u; whole && (at < args->cfg->program_count); at += 1u)
     {
-        const char *const name = s_install_names[at];
-        if (args->cfg->options->skipped[at] || !args->present[at])
+        const char *const name = args->cfg->programs[at].name;
+        if ((args->cfg->programs[at].on_path == 0) || args->cfg->options->skipped[at] || !args->present[at])
         {
             continue;
         }
-        const unsigned int taken = EMBED_CALL(install_collision, InstallCfg, .name = name,
-                                              .folders = folders,
+        const unsigned int taken = EMBED_CALL(install_collision, InstallCfg, .name = name, .folders = folders,
                                               .folder_count = count, .own = args->folder, .into = args->into);
         if (taken != 0u)
         {

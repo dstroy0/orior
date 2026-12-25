@@ -334,6 +334,16 @@ static int console_install_asked(void *context, const char *question)
     return (read != QRY_MEMBER_UNREAD) && ((answer[0] == 'y') || (answer[0] == 'Y'));
 }
 
+// The programs that the install places. The install needs imp, and it goes on without the window or r2d. The window
+// starts r2d from its own folder, and thus r2d has no name on the PATH
+static const InstallProgram s_install_programs[] = {
+    {.name = "imp", .required = 1, .on_path = 1},
+    {.name = "tab", .absent = "install.window-program-absent", .on_path = 1},
+    {.name = "r2d"},
+};
+#define CONSOLE_INSTALL_PROGRAMS ((unsigned int)(sizeof(s_install_programs) / sizeof(s_install_programs[0])))
+_Static_assert(CONSOLE_INSTALL_PROGRAMS <= INSTALL_PROGRAMS_MOST, "an install places INSTALL_PROGRAMS_MOST at most");
+
 // `imp file install [folder] [--accept] [--yes] [--no-imp] [--no-tab] [--aliases]` and
 // `imp file uninstall [--files] [--yes]`: the code to exit with
 EMBED_INLINE int console_install(const CommandLineConsoleCtx *args)
@@ -342,11 +352,16 @@ EMBED_INLINE int console_install(const CommandLineConsoleCtx *args)
     VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
     const int uninstall = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "uninstall", .cap = POOL_BYTES});
     int done = EMBED_CALL(install_install.options, InstallCfg, .words = args->words, .count = args->count,
+                          .programs = s_install_programs, .program_count = CONSOLE_INSTALL_PROGRAMS,
                           .options = &options, .err_msg = &err_msg);
     if (done)
     {
-        const InstallCfg run = {
-            .options = &options, .err_msg = &err_msg, .say = console_install_said, .asked = console_install_asked};
+        const InstallCfg run = {.programs = s_install_programs,
+                                .program_count = CONSOLE_INSTALL_PROGRAMS,
+                                .options = &options,
+                                .err_msg = &err_msg,
+                                .say = console_install_said,
+                                .asked = console_install_asked};
         done = uninstall ? install_install.uninstall(&run) : install_install.install(&run);
     }
     if (!done)

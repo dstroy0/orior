@@ -1,15 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// install.h: orior installed from the folder that its programs are in, and taken out again (install.c). The install
-// shows the license and takes the reader's answer. It copies impero, tabvla and r2d with the license texts into the
-// install folder. It puts `imp` and `tab` on the PATH where neither name is in use, writes the defaults, and keeps a
-// record of what it made. The uninstall reads the record and removes exactly that, and with --files the reader's orior
+// install.h: programs installed from the folder that they are in, and taken out again (install.c). The caller gives the
+// programs. The install shows the license and takes the reader's answer. It copies the programs with the license texts
+// into the install folder. It puts each name on the PATH where nothing else has it, writes the defaults, and keeps a
+// record of what it made. The uninstall reads the record and removes exactly that, and with --files the reader's own
 // folder too.
 //
-// `imp` and `tab` reach the PATH as links in ~/.local/bin, or as shell aliases with --aliases. On Windows they are .cmd
-// shims in the install folder's bin, which the install puts on the reader's Path. The install leaves to its program a
-// name that already answers to another program on the PATH, and says so. The option --no-imp or --no-tab leaves a name
-// out by choice
+// The names reach the PATH as links in ~/.local/bin, or as shell aliases with --aliases. On Windows they are .cmd shims
+// in the install folder's bin, which the install puts on the reader's Path. The install leaves to its program a name
+// that already answers to another program on the PATH, and says so
 #ifndef INSTALL_H
 #define INSTALL_H
 #include "../command_line/command_line_base.h"
