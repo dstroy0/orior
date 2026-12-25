@@ -1087,19 +1087,6 @@ static void window_scroll_to(const GuiWindowCtx *args)
     EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
 }
 
-// One way of the scroll stepped by the share `share` of its distance. It stops once it is within GUI_SCROLL_STILL of a
-// pixel of where it goes. Returns 1 where it still moves
-EMBED_INLINE int window_scroll_toward(const GuiWindowCtx *args)
-{
-    *args->position += (args->to - *args->position) * args->share;
-    if (arith_abs(args->to - *args->position) < GUI_SCROLL_STILL)
-    {
-        *args->position = args->to;
-        return 0;
-    }
-    return 1;
-}
-
 // One step of the autoscroll at a frame. The pointer's distance from the press point, down and across apart, past
 // GUI_AUTOSCROLL_REST_PIXELS, sets the speed each way: GUI_AUTOSCROLL_PIXELS_A_SECOND for each pixel. The scroll goes
 // toward the side of the press point the pointer is on, by the time since the last step. The scroll's own step eases
@@ -1182,11 +1169,12 @@ EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
         window->flick_down = (size < GUI_FLICK_STOP) ? 0.0 : window->flick_down;
     }
     // the scroll is where it goes at once while the eased scroll is off
-    const double share = window->scroll_smooth ? (1.0 - arith_exp(-span / GUI_SCROLL_EASE_MS)) : 1.0;
+    const double share =
+        window->scroll_smooth ? EMBED_CALL(window_scroll_ease.share, ScrollEaseCfg, .since_ms = since_ms) : 1.0;
     const double rows_before = arith_floor(window->scroll_down / (double)line);
-    const int down_moves = EMBED_CALL(window_scroll_toward, GuiWindowCtx, .position = &window->scroll_down,
+    const int down_moves = EMBED_CALL(window_scroll_ease.toward, ScrollEaseCfg, .position = &window->scroll_down,
                                       .to = window->scroll_down_to, .share = share);
-    const int across_moves = EMBED_CALL(window_scroll_toward, GuiWindowCtx, .position = &window->scroll_across,
+    const int across_moves = EMBED_CALL(window_scroll_ease.toward, ScrollEaseCfg, .position = &window->scroll_across,
                                         .to = window->scroll_across_to, .share = share);
     // a flick that waits for the gap, or goes on, asks for the next step
     window->scroll_moving = down_moves || across_moves || (window->flick_down != 0.0);
@@ -7243,7 +7231,6 @@ static void window_panels_take(const GuiWindowCtx *args)
 // Every panel over the editor hidden. Where no panel shows, nothing changes and the window owes no frame
 static void window_panels_hide(const GuiWindowCtx *args)
 {
-    const WindowWindow *const window = args->window;
     if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) == NULL) &&
         (EMBED_CALL(gui_signature.shown, GuiSignatureCfg) == NULL))
     {

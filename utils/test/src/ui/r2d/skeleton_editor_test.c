@@ -1610,6 +1610,18 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, const cha
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
 }
 
+// the slides of the lists stepped to their end, frame by frame. 1 where they end inside a second
+static int slides_ended(void)
+{
+    unsigned long long now = clock_milliseconds();
+    for (unsigned int frame = 0u; (frame < 64u) && r2d_skeletonview_slides_move(); frame += 1u)
+    {
+        now += 16ULL;
+        (void)r2d_skeletonview_slides_stepped(now);
+    }
+    return !r2d_skeletonview_slides_move();
+}
+
 // a view setting put on or off
 static void setting_put(unsigned int at, int on)
 {
@@ -1630,11 +1642,10 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, const char 
               "the Dopesheet shows each frame and the end of the last at first");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = ruler_x + width - 1, .y = ruler_y,
                      .rows = -10);
-    (void)r2d_skeletonview_slides_stepped(clock_milliseconds() + 1000ULL);
+    (void)slides_ended();
     const unsigned int row_first = shown_read().sheet_first;
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = rect.x + 20, .y = row_y, .rows = 1);
-    cli_check((shown_read().sheet_first == (row_first + 1u)) && r2d_skeletonview_slides_move() &&
-                  r2d_skeletonview_slides_stepped(clock_milliseconds() + 1000ULL) && !r2d_skeletonview_slides_move(),
+    cli_check((shown_read().sheet_first == (row_first + 1u)) && r2d_skeletonview_slides_move() && slides_ended(),
               "with Smooth scrolling, the rows of the Dopesheet slide for a moment after the wheel");
     setting_put(R2D_SKELETON_SETTING_SMOOTH_SCROLL, 0);
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = rect.x + 20, .y = row_y,

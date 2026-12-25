@@ -13,14 +13,14 @@ void skeletonview_slides_moved(const SkeletonviewSlidesCfg *args)
     if (EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SMOOTH_SCROLL))
     {
         EMBED_CALL(r2d_skeleton_slide.moved, R2dSkeletonSlideCfg, .slide = &s_slides[args->at], .rows = args->rows,
-                   .now_ms = clock_milliseconds());
+                   .row = args->row, .now_ms = clock_milliseconds());
     }
 }
 
 R2dSkeletonSlidePlace skeletonview_slides_place(const SkeletonviewSlidesCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_slide.place, R2dSkeletonSlideCfg, .slide_read = &s_slides[args->at],
-                      .row = args->row, .now_ms = clock_milliseconds());
+                      .row = args->row);
 }
 
 int r2d_skeletonview_slides_move(void)
@@ -28,7 +28,7 @@ int r2d_skeletonview_slides_move(void)
     int moving = 0;
     for (unsigned int at = 0u; at < SKELETONVIEW_SLIDES; at += 1u)
     {
-        moving |= (s_slides[at].begun_ms != 0ULL);
+        moving |= (s_slides[at].moving != 0);
     }
     return moving;
 }

@@ -4,23 +4,7 @@
 #include "skeleton_slide.h"
 
 #include "../../../includes/arith/arith.h"
-
-// the milliseconds that halve the way of a slide
-#define SLIDE_HALF 30.0f
-// the rows of a slide at most, as a longer scroll starts nearer to its end
-#define SLIDE_ROWS 12.0f
-
-// the rows that the slide still has to go at the time `now_ms`
-static float slide_left(const R2dSkeletonSlide *slide, unsigned long long now_ms)
-{
-    const unsigned long long passed = (now_ms > slide->begun_ms) ? (now_ms - slide->begun_ms) : 0ULL;
-    if ((slide->begun_ms == 0ULL) || (passed >= R2D_SKELETON_SLIDE_MS))
-    {
-        return 0.0f;
-    }
-    // the time is shorter than R2D_SKELETON_SLIDE_MS, and a float holds it whole
-    return slide->rows * arith_pow_f32(2.0f, -(float)passed / SLIDE_HALF);
-}
+#include "../../../includes/window/scroll_ease.h"
 
 void r2d_skeleton_slide_moved(const R2dSkeletonSlideCfg *args)
 {
@@ -28,28 +12,31 @@ void r2d_skeleton_slide_moved(const R2dSkeletonSlideCfg *args)
     {
         return;
     }
-    // a list has a few thousand rows, which a float holds whole
-    const float rows = slide_left(args->slide, args->now_ms) + (float)args->rows;
-    *args->slide = (R2dSkeletonSlide){.rows = arith_clamp_f32(rows, -SLIDE_ROWS, SLIDE_ROWS), .begun_ms = args->now_ms};
+    // a list has a few thousand rows of a few pixels, which a double holds whole
+    args->slide->way += (double)args->rows * (double)args->row;
+    args->slide->stepped_ms = args->slide->moving ? args->slide->stepped_ms : args->now_ms;
+    args->slide->moving = 1;
 }
 
 R2dSkeletonSlidePlace r2d_skeleton_slide_place(const R2dSkeletonSlideCfg *args)
 {
-    const float top = -slide_left(args->slide_read, args->now_ms);
-    const float whole = arith_floor_f32(top);
-    // the rows are SLIDE_ROWS at most, and the pixels are fewer than those of one row
-    return (R2dSkeletonSlidePlace){.steps = (int)whole, .up = (int)((top - whole) * (float)args->row)};
+    const double row = (double)((args->row > 0) ? args->row : 1);
+    const double top = -args->slide_read->way;
+    const double whole = arith_floor(top / row);
+    // the rows are fewer than those of the list, and the pixels are fewer than those of one row
+    return (R2dSkeletonSlidePlace){.steps = (int)whole, .up = (int)(top - (whole * row))};
 }
 
 int r2d_skeleton_slide_stepped(const R2dSkeletonSlideCfg *args)
 {
-    if (args->slide->begun_ms == 0ULL)
+    R2dSkeletonSlide *const slide = args->slide;
+    if (!slide->moving)
     {
         return 0;
     }
-    if (args->now_ms >= (args->slide->begun_ms + R2D_SKELETON_SLIDE_MS))
-    {
-        *args->slide = (R2dSkeletonSlide){.begun_ms = 0ULL};
-    }
+    const unsigned long long since_ms = (args->now_ms > slide->stepped_ms) ? (args->now_ms - slide->stepped_ms) : 0ULL;
+    slide->stepped_ms = args->now_ms;
+    slide->moving = EMBED_CALL(window_scroll_ease.toward, ScrollEaseCfg, .position = &slide->way, .to = 0.0,
+                               .share = EMBED_CALL(window_scroll_ease.share, ScrollEaseCfg, .since_ms = since_ms));
     return 1;
 }

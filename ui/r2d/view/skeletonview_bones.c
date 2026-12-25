@@ -364,7 +364,7 @@ void skeletonview_tree_scrolled(const SkeletonviewCtx *args)
     // the scroll lies between 0 and `most`, inside an unsigned int
     args->work->work->scroll = (unsigned int)scroll;
     EMBED_CALL(skeletonview_slides.moved, SkeletonviewSlidesCfg, .at = SKELETONVIEW_SLIDE_TREE,
-               .rows = scroll - (long long)args->laid->first);
+               .rows = scroll - (long long)args->laid->first, .row = args->laid->row);
 }
 
 int skeletonview_bones_swept(const SkeletonviewCtx *args)

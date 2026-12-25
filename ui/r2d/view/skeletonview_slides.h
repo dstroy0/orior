@@ -13,7 +13,7 @@ typedef struct SkeletonviewSlidesCfg SkeletonviewSlidesCfg;
 #define SKELETONVIEW_SLIDE_GRAPH 2u
 #define SKELETONVIEW_SLIDES 3u
 
-// the list `at` scrolled by `rows` rows. With Smooth scrolling off, it does not slide
+// the list `at` scrolled by `rows` rows of `row` pixels. With Smooth scrolling off, it does not slide
 void skeletonview_slides_moved(const SkeletonviewSlidesCfg *args);
 // where the rows of `row` pixels of the list `at` stand now
 R2dSkeletonSlidePlace skeletonview_slides_place(const SkeletonviewSlidesCfg *args);

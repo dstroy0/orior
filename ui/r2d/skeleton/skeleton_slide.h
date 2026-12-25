@@ -8,14 +8,13 @@
 
 typedef struct R2dSkeletonSlideCfg R2dSkeletonSlideCfg;
 
-// the milliseconds of a slide at most
-#define R2D_SKELETON_SLIDE_MS 240ULL
-
-// A slide: the rows that it still had to go at its start, down for a positive count, and that time, 0 for none
+// A slide: the pixels that it still has to go, down for a positive count. Then come the time of its last step, and 1
+// while it moves
 typedef struct
 {
-    float rows;
-    unsigned long long begun_ms;
+    double way;
+    unsigned long long stepped_ms;
+    int moving;
 } R2dSkeletonSlide;
 
 // Where the rows of a list stand in a slide. First comes the count of rows from the first row to the row at the top.
@@ -26,11 +25,12 @@ typedef struct
     int up;
 } R2dSkeletonSlidePlace;
 
-// the list scrolled by `rows` rows at the time `now_ms`. What a slide before still had to go comes with them
+// the list scrolled by `rows` rows of `row` pixels at the time `now_ms`. What a slide before still had to go comes with
+// them
 void r2d_skeleton_slide_moved(const R2dSkeletonSlideCfg *args);
-// where the rows of `row` pixels stand at the time `now_ms`
+// where the rows of `row` pixels stand now
 R2dSkeletonSlidePlace r2d_skeleton_slide_place(const R2dSkeletonSlideCfg *args);
-// 1 while the slide needs a new frame at the time `now_ms`, with the frame that ends it, or 0
+// the slide stepped to the time `now_ms` by the ease of scroll_ease.h. 1 where it needs a new frame, or 0
 int r2d_skeleton_slide_stepped(const R2dSkeletonSlideCfg *args);
 
 struct R2dSkeletonSlideCfg

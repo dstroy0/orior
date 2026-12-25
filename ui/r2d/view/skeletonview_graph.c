@@ -141,7 +141,8 @@ int skeletonview_graph_wheel(const SkeletonviewCtx *args)
                          .count = shown->graph_rows, .at = asked, .steps = -1LL);
     EMBED_CALL(r2d_skeleton_graph.scrolled, R2dSkeletonEditorCfg, .at = first);
     EMBED_CALL(skeletonview_slides.moved, SkeletonviewSlidesCfg, .at = SKELETONVIEW_SLIDE_GRAPH,
-               .rows = graph_names(shown, shown->graph_first, first) - graph_names(shown, first, shown->graph_first));
+               .rows = graph_names(shown, shown->graph_first, first) - graph_names(shown, first, shown->graph_first),
+               .row = laid->foot_row);
     return 1;
 }
 

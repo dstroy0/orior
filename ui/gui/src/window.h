@@ -11,6 +11,7 @@
 #include "../../../includes/window/dialog.h"
 #include "../../../includes/window/ground.h"
 #include "../../../includes/window/pointer.h"
+#include "../../../includes/window/scroll_ease.h"
 #include "../../../includes/window/side_menu.h"
 #include "../../../includes/window/tip.h"
 #include "../../../includes/window/top_menu.h"
@@ -83,13 +84,8 @@ typedef struct
     float y;
 } GuiGlide;
 
-// The editor's scroll: the rows one notch of the wheel moves. Then the milliseconds in which an eased scroll covers all
-// but a share of 1/e of its way. Then the max milliseconds one step counts, and a late frame does not jump. Last, the
-// part of a pixel within which a scroll stops
+// The editor's scroll: the rows one notch of the wheel moves. Its ease is that of scroll_ease.h
 #define GUI_SCROLL_NOTCH_ROWS 3
-#define GUI_SCROLL_EASE_MS 70.0
-#define GUI_SCROLL_STEP_MAX_MS 40ULL
-#define GUI_SCROLL_STILL 0.25
 // The flick of the wheel. A turn later than the gap after the last one starts its speed again. The flick goes on once
 // the turns stop for the gap. Then the milliseconds in which friction takes all but 1/e of its speed. A flick
 // starts at the start speed and more, in pixels a millisecond, and stops below the stop speed

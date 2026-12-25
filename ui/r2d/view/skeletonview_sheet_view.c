@@ -58,7 +58,7 @@ int skeletonview_sheet_wheel(const SkeletonviewCtx *args)
     // the first row lies between 0 and the last row, inside an unsigned int
     EMBED_CALL(r2d_skeleton_sheet.scrolled, R2dSkeletonEditorCfg, .at = (unsigned int)first);
     EMBED_CALL(skeletonview_slides.moved, SkeletonviewSlidesCfg, .at = SKELETONVIEW_SLIDE_SHEET,
-               .rows = first - (long long)args->shown->sheet_first);
+               .rows = first - (long long)args->shown->sheet_first, .row = laid->foot_row);
     return 1;
 }
 
