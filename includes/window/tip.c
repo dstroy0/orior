@@ -8,6 +8,7 @@
 #define TIP_LABEL_MAX 256u
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "frame.h"
+#include "memoria_operor/memoria_operor.h"
 #include "panel.h"
 #include "top_menu.h"
 
@@ -16,6 +17,9 @@ typedef struct
     const Rect *one;
     const Rect *other;
 } TipCtx;
+
+// the tip of the program, on the button that the pointer rests on
+static Tip s_tip;
 
 // whether two rectangles are the same
 EMBED_INLINE int tip_rect_same(const TipCtx *args)
@@ -26,17 +30,19 @@ EMBED_INLINE int tip_rect_same(const TipCtx *args)
 
 void tip_init(const TipCfg *args)
 {
-    args->tip->label = NULL;
-    args->tip->keys = NULL;
-    args->tip->anchor = (Rect){0, 0, 0, 0};
-    args->tip->due_ms = 0ULL;
-    args->tip->displayed = 0;
-    args->tip->rect = (Rect){0, 0, 0, 0};
+    (void)args;
+    memor.set(&(MemoriaCfg){.dst = &s_tip, .val = 0, .bytes = sizeof(s_tip)});
+}
+
+const Tip *tip_state(const TipCfg *args)
+{
+    (void)args;
+    return &s_tip;
 }
 
 int tip_point(const TipPointCfg *args)
 {
-    Tip *const tip = args->tip;
+    Tip *const tip = &s_tip;
     const int same_button = (tip->label != NULL) && (args->label != NULL) &&
                             EMBED_CALL(tip_rect_same, TipCtx, .one = &tip->anchor, .other = &args->anchor);
     if (same_button)
@@ -54,9 +60,13 @@ int tip_point(const TipPointCfg *args)
     return went;
 }
 
-int tip_tick(const TipTimeCfg *args)
+int tip_tick(const TipCfg *args)
 {
-    Tip *const tip = args->tip;
+    Tip *const tip = &s_tip;
+    if (args->at_once)
+    {
+        tip->due_ms = 0ULL;
+    }
     if ((tip->label == NULL) || tip->displayed || (args->time_ms < tip->due_ms))
     {
         return 0;
@@ -65,15 +75,16 @@ int tip_tick(const TipTimeCfg *args)
     return 1;
 }
 
-unsigned long long tip_deadline_ms(const TipReadCfg *args)
+unsigned long long tip_deadline_ms(const TipCfg *args)
 {
-    const Tip *const tip = args->tip_read;
+    (void)args;
+    const Tip *const tip = &s_tip;
     return ((tip->label != NULL) && !tip->displayed) ? tip->due_ms : 0ULL;
 }
 
 void tip_draw(const TipRasterCfg *args)
 {
-    Tip *const tip = args->tip;
+    Tip *const tip = &s_tip;
     tip->rect = (Rect){0, 0, 0, 0};
     if ((tip->label == NULL) || !tip->displayed)
     {

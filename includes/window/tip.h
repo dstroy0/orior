@@ -13,8 +13,6 @@
 
 typedef struct TipRasterCfg TipRasterCfg;
 typedef struct TipPointCfg TipPointCfg;
-typedef struct TipTimeCfg TipTimeCfg;
-typedef struct TipReadCfg TipReadCfg;
 typedef struct TipCfg TipCfg;
 
 // the rest on a button before its tip shows, in milliseconds. Then the sizes in the pixels of the page. First the
@@ -26,7 +24,7 @@ typedef struct TipCfg TipCfg;
 #define TIP_GAP 10
 #define TIP_OFF 4
 
-// The tip:
+// The tip, static state of tip.c:
 //   - the label of the button that the pointer is on, NULL off each button, and its keys, NULL or empty for none.
 //   - the rectangle of the button, and whether the box is beside the button in place of under it. Beside is at its
 //     right, as the box of a side_menu tool is.
@@ -45,14 +43,16 @@ typedef struct
 
 // a tip on no button
 void tip_init(const TipCfg *args);
+// the tip, to read
+const Tip *tip_state(const TipCfg *args);
 // the pointer at `time_ms` on the button `anchor`, with the label `label` and `keys`. Its box goes `beside` the button
 // or under it. The pointer is on no button where `label` is NULL.
 // Another button starts the rest again, and the same button keeps it. The result is 1 where a tip that showed went
 int tip_point(const TipPointCfg *args);
-// the clock at `time_ms`: 1 where the rest ended and the tip came to show
-int tip_tick(const TipTimeCfg *args);
+// the clock at `time_ms`: 1 where the rest ended and the tip came to show. With `at_once`, the rest ends now
+int tip_tick(const TipCfg *args);
 // when the tip next wants a tick, in milliseconds, 0 for never
-unsigned long long tip_deadline_ms(const TipReadCfg *args);
+unsigned long long tip_deadline_ms(const TipCfg *args);
 // the tip, drawn inside `bounds` at `scale`. It goes under its button, centered on it, or above the button where below
 // has no room. Where the tip is beside the button, it goes at the right of the button, centered on its row.
 // The label is in the interface face in the color of the text, and the keys after it in the quieter text. The code
@@ -60,7 +60,6 @@ unsigned long long tip_deadline_ms(const TipReadCfg *args);
 void tip_draw(const TipRasterCfg *args);
 struct TipRasterCfg
 {
-    Tip *tip;
     Raster *raster;
     const Palette *palette;
     Rect bounds;
@@ -69,7 +68,6 @@ struct TipRasterCfg
 
 struct TipPointCfg
 {
-    Tip *tip;
     const char *label;
     const char *keys;
     Rect anchor;
@@ -77,20 +75,10 @@ struct TipPointCfg
     unsigned long long time_ms;
 };
 
-struct TipTimeCfg
-{
-    Tip *tip;
-    unsigned long long time_ms;
-};
-
-struct TipReadCfg
-{
-    const Tip *tip_read;
-};
-
 struct TipCfg
 {
-    Tip *tip;
+    unsigned long long time_ms;
+    int at_once;
 };
 
 typedef struct
@@ -113,7 +101,7 @@ EMBED_TABLE_STORAGE TipPointNs tip_pointer EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*tick)(const TipTimeCfg *args);
+    int (*tick)(const TipCfg *args);
 } TipTimeNs;
 EMBED_TABLE_LAYOUT(TipTimeNs, tick);
 EMBED_TABLE_STORAGE TipTimeNs tip_time EMBED_UNUSED = {
@@ -122,11 +110,13 @@ EMBED_TABLE_STORAGE TipTimeNs tip_time EMBED_UNUSED = {
 
 typedef struct
 {
-    unsigned long long (*deadline_ms)(const TipReadCfg *args);
+    unsigned long long (*deadline_ms)(const TipCfg *args);
+    const Tip *(*state)(const TipCfg *args);
 } TipReadNs;
-EMBED_TABLE_LAYOUT(TipReadNs, deadline_ms);
+EMBED_TABLE_LAYOUT(TipReadNs, deadline_ms, state);
 EMBED_TABLE_STORAGE TipReadNs window_tip_read EMBED_UNUSED = {
     .deadline_ms = tip_deadline_ms,
+    .state = tip_state,
 };
 
 typedef struct

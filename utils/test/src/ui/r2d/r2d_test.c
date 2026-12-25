@@ -263,19 +263,21 @@ static void r2d_pointer_checked(R2d *r2d)
 // 1 where the tip shows the label `label` over the rectangle `anchor`, after a rest on that rectangle
 static int r2d_tip_shows(R2d *r2d, const char *label, Rect anchor)
 {
+    const Tip *const tip = EMBED_CALL(window_tip_read.state, TipCfg);
     const Input middle = r2d_middle(anchor);
     EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(middle.x, middle.y));
     r2d_waited(r2d, TIP_REST_MS + 1ULL);
-    return r2d->tip.displayed && (r2d->tip.label != NULL) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->tip.label, .other = label, .cap = LABEL_MAX_LEN) &&
-           (r2d->tip.anchor.x == anchor.x) && (r2d->tip.anchor.y == anchor.y) &&
-           (r2d->tip.anchor.width == anchor.width) && (r2d->tip.anchor.height == anchor.height);
+    return tip->displayed && (tip->label != NULL) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = tip->label, .other = label, .cap = LABEL_MAX_LEN) &&
+           (tip->anchor.x == anchor.x) && (tip->anchor.y == anchor.y) && (tip->anchor.width == anchor.width) &&
+           (tip->anchor.height == anchor.height);
 }
 
 // The tips of the controls and of the eye. Each control shows its name over it, as the controls of tab do. The eye in
 // the bar shows the name of the program over it, as the eye of tab does
 static void r2d_tips_checked(R2d *r2d)
 {
+    const Tip *const tip = EMBED_CALL(window_tip_read.state, TipCfg);
     static const char *const s_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
     r2d_rested(r2d, (int)R2D_TEST_WIDTH - 10, 8);
     for (unsigned int which = 0u; which < WINDOW_CONTROLS; which += 1u)
@@ -289,7 +291,7 @@ static void r2d_tips_checked(R2d *r2d)
         EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = clock_milliseconds());
     cli_check(r2d_tip_shows(r2d, "orior", eye), "a rest on the eye shows the name of the program over it");
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
-    cli_check(!r2d->tip.displayed, "off the bar, the tip goes");
+    cli_check(!tip->displayed, "off the bar, the tip goes");
 }
 
 // The last row of the Console shows in the status bar, where the pointer is a hand. A press on it shows the Console at

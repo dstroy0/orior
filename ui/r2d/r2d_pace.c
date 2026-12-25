@@ -90,8 +90,7 @@ embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
     EMBED_CALL(gui_chrome.deadlines, GuiChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
                .deadlines_out = deadlines, .time_ms = now_ms);
     // the end of the rest of a tip is a deadline beside those of the chrome
-    unsigned long long next_ms =
-        r2d_tips_rest() ? EMBED_CALL(window_tip_read.deadline_ms, TipReadCfg, .tip_read = &r2d->tip) : 0ULL;
+    unsigned long long next_ms = r2d_tips_rest() ? EMBED_CALL(window_tip_read.deadline_ms, TipCfg) : 0ULL;
     // the next frame of Preferences, while its window is open
     const unsigned long long preferences_ms = r2d_preferences_deadline_ms(args);
     next_ms =

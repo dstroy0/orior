@@ -1730,37 +1730,37 @@ static int same(const char *text, const char *required)
 // control's name. Moved into the text, the tip goes. A press on a button whose tip shows takes the tip away.
 static void tips_checked(void)
 {
+    const Tip *const tip = EMBED_CALL(window_tip_read.state, TipCfg);
     const Rect tool = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
                                  .frame = &s_window.frame, .at = 0u);
     moved(tool.x + (tool.width / 2), tool.y + (tool.height / 2));
-    cli_check(!s_window.tip.displayed, "a tip waits for the rest on the button");
+    cli_check(!tip->displayed, "a tip waits for the rest on the button");
     stepped_for(TIP_REST_MS + 100ULL);
-    cli_check(s_window.tip.displayed, "the rest on a tool shows its tip");
-    cli_check((s_window.tip.label != NULL) && same(s_window.tip.label, command_line_message(cli_view_tools[0].label)),
+    cli_check(tip->displayed, "the rest on a tool shows its tip");
+    cli_check((tip->label != NULL) && same(tip->label, command_line_message(cli_view_tools[0].label)),
               "the tip carries the tool's label");
-    cli_check((s_window.tip.keys != NULL) && same(s_window.tip.keys, "Ctrl+Shift+E"),
+    cli_check((tip->keys != NULL) && same(tip->keys, "Ctrl+Shift+E"),
               "the tip carries the keys of the catalog row of the tool's command");
     // The box's rectangle comes from a drawn frame. The check draws one to read it.
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
-    cli_check((s_window.tip.rect.width > 0) && (s_window.tip.rect.x >= tool.x + tool.width) &&
-                  (s_window.tip.rect.y < tool.y + tool.height) &&
-                  (s_window.tip.rect.y + s_window.tip.rect.height > tool.y),
+    cli_check((tip->rect.width > 0) && (tip->rect.x >= tool.x + tool.width) && (tip->rect.y < tool.y + tool.height) &&
+                  (tip->rect.y + tip->rect.height > tool.y),
               "a side_menu tool's tip is at the button's right, on its row");
     const Rect minimize =
         EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &s_window.frame, .which = CONTROL_MINIMIZE);
     moved(minimize.x + (minimize.width / 2), minimize.y + (minimize.height / 2));
-    cli_check(!s_window.tip.displayed, "the pointer moved onto another button starts the rest again");
+    cli_check(!tip->displayed, "the pointer moved onto another button starts the rest again");
     stepped_for(TIP_REST_MS + 100ULL);
-    cli_check(s_window.tip.displayed && (s_window.tip.label != NULL) && same(s_window.tip.label, "Minimize"),
+    cli_check(tip->displayed && (tip->label != NULL) && same(tip->label, "Minimize"),
               "the rest on the minimize control names it");
     const Rect editor = s_window.frame.editor;
     moved(editor.x + (editor.width / 2), editor.y + (editor.height / 2));
-    cli_check(!s_window.tip.displayed && (s_window.tip.label == NULL), "the tip goes as the pointer leaves the button");
+    cli_check(!tip->displayed && (tip->label == NULL), "the tip goes as the pointer leaves the button");
     moved(tool.x + (tool.width / 2), tool.y + (tool.height / 2));
     stepped_for(TIP_REST_MS + 100ULL);
-    cli_check(s_window.tip.displayed, "the tip shows again on the tool");
+    cli_check(tip->displayed, "the tip shows again on the tool");
     pressed_with(tool.x + (tool.width / 2), tool.y + (tool.height / 2), BUTTON_LEFT);
-    cli_check(!s_window.tip.displayed, "a press takes the tip away");
+    cli_check(!tip->displayed, "a press takes the tip away");
     released_with(tool.x + (tool.width / 2), tool.y + (tool.height / 2), BUTTON_LEFT);
     moved(editor.x + (editor.width / 2), editor.y + (editor.height / 2));
     // The window without the focus: a rest on a tool still lights it and shows its tip. The rest is long past the
@@ -1770,9 +1770,9 @@ static void tips_checked(void)
     stepped();
     moved(tool.x + (tool.width / 2), tool.y + (tool.height / 2));
     stepped_for(TIP_REST_MS + 100ULL);
-    cli_check(s_window.tip.displayed, "the rest on a tool shows its tip while the window lacks the focus");
+    cli_check(tip->displayed, "the rest on a tool shows its tip while the window lacks the focus");
     stepped_for(1500ULL);
-    cli_check(s_window.tip.displayed && (s_window.chrome.side_menu.pointed == 0),
+    cli_check(tip->displayed && (s_window.chrome.side_menu.pointed == 0),
               "the tip is and the tool stays lit through a longer rest without the focus");
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_FOCUS});
@@ -1785,6 +1785,7 @@ static void tips_checked(void)
 // bar's notice and leaves the window located.
 static void bar_tools_checked(void)
 {
+    const Tip *const tip = EMBED_CALL(window_tip_read.state, TipCfg);
     const Rect preferences =
         EMBED_CALL(window_top_menu.tool_rect, TopMenuCfg, .frame = &s_window.frame, .which = TOP_MENU_TOOL_PREFERENCES);
     cli_check((preferences.width > 0) && (preferences.x + preferences.width < s_window.frame.controls.x),
@@ -1795,8 +1796,8 @@ static void bar_tools_checked(void)
     cli_check(s_window.chrome.top_menu_tool_pointed == TOP_MENU_TOOL_PREFERENCES,
               "the pointer on the Preferences tool lights it");
     stepped_for(TIP_REST_MS + 100ULL);
-    cli_check(s_window.tip.displayed && (s_window.tip.label != NULL) && same(s_window.tip.label, "Preferences") &&
-                  (s_window.tip.keys != NULL) && same(s_window.tip.keys, "Ctrl+,"),
+    cli_check(tip->displayed && (tip->label != NULL) && same(tip->label, "Preferences") && (tip->keys != NULL) &&
+                  same(tip->keys, "Ctrl+,"),
               "the rest on the Preferences tool names it with its keys");
     pressed_with(x, y, BUTTON_LEFT);
     released_with(x, y, BUTTON_LEFT);

@@ -169,7 +169,6 @@ typedef struct WindowWindow
     // last keys ended a chord, and the window drops the text that those keys type
     char chord[GUI_WINDOW_CHORD];
     int chord_ended;
-    Tip tip;
     GuiTerminal terminal;
     unsigned long long caret_blink_start_ms;
     unsigned int caret_color;

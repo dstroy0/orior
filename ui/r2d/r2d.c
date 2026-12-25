@@ -882,12 +882,11 @@ static void r2d_input(const EachInputCfg *args)
     }
     // F1 shows the tip with no rest, as in Spine. A press or another key takes the tip away, as in tab
     // (ui/gui/src/window.c)
-    const int asks = (input->type == INPUT_KEY) && (r2d->tip.label != NULL) &&
+    const int asks = (input->type == INPUT_KEY) && (EMBED_CALL(window_tip_read.state, TipCfg)->label != NULL) &&
                      EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = input->name, .other = "F1", .cap = 8ULL);
     if (asks)
     {
-        r2d->tip.due_ms = 0ULL;
-        (void)EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &r2d->tip, .time_ms = clock_milliseconds());
+        (void)EMBED_CALL(tip_time.tick, TipCfg, .at_once = 1, .time_ms = clock_milliseconds());
     }
     else if ((input->type == INPUT_DOWN) || (input->type == INPUT_KEY))
     {
@@ -1139,7 +1138,7 @@ static int r2d_chrome_begun(const R2dCfg *args)
     EMBED_CALL(r2d_toolbar_moved, R2dCfg, .r2d = r2d);
     r2d->frame.top_menu_tools_count = 0u;
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &r2d->menubar);
-    EMBED_CALL(window_tip.init, TipCfg, .tip = &r2d->tip);
+    EMBED_CALL(window_tip.init, TipCfg);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &r2d->pointer);
     // no shape is POINTER_SHAPES. Thus the first send carries the picture
     r2d->pointer_shape_sent = POINTER_SHAPES;
@@ -1452,9 +1451,7 @@ static void r2d_chrome_released(const R2dCfg *args)
 static void r2d_chrome_tip_cleared(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    r2d->owed =
-        EMBED_CALL(tip_pointer.point, TipPointCfg, .tip = &r2d->tip, .label = NULL, .time_ms = clock_milliseconds()) ||
-        r2d->owed;
+    r2d->owed = EMBED_CALL(tip_pointer.point, TipPointCfg, .label = NULL, .time_ms = clock_milliseconds()) || r2d->owed;
 }
 
 // The tip for the pointer at x, y, as the tips of tab are (ui/gui/src/window.c). A tool of the strip shows the
@@ -1464,7 +1461,7 @@ static void r2d_tip_pointed(R2d *r2d, int x, int y)
 {
     const unsigned long long now_ms = clock_milliseconds();
     const R2dTipPlace place = r2d_tip_place(r2d, x, y, now_ms);
-    r2d->owed = EMBED_CALL(tip_pointer.point, TipPointCfg, .tip = &r2d->tip, .label = place.label, .keys = place.keys,
+    r2d->owed = EMBED_CALL(tip_pointer.point, TipPointCfg, .label = place.label, .keys = place.keys,
                            .anchor = place.anchor, .beside = place.beside, .time_ms = now_ms) ||
                 r2d->owed;
 }
@@ -1510,9 +1507,7 @@ static void r2d_chrome_ticked(const R2dCfg *args)
                                          .menu_open = menus_levels() > 0u, .time_ms = clock_milliseconds());
     r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
     // with Tooltips off, F1 alone shows the tip
-    r2d->owed =
-        (r2d_tips_rest() && EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &r2d->tip, .time_ms = clock_milliseconds())) ||
-        r2d->owed;
+    r2d->owed = (r2d_tips_rest() && EMBED_CALL(tip_time.tick, TipCfg, .time_ms = clock_milliseconds())) || r2d->owed;
 }
 
 static void r2d_chrome_ground(const R2dCfg *args)
@@ -1545,7 +1540,7 @@ static void r2d_chrome_parts(const R2dCfg *args)
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
                .raster = r2d->raster, .palette = r2d->palette, .frame = &r2d->frame);
     // the frame's size is pixels, well inside an int
-    EMBED_CALL(tip_raster.draw, TipRasterCfg, .tip = &r2d->tip, .raster = r2d->raster, .palette = r2d->palette,
+    EMBED_CALL(tip_raster.draw, TipRasterCfg, .raster = r2d->raster, .palette = r2d->palette,
                .bounds = (Rect){0, 0, (int)r2d->frame.width, (int)r2d->frame.height}, .scale = r2d->frame.scale);
 }
 

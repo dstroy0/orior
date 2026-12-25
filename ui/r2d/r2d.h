@@ -145,7 +145,6 @@ typedef struct
     GuiMenubar menubar;
     unsigned int toolbar_pointed;
     int paused_way;
-    Tip tip;
     int owed;
     GuiPreferencesView preferences_view;
     System *preferences_system;

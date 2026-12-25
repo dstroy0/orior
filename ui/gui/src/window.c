@@ -344,7 +344,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     }
     EMBED_CALL(gui_hover.init, GuiHoverCfg);
     EMBED_CALL(gui_signature.init, GuiSignatureCfg);
-    EMBED_CALL(window_tip.init, TipCfg, .tip = &args->window->tip);
+    EMBED_CALL(window_tip.init, TipCfg);
     EMBED_CALL(gui_suggest.init, GuiSuggestCfg);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->rename);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->remote);
@@ -1601,8 +1601,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     args->window->pending =
         EMBED_CALL(busy_running.tick, BusyRunningCfg, .busy = &args->window->busy, .now_ms = clock_milliseconds()) ||
         args->window->pending;
-    args->window->pending =
-        EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &args->window->tip, .time_ms = now_ms) || args->window->pending;
+    args->window->pending = EMBED_CALL(tip_time.tick, TipCfg, .time_ms = now_ms) || args->window->pending;
     // The caret where its ink changed, and the circle where its stage changed. Where nothing else owes a frame, each
     // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
     // view does not draw. A caret under the circle owes the frame whole, as neither knows where the other lies
@@ -1730,7 +1729,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
                                            .table_read = gui_comms_pane_table())),
         EMBED_CALL(debug_pane_view.deadline_ms, DebugPaneViewCfg, .now_ms = now_ms),
         EMBED_CALL(cli_profile_pane.deadline_ms, CliProfilePaneCfg, .now_ms = now_ms),
-        EMBED_CALL(window_tip_read.deadline_ms, TipReadCfg, .tip_read = &window->tip),
+        EMBED_CALL(window_tip_read.deadline_ms, TipCfg),
         chrome[GUI_CHROME_WAKE_BEAD],
         // the overseer's next tick while it has a record, or the next half blink while a dot blinks
         EMBED_CALL(cli_overseer.due_ms, CliOverseerCfg, .now_ms = now_ms),
@@ -3729,9 +3728,9 @@ EMBED_INLINE void window_tabs_bar_drag(const GuiWindowCtx *args)
 // the tip gone, as a press, a key, the pointer's leave or the focus's loss takes it
 EMBED_INLINE void window_tip_cleared(const GuiWindowCtx *args)
 {
-    args->window->pending = EMBED_CALL(tip_pointer.point, TipPointCfg, .tip = &args->window->tip, .label = NULL,
-                                       .time_ms = clock_milliseconds()) ||
-                            args->window->pending;
+    args->window->pending =
+        EMBED_CALL(tip_pointer.point, TipPointCfg, .label = NULL, .time_ms = clock_milliseconds()) ||
+        args->window->pending;
 }
 
 static void window_press(const InputHandlerCfg *args)
@@ -3969,8 +3968,8 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
     {
         label = command_line_message("window-notice.close-terminal-tip");
     }
-    return EMBED_CALL(tip_pointer.point, TipPointCfg, .tip = &window->tip, .label = label, .keys = keys,
-                      .anchor = anchor, .beside = beside, .time_ms = clock_milliseconds());
+    return EMBED_CALL(tip_pointer.point, TipPointCfg, .label = label, .keys = keys, .anchor = anchor, .beside = beside,
+                      .time_ms = clock_milliseconds());
 }
 
 // The keys go to what the pointer moved onto, as the focus follows it. The editor and its gutter take them, and a
@@ -7123,7 +7122,7 @@ static void window_draw_called(const GuiWindowCfg *args)
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
                .raster = raster, .palette = palette, .frame = frame);
     // the frame's size is pixels, well inside an int
-    EMBED_CALL(tip_raster.draw, TipRasterCfg, .tip = &args->window->tip, .raster = raster, .palette = palette,
+    EMBED_CALL(tip_raster.draw, TipRasterCfg, .raster = raster, .palette = palette,
                .bounds = (Rect){0, 0, (int)frame->width, (int)frame->height}, .scale = frame->scale);
     // The caret last, at the ink its blink is at, where no panel or menu lies over it. It draws over the frame whole,
     // and its blink's flips draw it again alone. No caret shows while the view does not draw
