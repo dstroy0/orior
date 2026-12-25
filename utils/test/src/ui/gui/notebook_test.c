@@ -76,8 +76,7 @@ int program_main(int word_count, char **words)
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -98,8 +97,7 @@ int program_main(int word_count, char **words)
     const Color ground = 0xFF102030u;
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .icons = &icons,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .palette = palette);
     const int body_y = frame.editor.y + GUI_NOTEBOOK_BAR;
     const int row_x = frame.editor.x + GUI_NOTEBOOK_GUTTER + GUI_NOTEBOOK_PAD + 200;
     const int stripe_x = frame.editor.x + GUI_NOTEBOOK_GUTTER + 1;
@@ -178,8 +176,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_notebook_work_table(), .frame = &frame);
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .icons = &icons,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .palette = palette);
     cli_check(pixel(&raster, row_x, body_y + (GUI_NOTEBOOK_ROW / 2)) !=
                   pixel(&raster, row_x, body_y + (3 * GUI_NOTEBOOK_ROW) + (GUI_NOTEBOOK_ROW / 2)),
               "the add row's line is drawn across the first row");

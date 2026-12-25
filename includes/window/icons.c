@@ -417,6 +417,8 @@ typedef struct
 
 // The outline that the pen draws now, and the crossings of its fill. One icon draws at a time, as the work parts of the
 // block hold the cover of one icon
+// The icon cache of the program. Each call of this file reads and writes it.
+static Icons s_icons;
 static VectorPoint s_points[ICONS_POINTS];
 static unsigned int s_ends[ICONS_CONTOURS];
 static unsigned char s_closed[ICONS_CONTOURS];
@@ -435,7 +437,6 @@ typedef struct
     unsigned int size;
     float stroke;
     RasterMask *mask_bits;
-    Icons *icons;
     VectorOutline *outline;
     float *cover;
     unsigned int width;
@@ -620,7 +621,30 @@ int icon_exists(const IconsCfg *args)
 
 void icons_init(const IconsCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->icons, .val = 0, .bytes = sizeof(*args->icons)});
+    (void)args;
+    memor.set(&(MemoriaCfg){.dst = &s_icons, .val = 0, .bytes = sizeof(s_icons)});
+    s_icons.ready = 1;
+}
+
+int icons_ready(const IconsCfg *args)
+{
+    (void)args;
+    return s_icons.ready;
+}
+
+void icons_end(const IconsCfg *args)
+{
+    (void)args;
+    for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
+    {
+        if (s_icons.entry[at].used)
+        {
+            s_icons.entry[at].mask_bits.cover = NULL;
+            s_icons.entry[at].used = 0;
+        }
+    }
+    s_icons.count = 0u;
+    s_icons.ready = 0;
 }
 
 // the shape `index`, drawn at `size` with its line `stroke` wide into `mask`, with the cover in a cell of its own. The
@@ -633,7 +657,7 @@ EMBED_INLINE int icons_draw(const IconsCtx *args)
                                                       .bytes = pixels * sizeof(*floats));
     // the cover comes from the covers ring of the block. The cache empties that ring before it as it fills
     unsigned char *const cover = EMBED_CALL(block_part.take, BlockPartCfg, .part = BLOCK_ICON_COVERS,
-                                            .cursor = &args->icons->covers_used, .bytes = pixels);
+                                            .cursor = &s_icons.covers_used, .bytes = pixels);
     if ((floats == NULL) || (cover == NULL))
     {
         return 0;
@@ -712,29 +736,29 @@ const RasterMask *icon_get(const IconsCfg *args)
     }
     for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
     {
-        const IconCacheEntry *const entry = &args->icons->entry[at];
+        const IconCacheEntry *const entry = &s_icons.entry[at];
         if (entry->used && (entry->icon == index) && (entry->size == size) && (entry->stroke == stroke))
         {
             return &entry->mask_bits;
         }
     }
     // where the cache is full of entries, or its covers ring has no room for this one, the call first empties it
-    if ((args->icons->count >= ICON_CACHE_ENTRIES) || (args->icons->covers_used + ((unsigned long long)size * size) >
-                                                       EMBED_CALL(window_block_size.raster_bytes, BlockSizeCfg)))
+    if ((s_icons.count >= ICON_CACHE_ENTRIES) || (s_icons.covers_used + ((unsigned long long)size * size) >
+                                                  EMBED_CALL(window_block_size.raster_bytes, BlockSizeCfg)))
     {
         for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
         {
-            if (args->icons->entry[at].used)
+            if (s_icons.entry[at].used)
             {
-                args->icons->entry[at].mask_bits.cover = NULL;
-                args->icons->entry[at].used = 0;
+                s_icons.entry[at].mask_bits.cover = NULL;
+                s_icons.entry[at].used = 0;
             }
         }
-        args->icons->count = 0u;
-        args->icons->covers_used = 0ULL;
+        s_icons.count = 0u;
+        s_icons.covers_used = 0ULL;
     }
-    IconCacheEntry *const entry = &args->icons->entry[args->icons->count];
-    if (!EMBED_CALL(icons_draw, IconsCtx, .icons = args->icons, .shape = shape, .size = size, .stroke = stroke,
+    IconCacheEntry *const entry = &s_icons.entry[s_icons.count];
+    if (!EMBED_CALL(icons_draw, IconsCtx, .shape = shape, .size = size, .stroke = stroke,
                     .mask_bits = &entry->mask_bits))
     {
         return NULL;
@@ -743,6 +767,6 @@ const RasterMask *icon_get(const IconsCfg *args)
     entry->icon = index;
     entry->size = size;
     entry->stroke = stroke;
-    args->icons->count += 1u;
+    s_icons.count += 1u;
     return &entry->mask_bits;
 }

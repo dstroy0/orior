@@ -207,9 +207,9 @@ void gameview_tool_draw(const GameviewToolCfg *args)
         }
         // the side of an icon is far inside an int and stays positive at any scale
         const RasterMask *const mask_bits =
-            (work->icons != NULL)
-                ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = s_icons[at],
-                             .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
+            (EMBED_CALL(window_icons.ready, IconsCfg))
+                ? EMBED_CALL(window_icons.icon, IconsCfg, .name = s_icons[at], .size = (unsigned int)side,
+                             .stroke = ICON_STROKE * (float)side / ICON_UNITS)
                 : NULL;
         if (mask_bits != NULL)
         {

@@ -148,10 +148,10 @@ EMBED_INLINE void notebook_tool_draw(const NotebookCtx *args)
     // an icon's side is far inside an int and stays positive at any scale
     const unsigned int icon =
         (unsigned int)EMBED_CALL(notebook_scaled, NotebookCtx, .work = work, .pixels = GUI_NOTEBOOK_TOOL_ICON);
-    const RasterMask *const mask_bits =
-        (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = args->name,
-                                           .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                              : NULL;
+    const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
+                                            ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->name, .size = icon,
+                                                         .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
+                                            : NULL;
     if (mask_bits != NULL)
     {
         // the icon's side is far inside what an int represents

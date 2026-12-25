@@ -234,9 +234,9 @@ static void lists_pin_draw(const SkeletonviewCtx *args)
     // an icon's side is far inside an int and stays positive at any scale
     const unsigned int side = (unsigned int)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work,
                                                        .pixels = (int)R2D_SKELETONVIEW_ICON);
-    const RasterMask *const mask = (work->icons != NULL)
-                                       ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = "pin",
-                                                    .size = side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
+    const RasterMask *const mask = (EMBED_CALL(window_icons.ready, IconsCfg))
+                                       ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "pin", .size = side,
+                                                    .stroke = ICON_STROKE * (float)side / ICON_UNITS)
                                        : NULL;
     if (mask != NULL)
     {

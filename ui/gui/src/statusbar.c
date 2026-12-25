@@ -258,7 +258,7 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
                                     .pixels = FRAME_GAP + GUI_STATUS_LOCK_END, .scale = scale) +
                          lock);
         const RasterMask *const mask_bits =
-            EMBED_CALL(window_icons.icon, IconsCfg, .icons = cfg->icons, .name = "unlock", .size = (unsigned int)lock,
+            EMBED_CALL(window_icons.icon, IconsCfg, .name = "unlock", .size = (unsigned int)lock,
                        .stroke = ICON_STROKE * (float)lock / ICON_UNITS);
         if ((mask_bits != NULL) && (raster != NULL))
         {
@@ -468,8 +468,8 @@ unsigned int gui_statusbar_hit(const GuiStatusbarXCfg *args)
 {
     GuiStatusPlaces places;
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .status = args->status, .raster = NULL,
-               .icons = args->icons, .palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK),
-               .frame = args->frame, .places = &places);
+               .palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK), .frame = args->frame,
+               .places = &places);
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = places.notice, .x = args->x, .y = args->y))
     {
         return CLI_HIT_STATUS_NOTICE;

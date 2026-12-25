@@ -331,7 +331,7 @@ static void tree_buttons_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const unsigned int buttons = R2D_SKELETONVIEW_TREE_BUTTON_COUNT + R2D_SKELETON_RELATED_TYPES;
-    for (unsigned int at = 0u; (work->icons != NULL) && (at < buttons); at += 1u)
+    for (unsigned int at = 0u; (EMBED_CALL(window_icons.ready, IconsCfg)) && (at < buttons); at += 1u)
     {
         const Rect button = args->laid->tree_buttons[at];
         if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = button))
@@ -340,8 +340,8 @@ static void tree_buttons_draw(const SkeletonviewCtx *args)
         }
         // the side of a button is far inside an int and stays positive at any scale
         const RasterMask *const icon =
-            EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = s_tree_icons[at],
-                       .size = (unsigned int)button.width, .stroke = ICON_STROKE * (float)button.width / ICON_UNITS);
+            EMBED_CALL(window_icons.icon, IconsCfg, .name = s_tree_icons[at], .size = (unsigned int)button.width,
+                       .stroke = ICON_STROKE * (float)button.width / ICON_UNITS);
         if (icon != NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,

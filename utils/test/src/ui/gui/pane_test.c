@@ -102,8 +102,7 @@ int program_main(int word_count, char **words)
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -112,7 +111,7 @@ int program_main(int word_count, char **words)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = NULL, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .icons = &icons, .palette = palette, .title = "Debug", .tree = "");
+               .palette = palette, .title = "Debug", .tree = "");
     cli_check(1, "the side draws its title alone for a tool without a pane");
 
     static char s_root[PATH_MAX_LEN];
@@ -129,7 +128,7 @@ int program_main(int word_count, char **words)
                                            .other_cap = 10u}),
               "the explorer's pane is headed by the tree's name");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = explorer, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .icons = &icons, .palette = palette, .title = "Explorer", .tree = "pane_tree");
+               .palette = palette, .title = "Explorer", .tree = "pane_tree");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = explorer, .row = 0u, .open_out = &open) &&
                   (EMBED_CALL(explorer->rows, GuiPaneCfg, .table = explorer) == 3u),
@@ -230,7 +229,7 @@ int program_main(int word_count, char **words)
                          .x = frame.side.x + 20, .y = frame.side.y + 10) == 0u,
               "the group's title offers no action");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
-               .raster = &raster, .icons = &icons, .palette = palette, .title = "Problems", .tree = "");
+               .raster = &raster, .palette = palette, .title = "Problems", .tree = "");
     unsigned int hit_row = 0u;
     cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
                           .x = frame.side.x + 20, .y = frame.side.y + frame.side.height - 10, .row_pointer = &hit_row),
@@ -318,15 +317,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
-    {
-        if (icons.entry[at].used)
-        {
-            icons.entry[at].mask_bits.cover = NULL;
-            icons.entry[at].used = 0;
-        }
-    }
-    icons.count = 0u;
+    EMBED_CALL(window_icons.end, IconsCfg);
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

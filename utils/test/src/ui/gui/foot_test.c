@@ -83,8 +83,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
     EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = FOOT_HEIGHT, .away = 0);
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -104,7 +103,7 @@ int program_main(int word_count, char **words)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = &s_foot_table, .pane_read = &pane, .frame = &frame,
-               .raster = &raster, .icons = &icons, .palette = palette, .title = "Foot", .tree = "");
+               .raster = &raster, .palette = palette, .title = "Foot", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the foot table draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the foot table draws nothing in the side");
     cli_check(!rect_touched(&raster, frame.editor, ground), "the foot table draws nothing in the editor");

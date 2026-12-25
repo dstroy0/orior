@@ -487,7 +487,7 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = room);
     file_written("room/nest.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_r2d.icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &s_r2d.palette_own, .scheme = SCHEME_DARK);
     s_r2d.palette = &s_r2d.palette_own.colors;
     s_r2d.game = 1;

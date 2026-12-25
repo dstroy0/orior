@@ -45,7 +45,6 @@ int r2d_refused(const R2dCfg *args)
 
 static char s_root[PATH_MAX_LEN];
 static Color s_row[PIXELS];
-static Icons s_icons;
 
 static const char s_game[] = "game play\n"
                              "view 320 180\n"
@@ -126,7 +125,7 @@ static void view_drawn(R2dGameEditorShown *shown)
                             .val = 0,
                             .bytes = (unsigned long long)s_check.raster.width * s_check.raster.height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .palette = s_check.palette);
     const WorkCfg work = work_made();
     (void)gameview_laid(&work, shown);
 }

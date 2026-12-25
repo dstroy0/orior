@@ -43,7 +43,6 @@ typedef struct
 } PicksCheck;
 
 static PicksCheck s_check;
-static Icons s_icons;
 static char s_root[PATH_MAX_LEN];
 
 // The instances of the game, in the order of their lines, which is that of their rows too. The two limbs are below the
@@ -271,7 +270,7 @@ static inline int picks_begun(const char *folder)
         cli_check(0, error_text);
         return 0;
     }
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_check.raster, .width = 1440u, .height = 920u),
               "the raster of the window has its pixels");
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &s_check.frame, .width = 1440u, .height = 920u,

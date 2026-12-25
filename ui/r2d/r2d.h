@@ -139,7 +139,6 @@ typedef struct
     Raster *raster;
     WindowFrame frame;
     int system_scale;
-    Icons icons;
     PaletteOwn palette_own;
     const Palette *palette;
     GuiChrome chrome;

@@ -94,16 +94,14 @@ int program_main(int word_count, char **words)
     // the side_menu drawn positions the atlas out for every tool at its place and bakes the frame that it draws of
     // every tool
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "a raster the frame's size is made");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = palette->background_fill);
-    EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = &raster, .icons = &icons,
-               .palette = palette, .frame = &frame, .side_menu_read = &side_menu, .buttons = &side_menu.buttons,
-               .time_ms = 3000ULL);
+    EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = &raster, .palette = palette,
+               .frame = &frame, .side_menu_read = &side_menu, .buttons = &side_menu.buttons, .time_ms = 3000ULL);
     const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_PAD, .scale = frame.scale);
     cli_check(side_menu.buttons.atlas.made && (side_menu.buttons.atlas.tools == cli_view_tools_count) &&
                   (side_menu.buttons.atlas.width == (unsigned int)SIDE_MENU_BUTTON) &&

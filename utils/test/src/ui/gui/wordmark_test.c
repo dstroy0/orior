@@ -29,8 +29,7 @@ int program_main(int word_count, char **words)
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    static Icons s_icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -48,14 +47,14 @@ int program_main(int word_count, char **words)
     EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &s_wordmark, .still = 0);
     cli_check(s_wordmark.home, "the eye lands home");
 
-    const Rect square = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .now_ms = 1000ULL,
-                                   .wordmark = &s_wordmark, .frame = &frame, .wordmark_read = &s_wordmark,
-                                   .icons = &s_icons, .palette = palette, .raster = &raster);
+    const Rect square =
+        EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .now_ms = 1000ULL, .wordmark = &s_wordmark,
+                   .frame = &frame, .wordmark_read = &s_wordmark, .palette = palette, .raster = &raster);
     cli_check((square.width > 0) && (square.height > 0), "the eye's square in the bar has a size once the eye is home");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0u);
     EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .now_ms = 1000ULL, .wordmark = &s_wordmark, .frame = &frame,
-               .wordmark_read = &s_wordmark, .icons = &s_icons, .palette = palette, .raster = &raster);
+               .wordmark_read = &s_wordmark, .palette = palette, .raster = &raster);
     int drawn = 0;
     for (int y = square.y; (y < square.y + square.height) && (y < 920); y += 1)
     {

@@ -280,7 +280,7 @@ unsigned int skeletonview_bone_pane_key(const SkeletonviewCtx *args)
 void skeletonview_bone_icon_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    if (work->icons == NULL)
+    if (!EMBED_CALL(window_icons.ready, IconsCfg))
     {
         return;
     }
@@ -294,12 +294,11 @@ void skeletonview_bone_icon_draw(const SkeletonviewCtx *args)
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
     const float stroke = ICON_STROKE * (float)side / ICON_UNITS;
-    const RasterMask *const own =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = name, .size = side, .stroke = stroke);
+    const RasterMask *const own = EMBED_CALL(window_icons.icon, IconsCfg, .name = name, .size = side, .stroke = stroke);
     // a name with no shape shows the shape of a bone, and the text keeps the name
-    const RasterMask *const mask = (own != NULL) ? own
-                                                 : EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons,
-                                                              .name = "bone_bone", .size = side, .stroke = stroke);
+    const RasterMask *const mask =
+        (own != NULL) ? own
+                      : EMBED_CALL(window_icons.icon, IconsCfg, .name = "bone_bone", .size = side, .stroke = stroke);
     if (mask != NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask,

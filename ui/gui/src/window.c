@@ -321,7 +321,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_pane.side_menu_set, GuiPaneCfg, .side_menu_read = &args->window->chrome.side_menu);
     args->window->frame.top_menu_tools_count = s_top_menu_tools_count;
     args->window->reader_bar_pointed = -1;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &args->window->icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     for (unsigned int at = 0u; at < GUI_PANE_TOOLS; at += 1u)
     {
         EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &args->window->panes[at]);
@@ -421,15 +421,7 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(gui_chrome.end, GuiChromeCfg, .chrome = &window->chrome, .time_ms = clock_milliseconds());
     EMBED_CALL(gui_dialog_window.free, DialogWindowCfg);
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
-    for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
-    {
-        if (args->window->icons.entry[at].used)
-        {
-            args->window->icons.entry[at].mask_bits.cover = NULL;
-            args->window->icons.entry[at].used = 0;
-        }
-    }
-    args->window->icons.count = 0u;
+    EMBED_CALL(window_icons.end, IconsCfg);
     args->window->busy.cell = NULL;
     args->window->busy.cell_bytes = 0ULL;
     args->window->busy.under_saved = 0;
@@ -1487,8 +1479,8 @@ int gui_window_icon(const GuiWindowIconCfg *args)
     unsigned int size = args->size;
     // the eye's line at the size, no thinner than a pixel
     const float stroke = LOGO_STROKE * (float)size / LOGO_SIDE;
-    const RasterMask *const logo = EMBED_CALL(window_icons.icon, IconsCfg, .icons = &args->window->icons, .name = "eye",
-                                              .size = size, .stroke = (stroke < 1.0f) ? 1.0f : stroke);
+    const RasterMask *const logo =
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = "eye", .size = size, .stroke = (stroke < 1.0f) ? 1.0f : stroke);
     if ((logo == NULL) || (logo->cover == NULL) ||
         !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = args->icon, .width = size, .height = size,
                     .part = BLOCK_ICONS, .segment = args->segment))
@@ -1584,7 +1576,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     // The tab beads move with the chrome's
     const unsigned int chrome = EMBED_CALL(
         gui_chrome.tick, GuiChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
-        .icons = &args->window->icons, .palette = args->window->palette, .menubar = &args->window->menubar,
+        .palette = args->window->palette, .menubar = &args->window->menubar,
         .buttons_more_read = &args->window->tab_buttons, .menu_open = menus_levels() > 0u, .time_ms = now_ms);
     const int moving = (chrome & GUI_CHROME_MOVING) != 0u;
     if ((chrome & GUI_CHROME_RESTED) != 0u)
@@ -2183,8 +2175,7 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
         const unsigned int tool = (unsigned int)cli_view_panes()->floated;
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table,
                    .pane_read = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .frame = frame,
-                   .raster = raster, .icons = &window->icons, .palette = palette,
-                   .title = command_line_message(cli_view_tools[tool].label),
+                   .raster = raster, .palette = palette, .title = command_line_message(cli_view_tools[tool].label),
                    .tree = (window->title != NULL) ? window->title : "",
                    .cursor_line = (window->editor.frame != NULL) ? window->editor.frame->cursor.line : 0ULL);
     }
@@ -2575,7 +2566,7 @@ static void window_floated_part_draw(const GuiWindowCtx *args)
     if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = &args->window->work, .frame = &window->floated_frame,
-                   .raster = raster, .icons = &window->icons, .palette = window->palette);
+                   .raster = raster, .palette = window->palette);
         return;
     }
     EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .palette = window->palette,
@@ -5162,8 +5153,8 @@ static void window_hit_read(const GuiWindowCtx *args)
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.status, .x = x, .y = y))
     {
         const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = window);
-        input->hit = EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status,
-                                .icons = (Icons *)&window->icons, .frame = &window->frame, .x = x, .y = y);
+        input->hit = EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .frame = &window->frame,
+                                .x = x, .y = y);
         // a crumb as the bar positioned it, off the bar's own items
         if ((input->hit == CLI_HIT_NONE) &&
             EMBED_CALL(gui_crumbs.hit, GuiCrumbsCfg, .x = x, .y = y, .index_out = &input->index))
@@ -7241,8 +7232,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     Work *const work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = args->window);
     if (EMBED_CALL(window_work.is_open, WorkCfg, .work_read = work))
     {
-        EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster,
-                   .icons = &args->window->icons, .palette = palette);
+        EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
     }
     else
     {
@@ -7323,8 +7313,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
                    .pane_read = EMBED_CALL(window_pane, GuiWindowCtx, .window = args->window), .frame = &slid,
-                   .raster = raster, .icons = &args->window->icons, .palette = palette,
-                   .title = command_line_message(tool->label),
+                   .raster = raster, .palette = palette, .title = command_line_message(tool->label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
@@ -7334,12 +7323,11 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window);
     if (definitions != NULL)
     {
-        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_read = &args->window->definitions_pane,
-                   .frame = frame, .raster = raster, .icons = &args->window->icons, .palette = palette,
-                   .title = command_line_message("tool.definitions"),
-                   .tree = (args->window->title != NULL) ? args->window->title : "",
-                   .cursor_line =
-                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+        EMBED_CALL(
+            gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_read = &args->window->definitions_pane,
+            .frame = frame, .raster = raster, .palette = palette, .title = command_line_message("tool.definitions"),
+            .tree = (args->window->title != NULL) ? args->window->title : "",
+            .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }
     // the pane of the tool docked at the right, in the side at the right
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = args->window);
@@ -7348,7 +7336,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         // the tool at the right is among the tools
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
                    .pane_read = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = args->window), .frame = frame,
-                   .raster = raster, .icons = &args->window->icons, .palette = palette,
+                   .raster = raster, .palette = palette,
                    .title = command_line_message(cli_view_tools[args->window->chrome.side_menu.panes->right].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
@@ -7365,7 +7353,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         // the footer tool is among the tools
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
                    .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
-                   .frame = &arriving, .raster = raster, .icons = &args->window->icons, .palette = palette,
+                   .frame = &arriving, .raster = raster, .palette = palette,
                    .title = command_line_message(cli_view_tools[args->window->chrome.side_menu.panes->foot].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
@@ -7380,15 +7368,13 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     {
         const unsigned int peek_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                 .pixels = GUI_CODE_SIZE, .scale = frame->scale);
-        EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = raster, .icons = &args->window->icons,
-                   .palette = palette, .editor_read = &args->window->editor, .place = frame->editor,
-                   .bounds = frame->inside,
+        EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = raster, .palette = palette,
+                   .editor_read = &args->window->editor, .place = frame->editor, .bounds = frame->inside,
                    .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = peek_size),
                    .scale = frame->scale);
         // the reference peek over the editor, under the line it opened on
-        EMBED_CALL(gui_reference_peek.draw, GuiReferencePeekCfg, .raster = raster, .icons = &args->window->icons,
-                   .palette = palette, .editor_read = &args->window->editor, .place = frame->editor,
-                   .bounds = frame->inside,
+        EMBED_CALL(gui_reference_peek.draw, GuiReferencePeekCfg, .raster = raster, .palette = palette,
+                   .editor_read = &args->window->editor, .place = frame->editor, .bounds = frame->inside,
                    .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = peek_size),
                    .scale = frame->scale, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
     }
@@ -7441,21 +7427,20 @@ static void window_draw_called(const GuiWindowCfg *args)
     // right's line
     const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window);
     EMBED_CALL(gui_chrome.parts, GuiChromeCfg, .chrome = &args->window->chrome, .frame_read = frame, .palette = palette,
-               .raster = raster, .icons = &args->window->icons, .title = args->window->title,
-               .top_tools = s_top_menu_tools,
+               .raster = raster, .title = args->window->title, .top_tools = s_top_menu_tools,
                .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}))
                              ? TOP_MENU_TOOL_NOTIFICATIONS
                              : TOP_MENU_TOOL_NONE,
                .focused = !(args->window->preferences_view.preferences.displayed &&
                             args->window->preferences_view.preferences.focused),
                .status = &status, .time_ms = now_ms);
-    EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .icons = &args->window->icons,
-               .palette = palette, .pointed = args->window->reader_bar_pointed);
+    EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .palette = palette,
+               .pointed = args->window->reader_bar_pointed);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
                .raster = raster, .palette = palette, .frame = frame);
     // the large name as it is or goes, the funnel over the whole window, and the eye over the bar and the side_menu
     EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &args->window->chrome, .frame_read = frame,
-               .palette = palette, .raster = raster, .icons = &args->window->icons, .time_ms = now_ms);
+               .palette = palette, .raster = raster, .time_ms = now_ms);
     // the menus open go over every part, and the tip over them
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
                .raster = raster, .palette = palette, .frame = frame);

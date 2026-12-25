@@ -139,8 +139,7 @@ int program_main(int word_count, char **words)
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = RUN_HEIGHT, .away = 0);
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -161,7 +160,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .icons = &icons, .palette = palette, .title = "Run", .tree = "");
+               .palette = palette, .title = "Run", .tree = "");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame);
     cli_check(rect_touched(&raster, (Rect){region.x, region.y, region.width, rows_top - region.y}, ground),
               "the head is drawn under the title in the panel");
@@ -244,7 +243,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .icons = &icons, .palette = palette, .title = "Run", .tree = "");
+               .palette = palette, .title = "Run", .tree = "");
     const int scaled_refusal = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
                                           .pane = &(GuiPaneCfg){.table = table, .frame = &frame}, .x = GUI_RUN_REFUSAL);
     cli_check(rect_reddened(&raster, (Rect){region.x, rows_top - scaled_refusal, region.width, scaled_refusal}),
@@ -270,7 +269,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .icons = &icons, .palette = palette, .title = "Run", .tree = "");
+               .palette = palette, .title = "Run", .tree = "");
     const Rect line_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = line_row);
     cli_check(rect_reddened(&raster, line_rect), "the line's span is drawn in the red of the sixteen");

@@ -343,8 +343,8 @@ static void explorer_row_draw(const GuiPaneCfg *args)
     const int icon = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EXPLORER_ICON, .scale = scale);
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 14, .scale = scale);
-    const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .icons = args->icons, .name = "folder",
-                                                   .size = size, .stroke = ICON_STROKE * (float)size / ICON_UNITS);
+    const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .name = "folder", .size = size,
+                                                   .stroke = ICON_STROKE * (float)size / ICON_UNITS);
     if (mask_bits != NULL)
     {
         // the icon's side is far inside what an int represents

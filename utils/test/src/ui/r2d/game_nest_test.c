@@ -113,7 +113,6 @@ typedef struct
 static Check s_check;
 
 // the icons of the rows that the view draws
-static Icons s_icons;
 
 // the text of the game that the editor shows
 static const char *s_shown = s_game;
@@ -458,7 +457,7 @@ static unsigned int adopter(void)
 static unsigned int name_pixels(unsigned int at)
 {
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .palette = s_check.palette);
     const Rect body = tree_body();
     unsigned int count = 0u;
     for (int y = 0; y < GUI_PANE_ROW; y += 1)
@@ -633,7 +632,7 @@ static int place_shows(unsigned int at, int down, int top, int foot)
     const WorkCfg move = row_event(at, down);
     (void)window_work.moved(&move);
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .palette = s_check.palette);
     // the width of the body is not negative, and the mark is two lines high
     const unsigned int wide = 2u * (unsigned int)tree_body().width;
     return ((placed_pixels(at, 0) == wide) == (top != 0)) &&
@@ -762,7 +761,7 @@ int program_main(int word_count, char **words)
     file_written("room/nest.game", s_game);
     file_written("room/more.game", s_more);
     file_written("room/dot.skeleton", s_skeleton);
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_check.raster, .width = 1440u, .height = 920u),
               "the raster has its pixels");
     s_check.palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);

@@ -137,7 +137,6 @@ struct WordmarkFrameCfg
     Wordmark *wordmark;
     const WindowFrame *frame;
     const Wordmark *wordmark_read;
-    Icons *icons;
     const Palette *palette;
     Raster *raster;
     int x;

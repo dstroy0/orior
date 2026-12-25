@@ -202,7 +202,7 @@ static Color pixel_beside(RoomPlace at, int left)
                             .val = 0,
                             .bytes = (embed_word)s_check.raster.width * s_check.raster.height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .icons = &s_icons,
+               .raster = &s_check.raster,
                .palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK));
     const RoomPlace place = window_place(at);
     // the places of the check are inside the raster, and thus not negative

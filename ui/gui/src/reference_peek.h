@@ -68,7 +68,6 @@ int gui_reference_peek_press(const GuiReferencePeekCfg *args);
 struct GuiReferencePeekCfg
 {
     Raster *raster;
-    Icons *icons;
     const Palette *palette;
     const GuiEditor *editor_read;
     Rect place;

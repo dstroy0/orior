@@ -91,8 +91,7 @@ void r2d_projectview_draw(const WorkCfg *args)
                        .color = args->palette->selection_idle);
         }
         EMBED_CALL(gui_explorer_pane_table()->row_draw, GuiPaneCfg, .table = gui_explorer_pane_table(), .frame = &frame,
-                   .row = at, .raster = args->raster, .icons = args->icons, .palette = args->palette, .rect = line,
-                   .clip = shown);
+                   .row = at, .raster = args->raster, .palette = args->palette, .rect = line, .clip = shown);
         line.y += height;
     }
 }

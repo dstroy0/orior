@@ -106,7 +106,6 @@ static Check s_check;
 static char s_root[PATH_MAX_LEN];
 
 // the icons of the overlays
-static Icons s_icons;
 
 // the file `relative` of the tree written with `text`
 static void file_written(const char *relative, const char *text)
@@ -180,7 +179,7 @@ static void drawn(void)
                             .val = 0,
                             .bytes = (embed_word)s_check.raster.width * s_check.raster.height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .palette = s_check.palette);
 }
 
 // the pixel of the window at `across`, `down` pixels of it from the place `x`, `y` of the room, after a draw
@@ -428,7 +427,7 @@ int program_main(int word_count, char **words)
         return cli_on_check();
     }
     s_check.palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_check.raster, .width = 1840u, .height = 920u),
               "the raster is taken");
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &s_check.frame, .width = 1840u, .height = 920u,

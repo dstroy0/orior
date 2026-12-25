@@ -287,14 +287,13 @@ EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
                                     .pixel_height = head.height);
     s_places.close =
         (Rect){head.x + head.width - pad - control, head.y + ((head.height - control) / 2), control, control};
-    if (peek->icons != NULL)
+    if (EMBED_CALL(window_icons.ready, IconsCfg))
     {
         // the icon's side is a few page pixels at the scale, far inside what an unsigned int and an int represent
         const unsigned int side =
             (unsigned int)EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = GUI_REFERENCE_PEEK_ICON);
-        const RasterMask *const mask_bits =
-            EMBED_CALL(window_icons.icon, IconsCfg, .icons = peek->icons, .name = "close", .size = side,
-                       .stroke = ICON_STROKE * (float)side / ICON_UNITS);
+        const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .name = "close", .size = side,
+                                                       .stroke = ICON_STROKE * (float)side / ICON_UNITS);
         if (mask_bits != NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = peek->raster, .mask_bits = mask_bits,

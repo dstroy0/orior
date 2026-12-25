@@ -113,10 +113,10 @@ EMBED_INLINE void reviewview_bar_draw(const ReviewviewCtx *args)
     // an icon's side is far inside an int and stays positive at any scale
     const unsigned int icon =
         (unsigned int)EMBED_CALL(reviewview_scaled, ReviewviewCtx, .work = work, .pixels = GUI_REVIEWVIEW_TOOL_ICON);
-    const RasterMask *const mask_bits =
-        (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = "close",
-                                           .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                              : NULL;
+    const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
+                                            ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "close", .size = icon,
+                                                         .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
+                                            : NULL;
     if (mask_bits != NULL)
     {
         // the icon's side is far inside what an int represents

@@ -89,8 +89,8 @@ EMBED_INLINE void top_menu_icon_draw(const TopMenuCtx *args)
     const unsigned int icon = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = TOP_MENU_TOOL_ICON, .scale = drawn->frame->scale);
     const RasterMask *const mask_bits =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = drawn->icons, .name = drawn->tool_list[args->which].glyph,
-                   .size = icon, .stroke = TOP_MENU_TOOL_STROKE * (float)icon / ICON_UNITS);
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = drawn->tool_list[args->which].glyph, .size = icon,
+                   .stroke = TOP_MENU_TOOL_STROKE * (float)icon / ICON_UNITS);
     if (mask_bits == NULL)
     {
         return;

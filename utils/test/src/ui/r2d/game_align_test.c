@@ -83,7 +83,6 @@ typedef struct
 static Check s_check;
 
 // the icons of the rows that the view draws
-static Icons s_icons;
 
 // the text of the game that the editor shows
 static const char *s_shown = s_game;
@@ -345,7 +344,7 @@ int program_main(int word_count, char **words)
         cli_check(0, error_text);
         return cli_on_check();
     }
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_check.raster, .width = 1440u, .height = 920u),
               "the raster of the view is taken");
     s_check.palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);

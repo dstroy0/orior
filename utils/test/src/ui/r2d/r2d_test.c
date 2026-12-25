@@ -832,7 +832,7 @@ int program_main(int word_count, char **words)
         cli_check(0, error_text);
         return cli_on_check();
     }
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &r2d->palette_own, .scheme = SCHEME_DARK);
     r2d->palette = &r2d->palette_own.colors;
     cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("menu.window.r2d-setup"),

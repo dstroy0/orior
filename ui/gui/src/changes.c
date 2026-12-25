@@ -139,10 +139,10 @@ EMBED_INLINE void changes_tool_draw(const ChangesCtx *args)
                .inside = (pane->pane_read->action == args->which) ? palette->hover : 0u);
     const unsigned int icon =
         (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_TOOL_ICON);
-    const RasterMask *const mask_bits =
-        (pane->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = pane->icons, .name = args->text,
-                                           .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                              : NULL;
+    const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
+                                            ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->text, .size = icon,
+                                                         .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
+                                            : NULL;
     if (mask_bits != NULL)
     {
         // the icon's side is far inside what an int represents

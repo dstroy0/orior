@@ -59,13 +59,11 @@ static Color pixel(const Raster *raster, int x, int y)
 }
 
 // the raster positioned with `ground` and the view drawn over it
-static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, Icons *icons, const Palette *palette,
-                  Color ground)
+static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, const Palette *palette, Color ground)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .icons = icons,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
 }
 
 // each row's type as one letter, P, S, A, R, O or G, joined into `out`: whether that is `required`
@@ -119,8 +117,7 @@ int program_main(int word_count, char **words)
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -159,7 +156,7 @@ int program_main(int word_count, char **words)
               "the sides sentence is the CLI's");
 
     // the rows as the frame shows them: the bar over the body, a row each 20 pixels at the scale of the frame
-    drawn(&raster, &work, &frame, &icons, palette, ground);
+    drawn(&raster, &work, &frame, palette, ground);
     const int body_y = frame.editor.y + GUI_REVIEWVIEW_BAR;
     const int right_end = frame.editor.x + frame.editor.width - 4;
     const int head_y = body_y + (GUI_REVIEWVIEW_ROW / 2);
@@ -242,7 +239,7 @@ int program_main(int word_count, char **words)
     cli_check(review_opened(&work, &frame, NULL) &&
                   (EMBED_CALL(cli_review_row_table.rows, CliReviewRowCfg, .at = 0u) == 0u),
               "a tree with no change opens with no row");
-    drawn(&raster, &work, &frame, &icons, palette, ground);
+    drawn(&raster, &work, &frame, palette, ground);
     int sentence_drawn = 0;
     for (int x = frame.editor.x; x < frame.editor.x + 300; x += 1)
     {

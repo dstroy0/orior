@@ -128,15 +128,13 @@ static int editor_stepped(const char *key, const char *relative)
 }
 
 // the icons of the rows of the Project
-static Icons s_icons;
 
 // the raster cleared and the view drawn over it
 static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, const Palette *palette)
 {
     memor.set(&(MemoriaCfg){
         .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .icons = &s_icons,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
 }
 
 // the pixel at x, y of the raster, both inside it
@@ -714,7 +712,7 @@ int program_main(int word_count, char **words)
         return cli_on_check();
     }
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     Raster raster;

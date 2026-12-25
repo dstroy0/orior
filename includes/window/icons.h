@@ -34,16 +34,21 @@ typedef struct
     RasterMask mask_bits;
 } IconCacheEntry;
 
-// The icons: the cache's entries and how many of them are in use
+// The icons: the cache's entries and how many of them are in use. `ready` is 1 from the init to the end
 typedef struct
 {
     IconCacheEntry entry[ICON_CACHE_ENTRIES];
     unsigned int count;
     unsigned long long covers_used;
+    int ready;
 } Icons;
 
 // the icons, with no drawn icon in them. Then each cell of theirs given back
 void icons_init(const IconsCfg *args);
+// 1 where the icon cache is ready, from the init to the end. A part with no cache draws no icon
+int icons_ready(const IconsCfg *args);
+// the icon cache forgets each drawn icon as the window lets its block go, and it is not ready after it
+void icons_end(const IconsCfg *args);
 // whether an icon has the name `name`
 int icon_exists(const IconsCfg *args);
 // the icon named `name`, drawn on a square of `size` pixels a side, its line `stroke` pixels wide, and kept. The result
@@ -64,7 +69,6 @@ struct IconsCoverCfg
 
 struct IconsCfg
 {
-    Icons *icons;
     const char *name;
     unsigned int size;
     float stroke;
@@ -73,12 +77,16 @@ struct IconsCfg
 typedef struct
 {
     void (*init)(const IconsCfg *args);
+    int (*ready)(const IconsCfg *args);
+    void (*end)(const IconsCfg *args);
     int (*icon_by_name)(const IconsCfg *args);
     const RasterMask *(*icon)(const IconsCfg *args);
 } IconsNs;
-EMBED_TABLE_LAYOUT(IconsNs, init, icon_by_name, icon);
+EMBED_TABLE_LAYOUT(IconsNs, init, ready, end, icon_by_name, icon);
 EMBED_TABLE_STORAGE IconsNs window_icons EMBED_UNUSED = {
     .init = icons_init,
+    .ready = icons_ready,
+    .end = icons_end,
     .icon_by_name = icon_exists,
     .icon = icon_get,
 };

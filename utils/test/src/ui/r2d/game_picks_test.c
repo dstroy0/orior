@@ -102,7 +102,7 @@ static void draw_checked(void)
     row_pressed(ROW_OF(ONE), 0u);
     row_pressed(ROW_OF(THREE), MOD_CONTROL);
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .icons = &s_icons,
+               .raster = &s_check.raster,
                .palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK));
     cli_check((ground_at(ROW_OF(ONE)) == ground_at(ROW_OF(THREE))) &&
                   (ground_at(ROW_OF(ONE)) != ground_at(ROW_OF(TWO))) && (ground_at(ROW_ROOM) == ground_at(ROW_OF(TWO))),

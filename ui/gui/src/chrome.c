@@ -387,8 +387,8 @@ unsigned int gui_chrome_tick(const GuiChromeCfg *args)
     {
         bits |= GUI_CHROME_SIDES;
     }
-    if (EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .icons = args->icons,
-                   .palette = args->palette, .frame = args->frame, .now_ms = args->time_ms))
+    if (EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .palette = args->palette,
+                   .frame = args->frame, .now_ms = args->time_ms))
     {
         bits |= GUI_CHROME_OWED;
     }
@@ -564,28 +564,28 @@ void gui_chrome_parts(const GuiChromeCfg *args)
                .table = table, .clear = clear);
     // the parts about the work, each on its pane: the strip, the bar with its title, its tools and the controls, and
     // the status bar
-    EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = raster, .icons = args->icons,
-               .palette = palette, .frame = frame, .side_menu_read = &chrome->side_menu,
-               .buttons = &chrome->side_menu.buttons, .time_ms = args->time_ms);
-    EMBED_CALL(top_menu_raster.draw, TopMenuRasterCfg, .raster = raster, .icons = args->icons, .palette = palette,
-               .frame = frame, .title = (args->title != NULL) ? args->title : "", .tool_list = args->top_tools,
+    EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = raster, .palette = palette,
+               .frame = frame, .side_menu_read = &chrome->side_menu, .buttons = &chrome->side_menu.buttons,
+               .time_ms = args->time_ms);
+    EMBED_CALL(top_menu_raster.draw, TopMenuRasterCfg, .raster = raster, .palette = palette, .frame = frame,
+               .title = (args->title != NULL) ? args->title : "", .tool_list = args->top_tools,
                .buttons = &chrome->top_menu_buttons, .time_ms = args->time_ms, .pointed = chrome->top_menu_tool_pointed,
                .marked = args->marked);
     EMBED_CALL(controls_raster.draw, ControlsRasterCfg, .raster = raster, .palette = palette, .frame = frame,
                .buttons = &chrome->controls_buttons, .time_ms = args->time_ms);
     if (args->status != NULL)
     {
-        EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = raster, .icons = args->icons,
-                   .palette = palette, .frame = frame, .status = args->status);
+        EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = raster, .palette = palette,
+                   .frame = frame, .status = args->status);
     }
 }
 
 void gui_chrome_wordmark(const GuiChromeCfg *args)
 {
     EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .raster = args->raster,
-               .icons = args->icons, .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
+               .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
     EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .wordmark_read = &s_chrome.wordmark, .raster = args->raster,
-               .icons = args->icons, .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
+               .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
 }
 
 void gui_chrome_hits(const GuiChromeCfg *args)

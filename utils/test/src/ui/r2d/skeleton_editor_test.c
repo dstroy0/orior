@@ -3863,12 +3863,10 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     baked("skel/girl.skeleton", s_girl, 1ULL);
     (void)editor_stepped(key, "skel/girl.skeleton");
     // the draw takes the icons, and the check draws over a clear raster
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     memor.set(&(MemoriaCfg){
         .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .icons = &icons,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
     const unsigned int head = tree_row_found(REDDO2D_TREE_PLACEHOLDER, "head");
     const unsigned int hat = tree_row_found(REDDO2D_TREE_BONE, "hat");
     const R2dSkeletonEditorShown first = shown_read();

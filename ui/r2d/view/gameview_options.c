@@ -101,9 +101,10 @@ static void options_icon_draw(const WorkCfg *work, Rect rect, const char *icon, 
     const int side = gameview_scaled(work, R2D_GAMEVIEW_TOOL_ICON);
     // the side of an icon is far inside an int and stays positive at any scale
     const RasterMask *const mask_bits =
-        (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = icon,
-                                           .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-                              : NULL;
+        (EMBED_CALL(window_icons.ready, IconsCfg))
+            ? EMBED_CALL(window_icons.icon, IconsCfg, .name = icon, .size = (unsigned int)side,
+                         .stroke = ICON_STROKE * (float)side / ICON_UNITS)
+            : NULL;
     if (mask_bits != NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,

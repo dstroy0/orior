@@ -103,13 +103,11 @@ static Color pixel(const Raster *raster, int x, int y)
 }
 
 // the raster positioned with `ground` and the view drawn over it
-static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, Icons *icons, const Palette *palette,
-                  Color ground)
+static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, const Palette *palette, Color ground)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .icons = icons,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
 }
 
 // whether the comment `at` of the CLI's table has the body `body`, resolved where `done`
@@ -150,8 +148,7 @@ static int command_ran(void *context, const char *name, const char *const *words
 //
 // Its edge is solid while its line holds its text, with dashes once no line does. Escape drops a draft and leaves the
 // view open. A compare of two files takes no comment
-static void comments_checked(Work *work, const WindowFrame *frame, Icons *icons, const Palette *palette, Raster *raster,
-                             Color ground)
+static void comments_checked(Work *work, const WindowFrame *frame, const Palette *palette, Raster *raster, Color ground)
 {
     EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = s_root, .entries = NULL);
     (void)EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .name = "Home");
@@ -188,7 +185,7 @@ static void comments_checked(Work *work, const WindowFrame *frame, Icons *icons,
               "typed text and Backspace write the draft, and Ctrl+Enter keeps it");
 
     // the box: two rows under the line's row, its text and its buttons, on the right half alone
-    drawn(raster, work, frame, icons, palette, ground);
+    drawn(raster, work, frame, palette, ground);
     cli_check((pixel(raster, right_end, row_y[2]) != ground) && (pixel(raster, left_end, row_y[2]) == ground) &&
                   (pixel(raster, right_end, row_y[4]) == ground),
               "the comment's box goes under its row on the right, and the rows under it move down");
@@ -214,7 +211,7 @@ static void comments_checked(Work *work, const WindowFrame *frame, Icons *icons,
 
     // the line's text gone from the file: the box stays at the comment's own line with a dashed edge
     reopened(work, frame, "    line 1 moved");
-    drawn(raster, work, frame, icons, palette, ground);
+    drawn(raster, work, frame, palette, ground);
     cli_check((pixel(raster, right_end, row_y[2]) != ground) &&
                   (pixel(raster, middle + 1, box_top) != pixel(raster, middle + GUI_DIFFVIEW_DASH + 1, box_top)),
               "the box of a comment gone from its line stays at its line, its edge dashed");
@@ -263,8 +260,7 @@ int program_main(int word_count, char **words)
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -313,7 +309,7 @@ int program_main(int word_count, char **words)
     cli_check(sentence_is(sides, length, "last commit, then working copy"), "the sides sentence is the CLI's");
 
     // the rows as the frame shows them: the bar over the body, a row each 20 pixels at the scale of the frame
-    drawn(&raster, &work, &frame, &icons, palette, ground);
+    drawn(&raster, &work, &frame, palette, ground);
     const int body_y = frame.editor.y + GUI_DIFFVIEW_BAR;
     const int left_end = frame.editor.x + (frame.editor.width / 2) - 4;
     const int right_end = frame.editor.x + frame.editor.width - 4;
@@ -335,7 +331,7 @@ int program_main(int word_count, char **words)
                          .y = body_y + 40, .rows = 1000) &&
                   (work.scroll == max),
               "the wheel scrolls no further than the CLI's last row fills the body");
-    drawn(&raster, &work, &frame, &icons, palette, ground);
+    drawn(&raster, &work, &frame, palette, ground);
     const int added_y = body_y + (int)((rows - 2u - max) * GUI_DIFFVIEW_ROW) + (GUI_DIFFVIEW_ROW / 2);
     cli_check((pixel(&raster, left_end, added_y) != ground) && (pixel(&raster, right_end, added_y) != ground) &&
                   (pixel(&raster, left_end, added_y) != pixel(&raster, right_end, added_y)),
@@ -394,7 +390,7 @@ int program_main(int word_count, char **words)
                      .index = space);
     cli_check(where_is("change 1 of 2"), "the white space box pressed again shows the indented line changed");
 
-    comments_checked(&work, &frame, &icons, palette, &raster, ground);
+    comments_checked(&work, &frame, palette, &raster, ground);
 
     // a file that does not differ: the CLI's sentence and no row
     open_err.at = 0ULL;
@@ -402,7 +398,7 @@ int program_main(int word_count, char **words)
                          .source = CLI_DIFF_VIEW_HEAD, .path = "same.txt", .err_msg = &open_err),
               "a file that does not differ opens");
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_diffview_work_table(), .frame = &frame);
-    drawn(&raster, &work, &frame, &icons, palette, ground);
+    drawn(&raster, &work, &frame, palette, ground);
     char empty_text[CLI_DIFF_VIEW_TEXT_MAX];
     const char *const empty = EMBED_CALL(cli_diff_view_at_row_length.empty, CliDiffViewAtRowLengthCfg,
                                          .length_out = &length, .text_out = empty_text);

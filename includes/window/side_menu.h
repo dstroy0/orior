@@ -140,7 +140,6 @@ struct SideMenuFrameRasterCfg
 {
     const WindowFrame *frame;
     Raster *raster;
-    Icons *icons;
     const Palette *palette;
     const SideMenu *side_menu_read;
     Buttons *buttons;

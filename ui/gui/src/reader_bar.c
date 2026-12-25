@@ -73,8 +73,8 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
     const unsigned int icon_side = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                             .pixels = GUI_READER_BAR_ICON, .scale = scale);
     const RasterMask *const mask_bits =
-        (args->icon[0] != '\0') ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = drawn->icons, .name = args->icon,
-                                             .size = icon_side, .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS)
+        (args->icon[0] != '\0') ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->icon, .size = icon_side,
+                                             .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS)
                                 : NULL;
     if (mask_bits != NULL)
     {

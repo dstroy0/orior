@@ -157,10 +157,10 @@ EMBED_INLINE void diffview_tool_draw(const DiffviewCtx *args)
     // an icon's side is far inside an int and stays positive at any scale
     const unsigned int icon =
         (unsigned int)EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_TOOL_ICON);
-    const RasterMask *const mask_bits =
-        (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = args->text,
-                                           .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                              : NULL;
+    const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
+                                            ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->text, .size = icon,
+                                                         .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
+                                            : NULL;
     if (mask_bits != NULL)
     {
         // the icon's side is far inside what an int represents

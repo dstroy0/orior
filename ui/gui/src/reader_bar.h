@@ -34,7 +34,6 @@ struct GuiReaderBarCfg
 {
     const WindowFrame *frame;
     Raster *raster;
-    Icons *icons;
     const Palette *palette;
     unsigned int at;
     int x;

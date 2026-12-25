@@ -25,18 +25,16 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     cli_check(EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = "folder") &&
                   EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = "gear") &&
                   !EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = "nothing"),
               "the icons are known by their names");
-    cli_check(EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "nothing", .size = 16u,
-                         .stroke = 2.0f) == NULL,
+    cli_check(EMBED_CALL(window_icons.icon, IconsCfg, .name = "nothing", .size = 16u, .stroke = 2.0f) == NULL,
               "a name no icon has draws nothing");
 
     const RasterMask *const line =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "minimize", .size = 16u, .stroke = 2.0f);
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = "minimize", .size = 16u, .stroke = 2.0f);
     cli_check((line != NULL) && (line->width == 16u) && (line->height == 16u) && (line->left == 0) && (line->top == 0),
               "an icon is drawn on a square of its size");
     cli_check((at(line, 8u, 7u) == 255u) && (at(line, 8u, 8u) == 255u),
@@ -45,21 +43,18 @@ int program_main(int word_count, char **words)
     cli_check((at(line, 0u, 7u) == 0u) && (at(line, 15u, 7u) == 0u), "the pixels past its round ends are clear");
     cli_check((at(line, 2u, 7u) > 60u) && (at(line, 2u, 7u) < 200u),
               "its round end covers the pixel it ends in by a share");
-    cli_check(EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "minimize", .size = 16u,
-                         .stroke = 2.0f) == line,
+    cli_check(EMBED_CALL(window_icons.icon, IconsCfg, .name = "minimize", .size = 16u, .stroke = 2.0f) == line,
               "the icon asked again is the one retained");
-    cli_check(EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "minimize", .size = 32u,
-                         .stroke = 2.0f) != line,
+    cli_check(EMBED_CALL(window_icons.icon, IconsCfg, .name = "minimize", .size = 32u, .stroke = 2.0f) != line,
               "the icon at another size is drawn anew");
 
     const RasterMask *const square =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "maximize", .size = 16u, .stroke = 2.0f);
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = "maximize", .size = 16u, .stroke = 2.0f);
     cli_check((at(square, 8u, 8u) == 0u) && (at(square, 4u, 8u) == 255u) && (at(square, 8u, 11u) == 255u),
               "a square's middle is clear and its sides are covered");
 
     // the eye on its own box: its strokes drawn, its iris filled whole at its middle, and the square's corners clear
-    const RasterMask *const logo =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "eye", .size = 64u, .stroke = 1.0f);
+    const RasterMask *const logo = EMBED_CALL(window_icons.icon, IconsCfg, .name = "eye", .size = 64u, .stroke = 1.0f);
     cli_check((logo != NULL) && (logo->width == 64u), "the eye is drawn on its square");
     cli_check(at(logo, 31u, 43u) > 200u, "the iris is filled at its middle");
     cli_check((at(logo, 0u, 0u) == 0u) && (at(logo, 63u, 63u) == 0u), "the square's corners outside the eye are clear");
@@ -73,25 +68,22 @@ int program_main(int word_count, char **words)
     }
     cli_check((covered > 300u) && (covered < 3000u), "the eye's strokes cover a part of the square and no more");
 
-    const RasterMask *const dots =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "more", .size = 16u, .stroke = 2.0f);
+    const RasterMask *const dots = EMBED_CALL(window_icons.icon, IconsCfg, .name = "more", .size = 16u, .stroke = 2.0f);
     cli_check((at(dots, 8u, 8u) > 200u) && (at(dots, 3u, 8u) > 200u) && (at(dots, 12u, 8u) > 200u) &&
                   (at(dots, 5u, 8u) == 0u),
               "the filled dots are covered and the gaps between them clear");
 
     const RasterMask *const ring =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "commit", .size = 16u, .stroke = 2.0f);
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = "commit", .size = 16u, .stroke = 2.0f);
     cli_check((at(ring, 8u, 8u) == 0u) && (at(ring, 8u, 5u) > 200u) && (at(ring, 10u, 8u) > 200u) &&
                   (at(ring, 2u, 7u) > 200u),
               "an arc draws a ring, clear inside, with the lines each side");
 
-    const RasterMask *const wave =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "sim", .size = 16u, .stroke = 2.0f);
+    const RasterMask *const wave = EMBED_CALL(window_icons.icon, IconsCfg, .name = "sim", .size = 16u, .stroke = 2.0f);
     cli_check((at(wave, 1u, 8u) > 200u) && (at(wave, 14u, 6u) > 200u),
               "a curve of relative steps runs from its start to its end");
 
-    const RasterMask *const cog =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "gear", .size = 16u, .stroke = 2.0f);
+    const RasterMask *const cog = EMBED_CALL(window_icons.icon, IconsCfg, .name = "gear", .size = 16u, .stroke = 2.0f);
     cli_check((at(cog, 14u, 8u) > 200u) && (at(cog, 8u, 8u) < 40u) && (at(cog, 0u, 0u) == 0u),
               "the cog's tooth is at its rim, its hub about its middle, and its corner is clear");
 
@@ -101,8 +93,8 @@ int program_main(int word_count, char **words)
     int inside = 1;
     for (unsigned int icon = 0u; icon < (sizeof(s_inside) / sizeof(s_inside[0])); icon += 1u)
     {
-        const RasterMask *const drawn = EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = s_inside[icon],
-                                                   .size = 16u, .stroke = ICON_STROKE);
+        const RasterMask *const drawn =
+            EMBED_CALL(window_icons.icon, IconsCfg, .name = s_inside[icon], .size = 16u, .stroke = ICON_STROKE);
         for (unsigned int edge = 0u; (drawn != NULL) && (edge < 16u); edge += 1u)
         {
             inside = inside && (at(drawn, edge, 0u) < 128u) && (at(drawn, edge, 15u) < 128u) &&
@@ -112,24 +104,16 @@ int program_main(int word_count, char **words)
     }
     cli_check(inside, "each line of an icon stays inside its square, and the border of the square is clear");
     const RasterMask *const cross =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "close", .size = 16u, .stroke = 2.0f);
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = "close", .size = 16u, .stroke = 2.0f);
     cli_check((at(cross, 4u, 4u) > 200u) && (at(cross, 11u, 11u) > 200u) && (at(cross, 11u, 4u) > 200u) &&
                   (at(cross, 4u, 11u) > 200u) && (at(cross, 8u, 2u) == 0u),
               "the close glyph is a cross, its two lines corner to corner");
 
     const RasterMask *const large =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = "folder", .size = 29u, .stroke = 2.0f);
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = "folder", .size = 29u, .stroke = 2.0f);
     cli_check((large != NULL) && (large->width == 29u) && (at(large, 14u, 23u) > 200u) && (at(large, 14u, 2u) == 0u),
               "an icon at the side_menu's size covers its folder's foot and not the space above it");
-    for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
-    {
-        if (icons.entry[at].used)
-        {
-            icons.entry[at].mask_bits.cover = NULL;
-            icons.entry[at].used = 0;
-        }
-    }
-    icons.count = 0u;
+    EMBED_CALL(window_icons.end, IconsCfg);
 
     // A shape of straight sides fills a cover of its own width and height. Each pixel takes its share inside the shape.
     // Where the outline of the shape goes over itself, the overlap is inside, as the nonzero fill of SVG has it

@@ -35,10 +35,11 @@ static int row_icon_put(const SkeletonviewCtx *args, int x, const char *name, Co
     const int side =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = (int)R2D_SKELETONVIEW_ICON);
     const RasterMask *const icon =
-        (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = name,
-                                           // the side of an icon is far inside an int and stays positive at any scale
-                                           .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
-                              : NULL;
+        (EMBED_CALL(window_icons.ready, IconsCfg))
+            ? EMBED_CALL(window_icons.icon, IconsCfg, .name = name,
+                         // the side of an icon is far inside an int and stays positive at any scale
+                         .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
+            : NULL;
     if (icon != NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon, .x = x,
@@ -63,8 +64,8 @@ int skeletonview_item_icon_draw(const SkeletonviewCtx *args, unsigned int target
     if (name != NULL)
     {
         const RasterMask *const icon =
-            (args->work->icons != NULL)
-                ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = args->work->icons, .name = name,
+            (EMBED_CALL(window_icons.ready, IconsCfg))
+                ? EMBED_CALL(window_icons.icon, IconsCfg, .name = name,
                              // the side of an icon is far inside an int and stays positive at any scale
                              .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
                 : NULL;

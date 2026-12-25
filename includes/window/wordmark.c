@@ -157,7 +157,6 @@ typedef struct
     const RasterMask *from;
     int x;
     int y;
-    Icons *icons;
     const WordmarkPosition *place;
     float *cover;
     unsigned int width;
@@ -347,7 +346,6 @@ EMBED_INLINE void wordmark_layout_in(const WordmarkCtx *args)
 // its one cell. The result is 1, or 0 where the call cannot take the cell
 EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
 {
-    Icons *icons = args->icons;
     const float size = (float)args->place->em;
     // the box's sides are not negative, and the spacing's pixels past the word's box are few
     const unsigned int end = (unsigned int)arith_ceil_f32(-WORDMARK_SPACING * size);
@@ -397,7 +395,7 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
     const float side = WORDMARK_EYE_BOX_WIDE * fit;
     // the square's side is a positive size in pixels
     const RasterMask *const logo =
-        EMBED_CALL(window_icons.icon, IconsCfg, .icons = icons, .name = "eye",
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = "eye",
                    .size = (unsigned int)EMBED_CALL(wordmark_round, WordmarkCtx, .pixels = side),
                    .stroke = WORDMARK_EYE_LINE * fit);
     if ((logo != NULL) && (logo->cover != NULL))
@@ -636,8 +634,8 @@ static int wordmark_pictures_init(const WordmarkCtx *args)
         const float word_width = EMBED_CALL(wordmark_word_width, WordmarkCtx, .em = em);
         EMBED_CALL(wordmark_position_get, WordmarkCtx, .frame = args->frame, .em = em, .word_width = word_width,
                    .position_out = &place);
-        const int named = EMBED_CALL(wordmark_name_init, WordmarkCtx, .wordmark = args->wordmark, .icons = args->icons,
-                                     .place = &place, .word_width = word_width);
+        const int named = EMBED_CALL(wordmark_name_init, WordmarkCtx, .wordmark = args->wordmark, .place = &place,
+                                     .word_width = word_width);
         if (read)
         {
             EMBED_CALL(window_glyphs.head_bold_free, GlyphsCfg);
@@ -794,9 +792,8 @@ int wordmark_tick(const WordmarkFrameCfg *args)
             // the pane leaves. The view comes back under the name, and the name goes to the foot of the bar under the
             // eye. With less motion on, it is home at once
             args->wordmark->exists = 0;
-            if (args->wordmark->still ||
-                !EMBED_CALL(wordmark_pictures_init, WordmarkCtx, .wordmark = args->wordmark, .icons = args->icons,
-                            .palette = args->palette, .frame = args->frame))
+            if (args->wordmark->still || !EMBED_CALL(wordmark_pictures_init, WordmarkCtx, .wordmark = args->wordmark,
+                                                     .palette = args->palette, .frame = args->frame))
             {
                 args->wordmark->home = 1;
                 args->wordmark->row_sum = NULL;
@@ -1144,7 +1141,7 @@ void wordmark_draw(const WordmarkFrameCfg *args)
         return;
     }
     if (args->wordmark->exists && !EMBED_CALL(wordmark_pictures_init, WordmarkCtx, .wordmark = args->wordmark,
-                                              .icons = args->icons, .palette = args->palette, .frame = args->frame))
+                                              .palette = args->palette, .frame = args->frame))
     {
         return;
     }
@@ -1203,7 +1200,6 @@ Rect wordmark_logo_square(const WordmarkFrameCfg *args)
 
 void wordmark_logo_draw(const WordmarkFrameCfg *args)
 {
-    Icons *icons = args->icons;
     if (!args->wordmark_read->home)
     {
         return;
@@ -1215,7 +1211,7 @@ void wordmark_logo_draw(const WordmarkFrameCfg *args)
     }
     // the square's side is positive where it is not empty
     const unsigned int side = (unsigned int)square.width;
-    const RasterMask *const logo = EMBED_CALL(window_icons.icon, IconsCfg, .icons = icons, .name = "eye", .size = side,
+    const RasterMask *const logo = EMBED_CALL(window_icons.icon, IconsCfg, .name = "eye", .size = side,
                                               .stroke = (WORDMARK_BAR_EYE_LINE * (float)side) / WORDMARK_EYE_BOX_WIDE);
     if ((logo != NULL) && (logo->cover != NULL))
     {

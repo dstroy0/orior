@@ -18,13 +18,13 @@ void skeletonview_notes_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const R2dSkeletonTreeRow *const row = &args->shown->tree[args->at];
-    for (unsigned int at = 0u; (work->icons != NULL) && (at < row->note_count); at += 1u)
+    for (unsigned int at = 0u; (EMBED_CALL(window_icons.ready, IconsCfg)) && (at < row->note_count); at += 1u)
     {
         const Rect place = EMBED_CALL(notes_place, SkeletonviewCtx, .rect = args->rect, .at = at);
         const int target = (row->notes[at] & R2D_SKELETON_NOTE_TARGET) != 0u;
         // the side of a row button is far inside an int and stays positive at any scale
         const RasterMask *const icon =
-            EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = target ? "bone_ik" : "link",
+            EMBED_CALL(window_icons.icon, IconsCfg, .name = target ? "bone_ik" : "link",
                        .size = (unsigned int)place.width, .stroke = ICON_STROKE * (float)place.width / ICON_UNITS);
         if (icon != NULL)
         {

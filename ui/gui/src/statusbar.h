@@ -136,7 +136,6 @@ struct GuiStatusbarStatusCfg
 {
     const GuiStatus *status;
     Raster *raster;
-    Icons *icons;
     const Palette *palette;
     const WindowFrame *frame;
     GuiStatusPlaces *places;
@@ -145,7 +144,6 @@ struct GuiStatusbarStatusCfg
 struct GuiStatusbarXCfg
 {
     const GuiStatus *status;
-    Icons *icons;
     const WindowFrame *frame;
     int x;
     int y;

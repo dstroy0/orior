@@ -337,10 +337,10 @@ EMBED_INLINE void sheet_name_draw(const SkeletonviewCtx *args)
         // an icon's side is far inside an int and stays positive at any scale
         const unsigned int icon = (unsigned int)indent;
         const RasterMask *const mask_bits =
-            (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons,
-                                               .name = (row->expanded != 0u) ? "down" : "chevron", .size = icon,
-                                               .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                                  : NULL;
+            (EMBED_CALL(window_icons.ready, IconsCfg))
+                ? EMBED_CALL(window_icons.icon, IconsCfg, .name = (row->expanded != 0u) ? "down" : "chevron",
+                             .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
+                : NULL;
         if (mask_bits != NULL)
         {
             EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,

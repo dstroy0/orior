@@ -199,7 +199,6 @@ void side_menu_release(const SideMenuFrameXCfg *args)
 
 void side_menu_draw(const SideMenuFrameRasterCfg *args)
 {
-    Icons *icons = args->icons;
     // the side_menu's pane is the slat its edge shows, whole outside the claim, positioned by the frame's base; the
     // tools are in the slat
     const Rect pane = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->frame->side_menu_band,
@@ -257,13 +256,14 @@ void side_menu_draw(const SideMenuFrameRasterCfg *args)
             continue;
         }
         // the tools are fewer than an int counts
-        const int displayed = ((args->side_menu_read->panes->displayed == (int)at) && !args->side_menu_read->panes->collapsed) ||
-                              (args->side_menu_read->panes->foot == (int)at) || (args->side_menu_read->panes->right == (int)at) ||
-                              ((args->side_menu_read->window_lit & (1u << at)) != 0u);
+        const int displayed =
+            ((args->side_menu_read->panes->displayed == (int)at) && !args->side_menu_read->panes->collapsed) ||
+            (args->side_menu_read->panes->foot == (int)at) || (args->side_menu_read->panes->right == (int)at) ||
+            ((args->side_menu_read->window_lit & (1u << at)) != 0u);
         const int pointed = args->side_menu_read->pointed == (int)at;
         // each tool's icon on the glass, then its bead of water over the icon
-        const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .icons = icons,
-                                                       .name = tools[at].glyph, .size = icon, .stroke = stroke);
+        const RasterMask *const mask_bits =
+            EMBED_CALL(window_icons.icon, IconsCfg, .name = tools[at].glyph, .size = icon, .stroke = stroke);
         if (mask_bits != NULL)
         {
             Color color;

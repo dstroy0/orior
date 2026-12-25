@@ -122,7 +122,6 @@ struct WorkCfg
     const WorkTable *table;
     const WindowFrame *frame;
     Raster *raster;
-    Icons *icons;
     const Palette *palette;
     Rect rect;
     int x;

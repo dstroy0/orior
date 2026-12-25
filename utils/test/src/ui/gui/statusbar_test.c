@@ -97,8 +97,7 @@ int program_main(int word_count, char **words)
         cli_check(0, error_text);
         return cli_on_check();
     }
-    Icons icons;
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     char text[64];
     EMBED_CALL(gui_statusbar_bytes.status_memory_text, GuiStatusbarBytesCfg, .bytes = 12897484ULL, .text = text,
@@ -167,8 +166,8 @@ int program_main(int word_count, char **words)
     status.memory = 157286400ULL;
     status.anchor_line = 11ULL;
     status.anchor_col = 2ULL;
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette, .frame = &frame,
+               .status = &status);
     const Color tint = raster.pixels[((unsigned int)(frame.status.y + 2) * 900u) + 30u];
     cli_check(tint != palette->background_fill, "the bar is tinted over the ground");
     cli_check(painted(&raster, (Rect){frame.side_menu.width + 16, frame.status.y + 6, 120, 16}, tint),
@@ -195,7 +194,7 @@ int program_main(int word_count, char **words)
                .color = palette->background_fill);
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette,
                .frame = &autohidden, .status = &status);
     cli_check(!bare(&raster, (Rect){autohidden.status.x + 8, autohidden.status.y + 6, 160, 16}, &bare_base),
               "the crumbs are at the bar's left while the claim holds");
@@ -209,8 +208,8 @@ int program_main(int word_count, char **words)
     status.path = "";
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
     status.has_cursor = 0;
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette, .frame = &frame,
+               .status = &status);
     cli_check(bare(&raster, (Rect){frame.side_menu.width + 16, frame.status.y + 6, 120, 16}, &bare_base),
               "with no file open the left is bare");
     cli_check(painted(&raster, (Rect){900 - 16 - 30, frame.status.y + 6, 30, 16}, tint),
@@ -220,8 +219,8 @@ int program_main(int word_count, char **words)
     status.badge = "SonarQube: Analyzing 3 files";
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette, .frame = &frame,
+               .status = &status);
     cli_check(!bare(&raster, (Rect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
               "a plugin's badge is drawn before the memory reading");
     status.badge = NULL;
@@ -233,8 +232,8 @@ int program_main(int word_count, char **words)
     GuiStatusPlaces places;
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status, .places = &places);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette, .frame = &frame,
+               .status = &status, .places = &places);
     cli_check((places.notice.width > 0) && (places.notice.x > frame.side_menu.width + 16 + 120),
               "the notice is after the crumbs");
     cli_check(painted(&raster, places.notice, tint), "the notice is drawn");
@@ -244,21 +243,21 @@ int program_main(int word_count, char **words)
     cli_check(!colored(&raster, places.notice, palette->fail),
               "a notice that is no failure's is not in the fail color");
     const int middle_y = frame.status.y + (frame.status.height / 2);
-    cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .icons = &icons, .frame = &frame,
+    cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .frame = &frame,
                          .x = places.notice.x + 4, .y = middle_y) == CLI_HIT_STATUS_NOTICE,
               "a press on the notice is the notice's");
-    cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .icons = &icons, .frame = &frame,
+    cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .frame = &frame,
                          .x = places.silence.x + 4, .y = middle_y) == CLI_HIT_STATUS_SILENCE,
               "a press on Silence is Silence's");
-    cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .icons = &icons, .frame = &frame,
+    cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .frame = &frame,
                          .x = frame.side_menu.width + 20, .y = middle_y) == CLI_HIT_NONE,
               "a press on the crumbs is none of these");
     // a failure's notice in the fail color
     status.notice_failed = 1;
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status, .places = &places);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette, .frame = &frame,
+               .status = &status, .places = &places);
     cli_check(colored(&raster, places.notice, palette->fail), "a failure's notice is in the fail color");
     status.notice_failed = 0;
     // a notice longer than half the window cut short within it
@@ -266,8 +265,8 @@ int program_main(int word_count, char **words)
     memor.set(&(MemoriaCfg){.dst = longest, .val = 'w', .bytes = sizeof(longest) - 1u});
     longest[sizeof(longest) - 1u] = '\0';
     status.notice = longest;
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = NULL, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status, .places = &places);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = NULL, .palette = palette, .frame = &frame,
+               .status = &status, .places = &places);
     cli_check((places.notice.width > 100) && (places.notice.width <= 450),
               "a notice past half the window is cut short within it");
     cli_check(places.silence.x + places.silence.width <= 900, "Silence still is inside the bar");
@@ -277,11 +276,11 @@ int program_main(int word_count, char **words)
     status.focus_waiting = 2u;
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status, .places = &places);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette, .frame = &frame,
+               .status = &status, .places = &places);
     cli_check((places.focus.width > 0) && (places.focus.x > 450), "Do Not Disturb is on the right");
     cli_check(colored(&raster, places.focus, palette->signal), "Do Not Disturb is in the signal");
-    cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .icons = &icons, .frame = &frame,
+    cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .frame = &frame,
                          .x = places.focus.x + 4, .y = middle_y) == CLI_HIT_STATUS_FOCUS,
               "a press on Do Not Disturb is Do Not Disturb's");
     cli_check(places.notice.width == 0, "with no notice none is");
@@ -293,8 +292,8 @@ int program_main(int word_count, char **words)
     status.item_text = host_text;
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette, .frame = &frame,
+               .status = &status);
     cli_check(s_host_item_asked == 0u, "the program is asked for the text of its item by the item's number");
     cli_check(painted(&raster, (Rect){900 - 16 - 30, frame.status.y + 6, 30, 16}, tint),
               "the host's text is drawn at the bar's right padding");
@@ -305,8 +304,8 @@ int program_main(int word_count, char **words)
     status.items_count = 0u;
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .icons = &icons, .palette = palette,
-               .frame = &frame, .status = &status);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .palette = palette, .frame = &frame,
+               .status = &status);
     cli_check(bare(&raster, (Rect){900 - 16 - 200, frame.status.y + 6, 200, 16}, &bare_base),
               "a bar with no items is bare at its right");
     raster.pixels = NULL;
@@ -321,15 +320,7 @@ int program_main(int word_count, char **words)
     base.width = 0u;
     base.height = 0u;
     base.positioned = 0;
-    for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
-    {
-        if (icons.entry[at].used)
-        {
-            icons.entry[at].mask_bits.cover = NULL;
-            icons.entry[at].used = 0;
-        }
-    }
-    icons.count = 0u;
+    EMBED_CALL(window_icons.end, IconsCfg);
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

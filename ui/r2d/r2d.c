@@ -323,7 +323,7 @@ static int r2d_parts_taken(R2d *r2d)
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
     }
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &r2d->palette_own, .scheme = SCHEME_DARK);
     r2d->palette = &r2d->palette_own.colors;
     if (!EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = r2d))
@@ -634,7 +634,7 @@ static void r2d_drawn(R2d *r2d)
     if (!EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists)
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = r2d->raster,
-                   .icons = &r2d->icons, .palette = r2d->palette);
+                   .palette = r2d->palette);
     }
     EMBED_CALL(r2d_chrome_parts, R2dCfg, .r2d = r2d);
     EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->system, .raster = r2d->raster,
@@ -1219,8 +1219,8 @@ static GuiStatus r2d_status(const R2d *r2d)
 static int r2d_status_noticed(R2d *r2d, const Input *input)
 {
     const GuiStatus status = r2d_status(r2d);
-    return EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .icons = &r2d->icons,
-                      .frame = &r2d->frame, .x = input->x, .y = input->y) == CLI_HIT_STATUS_NOTICE;
+    return EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .frame = &r2d->frame, .x = input->x,
+                      .y = input->y) == CLI_HIT_STATUS_NOTICE;
 }
 
 // The shape of the pointer over the view: a resize shape on a space between two panels and through its drag. A pane of
@@ -1489,10 +1489,9 @@ static void r2d_chrome_ticked(const R2dCfg *args)
     r2d_menus_ticked(args);
     // the paint of the lattice that ended, shown
     r2d->owed = EMBED_CALL(gui_chrome_ground_table.shown, GuiChromeCfg, .chrome = &r2d->chrome) || r2d->owed;
-    const unsigned int bits =
-        EMBED_CALL(gui_chrome.tick, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .icons = &r2d->icons,
-                   .palette = r2d->palette, .menubar = &r2d->menubar, .buttons_more_read = NULL,
-                   .menu_open = menus_levels() > 0u, .time_ms = clock_milliseconds());
+    const unsigned int bits = EMBED_CALL(gui_chrome.tick, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
+                                         .palette = r2d->palette, .menubar = &r2d->menubar, .buttons_more_read = NULL,
+                                         .menu_open = menus_levels() > 0u, .time_ms = clock_milliseconds());
     r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
     // with Tooltips off, F1 alone shows the tip
     r2d->owed =
@@ -1517,15 +1516,15 @@ static void r2d_chrome_parts(const R2dCfg *args)
     const GuiStatus status = r2d_status(r2d);
     const unsigned long long now_ms = clock_milliseconds();
     EMBED_CALL(gui_chrome.parts, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
-               .palette = r2d->palette, .raster = r2d->raster, .icons = &r2d->icons, .title = r2d->title,
-               .top_tools = NULL, .marked = TOP_MENU_TOOL_NONE,
+               .palette = r2d->palette, .raster = r2d->raster, .title = r2d->title, .top_tools = NULL,
+               .marked = TOP_MENU_TOOL_NONE,
                .focused = !(r2d->preferences_view.preferences.displayed && r2d->preferences_view.preferences.focused),
                .status = &status, .time_ms = now_ms);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
                .raster = r2d->raster, .palette = r2d->palette, .frame = &r2d->frame);
     r2d_toolbar_drawn(args);
     EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
-               .palette = r2d->palette, .raster = r2d->raster, .icons = &r2d->icons, .time_ms = now_ms);
+               .palette = r2d->palette, .raster = r2d->raster, .time_ms = now_ms);
     // the open menus go over every part, and the tip over them
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
                .raster = r2d->raster, .palette = r2d->palette, .frame = &r2d->frame);
@@ -1806,8 +1805,8 @@ static void r2d_toolbar_drawn(const R2dCfg *args)
                        .radius = radius, .color = lit ? palette->signal : palette->top_menu_title_hover, .corners = 0u);
         }
         const RasterMask *const mask_bits =
-            EMBED_CALL(window_icons.icon, IconsCfg, .icons = &r2d->icons, .name = r2d_toolbar_entry(at)->icon,
-                       .size = icon_side, .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS);
+            EMBED_CALL(window_icons.icon, IconsCfg, .name = r2d_toolbar_entry(at)->icon, .size = icon_side,
+                       .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS);
         if (mask_bits != NULL)
         {
             const Color drawn = lit ? palette->well : (pointed ? palette->top_menu_bright : palette->top_menu_text);

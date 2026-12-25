@@ -58,16 +58,16 @@ EMBED_INLINE void peek_control_draw(const ChangePeekCtx *args)
                    .x1 = middle_x + half, .y1 = foot, .color = args->color, .clip = peek->bounds);
         return;
     }
-    if (peek->icons == NULL)
+    if (!EMBED_CALL(window_icons.ready, IconsCfg))
     {
         return;
     }
     // the icon's side is a few page pixels at the scale, far inside what an unsigned int and an int represent
     const unsigned int side =
         (unsigned int)EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = peek, .pixels = GUI_CHANGE_PEEK_ICON);
-    const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .icons = peek->icons,
-                                                   .name = (args->which == GUI_CHANGE_PEEK_REVERT) ? "undo" : "close",
-                                                   .size = side, .stroke = ICON_STROKE * (float)side / ICON_UNITS);
+    const RasterMask *const mask_bits =
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = (args->which == GUI_CHANGE_PEEK_REVERT) ? "undo" : "close",
+                   .size = side, .stroke = ICON_STROKE * (float)side / ICON_UNITS);
     if (mask_bits != NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = peek->raster, .mask_bits = mask_bits,

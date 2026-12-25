@@ -143,15 +143,15 @@ static void outlines_origin(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const R2dSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewLaid *const laid = args->laid;
-    if ((shown->origin == NULL) || (work->icons == NULL))
+    if ((shown->origin == NULL) || (!EMBED_CALL(window_icons.ready, IconsCfg)))
     {
         return;
     }
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = OUTLINES_ORIGIN);
-    const RasterMask *const icon = EMBED_CALL(
-        window_icons.icon, IconsCfg, .icons = work->icons, .name = shown->origin_circled ? "origin_held" : "origin",
-        // the side of the crosshair is far inside an int and stays positive at any scale
-        .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS);
+    const RasterMask *const icon =
+        EMBED_CALL(window_icons.icon, IconsCfg, .name = shown->origin_circled ? "origin_held" : "origin",
+                   // the side of the crosshair is far inside an int and stays positive at any scale
+                   .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS);
     if (icon != NULL)
     {
         const int x = EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = shown->origin[0],
@@ -230,11 +230,11 @@ void skeletonview_clip_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     // the side of a row button is far inside an int and stays positive at any scale
-    const RasterMask *const icon = (work->icons != NULL)
-                                       ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons,
-                                                    .name = "paperclip", .size = (unsigned int)args->rect.width,
-                                                    .stroke = ICON_STROKE * (float)args->rect.width / ICON_UNITS)
-                                       : NULL;
+    const RasterMask *const icon =
+        (EMBED_CALL(window_icons.ready, IconsCfg))
+            ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "paperclip", .size = (unsigned int)args->rect.width,
+                         .stroke = ICON_STROKE * (float)args->rect.width / ICON_UNITS)
+            : NULL;
     if (icon != NULL)
     {
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
@@ -251,11 +251,11 @@ void skeletonview_dot_draw(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const Palette *const palette = work->palette;
     // the side of a row button is far inside an int and stays positive at any scale
-    const RasterMask *const icon = ((args->at == R2D_SKELETON_TREE_DOT_SKIN) && (work->icons != NULL))
-                                       ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = "skin",
-                                                    .size = (unsigned int)args->rect.width,
-                                                    .stroke = ICON_STROKE * (float)args->rect.width / ICON_UNITS)
-                                       : NULL;
+    const RasterMask *const icon =
+        ((args->at == R2D_SKELETON_TREE_DOT_SKIN) && (EMBED_CALL(window_icons.ready, IconsCfg)))
+            ? EMBED_CALL(window_icons.icon, IconsCfg, .name = "skin", .size = (unsigned int)args->rect.width,
+                         .stroke = ICON_STROKE * (float)args->rect.width / ICON_UNITS)
+            : NULL;
     if (args->at == R2D_SKELETON_TREE_DOT_SKIN)
     {
         if (icon != NULL)

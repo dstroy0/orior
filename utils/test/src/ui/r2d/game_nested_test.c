@@ -120,7 +120,6 @@ typedef struct
 
 static Check s_check;
 // the icons of the rows that the view draws
-static Icons s_icons;
 static char s_root[PATH_MAX_LEN];
 
 // the file `relative` of the tree written with `text`
@@ -441,7 +440,7 @@ static void dimmed_checked(void)
               "the row of an instance that is not active is dim, and so is that of its child");
     s_check.work.scroll = 0u;
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .palette = s_check.palette);
     // the second color of the text has an alpha, and the pixel holds it over the ground of the panel
     const Color dim = EMBED_CALL(raster_color.over, RasterCfg, .background_color = s_check.palette->surface,
                                  .color = s_check.palette->text_2);
@@ -591,7 +590,7 @@ int program_main(int word_count, char **words)
         cli_check(0, error_text);
         return cli_on_check();
     }
-    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_icons);
+    EMBED_CALL(window_icons.init, IconsCfg);
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_check.raster, .width = 1440u, .height = 920u),
               "the raster has its pixels");
     s_check.palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
