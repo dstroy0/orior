@@ -84,7 +84,7 @@ EMBED_INLINE GuiPaneCfg comms_forwarded(const CommsPartCtx *args)
 static void comms_head_draw(const GuiPaneCfg *args)
 {
     const unsigned int view = EMBED_CALL(comms_view, CommsPartCtx, .pane = args);
-    const unsigned int action = args->pane_read->action;
+    const unsigned int action = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action;
     for (unsigned int at = 0u; at < COMMS_VIEWS; at += 1u)
     {
         unsigned long long length = 0ULL;
@@ -96,10 +96,8 @@ static void comms_head_draw(const GuiPaneCfg *args)
     }
     if (view == COMMS_VIEW_REQUESTS)
     {
-        GuiPane own = *args->pane_read;
-        own.action = (action >= COMMS_FORWARD) ? action - COMMS_FORWARD : 0u;
         GuiPaneCfg forwarded = EMBED_CALL(comms_forwarded, CommsPartCtx, .pane = args);
-        forwarded.pane_read = &own;
+        forwarded.pointed_action = (action >= COMMS_FORWARD) ? action - COMMS_FORWARD : 0u;
         gui_requests_pane_table()->head_draw(&forwarded);
         return;
     }

@@ -101,7 +101,8 @@ static void runs_row_draw(const GuiPaneCfg *args)
     const int past_bar = detail + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_RUNS_BAR) +
                          EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_RUNS_BAR_PAD);
     // the rows are fewer than an int counts
-    const int pointed = args->pane_read->pointed == (int)args->row;
+    const int pointed =
+        EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row;
     char digits[64];
     VerbaLinea line = {digits, sizeof(digits), 0ULL};
     switch (row.type)

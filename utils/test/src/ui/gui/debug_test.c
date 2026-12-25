@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_test.c: the Debug pane's check through its table's hooks, against a session of the check's own whose requests
-// answer fixed data: the Debug tool has a foot table located in the panel at the work's foot; with no session the
-// rows are the notice and the pane draws in the panel and nowhere in the side; the steps hit where the module shows
-// them, a step not displayed taking no box; a choice shows its view and the rows follow it; after a stop a frame in the
-// tree opens at its line and one outside does not; an arrow opens a variable and a press beside it does not; the field
-// takes the keys, text typed and Enter add a watch, and Escape lets the keys go; a step pressed reaches its request;
-// and the console's lines scroll under the wheel
+// debug_test.c: the Debug pane's check through its table's hooks, against a session of the check's own. The session's
+// requests answer fixed data. The Debug tool has a foot table in the panel at the work's foot. With no session, the
+// rows are the notice, and the pane draws in the panel and not in the side. The steps hit where the module shows them,
+// and a step that does not show takes no box. A choice shows its view, and the rows follow it.
+//
+// After a stop, a frame in the tree opens at its line, and a frame outside the tree does not. An arrow opens a
+// variable, and a press beside it does not. The field takes the keys. Text and Enter add a watch, and Escape lets the
+// keys go. A step that the pointer presses reaches its request, and the console's lines scroll under the wheel
 #include "../../../../../includes/debug/debug_pane.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/debug.h"
@@ -169,12 +170,12 @@ int program_main(int word_count, char **words)
               "the Debug pane is in the panel at the work's foot");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 1u, "with no session Frames has its notice alone");
 
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     const Color ground = 0xFF102030u;
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Debug", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the Debug pane draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the Debug pane draws nothing in the side");
@@ -186,17 +187,17 @@ int program_main(int word_count, char **words)
     const int field_y = head_y + GUI_PANE_CHOICE + GUI_PANE_CHOICE + (GUI_PANE_BOX / 2);
     const int step_x = frame.terminal.x + GUI_PANE_PAD_LEFT + (GUI_DEBUG_STEP / 2);
     const int pitch = GUI_DEBUG_STEP + GUI_DEBUG_STEP_GAP;
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .x = step_x, .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_CONTINUE,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .x = step_x,
+                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_CONTINUE,
               "the bar's first box is Continue");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = step_x + (5 * pitch), .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_RESTART,
               "the steps backward not displayed take no box, Restart located sixth");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.terminal.x + GUI_DEBUG_VIEW + (GUI_DEBUG_VIEW / 2),
                          .y = views_y) == GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_VARIABLES,
               "the second choice is Variables");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.terminal.x + 40, .y = field_y) == 0u,
               "Frames has no field to press");
 
@@ -210,47 +211,48 @@ int program_main(int word_count, char **words)
         "a frame in the tree opens its file at its line");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .root = CHECK_ROOT, .open_out = &open),
               "a frame outside the tree opens nothing");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Debug", .tree = "");
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT, .open_out = &open),
               "the first frame chosen again");
 
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u,
                .which = GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_VARIABLES, .root = CHECK_ROOT);
     cli_check(EMBED_CALL(debug_pane_view.view, DebugPaneViewCfg, .at = 0u) == DEBUG_VIEW_VARIABLES,
               "the choice shows Variables");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "Variables lists the open scope and its variable");
     const Rect items =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
-    (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u,
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u);
+    (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u,
                      .x = items.x + items.width - 20, .root = CHECK_ROOT, .open_out = &open);
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "a press beside a variable's arrow opens nothing");
-    (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u,
+    (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u,
                      .x = items.x + GUI_PANE_PAD_LEFT + GUI_PANE_GUIDE + 4, .root = CHECK_ROOT, .open_out = &open);
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 4u, "a press on a variable's arrow opens its children");
 
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.terminal.x + 40, .y = field_y) == GUI_DEBUG_FIELD,
               "Variables has its field to press");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_DEBUG_FIELD,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = GUI_DEBUG_FIELD,
                .root = CHECK_ROOT);
-    cli_check(pane.keys, "a press on the field takes the keys");
+    cli_check(pane->keys, "a press on the field takes the keys");
     cli_check(
-        EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "count", .length = 5ULL) &&
-            EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Enter", .root = CHECK_ROOT),
+        EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = "count", .length = 5ULL) &&
+            EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Enter",
+                       .root = CHECK_ROOT),
         "text typed and Enter go to the field");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 5u, "the watch entered is over the scopes");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Debug", .tree = "");
-    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape") && !pane.keys,
+    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Escape") && !pane->keys,
               "Escape lets the keys go");
 
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u,
                .which = GUI_DEBUG_STEP_FIRST + DEBUG_STEP_OVER, .root = CHECK_ROOT, .command_run = command_ran);
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = s_how, .other = "next", .cap = 32ULL}),
               "Step Over pressed reaches the adapter as next");
 
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u,
                .which = GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_CONSOLE, .root = CHECK_ROOT);
     char lines[2048];
     VerbaLinea body = {lines, sizeof(lines), 0ULL};
@@ -265,10 +267,10 @@ int program_main(int word_count, char **words)
     (void)mmgr_line_finish(&body);
     event_read("output", lines);
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 40u, "the console lists each line of the output");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Debug", .tree = "");
-    cli_check(EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .rows = 3) &&
-                  (pane.scroll == 3u),
+    cli_check(EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .rows = 3) &&
+                  (pane->scroll == 3u),
               "the wheel scrolls the console's lines");
 
     raster.pixels = NULL;

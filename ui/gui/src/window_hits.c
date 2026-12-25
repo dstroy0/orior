@@ -228,15 +228,15 @@ void window_hit_read(const GuiWindowCtx *args)
                                     .column = &input->column);
             return;
         }
-        const GuiPane *const pane = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = window);
-        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = foot, .pane_read = pane,
+        const unsigned int pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window);
+        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = foot, .pane_number = pane_number,
                                   .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_FOOT_ACTION;
         }
-        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = foot, .pane_read = pane, .frame = &window->frame, .x = x,
-                            .y = y, .row_pointer = &input->index))
+        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = foot, .pane_number = pane_number,
+                            .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
             input->hit = CLI_HIT_FOOT_ROW;
         }
@@ -250,15 +250,15 @@ void window_hit_read(const GuiWindowCtx *args)
         {
             return;
         }
-        const GuiPane *const pane = EMBED_CALL(window_pane_read, GuiWindowCtx, .window_read = window);
-        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = pane,
+        const unsigned int pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window);
+        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = pane_number,
                                   .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_PANE_ACTION;
         }
-        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = pane, .frame = &window->frame,
-                            .x = x, .y = y, .row_pointer = &input->index))
+        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = pane_number,
+                            .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
             input->hit = CLI_HIT_PANE_ROW;
         }
@@ -271,12 +271,12 @@ void window_hit_read(const GuiWindowCtx *args)
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.definitions, .x = x, .y = y))
     {
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = definitions,
-                                  .pane_read = &window->definitions_pane, .frame = &window->frame, .x = x, .y = y);
+                                  .pane_number = GUI_PANE_DEFINITIONS, .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_DEFINITIONS_ACTION;
         }
-        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = definitions, .pane_read = &window->definitions_pane,
+        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS,
                             .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
             input->hit = CLI_HIT_DEFINITIONS_ROW;
@@ -289,15 +289,15 @@ void window_hit_read(const GuiWindowCtx *args)
     if ((right != NULL) &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.right, .x = x, .y = y))
     {
-        const GuiPane *const pane = EMBED_CALL(window_right_pane_read, GuiWindowCtx, .window_read = window);
-        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = right, .pane_read = pane,
+        const unsigned int pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window);
+        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = right, .pane_number = pane_number,
                                   .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_RIGHT_ACTION;
         }
-        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = right, .pane_read = pane, .frame = &window->frame,
-                            .x = x, .y = y, .row_pointer = &input->index))
+        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = right, .pane_number = pane_number,
+                            .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
             input->hit = CLI_HIT_RIGHT_ROW;
         }

@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pane_test.c: the side pane's check through the explorer's and the problems' tables: a tool without a pane has no
-// table and the side draws its title alone; the explorer's table lists a tree's folder and file as rows headed by the
-// tree's name, a folder's row pressed opens it and a file's opens the file; the problems' table draws its own head in
-// place of the pane's, the whole head offering the check, its rows of two heights; and a pointer leaving the side
-// marks no row
+// pane_test.c: the side pane's check through the explorer's and the problems' tables. A tool without a pane has no
+// table, and the side draws its title alone. The explorer's table lists a tree's folder and file as rows under the
+// tree's name. A press on a folder's row opens the folder, and a press on a file's row opens the file.
+//
+// The problems' table draws its own head in place of the pane's head, and the whole head gives the check. Its rows
+// have two heights. A pointer that goes off the side marks no row
 #include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/block.h"
@@ -12,8 +13,8 @@
 #include "../../../../../ui/gui/src/problems.h"
 #include "../cli/cli_check.h"
 
-// the row `at` of the part's own rows: its label, command and args in `text`, with room for
-// LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN, and the three pointers into it. 1, or 0 past the rows
+// the row `at` of the part's own rows: its label, command and args in `text`, and the three pointers into it. `text`
+// has room for LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN. 1, or 0 past the rows
 static int own_row(unsigned int at, CommandLineItem *item, char *text)
 {
     if (!menus_own_read(&(MenusCfg){.at = at, .item = item}))
@@ -108,9 +109,9 @@ int program_main(int word_count, char **words)
               "the raster is taken");
 
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "more") == NULL, "a tool without a pane has no table");
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = NULL, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = NULL, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Debug", .tree = "");
     cli_check(1, "the side draws its title alone for a tool without a pane");
 
@@ -127,7 +128,7 @@ int program_main(int word_count, char **words)
                                            .other = "pane_tree",
                                            .other_cap = 10u}),
               "the explorer's pane is headed by the tree's name");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = explorer, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = explorer, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Explorer", .tree = "pane_tree");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = explorer, .row = 0u, .open_out = &open) &&
@@ -139,14 +140,14 @@ int program_main(int word_count, char **words)
                   !open.placed,
               "the file's row pressed opens the file");
     const Rect first =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = explorer, .frame = &frame, .pane_read = &pane, .row = 0u);
-    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = explorer, .pane = &pane, .frame = &frame,
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = explorer, .frame = &frame, .pane_number = 1u, .row = 0u);
+    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = explorer, .pane_number = 1u, .frame = &frame,
                          .x = first.x + 20, .y = first.y + 3) &&
-                  (pane.pointed == 0),
+                  (pane->pointed == 0),
               "the pointer on the folder's row marks it");
-    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = explorer, .pane = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = explorer, .pane_number = 1u, .frame = &frame,
                          .x = frame.side.x + frame.side.width + 40, .y = first.y + 3) &&
-                  (pane.pointed == GUI_PANE_NONE),
+                  (pane->pointed == GUI_PANE_NONE),
               "the pointer leaving the side marks no row");
     // the rows' menus are the catalog's Files and Explorer popups, each row run with the row's own path
     char read_text[ERR_MSG_MAX_LEN];
@@ -215,28 +216,27 @@ int program_main(int word_count, char **words)
     const GuiPaneTable *const problems = EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "problems");
     cli_check((problems == gui_problems_pane_table()) && (problems->title == NULL),
               "the problems' table draws its own head");
-    GuiPane problems_pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &problems_pane);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 2u);
     cli_check(EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = problems, .frame = &frame) ==
                   frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PROBLEMS_HEAD,
               "the problems' rows are under the side's head, the line and the problems' head");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = problems, .pane_number = 2u, .frame = &frame,
                          .x = frame.side.x + 20,
                          .y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PROBLEMS_HEAD / 2)) ==
                   GUI_PROBLEMS_CHECK,
               "the whole problems' head offers the check");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = problems, .pane_number = 2u, .frame = &frame,
                          .x = frame.side.x + 20, .y = frame.side.y + 10) == 0u,
               "the group's title offers no action");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
-               .raster = &raster, .palette = palette, .title = "Problems", .tree = "");
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = problems, .pane_number = 2u, .frame = &frame, .raster = &raster,
+               .palette = palette, .title = "Problems", .tree = "");
     unsigned int hit_row = 0u;
-    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
+    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = problems, .pane_number = 2u, .frame = &frame,
                           .x = frame.side.x + 20, .y = frame.side.y + frame.side.height - 10, .row_pointer = &hit_row),
               "no problem is, so no row is pressed");
 
-    // a field's rectangle in its row, inside the row's padding; a field drawn with the keys has its caret and a border
-    // of its own; a button drawn colors its rectangle; and a choice the pointer is on is drawn apart from one it is not
+    // a field's rectangle is in its row, inside the row's padding. A field with the keys has its caret and a border of
+    // its own. A button colors its rectangle. A choice under the pointer draws apart from a choice that is not
     const Rect side = frame.side;
     const GuiPaneCfg drawing = {.frame = &frame, .raster = &raster, .palette = palette, .rect = side, .clip = side};
     const Rect field = EMBED_CALL(gui_pane_field.field_rect, GuiPaneFieldCfg, .pane = &drawing, .y = side.y + 40);

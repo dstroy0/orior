@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// foot_test.c: the check of a foot table's pane: a table marked `foot` is in the frame's terminal panel and a side
-// table in the side; its rows are drawn inside the panel and nowhere in the side; a pixel in the panel hits its row and
-// one in the side does not; the wheel scrolls its rows no further than the last fills the panel; and its text is faded
-// by the panel's share
+// foot_test.c: the check of a foot table's pane. A table with the `foot` mark is in the frame's terminal panel, and a
+// side table is in the side. The pane draws its rows inside the panel and not in the side. A pixel in the panel hits
+// its row, and a pixel in the side does not. The wheel scrolls the rows only until the last row fills the panel. The
+// panel's share fades the pane's text
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/pane.h"
@@ -96,14 +96,14 @@ int program_main(int word_count, char **words)
     cli_check((side.x == frame.side.x) && (side.width == frame.side.width) && (side.width > 0),
               "a side table's region is the frame's side");
 
-    // an opaque ground no part of the pane is drawn in: a pixel the pane touches differs from it
+    // an opaque ground that the pane does not draw on: a pixel that the pane touches differs from it
     const Color ground = 0xFF102030u;
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = &s_foot_table, .pane_read = &pane, .frame = &frame,
-               .raster = &raster, .palette = palette, .title = "Foot", .tree = "");
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = &s_foot_table, .pane_number = 1u, .frame = &frame, .raster = &raster,
+               .palette = palette, .title = "Foot", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the foot table draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the foot table draws nothing in the side");
     cli_check(!rect_touched(&raster, frame.editor, ground), "the foot table draws nothing in the editor");
@@ -111,22 +111,22 @@ int program_main(int word_count, char **words)
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = &s_foot_table, .frame = &frame);
     cli_check(rows_top > frame.terminal.y, "the rows start under the panel's head");
     unsigned int row = 99u;
-    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = &s_foot_table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = &s_foot_table, .pane_number = 1u, .frame = &frame,
                          .x = frame.terminal.x + 20, .y = rows_top + 3, .row_pointer = &row) &&
                   (row == 0u),
               "a pixel under the panel's head hits the first row");
-    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = &s_foot_table, .pane_read = &pane, .frame = &frame,
+    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = &s_foot_table, .pane_number = 1u, .frame = &frame,
                           .x = frame.side.x + 20, .y = frame.side.y + 100, .row_pointer = &row),
               "a pixel in the side hits no row of the foot table");
 
     const int row_height = EMBED_CALL(gui_pane.row_height, GuiPaneCfg, .table = &s_foot_table, .frame = &frame);
     const int displayed = (frame.terminal.y + frame.terminal.height - rows_top) / row_height;
+    cli_check(EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = &s_foot_table, .pane_number = 1u, .frame = &frame,
+                         .rows = 1000) &&
+                  (pane->scroll == FOOT_ROWS - (unsigned int)displayed),
+              "the wheel scrolls no further than the last row fills the panel");
     cli_check(
-        EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = &s_foot_table, .pane = &pane, .frame = &frame, .rows = 1000) &&
-            (pane.scroll == FOOT_ROWS - (unsigned int)displayed),
-        "the wheel scrolls no further than the last row fills the panel");
-    cli_check(
-        !EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = &s_foot_table, .pane = &pane, .frame = &frame, .rows = 1),
+        !EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = &s_foot_table, .pane_number = 1u, .frame = &frame, .rows = 1),
         "a turn past the end moves nothing");
 
     frame.terminal_share = 50;

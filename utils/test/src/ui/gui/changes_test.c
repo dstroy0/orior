@@ -198,30 +198,30 @@ int program_main(int word_count, char **words)
         "the deeper file carries its folder");
     cli_check(!EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = 2u, .row = &fresh), "no row is past the last");
 
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     const Rect first =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
     const Rect second =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
-    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .x = first.x + 20,
-                         .y = first.y + 3) &&
-                  (pane.pointed == 0),
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u);
+    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
+                         .x = first.x + 20, .y = first.y + 3) &&
+                  (pane->pointed == 0),
               "the pointer on the first row marks it");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Commit", .tree = "");
     const Color on_first = raster.pixels[((unsigned int)(first.y + 2) * raster.width) + (unsigned int)first.x + 2u];
     const Color on_second = raster.pixels[((unsigned int)(second.y + 2) * raster.width) + (unsigned int)second.x + 2u];
     cli_check(on_first != on_second, "the row pointed is drawn on a ground of its own");
     unsigned int hit_row = 0u;
-    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = second.x + 20, .y = second.y + (second.height / 2), .row_pointer = &hit_row) &&
                   (hit_row == 1u),
               "a press on the second row lands on it");
-    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                           .x = second.x + 20, .y = second.y + second.height + 4, .row_pointer = &hit_row),
               "a press under the last row lands on none");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
@@ -232,7 +232,7 @@ int program_main(int word_count, char **words)
                       .src = open.path, .cap = POOL_BYTES, .other = pressed.path, .other_cap = POOL_BYTES}) &&
                   !open.placed,
               "a row pressed opens its file where the path's own place puts it");
-    cli_check(!EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .rows = 2),
+    cli_check(!EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .rows = 2),
               "two rows do not scroll");
     // a state's color: changed, added or untracked, and gone each the mark's, any other the quieter text's
     const GuiPaneCfg drawing = {.palette = palette, .raster = &raster, .frame = &frame};
@@ -307,14 +307,14 @@ int program_main(int word_count, char **words)
         deep_row += 1u;
     }
     const Rect deep_rect =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = deep_row);
-    cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane,
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = deep_row);
+    cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u,
                           .row = deep_row, .x = deep_rect.x + 10, .open_out = &open) &&
                   row_with_name("deep.txt", &deep) && !deep.taken && row_with_name("fresh.txt", &fresh) && fresh.taken,
               "a press on the deeper file's box leaves it out of the commit, the other file taken");
     // the commit through the message box's key, Ctrl+Enter, which the window names Mod+Enter
     const int keyed = table->key(&(GuiPaneCfg){.table = table,
-                                               .pane = &pane,
+                                               .pane_number = 1u,
                                                .root = s_root,
                                                .name = "Mod+Enter",
                                                .command_run = command_ran,
@@ -461,7 +461,7 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = fresh_row + 1u, .row = &hunk) && hunk.taken &&
                   hunk.part && row_with_name("fresh.txt", &fresh) && fresh.taken && fresh.part,
               "a line left out marks its change and its file as taken in part");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Commit", .tree = s_root);
     EMBED_CALL(cli_changes.type, CliGitChangesCfg, .text = "part", .size = 4ULL);
     const int part_committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_root);
@@ -486,16 +486,16 @@ int program_main(int word_count, char **words)
                   (hunk.to == 2u) && line_row_is(2u, 0, "put in"),
               "the change left is the line put in");
     const Rect hunk_rect =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
-    cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u,
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u);
+    cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u,
                          .x = hunk_rect.x + hunk_rect.width - 20, .open_out = &open) &&
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = open.path, .cap = POOL_BYTES, .other = "fresh.txt", .other_cap = 10u}) &&
                   open.placed && (open.place.line == 1ULL),
               "a change's row pressed opens the file at the change's first line");
     const Rect fresh_rect =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
-    cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u,
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
+    cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u,
                           .root = s_root,
                           .x = fresh_rect.x + GUI_PANE_PAD_LEFT + GUI_CHANGES_BOX + GUI_CHANGES_BOX_GAP + 4,
                           .open_out = &open) &&
@@ -514,36 +514,36 @@ int program_main(int word_count, char **words)
     const int top_menu_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_PANE_CHOICE / 2);
     const int left = frame.side.x + GUI_PANE_PAD_LEFT;
     const int right = frame.side.x + frame.side.width - GUI_PANE_PAD_LEFT;
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = left + (GUI_CHANGES_TOOL / 2), .y = top_menu_y) == CLI_CHANGES_READ,
               "a press on the bar's first tool reads the tree again");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = left + GUI_CHANGES_TOOL + GUI_CHANGES_TOOL_GAP + (GUI_CHANGES_TOOL / 2),
                          .y = top_menu_y) == CLI_CHANGES_ROLLBACK,
               "a press on the bar's second tool rolls back");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = right - GUI_CHANGES_COUNT - (GUI_CHANGES_TOOL / 2), .y = top_menu_y) == CLI_CHANGES_PUSH,
               "a press on the bar's last tool pushes");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = right - GUI_CHANGES_COUNT - GUI_CHANGES_TOOL - GUI_CHANGES_TOOL_GAP - GUI_CHANGES_COUNT -
                               (GUI_CHANGES_TOOL / 2),
                          .y = top_menu_y) == CLI_CHANGES_PULL,
               "a press on the tool before it pulls");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = left + 4, .y = top_menu_y + GUI_PANE_CHOICE) == CLI_CHANGES_ALL,
               "a press on the taken row takes or leaves every file");
     cli_check(
-        EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .x = left + 20,
+        EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .x = left + 20,
                    .y = top_menu_y + GUI_PANE_CHOICE + (GUI_PANE_CHOICE / 2) + (GUI_PANE_BOX / 2)) == CLI_CHANGES_FIELD,
         "a press in the message box lands on it");
     const int buttons_y = top_menu_y + GUI_PANE_CHOICE + (GUI_PANE_CHOICE / 2) + GUI_PANE_BOX + (GUI_PANE_CHOICE / 2);
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = left + 20, .y = buttons_y) == CLI_CHANGES_COMMIT,
               "a press in the buttons' left half lands on Commit");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = right - 20, .y = buttons_y) == CLI_CHANGES_COMMIT_PUSH,
               "a press in the buttons' right half lands on Commit and Push");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Commit", .tree = s_root);
 
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_SAVED, .root = NULL);

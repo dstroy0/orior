@@ -115,9 +115,9 @@
 // The calls that one file makes into another. The file that defines each one describes it
 const Tool *window_tool(const GuiWindowCtx *args);
 
-const GuiPane *window_pane_read(const GuiWindowCtx *args);
+unsigned int window_pane_number(const GuiWindowCtx *args);
 
-const GuiPane *window_right_pane_read(const GuiWindowCtx *args);
+unsigned int window_right_pane_number(const GuiWindowCtx *args);
 
 int window_side_show(const GuiWindowCtx *args);
 
@@ -129,7 +129,7 @@ const GuiPaneTable *window_foot_table(const GuiWindowCtx *args);
 
 const GuiPaneTable *window_right_table(const GuiWindowCtx *args);
 
-const GuiPane *window_foot_pane_read(const GuiWindowCtx *args);
+unsigned int window_foot_pane_number(const GuiWindowCtx *args);
 
 const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
 

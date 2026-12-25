@@ -1,11 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// tests_test.c: the Tests pane's check: a tree of two Python test files reads as a row a file and a row a test under
-// each, labeled as pytest labels them; a file's row pressed closes its tests and opens them again; a run's reports, as
-// test_runs.h writes them, set a test's outcome, its time and its failure's message, which takes a row of its own,
-// the file's worst outcome and its counts, the summary of the run's end and the coverage's rows; the pane's table draws
-// the bar with its actions and the rows under the Tests group's title, a press on Run All lands on the action and a
-// press on a row lands on it; and no tree leaves no rows
+// tests_test.c: the Tests pane's check. A tree of two Python test files reads as a row for each file and a row for each
+// test under it. Each row has the label that pytest gives. A press on a file's row closes its tests, and a second
+// press opens them.
+//
+// A run's reports, as test_runs.h writes them, set a test's outcome, its time, and its failure's message. The message
+// takes a row of its own. The reports also set the file's worst outcome and its counts, the summary at the run's
+// end, and the coverage's rows.
+//
+// The pane's table draws the bar with its actions and the rows under the Tests group's title. A press on Run All lands
+// on the action, and a press on a row lands on it. No tree gives no rows
 #include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/tests/testing.h"
@@ -144,8 +148,8 @@ int program_main(int word_count, char **words)
                   (row.line == 5ULL),
               "a covered file's row carries its lines and its first line missed");
 
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -154,28 +158,28 @@ int program_main(int word_count, char **words)
                   frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + GUI_TESTS_BAR + GUI_TESTS_SAID,
               "the rows are under the pane's head, the bar and the summary");
     const int top_menu_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_TESTS_BAR / 2);
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.side.x + GUI_TESTS_ACTION_PAD + 4, .y = top_menu_y) == CLI_TESTS_RUN,
               "a press at the bar's left lands on Run All");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.side.x + frame.side.width - GUI_TESTS_ACTION_PAD - 4,
                          .y = top_menu_y) == CLI_TESTS_PARALLEL,
               "a press at the bar's right lands on the Parallel choice");
-    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.side.x + GUI_TESTS_ACTION_PAD + 4, .y = top_menu_y) &&
-                  (pane.action == CLI_TESTS_RUN) && (pane.pointed == GUI_PANE_NONE),
+                  (pane->action == CLI_TESTS_RUN) && (pane->pointed == GUI_PANE_NONE),
               "the pointer on Run All marks the action and no row");
     const Rect first =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
     unsigned int hit_row = 0u;
-    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = first.x + 20, .y = first.y + 3, .row_pointer = &hit_row) &&
                   (hit_row == 0u),
               "a press on the first row lands on it");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Tests", .tree = "");
     const Rect message =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 4u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 4u);
     cli_check(message.y == first.y + (4 * GUI_PANE_ROW), "the message's row is four rows under the first");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 3u, .open_out = &open) &&

@@ -163,12 +163,11 @@ static void pane_checked(Raster *raster, const Palette *palette, const WindowFra
     const Color ground = 0xFF000000u;
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = frame, .raster = raster,
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = frame, .raster = raster,
                .palette = palette, .title = "Review", .tree = "");
     const Rect file_row =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = frame, .pane_read = &pane, .row = 0u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = frame, .pane_number = 1u, .row = 0u);
     // the pill's right end is the pane's padding in from the row's right, and its middle is the row's
     const int pill_x = file_row.x + file_row.width - GUI_PANE_PAD_LEFT - 2;
     const int pill_y = file_row.y + (file_row.height / 2);

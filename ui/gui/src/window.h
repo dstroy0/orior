@@ -149,8 +149,6 @@ typedef struct WindowWindow
     GuiMenubar menubar;
     // the button of the reader's toolbar that the pointer is on, -1 for none
     int reader_bar_pointed;
-    GuiPane panes[GUI_PANE_TOOLS];
-    GuiPane definitions_pane;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
     int definitions_job;
     // the far file whose text the window waits on to open it, empty for none
@@ -219,7 +217,7 @@ typedef struct WindowWindow
     // `pending`, draws it all
     Rect damage;
     // The window beside the main one, which holds a tool, the view over the editor or the preview (view_panes.h). The
-    // pane state of a tool in it is the tool's own in `panes`. First the frame that its pane or the terminal draws in.
+    // tool in it uses its own pane record in pane.c. First the frame that its pane or the terminal draws in.
     // Next the screen of the terminal that a drag began in, one past it, 0 for none.
     //
     // Then its pointer. floated_raster.c holds its raster. Then the size of its client, the scale that the system

@@ -135,8 +135,14 @@ EMBED_INLINE void changes_tool_draw(const ChangesCtx *args)
     const Rect tool = EMBED_CALL(changes_tool_rect, ChangesCtx, .pane = pane, .which = args->which);
     // each tool a button of glass, tinted with the hover's color under the pointer
     EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = pane, .rect = tool, .radius = GUI_PANE_RADIUS,
-               .color = (pane->pane_read->action == args->which) ? palette->hover : palette->line,
-               .inside = (pane->pane_read->action == args->which) ? palette->hover : 0u);
+               .color = (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = pane->pane_number)->action ==
+                         args->which)
+                            ? palette->hover
+                            : palette->line,
+               .inside = (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = pane->pane_number)->action ==
+                          args->which)
+                             ? palette->hover
+                             : 0u);
     const unsigned int icon =
         (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_TOOL_ICON);
     const RasterMask *const mask_bits = (EMBED_CALL(window_icons.ready, IconsCfg))
@@ -233,15 +239,18 @@ static void changes_head_draw(const GuiPaneCfg *args)
     char message[CLI_CHANGES_MESSAGE_MAX];
     const unsigned long long length = EMBED_CALL(cli_changes.message, CliGitChangesCfg, .text_out = message);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
-               .text = message, .length = length, .placeholder = CHANGES_PLACEHOLDER, .keys = args->pane_read->keys);
+               .text = message, .length = length, .placeholder = CHANGES_PLACEHOLDER,
+               .keys = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys);
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                .rect = EMBED_CALL(changes_commit_rect, ChangesCtx, .pane = args), .text = CHANGES_COMMIT,
                .length = cellul.len(&(CatenaFinitaCfg){.src = CHANGES_COMMIT, .cap = 256ULL}),
-               .pointed = args->pane_read->action == CLI_CHANGES_COMMIT);
+               .pointed = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                          CLI_CHANGES_COMMIT);
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                .rect = EMBED_CALL(changes_commit_push_rect, ChangesCtx, .pane = args), .text = CHANGES_COMMIT_PUSH,
                .length = cellul.len(&(CatenaFinitaCfg){.src = CHANGES_COMMIT_PUSH, .cap = 256ULL}),
-               .pointed = args->pane_read->action == CLI_CHANGES_COMMIT_PUSH);
+               .pointed = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                          CLI_CHANGES_COMMIT_PUSH);
     char refusal[CLI_CHANGES_REFUSAL_MAX];
     const unsigned long long refused = EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
     if (refused != 0ULL)
@@ -302,9 +311,9 @@ static void changes_action(const GuiPaneCfg *args)
 {
     if (args->which == CLI_CHANGES_FIELD)
     {
-        if (args->pane != NULL)
+        if (args->pane_number != 0u)
         {
-            args->pane->keys = 1;
+            EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 1);
         }
         return;
     }
@@ -327,13 +336,14 @@ static int changes_key(const GuiPaneCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
-        args->pane->keys = 0;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 0);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Enter", .cap = 16ULL}))
     {
-        EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = args->table, .pane = args->pane, .which = CLI_CHANGES_COMMIT,
-                   .root = args->root, .command_run = args->command_run, .context = args->context);
+        EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = args->table, .pane_number = args->pane_number,
+                   .which = CLI_CHANGES_COMMIT, .root = args->root, .command_run = args->command_run,
+                   .context = args->context);
         return 1;
     }
     return EMBED_CALL(cli_changes.key, CliGitChangesCfg, .name = args->name);
@@ -527,7 +537,7 @@ static int changes_press(const GuiPaneCfg *args)
     if (args->frame != NULL)
     {
         const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
-                                     .pane_read = args->pane_read, .row = args->row);
+                                     .pane_number = args->pane_number, .row = args->row);
         const int box_end = rect.x + EMBED_CALL(changes_box_end, ChangesCtx, .pane = args, .row = &changed);
         if (args->x < box_end)
         {

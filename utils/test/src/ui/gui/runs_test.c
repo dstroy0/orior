@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// runs_test.c: the Runs pane's check: a tree with a folder of one run and an overseer's lessons lists a folder row, a
-// run row with its bytes, the lessons' head and a lesson a row; a tree without a run lists one row that reads so; no
-// run live, nothing is listed again until the watch marks a run written; the run's row pressed opens it, its records
-// read as the rows of its panics' heads and lines, its conference's question and accounts with the overseer's ruling,
-// its count and its latest records, and pressed again closes it; the pane's table draws the rows under the Runs group's
-// title and a press on a row lands on it; and no tree leaves no rows
+// runs_test.c: the Runs pane's check. One tree has a folder of one run and an overseer's lessons. It lists a folder
+// row, a run row with its bytes, the lessons' head, and a row for each lesson. A tree without a run lists one row that
+// says so. With no live run, the list stays the same until the watch marks a written run.
+//
+// A press on the run's row opens it. Its records become rows: its panics' heads and lines, its conference's question
+// and accounts with the overseer's verdict, its count, and its latest records. A second press closes it. The pane's
+// table draws the rows under the Runs group's title, and a press on a row lands on it. No tree gives no rows
 #include "../../../../../includes/file_defs/qry/qry_read.h"
 #include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/block.h"
@@ -33,8 +34,8 @@ static void file_written(const char *root, const char *relative, const void *byt
               relative);
 }
 
-// a record of `name` with the text `blob` at `priority` appended to `line` as a .qry stores one: its head, the name,
-// the blob, zeros to a whole word and the CRC of every byte before it
+// add to `line` a record of `name` with the text `blob` at `priority`, as a .qry keeps one. The record is its head,
+// the name, the blob, zeros to a whole word, and the CRC of every byte before it
 static void record_appended(VerbaLinea *line, const char *name, const char *blob, unsigned int priority)
 {
     const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
@@ -174,8 +175,7 @@ int program_main(int word_count, char **words)
     cli_check(row_is(12u, CLI_RUNS_ROW_RUN, "b", &row) && !row.open, "the second run follows the detail");
     cli_check(row_is(13u, CLI_RUNS_ROW_LESSONS, NULL, &row), "the lessons follow the folder's runs");
 
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -183,13 +183,13 @@ int program_main(int word_count, char **words)
     cli_check(rows_top == frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD,
               "the rows are under the pane's head alone");
     const Rect first =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
     unsigned int hit_row = 0u;
-    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = first.x + 20, .y = first.y + GUI_PANE_ROW + 3, .row_pointer = &hit_row) &&
                   (hit_row == 1u),
               "a press on the second row lands on the run");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Runs", .tree = "");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open, .root = s_root) &&
@@ -203,7 +203,7 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 1u) &&
                   row_is(0u, CLI_RUNS_ROW_EMPTY, NULL, &row),
               "another tree with no run lists one row that reads so");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Runs", .tree = "");
     cli_check(EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = NULL, .now_ms = 5000ULL, .displayed = 0) &&
                   (EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 0u),

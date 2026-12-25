@@ -92,18 +92,20 @@ static void run_head_draw(const GuiPaneCfg *args)
     const unsigned long long length = EMBED_CALL(job_runs_field.filter, JobRunsFieldCfg, .text_out = filter);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
                .text = filter, .length = length, .placeholder = RUN_PLACEHOLDER,
-               .keys =
-                   args->pane_read->keys && EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = NULL));
+               .keys = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys &&
+                       EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = NULL));
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                .rect = EMBED_CALL(run_start_rect, RunCtx, .pane = args), .text = RUN_START,
                .length = cellul.len(&(CatenaFinitaCfg){.src = RUN_START, .cap = 256ULL}),
-               .pointed = args->pane_read->action == GUI_RUN_START);
+               .pointed = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                          GUI_RUN_START);
     const Rect stop = EMBED_CALL(run_stop_rect, RunCtx, .pane = args);
     if (EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = args->root))
     {
         EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args, .rect = stop, .text = RUN_STOP,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = RUN_STOP, .cap = 256ULL}),
-                   .pointed = args->pane_read->action == GUI_RUN_STOP);
+                   .pointed = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                              GUI_RUN_STOP);
     }
     else
     {
@@ -161,9 +163,9 @@ static void run_action(const GuiPaneCfg *args)
     {
     case GUI_RUN_FIELD:
         EMBED_CALL(job_runs_field.filter_focus, JobRunsFieldCfg, .length_out = NULL);
-        if (args->pane != NULL)
+        if (args->pane_number != 0u)
         {
-            args->pane->keys = 1;
+            EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 1);
         }
         return;
     case GUI_RUN_START: {
@@ -270,7 +272,7 @@ static void run_row_draw(const GuiPaneCfg *args)
     const int share = EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = args);
     // the rows are fewer than an int counts
     if (((row.flags & (JOB_RUN_CHOSEN | JOB_RUN_DISPLAYED)) != 0u) && (row.type != JOB_RUN_CHOICE) &&
-        (args->pane_read->pointed != (int)args->row))
+        (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed != (int)args->row))
     {
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = args->clip,
                    .color = FRAME_FADED(palette->selection_idle, share));
@@ -326,7 +328,8 @@ static void run_row_draw(const GuiPaneCfg *args)
                            .length = row.second_length,
                            .color = ((row.flags & JOB_RUN_DEFAULTED) != 0u) ? palette->text_3 : palette->text,
                            .face = FACE_CODE);
-        if (((row.flags & JOB_RUN_FOCUSED) != 0u) && args->pane_read->keys)
+        if (((row.flags & JOB_RUN_FOCUSED) != 0u) &&
+            EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys)
         {
             // the caret after the value, at the row's middle half
             const int caret = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_CARET);
@@ -362,9 +365,9 @@ static void run_row_draw(const GuiPaneCfg *args)
 static int run_press(const GuiPaneCfg *args)
 {
     const int keys = EMBED_CALL(job_runs_row.press, JobRunsRowCfg, .row_at = args->row);
-    if (keys && (args->pane != NULL))
+    if (keys && (args->pane_number != 0u))
     {
-        args->pane->keys = 1;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 1);
     }
     return 0;
 }
@@ -387,7 +390,7 @@ static int run_key(const GuiPaneCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
-        args->pane->keys = 0;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 0);
         return 1;
     }
     return EMBED_CALL(job_runs_field.key, JobRunsFieldCfg, .key_name = args->name);
@@ -413,8 +416,11 @@ void gui_run_follow(const GuiPaneCfg *args)
         return;
     }
     // the capacity is positive, as checked above
-    args->pane->scroll = EMBED_CALL(job_runs_scroll.follow, JobRunsScrollCfg, .scroll_top = args->pane->scroll,
-                                    .capacity = (unsigned int)capacity);
+    const unsigned int scroll_rows = EMBED_CALL(
+        job_runs_scroll.follow, JobRunsScrollCfg,
+        .scroll_top = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->scroll,
+        .capacity = (unsigned int)capacity);
+    EMBED_CALL(gui_pane_record.scroll_set, GuiPaneCfg, .pane_number = args->pane_number, .scroll_rows = scroll_rows);
 }
 
 // Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.

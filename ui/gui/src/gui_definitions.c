@@ -85,7 +85,9 @@ static void definitions_head_draw(const GuiPaneCfg *args)
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 1);
     const Rect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
     const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL);
-    const int pointed = !runs && (args->pane_read->action == GUI_DEFINITIONS_WRITE);
+    const int pointed =
+        !runs && (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                  GUI_DEFINITIONS_WRITE);
     EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = box, .radius = GUI_PANE_RADIUS,
                .color = pointed ? palette->hover : palette->line);
     const char *const label = DEFINITIONS_WRITE_LABEL;
@@ -99,7 +101,8 @@ static void definitions_head_draw(const GuiPaneCfg *args)
     const unsigned long long length = EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query);
     const Rect field = EMBED_CALL(definitions_field_rect, DefinitionsCtx, .pane = args);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
-               .text = query, .length = length, .placeholder = DEFINITIONS_PLACEHOLDER, .keys = args->pane_read->keys);
+               .text = query, .length = length, .placeholder = DEFINITIONS_PLACEHOLDER,
+               .keys = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys);
 }
 
 // the action at x, y: the Write button where no command runs, else the field
@@ -127,9 +130,9 @@ static void definitions_action(const GuiPaneCfg *args)
 {
     if (args->which == GUI_DEFINITIONS_FIELD)
     {
-        if (args->pane != NULL)
+        if (args->pane_number != 0u)
         {
-            args->pane->keys = 1;
+            EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 1);
         }
         return;
     }
@@ -157,7 +160,7 @@ static int definitions_key(const GuiPaneCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
-        args->pane->keys = 0;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 0);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))

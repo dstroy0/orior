@@ -125,7 +125,9 @@ static void structure_row_draw(const GuiPaneCfg *args)
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_STRUCTURE_MARK, .scale = scale);
     const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_STRUCTURE_GAP, .scale = scale);
     // the rows are fewer than an int counts
-    const int lit = (args->pane_read->pointed == (int)args->row) || (structure_current(args) == (int)args->row);
+    const int lit =
+        (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row) ||
+        (structure_current(args) == (int)args->row);
     const int x = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = raster, .palette = args->palette, .frame = frame,
                              .rect = rect, .clip = on, .depth = read.depth);
     const StructureMark *const mark = EMBED_CALL(structure_mark, StructureCtx, .type = read.type);

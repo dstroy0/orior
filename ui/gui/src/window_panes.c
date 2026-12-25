@@ -113,29 +113,29 @@
 #include "window_texts.h"
 
 // The tool whose pane the side shows, NULL where none. Then its table of pane, NULL where it has none. Last, the
-// pane's own state, one state for each tool
+// number of its pane record, the tool's place plus 1
 const Tool *window_tool(const GuiWindowCtx *args)
 {
-    // the tool displayed is among the tools, which are fewer than the pane states
+    // the tool displayed is among the tools, which are fewer than the pane records
     return (args->window_read->chrome.side_menu.panes->displayed >= 0)
                ? &cli_view_tools[args->window_read->chrome.side_menu.panes->displayed]
                : NULL;
 }
 
-const GuiPane *window_pane_read(const GuiWindowCtx *args)
+unsigned int window_pane_number(const GuiWindowCtx *args)
 {
     // the tool displayed is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->displayed >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->displayed
-                                         : 0u];
+    return 1u + ((args->window_read->chrome.side_menu.panes->displayed >= 0)
+                     ? (unsigned int)args->window_read->chrome.side_menu.panes->displayed
+                     : 0u);
 }
 
-const GuiPane *window_right_pane_read(const GuiWindowCtx *args)
+unsigned int window_right_pane_number(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->right >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->right
-                                         : 0u];
+    return 1u + ((args->window_read->chrome.side_menu.panes->right >= 0)
+                     ? (unsigned int)args->window_read->chrome.side_menu.panes->right
+                     : 0u);
 }
 
 // Whether the side is in the work now. It is where the side_menu's tool on display has the side pane as its window, and
@@ -159,7 +159,7 @@ const GuiPaneTable *window_pane_table(const GuiWindowCtx *args)
 }
 
 // The footer tool whose pane is in the panel at the work's foot, NULL where none is. Then its foot table. Last, the
-// pane's own state, one state for each tool
+// number of its pane record, the tool's place plus 1
 const GuiPaneTable *window_foot_table(const GuiWindowCtx *args)
 {
     const int at = args->window_read->chrome.side_menu.panes->foot;
@@ -187,12 +187,12 @@ const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
                : NULL;
 }
 
-const GuiPane *window_foot_pane_read(const GuiWindowCtx *args)
+unsigned int window_foot_pane_number(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->foot >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->foot
-                                         : 0u];
+    return 1u + ((args->window_read->chrome.side_menu.panes->foot >= 0)
+                     ? (unsigned int)args->window_read->chrome.side_menu.panes->foot
+                     : 0u);
 }
 
 // The Definitions pane's table where its column shows, NULL where it does not

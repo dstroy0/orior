@@ -117,17 +117,17 @@ int program_main(int word_count, char **words)
                   (row.kind == CLI_DEFINITIONS_HEAD) && (key_row > 0u),
               "the type's head comes first and the bridge after it");
 
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0u);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Definitions", .tree = "", .cursor_line = 1ULL);
     const Rect key_rect =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = key_row);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = key_row);
     cli_check((key_rect.x == frame.definitions.x) &&
                   (key_rect.y + key_rect.height <= frame.definitions.y + frame.definitions.height),
               "the key's row is in the definitions' column");
@@ -153,11 +153,11 @@ int program_main(int word_count, char **words)
               "a pair with a verdict is two lines tall");
 
     unsigned int hit_row = 0u;
-    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = key_rect.x + 20, .y = key_rect.y + (key_rect.height / 2), .row_pointer = &hit_row) &&
                   (hit_row == key_row),
               "a press on the key's row lands on it");
-    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                           .x = key_rect.x + 20, .y = frame.definitions.y + 10, .row_pointer = &hit_row),
               "a press on the group's title lands on no row");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
@@ -170,17 +170,18 @@ int program_main(int word_count, char **words)
     const int head_y =
         EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame) - (GUI_PANE_CHOICE + GUI_PANE_BOX);
     const int head_x = frame.definitions.x + 40;
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .x = head_x, .y = head_y + (GUI_PANE_CHOICE / 2)) == GUI_DEFINITIONS_WRITE,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .x = head_x,
+                         .y = head_y + (GUI_PANE_CHOICE / 2)) == GUI_DEFINITIONS_WRITE,
               "a press on the head's first row lands on Write");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .x = head_x, .y = head_y + GUI_PANE_CHOICE + (GUI_PANE_BOX / 2)) == GUI_DEFINITIONS_FIELD,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .x = head_x,
+                         .y = head_y + GUI_PANE_CHOICE + (GUI_PANE_BOX / 2)) == GUI_DEFINITIONS_FIELD,
               "a press under Write lands on the field");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_DEFINITIONS_FIELD);
-    cli_check(pane.keys, "the field takes the keys");
-    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "word_c", .length = 6ULL) &&
-                  EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Backspace"),
-              "the field takes the text and Backspace");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = GUI_DEFINITIONS_FIELD);
+    cli_check(pane->keys, "the field takes the keys");
+    cli_check(
+        EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = "word_c", .length = 6ULL) &&
+            EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Backspace"),
+        "the field takes the text and Backspace");
     char query[CLI_DEFINITIONS_QUERY];
     cli_check((EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query) == 5ULL) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = query, .other = "word_", .cap = sizeof(query)}),
@@ -189,10 +190,10 @@ int program_main(int word_count, char **words)
                .path = s_path);
     cli_check(row_of_kind(CLI_DEFINITIONS_LISTED, &row) < EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
               "the search lists the keys that hold its text");
-    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape") && !pane.keys,
+    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Escape") && !pane->keys,
               "Escape lets the keys go");
     EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_DEFINITIONS_WRITE,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = GUI_DEFINITIONS_WRITE,
                .save_all = saved, .command_run = command_ran, .context = NULL);
     cli_check((s_saves == 1u) && (s_count == 1u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = s_command, .other = "write", .cap = sizeof(s_command)}) &&

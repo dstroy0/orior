@@ -75,18 +75,17 @@ int program_main(int word_count, char **words)
               "the Profile pane is in the panel at the work's foot");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 1u, "with no counts the notice is the one row");
 
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     const Color ground = 0xFF102030u;
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Profile", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the Profile pane draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the Profile pane draws nothing in the side");
 
     const int head_y = frame.terminal.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PANE_CHOICE / 2);
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.terminal.x + frame.terminal.width - GUI_PANE_PAD_LEFT - 20, .y = head_y) == 0u,
               "with no profile that runs the head has no Stop");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
@@ -106,7 +105,7 @@ int program_main(int word_count, char **words)
               "the function with the most time comes first");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Profile", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the Profile pane draws its functions");
 

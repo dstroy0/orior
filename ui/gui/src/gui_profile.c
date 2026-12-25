@@ -58,7 +58,8 @@ static void profile_head_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const int pointed = args->pane_read->action == GUI_PROFILE_STOP;
+    const int pointed =
+        EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action == GUI_PROFILE_STOP;
     EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = stop, .radius = GUI_PANE_RADIUS,
                .color = pointed ? palette->hover : palette->line);
     (void)EMBED_CALL(

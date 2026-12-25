@@ -264,8 +264,8 @@ int program_main(int word_count, char **words)
     cli_check((EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &repos) != NULL) && (repos == 1u),
               "the tree has one repository");
 
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -273,24 +273,26 @@ int program_main(int word_count, char **words)
     cli_check(rows_top == frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + GUI_PANE_BOX,
               "the rows are under the pane's head and the field, no repository choice for one repository");
     const int field_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_PANE_BOX / 2);
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.side.x + GUI_PANE_PAD_LEFT + 20, .y = field_y) == CLI_GIT_LOG_FIELD,
               "a press in the field lands on it");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_GIT_LOG_FIELD, .root = s_root);
-    cli_check(pane.keys, "the field pressed takes the keys");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = CLI_GIT_LOG_FIELD,
+               .root = s_root);
+    cli_check(pane->keys, "the field pressed takes the keys");
     cli_check(command_ran(s_root, "repository-picker", NULL, 0u) &&
                   (EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &repos) != NULL) && (repos == 1u) &&
                   !command_ran(s_root, "save", NULL, 0u),
               "Repository Picker runs by its ID and keeps the one repository, and no other ID is a command of a pane");
-    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "first", .length = 5ULL,
+    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = "first", .length = 5ULL,
                          .root = s_root) &&
                   (EMBED_CALL(cli_git_log.query, CliGitLogCfg, .text_out = query) == 5ULL) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = POOL_BYTES, .other = "first", .other_cap = 6u}),
               "text typed while the field has the keys reaches the query");
-    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape", .root = s_root) &&
-                  !pane.keys,
-              "Escape lets the keys go");
-    cli_check(!EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "x", .length = 1ULL,
+    cli_check(
+        EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Escape", .root = s_root) &&
+            !pane->keys,
+        "Escape lets the keys go");
+    cli_check(!EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = "x", .length = 1ULL,
                           .root = s_root),
               "text typed without the keys goes elsewhere");
     // the menus: a commit's rows open or close its files and copy its id and message, a file's row copies its path
@@ -357,17 +359,17 @@ int program_main(int word_count, char **words)
               "the commit's message is read by its id");
     EMBED_CALL(cli_git_log.toggle, CliGitLogCfg, .at = 1u, .root = s_root);
     const Rect first =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
     const Rect second =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u);
     cli_check((first.height == GUI_GIT_BRANCH_ROW) && (second.height == GUI_PANE_ROW) &&
                   (second.y == first.y + first.height),
               "the branch's row is taller than a commit's, which is under it");
-    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .x = second.x + 20,
-                         .y = second.y + 3) &&
-                  (pane.pointed == 1),
+    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
+                         .x = second.x + 20, .y = second.y + 3) &&
+                  (pane->pointed == 1),
               "the pointer on the commit's row marks it");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Git", .tree = "");
     const Color on_first = raster.pixels[((unsigned int)(first.y + 2) * raster.width) + (unsigned int)first.x + 2u];
     const Color on_second = raster.pixels[((unsigned int)(second.y + 2) * raster.width) + (unsigned int)second.x + 2u];

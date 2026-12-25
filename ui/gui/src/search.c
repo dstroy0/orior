@@ -128,7 +128,8 @@ static void search_head_draw(const GuiPaneCfg *args)
         const SearchOption *const option = &s_options[at];
         const Rect box = EMBED_CALL(search_option_rect, SearchCtx, .pane = args, .which = option->which);
         const int on = EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = option->which);
-        const int pointed = args->pane_read->action == option->which;
+        const int pointed =
+            EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action == option->which;
         text_right = (box.x < text_right) ? box.x : text_right;
         // each option a button of glass, its lip the signal's color while on, the line's tint under the pointer
         EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = box,
@@ -146,7 +147,8 @@ static void search_head_draw(const GuiPaneCfg *args)
     char query[CLI_SEARCH_QUERY_MAX];
     const unsigned long long query_length = EMBED_CALL(cli_search_pane.query, CliSearchPaneCfg, .text_out = query);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = text_right,
-               .text = query, .length = query_length, .placeholder = SEARCH_PLACEHOLDER, .keys = args->pane_read->keys);
+               .text = query, .length = query_length, .placeholder = SEARCH_PLACEHOLDER,
+               .keys = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys);
     const Rect set = EMBED_CALL(search_set_rect, SearchCtx, .pane = args);
     if (set.height != 0)
     {
@@ -155,7 +157,9 @@ static void search_head_draw(const GuiPaneCfg *args)
         const char *const name =
             EMBED_CALL(cli_search_pane.set, CliSearchPaneCfg, .count_out = &count, .length_out = &name_length);
         EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args, .rect = set, .text = name,
-                   .length = name_length, .pointed = args->pane_read->action == CLI_SEARCH_SET);
+                   .length = name_length,
+                   .pointed = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                              CLI_SEARCH_SET);
     }
     unsigned long long reported = 0ULL;
     const char *const report = EMBED_CALL(cli_search_pane.report, CliSearchPaneCfg, .length_out = &reported);
@@ -202,9 +206,9 @@ static void search_action(const GuiPaneCfg *args)
 {
     if (args->which == CLI_SEARCH_FIELD)
     {
-        if (args->pane != NULL)
+        if (args->pane_number != 0u)
         {
-            args->pane->keys = 1;
+            EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 1);
         }
         return;
     }
@@ -228,7 +232,7 @@ static int search_key(const GuiPaneCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
-        args->pane->keys = 0;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 0);
         return 1;
     }
     return EMBED_CALL(cli_search_pane.key, CliSearchPaneCfg, .name = args->name, .now_ms = clock_milliseconds());
@@ -249,7 +253,8 @@ static void search_row_draw(const GuiPaneCfg *args)
     }
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     // the rows are fewer than an int counts
-    const int pointed = args->pane_read->pointed == (int)args->row;
+    const int pointed =
+        EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row;
     if (row.type == CLI_SEARCH_ROW_FILE)
     {
         int x = rect.x + pad;

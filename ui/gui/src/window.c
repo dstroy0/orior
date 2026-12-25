@@ -131,9 +131,6 @@ static const TopMenuTool s_top_menu_tools[] = {
 };
 static const unsigned int s_top_menu_tools_count = sizeof(s_top_menu_tools) / sizeof(s_top_menu_tools[0]);
 
-static GuiPane *window_pane(const GuiWindowCtx *args);
-static GuiPane *window_foot_pane(const GuiWindowCtx *args);
-static GuiPane *window_right_pane(const GuiWindowCtx *args);
 static void window_floated_set(const GuiWindowCtx *args);
 static int window_floated_terminal(const GuiWindowCtx *args);
 static void window_floated_layout(const GuiWindowCtx *args);
@@ -324,9 +321,9 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(window_icons.init, IconsCfg);
     for (unsigned int at = 0u; at < GUI_PANE_TOOLS; at += 1u)
     {
-        EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &args->window->panes[at]);
+        EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = at + 1u);
     }
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &args->window->definitions_pane);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS);
     EMBED_CALL(busy_still_table.init, BusyStillCfg);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->floated_pointer);
@@ -432,30 +429,6 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
 }
 
-static GuiPane *window_pane(const GuiWindowCtx *args)
-{
-    // the tool displayed is among the tools
-    return &args->window->panes[(args->window->chrome.side_menu.panes->displayed >= 0)
-                                    ? (unsigned int)args->window->chrome.side_menu.panes->displayed
-                                    : 0u];
-}
-
-static GuiPane *window_right_pane(const GuiWindowCtx *args)
-{
-    // the tool is among the tools
-    return &args->window->panes[(args->window->chrome.side_menu.panes->right >= 0)
-                                    ? (unsigned int)args->window->chrome.side_menu.panes->right
-                                    : 0u];
-}
-
-static GuiPane *window_foot_pane(const GuiWindowCtx *args)
-{
-    // the tool is among the tools
-    return &args->window->panes[(args->window->chrome.side_menu.panes->foot >= 0)
-                                    ? (unsigned int)args->window->chrome.side_menu.panes->foot
-                                    : 0u];
-}
-
 // The definitions read again where the word under the displayed view's cursor moved, while their column shows. They
 // also read again as a command's job ends, which can write the bridge. Rows that changed draw anew, and the Write
 // button draws anew as a job starts and ends
@@ -479,8 +452,9 @@ static void window_definitions_follow(const GuiWindowCtx *args)
     if (EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = command_line_root(),
                    .key = named ? displayed_key : NULL, .path = named ? displayed_path : NULL, .again = ended))
     {
-        args->window->definitions_pane.scroll = 0u;
-        args->window->definitions_pane.pointed = GUI_PANE_NONE;
+        EMBED_CALL(gui_pane_record.scroll_set, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS, .scroll_rows = 0u);
+        EMBED_CALL(gui_pane_record.pointed_set, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS,
+                   .pointed_row = GUI_PANE_NONE);
         args->window->pending = 1;
     }
 }
@@ -497,7 +471,7 @@ static void window_definitions_shown(const GuiWindowCtx *args)
         EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
     }
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &window->definitions_pane);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS);
     EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
     window->pending = 1;
 }
@@ -2036,10 +2010,10 @@ EMBED_INLINE Rect window_floated_close_rect(const WindowFloatedCtx *args)
 }
 
 // the table and the pane of the floated tool, NULL for the table where no tool floats
-EMBED_INLINE GuiPane *window_floated_pane(const GuiWindowCtx *args)
+EMBED_INLINE unsigned int window_floated_pane_number(const GuiWindowCtx *args)
 {
     // the floated tool is among the tools
-    return &args->window->panes[(cli_view_panes()->floated >= 0) ? (unsigned int)cli_view_panes()->floated : 0u];
+    return 1u + ((cli_view_panes()->floated >= 0) ? (unsigned int)cli_view_panes()->floated : 0u);
 }
 
 // the tool `at` in a window of its own, or none where `at` is cli_view_tools_count
@@ -2106,8 +2080,8 @@ EMBED_INLINE void window_floated_terminal_draw(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const WindowFrame *const frame = &window->floated_frame;
-    // the caller drew no floated tool below 0, and the read keeps the place inside the tools as window_floated_pane
-    // does
+    // the caller drew no floated tool below 0, and the read keeps the place inside the tools as
+    // window_floated_pane_number does
     const unsigned int tool = (cli_view_panes()->floated >= 0) ? (unsigned int)cli_view_panes()->floated : 0u;
     const char *const title = command_line_message(cli_view_tools[tool].label);
     const int head =
@@ -2156,8 +2130,9 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
         // the tool's place, read past the test above
         const unsigned int tool = (unsigned int)cli_view_panes()->floated;
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table,
-                   .pane_read = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .frame = frame,
-                   .raster = raster, .palette = palette, .title = command_line_message(cli_view_tools[tool].label),
+                   .pane_number = EMBED_CALL(window_floated_pane_number, GuiWindowCtx, .window = window),
+                   .frame = frame, .raster = raster, .palette = palette,
+                   .title = command_line_message(cli_view_tools[tool].label),
                    .tree = (window->title != NULL) ? window->title : "",
                    .cursor_line = (window->editor.frame != NULL) ? window->editor.frame->cursor.line : 0ULL);
     }
@@ -2211,7 +2186,7 @@ static void window_floated_move(const InputHandlerCfg *args)
     }
     (void)EMBED_CALL(gui_pane.move, GuiPaneCfg,
                      .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                     .pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window),
+                     .pane_number = EMBED_CALL(window_floated_pane_number, GuiWindowCtx, .window = window),
                      .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y);
     // the close mark brightens and dims as the pointer comes and goes
     window->floated_pending = 1;
@@ -2277,29 +2252,28 @@ static void window_floated_press(const InputHandlerCfg *args)
         return;
     }
     const WindowFrame *const frame = &window->floated_frame;
-    GuiPane *const pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window);
+    const unsigned int pane_number = EMBED_CALL(window_floated_pane_number, GuiWindowCtx, .window = window);
     // a press anywhere first takes the keys from the pane's field, and a press on the field gives them back
-    pane->keys = 0;
-    const unsigned int action = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = pane,
+    EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = pane_number, .keys_on = 0);
+    const unsigned int action = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = pane_number,
                                            .frame = frame, .x = args->input->x, .y = args->input->y);
     window->pending = 1;
     if (action != 0u)
     {
-        EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = pane, .which = action,
+        EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = action,
                    .root = command_line_root(), .save_all = window_save_all, .file_reread = window_file_reread,
                    .command_run = window_pane_command, .context = window);
         return;
     }
     unsigned int row = 0u;
-    if (!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = pane, .frame = frame, .x = args->input->x,
-                    .y = args->input->y, .row_pointer = &row))
+    if (!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = pane_number, .frame = frame,
+                    .x = args->input->x, .y = args->input->y, .row_pointer = &row))
     {
         return;
     }
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
-    if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = row, .frame = frame, .pane = pane,
-                   .pane_read = pane, .x = args->input->x, .y = args->input->y, .root = command_line_root(),
-                   .open_out = &open))
+    if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = row, .frame = frame, .pane_number = pane_number,
+                   .x = args->input->x, .y = args->input->y, .root = command_line_root(), .open_out = &open))
     {
         EMBED_CALL(window_pane_opened, GuiWindowCtx, .window = window, .open = &open);
     }
@@ -2321,7 +2295,7 @@ static void window_floated_wheel(const InputHandlerCfg *args)
     }
     if (EMBED_CALL(gui_pane.wheel, GuiPaneCfg,
                    .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                   .pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window),
+                   .pane_number = EMBED_CALL(window_floated_pane_number, GuiWindowCtx, .window = window),
                    .frame = &window->floated_frame, .rows = args->input->rows))
     {
         window->floated_pending = 1;
@@ -2348,9 +2322,9 @@ static void window_floated_key(const InputHandlerCfg *args)
     }
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                   .pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .name = args->input->name,
-                   .root = command_line_root(), .save_all = window_save_all, .command_run = window_pane_command,
-                   .context = window))
+                   .pane_number = EMBED_CALL(window_floated_pane_number, GuiWindowCtx, .window = window),
+                   .name = args->input->name, .root = command_line_root(), .save_all = window_save_all,
+                   .command_run = window_pane_command, .context = window))
     {
         window->floated_pending = 1;
     }
@@ -2368,8 +2342,8 @@ static void window_floated_text(const InputHandlerCfg *args)
     }
     if (EMBED_CALL(gui_pane.text, GuiPaneCfg,
                    .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                   .pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .text = args->input->text,
-                   .length = args->input->size, .root = command_line_root()))
+                   .pane_number = EMBED_CALL(window_floated_pane_number, GuiWindowCtx, .window = window),
+                   .text = args->input->text, .length = args->input->size, .root = command_line_root()))
     {
         window->floated_pending = 1;
     }
@@ -2378,8 +2352,8 @@ static void window_floated_text(const InputHandlerCfg *args)
 // the pointer gone off the window: no row is under it, and the close mark dims
 static void window_floated_leave(const InputHandlerCfg *args)
 {
-    GuiPane *const pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = args->window);
-    pane->pointed = GUI_PANE_NONE;
+    const unsigned int pane_number = EMBED_CALL(window_floated_pane_number, GuiWindowCtx, .window = args->window);
+    EMBED_CALL(gui_pane_record.pointed_set, GuiPaneCfg, .pane_number = pane_number, .pointed_row = GUI_PANE_NONE);
     args->window->floated_pending = 1;
 }
 
@@ -2852,23 +2826,23 @@ EMBED_INLINE int window_change_mark_pressed(const GuiWindowCtx *args)
            cli_change_shown_at(key, line);
 }
 
-// The table of the pane that the row or the action at `hit` is in, with that pane into `pane_out`. It is the foot
-// panel's for a hit of the foot, the right side's for a hit of the right, and else the side's
+// The table of the pane that the row or the action at `hit` is in, with that pane's number into `pane_number_out`. It
+// is the foot panel's for a hit of the foot, the right side's for a hit of the right, and else the side's
 EMBED_INLINE const GuiPaneTable *window_hit_pane(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const unsigned int hit = args->hit->hit;
     if ((hit == CLI_HIT_FOOT_ROW) || (hit == CLI_HIT_FOOT_ACTION))
     {
-        *args->pane_out = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window);
+        *args->pane_number_out = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window);
         return EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
     }
     if ((hit == CLI_HIT_RIGHT_ROW) || (hit == CLI_HIT_RIGHT_ACTION))
     {
-        *args->pane_out = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window);
+        *args->pane_number_out = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window);
         return EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
     }
-    *args->pane_out = EMBED_CALL(window_pane, GuiWindowCtx, .window = window);
+    *args->pane_number_out = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window);
     return EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
 }
 
@@ -2987,11 +2961,11 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_RIGHT_ACTION: {
         // the pane head's action run, and a run of the tree's code saves every view first. The call reads the hit
         // and does not change it
-        GuiPane *pane = NULL;
-        const GuiPaneTable *const table =
-            EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window, .hit = (GuiWindowHit *)hit, .pane_out = &pane);
+        unsigned int pane_number = 0u;
+        const GuiPaneTable *const table = EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window,
+                                                     .hit = (GuiWindowHit *)hit, .pane_number_out = &pane_number);
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
-        EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = pane, .which = hit->index,
+        EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = hit->index,
                    .root = command_line_root(), .save_all = window_save_all, .file_reread = window_file_reread,
                    .command_run = window_pane_command, .context = window);
         window->pending = 1;
@@ -3002,7 +2976,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
         EMBED_CALL(gui_pane.action, GuiPaneCfg,
                    .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
-                   .pane = &window->definitions_pane, .which = hit->index, .root = command_line_root(),
+                   .pane_number = GUI_PANE_DEFINITIONS, .which = hit->index, .root = command_line_root(),
                    .save_all = window_save_all, .file_reread = window_file_reread, .command_run = window_pane_command,
                    .context = window);
         window->pending = 1;
@@ -3011,13 +2985,13 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_FOOT_ROW:
     case CLI_HIT_RIGHT_ROW: {
         // the pane's row pressed: the file it opens, where it opens one. The call reads the hit and does not change it
-        GuiPane *pane = NULL;
-        const GuiPaneTable *const table =
-            EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window, .hit = (GuiWindowHit *)hit, .pane_out = &pane);
+        unsigned int pane_number = 0u;
+        const GuiPaneTable *const table = EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window,
+                                                     .hit = (GuiWindowHit *)hit, .pane_number_out = &pane_number);
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
         GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = hit->index, .frame = &window->frame,
-                       .pane = pane, .pane_read = pane, .x = hit->x, .y = hit->y, .root = command_line_root(),
+                       .pane_number = pane_number, .x = hit->x, .y = hit->y, .root = command_line_root(),
                        .open_out = &open))
         {
             EMBED_CALL(window_pane_opened, GuiWindowCtx, .window = window, .open = &open);
@@ -3031,9 +3005,8 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg,
                        .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
-                       .row = hit->index, .frame = &window->frame, .pane = &window->definitions_pane,
-                       .pane_read = &window->definitions_pane, .x = hit->x, .y = hit->y, .root = command_line_root(),
-                       .open_out = &open))
+                       .row = hit->index, .frame = &window->frame, .pane_number = GUI_PANE_DEFINITIONS, .x = hit->x,
+                       .y = hit->y, .root = command_line_root(), .open_out = &open))
         {
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
                        .place = open.placed ? &open.place : NULL);
@@ -3178,9 +3151,10 @@ static void window_wheel(const InputHandlerCfg *args)
                    .rect = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = foot, .frame = &window->frame),
                    .x = args->input->x, .y = args->input->y))
     {
-        const int moved = EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = foot,
-                                     .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window),
-                                     .frame = &window->frame, .rows = args->input->rows);
+        const int moved =
+            EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = foot,
+                       .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
+                       .frame = &window->frame, .rows = args->input->rows);
         window->pending = moved || window->pending;
         return;
     }
@@ -3188,9 +3162,10 @@ static void window_wheel(const InputHandlerCfg *args)
                    .y = args->input->y))
     {
         const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
-        const int moved = (table != NULL) && EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table,
-                                                        .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window),
-                                                        .frame = &window->frame, .rows = args->input->rows);
+        const int moved = (table != NULL) &&
+                          EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table,
+                                     .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window),
+                                     .frame = &window->frame, .rows = args->input->rows);
         window->pending = moved || window->pending;
         return;
     }
@@ -3200,7 +3175,7 @@ static void window_wheel(const InputHandlerCfg *args)
                    .y = args->input->y))
     {
         const int moved =
-            EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = definitions, .pane = &window->definitions_pane,
+            EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS,
                        .frame = &window->frame, .rows = args->input->rows);
         window->pending = moved || window->pending;
         return;
@@ -3209,9 +3184,10 @@ static void window_wheel(const InputHandlerCfg *args)
     if ((right != NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.right,
                                       .x = args->input->x, .y = args->input->y))
     {
-        const int moved = EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = right,
-                                     .pane = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window),
-                                     .frame = &window->frame, .rows = args->input->rows);
+        const int moved =
+            EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = right,
+                       .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window),
+                       .frame = &window->frame, .rows = args->input->rows);
         window->pending = moved || window->pending;
         return;
     }
@@ -3847,9 +3823,11 @@ static void window_press(const InputHandlerCfg *args)
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y, .hit = &pressed);
     // a press anywhere takes the keys from the displayed pane's field, the right pane's field and the Definitions
     // pane's field. The field's own action takes them back
-    EMBED_CALL(window_pane, GuiWindowCtx, .window = window)->keys = 0;
-    EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window)->keys = 0;
-    window->definitions_pane.keys = 0;
+    EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg,
+               .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window), .keys_on = 0);
+    EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg,
+               .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window), .keys_on = 0);
+    EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS, .keys_on = 0);
     // A press on the map goes to that part of the text, and can begin the slider's drag. The top comes from what the
     // map shows
     unsigned long long top = 0ULL;
@@ -4067,24 +4045,27 @@ static void window_move(const InputHandlerCfg *args)
         window->pending;
     const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
     const int pane_moved =
-        (table != NULL) && EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table,
-                                      .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window),
-                                      .frame = &window->frame, .x = args->input->x, .y = args->input->y);
+        (table != NULL) &&
+        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table,
+                   .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window),
+                   .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
     const int foot_moved =
-        (foot != NULL) && EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = foot,
-                                     .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window),
-                                     .frame = &window->frame, .x = args->input->x, .y = args->input->y);
+        (foot != NULL) &&
+        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = foot,
+                   .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
+                   .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
     const int definitions_moved =
         (definitions != NULL) &&
-        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = definitions, .pane = &window->definitions_pane,
+        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS,
                    .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
     const int right_moved =
-        (right != NULL) && EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = right,
-                                      .pane = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window),
-                                      .frame = &window->frame, .x = args->input->x, .y = args->input->y);
+        (right != NULL) &&
+        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = right,
+                   .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window),
+                   .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     window->pending = pane_moved || foot_moved || definitions_moved || right_moved || window->pending;
     // the slider dragged goes to the part of the text it is over, as a press on the map does
     unsigned long long top = 0ULL;
@@ -4519,19 +4500,19 @@ void window_text(const InputHandlerCfg *args)
     // it has the keys
     if (EMBED_CALL(gui_pane.text, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
-                   .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window), .text = args->input->text,
-                   .length = args->input->size, .root = command_line_root()) ||
+                   .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window),
+                   .text = args->input->text, .length = args->input->size, .root = command_line_root()) ||
         EMBED_CALL(gui_pane.text, GuiPaneCfg,
                    .table = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
-                   .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .text = args->input->text,
-                   .length = args->input->size, .root = command_line_root()) ||
+                   .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
+                   .text = args->input->text, .length = args->input->size, .root = command_line_root()) ||
         EMBED_CALL(gui_pane.text, GuiPaneCfg,
                    .table = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window),
-                   .pane = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window), .text = args->input->text,
-                   .length = args->input->size, .root = command_line_root()) ||
+                   .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window),
+                   .text = args->input->text, .length = args->input->size, .root = command_line_root()) ||
         EMBED_CALL(gui_pane.text, GuiPaneCfg,
                    .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
-                   .pane = &window->definitions_pane, .text = args->input->text, .length = args->input->size,
+                   .pane_number = GUI_PANE_DEFINITIONS, .text = args->input->text, .length = args->input->size,
                    .root = command_line_root()))
     {
         window->pending = 1;
@@ -4729,8 +4710,9 @@ EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const GuiPaneTable *const table = args->table_read;
-    GuiPane *const pane = &window->panes[args->at];
-    const GuiPaneCfg shape = {.table = table, .pane_read = pane, .frame = &window->frame, .root = command_line_root()};
+    const unsigned int pane_number = args->at + 1u;
+    const GuiPaneCfg shape = {
+        .table = table, .pane_number = pane_number, .frame = &window->frame, .root = command_line_root()};
     const unsigned int count = (table->rows != NULL) ? table->rows(&shape) : 0u;
     const unsigned long long wanted = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = PATH_MAX_LEN});
     for (unsigned int row = 0u; row < count; row += 1u)
@@ -4750,7 +4732,7 @@ EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
         Rect rect = gui_pane.row_rect(&each);
         if ((rect.y < top) || (rect.y + rect.height > region.y + region.height))
         {
-            pane->scroll = row;
+            EMBED_CALL(gui_pane_record.scroll_set, GuiPaneCfg, .pane_number = pane_number, .scroll_rows = row);
             rect = gui_pane.row_rect(&each);
             window->pending = 1;
         }
@@ -4889,7 +4871,7 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
         {
             continue;
         }
-        const Rect rect = EMBED_CALL(gui_pane.action_rect, GuiPaneCfg, .table = table, .pane_read = &window->panes[at],
+        const Rect rect = EMBED_CALL(gui_pane.action_rect, GuiPaneCfg, .table = table, .pane_number = at + 1u,
                                      .frame = frame, .which = which, .root = command_line_root());
         if (rect.width != 0)
         {
@@ -5202,7 +5184,7 @@ static void window_wish_done(const GuiWindowCtx *args, const CliViewWish *asked)
     }
     if (wish.pane == CLI_VIEW_PANE_KEYS)
     {
-        window->panes[wish.tool].keys = 1;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = wish.tool + 1u, .keys_on = 1);
     }
 }
 
@@ -6274,23 +6256,24 @@ static void window_key_take(const GuiWindowCtx *args)
     }
     // the displayed pane's field, the side's, the foot's, the right's or the Definitions pane's, takes the key while it
     // has the keys
-    if (EMBED_CALL(
-            gui_pane.key, GuiPaneCfg, .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
-            .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window), .name = name, .root = command_line_root(),
-            .save_all = window_save_all, .command_run = window_pane_command, .context = window) ||
+    if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
+                   .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
+                   .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window), .name = name,
+                   .root = command_line_root(), .save_all = window_save_all, .command_run = window_pane_command,
+                   .context = window) ||
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
-                   .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .name = name,
-                   .root = command_line_root(), .save_all = window_save_all, .command_run = window_pane_command,
-                   .context = window) ||
+                   .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
+                   .name = name, .root = command_line_root(), .save_all = window_save_all,
+                   .command_run = window_pane_command, .context = window) ||
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window),
-                   .pane = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window), .name = name,
-                   .root = command_line_root(), .save_all = window_save_all, .command_run = window_pane_command,
-                   .context = window) ||
+                   .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window),
+                   .name = name, .root = command_line_root(), .save_all = window_save_all,
+                   .command_run = window_pane_command, .context = window) ||
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
-                   .pane = &window->definitions_pane, .name = name, .root = command_line_root(),
+                   .pane_number = GUI_PANE_DEFINITIONS, .name = name, .root = command_line_root(),
                    .save_all = window_save_all, .command_run = window_pane_command, .context = window))
     {
         window->pending = 1;
@@ -6679,7 +6662,8 @@ static void window_step_called(const GuiWindowCfg *args)
         if (EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window) == gui_run_pane_table())
         {
             EMBED_CALL(gui_run_pane.follow, GuiPaneCfg, .table = gui_run_pane_table(),
-                       .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .frame = &window->frame);
+                       .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
+                       .frame = &window->frame);
         }
         window->pending = 1;
     }
@@ -6978,8 +6962,8 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         slid.side = frame->side_pane;
         EMBED_CALL(gui_pane.draw, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
-                   .pane_read = EMBED_CALL(window_pane, GuiWindowCtx, .window = args->window), .frame = &slid,
-                   .raster = raster, .palette = palette, .title = command_line_message(tool->label),
+                   .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = args->window),
+                   .frame = &slid, .raster = raster, .palette = palette, .title = command_line_message(tool->label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
@@ -6989,11 +6973,11 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window);
     if (definitions != NULL)
     {
-        EMBED_CALL(
-            gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_read = &args->window->definitions_pane,
-            .frame = frame, .raster = raster, .palette = palette, .title = command_line_message("tool.definitions"),
-            .tree = (args->window->title != NULL) ? args->window->title : "",
-            .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS, .frame = frame,
+                   .raster = raster, .palette = palette, .title = command_line_message("tool.definitions"),
+                   .tree = (args->window->title != NULL) ? args->window->title : "",
+                   .cursor_line =
+                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }
     // the pane of the tool docked at the right, in the side at the right
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = args->window);
@@ -7001,8 +6985,8 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     {
         // the tool at the right is among the tools
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
-                   .pane_read = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = args->window), .frame = frame,
-                   .raster = raster, .palette = palette,
+                   .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = args->window),
+                   .frame = frame, .raster = raster, .palette = palette,
                    .title = command_line_message(cli_view_tools[args->window->chrome.side_menu.panes->right].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
@@ -7018,7 +7002,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     {
         // the footer tool is among the tools
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
-                   .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
+                   .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = args->window),
                    .frame = &arriving, .raster = raster, .palette = palette,
                    .title = command_line_message(cli_view_tools[args->window->chrome.side_menu.panes->foot].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",

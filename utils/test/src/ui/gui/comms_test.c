@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// comms_test.c: the Comms pane's check through its table's hooks: the Comms tool's table is in the panel at the
-// work's foot; no parts and no channels draw two empty groups; two parts registered and a message sent list the Parts
-// group with 2, the Channels group with 1 and the rows by name; the part refused draws its dot in the error's color and
-// the other in signal; a press on a channel opens its messages under it, the oldest first, and a second closes them;
-// the head's choices change the view the table passes its rows to and Channels returns; the deadline is a second on
-// while in sight and none while not, the step answering 1 only as the layer's stamp moves; and the twelve Comms
-// commands run by name, Copy as curl filling the clipboard's text from a view of the check's own file of requests
+// comms_test.c: the Comms pane's check through its table's hooks. The Comms tool's table is in the panel at the work's
+// foot. With no parts and no channels, the pane draws two empty groups. Two parts and a message list the Parts group
+// with 2, the Channels group with 1, and the rows by name. The refused part draws its dot in the error's color, and
+// the other part draws its dot in signal.
+//
+// A press on a channel opens its messages under it, the oldest first. A second press closes them. The head's choices
+// change the view that gets the table's rows, and Channels comes back. The deadline is a second ahead while the pane
+// shows, and none while it does not. The step answers 1 only when the layer's stamp moves.
+//
+// The twelve Comms commands run by name. Copy as curl puts text in the clipboard from a view of the check's own file
+// of requests
 #include "../../../../../includes/command_line/command_line.h"
 #include "../../../../../includes/comms/comms.h"
 #include "../../../../../includes/editor/view.h"
@@ -17,7 +21,7 @@
 
 #define COMMS_FOOT 260
 
-// a part `name` registered listening on and sending on `grant`, its key into `key`
+// register a part `name` that listens and sends on `grant`. Its key goes into `key`
 // the tree's wake: the check draws no window, and a wake has nothing to do
 static void tree_woken(void)
 {
@@ -96,8 +100,7 @@ int program_main(int word_count, char **words)
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
 
     const GuiPaneTable *const table = gui_comms_pane_table();
     cli_check((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "comms") == table) && table->foot,
@@ -108,7 +111,7 @@ int program_main(int word_count, char **words)
                   same(row_at(0u).status, row_at(0u).status_length, "0") &&
                   same(row_at(1u).name, row_at(1u).name_length, "Channels"),
               "no parts and no channels draw two empty groups");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Comms", .tree = "");
 
     char zeta[COMMS_KEY];
@@ -136,19 +139,19 @@ int program_main(int word_count, char **words)
     // the dots: an opaque ground under the pane, and the pixel at each part's dot read after the draw
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0xFF000000u);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Comms", .tree = "");
     const Rect alpha_rect =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u);
     const Rect zeta_rect =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 2u);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 2u);
     // the dots are inside the raster
     const unsigned int dot_x = (unsigned int)(alpha_rect.x + GUI_PANE_PAD_LEFT + (GUI_COMMS_DOT / 2));
     const Color alpha_dot =
         raster.pixels[((unsigned int)(alpha_rect.y + (alpha_rect.height / 2)) * raster.width) + dot_x];
     const Color zeta_dot = raster.pixels[((unsigned int)(zeta_rect.y + (zeta_rect.height / 2)) * raster.width) + dot_x];
-    // the dots are drawn faded by the panel's share over the ground, and each is told by which of its two colors it
-    // is nearer to
+    // the draw fades each dot by the panel's share over the ground. The check tells each dot by the nearer of its two
+    // colors
     const int alpha_red = (int)((alpha_dot >> 16u) & 0xFFu);
     const int zeta_red = (int)((zeta_dot >> 16u) & 0xFFu);
     const int signal_red = (int)((palette->signal >> 16u) & 0xFFu);
@@ -168,7 +171,7 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(comms_pane.step, CommsPaneCfg, .displayed = 1, .now_ms = 3000ULL) &&
                   same(row_at(6u).status, row_at(6u).status_length, "{\"n\":2}"),
               "a message sent after is last");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Comms", .tree = "");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 4u, .open_out = &open) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 6u),
@@ -177,39 +180,39 @@ int program_main(int word_count, char **words)
     // the head: the choices' row at the head's top, Requests the second quarter and Channels the first
     const int head_y = frame.terminal.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PANE_CHOICE / 2);
     const int quarter = (frame.terminal.width - 1) / 4;
-    const unsigned int requests_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane,
+    const unsigned int requests_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u,
                                                  .frame = &frame, .x = frame.terminal.x + quarter + 20, .y = head_y);
     cli_check(requests_hit == COMMS_CHOOSE + COMMS_VIEW_REQUESTS, "a press on the second choice is Requests");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = requests_hit,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = requests_hit,
                .command_run = command_ran);
     cli_check((EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u) == COMMS_VIEW_REQUESTS) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) ==
                    EMBED_CALL(cli_requests_pane.rows, CliRequestsPaneCfg, .at = 0u)),
               "Requests chosen passes the rows to the Requests view");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Comms", .tree = "");
     const unsigned int network_hit =
-        EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+        EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                    .x = frame.terminal.x + (2 * quarter) + 20, .y = head_y);
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = network_hit,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = network_hit,
                .command_run = command_ran);
     cli_check((EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u) == COMMS_VIEW_NETWORK) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 0u),
               "Network chosen is the view displayed");
-    const unsigned int channels_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane,
+    const unsigned int channels_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u,
                                                  .frame = &frame, .x = frame.terminal.x + 20, .y = head_y);
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = channels_hit,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = channels_hit,
                .command_run = command_ran);
     cli_check((EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u) == COMMS_VIEW_CHANNELS) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 6u),
               "Channels returns with its rows");
     const int again_y = head_y + GUI_PANE_CHOICE;
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.terminal.x + frame.terminal.width - 20, .y = again_y) == COMMS_READ,
               "a press at the right under the choices reads the layer again");
 
-    // the commands: the twelve run by name, another not; Copy as curl on a view of a file of requests fills the
-    // clipboard's text with its curl line
+    // the commands: the twelve run by name, and another name does not run. Copy as curl on a view of a file of
+    // requests puts its curl line in the clipboard's text
     static char s_root[PATH_MAX_LEN];
     cli_check_folder("comms_tree", s_root);
     char calls[PATH_MAX_LEN];
@@ -218,7 +221,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = calls,
                          .bytes = s_calls, .size = sizeof(s_calls) - 1ULL),
               "the file of requests is written");
-    // the commands read the tree the window has open: the check's folder is opened as that tree
+    // the commands read the tree that the window has open, and the check's folder is that tree
     cli_check(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_ROOT", .value = s_root),
               "the check's folder is named the tree");
     command_line_tree_begin(tree_woken);

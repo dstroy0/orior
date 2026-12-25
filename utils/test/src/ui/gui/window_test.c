@@ -4318,7 +4318,7 @@ static void run_keys_checked(void)
     cli_check(EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u) == 1u, "the one group is listed");
     // Find a row by its text and a head action by its label, each in the foot pane.
     const Rect group_row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_run_pane_table(),
-                                      .pane_read = &s_window.panes[(unsigned int)s_window.chrome.side_menu.panes->foot],
+                                      .pane_number = 1u + (unsigned int)s_window.chrome.side_menu.panes->foot,
                                       .frame = &s_window.frame, .row = 0u);
     s_window.driven_count = 0u;
     const char *const to_row[5] = {"to", "row", "assemble", "--speed", "0"};
@@ -4337,19 +4337,20 @@ static void run_keys_checked(void)
     s_window.driven_count = 0u;
     // A press on the group's row at 0 opens it and puts the job's row at 1. A press on the job's row puts its file's
     // row at 2 and its param's row at 3.
-    // The foot is one of the tools.
-    const GuiPane *const pane = &s_window.panes[(unsigned int)s_window.chrome.side_menu.panes->foot];
+    // The foot is one of the tools, and its pane number is its place plus 1.
+    const unsigned int foot_number = 1u + (unsigned int)s_window.chrome.side_menu.panes->foot;
     static const unsigned int s_rows[3] = {0u, 1u, 3u};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        const Rect row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_run_pane_table(), .pane_read = pane,
-                                    .frame = &s_window.frame, .row = s_rows[at]);
+        const Rect row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_run_pane_table(),
+                                    .pane_number = foot_number, .frame = &s_window.frame, .row = s_rows[at]);
         pressed_with(row.x + (row.width / 2), row.y + (row.height / 2), BUTTON_LEFT);
         released_with(row.x + (row.width / 2), row.y + (row.height / 2), BUTTON_LEFT);
     }
     cli_check(EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u) == 4u,
               "the group opened and the job chosen list the job, its file and its param");
-    cli_check(pane->keys, "the param's row pressed through the window gives the pane the keys");
+    cli_check(EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = foot_number)->keys,
+              "the param's row pressed through the window gives the pane the keys");
     typed("ab");
     JobRunRow param;
     cli_check(EMBED_CALL(job_runs_row.row, JobRunsRowCfg, .row_at = 3u, .row_out = &param) &&

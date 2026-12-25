@@ -50,7 +50,8 @@ EMBED_INLINE Rect requests_choice_rect(const RequestsPartCtx *args)
                   (place + 1 == envs) ? rect.width - (place * part) : part, row_height};
 }
 
-// the head drawn: each choice the CLI answers, on the hover's ground where the pointer is on it or it is lit
+// the head drawn: each choice the CLI answers, on the hover's ground where it is lit or `pointed_action` is on it. The
+// Comms pane gives `pointed_action` as the action of its own pane, less COMMS_FORWARD
 static void requests_head_draw(const GuiPaneCfg *args)
 {
     const unsigned int choices = EMBED_CALL(cli_requests_pane.choices, CliRequestsPaneCfg, .at = 0u);
@@ -64,7 +65,7 @@ static void requests_head_draw(const GuiPaneCfg *args)
         EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                    .rect = EMBED_CALL(requests_choice_rect, RequestsPartCtx, .pane = args, .which = at),
                    .text = choice.text, .length = choice.text_length,
-                   .pointed = choice.open || (args->pane_read->action == at + 1u));
+                   .pointed = choice.open || (args->pointed_action == at + 1u));
     }
 }
 
@@ -226,7 +227,7 @@ static int requests_press(const GuiPaneCfg *args)
     case CLI_REQUESTS_ROW_ANSWER: {
         const Rect rect = (args->frame != NULL)
                               ? EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
-                                           .pane_read = args->pane_read, .row = args->row)
+                                           .pane_number = args->pane_number, .row = args->row)
                               : (Rect){0, 0, 0, 0};
         const int on_box =
             (args->frame != NULL) && (args->x < rect.x + EMBED_CALL(requests_box_end, RequestsPartCtx, .pane = args));

@@ -82,13 +82,15 @@ static void git_head_draw(const GuiPaneCfg *args)
         const char *const label = EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &count);
         EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args, .rect = choice, .text = label,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = NAME_MAX_LEN * 2ULL}),
-                   .pointed = args->pane_read->action == CLI_GIT_LOG_REPO);
+                   .pointed = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                              CLI_GIT_LOG_REPO);
     }
     const Rect field = EMBED_CALL(git_field_rect, GitCtx, .pane = args);
     char query[CLI_GIT_LOG_QUERY_MAX];
     const unsigned long long query_length = EMBED_CALL(cli_git_log.query, CliGitLogCfg, .text_out = query);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
-               .text = query, .length = query_length, .placeholder = GIT_PLACEHOLDER, .keys = args->pane_read->keys);
+               .text = query, .length = query_length, .placeholder = GIT_PLACEHOLDER,
+               .keys = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys);
 }
 
 // the action at x, y: the field where the pixel is in it, else the choice
@@ -113,9 +115,9 @@ static void git_action(const GuiPaneCfg *args)
 {
     if (args->which == CLI_GIT_LOG_FIELD)
     {
-        if (args->pane != NULL)
+        if (args->pane_number != 0u)
         {
-            args->pane->keys = 1;
+            EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 1);
         }
         return;
     }
@@ -139,7 +141,7 @@ static int git_key(const GuiPaneCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
-        args->pane->keys = 0;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 0);
         return 1;
     }
     return EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = args->name, .now_ms = clock_milliseconds());
@@ -236,7 +238,8 @@ static void git_row_draw(const GuiPaneCfg *args)
         return;
     }
     // the rows are fewer than an int counts
-    const int pointed = args->pane_read->pointed == (int)args->row;
+    const int pointed =
+        EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row;
     const Color text_color = pointed ? palette->text : palette->text_2;
     if (row.type == CLI_GIT_LOG_ROW_BRANCH)
     {

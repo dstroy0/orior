@@ -58,7 +58,8 @@ static void references_row_draw(const GuiPaneCfg *args)
     }
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     // the rows are fewer than an int counts
-    const int pointed = args->pane_read->pointed == (int)args->row;
+    const int pointed =
+        EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row;
     const Color text_color = pointed ? palette->text : palette->text_2;
     if (row.type == CLI_REFERENCES_ROW_FILE)
     {

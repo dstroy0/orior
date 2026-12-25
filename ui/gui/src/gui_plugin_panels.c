@@ -93,7 +93,10 @@ static void plugin_panels_parts_draw(const GuiPaneCfg *args, unsigned int line, 
                                       .place = at, .count = count),
                    .text = parts[at].label,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = parts[at].label, .cap = CLI_SCRIPTS_PANEL_LABEL}),
-                   .pointed = parts[at].chosen || (args->pane_read->action == first + at));
+                   .pointed =
+                       parts[at].chosen ||
+                       (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                        first + at));
     }
 }
 
@@ -114,7 +117,10 @@ static void plugin_panels_head_draw(const GuiPaneCfg *args)
                    .rect = EMBED_CALL(plugin_panels_cell_rect, PluginPanelsPartCtx, .pane = args,
                                       .line = PLUGIN_PANELS_LINE_CHOICES, .place = at, .count = count),
                    .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = sizeof(title)}),
-                   .pointed = (displayed == at) || (args->pane_read->action == GUI_PLUGIN_PANELS_CHOOSE + at));
+                   .pointed =
+                       (displayed == at) ||
+                       (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                        GUI_PLUGIN_PANELS_CHOOSE + at));
     }
     CliScriptsPanelPart parts[CLI_SCRIPTS_PANEL_PARTS];
     const unsigned int tabs = EMBED_CALL(plugin_panels_parts, PluginPanelsPartCtx, .parts = parts);
@@ -228,7 +234,9 @@ static void plugin_panels_field_draw(const GuiPaneCfg *args, const CliScriptsPan
     (void)mmgr_line_finish(&hidden);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = box,
                .text = row->secret ? stars : row->detail, .length = row->secret ? hidden.at : length, .placeholder = "",
-               .keys = row->focused && args->pane_read->keys, .right = box.x + box.width);
+               .keys = row->focused &&
+                       EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys,
+               .right = box.x + box.width);
 }
 
 // An item's row: its dot, in the error's color where it failed and in signal where it did not. Also its name, its
@@ -294,9 +302,9 @@ static int plugin_panels_press(const GuiPaneCfg *args)
     int keys = 0;
     (void)EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = args->row, .source = CLI_SCRIPTS_PRESS_ROW,
                      .keys_out = &keys);
-    if (args->pane != NULL)
+    if (args->pane_number != 0u)
     {
-        args->pane->keys = keys;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = keys);
     }
     return 0;
 }
@@ -314,7 +322,7 @@ static int plugin_panels_key(const GuiPaneCfg *args)
     const int taken = EMBED_CALL(cli_scripts_panels.key, CliScriptsPanelsCfg, .name = args->name);
     if (!taken && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
-        args->pane->keys = 0;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 0);
         return 1;
     }
     return taken;

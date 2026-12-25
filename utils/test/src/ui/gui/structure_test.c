@@ -90,9 +90,9 @@ int program_main(int word_count, char **words)
     const GuiPaneTable *const table = gui_structure_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "structure") == table,
               "the Structure tool has the table");
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    cli_check((pane.pointed == GUI_PANE_NONE) && (pane.scroll == 0u) && (pane.action == 0u),
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
+    cli_check((pane->pointed == GUI_PANE_NONE) && (pane->scroll == 0u) && (pane->action == 0u),
               "the pane begins pointing at no row and no action");
     unsigned int main_row = 0u;
     for (unsigned int at = 0u; EMBED_CALL(code_outline.row, OutlineCfg, .at = at, .row = &first); at += 1u)
@@ -107,13 +107,13 @@ int program_main(int word_count, char **words)
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Structure", .tree = "", .cursor_line = 7ULL);
     const Rect main_rect =
-        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = main_row);
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = main_row);
     const unsigned int other_row = (main_row == 0u) ? 1u : 0u;
-    const Rect other_rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame,
-                                       .pane_read = &pane, .row = other_row);
+    const Rect other_rect =
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = other_row);
     const Color on_main =
         raster.pixels[((unsigned int)(main_rect.y + 2) * raster.width) + (unsigned int)main_rect.x + 2u];
     const Color on_other =
@@ -124,25 +124,25 @@ int program_main(int word_count, char **words)
               "a row is its number of rows under the pane's head");
 
     unsigned int hit_row = 0u;
-    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = main_rect.x + 20, .y = main_rect.y + (main_rect.height / 2), .row_pointer = &hit_row) &&
                   (hit_row == main_row),
               "a press on main's row lands on it");
-    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                           .x = main_rect.x + 20, .y = frame.side.y + 10, .row_pointer = &hit_row),
               "a press on the group's title lands on no row");
-    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = main_rect.x + 20, .y = main_rect.y + 3) &&
-                  (pane.pointed == (int)main_row),
+                  (pane->pointed == (int)main_row),
               "the pointer on main's row marks it");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Structure", .tree = "", .cursor_line = 0ULL);
     cli_check(raster.pixels[((unsigned int)(main_rect.y + 2) * raster.width) + (unsigned int)main_rect.x + 2u] !=
                   on_main,
               "the row pointed is drawn on the line's ground");
-    cli_check(!EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .rows = 3),
+    cli_check(!EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .rows = 3),
               "a few rows do not scroll");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = main_rect.x + 20, .y = main_rect.y - 10) == 0u,
               "the Outline's head offers no action");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};

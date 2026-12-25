@@ -140,7 +140,9 @@ static void tests_head_draw(const GuiPaneCfg *args)
         const unsigned int which = s_actions[at].which;
         const Rect button = EMBED_CALL(tests_action_rect, TestsCtx, .pane = args, .which = which);
         const int enabled = EMBED_CALL(tests_action_enabled, TestsCtx, .which = which);
-        const int lit = enabled && (args->pane_read->action == which);
+        const int lit =
+            enabled &&
+            (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action == which);
         const int share = enabled ? FIXED_ONE : TESTS_DISABLED_SHARE;
         const Color border =
             FRAME_FADED(FRAME_FADED(lit ? args->palette->hover : args->palette->line, share), frame->side_share);
@@ -164,9 +166,11 @@ static void tests_head_draw(const GuiPaneCfg *args)
     const int box = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_TESTS_BOX);
     const int on = EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u);
     const Rect square = {parallel.x, parallel.y + ((parallel.height - box) / 2), box, box};
-    const Color box_color =
-        FRAME_FADED((args->pane_read->action == CLI_TESTS_PARALLEL) ? args->palette->hover : args->palette->line,
-                    frame->side_share);
+    const Color box_color = FRAME_FADED(
+        (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action == CLI_TESTS_PARALLEL)
+            ? args->palette->hover
+            : args->palette->line,
+        frame->side_share);
     EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster,
                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = square, .other = args->clip),
                .radius = (unsigned int)(one * 2), .color = box_color);
@@ -325,7 +329,10 @@ static void tests_row_draw(const GuiPaneCfg *args)
     const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_EXPLORER_TWISTY);
     // the rows are fewer than an int counts
     const Color ground = FRAME_FADED(
-        (args->pane_read->pointed == (int)args->row) ? palette->line : palette->editor_background, frame->side_share);
+        (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row)
+            ? palette->line
+            : palette->editor_background,
+        frame->side_share);
     const int middle = rect.y + (rect.height / 2);
     const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = row_size,
                                     .top = rect.y, .pixel_height = rect.height);

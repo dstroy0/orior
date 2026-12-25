@@ -186,7 +186,8 @@ EMBED_INLINE void comments_comment_draw(const CommentsDrawCtx *args)
     const Rect rect = pane->rect;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
     // the rows are fewer than an int counts
-    const int pointed = pane->pane_read->pointed == (int)pane->row;
+    const int pointed =
+        EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = pane->pane_number)->pointed == (int)pane->row;
     const Color text_color = pointed ? palette->text : palette->text_2;
     const int x = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = pane->raster, .palette = palette,
                              .frame = pane->frame, .rect = rect, .clip = pane->clip, .depth = 1u);
@@ -246,7 +247,8 @@ static void comments_row_draw(const GuiPaneCfg *args)
     }
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     // the rows are fewer than an int counts
-    const int pointed = args->pane_read->pointed == (int)args->row;
+    const int pointed =
+        EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row;
     const Color text_color = pointed ? palette->text : palette->text_2;
     if (row.file)
     {

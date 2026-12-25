@@ -92,7 +92,8 @@ EMBED_INLINE void debug_step_draw(const DebugCtx *args)
         return;
     }
     const Rect box = EMBED_CALL(debug_step_rect, DebugCtx, .pane = pane, .at = args->at);
-    const int pointed = pane->pane_read->action == (GUI_DEBUG_STEP_FIRST + args->at);
+    const int pointed = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = pane->pane_number)->action ==
+                        (GUI_DEBUG_STEP_FIRST + args->at);
     EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = pane, .rect = box, .radius = GUI_PANE_RADIUS,
                .color = pointed ? palette->hover : palette->line);
     const Color color = item.enabled ? palette->text_2 : palette->text_3;
@@ -146,10 +147,12 @@ static void debug_head_draw(const GuiPaneCfg *args)
         unsigned long long length = 0ULL;
         const char *const label =
             EMBED_CALL(debug_pane_view.label, DebugPaneViewCfg, .view = view, .length_out = &length);
-        EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
-                   .rect = EMBED_CALL(debug_view_rect, DebugCtx, .pane = args, .at = view), .text = label,
-                   .length = length,
-                   .pointed = (view == displayed) || (args->pane_read->action == (GUI_DEBUG_VIEW_FIRST + view)));
+        EMBED_CALL(
+            gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
+            .rect = EMBED_CALL(debug_view_rect, DebugCtx, .pane = args, .at = view), .text = label, .length = length,
+            .pointed = (view == displayed) ||
+                       (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action ==
+                        (GUI_DEBUG_VIEW_FIRST + view)));
     }
     DebugPaneField field;
     EMBED_CALL(debug_pane_input.field, DebugPaneInputCfg, .field_out = &field);
@@ -158,7 +161,7 @@ static void debug_head_draw(const GuiPaneCfg *args)
         const Rect rect = EMBED_CALL(debug_field_rect, DebugCtx, .pane = args);
         EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = rect, .right = rect.x + rect.width,
                    .text = field.text, .length = field.length, .placeholder = field.placeholder,
-                   .keys = args->pane_read->keys);
+                   .keys = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->keys);
     }
 }
 
@@ -200,9 +203,9 @@ static void debug_action(const GuiPaneCfg *args)
 {
     if (args->which == GUI_DEBUG_FIELD)
     {
-        if (args->pane != NULL)
+        if (args->pane_number != 0u)
         {
-            args->pane->keys = 1;
+            EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 1);
         }
         return;
     }
@@ -387,7 +390,7 @@ static int debug_press(const GuiPaneCfg *args)
         return 0;
     }
     const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
-                                 .pane_read = args->pane_read, .row = args->row);
+                                 .pane_number = args->pane_number, .row = args->row);
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     const int guide = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_GUIDE);
     // the depth is at max DEBUG_DEPTH guides, far inside an int; the arrow and a watch's box are in the guide
@@ -412,7 +415,7 @@ static int debug_key(const GuiPaneCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
-        args->pane->keys = 0;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 0);
         return 1;
     }
     return EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = args->name, .root = args->root);

@@ -51,10 +51,10 @@ static CliScriptsPanelRow row_made(const char *name, int failed)
 }
 
 // the pixel of `raster` at the dot of the row `row`
-static Color dot_read(const Raster *raster, const WindowFrame *frame, const GuiPane *pane, unsigned int row)
+static Color dot_read(const Raster *raster, const WindowFrame *frame, unsigned int pane_number, unsigned int row)
 {
     const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_plugin_panels_pane_table(), .frame = frame,
-                                 .pane_read = pane, .row = row);
+                                 .pane_number = pane_number, .row = row);
     // the dot is inside the raster
     const unsigned int x = (unsigned int)(rect.x + GUI_PANE_PAD_LEFT + (GUI_PLUGIN_PANELS_DOT / 2));
     // the dot is inside the raster
@@ -85,8 +85,8 @@ int program_main(int word_count, char **words)
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
 
     const GuiPaneTable *const table = gui_plugin_panels_pane_table();
     cli_check((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "plugins") == table) && table->foot,
@@ -94,7 +94,7 @@ int program_main(int word_count, char **words)
     cli_check((table->head(&(GuiPaneCfg){.table = table}) == GUI_PANE_CHOICE) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 0u),
               "no panels draw a head of the choices' row and no rows");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Plugins", .tree = "");
 
     const CliScriptsPanelPart tabs[2] = {part_made("Open", "tab"), part_made("All", "tab")};
@@ -116,10 +116,10 @@ int program_main(int word_count, char **words)
     // the dots: an opaque ground under the pane, and the pixel at each item's dot read after the draw
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0xFF000000u);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Plugins", .tree = "");
-    const Color kept_dot = dot_read(&raster, &frame, &pane, 0u);
-    const Color failed_dot = dot_read(&raster, &frame, &pane, 1u);
+    const Color kept_dot = dot_read(&raster, &frame, 1u, 0u);
+    const Color failed_dot = dot_read(&raster, &frame, 1u, 1u);
     // the draw fades the dots by the panel's share over the ground. The check tells each dot by the nearer of its two
     // colors
     const int kept_red = (int)((kept_dot >> 16u) & 0xFFu);
@@ -133,23 +133,23 @@ int program_main(int word_count, char **words)
     // the head: the choices' row at the head's top, a half each, then the tabs' row and the actions' row
     const int head_y = frame.terminal.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PANE_CHOICE / 2);
     const int half = (frame.terminal.width - 1) / 2;
-    const unsigned int one_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane,
+    const unsigned int one_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u,
                                             .frame = &frame, .x = frame.terminal.x + 20, .y = head_y);
     cli_check(one_hit == GUI_PLUGIN_PANELS_CHOOSE, "a press on the first choice is the first panel");
     cli_check(
-        (EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+        (EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                     .x = frame.terminal.x + half + 20, .y = head_y + GUI_PANE_CHOICE) == GUI_PLUGIN_PANELS_TAB + 1u) &&
-            (EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+            (EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                         .x = frame.terminal.x + half + 20,
                         .y = head_y + (2 * GUI_PANE_CHOICE)) == GUI_PLUGIN_PANELS_ACTION),
         "the second tab is hit on the tabs' row and the action on the actions' row");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = one_hit,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = one_hit,
                .command_run = command_ran);
     cli_check((cli_scripts_panels_displayed() == 0u) &&
                   (table->head(&(GuiPaneCfg){.table = table}) == GUI_PANE_CHOICE) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 0u),
               "the first choice puts the first panel on display, of no tabs, actions or rows");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_PLUGIN_PANELS_CHOOSE + 1u,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = GUI_PLUGIN_PANELS_CHOOSE + 1u,
                .command_run = command_ran);
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check((cli_scripts_panels_displayed() == 1u) &&
@@ -163,7 +163,7 @@ int program_main(int word_count, char **words)
             !command_ran(NULL, "save", (const char *const[]){"0"}, 1u),
         "Open View by its ID shows the panel of its number, refuses a word that is not a number, and no other ID is "
         "a command of a pane");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Plugins", .tree = "");
 
     // a field: a press gives the pane the keys, text typed goes into the field, and Escape lets the keys go
@@ -173,17 +173,17 @@ int program_main(int word_count, char **words)
                          .title = "Form", .rows = &field, .row_count = 1u, .err_msg = &why) &&
                   (cli_scripts_panels_displayed() == 2u),
               "a panel of a field shows");
-    (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .pane = &pane, .row = 0u, .open_out = &open);
-    cli_check(pane.keys, "a press on a field gives the pane the keys");
-    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "ab", .length = 2ULL),
+    (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .pane_number = 1u, .row = 0u, .open_out = &open);
+    cli_check(pane->keys, "a press on a field gives the pane the keys");
+    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = "ab", .length = 2ULL),
               "the pane takes text while it has the keys");
     CliScriptsPanelRow read;
     cli_check(EMBED_CALL(cli_scripts_panels.row, CliScriptsPanelsCfg, .at = 0u, .row_out = &read) && read.focused &&
                   cellul.eq(&(CatenaFinitaCfg){.src = read.detail, .other = "ab", .cap = sizeof(read.detail)}),
               "the text typed goes into the field that has the keys");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Plugins", .tree = "");
-    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape") && !pane.keys,
+    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Escape") && !pane->keys,
               "Escape lets the keys go");
     cli_scripts_panels_end();
     cli_check((cli_scripts_panels_count() == 0u) && (table->rows(&(GuiPaneCfg){.table = table}) == 0u),

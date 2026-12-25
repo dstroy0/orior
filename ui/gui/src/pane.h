@@ -67,6 +67,11 @@ typedef struct GuiPaneFieldCfg GuiPaneFieldCfg;
 // the row number of the pane itself, off its rows, whose menu is the pane's own
 #define GUI_PANE_OFF_ROWS 0xFFFFFFFFu
 
+// The pane records, static state of pane.c. A pane number from 1 to GUI_PANE_RECORDS picks one, and 0 is no pane. A
+// side tool's number is its place among the tools plus 1. The Definitions pane's number is GUI_PANE_DEFINITIONS
+#define GUI_PANE_RECORDS (GUI_PANE_TOOLS + 1u)
+#define GUI_PANE_DEFINITIONS GUI_PANE_RECORDS
+
 // A pane: the row that the pointer is on, GUI_PANE_NONE for none, and the head's action that it is on, 0 for none. Also
 // how many rows a scroll moved off the pane's top. Also whether the pane's head has the keys, as it does from a press
 // on its field until a press elsewhere or Escape
@@ -106,8 +111,8 @@ typedef struct
 // GUI_PANE_OFF_ROWS, built as the menus' own rows. That is 1 where it has any, NULL where the table has no menu.
 //
 // An action that runs the tree's code saves every view first through `save_all` with `context`. An action that takes
-// the keys sets them on `pane`. An action that runs a command of the menus runs it through `command_run` with
-// `context`, with its `count` `words`, and that call gives 1 where the command ran
+// the keys sets them on the pane `pane_number`. An action that runs a command of the menus runs it through
+// `command_run` with `context`, with its `count` `words`, and that call gives 1 where the command ran
 struct GuiPaneTable
 {
     const char *tool;
@@ -136,8 +141,18 @@ struct GuiPaneTable
 // the side_menu `side_menu_read` gives each pane its part, as its tool docks. It lasts as long as the panes. With none,
 // a foot table's pane is in the panel and every other pane is in the side
 void gui_pane_side_menu_set(const GuiPaneCfg *args);
-// a pane that points at no row and no action, scrolled to its top
+// the pane `pane_number` points at no row and no action, scrolled to its top
 void gui_pane_init(const GuiPaneCfg *args);
+// the pane `pane_number`, to read. NULL for no pane
+const GuiPane *gui_pane_state(const GuiPaneCfg *args);
+// the pane `pane_number` has the keys where `keys_on`. No pane changes for number 0
+void gui_pane_keys_set(const GuiPaneCfg *args);
+// the pane `pane_number` scrolled `scroll_rows` rows off its top. No pane changes for number 0
+void gui_pane_scroll_set(const GuiPaneCfg *args);
+// the pane `pane_number` points at the row `pointed_row`. No pane changes for number 0
+void gui_pane_pointed_set(const GuiPaneCfg *args);
+// the pane `pane_number` points at the head's action `which`. No pane changes for number 0
+void gui_pane_action_set(const GuiPaneCfg *args);
 // the table of the tool `tool`, NULL where the tool has no pane
 const GuiPaneTable *gui_pane_table_of(const GuiPaneCfg *args);
 // the rectangle the table's pane is in: the frame's side, or its terminal panel for a foot table
@@ -147,7 +162,7 @@ Rect gui_pane_region(const GuiPaneCfg *args);
 int gui_pane_rows_top(const GuiPaneCfg *args);
 // the height of the row `row` in pixels
 int gui_pane_row_height(const GuiPaneCfg *args);
-// the rectangle of the row `row` at the scroll of `pane_read`
+// the rectangle of the row `row` at the scroll of the pane `pane_number`
 Rect gui_pane_row_rect(const GuiPaneCfg *args);
 // the row at x, y: 1 with its number into `row_pointer`, else 0
 int gui_pane_hit(const GuiPaneCfg *args);
@@ -180,16 +195,19 @@ int gui_pane_press(const GuiPaneCfg *args);
 void gui_pane_action(const GuiPaneCfg *args);
 // the table's data read anew on `event`
 void gui_pane_read(const GuiPaneCfg *args);
-// the `length` bytes of `text` typed while `pane` has the keys: 1 where the table took them
+// the `length` bytes of `text` typed while the pane `pane_number` has the keys: 1 where the table took them
 int gui_pane_text(const GuiPaneCfg *args);
-// the key `name` pressed while `pane` has the keys: 1 where the table took it
+// the key `name` pressed while the pane `pane_number` has the keys: 1 where the table took it
 int gui_pane_key(const GuiPaneCfg *args);
 // the menu of the row `row`, built as the menus' own rows: 1 where it has any
 int gui_pane_menu(const GuiPaneCfg *args);
 struct GuiPaneCfg
 {
-    GuiPane *pane;
-    const GuiPane *pane_read;
+    unsigned int pane_number;
+    int keys_on;
+    unsigned int scroll_rows;
+    int pointed_row;
+    unsigned int pointed_action;
     const GuiPaneTable *table;
     const WindowFrame *frame;
     const char *tool;
@@ -374,6 +392,23 @@ EMBED_TABLE_STORAGE GuiPaneNs gui_pane EMBED_UNUSED = {
     .menu = gui_pane_menu,
     .region = gui_pane_region,
     .side_menu_set = gui_pane_side_menu_set,
+};
+
+typedef struct
+{
+    const GuiPane *(*state)(const GuiPaneCfg *args);
+    void (*keys_set)(const GuiPaneCfg *args);
+    void (*scroll_set)(const GuiPaneCfg *args);
+    void (*pointed_set)(const GuiPaneCfg *args);
+    void (*action_set)(const GuiPaneCfg *args);
+} GuiPaneRecordNs;
+EMBED_TABLE_LAYOUT(GuiPaneRecordNs, state, keys_set, scroll_set, pointed_set, action_set);
+EMBED_TABLE_STORAGE GuiPaneRecordNs gui_pane_record EMBED_UNUSED = {
+    .state = gui_pane_state,
+    .keys_set = gui_pane_keys_set,
+    .scroll_set = gui_pane_scroll_set,
+    .pointed_set = gui_pane_pointed_set,
+    .action_set = gui_pane_action_set,
 };
 
 #endif

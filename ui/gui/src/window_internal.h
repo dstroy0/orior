@@ -219,7 +219,7 @@ typedef struct
     const char **words_out;
     char byte;
     Background *ground;
-    GuiPane **pane_out;
+    unsigned int *pane_number_out;
     const CliDoorPointer *pointed;
 } GuiWindowCtx;
 void window_text(const InputHandlerCfg *args);

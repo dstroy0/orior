@@ -182,8 +182,8 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 5u),
               "the query typed again finds the three lines");
 
-    GuiPane pane;
-    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
+    const GuiPane *const pane = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = 1u);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = 1u);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
@@ -192,46 +192,48 @@ int program_main(int word_count, char **words)
                   frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + GUI_PANE_BOX + GUI_SEARCH_REPORT,
               "the rows are under the pane's head, the field and the report, no set listed");
     const int field_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_PANE_BOX / 2);
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.side.x + GUI_PANE_PAD_LEFT + 20, .y = field_y) == CLI_SEARCH_FIELD,
               "a press in the field lands on it");
-    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = frame.side.x + frame.side.width - GUI_PANE_PAD_LEFT - 8,
                          .y = field_y) == CLI_SEARCH_SHAPE,
               "a press at the field's right end lands on the structural search choice");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_FIELD, .root = s_root);
-    cli_check(pane.keys, "the field pressed takes the keys");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_WORD, .root = s_root,
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = CLI_SEARCH_FIELD,
+               .root = s_root);
+    cli_check(pane->keys, "the field pressed takes the keys");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = CLI_SEARCH_WORD, .root = s_root,
                .command_run = command_ran);
     cli_check(EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD),
               "the whole word choice pressed runs Toggle Match Whole Word, and the choice is on");
     cli_check(search_ran("toggle-match-whole-word") &&
                   !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD) && !search_ran("save"),
               "Toggle Match Whole Word by its ID turns the choice off, and no other ID is a Search command");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_SHAPE, .root = s_root,
-               .command_run = command_ran);
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = CLI_SEARCH_SHAPE,
+               .root = s_root, .command_run = command_ran);
     cli_check(EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE) &&
                   search_ran("toggle-structural-search") &&
                   !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE) &&
                   search_ran("next-scope"),
               "the structural search choice runs Toggle Structural Search, and Next Scope runs by its ID");
     cli_check(
-        EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = " beta", .length = 5ULL,
+        EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = " beta", .length = 5ULL,
                    .root = s_root) &&
             (EMBED_CALL(cli_search_pane.query, CliSearchPaneCfg, .text_out = query) == 10ULL) &&
             cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = sizeof(query), .other = "alpha beta", .other_cap = 11u}),
         "text typed while the field has the keys reaches the query");
-    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape", .root = s_root) &&
-                  !pane.keys,
-              "Escape lets the keys go");
-    cli_check(!EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "x", .length = 1ULL,
+    cli_check(
+        EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Escape", .root = s_root) &&
+            !pane->keys,
+        "Escape lets the keys go");
+    cli_check(!EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane_number = 1u, .text = "x", .length = 1ULL,
                           .root = s_root),
               "text typed without the keys goes elsewhere");
     cli_check(EMBED_CALL(cli_search_pane.step, CliSearchPaneCfg, .root = s_root, .now_ms = 9000ULL) &&
                   (EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 2u) &&
                   row_is(1u, CLI_SEARCH_ROW_HIT, "alpha beta", &row) && (row.match_length == 10ULL),
               "the longer query finds its one line with the match's bytes");
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Search", .tree = "");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(

@@ -61,7 +61,7 @@ static int database_head(const GuiPaneCfg *args)
 // each lit while the pointer is on it and quieter while it cannot act
 static void database_head_draw(const GuiPaneCfg *args)
 {
-    const unsigned int action = args->pane_read->action;
+    const unsigned int action = EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->action;
     unsigned long long length = 0ULL;
     const char *const title = EMBED_CALL(cli_db_pane.title, CliDbPaneCfg, .length_out = &length);
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
@@ -294,8 +294,8 @@ static int database_press(const GuiPaneCfg *args)
     unsigned int choice = CLI_PROMPT_NONE;
     if (EMBED_CALL(cli_db_pane.row, CliDbPaneCfg, .at = args->row, .row = &row))
     {
-        const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .pane_read = args->pane_read, .table = args->table,
-                                     .frame = args->frame, .row = args->row);
+        const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .pane_number = args->pane_number,
+                                     .table = args->table, .frame = args->frame, .row = args->row);
         for (unsigned int at = 0u; at < row.prompt.choices; at += 1u)
         {
             const Rect button =
@@ -307,9 +307,9 @@ static int database_press(const GuiPaneCfg *args)
     }
     const int keys =
         EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = args->row, .choice = choice, .root = args->root);
-    if (args->pane != NULL)
+    if (args->pane_number != 0u)
     {
-        args->pane->keys = keys;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = keys);
     }
     return 0;
 }
@@ -336,7 +336,7 @@ static int database_key(const GuiPaneCfg *args)
     const int taken = EMBED_CALL(cli_db_pane_input.key, CliDbPaneInputCfg, .name = args->name, .root = args->root);
     if (!taken && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
-        args->pane->keys = 0;
+        EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = args->pane_number, .keys_on = 0);
         return 1;
     }
     return taken;
