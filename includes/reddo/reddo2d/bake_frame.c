@@ -17,6 +17,7 @@
 //
 // The normals and the masks of the art go into frames of their own, by the cover of each layer (bake_companion.c)
 #include "../../arith/arith.h"
+#include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -252,6 +253,60 @@ static unsigned int frame_layer_blended(Bake *bake, unsigned int slot, unsigned 
     return answer;
 }
 
+// The samples of a pixel for 2, 4, 8 and 16 of them, x then y of each in 16ths of a pixel from its center. They are the
+// standard patterns of Direct3D. No two samples of a pattern share a row or a column
+static const signed char s_samples_2[2][2] = {{4, 4}, {-4, -4}};
+static const signed char s_samples_4[4][2] = {{-2, -6}, {6, -2}, {-6, 2}, {2, 6}};
+static const signed char s_samples_8[8][2] = {{1, -3}, {-1, 3}, {5, 1}, {-3, -5}, {-5, 5}, {-7, -1}, {3, 7}, {7, -7}};
+static const signed char s_samples_16[16][2] = {{1, 1},  {-1, -3}, {-3, 2}, {4, -1}, {-5, -2}, {2, 5},
+                                                {5, 3},  {3, -5},  {-2, 6}, {0, -7}, {-4, -6}, {-6, 4},
+                                                {-8, 0}, {7, -4},  {6, 7},  {-7, -8}};
+static const signed char (*const s_samples[4])[2] = {s_samples_2, s_samples_4, s_samples_8, s_samples_16};
+// The lanes of a pixel in a word, 16 bits each. The sum of 16 samples and its half fit a lane
+#define FRAME_LANES 0x00ff00ff00ff00ffULL
+#define FRAME_LANE_ONES 0x0001000100010001ULL
+
+// The triangles of `triangles` drawn into the layer with 2 to the power of `power` samples for each pixel. Each sample
+// draws alone into the clear box `within` of the layer, and the layer then takes the mean of them. The answer is
+// REDDO2D_READ, REDDO2D_RANGE where the fill refuses a vertex, or REDDO2D_NO_CELL
+static unsigned int frame_samples_drawn(Bake *bake, CompositorTrianglesCfg *triangles, unsigned int power,
+                                        const unsigned int *within)
+{
+    const signed char (*const samples)[2] = s_samples[power - 1u];
+    // both sides widen before the product
+    const size_t pixels = (size_t)within[2] * within[3];
+    unsigned long long *const sums =
+        g_platform_guard->temporary_buf_alloc((pixels + 1u) * sizeof(*sums), bake->args->owner);
+    if (sums == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .val = 0u, .bytes = pixels * sizeof(*sums));
+    int drawn = 1;
+    for (unsigned int sample = 0u; drawn && (sample < (1u << power)); sample += 1u)
+    {
+        triangles->sample[0] = samples[sample][0] * 16;
+        triangles->sample[1] = samples[sample][1] * 16;
+        drawn = compositor_mesh.triangles(triangles);
+        for (size_t at = 0u; at < pixels; at += 1u)
+        {
+            const size_t place = ((within[1] + (at / within[2])) * bake->width) + within[0] + (at % within[2]);
+            const unsigned long long pixel = bake->layer.pixels[place];
+            sums[at] += (pixel & 0x00ff00ffULL) | ((pixel & 0xff00ff00ULL) << 24u);
+            bake->layer.pixels[place] = 0u;
+        }
+    }
+    for (size_t at = 0u; drawn && (at < pixels); at += 1u)
+    {
+        const size_t place = ((within[1] + (at / within[2])) * bake->width) + within[0] + (at % within[2]);
+        const unsigned long long mean = ((sums[at] + (FRAME_LANE_ONES << (power - 1u))) >> power) & FRAME_LANES;
+        // the lanes hold a byte each, which the bytes of the pixel take whole
+        bake->layer.pixels[place] = (Color)(mean & 0x00ff00ffULL) | (Color)((mean >> 24u) & 0xff00ff00ULL);
+    }
+    g_platform_guard->buf_release(sums, bake->args->owner);
+    return drawn ? REDDO2D_READ : REDDO2D_RANGE;
+}
+
 // The mesh of the region `at` of the `slot` `slot` drawn into the layer on its triangles, from its image through
 // its UVs, and blended into the frame. A linked mesh takes the UVs and the triangles of its parent. The answer is
 // REDDO2D_READ, REDDO2D_RANGE where the fill refuses a vertex, or the refusal of the paint of a companion. A refusal
@@ -269,21 +324,31 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
     }
     float reach[4];
     const unsigned int vertices = frame_vertices(bake, slot, reach);
-    const int drawn =
-        EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &bake->layer, .source = &region->image,
-                   .positions = bake->positions, .uvs = &skeleton->numbers[mesh->first_uv],
-                   .triangles = &bake->triangles[region->first_triangle], .vertices = vertices,
-                   .count = mesh->triangles, .linear = 1, .premultiplied = (region->kind == BAKE_MESH_GROUP) ? 1 : 0);
-    if (!drawn)
-    {
-        *bake->args->refused_out = attachment->line;
-        return REDDO2D_RANGE;
-    }
     unsigned int columns[2];
     unsigned int rows[2];
     bake_span(reach[0], reach[2], bake->width, columns);
     bake_span(reach[1], reach[3], bake->height, rows);
     const unsigned int within[4] = {columns[0], rows[0], columns[1], rows[1]};
+    CompositorTrianglesCfg triangles = {.target = &bake->layer,
+                                        .source = &region->image,
+                                        .positions = bake->positions,
+                                        .uvs = &skeleton->numbers[mesh->first_uv],
+                                        .triangles = &bake->triangles[region->first_triangle],
+                                        .vertices = vertices,
+                                        .count = mesh->triangles,
+                                        .linear = 1,
+                                        .premultiplied = (region->kind == BAKE_MESH_GROUP) ? 1 : 0,
+                                        .smoothing = bake->args->smoothing};
+    const unsigned int samples = bake->args->samples;
+    const unsigned int power = (samples == 2u) ? 1u : ((samples == 4u) ? 2u : ((samples == 8u) ? 3u : 4u));
+    const int sampled = (samples == (1u << power)) && (within[2] != 0u) && (within[3] != 0u);
+    const unsigned int answer = sampled ? frame_samples_drawn(bake, &triangles, power, within)
+                                        : (compositor_mesh.triangles(&triangles) ? REDDO2D_READ : REDDO2D_RANGE);
+    if (answer != REDDO2D_READ)
+    {
+        *bake->args->refused_out = attachment->line;
+        return answer;
+    }
     return frame_layer_blended(bake, slot, at, clipped, within);
 }
 
@@ -327,11 +392,11 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
         within[3] = (unsigned int)box.height;
     }
     unsigned int shape = 0u;
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
-                   .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
-                   .images = (region->document == &bake->whole->shapes.document) ? bake->images : NULL,
-                   .owner = args->owner, .shape_out = &shape, .premultiplied = 1u, .room = bake->room);
+    const unsigned int answer = EMBED_CALL(
+        reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
+        .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
+        .images = (region->document == &bake->whole->shapes.document) ? bake->images : NULL, .owner = args->owner,
+        .shape_out = &shape, .premultiplied = 1u, .room = bake->room, .smoothing = args->smoothing);
     // a mesh draws into the same layer, with no clip
     bake->layer.clip = (Rect){0, 0, 0, 0};
     if (answer != REDDO2D_READ)

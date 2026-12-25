@@ -12,6 +12,7 @@
 #include "../../arith/arith.h"
 #include "../../compositor/compositor.h"
 #include "../../platform/platform_pool.h"
+#include "../../raster/raster_smooth.h"
 #include "svg_paint_internal.h"
 
 // a source of the tile of a pattern, past the kinds of a gradient
@@ -92,13 +93,25 @@ static void paint_image_row(SvgPaint *paint, const PaintSource *source, const fl
     const float row_x = inverse.skew_x * pixel_y;
     const float row_y = inverse.scale_y * pixel_y;
     embed_u32 *const row = paint->row;
-    for (unsigned int across = span[0]; across < span[1]; across += 1u)
+    const Raster tile = {.width = pattern.width, .height = pattern.height, .pixels = pattern.tile};
+    for (unsigned int across = span[0]; (across < span[1]) && (pattern.smoothing == 0u); across += 1u)
     {
         const float pixel_x = (float)(x + across) + 0.5f;
         const float tile_x = (inverse.scale_x * pixel_x) + row_x + inverse.move_x;
         const float tile_y = (inverse.skew_y * pixel_x) + row_y + inverse.move_y;
         row[across] = svg_lanes_packed(
             svg_lanes_scaled(svg_tile_mixed(&pattern, tile_x, tile_y), paint_share(cover[across], alpha)));
+    }
+    for (unsigned int across = span[0]; (across < span[1]) && (pattern.smoothing != 0u); across += 1u)
+    {
+        const float pixel_x = (float)(x + across) + 0.5f;
+        // the place lies on the tile or a step past it, as for the mix above
+        const float tile_x = (inverse.scale_x * pixel_x) + row_x + inverse.move_x;
+        const float tile_y = (inverse.skew_y * pixel_x) + row_y + inverse.move_y;
+        const float kept_x = arith_min_f32(arith_max_f32(tile_x, -1.0f), (float)pattern.width + 1.0f);
+        const float kept_y = arith_min_f32(arith_max_f32(tile_y, -1.0f), (float)pattern.height + 1.0f);
+        row[across] = svg_pixel_scaled(raster_smooth(&tile, kept_x, kept_y, 1, pattern.smoothing),
+                                       paint_share(cover[across], alpha));
     }
 }
 
@@ -499,6 +512,7 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
                       .first_shape = args->first_shape,
                       .end_shape = args->first_shape + args->shapes,
                       .images = args->images,
+                      .smoothing = args->smoothing,
                       .text = {.programs = args->programs,
                                .programs_count = args->programs_count,
                                .face = args->face,

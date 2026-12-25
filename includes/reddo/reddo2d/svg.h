@@ -466,6 +466,8 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 // character, then from the code face `face`. `programs` holds `programs_count` programs in the order of their names,
 // and `face` can be NULL. A space that no font holds moves half an em. A font-weight widens the pen of a program, and
 // an italic slants each glyph.
+// An image between its pixels goes by `smoothing`, a word of RASTER_SMOOTHED (raster_smooth.h), 0 for none. An image
+// that the file makes pixelated keeps its own.
 //
 // The pixels of `raster` are straight, or multiplied by their alpha where `premultiplied` is 1. The paint leaves them
 // in the same form.
@@ -501,6 +503,7 @@ struct Reddo2dSvgPaintCfg
     unsigned int premultiplied;
     void *room;
     float *box_out;
+    unsigned int smoothing;
 };
 
 // The box of the run of shapes through `transform`, x, y, width and height into `box_out` (svg_paint.c). It holds the

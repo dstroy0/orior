@@ -11,6 +11,7 @@
 #include "../../compositor/compositor.h"
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
+#include "../../raster/raster_smooth.h"
 #include "../../raster/raster_straight.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "export.h"
@@ -752,17 +753,33 @@ static unsigned int render_walked(ExportRender *render, unsigned int pass)
     return (answer == REDDO2D_READ) ? render_closed(render) : answer;
 }
 
+// The samples of a pixel that the settings ask for: the nearest of 2, 4, 8 and 16 that is not above it, or none
+static unsigned int render_samples(const Reddo2dExportSettings *settings)
+{
+    unsigned int samples = 0u;
+    for (unsigned int step = 2u; step <= 16u; step *= 2u)
+    {
+        samples = (settings->msaa >= (double)step) ? step : samples;
+    }
+    return samples;
+}
+
 // The pose bake of the sheet begun at the view `view`, with the image of each attachment for the boxes
 static unsigned int render_bake_begun(const ExportRender *render, const Reddo2dBakeView *view)
 {
     const Reddo2dExportCfg *const args = render->args;
     const Reddo2dArt *const art = &args->sheet->art;
     EMBED_CALL(reddo2d_bake.pose_ended, Reddo2dBakeCfg, .pose_bake = &args->sheet->pose_bake, .owner = args->owner);
+    // Smoothing goes from 0 to 11
+    const double most = (double)(RASTER_SMOOTH_CUBIC - RASTER_SMOOTH_NEAREST);
+    const double given = render->settings->smoothing;
+    const unsigned int step = (unsigned int)((given > 0.0) ? ((given < most) ? given : most) : 0.0);
     return EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = render->skeleton,
                       .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
                       .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
                       .owner = args->owner, .refused_out = args->line_out, .pose_bake = &args->sheet->pose_bake,
-                      .view_read = view, .images_out = render->images);
+                      .view_read = view, .images_out = render->images, .smoothing = RASTER_SMOOTHED(step),
+                      .samples = render_samples(render->settings));
 }
 
 // The tables of the first pass in one cell: the files, the bytes of the frames, the outlines, their places and the

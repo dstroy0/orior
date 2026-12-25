@@ -176,10 +176,12 @@ typedef struct
 // Where `view_read` is not NULL, the frame has the size of that view, and `scale` and the box of the head do nothing.
 // Where `images_out` is not NULL, it takes the image of each attachment, as for a bake.
 //
-//
 // The cells come from `owner` on the persistent tier, as the pose bake outlasts the call. The skeleton and the art stay
 // in place until the end of the pose bake. The answer is REDDO2D_READ, or a refusal as the bake gives it, at the line
 // in `refused_out`. A refusal gives back each cell, and the pose bake stays closed
+//
+// The images go by `smoothing`, a word of RASTER_SMOOTHED (raster_smooth.h), 0 for none. `samples` is the count of the
+// samples of a pixel at the edges of a mesh: 2, 4, 8 or 16. Any other count is one sample
 unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args);
 // The pose `pose_read` drawn into the frame of the pose bake `pose_bake`, as a frame of a bake draws. The pose is a
 // pose of the world of the skeleton of the pose bake, from the root of the frame (pose.h). The draw first clears the
@@ -235,6 +237,8 @@ struct Reddo2dBakeCfg
     unsigned int attachment;
     Raster *image_out;
     unsigned int *box_out;
+    unsigned int smoothing;
+    unsigned int samples;
 };
 
 typedef struct

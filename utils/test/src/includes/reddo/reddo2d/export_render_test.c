@@ -7,6 +7,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_pool.h"
 #include "../../../../../../includes/reddo/reddo2d/export.h"
+#include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -303,6 +304,73 @@ static void layers_checked(void)
               "a PSD of one frame has one layer");
 }
 
+// A skeleton whose one attachment is the image `pair` of a black pixel beside a white one, at 8 by 8. The first text
+// has a region, and the second one a mesh with a turn
+static const char s_region[] = "skeleton soft\nx -8\ny -8\nsize 16 16\nimages pair\nbone root\n"
+                               "slot root.a attachment pair\nskin default\n"
+                               "attachment root.a.pair region path pair width 8 height 8\nend\n";
+static const char s_mesh[] = "skeleton soft\nx -8\ny -8\nsize 16 16\nimages pair\nbone root rotation 10\n"
+                             "slot root.a attachment pair\nskin default\n"
+                             "attachment root.a.pair mesh path pair\nuvs 0 0 1 0 1 1 0 1\ntriangles 0 1 2 0 2 3\n"
+                             "vertices -20 -20 20 -20 20 20 -20 20\nend\nend\n";
+
+// The pose of `text` drawn as a PNG with the Smoothing `smoothing` and the samples `msaa`: 1 where it reads back
+static int smoothed(const char *text, double smoothing, double msaa)
+{
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.export_type = REDDO2D_EXPORT_POSE;
+    s_settings.smoothing = smoothing;
+    s_settings.msaa = msaa;
+    char path[PATH_MAX_LEN];
+    path_of("smooth.png", path);
+    // the text is a short one of the check
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_export.rendered, Reddo2dExportCfg, .text = text, .length = length, .folder = s_root,
+                   .out = path, .settings_read = &s_settings, .skin = REDDO2D_NONE, .sheet = &s_sheet,
+                   .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
+    return (answer == REDDO2D_READ) && (file_read("smooth.png") != 0ULL) &&
+           (EMBED_CALL(formats_png.read, PngCfg, .bytes = s_file, .size = s_size, .raster = &s_raster,
+                       .capacity = CHECK_PIXELS, .width_max = 64u, .height_max = 64u,
+                       .owner = g_view_owner) == PNG_READ);
+}
+
+// the pixels of the last PNG that have a part of an alpha
+static unsigned int softened(void)
+{
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < (s_raster.width * s_raster.height); at += 1u)
+    {
+        const unsigned int alpha = ALPHA_OF(s_pixels[at]);
+        count += ((alpha != 0u) && (alpha != 255u)) ? 1u : 0u;
+    }
+    return count;
+}
+
+// Smoothing reaches the images of the regions, and Multisample AA reaches the edges of the meshes
+static void smoothing_checked(void)
+{
+    static Color s_pair[2] = {0xff000000u, 0xffffffffu};
+    const Raster pair = {.width = 2u, .height = 1u, .pixels = s_pair};
+    char path[PATH_MAX_LEN];
+    path_of("pair/pair.png", path);
+    unsigned long long size = 0ULL;
+    (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 2u, .height = 1u, .raster = &pair, .out = s_file,
+                     .room = sizeof(s_file), .size_out = &size, .owner = g_view_owner);
+    (void)platform_file_written(path, s_file, size);
+    const int sharp = smoothed(s_region, 0.0, 0.0) && (pixel(3u, 4u) == 0xff000000u) && (pixel(4u, 4u) == 0xffffffffu);
+    const int half = smoothed(s_region, 5.0, 0.0) && (RED_OF(pixel(3u, 4u)) == 48u);
+    const int whole = smoothed(s_region, 10.0, 0.0) && (RED_OF(pixel(3u, 4u)) == 96u);
+    const int cubic = smoothed(s_region, 11.0, 0.0) && (RED_OF(pixel(3u, 4u)) == 88u);
+    cli_check(sharp && half && whole && cubic, "Smoothing goes from sharp pixels through the mix to the cubic");
+    const int none = smoothed(s_mesh, 10.0, 0.0) && (softened() == 0u);
+    const int four = smoothed(s_mesh, 10.0, 4.0) && (softened() > 40u);
+    const Color middle = pixel(s_raster.width / 2u, s_raster.height / 2u);
+    const int most = smoothed(s_mesh, 10.0, 16.0) && (softened() > 60u);
+    cli_check(none && four && most && (pixel(s_raster.width / 2u, s_raster.height / 2u) == middle),
+              "Multisample AA softens the edges of a mesh, and leaves the colors inside it");
+}
+
 // The bytes of a PNG go down as Compression goes up, and each one reads back to the same pixels
 static void compression_checked(void)
 {
@@ -343,7 +411,7 @@ static void refused_checked(void)
 
 int program_main(int word_count, char **words)
 {
-    static const char *const s_folders[] = {"png", "bounds", "range", "skins", "each", "jpeg", "gone"};
+    static const char *const s_folders[] = {"png", "bounds", "range", "skins", "each", "jpeg", "pair", "gone"};
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
@@ -361,6 +429,7 @@ int program_main(int word_count, char **words)
     moving_checked();
     layers_checked();
     compression_checked();
+    smoothing_checked();
     refused_checked();
     return cli_on_check();
 }

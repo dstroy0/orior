@@ -82,6 +82,7 @@ unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape,
 {
     pattern->tile = NULL;
     pattern->smooth = (shape->style.image_pixelated == 1u) ? 0u : 1u;
+    pattern->smoothing = paint->smoothing;
     Raster raster;
     unsigned int taken = 0u;
     const unsigned int answer = image_raster(paint, shape, &raster, &taken);

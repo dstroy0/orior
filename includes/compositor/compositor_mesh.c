@@ -15,6 +15,7 @@
 // A mesh can lie over itself, and a clear texel of its color then shows the color under it. Thus a texel of its normal
 // map or of its mask goes over the target by the alpha of that color. A normal turns with its triangle first
 #include "../arith/arith.h"
+#include "../raster/raster_smooth.h"
 #include "compositor_internal.h"
 
 // the steps of a pixel in a place of the fill, and the half of a pixel, where the center of a pixel is
@@ -222,9 +223,10 @@ typedef struct
     long long least;
 } MeshEdge;
 
-EMBED_INLINE MeshEdge mesh_edge_row(const MeshVertex *from, const MeshVertex *to, long long center_y)
+EMBED_INLINE MeshEdge mesh_edge_row(const MeshVertex *from, const MeshVertex *to, long long center_x,
+                                    long long center_y)
 {
-    return (MeshEdge){.weight = mesh_edge(from, to, MESH_HALF, center_y),
+    return (MeshEdge){.weight = mesh_edge(from, to, center_x, center_y),
                       .step = (from->y - to->y) * MESH_STEPS,
                       // a pixel on an edge that its triangle does not take needs the edge above 0
                       .least = mesh_edge_takes(from, to) ? 0LL : 1LL};
@@ -250,7 +252,7 @@ EMBED_INLINE void mesh_edge_cut(const MeshEdge *edge, long long *span)
 // from the vertex of the same place in `vertex`
 EMBED_INLINE void mesh_row_filled(const CompositorTrianglesCfg *args, const MeshVertex *const *vertex,
                                   const MeshEdge *edges, const long long *span, float share, Color *row, int linear,
-                                  int premultiplied, embed_u32 texels)
+                                  int premultiplied, embed_u32 texels, embed_u32 smoothing)
 {
     const Raster source = *args->source;
     long long weight_a = edges[0].weight + (edges[0].step * span[0]);
@@ -263,7 +265,10 @@ EMBED_INLINE void mesh_row_filled(const CompositorTrianglesCfg *args, const Mesh
         const float part_c = (float)weight_c * share;
         const float u = (part_a * vertex[0]->u) + (part_b * vertex[1]->u) + (part_c * vertex[2]->u);
         const float v = (part_a * vertex[0]->v) + (part_b * vertex[1]->v) + (part_c * vertex[2]->v);
-        const embed_u32 made = mesh_sampled(&source, u, v, linear, premultiplied, texels);
+        // the caller gives a smoothing of 0 as a constant in each fill that has none
+        const embed_u32 made = (smoothing != 0u) ? raster_smooth(&source, u * (float)source.width,
+                                                                 v * (float)source.height, premultiplied, smoothing)
+                                                 : mesh_sampled(&source, u, v, linear, premultiplied, texels);
         if (texels == COMPOSITOR_TEXELS_WEIGHED)
         {
             // the alpha of the color mixes as the draw of the color mixes it
@@ -297,36 +302,46 @@ static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshV
     for (long long y = top; y <= bottom; y += 1LL)
     {
         const long long center_y = (y * MESH_STEPS) + MESH_HALF;
-        const MeshEdge edges[3] = {mesh_edge_row(b, c, center_y), mesh_edge_row(c, a, center_y),
-                                   mesh_edge_row(a, b, center_y)};
+        const MeshEdge edges[3] = {mesh_edge_row(b, c, MESH_HALF, center_y), mesh_edge_row(c, a, MESH_HALF, center_y),
+                                   mesh_edge_row(a, b, MESH_HALF, center_y)};
+        // the edges at the sample give the pixels, and those at the center give the colors
+        const long long sample_x = MESH_HALF + args->sample[0];
+        const long long sample_y = center_y + args->sample[1];
+        const MeshEdge held[3] = {mesh_edge_row(b, c, sample_x, sample_y), mesh_edge_row(c, a, sample_x, sample_y),
+                                  mesh_edge_row(a, b, sample_x, sample_y)};
         long long span[2] = {left, right};
-        mesh_edge_cut(&edges[0], span);
-        mesh_edge_cut(&edges[1], span);
-        mesh_edge_cut(&edges[2], span);
+        mesh_edge_cut(&held[0], span);
+        mesh_edge_cut(&held[1], span);
+        mesh_edge_cut(&held[2], span);
         Color *const row = target->pixels + ((size_t)y * target->width);
-        if (args->texels == COMPOSITOR_TEXELS_WHOLE)
+        if ((args->texels == COMPOSITOR_TEXELS_COLOR) && (args->smoothing != 0u))
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_WHOLE);
+            mesh_row_filled(args, vertex, edges, span, share, row, 1, args->premultiplied, COMPOSITOR_TEXELS_COLOR,
+                            args->smoothing);
+        }
+        else if (args->texels == COMPOSITOR_TEXELS_WHOLE)
+        {
+            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_WHOLE, 0u);
         }
         else if (args->texels == COMPOSITOR_TEXELS_KEPT)
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_KEPT);
+            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_KEPT, 0u);
         }
         else if (args->texels == COMPOSITOR_TEXELS_WEIGHED)
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_WEIGHED);
+            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_WEIGHED, 0u);
         }
         else if (args->linear == 0)
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, 0, args->premultiplied, COMPOSITOR_TEXELS_COLOR);
+            mesh_row_filled(args, vertex, edges, span, share, row, 0, args->premultiplied, COMPOSITOR_TEXELS_COLOR, 0u);
         }
         else if (args->premultiplied != 0)
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, 1, 1, COMPOSITOR_TEXELS_COLOR);
+            mesh_row_filled(args, vertex, edges, span, share, row, 1, 1, COMPOSITOR_TEXELS_COLOR, 0u);
         }
         else
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, 1, 0, COMPOSITOR_TEXELS_COLOR);
+            mesh_row_filled(args, vertex, edges, span, share, row, 1, 0, COMPOSITOR_TEXELS_COLOR, 0u);
         }
     }
 }
@@ -336,7 +351,9 @@ int compositor_triangles(const CompositorTrianglesCfg *args)
     const Raster *const weights = args->weights;
     const int weighed = args->texels == COMPOSITOR_TEXELS_WEIGHED;
     if (((args->count % 3u) != 0u) || (args->source == NULL) || (args->source->width == 0u) ||
-        (args->source->height == 0u) ||
+        (args->source->height == 0u) || (args->smoothing > RASTER_SMOOTH_CUBIC) ||
+        (args->sample[0] < -(embed_i32)MESH_HALF) || (args->sample[0] > (embed_i32)MESH_HALF) ||
+        (args->sample[1] < -(embed_i32)MESH_HALF) || (args->sample[1] > (embed_i32)MESH_HALF) ||
         (weighed && ((weights == NULL) || (weights->width == 0u) || (weights->height == 0u))))
     {
         return 0;

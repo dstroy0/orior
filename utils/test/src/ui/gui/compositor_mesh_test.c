@@ -9,6 +9,7 @@
 // kept texel puts its four channels in the place of the pixel. A count that is no multiple of 3, a place past the
 // vertices, or a vertex past 65535 pixels draws nothing
 #include "../../../../../includes/compositor/compositor.h"
+#include "../../../../../includes/raster/raster_smooth.h"
 #include "../cli/cli_check.h"
 
 #define TEST_SIDE 16u
@@ -88,6 +89,49 @@ static void mix_checked(void)
     cli_check((s_pixels[0] == 0xff000000u) && (s_pixels[1] == 0xff404040u) && (s_pixels[2] == 0xffbfbfbfu) &&
                   (s_pixels[3] == 0xffffffffu),
               "the mix of a stretched image takes each texel by its share");
+}
+
+// The pair of texels stretched by each Smoothing. The nearest texel has one hard edge, and ten tenths are the whole
+// mix. Five tenths are half way, and the cubic goes past the mix at both sides of the edge
+static void smoothing_checked(void)
+{
+    static embed_u32 s_pair[2] = {0xff000000u, 0xffffffffu};
+    const Raster pair = {2u, 1u, s_pair, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float corners[8] = {0.0f, 0.0f, 8.0f, 0.0f, 8.0f, 1.0f, 0.0f, 1.0f};
+    static const embed_u32 s_steps[4] = {0u, 5u, 10u, 11u};
+    embed_u32 made[4][2] = {{0u}};
+    for (embed_u32 at = 0u; at < 4u; at += 1u)
+    {
+        cleared();
+        (void)EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &s_target, .source = &pair,
+                         .positions = corners, .uvs = s_whole, .triangles = s_quad, .vertices = 4u, .count = 6u,
+                         .premultiplied = 1, .smoothing = RASTER_SMOOTHED(s_steps[at]));
+        made[at][0] = s_pixels[3] & 0xffu;
+        made[at][1] = s_pixels[4] & 0xffu;
+    }
+    cli_check((made[0][0] == 0u) && (made[0][1] == 255u) && (made[1][0] == 48u) && (made[1][1] == 207u) &&
+                  (made[2][0] == 96u) && (made[2][1] == 159u) && (made[3][0] == 88u) && (made[3][1] == 167u),
+              "Smoothing goes from the nearest texel through the shares of the mix to the cubic");
+}
+
+// The sample of a pixel moves the place that the quad must hold, and leaves its color
+static void samples_checked(void)
+{
+    static embed_u32 s_pair[2] = {0xff000000u, 0xffffffffu};
+    const Raster pair = {2u, 1u, s_pair, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float corners[8] = {0.0f, 0.0f, 3.6f, 0.0f, 3.6f, 1.0f, 0.0f, 1.0f};
+    embed_u32 made[2][2] = {{0u}};
+    for (embed_u32 at = 0u; at < 2u; at += 1u)
+    {
+        cleared();
+        (void)EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &s_target, .source = &pair,
+                         .positions = corners, .uvs = s_whole, .triangles = s_quad, .vertices = 4u, .count = 6u,
+                         .linear = 1, .premultiplied = 1, .sample = {(at == 0u) ? 0 : 64, 0});
+        made[at][0] = s_pixels[1];
+        made[at][1] = s_pixels[3];
+    }
+    cli_check((made[0][0] == made[1][0]) && (made[0][1] != 0u) && (made[1][1] == 0u),
+              "a sample past the edge leaves its pixel clear, and moves no color");
 }
 
 // The call multiplies a texel of half alpha by its alpha where the image does not
@@ -188,6 +232,8 @@ int program_main(int word_count, char **words)
     texels_checked(0);
     texels_checked(1);
     mix_checked();
+    smoothing_checked();
+    samples_checked();
     straight_checked();
     values_checked();
     weighed_checked();

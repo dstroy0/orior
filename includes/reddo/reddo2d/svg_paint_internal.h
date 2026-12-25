@@ -173,8 +173,9 @@ EMBED_INLINE VectorOutline svg_work_outline(SvgPaintWork *work, unsigned int str
 //
 // It holds the transform from the units of the run to its pixels. Then come the run of shapes and the first layer that
 // the run can open. `clip` is 1 where the run gives the cover of a clip alone, and `nesting` counts the paints round
-// it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records. Last come
-// the shape of a refusal, the rasters of the images, and the fonts and the places of the text
+// it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records. Then come
+// the shape of a refusal, the rasters of the images and the word of their mix. Last are the fonts and the places of the
+// text
 typedef struct
 {
     const Reddo2dSvgDocument *document;
@@ -200,6 +201,7 @@ typedef struct
     unsigned int depth;
     unsigned int refused_shape;
     const Raster *const *images;
+    unsigned int smoothing;
     SvgText text;
 } SvgPaint;
 
@@ -246,7 +248,8 @@ unsigned int svg_markers_painted(SvgPaint *paint, const Reddo2dSvgShape *shape, 
 
 // A pattern ready to paint. Its tile of pixels, multiplied by their alpha, is in a cell of the temporary tier, NULL
 // where the pattern paints nothing. Then come the size of the tile, and the transform from the pixels of the paint to
-// the tile. `smooth` is 1 for an image, which mixes the pixels round each place and does not repeat
+// the tile. `smooth` is 1 for an image, which mixes the pixels round each place and does not repeat. `smoothing` is the
+// word of its mix (raster_smooth.h), 0 for the four nearest pixels
 typedef struct
 {
     embed_u32 *tile;
@@ -254,6 +257,7 @@ typedef struct
     unsigned int height;
     VectorTransform inverse;
     unsigned int smooth;
+    unsigned int smoothing;
 } SvgPattern;
 
 // The lanes of a share from 0 to 256 of `second` and the rest of `first`. A lane holds 255 times 256 and the half at

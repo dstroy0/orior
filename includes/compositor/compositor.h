@@ -880,6 +880,10 @@ void compositor_covered_row(const CompositorCoverCfg *args);
 // the sum of the texels by their shares. Where `turn` is not NULL, each texel is a normal, and it takes the turn first.
 // `turn` holds the way to the right across the image and the way down it, x then y, each of length 1.
 //
+// `smoothing` is a word of RASTER_SMOOTHED (raster_smooth.h), 0 for none. A color then goes by it and not by `linear`.
+// `sample` moves the place that a triangle must hold from the center of a pixel, x then y, in 256ths of a pixel. The
+// color stays that of the center, as in the multisample of a GPU.
+//
 // The target has its colors multiplied by its alpha. The result is 1, or 0 with no pixel drawn. It is 0 where the
 // count is no multiple of 3, a place passes `vertices`, the image is empty, or a vertex lies past 65535 pixels
 int compositor_triangles(const CompositorTrianglesCfg *args);
@@ -1232,6 +1236,8 @@ struct CompositorTrianglesCfg
     embed_u32 texels;
     const Raster *weights;
     const float *turn;
+    embed_u32 smoothing;
+    embed_i32 sample[2];
 };
 
 struct CompositorNormalCfg
