@@ -1591,6 +1591,9 @@ int r2d_skeleton_graph_curved(const R2dSkeletonEditorCfg *args);
 // _EASE_IN, as one step of undo (dopesheet.h). 1 where the text changed
 int r2d_skeleton_graph_shaped(const R2dSkeletonEditorCfg *args);
 
+// the key `at` of the Graph deleted alone, as one step of undo: 1 where the text changed
+int r2d_skeleton_graph_deleted(const R2dSkeletonEditorCfg *args);
+
 // the calls of the Graph of the skeleton editor
 typedef struct
 {
@@ -1617,10 +1620,11 @@ typedef struct
     int (*edged)(const R2dSkeletonEditorCfg *args);
     int (*curved)(const R2dSkeletonEditorCfg *args);
     int (*shaped)(const R2dSkeletonEditorCfg *args);
+    int (*deleted)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonGraphNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonGraphNs, tabbed, dotted, framed, automatic, before, axis_turned, snapping_turned,
                    handle_moded, stored, swapped, zoomed, scrolled, held, panned, stretched, keyed, grabbed, boxed,
-                   moved, handled, edged, curved, shaped);
+                   moved, handled, edged, curved, shaped, deleted);
 EMBED_TABLE_STORAGE R2dSkeletonGraphNs r2d_skeleton_graph EMBED_UNUSED = {
     .tabbed = r2d_skeleton_graph_tabbed,
     .dotted = r2d_skeleton_graph_dotted,
@@ -1645,6 +1649,7 @@ EMBED_TABLE_STORAGE R2dSkeletonGraphNs r2d_skeleton_graph EMBED_UNUSED = {
     .edged = r2d_skeleton_graph_edged,
     .curved = r2d_skeleton_graph_curved,
     .shaped = r2d_skeleton_graph_shaped,
+    .deleted = r2d_skeleton_graph_deleted,
 };
 
 // the Favor slider of the Graph

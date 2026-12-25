@@ -733,6 +733,16 @@ static void plot_edits_checked(Work *work, const WindowFrame *frame, const char 
                   near(shown_read().graph_keys[shown_read().graph[2].first_key].frame, 1.0f) && plot_key_selected(0u),
               "a drag of a key moves it a whole frame and by the rise of the pointer, and it stays selected");
     cli_check(undone(work, frame, key), "one undo takes back the drag of the key");
+    cli_check((key_pressed(work, frame, first, start_x, start_y, MOD_CONTROL | MOD_SHIFT, 1u) == (int)WORK_TAKEN) &&
+                  (moved_to(work, frame, middle_x, middle_y, 0u) == WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 0.5\nroot.rotate(deg ") &&
+                  view_holds(key, "time 1\nroot.rotate(deg 180)"),
+              "a drag with Ctrl and Shift copies the key, and the key of the press keeps its value");
+    cli_check(undone(work, frame, key), "one undo takes back the copy of the key in the Graph");
+    cli_check((key_pressed(work, frame, first, start_x, start_y, 0u, 2u) == (int)WORK_EDITED) &&
+                  !view_holds(key, "time 0\nroot.rotate(deg 0)\n") && view_holds(key, "time 1\nroot.rotate(deg 180)"),
+              "a double press on a key of the plot deletes it");
+    cli_check(undone(work, frame, key), "one undo takes back the delete in the Graph");
     cli_check((key_pressed(work, frame, first + 1u, last_x, last_y, 0u, 1u) == (int)WORK_TAKEN) &&
                   (moved_to(work, frame, last_x, last_y - 10, 0u) == WORK_EDITED) &&
                   view_holds(key, "time 1\nroot.rotate(deg 1") && !view_holds(key, "deg 180)") &&

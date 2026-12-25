@@ -134,6 +134,20 @@ static void carry_checked(void)
     cli_check(s_take.carried[3] == 0u, "a take with no selected key marks none");
 }
 
+static void twin_checked(void)
+{
+    const unsigned int lines[1] = {10u};
+    unsigned int twins[R2D_SKELETON_TAKE_KEYS];
+    (void)filled(lines, 1u);
+    cli_check(EMBED_CALL(r2d_skeleton_take.twinned, R2dSkeletonTakeCfg, .take = &s_take, .lines_out = twins) &&
+                  (s_take.count == 5u) && (twins[0] == 0u) && (twins[1] == 4u) && (s_take.entries[1].selected == 0u) &&
+                  (s_take.entries[4].selected == 1u) && (found(10u) == 1u),
+              "a selected key gives its selection to a twin, and its line still finds the key itself");
+    cli_check(writes(0.2, "time 0\nroot.rotate(deg 1)\ntime 0.5\nroot.rotate(deg 2)\nroot.arm.rotate(deg 3)\n"
+                          "time 0.7\nroot.rotate(deg 2)\ntime 1\nroot.rotate(deg 4)\n"),
+              "a move of the twin copies the key");
+}
+
 static void drag_checked(void)
 {
     const unsigned int lines[1] = {10u};
@@ -335,6 +349,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(1u << 26u);
     fill_checked();
     carry_checked();
+    twin_checked();
     drag_checked();
     offset_checked();
     clip_checked();

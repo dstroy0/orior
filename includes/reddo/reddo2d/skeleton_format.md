@@ -1221,7 +1221,7 @@ round the pointer. A right drag pans it, and Alt with a right drag zooms each ax
 the names pans the rows up and down.
 
 A press on a key of the plot selects it and shows its frame. With Ctrl the press adds the key to the selection, or
-takes it out. The Graph and the Dopesheet share one selection. A drag in empty room of the plot draws a box, and the box
+takes it out. A double press deletes the key. The Graph and the Dopesheet share one selection. A drag in empty room of the plot draws a box, and the box
 selects each key of a curve on show that it holds. With Ctrl the box adds its keys to the selection.
 
 The setting Drag to edit starts on. A drag in empty room then moves the selected keys on show, and a click ends their
@@ -1232,7 +1232,8 @@ Ctrl+A selects each key of the curve of the last press on a key or a handle. A s
 
 A drag of a selected key in the plot moves each selected key by whole frames, and with Shift by the move of the pointer.
 Each curve on show of a selected key adds the rise of the pointer to its value (`dopesheet.h`). The value of a color or
-of an alpha stays from 0 to 1. One undo takes back a whole drag.
+of an alpha stays from 0 to 1. One undo takes back a whole drag. With Ctrl and Shift down at the press, the drag copies the
+selected keys.
 
 A key on a bezier shows its two handles: the handle out of the key and the handle into the next key. A press on a
 handle selects its key, and a drag moves the handle with the pointer, inside the step. The key takes a bezier of its

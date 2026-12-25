@@ -5993,6 +5993,20 @@ unsigned long long r2d_skeleton_graph_keyed(const R2dSkeletonEditorCfg *args)
     return line;
 }
 
+int r2d_skeleton_graph_deleted(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (args->at >= editor->graph_key_count)
+    {
+        return 0;
+    }
+    editor->selection[0] = editor->graph_keys[args->at].line;
+    editor->selections = 1u;
+    skeleton_editor_selection_sorted();
+    // a place past the keys of the Dopesheet deletes the selection
+    return r2d_skeleton_sheet_deleted(&(R2dSkeletonEditorCfg){.at = REDDO2D_NONE});
+}
+
 // The drag begun at the frame `x` and the value `y` of `args`, over the take at the press. The cursor of the text and
 // its place against the body go into the drag
 static void curve_drag_begun(const R2dSkeletonTake *take, const R2dSkeletonEditorCfg *args)
@@ -6015,6 +6029,9 @@ static void curve_drag_begun(const R2dSkeletonTake *take, const R2dSkeletonEdito
     drag->cursor_column = cursor.col;
 }
 
+// the place in the take of the twin of each key, for a drag that copies the keys
+static unsigned int s_twins[R2D_SKELETON_TAKE_KEYS];
+
 int r2d_skeleton_graph_grabbed(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -6031,6 +6048,20 @@ int r2d_skeleton_graph_grabbed(const R2dSkeletonEditorCfg *args)
                              .rows_count = editor->graph_rows, .keys = editor->graph_keys, .take_read = take,
                              .curves_out = drag->curves);
     curve_drag_begun(take, args);
+    drag->copies = args->copies;
+    if (args->copies != 0)
+    {
+        if (!EMBED_CALL(r2d_skeleton_take.twinned, R2dSkeletonTakeCfg, .take = skeleton_editor_keys_take(),
+                        .lines_out = s_twins))
+        {
+            return 0;
+        }
+        // the drag moves the twins of the selected keys, and each key stays as it is
+        for (unsigned int at = 0u; at < drag->count; at += 1u)
+        {
+            drag->curves[at].entry = s_twins[drag->curves[at].entry];
+        }
+    }
     skeleton_editor_drag_kept();
     drag->carries = 0;
     drag->offsets = 0;
@@ -6050,7 +6081,9 @@ int r2d_skeleton_graph_grabbed(const R2dSkeletonEditorCfg *args)
     drag->anchor_value = (row != REDDO2D_NONE) ? editor->graph_keys[args->at].value : 0.0f;
     for (unsigned int at = 0u; (entry != REDDO2D_NONE) && (at < drag->count); at += 1u)
     {
-        const int pressed = (drag->curves[at].entry == entry) && (drag->curves[at].value == value);
+        // the key of the press gives its place to its twin in a copy
+        const unsigned int own = ((entry != REDDO2D_NONE) && (drag->copies != 0)) ? s_twins[entry] : entry;
+        const int pressed = (drag->curves[at].entry == own) && (drag->curves[at].value == value);
         drag->anchor = pressed ? at : drag->anchor;
     }
     drag->held = drag->count != 0u;
@@ -6202,7 +6235,7 @@ int r2d_skeleton_graph_moved(const R2dSkeletonEditorCfg *args)
     }
     // Ctrl and Alt in a move of keys are Offset of Spine, which moves keys before 0 to the end of the loop
     const int handles = drag->handle != REDDO2D_NONE;
-    const int offsets = !handles && (args->offsets != 0);
+    const int offsets = !handles && (args->offsets != 0) && !drag->copies;
     // A handle follows the pointer, and keys move by whole frames unless free. A drag across the plot is far inside the
     // places of a double
     const double reached = EMBED_CALL(r2d_skeleton_take.shift, R2dSkeletonTakeCfg, .take_read = take,
@@ -6229,7 +6262,7 @@ int r2d_skeleton_graph_moved(const R2dSkeletonEditorCfg *args)
                                : skeleton_editor_rise_snapped(args, pulled, drag->anchor_row, drag->anchor_value,
                                                               drag->anchor != REDDO2D_NONE);
     // Alt in a move of keys carries the keys after them in time, as Shift of Spine does
-    const int carries = !handles && (args->carries != 0);
+    const int carries = !handles && (args->carries != 0) && !drag->copies;
     if ((shift == drag->shift) && (rise == drag->rise) && !turned && (carries == drag->carries) &&
         (offsets == drag->offsets))
     {

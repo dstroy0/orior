@@ -124,17 +124,26 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const R2dSkeletonEditorShown *const shown = args->shown;
     const unsigned int index = work->index;
-    const int control = (work->mods & MOD_CONTROL) != 0u;
+    // Ctrl and Shift at the press copy the selected keys, and Ctrl alone turns the key in the selection
+    const int copies = (work->mods & (MOD_CONTROL | MOD_SHIFT)) == (MOD_CONTROL | MOD_SHIFT);
+    const int control = ((work->mods & MOD_CONTROL) != 0u) && !copies;
     const SkeletonviewPlotPlace place = EMBED_CALL(skeletonview_plot_place, SkeletonviewCtx, .shown = shown,
                                                    .laid = args->laid, .x = work->x, .y = work->y);
     if ((index >= R2D_SKELETONVIEW_PLOT_KEYS) && (index < R2D_SKELETONVIEW_PLOT_KEYS + shown->graph_key_count))
     {
+        if (work->clicks >= 2u)
+        {
+            return EMBED_CALL(r2d_skeleton_graph.deleted, R2dSkeletonEditorCfg,
+                              .at = index - R2D_SKELETONVIEW_PLOT_KEYS)
+                       ? WORK_EDITED
+                       : WORK_TAKEN;
+        }
         (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = index - R2D_SKELETONVIEW_PLOT_KEYS,
                          .adds = control);
         if (!control)
         {
             (void)EMBED_CALL(r2d_skeleton_graph.grabbed, R2dSkeletonEditorCfg, .at = index - R2D_SKELETONVIEW_PLOT_KEYS,
-                             .x = place.frame, .y = place.value);
+                             .x = place.frame, .y = place.value, .copies = copies);
         }
         return WORK_TAKEN;
     }
@@ -166,7 +175,7 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
     // selected key on show draws a box
     const int edits = !control && shown->view_settings[R2D_SKELETON_SETTING_GRAPH_DRAG] &&
                       EMBED_CALL(r2d_skeleton_graph.grabbed, R2dSkeletonEditorCfg, .at = REDDO2D_NONE, .x = place.frame,
-                                 .y = place.value);
+                                 .y = place.value, .copies = copies);
     const int jumps = !control && shown->view_settings[R2D_SKELETON_SETTING_GRAPH_FRAME];
     if (!edits)
     {

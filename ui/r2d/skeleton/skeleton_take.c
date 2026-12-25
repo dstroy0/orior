@@ -144,6 +144,38 @@ void r2d_skeleton_take_carried(const R2dSkeletonTakeCfg *args)
     }
 }
 
+int r2d_skeleton_take_twinned(const R2dSkeletonTakeCfg *args)
+{
+    R2dSkeletonTake *const take = args->take;
+    unsigned int selected = 0u;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        selected += (take->entries[at].selected != 0u) ? 1u : 0u;
+    }
+    if (selected > (R2D_SKELETON_TAKE_KEYS - take->count))
+    {
+        return 0;
+    }
+    unsigned int end = take->count;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        const int twinned = take->entries[at].selected != 0u;
+        args->lines_out[at] = twinned ? end : at;
+        if (!twinned)
+        {
+            continue;
+        }
+        take->entries[end] = take->entries[at];
+        take->entries[at].selected = 0u;
+        // the last lines keep the take in the order of its lines
+        take->entries[end].statement = REDDO2D_NONE;
+        take->carried[end] = 0u;
+        end += 1u;
+    }
+    take->count = end;
+    return 1;
+}
+
 void r2d_skeleton_take_kept(const R2dSkeletonTakeCfg *args)
 {
     const R2dSkeletonTake *const take = args->take_read;

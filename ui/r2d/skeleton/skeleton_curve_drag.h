@@ -26,6 +26,8 @@
 // none. `anchor_row` is the row of the Graph of its curve, and `anchor_value` its value in the plot at the press. The
 // snaps of the drag move that key.
 //
+// `copies` is 1 for a drag that copies the selected keys, and Shift and Offset then do nothing.
+//
 // The cursor ends the record. First comes whether the view gave one. Then comes the place in the take of the key that
 // it was on, REDDO2D_NONE for none. Then come its line from 0, or its lines past the body where `after` is 1, and its
 // column
@@ -38,6 +40,7 @@ typedef struct
     double shift;
     float rise;
     int held;
+    int copies;
     int written;
     unsigned int handle;
     Reddo2dDopesheetEntry kept;

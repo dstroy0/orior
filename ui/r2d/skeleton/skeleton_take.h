@@ -84,6 +84,10 @@ unsigned int r2d_skeleton_take_found(const R2dSkeletonTakeCfg *args);
 void r2d_skeleton_take_marked(const R2dSkeletonTakeCfg *args);
 // The keys with the mark in `carried` move with the selected keys where `carries` is 1, and stay where it is 0
 void r2d_skeleton_take_carried(const R2dSkeletonTakeCfg *args);
+// A twin of each selected key at the end of the take, selected in its place. A move of the twins then copies the keys,
+// and each key stays as it is. A twin has no line, and `found` does not find it. The place of the twin of each key goes
+// into `lines_out`, and a key with no twin gives its own place. 1, or 0 with no room for each twin
+int r2d_skeleton_take_twinned(const R2dSkeletonTakeCfg *args);
 // the keys of the take `take_read` copied into `kept`
 void r2d_skeleton_take_kept(const R2dSkeletonTakeCfg *args);
 // the take `take` given back the keys of `kept_read`
@@ -188,6 +192,7 @@ typedef struct
     unsigned int (*found)(const R2dSkeletonTakeCfg *args);
     void (*marked)(const R2dSkeletonTakeCfg *args);
     void (*carried)(const R2dSkeletonTakeCfg *args);
+    int (*twinned)(const R2dSkeletonTakeCfg *args);
     void (*kept)(const R2dSkeletonTakeCfg *args);
     void (*restored)(const R2dSkeletonTakeCfg *args);
     double (*shift)(const R2dSkeletonTakeCfg *args);
@@ -205,13 +210,15 @@ typedef struct
     void (*value_back)(const R2dSkeletonTakeCfg *args);
     int (*value_put)(const R2dSkeletonTakeCfg *args);
 } R2dSkeletonTakeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTakeNs, filled, found, marked, carried, kept, restored, shift, factor, offset, adjusted,
-                   curved, shaped, copied, pasted, separated, written, lines, value_kept, value_back, value_put);
+EMBED_TABLE_LAYOUT(R2dSkeletonTakeNs, filled, found, marked, carried, twinned, kept, restored, shift, factor, offset,
+                   adjusted, curved, shaped, copied, pasted, separated, written, lines, value_kept, value_back,
+                   value_put);
 EMBED_TABLE_STORAGE R2dSkeletonTakeNs r2d_skeleton_take EMBED_UNUSED = {
     .filled = r2d_skeleton_take_filled,
     .found = r2d_skeleton_take_found,
     .marked = r2d_skeleton_take_marked,
     .carried = r2d_skeleton_take_carried,
+    .twinned = r2d_skeleton_take_twinned,
     .kept = r2d_skeleton_take_kept,
     .restored = r2d_skeleton_take_restored,
     .shift = r2d_skeleton_take_shift,
