@@ -5,7 +5,10 @@
 // full or each box holds one color. Each box gives the mean of its colors to the palette.
 //
 // The cuts are a tree, and a color finds its box down that tree. The indexes of the pixels go through LZW into the
-// file. One cell of this call holds the tree, the codes and the pixels
+// file. One cell of this call holds the tree, the codes and the pixels.
+//
+// A quality above the default moves each color of the palette to the mean of the pixels that are nearest to it. A pixel
+// then takes the nearest color, and not that of its box
 #include "gif.h"
 
 #include "../../platform/platform_pool.h"
@@ -35,6 +38,18 @@
 // the alpha from which a pixel is opaque
 #define GIF_ALPHA_HALF 128
 
+// the passes of the means at the most quality, and those at the step under it
+#define GIF_PASSES_MOST 6u
+#define GIF_PASSES 2u
+
+// the pixels from one color of the palette's work to the next, for each quality from 1. No step divides a row evenly
+static const unsigned char s_steps[GIF_QUALITY_MOST] = {17u, 13u, 11u, 7u, 5u, 3u, 2u, 1u, 1u, 1u};
+// the places of a square of 8 by 8 in the order that spreads them
+static const unsigned char s_pattern[64] = {
+    0u,  32u, 8u,  40u, 2u,  34u, 10u, 42u, 48u, 16u, 56u, 24u, 50u, 18u, 58u, 26u, 12u, 44u, 4u,  36u, 14u, 46u,
+    6u,  38u, 60u, 28u, 52u, 20u, 62u, 30u, 54u, 22u, 3u,  35u, 11u, 43u, 1u,  33u, 9u,  41u, 51u, 19u, 59u, 27u,
+    49u, 17u, 57u, 25u, 15u, 47u, 7u,  39u, 13u, 45u, 5u,  37u, 63u, 31u, 55u, 23u, 61u, 29u, 53u, 21u};
+
 // the version of the format, and the block that says how many times the frames repeat
 static const unsigned char s_version[6] = {'G', 'I', 'F', '8', '9', 'a'};
 static const unsigned char s_repeat[19] = {0x21u, 0xffu, 11u, 'N', 'E', 'T', 'S', 'C', 'A', 'P',
@@ -54,13 +69,17 @@ typedef struct
     unsigned int entry;
 } GifBox;
 
-// The work of a frame: the boxes, the palette, and the codes of LZW. `next` gives the code of a string from the code
-// of its start and its last byte, 0 where none is. `links` holds the place in `next` of each code, for the clear
+// The work of a frame: the boxes, the palette, and the codes of LZW. `refined` is 1 where the colors of the palette
+// left the means of their boxes, and `channels` then has each channel of the palette. `next` gives the code of a string
+// from the code of its start and its last byte, 0 where none is. `links` holds the place in `next` of each code, for
+// the clear
 typedef struct
 {
     GifBox boxes[GIF_BOXES];
     Color palette[GIF_COLORS_MAX];
     unsigned int links[GIF_CODES];
+    int channels[GIF_CHANNELS][GIF_COLORS_MAX];
+    unsigned int refined;
     unsigned int palette_count;
     unsigned int boxes_count;
     unsigned short next[GIF_CODES * GIF_BYTE_VALUES];
@@ -177,12 +196,35 @@ EMBED_INLINE unsigned int gif_cover(Color color)
     return cover;
 }
 
+// The cover `cover` in the range of the option `option`, from 0 to 255
+EMBED_INLINE int gif_alpha_ranged(unsigned int cover, unsigned int option)
+{
+    // half of the distance from the middle, the distance, or twice as much, each far inside an int
+    const int apart = ((int)cover - GIF_ALPHA_HALF) * 2;
+    const int ranged =
+        (option == GIF_ALPHA_COMPRESS) ? (apart / 4) : ((option == GIF_ALPHA_EXPAND) ? apart : (apart / 2));
+    return gif_byte_held(GIF_ALPHA_HALF + ranged);
+}
+
+// What the pattern or the noise adds to the alpha of the pixel `x`, `y`, from -128 to 127
+EMBED_INLINE int gif_alpha_added(unsigned int type, unsigned int x, unsigned int y)
+{
+    // The products wrap, and each bit of the two places goes into the low byte
+    unsigned int mixed = (x * 0x9e3779b1u) ^ (y * 0x85ebca77u);
+    mixed = (mixed ^ (mixed >> 15u)) * 0xc2b2ae3du;
+    mixed ^= mixed >> 13u;
+    // a place of the pattern is below 64, and a byte below 256
+    const int pattern = (4 * (int)s_pattern[((y % 8u) * 8u) + (x % 8u)]) - 126;
+    return (type == GIF_ALPHA_NOISE) ? ((int)(mixed & 0xffu) - 128) : pattern;
+}
+
 // Each pixel of the raster into `taken`: opaque, or 0 for an empty one. `errors` holds two rows of errors of the alpha,
 // and they start clear
 static void gif_pixels_taken(const GifCfg *args, Color *taken, int *errors)
 {
     const unsigned int width = args->width;
     const int strength = (int)args->alpha_dither;
+    const int diffused = args->alpha_type == GIF_ALPHA_DIFFUSION;
     int *here = errors;
     int *below = errors + width + 2u;
     for (unsigned int y = 0u; y < args->height; y += 1u)
@@ -203,10 +245,11 @@ static void gif_pixels_taken(const GifCfg *args, Color *taken, int *errors)
                 continue;
             }
             const unsigned int cover = gif_cover(color);
-            // the cover is a byte, and an int holds it
-            const int wanted = (int)cover + ((here[x + 1u] * strength) / GIF_SHARES);
+            const int added = diffused ? ((here[x + 1u] * strength) / GIF_SHARES)
+                                       : ((gif_alpha_added(args->alpha_type, x, y) * strength) / (int)GIF_DITHER_FULL);
+            const int wanted = gif_alpha_ranged(cover, args->alpha_option) + added;
             const int opaque = (cover == 255u) || (wanted >= GIF_ALPHA_HALF);
-            if ((strength != 0) && (cover != 255u))
+            if (diffused && (strength != 0) && (cover != 255u))
             {
                 gif_error_shared(here, below, x, gif_byte_held(wanted) - (opaque ? 255 : 0));
             }
@@ -346,9 +389,87 @@ static void gif_palette_made(GifWork *work, Color *colors, unsigned long long co
     }
 }
 
-// the place in the palette of the box that the color `color` falls into
+// the place in the palette of the color nearest to `color`, the first of two as near
+static unsigned int gif_entry_near(const GifWork *work, Color color)
+{
+    int apart[GIF_COLORS_MAX];
+    // a channel is a byte, and three squares of a difference fit an int
+    const int blue = (int)gif_channel(color, 0u);
+    const int green = (int)gif_channel(color, 1u);
+    const int red = (int)gif_channel(color, 2u);
+    for (unsigned int entry = 0u; entry < GIF_COLORS_MAX; entry += 1u)
+    {
+        const int one = work->channels[0][entry] - blue;
+        const int two = work->channels[1][entry] - green;
+        const int three = work->channels[2][entry] - red;
+        apart[entry] = (one * one) + (two * two) + (three * three);
+    }
+    unsigned int best = 0u;
+    for (unsigned int entry = 1u; entry < work->palette_count; entry += 1u)
+    {
+        best = (apart[entry] < apart[best]) ? entry : best;
+    }
+    return best;
+}
+
+// the channels of the palette from its colors
+static void gif_channels_put(GifWork *work)
+{
+    for (unsigned int entry = 0u; entry < work->palette_count; entry += 1u)
+    {
+        for (unsigned int axis = 0u; axis < GIF_CHANNELS; axis += 1u)
+        {
+            // a channel is a byte
+            work->channels[axis][entry] = (int)gif_channel(work->palette[entry], axis);
+        }
+    }
+}
+
+// Each color of the palette moved to the mean of the colors that are nearest to it, `passes` times. A pass never adds
+// to the error. A color of the palette with no such color stays
+static void gif_palette_refined(GifWork *work, const Color *colors, unsigned long long count, unsigned int passes)
+{
+    gif_channels_put(work);
+    for (unsigned int pass = 0u; pass < passes; pass += 1u)
+    {
+        unsigned long long sums[GIF_CHANNELS + 1u][GIF_COLORS_MAX];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .val = 0, .bytes = sizeof(sums));
+        Color before = 0u;
+        unsigned int entry = 0u;
+        for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+        {
+            // an opaque color is not 0, and thus the first one finds its place
+            entry = (colors[at] == before) ? entry : gif_entry_near(work, colors[at]);
+            before = colors[at];
+            for (unsigned int axis = 0u; axis < GIF_CHANNELS; axis += 1u)
+            {
+                sums[axis][entry] += gif_channel(before, axis);
+            }
+            sums[GIF_CHANNELS][entry] += 1ULL;
+        }
+        for (unsigned int place = 0u; place < work->palette_count; place += 1u)
+        {
+            const unsigned long long held = sums[GIF_CHANNELS][place];
+            if (held != 0ULL)
+            {
+                // each mean is at most 255
+                work->palette[place] = FORMATS_RGB((unsigned int)((sums[2][place] + (held / 2ULL)) / held),
+                                                   (unsigned int)((sums[1][place] + (held / 2ULL)) / held),
+                                                   (unsigned int)((sums[0][place] + (held / 2ULL)) / held));
+            }
+        }
+        gif_channels_put(work);
+    }
+    work->refined = 1u;
+}
+
+// The place in the palette of the box that the color `color` falls into, or of the nearest color of a refined palette
 EMBED_INLINE unsigned int gif_entry_of(const GifWork *work, Color color)
 {
+    if (work->refined != 0u)
+    {
+        return gif_entry_near(work, color);
+    }
     const GifBox *box = &work->boxes[0];
     while (box->below != 0u)
     {
@@ -538,7 +659,8 @@ unsigned int gif_frame(const GifCfg *args)
     if (!gif_size_taken(args) || (args->raster->width != args->width) || (args->raster->height != args->height) ||
         (args->colors < GIF_COLORS_MIN) || (args->colors > GIF_COLORS_MAX) || (args->color_dither > GIF_DITHER_FULL) ||
         (args->alpha_dither > GIF_DITHER_FULL) || (args->alpha_threshold > 255u) ||
-        (args->ground_kind > GIF_GROUND_FULL) || (args->delay > GIF_DELAY_MAX))
+        (args->alpha_type > GIF_ALPHA_NOISE) || (args->alpha_option > GIF_ALPHA_EXPAND) ||
+        (args->quality > GIF_QUALITY_MOST) || (args->ground_kind > GIF_GROUND_FULL) || (args->delay > GIF_DELAY_MAX))
     {
         return GIF_RANGE;
     }
@@ -563,8 +685,9 @@ unsigned int gif_frame(const GifCfg *args)
     int *const errors = (int *)(void *)(colors + pixels);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = errors, .val = 0, .bytes = errors_bytes);
     gif_pixels_taken(args, taken, errors);
+    const unsigned int quality = (args->quality != 0u) ? args->quality : GIF_QUALITY_DEFAULT;
     unsigned long long opaque = 0ULL;
-    for (unsigned long long at = 0ULL; at < pixels; at += 1ULL)
+    for (unsigned long long at = 0ULL; at < pixels; at += s_steps[quality - 1u])
     {
         // a pixel that is empty leaves its place to the next one
         colors[opaque] = taken[at];
@@ -572,6 +695,12 @@ unsigned int gif_frame(const GifCfg *args)
     }
     const unsigned int empty = (args->ground_kind == GIF_GROUND_FULL) ? 0u : 1u;
     gif_palette_made(work, colors, opaque, args->colors - empty);
+    work->refined = 0u;
+    // a palette below its most colors has each color exactly
+    if ((quality > GIF_QUALITY_DEFAULT) && (work->palette_count == (args->colors - empty)))
+    {
+        gif_palette_refined(work, colors, opaque, (quality == GIF_QUALITY_MOST) ? GIF_PASSES_MOST : GIF_PASSES);
+    }
     unsigned char *const indexes = (unsigned char *)colors;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = errors, .val = 0, .bytes = errors_bytes);
     gif_indexes_put(args, work, taken, indexes, errors);

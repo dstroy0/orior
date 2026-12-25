@@ -26,6 +26,9 @@
 
 _Static_assert(EXPORT_AT(format) == 0u, "skeleton_export.c: a `when` of 0 is the format, which no row needs");
 
+// the samples of a pixel that Multisample AA offers
+static const double s_samples[EXPORT_WORDS] = {0.0, 2.0, 4.0, 8.0, 16.0};
+
 static const ExportRow s_rows[] = {
     {.label = "Extension",
      .form = R2D_SKELETON_EXPORT_TEXT,
@@ -163,7 +166,9 @@ static const ExportRow s_rows[] = {
      .form = R2D_SKELETON_EXPORT_NUMBER,
      .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
      .place = EXPORT_AT(color_dither),
-     .most = 1.0},
+     .most = 100.0,
+     .whole = 1u,
+     .factor = 100.0},
     {.label = "Alpha threshold",
      .form = R2D_SKELETON_EXPORT_NUMBER,
      .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
@@ -174,12 +179,31 @@ static const ExportRow s_rows[] = {
      .form = R2D_SKELETON_EXPORT_NUMBER,
      .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
      .place = EXPORT_AT(alpha_dither),
-     .most = 1.0},
+     .most = 100.0,
+     .whole = 1u,
+     .factor = 100.0},
+    {.label = "Alpha dither type",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(alpha_dither_type),
+     .words = {"Diffusion", "Pattern", "Noise"}},
+    {.label = "Alpha dither option",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(alpha_dither_option),
+     .words = {"Normal", "Compress", "Expand"}},
     {.label = "Background",
      .form = R2D_SKELETON_EXPORT_COLOR,
      .formats = EXPORT_IMAGES,
      .place = EXPORT_AT(background)},
     {.label = "Transparent", .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF), .place = EXPORT_AT(transparent)},
+    {.label = "Quality",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(quality),
+     .least = 1.0,
+     .most = 10.0,
+     .whole = 1u},
     {.label = "FPS",
      .form = R2D_SKELETON_EXPORT_NUMBER,
      .formats = EXPORT_IMAGES,
@@ -214,11 +238,11 @@ static const ExportRow s_rows[] = {
      .most = 11.0,
      .whole = 1u},
     {.label = "Multisample AA",
-     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .form = R2D_SKELETON_EXPORT_CHOICE,
      .formats = EXPORT_IMAGES,
      .place = EXPORT_AT(msaa),
-     .most = 16.0,
-     .whole = 1u},
+     .words = {"None", "2", "4", "8", "16"},
+     .values = s_samples},
     {.label = "Scale",
      .form = R2D_SKELETON_EXPORT_NUMBER,
      .formats = EXPORT_IMAGES,
@@ -310,6 +334,29 @@ static unsigned int export_whole(const Reddo2dExportSettings *settings, size_t p
     return *(const unsigned int *)(const void *)((const unsigned char *)settings + place);
 }
 
+// The word of the choice `row` in the settings. For the choice of a number, it is that of the greatest value that is
+// not above the number
+static unsigned int export_word(const Reddo2dExportSettings *settings, const ExportRow *row)
+{
+    if (row->values == NULL)
+    {
+        return export_whole(settings, row->place);
+    }
+    const double number = *(const double *)(const void *)((const unsigned char *)settings + row->place);
+    unsigned int word = 0u;
+    for (unsigned int at = 1u; (at < EXPORT_WORDS) && (row->words[at] != NULL); at += 1u)
+    {
+        word = (row->values[at] <= number) ? at : word;
+    }
+    return word;
+}
+
+// what the dialog shows of a number of `row`, for each unit of its setting
+static double export_factor(const ExportRow *row)
+{
+    return (row->factor != 0.0) ? row->factor : 1.0;
+}
+
 // the setting of `row` in the record `settings`, which the caller can write
 static void *export_place(Reddo2dExportSettings *settings, const ExportRow *row)
 {
@@ -385,13 +432,14 @@ void r2d_skeleton_export_text(const R2dSkeletonExportCfg *args)
     args->text_out[0] = '\0';
     if (row->form == R2D_SKELETON_EXPORT_CHOICE)
     {
-        const unsigned int word = export_whole(settings, row->place);
+        const unsigned int word = export_word(settings, row);
         const char *const text = (word < EXPORT_WORDS) ? row->words[word] : NULL;
         mmgr_line_put(&line, (text != NULL) ? text : "");
     }
     else if (row->form == R2D_SKELETON_EXPORT_NUMBER)
     {
-        mmgr_line_general(&line, *(const double *)(const void *)place, EXPORT_DIGITS, 0u, EMBED_FALSE);
+        mmgr_line_general(&line, *(const double *)(const void *)place * export_factor(row), EXPORT_DIGITS, 0u,
+                          EMBED_FALSE);
     }
     else if (row->form == R2D_SKELETON_EXPORT_TEXT)
     {
@@ -420,10 +468,15 @@ void r2d_skeleton_export_pressed(const R2dSkeletonExportCfg *args)
     else if (row->form == R2D_SKELETON_EXPORT_CHOICE)
     {
         // each choice of the table has a word, and the turn thus ends
-        unsigned int word = (*place + 1u) % EXPORT_WORDS;
+        unsigned int word = (export_word(args->settings, row) + 1u) % EXPORT_WORDS;
         while (row->words[word] == NULL)
         {
             word = (word + 1u) % EXPORT_WORDS;
+        }
+        if (row->values != NULL)
+        {
+            *(double *)(void *)place = row->values[word];
+            return;
         }
         *place = word;
     }
@@ -563,12 +616,14 @@ int r2d_skeleton_export_typed(const R2dSkeletonExportCfg *args)
     word[args->length] = '\0';
     double *const setting = (double *)place;
     const double typed = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = word + ((act == '=') ? 0u : 1u));
-    const double divided = (typed != 0.0) ? (*setting / typed) : *setting;
-    const double acted = (act == '+')   ? (*setting + typed)
-                         : (act == '*') ? (*setting * typed)
+    const double shown = *setting * export_factor(row);
+    const double divided = (typed != 0.0) ? (shown / typed) : shown;
+    const double acted = (act == '+')   ? (shown + typed)
+                         : (act == '*') ? (shown * typed)
                          : (act == '/') ? divided
                                         : typed;
     const double whole = (row->whole != 0u) ? arith_round(acted) : acted;
-    *setting = (whole < row->least) ? row->least : ((whole > row->most) ? row->most : whole);
+    const double kept = (whole < row->least) ? row->least : ((whole > row->most) ? row->most : whole);
+    *setting = kept / export_factor(row);
     return 1;
 }

@@ -311,8 +311,9 @@ static const Reddo2dExportSettings s_defaults = {.nonessential = 1u,
                                                  .forever = 1u,
                                                  .compression = 6.0,
                                                  .colors = 256.0,
-                                                 .color_dither = 0.75,
-                                                 .alpha_threshold = 1.0,
+                                                 .color_dither = 0.5,
+                                                 .alpha_threshold = 8.0,
+                                                 .alpha_dither = 0.4,
                                                  .alpha_dither_type = 1u,
                                                  .quality = 90.0,
                                                  .transparent = 1u};
@@ -329,6 +330,8 @@ void reddo2d_export_settings_begun(const Reddo2dExportSettingsCfg *args)
     // a binary has no nonessential data, a GIF plays best at 50 frames a second, and a video packs its frames as PNG
     settings->nonessential = binary ? 0u : 1u;
     settings->fps = (args->format == REDDO2D_FORMAT_GIF) ? 50.0 : settings->fps;
+    // the quality of a GIF goes to 10, and that of a JPEG to 100
+    settings->quality = (args->format == REDDO2D_FORMAT_GIF) ? 8.0 : settings->quality;
     settings->encoding = (args->format == REDDO2D_FORMAT_PSD) ? REDDO2D_ENCODING_RLE : REDDO2D_ENCODING_PNG;
     settings->output_type = REDDO2D_OUTPUT_FILE;
 }

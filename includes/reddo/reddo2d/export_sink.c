@@ -204,8 +204,11 @@ static unsigned int sink_gif_put(const Reddo2dExportSinkCfg *args, unsigned int 
                       .raster = args->raster, .colors = sink_whole(settings->colors, GIF_COLORS_MIN, GIF_COLORS_MAX),
                       .color_dither = sink_dither(settings->color_dither),
                       .alpha_threshold = sink_whole(settings->alpha_threshold, 0u, 255u),
-                      .alpha_dither = sink_dither(settings->alpha_dither), .ground_kind = ground, .ground = color,
-                      .delay = delay, .out = args->out, .room = args->room, .size_out = size, .owner = args->owner);
+                      .alpha_dither = sink_dither(settings->alpha_dither), .alpha_type = settings->alpha_dither_type,
+                      .alpha_option = settings->alpha_dither_option,
+                      .quality = sink_whole(settings->quality, 1u, GIF_QUALITY_MOST), .ground_kind = ground,
+                      .ground = color, .delay = delay, .out = args->out, .room = args->room, .size_out = size,
+                      .owner = args->owner);
 }
 
 // The frame of `args` encoded into its room at `from`, with its bytes into `size`. The colors of a raster with an alpha

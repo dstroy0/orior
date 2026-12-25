@@ -170,6 +170,22 @@ static void values_checked(void)
     cli_check(typed("Scale", "200") && typed("Scale", "/4") && text_is("Scale", "50"), "a number takes an act");
     cli_check(!typed("Scale", "wide") && text_is("Scale", "50"), "a word is no number");
     cli_check(typed("Range end", "-1") && text_is("Range end", "-1"), "a range with no end is -1");
+    cli_check(text_is("Color dither", "50") && typed("Color dither", "+25") && (s_settings.color_dither == 0.75) &&
+                  text_is("Color dither", "75") && typed("Color dither", "300") && (s_settings.color_dither == 1.0),
+              "a dither shows in hundredths");
+    cli_check(text_is("Quality", "8") && typed("Quality", "40") && text_is("Quality", "10"),
+              "the quality of a GIF goes to 10");
+    s_settings.msaa = 5.0;
+    const int near = text_is("Multisample AA", "4");
+    pressed("Multisample AA");
+    cli_check(near && (s_settings.msaa == 8.0) && text_is("Multisample AA", "8"),
+              "a choice of numbers shows the one below its setting, and a press takes the next one");
+    pressed("Multisample AA");
+    pressed("Multisample AA");
+    cli_check((s_settings.msaa == 0.0) && text_is("Multisample AA", "None"),
+              "the choice goes from its last number to its first one");
+    cli_check(text_is("Alpha dither type", "Pattern") && text_is("Alpha dither option", "Normal"),
+              "the alpha dither has a type and an option");
 }
 
 static void colors_checked(void)

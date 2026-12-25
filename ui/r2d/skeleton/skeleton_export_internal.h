@@ -13,8 +13,10 @@
 // row of an export of animations. `when` is the place of the setting that the row needs, and `when_is` its value. With
 // a `when` of 0 the row needs none. Then come the words of a choice, NULL for a value that the dialog does not offer.
 //
-// A number has its least and its most, and `whole` is 1 for a whole number. Last are the room of a text, and the place
-// of the count of a list
+// A number has its least and its most, and `whole` is 1 for a whole number. The dialog shows the setting times
+// `factor`, where that is not 0. The choice of a number has the `values` of its words, from the least one up.
+//
+// Last are the room of a text, and the place of the count of a list
 typedef struct
 {
     const char *label;
@@ -28,6 +30,8 @@ typedef struct
     double least;
     double most;
     unsigned int whole;
+    double factor;
+    const double *values;
     size_t room;
     size_t count_place;
 } ExportRow;

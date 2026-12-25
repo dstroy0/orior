@@ -17,6 +17,8 @@ extern void test_more_colors_than_the_palette_take_close_colors(void);
 extern void test_the_color_dither_keeps_the_mean_of_an_area(void);
 extern void test_each_ground_makes_a_translucent_pixel_as_it_says(void);
 extern void test_the_alpha_dither_keeps_the_share_of_a_translucent_area(void);
+extern void test_each_way_and_range_of_the_alpha_dither(void);
+extern void test_a_higher_quality_gives_nearer_colors(void);
 extern void test_a_head_three_frames_and_an_end_are_a_whole_file(void);
 extern void test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse(void);
 
@@ -106,6 +108,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_alpha_dither_keeps_the_share_of_a_translucent_area");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_way_and_range_of_the_alpha_dither");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_higher_quality_gives_nearer_colors");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_head_three_frames_and_an_end_are_a_whole_file");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse");
@@ -125,8 +131,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_color_dither_keeps_the_mean_of_an_area, "test_the_color_dither_keeps_the_mean_of_an_area", 339);
   run_test(test_each_ground_makes_a_translucent_pixel_as_it_says, "test_each_ground_makes_a_translucent_pixel_as_it_says", 373);
   run_test(test_the_alpha_dither_keeps_the_share_of_a_translucent_area, "test_the_alpha_dither_keeps_the_share_of_a_translucent_area", 405);
-  run_test(test_a_head_three_frames_and_an_end_are_a_whole_file, "test_a_head_three_frames_and_an_end_are_a_whole_file", 446);
-  run_test(test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse, "test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse", 473);
+  run_test(test_each_way_and_range_of_the_alpha_dither, "test_each_way_and_range_of_the_alpha_dither", 457);
+  run_test(test_a_higher_quality_gives_nearer_colors, "test_a_higher_quality_gives_nearer_colors", 472);
+  run_test(test_a_head_three_frames_and_an_end_are_a_whole_file, "test_a_head_three_frames_and_an_end_are_a_whole_file", 512);
+  run_test(test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse, "test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse", 539);
 
   return UNITY_END();
 }

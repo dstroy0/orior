@@ -431,6 +431,72 @@ void test_the_alpha_dither_keeps_the_share_of_a_translucent_area(void)
     }
 }
 
+// the opaque pixels of a frame of white at `alpha`, by the way, the range and the strength of the alpha dither
+static unsigned int opaque_of(unsigned int alpha, unsigned int type, unsigned int option, unsigned int strength)
+{
+    unsigned long long size = 0ULL;
+    for (unsigned int at = 0u; at < (128u * 128u); at += 1u)
+    {
+        s_pixels[at] = alpha * 0x01010101u;
+    }
+    s_size = 0ULL;
+    s_at = 0ULL;
+    GifCfg call = frame_call(128u, 128u, &size);
+    call.alpha_dither = strength;
+    call.alpha_type = type;
+    call.alpha_option = option;
+    frame_round(&call);
+    unsigned int opaque = 0u;
+    for (unsigned int at = 0u; at < (128u * 128u); at += 1u)
+    {
+        opaque += (s_read[at] != 0u) ? 1u : 0u;
+    }
+    return opaque;
+}
+
+void test_each_way_and_range_of_the_alpha_dither(void)
+{
+    // 16384 pixels at a quarter: 4096 are opaque
+    TEST_ASSERT_EQUAL_UINT(4096u, opaque_of(64u, GIF_ALPHA_PATTERN, GIF_ALPHA_NORMAL, GIF_DITHER_FULL));
+    TEST_ASSERT_INT_WITHIN(400, 4096, (int)opaque_of(64u, GIF_ALPHA_NOISE, GIF_ALPHA_NORMAL, GIF_DITHER_FULL));
+    TEST_ASSERT_INT_WITHIN(200, 4096, (int)opaque_of(64u, GIF_ALPHA_DIFFUSION, GIF_ALPHA_NORMAL, GIF_DITHER_FULL));
+    // at half of the strength, a quarter is outside the range of the dither, and a compressed range takes it in
+    TEST_ASSERT_EQUAL_UINT(0u, opaque_of(64u, GIF_ALPHA_PATTERN, GIF_ALPHA_NORMAL, GIF_DITHER_FULL / 2u));
+    TEST_ASSERT_TRUE(opaque_of(64u, GIF_ALPHA_PATTERN, GIF_ALPHA_COMPRESS, GIF_DITHER_FULL / 2u) > 2048u);
+    // an expanded range puts a quarter at 0, and an alpha of 0 or of 255 has no dither in any range
+    TEST_ASSERT_EQUAL_UINT(0u, opaque_of(64u, GIF_ALPHA_PATTERN, GIF_ALPHA_EXPAND, GIF_DITHER_FULL));
+    TEST_ASSERT_EQUAL_UINT(0u, opaque_of(0u, GIF_ALPHA_NOISE, GIF_ALPHA_COMPRESS, GIF_DITHER_FULL));
+    TEST_ASSERT_EQUAL_UINT(16384u, opaque_of(255u, GIF_ALPHA_NOISE, GIF_ALPHA_COMPRESS, GIF_DITHER_FULL));
+}
+
+void test_a_higher_quality_gives_nearer_colors(void)
+{
+    unsigned long long size = 0ULL;
+    // three waves of colors with no two equal steps
+    for (unsigned int at = 0u; at < (256u * 256u); at += 1u)
+    {
+        const unsigned int x = at % 256u;
+        const unsigned int y = at / 256u;
+        s_pixels[at] = FORMATS_RGB((x * x) >> 8u, (y * x) >> 8u, ((255u - y) * (255u - y)) >> 8u);
+    }
+    unsigned long long errors[GIF_QUALITY_MOST + 1u] = {0ULL};
+    for (unsigned int quality = 0u; quality <= GIF_QUALITY_MOST; quality += 1u)
+    {
+        s_size = 0ULL;
+        s_at = 0ULL;
+        GifCfg call = frame_call(256u, 256u, &size);
+        call.ground_kind = GIF_GROUND_FULL;
+        call.colors = 32u;
+        call.quality = quality;
+        frame_round(&call);
+        errors[quality] = error_of(256u * 256u);
+    }
+    TEST_ASSERT_TRUE(errors[0] == errors[GIF_QUALITY_DEFAULT]);
+    TEST_ASSERT_TRUE(errors[1] > errors[8]);
+    TEST_ASSERT_TRUE(errors[9] < errors[8]);
+    TEST_ASSERT_TRUE(errors[10] <= errors[9]);
+}
+
 // the pixels of the frame `frame` of a file of 64 by 48: a square of 128 colors that moves over empty pixels
 static void square_put(unsigned int frame)
 {
@@ -486,6 +552,15 @@ void test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse(void)
     TEST_ASSERT_EQUAL_UINT(GIF_RANGE, formats_gif.frame(&wrong));
     wrong = call;
     wrong.alpha_dither = GIF_DITHER_FULL + 1u;
+    TEST_ASSERT_EQUAL_UINT(GIF_RANGE, formats_gif.frame(&wrong));
+    wrong = call;
+    wrong.alpha_type = GIF_ALPHA_NOISE + 1u;
+    TEST_ASSERT_EQUAL_UINT(GIF_RANGE, formats_gif.frame(&wrong));
+    wrong = call;
+    wrong.alpha_option = GIF_ALPHA_EXPAND + 1u;
+    TEST_ASSERT_EQUAL_UINT(GIF_RANGE, formats_gif.frame(&wrong));
+    wrong = call;
+    wrong.quality = GIF_QUALITY_MOST + 1u;
     TEST_ASSERT_EQUAL_UINT(GIF_RANGE, formats_gif.frame(&wrong));
     wrong = call;
     wrong.alpha_threshold = 256u;

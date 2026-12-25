@@ -34,6 +34,21 @@ typedef struct GifCfg GifCfg;
 #define GIF_GROUND_MATTE 1u
 #define GIF_GROUND_FULL 2u
 
+// The ways to dither the alpha. A diffusion shares the error of a pixel with the pixels after it. A pattern compares
+// each pixel with its place in a square of 8 by 8. A noise compares each pixel with a number of its own
+#define GIF_ALPHA_DIFFUSION 0u
+#define GIF_ALPHA_PATTERN 1u
+#define GIF_ALPHA_NOISE 2u
+// The range of the alpha that a dither spreads. A compressed range is half as wide round the middle, and thus more of
+// the translucent pixels go apart. An expanded range is twice as wide, and thus fewer do
+#define GIF_ALPHA_NORMAL 0u
+#define GIF_ALPHA_COMPRESS 1u
+#define GIF_ALPHA_EXPAND 2u
+// The most quality of a palette, and that of a call with 0. Below it the palette comes from a part of the pixels. Above
+// it, each color of the palette moves to the mean of the pixels that are nearest to it
+#define GIF_QUALITY_MOST 10u
+#define GIF_QUALITY_DEFAULT 8u
+
 // The answers of a write. The first is a write that put its bytes. Then a value outside its range, and bytes that do
 // not fit the room. Last, a write with no cell for its work
 #define GIF_WRITTEN 0u
@@ -51,7 +66,10 @@ unsigned long long gif_frame_bound(const GifCfg *args);
 // The palette holds `colors` colors at most. The call takes its cell from `owner` and gives it back before it returns.
 //
 // An alpha below `alpha_threshold` makes the pixel empty before the ground. Each dither is a strength from 0 to
-// GIF_DITHER_FULL. The answer is GIF_WRITTEN, or why not:
+// GIF_DITHER_FULL. `alpha_type` and `alpha_option` are the way and the range of the alpha dither. `quality` is from 1
+// to GIF_QUALITY_MOST, with 0 for the default.
+//
+// The answer is GIF_WRITTEN, or why not:
 // - GIF_RANGE for a value outside its range.
 // - GIF_LARGE for a room below the bound of the frame.
 // - GIF_NO_CELL where the pool has no cell for the work.
@@ -70,6 +88,9 @@ struct GifCfg
     unsigned int color_dither;
     unsigned int alpha_threshold;
     unsigned int alpha_dither;
+    unsigned int alpha_type;
+    unsigned int alpha_option;
+    unsigned int quality;
     unsigned int ground_kind;
     Color ground;
     unsigned int delay;
