@@ -19,6 +19,8 @@ typedef struct Reddo2dNinepatchCfg Reddo2dNinepatchCfg;
 unsigned int reddo2d_ninepatch_read(const Reddo2dNinepatchCfg *args);
 // the edge of `raster` taken off, and its other pixels put together at the start of its pixels
 void reddo2d_ninepatch_stripped(const Reddo2dNinepatchCfg *args);
+// the lines of the split and the pad of `image` drawn on the edge of `raster`, which is clear there
+void reddo2d_ninepatch_drawn(const Reddo2dNinepatchCfg *args);
 
 struct Reddo2dNinepatchCfg
 {
@@ -31,11 +33,13 @@ typedef struct
 {
     unsigned int (*read)(const Reddo2dNinepatchCfg *args);
     void (*stripped)(const Reddo2dNinepatchCfg *args);
+    void (*drawn)(const Reddo2dNinepatchCfg *args);
 } Reddo2dNinepatchNs;
-EMBED_TABLE_LAYOUT(Reddo2dNinepatchNs, read, stripped);
+EMBED_TABLE_LAYOUT(Reddo2dNinepatchNs, read, stripped, drawn);
 EMBED_TABLE_STORAGE Reddo2dNinepatchNs reddo2d_ninepatch EMBED_UNUSED = {
     .read = reddo2d_ninepatch_read,
     .stripped = reddo2d_ninepatch_stripped,
+    .drawn = reddo2d_ninepatch_drawn,
 };
 
 #endif

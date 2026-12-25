@@ -1,13 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// folder_images_test.c: the check of the pack of a folder of images. The check writes a tree of PNG files with some
-// `pack.json` files. Each folder has pages of its own, and a folder takes the settings of the folder above it. The
-// settings that change the names and the groups each have a case, and so do a ninepatch and the refusals
+// folder_images_test.c: the check of the pack of a folder of images, and of the unpack of its atlas. The check writes a
+// tree of PNG files with some `pack.json` files. Each folder has pages of its own, and a folder takes the settings of
+// the folder above it. The settings that change the names and the groups each have a case, and so do a ninepatch and
+// the refusals
 #include "../../../../../../includes/platform/platform.h"
 
 #include "../../../../../../includes/reddo/reddo2d/atlas.h"
+#include "../../../../../../includes/reddo/reddo2d/atlas_unpack.h"
 #include "../../../../../../includes/reddo/reddo2d/export.h"
 
+#include "../../../../../../includes/reddo/reddo2d/image_file.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"
 
@@ -213,10 +216,11 @@ static void patches_checked(void)
                   (panel.pad[2] == -1) && (panel.pad[3] == -1),
               "the lines of a ninepatch are its split and its pad");
     s_patch[6] = 0xff000000u;
-    raster_written("patch/panel.9.png", &raster);
-    cli_check((packed("patch", "patched", NULL) == REDDO2D_UNREAD) &&
+    folder_made("wrongpatch");
+    raster_written("wrongpatch/panel.9.png", &raster);
+    cli_check((packed("wrongpatch", "refused", NULL) == REDDO2D_UNREAD) &&
                   EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_refused, .cap = REDDO2D_ART_PATH,
-                             .other = "patch/panel.9.png", .other_len = 17u),
+                             .other = "wrongpatch/panel.9.png", .other_len = 22u),
               "a second line at one side refuses with the path of the file");
 }
 
@@ -291,6 +295,105 @@ static void source_checked(void)
               "Attachments packs the images on show alone, and an atlas for each skeleton has its name");
 }
 
+// the atlas `relative` of the check unpacked into the folder `out` of the check
+static unsigned int unpacked(const char *relative, const char *out, unsigned int *count)
+{
+    char path[PATH_MAX_LEN];
+    char into[PATH_MAX_LEN];
+    path_of(relative, path);
+    path_of(out, into);
+    return EMBED_CALL(reddo2d_atlas_unpack.unpacked, Reddo2dAtlasUnpackCfg, .path = path, .out = into,
+                      .count_out = count, .refused_out = s_refused, .line_out = &s_line, .owner = g_view_owner);
+}
+
+// 1 where no channel of the `count` pixels at `one` and `other` differs by more than 1. A color that goes through its
+// alpha and back is that near to itself
+static int pixels_near(const Color *one, const Color *other, unsigned int count)
+{
+    int near = 1;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        for (unsigned int shift = 0u; shift < 32u; shift += 8u)
+        {
+            // a channel is a byte, and the difference of two fits an int
+            const int apart = (int)((one[at] >> shift) & 0xffu) - (int)((other[at] >> shift) & 0xffu);
+            near = near && (apart >= -1) && (apart <= 1);
+        }
+    }
+    return near;
+}
+
+// 1 where the image files `one` and `other` of the check have the same size and the same pixels, within a rounding
+static int images_same(const char *one, const char *other)
+{
+    static Color s_pixels[2][CHECK_SIDE * CHECK_SIDE];
+    const char *const names[2] = {one, other};
+    Raster rasters[2] = {{.pixels = s_pixels[0]}, {.pixels = s_pixels[1]}};
+    int read = 1;
+    for (unsigned int at = 0u; read && (at < 2u); at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        path_of(names[at], path);
+        read = (EMBED_CALL(reddo2d_image_file.sized, Reddo2dImageFileCfg, .path = path, .width_out = &rasters[at].width,
+                           .height_out = &rasters[at].height, .owner = g_view_owner) == REDDO2D_READ) &&
+               ((rasters[at].width * rasters[at].height) <= (CHECK_SIDE * CHECK_SIDE)) &&
+               (EMBED_CALL(reddo2d_image_file.read, Reddo2dImageFileCfg, .path = path, .raster = &rasters[at],
+                           .owner = g_view_owner) == REDDO2D_READ);
+    }
+    return read && (rasters[0].width == rasters[1].width) && (rasters[0].height == rasters[1].height) &&
+           pixels_near(s_pixels[0], s_pixels[1], rasters[0].width * rasters[0].height);
+}
+
+static void unpack_checked(void)
+{
+    // three bars, which a page of 16 pixels across takes with a turn. No two pixels of one have the same color
+    static Color s_bar[56];
+    folder_made("bars/deep");
+    for (unsigned int bar = 0u; bar < 3u; bar += 1u)
+    {
+        static const char *const s_names[] = {"bars/one_1.png", "bars/one_2.png", "bars/deep/three.png"};
+        for (unsigned int at = 0u; at < 56u; at += 1u)
+        {
+            // the first column and the last line are clear, and the alpha of the others is 255 or 128
+            const int clear = ((at % 14u) == 0u) || (at >= 42u);
+            s_bar[at] = clear ? 0u : ((((at % 2u) == 0u) ? 0xff000000u : 0x80000000u) | (at * 0x040000u) | (bar * 60u));
+        }
+        const Raster raster = {.width = 14u, .height = 4u, .pixels = s_bar};
+        raster_written(s_names[bar], &raster);
+    }
+    packer_begun();
+    s_packer.combine_folders = 1u;
+    s_packer.use_indexes = 1u;
+    s_packer.premultiply = 0u;
+    s_packer.bleed = 0u;
+    s_packer.most[0] = 16.0;
+    s_packer.most[1] = 32.0;
+    unsigned int count = 0u;
+    const unsigned int answer = packed("bars", "barred", NULL);
+    cli_check((answer == REDDO2D_READ) && (atlas_read("barred/ui.atlas") == 3u) &&
+                  ((s_regions[0].rotate + s_regions[1].rotate + s_regions[2].rotate) > 0.0f),
+              "a bar turns on a page that is not wide");
+    cli_check((unpacked("barred/ui.atlas", "unbarred", &count) == REDDO2D_READ) && (count == 3u) &&
+                  images_same("bars/one_1.png", "unbarred/one_1.png") &&
+                  images_same("bars/one_2.png", "unbarred/one_2.png") &&
+                  images_same("bars/deep/three.png", "unbarred/deep/three.png"),
+              "the unpack gives each image back, with no turn and with its whitespace");
+    s_packer.premultiply = 1u;
+    cli_check((packed("bars", "carried", NULL) == REDDO2D_READ) &&
+                  (unpacked("carried/ui.atlas", "uncarried", &count) == REDDO2D_READ) &&
+                  images_same("bars/deep/three.png", "uncarried/deep/three.png"),
+              "the colors of a page with pma go back to straight ones");
+    cli_check((unpacked("patched/ui.atlas", "unpatched", &count) == REDDO2D_READ) && (count == 1u) &&
+                  images_same("patch/panel.9.png", "unpatched/panel.9.png"),
+              "a ninepatch comes back with its lines");
+    text_written("barred/out.atlas", "ui.png\nsize:16,16\na\nbounds:0,0,2,2\n../../b\nbounds:0,0,2,2\n");
+    cli_check((unpacked("barred/out.atlas", "unsafe", &count) == REDDO2D_UNKNOWN) && (s_line == 5u),
+              "a name that goes out of the folder refuses at its line");
+    text_written("barred/past.atlas", "ui.png\nsize:16,16\na\nbounds:10,0,20,2\n");
+    cli_check((unpacked("barred/past.atlas", "unsafe", &count) == REDDO2D_RANGE) && (s_line == 3u),
+              "a region past its page refuses at its line");
+}
+
 static void refused_checked(void)
 {
     packer_begun();
@@ -322,6 +425,7 @@ int program_main(int argument_count, char **argument_values)
     patches_checked();
     meshes_checked();
     source_checked();
+    unpack_checked();
     refused_checked();
     cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of a pack goes back, after a refusal too");
     return cli_on_check();

@@ -90,6 +90,35 @@ unsigned int reddo2d_ninepatch_read(const Reddo2dNinepatchCfg *args)
     return REDDO2D_READ;
 }
 
+// The line of the numbers `numbers` drawn on the `count` pixels at `pixels`, `step` apart. A number below 0 has no line
+static void ninepatch_line_drawn(Color *pixels, size_t step, unsigned int count, const embed_i32 *numbers)
+{
+    const int there = (numbers[0] >= 0) && (numbers[1] >= 0);
+    // a side of an image is far inside an int, and a line past it has no pixel
+    const embed_i32 end = (embed_i32)count - 1 - numbers[1];
+    for (embed_i32 at = numbers[0] + 1; there && (at < end); at += 1)
+    {
+        pixels[(size_t)at * step] = NINEPATCH_BLACK;
+    }
+}
+
+void reddo2d_ninepatch_drawn(const Reddo2dNinepatchCfg *args)
+{
+    const Raster *const raster = args->raster;
+    const Reddo2dAtlasImage *const image = args->image;
+    const size_t stride = raster->width;
+    if (image->has_split != 0u)
+    {
+        ninepatch_line_drawn(raster->pixels, 1u, raster->width, image->split);
+        ninepatch_line_drawn(raster->pixels, stride, raster->height, image->split + 2);
+    }
+    if (image->has_pad != 0u)
+    {
+        ninepatch_line_drawn(raster->pixels + ((raster->height - 1u) * stride), 1u, raster->width, image->pad);
+        ninepatch_line_drawn(raster->pixels + (stride - 1u), stride, raster->height, image->pad + 2);
+    }
+}
+
 void reddo2d_ninepatch_stripped(const Reddo2dNinepatchCfg *args)
 {
     Raster *const raster = args->raster;
