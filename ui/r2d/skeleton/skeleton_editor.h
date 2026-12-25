@@ -52,6 +52,8 @@
 #include "skeleton_constraint_rule.h"
 #include "skeleton_curves.h"
 #include "skeleton_event_field.h"
+#include "skeleton_export.h"
+#include "skeleton_exporter.h"
 #include "skeleton_favor_keys.h"
 #include "skeleton_filter.h"
 #include "skeleton_ghost.h"
@@ -168,7 +170,8 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_PANE_METRICS 8u
 #define R2D_SKELETON_PANE_OUTLINE 9u
 #define R2D_SKELETON_PANE_TIMELINE 10u
-#define R2D_SKELETON_PANES 11u
+#define R2D_SKELETON_PANE_EXPORT 11u
+#define R2D_SKELETON_PANES 12u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct
@@ -523,10 +526,12 @@ typedef struct
 #define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_TINT + R2D_SKELETON_TINT_FIELDS)
 // the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
+// the fields of the rows of the Export pane, and last that of its output folder (skeleton_exporter.h)
+#define R2D_SKELETON_FIELD_EXPORT (R2D_SKELETON_FIELD_CONSTRAINT + R2D_SKELETON_CONSTRAINT_ROWS)
 // The fields of the numbers of the sliders of the floating panes: R2D_SKELETON_PANE_SLIDERS for each pane, in the order
 // of the panes (skeleton_editor.c)
 #define R2D_SKELETON_PANE_SLIDERS 16u
-#define R2D_SKELETON_FIELD_SLIDER (R2D_SKELETON_FIELD_CONSTRAINT + R2D_SKELETON_CONSTRAINT_ROWS)
+#define R2D_SKELETON_FIELD_SLIDER (R2D_SKELETON_FIELD_EXPORT + R2D_SKELETON_EXPORT_ROWS + 1u)
 #define R2D_SKELETON_SLIDER(pane_, at_) (R2D_SKELETON_FIELD_SLIDER + ((pane_) * R2D_SKELETON_PANE_SLIDERS) + (at_))
 #define R2D_SKELETON_FIELD_DIGITS 7u
 
@@ -954,6 +959,8 @@ typedef struct
     R2dSkeletonGhostsShown ghosts;
     R2dSkeletonMetricsShown metrics;
     R2dSkeletonOutlineShown outline;
+    // the Export pane
+    R2dSkeletonExporterShown exporter;
     // the text of the toast, empty for none
     const char *toast;
     R2dSkeletonTimelineShown timeline;
@@ -1904,6 +1911,20 @@ EMBED_TABLE_LAYOUT(R2dSkeletonOutlineNs, shone, ghosted);
 EMBED_TABLE_STORAGE R2dSkeletonOutlineNs r2d_skeleton_outline EMBED_UNUSED = {
     .shone = r2d_skeleton_outline_shone,
     .ghosted = r2d_skeleton_outline_ghosted,
+};
+
+// The skeleton of the view `key` exported by the settings of the Export pane, or by those of the last export where `on`
+// is 1. The current animation, the current skins and the current pose are those of the viewport. 1, or 0 where a task
+// of the pane runs (skeleton_editor.c)
+int r2d_skeleton_exports_ran(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*ran)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonExportsNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonExportsNs, ran);
+EMBED_TABLE_STORAGE R2dSkeletonExportsNs r2d_skeleton_exports EMBED_UNUSED = {
+    .ran = r2d_skeleton_exports_ran,
 };
 
 // The viewport option `at` turned on or off: a kind times R2D_SKELETON_OPTION_COLUMNS, and then the column

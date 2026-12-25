@@ -83,8 +83,8 @@ const ToolbarButton *r2d_toolbar_entry(unsigned int at)
 
 // the command of each floating pane in the menu Window, in the order of R2D_SKELETON_PANE_*
 static const char *const s_pane_commands[R2D_SKELETON_PANES] = {
-    "r2d-preview",    "r2d-weights",  "r2d-mesh-tools", "r2d-animations", "r2d-skins",   "r2d-playback",
-    "r2d-slot-color", "r2d-ghosting", "r2d-metrics",    "r2d-outline",    "r2d-timeline"};
+    "r2d-preview",    "r2d-weights",  "r2d-mesh-tools", "r2d-animations", "r2d-skins",    "r2d-playback",
+    "r2d-slot-color", "r2d-ghosting", "r2d-metrics",    "r2d-outline",    "r2d-timeline", "r2d-export"};
 
 // The tools of the strip at their places. Each opens no menu and has no side pane. The label of a tool is the label of
 // its command in the menus, and a press runs that command
@@ -237,8 +237,10 @@ int r2d_toolbar_off(const R2dReadCfg *args)
     {
         const int gamed =
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->text, .other = R2D_COMMAND_GAME, .cap = LABEL_MAX_LEN);
+        const int repeats = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->text, .other = R2D_COMMAND_EXPORT_AGAIN,
+                                       .cap = LABEL_MAX_LEN);
         return (gamed && !r2d->game) || r2d_tool_foreign(args) ||
-               (r2d->game && (r2d_panes_place(args->text) < R2D_SKELETON_PANES));
+               (r2d->game && (repeats || (r2d_panes_place(args->text) < R2D_SKELETON_PANES)));
     }
     if (r2d->game)
     {

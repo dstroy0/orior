@@ -57,6 +57,8 @@
 // the command of that menu that opens and closes Preferences
 #define R2D_COMMAND_PREFERENCES "r2d-preferences"
 #define R2D_COMMAND_CONSOLE "r2d-console"
+// the command that runs the last export again, with the settings that it had
+#define R2D_COMMAND_EXPORT_AGAIN "r2d-export-again"
 #define R2D_COMMAND_PROJECT "r2d-project"
 // the commands that put the Scene and the Game on show
 #define R2D_COMMAND_SCENE "r2d-scene"

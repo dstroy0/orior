@@ -365,7 +365,7 @@ static R2dSkeletonPanesShown s_panes = {
     .order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS, R2D_SKELETON_PANE_MESH_TOOLS,
               R2D_SKELETON_PANE_ANIMATIONS, R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
               R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING, R2D_SKELETON_PANE_METRICS,
-              R2D_SKELETON_PANE_OUTLINE, R2D_SKELETON_PANE_TIMELINE}};
+              R2D_SKELETON_PANE_OUTLINE, R2D_SKELETON_PANE_TIMELINE, R2D_SKELETON_PANE_EXPORT}};
 static void pane_opened(unsigned int pane);
 
 // The skins on show in the viewport, as the Skins view of Spine keeps them. A read of the text can move a skin in its
@@ -441,6 +441,8 @@ static int skeleton_editor_slider_stepped(unsigned int at, float steps);
 // numbers as the view shows them
 static void skeleton_editor_metrics_followed(void);
 static R2dSkeletonMetricsShown skeleton_editor_metrics_shown(void);
+// the Export pane as the view shows it (skeleton_exporter.c)
+static R2dSkeletonExporterShown skeleton_editor_exporter_shown(void);
 // The ghosts made again where what they show changed, and 1 while they need the pose bake to stay open
 // (skeleton_editor.c). Then come `Ghosting` as the view shows it, a row of the images of the ghosts, and the end of the
 // drag of a slider. The last two are the color `at` of `Ghosting`, 0xRRGGBBAA, and that color put at `color`
@@ -1838,6 +1840,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .playback = skeleton_editor_playback_shown(),
         .ghosts = skeleton_editor_ghosts_shown(),
         .metrics = skeleton_editor_metrics_shown(),
+        .exporter = skeleton_editor_exporter_shown(),
         .outline = skeleton_editor_outline_shown(),
         .toast = s_toast.text,
         .timeline = skeleton_editor_timeline_shown(),
@@ -7689,7 +7692,31 @@ static int field_evented(unsigned int field)
 // 1 where the field `field` is one of a constraint
 static int field_constrained(unsigned int field)
 {
-    return (field >= R2D_SKELETON_FIELD_CONSTRAINT) && (field < R2D_SKELETON_FIELD_SLIDER);
+    return (field >= R2D_SKELETON_FIELD_CONSTRAINT) && (field < R2D_SKELETON_FIELD_EXPORT);
+}
+
+// 1 where the field `field` is one of the Export pane
+static int field_exported(unsigned int field)
+{
+    return (field >= R2D_SKELETON_FIELD_EXPORT) && (field < R2D_SKELETON_FIELD_SLIDER);
+}
+
+// The text of the field `field` of the Export pane. A text that has no room in a field gives NULL
+static const char *field_export_text(unsigned int field)
+{
+    const char *const text =
+        EMBED_CALL(r2d_skeleton_exporter.text, R2dSkeletonExporterCfg, .at = field - R2D_SKELETON_FIELD_EXPORT);
+    const int fits = (text != NULL) && (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = REDDO2D_ART_PATH) <
+                                        R2D_SKELETON_FIELD_LONG);
+    return fits ? text : NULL;
+}
+
+// the typed text of the open field put into the settings of the Export pane
+static void field_export_put(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    EMBED_CALL(r2d_skeleton_exporter.typed, R2dSkeletonExporterCfg, .at = editor->field - R2D_SKELETON_FIELD_EXPORT,
+               .text = editor->field_text, .length = editor->field_length);
 }
 
 // 1 where the field `field` is the number of a slider of a floating pane
@@ -7709,7 +7736,7 @@ static int field_replaces(unsigned int field)
 static int field_worded(unsigned int field)
 {
     return (field == R2D_SKELETON_FIELD_RENAME) || (field == R2D_SKELETON_FIELD_SEARCH) || field_replaces(field) ||
-           (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
+           field_exported(field) || (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
            (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_AUDIO));
 }
 
@@ -7753,6 +7780,10 @@ static void field_value_opened(unsigned int field)
     else if (field_constrained(field))
     {
         text = skeleton_editor_constraint_text(field - R2D_SKELETON_FIELD_CONSTRAINT);
+    }
+    else if (field_exported(field))
+    {
+        text = field_export_text(field);
     }
     else if (field_slides(field))
     {
@@ -7884,6 +7915,11 @@ static int field_put(void)
         return skeleton_editor_constraint_typed(field - R2D_SKELETON_FIELD_CONSTRAINT, editor->field_text,
                                                 editor->field_length);
     }
+    if (field_exported(field))
+    {
+        field_export_put();
+        return 0;
+    }
     if (field_slides(field))
     {
         return skeleton_editor_slider_typed(field - R2D_SKELETON_FIELD_SLIDER, editor->field_text,
@@ -8011,6 +8047,11 @@ void r2d_skeleton_field_closed(const R2dSkeletonEditorCfg *args)
         // a press on an option of the pane keeps the typed name
         editor->field_text[editor->field_length] = '\0';
         skeleton_editor_tree_name_typed(editor->field_text);
+    }
+    if (editor->field_open && field_exported(editor->field))
+    {
+        // a press on Export takes the typed text too
+        field_export_put();
     }
     editor->field_open = 0;
 }
@@ -14423,6 +14464,64 @@ static void skeleton_editor_metrics_followed(void)
 static R2dSkeletonMetricsShown skeleton_editor_metrics_shown(void)
 {
     return s_metrics.shown;
+}
+
+static R2dSkeletonExporterShown skeleton_editor_exporter_shown(void)
+{
+    R2dSkeletonExporterShown shown;
+    EMBED_CALL(r2d_skeleton_exporter.shown, R2dSkeletonExporterCfg, .shown_out = &shown);
+    return shown;
+}
+
+// an export of the text that a read gives: whether it is that of the last export, and whether it started
+typedef struct
+{
+    const char *key;
+    int again;
+    int started;
+} SkeletonExports;
+
+// The skeleton of the text of the view exported. The pose of the viewport starts at the box of the skeleton. The places
+// of an export are those of the world, and so each bone moves by the start of the box
+static void exports_skeleton_used(const Reddo2dSkeleton *skeleton, void *context)
+{
+    const EachTextLengthCfg *const text = (const EachTextLengthCfg *)context;
+    SkeletonExports *const exports = (SkeletonExports *)text->context;
+    Reddo2dPose *const pose = skeleton_editor_pose_made(skeleton);
+    for (unsigned int bone = 0u; (pose != NULL) && (bone < skeleton->count.bones); bone += 1u)
+    {
+        // the place of the box of a skeleton is far inside the range of a float
+        pose->bones[bone].world_x += (float)skeleton->x;
+        pose->bones[bone].world_y += (float)skeleton->y;
+    }
+    // with no active animation, the current one is the first, which animate mode shows (r2d_skeleton_editor_moded)
+    const unsigned int active = skeleton_editor_animation_found(skeleton);
+    const unsigned int first = (skeleton->count.animations != 0u) ? 0u : REDDO2D_NONE;
+    // the text of a skeleton is under 64 MiB, and fits an unsigned int
+    exports->started =
+        EMBED_CALL(r2d_skeleton_exporter.started, R2dSkeletonExporterCfg, .key = exports->key, .again = exports->again,
+                   .text = text->text, .length = (unsigned int)text->length,
+                   .animation = (active != REDDO2D_NONE) ? active : first, .skin = skeleton_editor_skin_of(skeleton),
+                   .pins_read = s_skins.places, .pins = s_skins.count, .pose_read = pose);
+    if (pose != NULL)
+    {
+        g_platform_guard->buf_release(pose, g_skeleton_owner);
+    }
+}
+
+// the skeleton of the text of the view read for its export, which only reads the text
+static void exports_text_read(const EachTextLengthCfg *args)
+{
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = exports_skeleton_used, .context = (void *)args, .owner = g_skeleton_owner);
+}
+
+int r2d_skeleton_exports_ran(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonExports exports = {.key = args->key, .again = args->on};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = exports_text_read,
+                     .context = &exports);
+    return exports.started;
 }
 
 static void skeleton_editor_changes_followed(void)

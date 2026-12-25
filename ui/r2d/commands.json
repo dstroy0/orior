@@ -7,7 +7,10 @@
     {
       "title": "menu.file",
       "items": [
-        { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" }
+        { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
+        "-",
+        { "label": "menu.file.r2d-export", "command": "r2d-export", "keys": "Ctrl+E" },
+        { "label": "menu.file.r2d-export-again", "command": "r2d-export-again", "keys": "Ctrl+Shift+E" }
       ]
     },
     {

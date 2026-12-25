@@ -7451,6 +7451,113 @@ static void ghosts_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// 1 where the task of the Export pane ends inside ten seconds, and the pane then has no refusal
+static int export_ended(void)
+{
+    const unsigned long long begun = clock_milliseconds();
+    int ended = 0;
+    while (!ended && ((clock_milliseconds() - begun) < 10000ULL))
+    {
+        ended = EMBED_CALL(r2d_skeleton_exporter.ticked, R2dSkeletonExporterCfg, .at = 0u);
+    }
+    return ended && (shown_read().exporter.refusal[0] == '\0');
+}
+
+// the bytes of the file `name` of the export, 0 for none
+static unsigned long long export_bytes(const char *name)
+{
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/skel/export/");
+    mmgr_line_put(&line, name);
+    (void)mmgr_line_finish(&line);
+    unsigned long long bytes = 0ULL;
+    return platform_file_size(path, &bytes) ? bytes : 0ULL;
+}
+
+// the place among the rows on show of the row `label` of the Export pane
+static unsigned int export_row(const char *label)
+{
+    unsigned int rows[R2D_SKELETON_EXPORT_ROWS];
+    const unsigned int count = EMBED_CALL(r2d_skeleton_export.rows, R2dSkeletonExportCfg,
+                                          .settings_read = shown_read().exporter.settings, .rows_out = rows);
+    unsigned int at = 0u;
+    while ((at < count) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg,
+                       .src = EMBED_CALL(r2d_skeleton_export.label, R2dSkeletonExportCfg, .at = rows[at]),
+                       .other = label, .cap = 64u))
+    {
+        at += 1u;
+    }
+    return R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_EXPORT) + R2D_SKELETONVIEW_EXPORT_ROW + at;
+}
+
+// The Export pane. Its export of an animation goes to the worker, and that of the current pose draws at once
+static void export_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_moved[] = "skeleton moved\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 4\n"
+                                  "bone root\n"
+                                  "slot root.box attachment box\n"
+                                  "skin default\n"
+                                  "attachment root.box.box region\n"
+                                  "rect -2 -2 4 4 color ff0000ff\n"
+                                  "end\n"
+                                  "end\n"
+                                  "animation slide\n"
+                                  "time 0\n"
+                                  "root.translate(px 0 0)\n"
+                                  "time 1\n"
+                                  "root.translate(px 4 0)\n"
+                                  "end\n";
+    file_written("skel/moved.skeleton", s_moved);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/moved.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/moved.skeleton", s_moved, 1ULL);
+    (void)editor_stepped(key, "skel/moved.skeleton");
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/moved.skeleton", .joined = path);
+    EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = path);
+    cli_check(!EMBED_CALL(r2d_skeleton_exports.ran, R2dSkeletonEditorCfg, .key = key, .on = 1),
+              "with no last export, nothing runs again");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_EXPORT);
+
+    const unsigned int pane = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_EXPORT);
+    const unsigned int run = pane + R2D_SKELETONVIEW_EXPORT_BUTTON + R2D_SKELETONVIEW_EXPORT_BUTTONS - 1u;
+    // an inline shape goes out as an image with Pack alone
+    (void)pressed(work, frame, glyphs, export_row("Pack"));
+    (void)pressed(work, frame, glyphs, run);
+    cli_check(export_ended() && (export_bytes("moved.json") != 0ULL) && (export_bytes("moved.atlas") != 0ULL),
+              "Export writes the JSON into the output folder");
+
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_EXPORT_FORMAT + REDDO2D_FORMAT_GIF);
+    cli_check(shown_read().exporter.settings->format == REDDO2D_FORMAT_GIF, "a press on a format shows its settings");
+    (void)pressed(work, frame, glyphs, export_row("Scale"));
+    (void)field_typed(work, frame, glyphs, "300");
+    (void)pressed(work, frame, glyphs, run);
+    cli_check(export_ended() && (export_bytes("moved.gif") != 0ULL) && (shown_read().exporter.settings->scale == 300.0),
+              "in setup mode the current animation is the first one, and Export takes the text of an open field");
+
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_EXPORT_FORMAT + REDDO2D_FORMAT_PNG);
+    (void)pressed(work, frame, glyphs, export_row("Export type"));
+    (void)pressed(work, frame, glyphs, run);
+    cli_check((export_bytes("moved.png") != 0ULL) && (shown_read().exporter.refusal[0] == '\0') &&
+                  (shown_read().exporter.task == R2D_SKELETON_EXPORTER_NONE),
+              "the current pose exports as one image");
+
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_EXPORT_FORMAT + REDDO2D_FORMAT_GIF);
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_EXPORT_BUTTON);
+    cli_check((shown_read().exporter.settings->scale == 100.0) && (shown_read().exporter.settings->output[0] != '\0'),
+              "Defaults puts the settings back and keeps the output folder");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_EXPORT);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The Metrics view of Spine. Its numbers follow the frame on show, the mode and the selected attachments
 static void metrics_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
@@ -10330,6 +10437,7 @@ int program_main(int word_count, char **words)
     tint_checked(&work, &frame, &glyphs);
     ghosts_checked(&work, &frame, &glyphs);
     metrics_checked(&work, &frame, &glyphs);
+    export_checked(&work, &frame, &glyphs);
     timeline_checked(&raster, &work, &frame, &glyphs, palette);
     folds_checked(&raster, &work, &frame, &glyphs, palette);
     parent_checked(&work, &frame, &glyphs);

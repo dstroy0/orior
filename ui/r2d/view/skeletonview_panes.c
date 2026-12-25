@@ -57,10 +57,13 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
     {"Timeline", R2D_SKELETONVIEW_TIMELINE_PARTS, 0, skeletonview_timeline_laid, skeletonview_timeline_press,
      skeletonview_timeline_right_press, skeletonview_timeline_wheel, skeletonview_timeline_dragged,
      skeletonview_timeline_draw, 0u, 0u},
+    {"Export", R2D_SKELETONVIEW_EXPORT_PARTS, 0, skeletonview_export_laid, skeletonview_export_press, NULL, NULL, NULL,
+     skeletonview_export_draw, 0u, 0u},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
                    (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
-                   (R2D_SKELETONVIEW_GHOST_PARTS <= R2D_SKELETONVIEW_PANE_PARTS),
+                   (R2D_SKELETONVIEW_GHOST_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
+                   (R2D_SKELETONVIEW_EXPORT_PARTS <= R2D_SKELETONVIEW_PANE_PARTS),
                "skeletonview_panes.c: the parts of a pane pass R2D_SKELETONVIEW_PANE_PARTS");
 
 void skeletonview_panes_laid(const SkeletonviewCtx *args)

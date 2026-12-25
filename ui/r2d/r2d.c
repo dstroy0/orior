@@ -117,6 +117,8 @@ static void r2d_import_ticked(const R2dCfg *args);
 // The baker: it bakes the sheet of the skeleton for each count that the window asks for, and wakes the window. A new
 // count or the end of r2d stops a bake before its next frame
 static void r2d_baker(void *context);
+// the end of a task of the Export pane, which wakes the window
+static void r2d_export_woken(void);
 // The call of the watch of the folder of the skeleton at a change, on the thread of the watch. The next frame asks the
 // baker, which bakes where the art changed
 static void r2d_art_changed(void);
@@ -391,6 +393,10 @@ static int r2d_run(R2d *r2d)
         !r2d->game &&
         EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = r2d->path, .out = folder) &&
         EMBED_CALL(folder_watch_internal.start, FolderWatchCtx, .folder = folder, .changed = r2d_art_changed);
+    if (!r2d->game)
+    {
+        EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = r2d->path, .woken = r2d_export_woken);
+    }
     const int paced = platform_worker_started(&r2d->pacer, r2d_paced, r2d);
     // The first frame, as tab draws it before its run (ui/gui/src/main.c). The size of the window came before the view
     // opened, and that frame did not draw. No wake comes before an input
@@ -410,6 +416,8 @@ static int r2d_run(R2d *r2d)
     embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->baked});
     // a worker that did not start is no wait
     platform_worker_joined(&r2d->baker);
+    // an export that runs writes its files whole
+    EMBED_CALL(r2d_skeleton_exporter.ended, R2dSkeletonExporterCfg, .at = 0u);
     return 1;
 }
 
@@ -486,6 +494,31 @@ int r2d_ran(const R2dWordsCfg *args)
 static int r2d_bake_stopped(unsigned long long run)
 {
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_r2d.baked) != run;
+}
+
+// the window woken at the end of a task of the Export pane, on its worker. No wake comes where r2d ends first
+static void r2d_export_woken(void)
+{
+    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_r2d.paced) != R2D_PACER_ENDED)
+    {
+        EMBED_CALL(system_table.wake, SystemCfg, .system = s_r2d.system);
+    }
+}
+
+// the end of a task of the Export pane taken, and its refusal said
+static void r2d_export_ticked(R2d *r2d)
+{
+    if (!EMBED_CALL(r2d_skeleton_exporter.ticked, R2dSkeletonExporterCfg, .at = 0u))
+    {
+        return;
+    }
+    r2d->owed = 1;
+    R2dSkeletonExporterShown shown;
+    EMBED_CALL(r2d_skeleton_exporter.shown, R2dSkeletonExporterCfg, .shown_out = &shown);
+    if (shown.refusal[0] != '\0')
+    {
+        (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = shown.refusal);
+    }
 }
 
 // the window woken to show the setup pose, which the bake puts before the whole sheet
@@ -607,6 +640,7 @@ static void r2d_framed(const R2dCfg *args)
     else
     {
         r2d_sheet_baked(r2d);
+        r2d_export_ticked(r2d);
         EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = NULL,
                    .path = r2d->path);
         r2d->owed = EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
@@ -1338,6 +1372,11 @@ static int r2d_command_run(const R2dCfg *args)
     {
         EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = pane);
         return 1;
+    }
+    if (!r2d->game &&
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_EXPORT_AGAIN, .cap = LABEL_MAX_LEN))
+    {
+        return EMBED_CALL(r2d_skeleton_exports.ran, R2dSkeletonEditorCfg, .key = r2d->view_key, .on = 1);
     }
     const unsigned int at = EMBED_CALL(r2d_tool_of, R2dReadCfg, .r2d = args->r2d, .text = args->text);
     if (at == EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = args->r2d)->count)

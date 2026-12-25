@@ -1,0 +1,423 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_exporter.c: the state machine of the Export dialog. It is idle, it runs a task, or a task ended and the
+// window did not take its end yet. The worker reads the task and writes its answer before it writes the state, and the
+// window reads the answer after it reads the state. The rows and the values of the settings are in skeleton_export.c
+#include "skeleton_exporter.h"
+
+#include "../../../includes/editor/document.h"
+#include "../../../includes/system_calls/system_calls.h"
+#include "../r2d.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_atomic.h"
+#include "memoria_operor/memoria_operor.h"
+#include "skeleton_export.h"
+#include "verba_scribo/verba_linea.h"
+
+// the owner of the cells of an export, the owner of r2d
+#define EXPORTER_OWNER g_r2d_owner
+
+// the states of the task
+#define EXPORTER_IDLE 0u
+#define EXPORTER_RUNS 1u
+#define EXPORTER_ENDED 2u
+
+// the ends of the paths of the settings files, and the bytes of such a file at most
+static const char s_settings_end[] = ".json";
+static const char s_settings_name[] = ".export.json";
+#define EXPORTER_FILE_BYTES 1048576u
+
+// The state. First come the settings of each format, the format on show, and the skeleton with its view and its folder.
+// Then comes the task: its kind, its settings and its place in the text, and the path that a picker gives. Then come
+// the sheet of its refusal, the worker and the state of the task. Last are the refusal of the last task, the text of
+// the field, and whether an export ran
+typedef struct
+{
+    Reddo2dExportSettings settings[REDDO2D_FORMATS];
+    unsigned int format;
+    unsigned int begun;
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    void (*woken)(void);
+    unsigned int task;
+    Reddo2dExportSettings run;
+    unsigned int animation;
+    unsigned int skin;
+    unsigned int pins[REDDO2D_SKINS];
+    unsigned int pins_count;
+    char picked[PATH_MAX_LEN];
+    int chosen;
+    Reddo2dSheet sheet;
+    unsigned int answer;
+    unsigned int line;
+    unsigned int step;
+    PlatformWorker worker;
+    embed_atomic_word state;
+    char refusal[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
+    char text[REDDO2D_ART_PATH];
+    unsigned int ran;
+} SkeletonExporter;
+static SkeletonExporter s_exporter;
+
+static unsigned int exporter_state(void)
+{
+    // a state is one of three small numbers
+    return (unsigned int)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_exporter.state);
+}
+
+static void exporter_state_put(unsigned int state)
+{
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_exporter.state, .value = state);
+}
+
+// each back slash of the path `path` of PATH_MAX_LEN bytes made a slash, as the paths of the tree have
+static void exporter_slashed(char *path)
+{
+    const char *at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .byte = '\\');
+    while (at != NULL)
+    {
+        // the slash is inside the path, and so its place and the rest of the room are positive
+        const size_t place = (size_t)(at - path);
+        path[place] = '/';
+        at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path + place, .cap = PATH_MAX_LEN - place, .byte = '\\');
+    }
+}
+
+// the output folder of `settings` where it has none: `export` beside the skeleton
+static void exporter_output_put(Reddo2dExportSettings *settings)
+{
+    if (settings->output[0] == '\0')
+    {
+        VerbaLinea line = mmgr_line_over(settings->output, sizeof(settings->output));
+        mmgr_line_put(&line, s_exporter.folder);
+        mmgr_line_put(&line, "/export");
+        (void)mmgr_line_finish(&line);
+    }
+}
+
+// the defaults of the format `format` in the state, with the output folder `output`
+static void exporter_defaults_put(unsigned int format, const char *output)
+{
+    char kept[REDDO2D_ART_PATH];
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = kept, .src = output, .cap = sizeof(kept));
+    Reddo2dExportSettings *const settings = &s_exporter.settings[format];
+    EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = settings, .format = format);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = settings->output, .src = kept, .cap = sizeof(settings->output));
+    exporter_output_put(settings);
+}
+
+void r2d_skeleton_exporter_begun(const R2dSkeletonExporterCfg *args)
+{
+    s_exporter.woken = args->woken;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_exporter.path, .src = args->path, .cap = PATH_MAX_LEN);
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = s_exporter.folder))
+    {
+        s_exporter.folder[0] = '.';
+        s_exporter.folder[1] = '\0';
+    }
+    exporter_slashed(s_exporter.folder);
+    for (unsigned int format = 0u; (s_exporter.begun == 0u) && (format < REDDO2D_FORMATS); format += 1u)
+    {
+        exporter_defaults_put(format, "");
+    }
+    s_exporter.begun = 1u;
+}
+
+void r2d_skeleton_exporter_shown(const R2dSkeletonExporterCfg *args)
+{
+    *args->shown_out = (R2dSkeletonExporterShown){
+        .settings = &s_exporter.settings[s_exporter.format],
+        .task = (exporter_state() != EXPORTER_IDLE) ? s_exporter.task : R2D_SKELETON_EXPORTER_NONE,
+        .refusal = s_exporter.refusal};
+}
+
+void r2d_skeleton_exporter_formatted(const R2dSkeletonExporterCfg *args)
+{
+    const int named = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = args->at) != NULL;
+    s_exporter.format = named ? args->at : s_exporter.format;
+}
+
+void r2d_skeleton_exporter_pressed(const R2dSkeletonExporterCfg *args)
+{
+    EMBED_CALL(r2d_skeleton_export.pressed, R2dSkeletonExportCfg, .settings = &s_exporter.settings[s_exporter.format],
+               .at = args->at);
+}
+
+const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args)
+{
+    const Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
+    if (args->at >= R2D_SKELETON_EXPORT_ROWS)
+    {
+        return settings->output;
+    }
+    const unsigned int form = EMBED_CALL(r2d_skeleton_export.form, R2dSkeletonExportCfg, .at = args->at);
+    if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_CHOICE))
+    {
+        return NULL;
+    }
+    EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = settings, .at = args->at,
+               .text_out = s_exporter.text, .room = sizeof(s_exporter.text));
+    return s_exporter.text;
+}
+
+void r2d_skeleton_exporter_typed(const R2dSkeletonExporterCfg *args)
+{
+    Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
+    if (args->at < R2D_SKELETON_EXPORT_ROWS)
+    {
+        (void)EMBED_CALL(r2d_skeleton_export.typed, R2dSkeletonExportCfg, .settings = settings, .at = args->at,
+                         .text = args->text, .length = args->length);
+        return;
+    }
+    if (args->length < sizeof(settings->output))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = settings->output, .src = args->text, .bytes = args->length);
+        settings->output[args->length] = '\0';
+        exporter_output_put(settings);
+    }
+}
+
+void r2d_skeleton_exporter_defaulted(const R2dSkeletonExporterCfg *args)
+{
+    (void)args;
+    exporter_defaults_put(s_exporter.format, s_exporter.settings[s_exporter.format].output);
+}
+
+// The export of the task over the `length` bytes at `text`, with the current pose `pose` or NULL. Its answer goes into
+// the state
+static void exporter_exported(const char *text, unsigned int length, const Reddo2dPose *pose)
+{
+    SkeletonExporter *const exporter = &s_exporter;
+    exporter->line = 0u;
+    exporter->step = REDDO2D_SHEET_SKELETON;
+    if (!platform_folders_made(exporter->run.output, 0755u))
+    {
+        exporter->answer = REDDO2D_UNWRITTEN;
+        return;
+    }
+    exporter->answer = EMBED_CALL(
+        reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = length, .folder = exporter->folder,
+        .out = exporter->run.output, .settings_read = &exporter->run, .animation = exporter->animation,
+        .skin = exporter->skin, .pins_read = exporter->pins, .pins = exporter->pins_count, .pose_read = pose,
+        .sheet = &exporter->sheet, .owner = EXPORTER_OWNER, .line_out = &exporter->line, .step_out = &exporter->step);
+}
+
+// the text of the view exported, inside the call that reads the text
+static void exporter_text_read(const EachTextLengthCfg *args)
+{
+    // the text of a skeleton is under 64 MiB, and fits an unsigned int
+    exporter_exported(args->text, (unsigned int)args->length, NULL);
+}
+
+// The task on the worker. The state goes last, and the window reads the answer after it
+static void exporter_worked(void *context)
+{
+    (void)context;
+    SkeletonExporter *const exporter = &s_exporter;
+    if (exporter->task == R2D_SKELETON_EXPORTER_EXPORT)
+    {
+        exporter->answer = REDDO2D_UNREAD;
+        exporter->line = 0u;
+        exporter->step = REDDO2D_SHEET_SKELETON;
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = exporter->key, .each = exporter_text_read);
+    }
+    else
+    {
+        const unsigned int type = (exporter->task == R2D_SKELETON_EXPORTER_FOLDER) ? PICK_FOLDER
+                                  : (exporter->task == R2D_SKELETON_EXPORTER_SAVE) ? PICK_SAVE
+                                                                                   : PICK_FILE;
+        exporter->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = exporter->picked,
+                                      .capacity_bytes = sizeof(exporter->picked), .type = type);
+    }
+    void (*const woken)(void) = exporter->woken;
+    exporter_state_put(EXPORTER_ENDED);
+    if (woken != NULL)
+    {
+        woken();
+    }
+}
+
+// the task `task` given to a worker. 1, or 0 where the system starts none
+static int exporter_begun(unsigned int task)
+{
+    s_exporter.task = task;
+    s_exporter.refusal[0] = '\0';
+    exporter_state_put(EXPORTER_RUNS);
+    if (platform_worker_started(&s_exporter.worker, exporter_worked, NULL))
+    {
+        return 1;
+    }
+    exporter_state_put(EXPORTER_IDLE);
+    return 0;
+}
+
+int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args)
+{
+    return (exporter_state() == EXPORTER_IDLE) && exporter_begun(args->at);
+}
+
+// The refusal `answer` at the line `line` of the file at `path` as the refusal on show. The file has its name alone, as
+// the pane is narrow
+static void exporter_refused(const char *path, unsigned int answer, unsigned int line, unsigned int step)
+{
+    const char *const slash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .byte = '/');
+    VerbaLinea said = mmgr_line_over(s_exporter.refusal, sizeof(s_exporter.refusal));
+    EMBED_CALL(reddo2d_sheet.refusal_put, Reddo2dSheetCfg, .sheet = &s_exporter.sheet,
+               .path = (slash != NULL) ? (slash + 1) : path, .answer = answer, .line = line, .step = step,
+               .text_out = &said);
+    (void)mmgr_line_finish(&said);
+}
+
+// the answer of the export that ended, as the refusal on show or as none
+static void exporter_export_taken(void)
+{
+    if (s_exporter.answer != REDDO2D_READ)
+    {
+        exporter_refused(s_exporter.path, s_exporter.answer, s_exporter.line, s_exporter.step);
+    }
+}
+
+int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args)
+{
+    SkeletonExporter *const exporter = &s_exporter;
+    if ((exporter_state() != EXPORTER_IDLE) || (args->again && (exporter->ran == 0u)))
+    {
+        return 0;
+    }
+    if (!args->again)
+    {
+        exporter->run = exporter->settings[exporter->format];
+    }
+    exporter->ran = 1u;
+    exporter->animation = args->animation;
+    exporter->skin = args->skin;
+    exporter->pins_count = (args->pins < REDDO2D_SKINS) ? args->pins : REDDO2D_SKINS;
+    if (exporter->pins_count != 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = exporter->pins, .src = args->pins_read,
+                   .bytes = exporter->pins_count * sizeof(unsigned int));
+    }
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = exporter->key, .src = args->key, .cap = sizeof(exporter->key));
+    const int posed = (exporter->run.format >= REDDO2D_FORMAT_GIF) &&
+                      (exporter->run.export_type == REDDO2D_EXPORT_POSE) && (args->pose_read != NULL);
+    if (!posed)
+    {
+        return exporter_begun(R2D_SKELETON_EXPORTER_EXPORT);
+    }
+    exporter->refusal[0] = '\0';
+    exporter_exported(args->text, args->length, args->pose_read);
+    exporter_export_taken();
+    return 1;
+}
+
+// the settings file at the path that a person chose, put on show with its format
+static void exporter_loaded(void)
+{
+    // one read at a time, on the window thread
+    static Reddo2dExportSettings s_loaded;
+    char *text = NULL;
+    unsigned long long got = 0ULL;
+    unsigned int line = 0u;
+    unsigned int answer =
+        EMBED_CALL(r2d_file_read, R2dFileCfg, .path = s_exporter.picked, .text_out = &text, .got_out = &got);
+    // the text is under 64 MiB, as the read checks, and fits an unsigned int
+    answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_export_settings.read, Reddo2dExportSettingsCfg, .text = text,
+                                                   .length = (unsigned int)got, .settings = &s_loaded,
+                                                   .owner = EXPORTER_OWNER, .line_out = &line)
+                                      : answer;
+    if (text != NULL)
+    {
+        g_platform_guard->buf_release(text, EXPORTER_OWNER);
+    }
+    const int named = (answer == REDDO2D_READ) &&
+                      (EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = s_loaded.format) != NULL);
+    if (!named)
+    {
+        exporter_refused(s_exporter.picked, (answer == REDDO2D_READ) ? REDDO2D_UNKNOWN : answer, line,
+                         REDDO2D_SHEET_SKELETON);
+        return;
+    }
+    exporter_output_put(&s_loaded);
+    s_exporter.settings[s_loaded.format] = s_loaded;
+    s_exporter.format = s_loaded.format;
+}
+
+// The settings on show written to the path that a person chose. A path with no `.json` at its end takes the end of a
+// settings file of Spine
+static void exporter_saved(void)
+{
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, s_exporter.picked);
+    const size_t end = sizeof(s_settings_end) - 1u;
+    const int ends =
+        (line.at > end) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_exporter.picked + (line.at - end),
+                                      .other = s_settings_end, .cap = sizeof(s_settings_end));
+    mmgr_line_put(&line, ends ? "" : s_settings_name);
+    PlatformText text;
+    platform_text_begun(&text, EXPORTER_FILE_BYTES, (unsigned int)EXPORTER_OWNER->place, PLATFORM_TIER_MOVABLE);
+    unsigned int answer = (mmgr_line_finish(&line) != 0ULL) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_export_settings.written, Reddo2dExportSettingsCfg,
+                              .settings_read = &s_exporter.settings[s_exporter.format], .text_out = &text)
+                 : answer;
+    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&text) : NULL;
+    if ((answer == REDDO2D_READ) && ((bytes == NULL) || !platform_file_written(path, bytes, platform_text_size(&text))))
+    {
+        answer = REDDO2D_UNWRITTEN;
+    }
+    platform_text_ended(&text);
+    if (answer != REDDO2D_READ)
+    {
+        exporter_refused(path, answer, 0u, REDDO2D_SHEET_SKELETON);
+    }
+}
+
+int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args)
+{
+    (void)args;
+    if (exporter_state() != EXPORTER_ENDED)
+    {
+        return 0;
+    }
+    platform_worker_joined(&s_exporter.worker);
+    exporter_state_put(EXPORTER_IDLE);
+    const unsigned int task = s_exporter.task;
+    if (task == R2D_SKELETON_EXPORTER_EXPORT)
+    {
+        exporter_export_taken();
+        return 1;
+    }
+    if (!s_exporter.chosen)
+    {
+        return 1;
+    }
+    exporter_slashed(s_exporter.picked);
+    if (task == R2D_SKELETON_EXPORTER_LOAD)
+    {
+        exporter_loaded();
+    }
+    else if (task == R2D_SKELETON_EXPORTER_SAVE)
+    {
+        exporter_saved();
+    }
+    else
+    {
+        Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = settings->output, .src = s_exporter.picked,
+                   .cap = sizeof(settings->output));
+    }
+    return 1;
+}
+
+void r2d_skeleton_exporter_ended(const R2dSkeletonExporterCfg *args)
+{
+    (void)args;
+    if ((exporter_state() != EXPORTER_IDLE) && (s_exporter.task == R2D_SKELETON_EXPORTER_EXPORT))
+    {
+        platform_worker_joined(&s_exporter.worker);
+        exporter_state_put(EXPORTER_IDLE);
+    }
+}

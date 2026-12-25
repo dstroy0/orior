@@ -708,6 +708,9 @@ unsigned int skeletonview_tint_moved(const SkeletonviewCtx *args);
 void skeletonview_tint_draw(const SkeletonviewCtx *args);
 // The open Timeline pane laid out in `laid_out` (skeletonview_timeline.c). Then come a press on its part `at`, and a
 // press of the right button. The wheel, a drag that the press holds, and the draw follow
+void skeletonview_export_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_export_press(const SkeletonviewCtx *args);
+void skeletonview_export_draw(const SkeletonviewCtx *args);
 void skeletonview_timeline_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_timeline_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_timeline_right_press(const SkeletonviewCtx *args);
