@@ -41,8 +41,8 @@ static void graph_words_put(const R2dSkeletonCurvesCfg *args, const Reddo2dDopes
     row->attachment = sheet->attachment;
     row->item = EMBED_CALL(reddo2d_dopesheet_row.line, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
                            .row = sheet);
-    row->type = EMBED_CALL(r2d_skeleton_key_type.of, R2dSkeletonKeyTypeCfg, .skeleton_read = args->skeleton_read,
-                           .timeline = sheet->timeline, .target = sheet->target);
+    row->type = EMBED_CALL(r2d_skeleton_key_type.row, R2dSkeletonKeyTypeCfg, .skeleton_read = args->skeleton_read,
+                           .kind = sheet->kind, .timeline = sheet->timeline, .target = sheet->target);
 }
 
 // The curve `value` of the row of `curve` put as a row of the Graph, with its keys and its points at the frames of the

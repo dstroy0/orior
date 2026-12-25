@@ -319,8 +319,8 @@ EMBED_INLINE void sheet_curve_draw(const SkeletonviewCtx *args)
     }
 }
 
-// The name of the row `at` in `rect`: the mark of a record that can expand, down for an expanded one, then its name. A
-// timeline steps in and stands in the second text color
+// The name of the row `at` in `rect`: the mark of a record that can expand, down for an expanded one, then its icon and
+// its name. A timeline steps in and stands in the second text color
 EMBED_INLINE void sheet_name_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -347,8 +347,10 @@ EMBED_INLINE void sheet_name_draw(const SkeletonviewCtx *args)
         }
     }
     const int depth = (row->kind == REDDO2D_DOPESHEET_OVERVIEW) ? 0 : (timeline ? 2 : 1);
+    const SkeletonviewCtx icon = {
+        .work = work, .shown = args->shown, .rect = args->rect, .x = args->rect.x + (pad / 2) + (depth * indent)};
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = args->rect,
-               .x = args->rect.x + (pad / 2) + (depth * indent), .text = row->name,
+               .x = skeletonview_item_icon_draw(&icon, row->target, row->type), .text = row->name,
                .length = cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = REDDO2D_CHAIN_BYTES}),
                .color = timeline ? palette->text_2 : palette->text);
 }

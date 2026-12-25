@@ -80,6 +80,21 @@ unsigned int r2d_skeleton_key_type_of(const R2dSkeletonKeyTypeCfg *args)
     return s_types[args->timeline];
 }
 
+unsigned int r2d_skeleton_key_type_row(const R2dSkeletonKeyTypeCfg *args)
+{
+    if (args->kind == REDDO2D_DOPESHEET_TIMELINE)
+    {
+        return r2d_skeleton_key_type_of(args);
+    }
+    const unsigned int kind = REDDO2D_SKELETON_KIND(args->target);
+    if ((args->kind == REDDO2D_DOPESHEET_OVERVIEW) || (kind < REDDO2D_SKELETON_EVENT))
+    {
+        return R2D_SKELETON_KEY_MIXED;
+    }
+    // the record of the draw order has no kind of the table of names
+    return (kind == REDDO2D_SKELETON_EVENT) ? R2D_SKELETON_KEY_EVENT : R2D_SKELETON_KEY_DRAWORDER;
+}
+
 void r2d_skeleton_key_type_mixed(const R2dSkeletonKeyTypeCfg *args)
 {
     unsigned int count = 0u;

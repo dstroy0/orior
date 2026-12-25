@@ -332,8 +332,8 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
     }
 }
 
-// The name of the row `at` in `rect`: its dot, filled where it is on, then its name stepped in by its kind. A curve
-// stands in its color
+// The name of the row `at` in `rect`: its dot, filled where it is on, then its icon and its name stepped in by its
+// kind. The dot of a curve has the color of the curve
 EMBED_INLINE void graph_name_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -354,9 +354,12 @@ EMBED_INLINE void graph_name_draw(const SkeletonviewCtx *args)
                    .rect = (Rect){dot.x + 1, dot.y + 1, dot.width - 2, dot.height - 2}, .color = color);
     }
     const int depth = (row->kind == REDDO2D_DOPESHEET_OVERVIEW) ? 0 : (curve ? 2 : 1);
+    const SkeletonviewCtx icon = {
+        .work = work, .shown = args->shown, .rect = rect, .x = rect.x + rect.height + (pad / 2) + (depth * indent)};
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect,
-               .x = rect.x + rect.height + (pad / 2) + (depth * indent), .text = row->name,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = REDDO2D_CHAIN_BYTES}), .color = color);
+               .x = skeletonview_item_icon_draw(&icon, row->target, row->type), .text = row->name,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = REDDO2D_CHAIN_BYTES}),
+               .color = curve ? palette->text_2 : palette->text);
 }
 
 void skeletonview_graph_draw(const SkeletonviewCtx *args)

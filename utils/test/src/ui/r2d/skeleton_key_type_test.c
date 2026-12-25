@@ -42,7 +42,18 @@ static void types_used(const Reddo2dSkeleton *skeleton, void *context)
                   (typed(skeleton, REDDO2D_TIMELINE_MIX, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, 1u)) ==
                    R2D_SKELETON_KEY_TRANSFORM),
               "a mix key has the type of its constraint");
-    cli_check(typed(skeleton, REDDO2D_NONE, bone) == R2D_SKELETON_KEY_MIXED, "a row with no timeline has no one type");
+    cli_check(typed(skeleton, REDDO2D_NONE, bone) == R2D_SKELETON_KEY_MIXED, "a key with no timeline has no one type");
+    cli_check(
+        (EMBED_CALL(r2d_skeleton_key_type.row, R2dSkeletonKeyTypeCfg, .skeleton_read = skeleton,
+                    .kind = REDDO2D_DOPESHEET_RECORD, .timeline = REDDO2D_NONE,
+                    .target = bone) == R2D_SKELETON_KEY_MIXED) &&
+            (EMBED_CALL(r2d_skeleton_key_type.row, R2dSkeletonKeyTypeCfg, .skeleton_read = skeleton,
+                        .kind = REDDO2D_DOPESHEET_RECORD, .timeline = REDDO2D_NONE,
+                        .target = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT, 0u)) == R2D_SKELETON_KEY_EVENT) &&
+            (EMBED_CALL(r2d_skeleton_key_type.row, R2dSkeletonKeyTypeCfg, .skeleton_read = skeleton,
+                        .kind = REDDO2D_DOPESHEET_TIMELINE, .timeline = REDDO2D_TIMELINE_SHEAR,
+                        .target = bone) == R2D_SKELETON_KEY_SHEAR),
+        "the row of a timeline and the row of an event have one type, and the row of a bone has none");
 }
 
 // The overview holds the five keys, not in the order of their frames. The bone holds the keys that its two rows have at

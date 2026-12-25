@@ -995,6 +995,11 @@ void skeletonview_choose_draw(const SkeletonviewCtx *args);
 // The icon of a constraint and the warning in the row `at` of the tree, whose place is `rect`, drawn from `x` on
 // (skeletonview_row_icon.c). The answer is the place after them
 int skeletonview_row_icon_draw(const SkeletonviewCtx *args);
+// The icon of a row of the Dopesheet or of the Graph, whose place is `rect`, drawn from `x` on
+// (skeletonview_row_icon.c). A row with keys of one type has the icon of the type in the color of its keys. The row of
+// a bone, which `target` gives, has the icon of the bone. The answer is the place after the icon, or `x` for a row with
+// no icon
+int skeletonview_item_icon_draw(const SkeletonviewCtx *args, unsigned int target, unsigned int type);
 // The color of a key of the type `type`, one of R2D_SKELETON_KEY_*, in the scheme `palette` (skeletonview_key_color.c)
 Color skeletonview_key_color(const Palette *palette, unsigned int type);
 

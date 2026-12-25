@@ -25,6 +25,8 @@ void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args)
         row->timeline = from->timeline;
         row->item = EMBED_CALL(reddo2d_dopesheet_row.line, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
                                .row = from);
+        row->type = EMBED_CALL(r2d_skeleton_key_type.row, R2dSkeletonKeyTypeCfg, .skeleton_read = args->skeleton_read,
+                               .kind = from->kind, .timeline = from->timeline, .target = from->target);
         VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
         EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
                    .animation = args->animation, .row = from, .out = &name);

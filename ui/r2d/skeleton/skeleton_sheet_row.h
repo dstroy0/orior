@@ -9,10 +9,12 @@
 typedef struct R2dSkeletonSheetRowCfg R2dSkeletonSheetRowCfg;
 
 // A row of the Dopesheet: its kind, one of REDDO2D_DOPESHEET_*. Then come 1 for a row that can expand or else 0, 1 for
-// an expanded row or else 0, and the line of its statement from 1. Then the place of its first key in the keys of the
-// Dopesheet, and the count of its keys. Then come its item, a place of the table of names, and its timeline, each
-// REDDO2D_NONE where the row has none. Next is the line of the statement of its item, 0 for the draw order. Last come
-// the name that it shows, and the whole name of its item, empty for the overview
+// an expanded row or else 0, and the line of its statement from 1.
+//
+// Then the place of its first key in the keys of the Dopesheet, and the count of its keys. Then come its item, a place
+// of the table of names, and its timeline, each REDDO2D_NONE where the row has none. Next is the line of the statement
+// of its item, 0 for the draw order. The type of its keys follows (skeleton_key_type.h). Last come the name that it
+// shows, and the whole name of its item, empty for the overview
 typedef struct
 {
     unsigned int kind;
@@ -24,6 +26,7 @@ typedef struct
     unsigned int target;
     unsigned int timeline;
     unsigned int item;
+    unsigned int type;
     char name[REDDO2D_CHAIN_BYTES];
     char record[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonSheetRow;

@@ -3,7 +3,10 @@
 // skeletonview_row_icon.c: the icon of a constraint in the tree, and the warning of a row, as in Spine. Each kind of
 // constraint has its icon. That of a path constraint has the color of its first bone, as its position handle does. A
 // warning stands between the icon and the name. A file under Images or Audio has the icon of its kind, which is green
-// where the skeleton uses the file. Else the icon of an image has the color orange, and that of a sound the color red
+// where the skeleton uses the file. Else the icon of an image has the color orange, and that of a sound the color red.
+//
+// A row of the Dopesheet or of the Graph has the icon of its bone or of the type of its keys, as in Spine
+#include "../skeleton/skeleton_key_type.h"
 #include "skeletonview_internal.h"
 
 // the icon of each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
@@ -12,6 +15,18 @@ static const char *const s_row_icons[ROW_ICON_KINDS] = {"bone_ik", "move", "path
 _Static_assert((REDDO2D_CONSTRAINT_IK == 0u) && (REDDO2D_CONSTRAINT_TRANSFORM == 1u) &&
                    (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u),
                "skeletonview_row_icon.c: the icons stand in the order of the kinds");
+
+// the icon of each type of key, NULL for keys of several types
+static const char *const s_key_icons[R2D_SKELETON_KEY_TYPES] = {
+    [R2D_SKELETON_KEY_ROTATE] = "rotate",   [R2D_SKELETON_KEY_TRANSLATE] = "move",
+    [R2D_SKELETON_KEY_SCALE] = "scale",     [R2D_SKELETON_KEY_SHEAR] = "shear",
+    [R2D_SKELETON_KEY_INHERIT] = "link",    [R2D_SKELETON_KEY_ATTACH] = "paperclip",
+    [R2D_SKELETON_KEY_SEQUENCE] = "render", [R2D_SKELETON_KEY_DEFORM] = "rect",
+    [R2D_SKELETON_KEY_RGBA] = "colors",     [R2D_SKELETON_KEY_RGB] = "colors",
+    [R2D_SKELETON_KEY_ALPHA] = "colors",    [R2D_SKELETON_KEY_EVENT] = "review",
+    [R2D_SKELETON_KEY_DRAWORDER] = "stage", [R2D_SKELETON_KEY_IK] = "bone_ik",
+    [R2D_SKELETON_KEY_TRANSFORM] = "move",  [R2D_SKELETON_KEY_PATH] = "path",
+    [R2D_SKELETON_KEY_PHYSICS] = "spring",  [R2D_SKELETON_KEY_MIXED] = NULL};
 
 // The icon `name` in the color `color` at `x` of the row. The answer is the place after it
 static int row_icon_put(const SkeletonviewCtx *args, int x, const char *name, Color color)
@@ -30,6 +45,47 @@ static int row_icon_put(const SkeletonviewCtx *args, int x, const char *name, Co
                    .y = args->rect.y + ((args->rect.height - side) / 2), .color = color, .clip = args->rect);
     }
     return x + side + EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
+}
+
+int skeletonview_item_icon_draw(const SkeletonviewCtx *args, unsigned int target, unsigned int type)
+{
+    const char *const name = (type < R2D_SKELETON_KEY_TYPES) ? s_key_icons[type] : NULL;
+    SkeletonviewCtx clipped = *args;
+    clipped.rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = args->work->rect);
+    // the icon stands in the middle of its row, and the foot of the names clips it
+    WorkCfg inside = *args->work;
+    inside.rect = clipped.rect;
+    const int side =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = (int)R2D_SKELETONVIEW_ICON);
+    const int after =
+        args->x + side +
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_GAP);
+    if (name != NULL)
+    {
+        const RasterMask *const icon =
+            (args->work->icons != NULL)
+                ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = args->work->icons, .name = name,
+                             // the side of an icon is far inside an int and stays positive at any scale
+                             .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS)
+                : NULL;
+        if (icon != NULL)
+        {
+            EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->work->raster, .mask_bits = icon,
+                       .x = args->x, .y = args->rect.y + ((args->rect.height - side) / 2),
+                       .color = skeletonview_key_color(args->work->palette, type), .clip = clipped.rect);
+        }
+        return after;
+    }
+    const unsigned int bone = REDDO2D_SKELETON_INDEX(target);
+    if ((REDDO2D_SKELETON_KIND(target) != REDDO2D_SKELETON_BONE) || (bone >= args->shown->bone_look_count))
+    {
+        return args->x;
+    }
+    const R2dSkeletonBoneLook *const look = &args->shown->bone_looks[bone];
+    EMBED_CALL(skeletonview_bone_icon_draw, SkeletonviewCtx, .work = &inside,
+               .rect = (Rect){args->x, args->rect.y, side, args->rect.height}, .text = look->icon,
+               .color = 0xff000000u | (look->color >> 8u));
+    return after;
 }
 
 int skeletonview_row_icon_draw(const SkeletonviewCtx *args)

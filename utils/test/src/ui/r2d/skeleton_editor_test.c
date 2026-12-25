@@ -11485,6 +11485,25 @@ static void bone_rows_checked(Work *work, const WindowFrame *frame)
     view_ended(key);
 }
 
+// The pixels between the part `left` of the view and the part `right` after it, along the first row of `left`. 0 where
+// one of them does not show
+static int parts_apart(Work *work, const WindowFrame *frame, unsigned int left, unsigned int right)
+{
+    int from = 0;
+    int row = 0;
+    int to = 0;
+    int other = 0;
+    if (!part_found(work, frame, right, &to, &other) || !part_found(work, frame, left, &from, &row))
+    {
+        return 0;
+    }
+    while (part_looked(from, row) == left)
+    {
+        from += 1;
+    }
+    return to - from;
+}
+
 // the line from 0 of the cursor of the text of the view `key`
 static unsigned long long cursor_row(const char *key)
 {
@@ -11523,6 +11542,8 @@ static void row_items_checked(Work *work, const WindowFrame *frame)
     (void)editor_stepped(key, "skel/trellis.skeleton");
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE + 1u);
     (void)editor_stepped(key, "skel/trellis.skeleton");
+    cli_check(parts_apart(work, frame, R2D_SKELETONVIEW_LOCKING + 3u, R2D_SKELETONVIEW_CURRENT) > R2D_SKELETONVIEW_PAD,
+              "Current stands apart from Key shown in the bar");
     cli_check((right_pressed(work, frame, R2D_SKELETONVIEW_NAMES + 2u) == WORK_TAKEN) &&
                   (shown_read().sheet[2].expanded == 1u) && (shown_read().sheet_rows == 6u),
               "a right press on the name of a bone expands it");

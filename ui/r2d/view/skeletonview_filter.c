@@ -38,9 +38,18 @@ void skeletonview_filter_laid(const SkeletonviewCtx *args)
     SkeletonviewLaid *const laid = args->laid_out;
     const Rect lock = laid->locking[0];
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
-    // the button is a square before the lock, and the lock moves after it
+    // the button is a square before the lock, and the lock and each group after it move by its room
     laid->filtering = (Rect){lock.x, lock.y, lock.height, lock.height};
-    const int shift = lock.height + pad;
+    const int shift = (lock.height > 0) ? (lock.height + pad) : 0;
+    laid->current.x += shift;
+    for (unsigned int at = 0u; at < R2D_SKELETON_FIELDS; at += 1u)
+    {
+        laid->fields[at].x += shift;
+    }
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_LOOP_WORDS; at += 1u)
+    {
+        laid->looping[at].x += shift;
+    }
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_LOCK_WORDS + 1u; at += 1u)
     {
         laid->locking[at].x += shift;

@@ -33,6 +33,9 @@ typedef struct R2dSkeletonKeyTypeCfg R2dSkeletonKeyTypeCfg;
 // The type of a key of the timeline `timeline` of `target`, a place of the table of names of `skeleton_read`. A mix key
 // has the type of its constraint. R2D_SKELETON_KEY_MIXED for a timeline past the last one
 unsigned int r2d_skeleton_key_type_of(const R2dSkeletonKeyTypeCfg *args);
+// The type of the keys of a row of the kind `kind`, one of REDDO2D_DOPESHEET_*. A row of a timeline has the type of its
+// keys, and so do the rows of an event and of the draw order. R2D_SKELETON_KEY_MIXED for the overview and for a bone
+unsigned int r2d_skeleton_key_type_row(const R2dSkeletonKeyTypeCfg *args);
 // The type of each of the `keys` keys at `keys_out` that shares its place with a key of another type put as
 // R2D_SKELETON_KEY_MIXED. This is for the overview and the records among the `rows` rows at `rows_read`. A row of a
 // timeline keeps its type. With no cell from `owner`, each key keeps its type
@@ -41,6 +44,7 @@ void r2d_skeleton_key_type_mixed(const R2dSkeletonKeyTypeCfg *args);
 struct R2dSkeletonKeyTypeCfg
 {
     const Reddo2dSkeleton *skeleton_read;
+    unsigned int kind;
     unsigned int timeline;
     unsigned int target;
     const R2dSkeletonSheetRow *rows_read;
@@ -53,11 +57,13 @@ struct R2dSkeletonKeyTypeCfg
 typedef struct
 {
     unsigned int (*of)(const R2dSkeletonKeyTypeCfg *args);
+    unsigned int (*row)(const R2dSkeletonKeyTypeCfg *args);
     void (*mixed)(const R2dSkeletonKeyTypeCfg *args);
 } R2dSkeletonKeyTypeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonKeyTypeNs, of, mixed);
+EMBED_TABLE_LAYOUT(R2dSkeletonKeyTypeNs, of, row, mixed);
 EMBED_TABLE_STORAGE R2dSkeletonKeyTypeNs r2d_skeleton_key_type EMBED_UNUSED = {
     .of = r2d_skeleton_key_type_of,
+    .row = r2d_skeleton_key_type_row,
     .mixed = r2d_skeleton_key_type_mixed,
 };
 

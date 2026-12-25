@@ -5,13 +5,13 @@
 #
 # A source compiles where it has no object, or where it is newer than its object. Every object of a folder goes where
 # the words of the compile changed, or where this file is newer than the stamp of the folder. An object also goes where
-# a header that it reads is newer than the stamp, and the call need not name its source. Thus two calls with other
+# a file that it reads is newer than the stamp, and the call need not name its source. Thus two calls with other
 # sources can share a folder.
 #
-# The compiler writes the headers that each object read beside it, as `<object>.d`. One find lists the headers that
-# changed, and one grep finds the lists that name any of them. It matches a header by its name alone, whichever slash
-# the compiler wrote before it. A name that ends the name of another header compiles the readers of that header too,
-# and none less
+# The compiler writes the files that each object read beside it, as `<object>.d`. They are headers, and the sources that
+# a check includes for their static state. One find lists the files that changed, and one grep finds the lists that name
+# any of them. It matches a file by its name alone, whichever slash the compiler wrote before it. A name that ends the
+# name of another file compiles the readers of that file too, and none less
 
 # The object of the source $2 in the folder $1, under a name from its path, into OBJECT. Windows gives a path with its
 # drive as D:/ or as /d/, and no name of a file there holds a colon
@@ -50,9 +50,9 @@ compile_objects() {
     printf '%s\n' "$words_now" > "$begun"
     if [ -f "$stamp" ]; then
         # Each name without its folders; sed, since the find of macOS has no -printf. A folder of a build, of Lean or of
-        # git holds no header of the tree
+        # git holds no source of the tree
         changed="$(find "$TOP/ui" "$TOP/includes" "$TOP/utils/test/src" \( -name build -o -name .lake -o -name .git \) -prune -o \
-            -name '*.h' -newer "$stamp" -print 2>/dev/null | sed 's|.*/||')"
+            \( -name '*.h' -o -name '*.c' \) -newer "$stamp" -print 2>/dev/null | sed 's|.*/||')"
         if [ -n "$changed" ]; then
             printf '%s\n' "$changed" > "$objects/changed"
             while IFS= read -r listed; do
