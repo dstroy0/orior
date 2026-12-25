@@ -3,6 +3,8 @@
 // pack_rects.h: boxes put on pages by the settings of the texture packer of Spine. The pack tries many orders of the
 // boxes and many widths of a page, and it keeps the smallest page that holds each box. Where no page holds each box,
 // it keeps the page with the most pixels of boxes, and the other boxes go on the next pages.
+// Polygons gives a box a mask of the pixels that its image takes. Two boxes can then lie one over the other where their
+// masks and their padding stay apart. The pack tries the masks after the boxes, and it keeps the better page.
 //
 // The settings give the least and the most size of a page, the padding between two boxes, and the padding at the edges.
 // They give whether a box can turn, and whether a side is a power of two, a multiple of 4 or equal to the other side.
@@ -10,6 +12,7 @@
 #ifndef REDDO2D_PACK_RECTS_H
 #define REDDO2D_PACK_RECTS_H
 #include "embed_dispatch_layout.h"
+#include "embed_types.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "pack_settings.h"
 #include "reddo2d.h"
@@ -19,13 +22,17 @@ typedef struct Reddo2dPackRectsCfg Reddo2dPackRectsCfg;
 // the most pixels of a padding
 #define REDDO2D_PACK_PADDING_MOST 1024u
 
-// A box: its size, and 1 in `upright` where it does not turn. Then come its page and its place there. `turned` is 1
-// where the box stands turned by 90 degrees, and it then takes `height` pixels across and `width` pixels down
+// A box: its size, and 1 in `upright` where it does not turn. `mask` has the pixels that its image takes, and
+// `turned_mask` has them for the turned box (pack_ground.h). Both are NULL for an image that takes each pixel. Then
+// come the page of the box and its place there. `turned` is 1 where the box stands turned by 90 degrees, and it then
+// takes `height` pixels across and `width` pixels down
 typedef struct
 {
     unsigned int width;
     unsigned int height;
     unsigned int upright;
+    const embed_u64 *mask;
+    const embed_u64 *turned_mask;
     unsigned int page;
     unsigned int x;
     unsigned int y;

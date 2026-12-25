@@ -10,6 +10,7 @@
 #include "../../platform/platform_pool.h"
 #include "../../raster/raster_straight.h"
 #include "memoria_operor/memoria_operor.h"
+#include "pack_ground.h"
 
 // the color of the lines of Debug
 #define TEXTURE_DEBUG 0xffff00ffu
@@ -84,9 +85,38 @@ static void texture_edges_put(const Reddo2dPackSettings *settings, const Reddo2d
     }
 }
 
-void texture_image_put(const Reddo2dPackSettings *settings, const Reddo2dTextureImage *image, const Raster *canvas,
-                       const Raster *page)
+// each pixel of `mask` in the box of `image`, from `canvas` onto `page`
+static void texture_masked_put(const Reddo2dTextureImage *image, const Raster *canvas, const embed_u64 *mask,
+                               const Raster *page)
 {
+    const unsigned int words = PACK_GROUND_WORDS(image->trim_width);
+    for (unsigned int line = 0u; line < image->trim_height; line += 1u)
+    {
+        const Color *const from = canvas->pixels + ((size_t)(image->top + line) * canvas->width) + image->left;
+        for (unsigned int word = 0u; word < words; word += 1u)
+        {
+            embed_u64 left = mask[((size_t)line * words) + word];
+            while (left != 0ULL)
+            {
+                // the place of the lowest bit is below 64
+                const unsigned int at = (word * PACK_GROUND_BITS) + (unsigned int)__builtin_ctzll(left);
+                const unsigned int x = image->x + ((image->turned != 0u) ? line : at);
+                const unsigned int y = image->y + ((image->turned != 0u) ? (image->trim_width - 1u - at) : line);
+                page->pixels[((size_t)y * page->width) + x] = from[at];
+                left &= left - 1ULL;
+            }
+        }
+    }
+}
+
+void texture_image_put(const Reddo2dPackSettings *settings, const Reddo2dTextureImage *image, const Raster *canvas,
+                       const embed_u64 *mask, const Raster *page)
+{
+    if (mask != NULL)
+    {
+        texture_masked_put(image, canvas, mask, page);
+        return;
+    }
     for (unsigned int line = 0u; line < image->trim_height; line += 1u)
     {
         const Color *const from = canvas->pixels + ((size_t)(image->top + line) * canvas->width) + image->left;

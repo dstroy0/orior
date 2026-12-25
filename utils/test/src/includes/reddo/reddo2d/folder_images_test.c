@@ -16,7 +16,7 @@
 
 #define CHECK_FILE 65536u
 #define CHECK_REGIONS 16u
-#define CHECK_SIDE 16u
+#define CHECK_SIDE 32u
 
 static char s_root[PATH_MAX_LEN];
 static char s_file[CHECK_FILE];
@@ -250,6 +250,44 @@ static void meshes_checked(void)
               "with a skeleton, an image keeps the box of its mesh");
 }
 
+// Two images of 32 by 32 whose meshes are the two halves of a box, and one that a region shows too
+static const char s_halved[] = "skeleton halved\nsize 80 80\nfps 10\nimages images\nbone root\n"
+                               "slot root.a attachment low\nslot root.b attachment high\n"
+                               "slot root.c attachment both\nslot root.d attachment both\nskin default\n"
+                               "attachment root.a.low mesh path low width 32 height 32\n"
+                               "uvs 0 0 1 1 0 1\ntriangles 0 1 2\nvertices 0 0 32 32 0 32\nend\n"
+                               "attachment root.b.high mesh path high width 32 height 32\n"
+                               "uvs 0 0 1 0 1 1\ntriangles 0 1 2\nvertices 0 0 32 0 32 32\nend\n"
+                               "attachment root.c.both mesh path both width 32 height 32\n"
+                               "uvs 0 0 1 0 1 1\ntriangles 0 1 2\nvertices 0 0 32 0 32 32\nend\n"
+                               "attachment root.d.both region path both width 32 height 32\nend\n";
+
+static void polygons_checked(void)
+{
+    folder_made("halved/images");
+    image_written("halved/images/low.png", 32u, 32u, 0xffff0000u);
+    image_written("halved/images/high.png", 32u, 32u, 0xff00ff00u);
+    image_written("halved/images/both.png", 32u, 32u, 0xff0000ffu);
+    text_written("halved/halved.skeleton", s_halved);
+    packer_begun();
+    const unsigned int boxes = packed("halved/images", "halves", "halved/halved.skeleton");
+    (void)atlas_read("halves/ui.atlas");
+    const unsigned int whole = s_pages[0].width * s_pages[0].height;
+    s_packer.packing = REDDO2D_PACKING_POLYGONS;
+    const unsigned int polygons = packed("halved/images", "polygons", "halved/halved.skeleton");
+    const unsigned int regions = atlas_read("polygons/ui.atlas");
+    const Reddo2dAtlasRegion low = region_of("low", REDDO2D_ATLAS_NO_INDEX);
+    const Reddo2dAtlasRegion high = region_of("high", REDDO2D_ATLAS_NO_INDEX);
+    const Reddo2dAtlasRegion both = region_of("both", REDDO2D_ATLAS_NO_INDEX);
+    const int joined = (low.x < (high.x + high.width)) && (high.x < (low.x + low.width)) &&
+                       (low.y < (high.y + high.height)) && (high.y < (low.y + low.height));
+    const int apart = (both.x >= (low.x + low.width)) || (low.x >= (both.x + both.width)) ||
+                      (both.y >= (low.y + low.height)) || (low.y >= (both.y + both.height));
+    cli_check((boxes == REDDO2D_READ) && (polygons == REDDO2D_READ) && (regions == 3u) && joined && apart &&
+                  ((s_pages[0].width * s_pages[0].height) < whole),
+              "with Polygons, two meshes share a box, and an image that a region shows has its own");
+}
+
 // A folder of the art with an image that no attachment shows, one in a folder with its own pack.json, and inline shapes
 static const char s_exported[] = "skeleton puppet\nsize 40 40\nfps 10\nimages art\nbone root\n"
                                  "slot root.a attachment left\nslot root.b attachment dot\nskin default\n"
@@ -424,6 +462,7 @@ int program_main(int argument_count, char **argument_values)
     scales_checked();
     patches_checked();
     meshes_checked();
+    polygons_checked();
     source_checked();
     unpack_checked();
     refused_checked();

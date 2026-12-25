@@ -3,7 +3,10 @@
 // texture_pack.c: the texture packer of Spine. A first walk draws each image and finds the box that stays of it, with
 // the digest of the pixels in that box. A sort by the digests puts the images with the same pixels side by side.
 // The first of them has the place of all of them. The boxes of those images go on pages (pack_rects.h). A second walk
-// draws the images of each page again and puts them on it (texture_page.h)
+// draws the images of each page again and puts them on it (texture_page.h).
+//
+// With Polygons, the first walk makes the masks of the images too, and the second walk puts the pixels of the masks
+// alone (texture_mask.h)
 #include "texture_pack.h"
 #include "../../codecs/blake3/blake3.h"
 #include "../../platform/platform_pool.h"
@@ -11,6 +14,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "pack_rects.h"
 #include "png_write.h"
+#include "texture_mask.h"
 #include "texture_page.h"
 
 // an image in the order of the digests: the digest and the size of its box, and its place in the table
@@ -23,10 +27,13 @@ typedef struct
 } TextureOrder;
 
 // A pack: its call, the cell of the canvas and the cell of the tables. The tables are the orders, the room of their
-// sort, the boxes, the image of each box, and the pages. Last is the count of the boxes
+// sort, the boxes, the image of each box, and the pages. Then comes the count of the boxes. With Polygons, `masks` has
+// the mask of each image, NULL for an image that takes its box. `bits` is the next free word of the same cell
 typedef struct
 {
     const Reddo2dTexturePackCfg *args;
+    const embed_u64 **masks;
+    embed_u64 *bits;
     Color *canvas;
     void *tables;
     TextureOrder *orders;
@@ -135,6 +142,32 @@ static int texture_stripped(const TexturePack *pack, unsigned int at, const Rast
     return 1;
 }
 
+// The mask of the image `at` made from its triangles, with the turned mask after it. An image that takes each pixel of
+// its box has no mask
+static void texture_masked(TexturePack *pack, unsigned int at)
+{
+    const Reddo2dTexturePackCfg *const args = pack->args;
+    const Reddo2dTextureImage *const image = &args->images[at];
+    if ((pack->masks == NULL) || (image->masked == 0u))
+    {
+        return;
+    }
+    const unsigned int number = args->triangles_base + at;
+    const unsigned int first = texture_mask_first(args->triangles_read, args->triangles, number);
+    const unsigned int end = texture_mask_first(args->triangles_read, args->triangles, number + 1u);
+    texture_mask_drawn(image, args->triangles_read + first, end - first, pack->bits);
+    const PackMask mask = {image->trim_width, image->trim_height, pack->bits};
+    const unsigned long long taken = EMBED_CALL(reddo2d_pack_ground.counted, PackGroundCfg, .mask = mask);
+    // an image with no triangle keeps its box, as nothing says what of it shows
+    if ((taken != 0ULL) && (taken != ((unsigned long long)mask.width * mask.height)))
+    {
+        embed_u64 *const turned = pack->bits + texture_mask_words(mask.width, mask.height);
+        texture_mask_turned(&mask, turned);
+        pack->masks[at] = pack->bits;
+        pack->bits = turned + texture_mask_words(mask.height, mask.width);
+    }
+}
+
 // Each image drawn once, with the box that stays into its record. An order with the digest of the pixels of that box
 // goes into the table, for each image that stays. The answer is REDDO2D_READ, or the refusal of a draw
 static unsigned int texture_measured(TexturePack *pack)
@@ -167,6 +200,13 @@ static unsigned int texture_measured(TexturePack *pack)
             // a row of the canvas widens to a size
             blake3_taken(&digest, canvas.pixels + ((size_t)(image->top + line) * canvas.width) + image->left,
                          (size_t)image->trim_width * sizeof(Color));
+        }
+        texture_masked(pack, at);
+        const embed_u64 *const mask = (pack->masks != NULL) ? pack->masks[at] : NULL;
+        if (mask != NULL)
+        {
+            // two images with the same pixels and other triangles are two images
+            blake3_taken(&digest, mask, texture_mask_words(image->trim_width, image->trim_height) * sizeof(embed_u64));
         }
         blake3_digest(&digest, order->digest);
         pack->rects_count += 1u;
@@ -230,8 +270,13 @@ static unsigned int texture_placed(TexturePack *pack)
         const Reddo2dTextureImage *const image = &args->images[at];
         if ((image->trim_width != 0u) && (image->same == at))
         {
-            pack->rects[pack->rects_count] =
-                (Reddo2dPackRect){.width = image->trim_width, .height = image->trim_height, .upright = image->patch};
+            const embed_u64 *const mask = (pack->masks != NULL) ? pack->masks[at] : NULL;
+            const size_t words = texture_mask_words(image->trim_width, image->trim_height);
+            pack->rects[pack->rects_count] = (Reddo2dPackRect){.width = image->trim_width,
+                                                               .height = image->trim_height,
+                                                               .upright = image->patch,
+                                                               .mask = mask,
+                                                               .turned_mask = (mask != NULL) ? (mask + words) : NULL};
             pack->owners[pack->rects_count] = at;
             pack->rects_count += 1u;
         }
@@ -286,7 +331,8 @@ static unsigned int texture_page_put(const TexturePack *pack, unsigned int page)
             answer = texture_drawn(pack, pack->owners[at], &canvas);
             if (answer == REDDO2D_READ)
             {
-                texture_image_put(args->settings_read, &args->images[pack->owners[at]], &canvas, &raster);
+                texture_image_put(args->settings_read, &args->images[pack->owners[at]], &canvas, pack->rects[at].mask,
+                                  &raster);
             }
         }
     }
@@ -339,6 +385,36 @@ static unsigned int texture_begun(TexturePack *pack)
     return REDDO2D_READ;
 }
 
+// The cell of the masks taken with Polygons, for the pixels of each whole image that takes a mask. The answer is
+// REDDO2D_READ or REDDO2D_NO_CELL
+static unsigned int texture_masks_begun(TexturePack *pack)
+{
+    const Reddo2dTexturePackCfg *const args = pack->args;
+    size_t words = 0u;
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const Reddo2dTextureImage *const image = &args->images[at];
+        const size_t both =
+            texture_mask_words(image->width, image->height) + texture_mask_words(image->height, image->width);
+        words += (image->masked != 0u) ? both : 0u;
+    }
+    if ((args->settings_read->packing != REDDO2D_PACKING_POLYGONS) || (args->triangles == 0u) || (words == 0u))
+    {
+        return REDDO2D_READ;
+    }
+    // a word and a pointer both fit 8 bytes, and the count widens before the product
+    const size_t table = (size_t)args->count * sizeof(embed_u64);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(table + (words * sizeof(embed_u64)), args->owner);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = table);
+    pack->masks = (const embed_u64 **)(void *)cell;
+    pack->bits = (embed_u64 *)(void *)(cell + table);
+    return REDDO2D_READ;
+}
+
 unsigned int reddo2d_texture_packed(const Reddo2dTexturePackCfg *args)
 {
     TexturePack pack = {.args = args};
@@ -349,6 +425,7 @@ unsigned int reddo2d_texture_packed(const Reddo2dTexturePackCfg *args)
         return REDDO2D_READ;
     }
     unsigned int answer = texture_begun(&pack);
+    answer = (answer == REDDO2D_READ) ? texture_masks_begun(&pack) : answer;
     answer = (answer == REDDO2D_READ) ? texture_measured(&pack) : answer;
     if (answer == REDDO2D_READ)
     {
@@ -358,6 +435,10 @@ unsigned int reddo2d_texture_packed(const Reddo2dTexturePackCfg *args)
     for (unsigned int page = 0u; (answer == REDDO2D_READ) && (page < *args->pages_out); page += 1u)
     {
         answer = texture_page_put(&pack, page);
+    }
+    if (pack.masks != NULL)
+    {
+        g_platform_guard->buf_release((void *)pack.masks, args->owner);
     }
     if (pack.tables != NULL)
     {

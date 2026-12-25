@@ -49,7 +49,7 @@ int export_sizes_open(const Reddo2dSkeleton *skeleton)
 
 // The images of `attachment`: one, or one for each frame of its sequence, and 0 with no image of the art. Inline shapes
 // are one image with Pack
-static unsigned int export_images_of(const Reddo2dExportCfg *args, const Reddo2dAttachment *attachment)
+unsigned int export_images_of(const Reddo2dExportCfg *args, const Reddo2dAttachment *attachment)
 {
     const unsigned int images = bake_sequence_images(attachment);
     const unsigned int shaped = ((args->pack != 0u) && export_shaped(attachment)) ? 1u : 0u;
@@ -91,7 +91,7 @@ static int export_shapes_named(const Reddo2dSkeleton *skeleton, const Reddo2dAtt
 
 // The name of the image `index` of `attachment` in Spine into `image`: its path with a `/` for each dot, and the number
 // of a frame of a sequence. 1, or 0 where it does not fit
-static int export_image_named(const Reddo2dAttachment *attachment, unsigned int index, ExportImage *image)
+int export_image_named(const Reddo2dAttachment *attachment, unsigned int index, ExportImage *image)
 {
     VerbaLinea line = mmgr_line_over(image->name, REDDO2D_CHAIN_BYTES);
     export_chain_put(&line, attachment->path);
@@ -126,9 +126,7 @@ static int export_image_order(const void *left, const void *right)
     return (int)other->setup - (int)one->setup;
 }
 
-// The box of the UVs of the mesh `attachment` into `image`. A linked mesh has the UVs of its parent. A mesh with no UVs
-// keeps the covered pixels of its image, as a region does
-static void export_mesh_boxed(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment, ExportImage *image)
+const Reddo2dAttachment *export_mesh_of(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment)
 {
     const Reddo2dAttachment *mesh = attachment;
     // the read refuses a ring of parents, and the count of the attachments ends the walk
@@ -139,8 +137,18 @@ static void export_mesh_boxed(const Reddo2dSkeleton *skeleton, const Reddo2dAtta
     {
         mesh = &skeleton->attachments[mesh->parent];
     }
-    if (((attachment->type != REDDO2D_ATTACHMENT_MESH) && (attachment->type != REDDO2D_ATTACHMENT_LINKEDMESH)) ||
-        (mesh->uvs < 2u))
+    const int meshed =
+        ((attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH)) &&
+        (mesh->uvs >= 2u);
+    return meshed ? mesh : NULL;
+}
+
+// The box of the UVs of the mesh `attachment` into `image`. A linked mesh has the UVs of its parent. A mesh with no UVs
+// keeps the covered pixels of its image, as a region does
+static void export_mesh_boxed(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment, ExportImage *image)
+{
+    const Reddo2dAttachment *const mesh = export_mesh_of(skeleton, attachment);
+    if (mesh == NULL)
     {
         image->covered = 1u;
         return;

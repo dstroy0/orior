@@ -317,8 +317,15 @@ static void atlas_pack_sized(const AtlasPack *pack)
         const unsigned int width = atlas_pack_side(pack, image->width);
         const unsigned int height = atlas_pack_side(pack, image->height);
         Reddo2dTextureImage *const placed = &pack->placed[at];
-        *placed =
-            (Reddo2dTextureImage){.width = width, .height = height, .covered = image->covered, .patch = image->patch};
+        const int masked = (pack->group->settings_read->packing == REDDO2D_PACKING_POLYGONS) &&
+                           (pack->args->triangles != 0u) && (image->meshed != 0u) && (image->whole == 0u) &&
+                           (image->patch == 0u);
+        // the pixels outside the triangles do not show, and thus the box of the meshes is the whole box
+        *placed = (Reddo2dTextureImage){.width = width,
+                                        .height = height,
+                                        .covered = masked ? 0u : image->covered,
+                                        .patch = image->patch,
+                                        .masked = masked ? 1u : 0u};
         for (unsigned int side = 0u; (image->meshed != 0u) && (side < 4u); side += 1u)
         {
             const float most = (float)(((side % 2u) == 0u) ? width : height);
@@ -357,8 +364,9 @@ static unsigned int atlas_pack_ran(AtlasPack *pack)
     unsigned int refused = REDDO2D_NONE;
     answer = EMBED_CALL(reddo2d_texture_pack.packed, Reddo2dTexturePackCfg, .settings_read = settings,
                         .images = pack->placed, .count = pack->group->count, .draw = atlas_pack_drawn,
-                        .page_put = atlas_pack_page, .context = pack, .pages_out = &pages, .refused_out = &refused,
-                        .owner = args->owner);
+                        .page_put = atlas_pack_page, .context = pack, .triangles_read = args->triangles_read,
+                        .triangles = args->triangles, .triangles_base = pack->group->first, .pages_out = &pages,
+                        .refused_out = &refused, .owner = args->owner);
     *args->refused_out = (refused != REDDO2D_NONE) ? (pack->group->first + refused) : REDDO2D_NONE;
     if (answer == REDDO2D_READ)
     {

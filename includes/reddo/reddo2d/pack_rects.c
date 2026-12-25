@@ -6,6 +6,8 @@
 //
 // Each box has its padding at its right and its foot in a trial. Thus the skyline is one padding wider than the page
 // has room, and the last box of a row needs no padding of its own.
+// A box with a mask goes on a map of bits too (pack_ground.h). It takes the first free place by the row, and the way
+// with the higher foot. The boxes of a trial then have fewer orders and fewer widths, as each search is slower.
 //
 // A grid has cells of the greatest width and the greatest height. Its boxes go in the order of the table, and each
 // stands upright
@@ -14,11 +16,16 @@
 #include "../../compositor/skyline.h"
 #include "../../platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
+#include "pack_ground.h"
 #include "png_write.h"
 
 // the orders of the boxes, and the widths between the least width of a page and its most width
 #define PACK_ORDERS 4u
 #define PACK_WIDTHS 24u
+// for masks, the first order, the count of the orders, and the widths from one trial to the next
+#define PACK_MASK_ORDER 1u
+#define PACK_MASK_ORDERS 2u
+#define PACK_MASK_STEP 4u
 
 // a box in an order: its size as that order counts it, and its place in the table
 typedef struct
@@ -45,8 +52,8 @@ typedef struct
 } PackTrial;
 
 // A pack: its call, its orders, the places of a trial and those of the best trial. Then come the skyline, the most
-// size of a page, its least size, the padding and the padding of an edge. Last are the boxes without a page, and their
-// pixels
+// size of a page, its least size, the padding and the padding of an edge. Then come the boxes without a page, and their
+// pixels. Last are the ground of the masks, the count of the boxes with a mask, and the pixels that the images take
 typedef struct
 {
     const Reddo2dPackRectsCfg *args;
@@ -60,6 +67,9 @@ typedef struct
     unsigned int edge[2];
     unsigned int left;
     unsigned long long pixels;
+    PackGround ground;
+    unsigned int masks;
+    unsigned long long taken;
 } Pack;
 
 // the greatest of two sides, and the least of them
@@ -208,31 +218,81 @@ static unsigned int pack_square(unsigned long long pixels)
     return below + 1u;
 }
 
-// The best page of boxes. The first width is the side of a square of the pixels of the boxes. The widths go to three
-// times that side, and the last is the most width. With more pixels than a page holds, the pack tries the most width
-static PackTrial pack_page_found(Pack *pack)
+// The boxes without a page put by their masks on a page with `width` pixels of room across, in the order `order`. A box
+// that can turn takes the way with the higher foot
+static PackTrial pack_masks_tried(Pack *pack, unsigned int width, unsigned int order)
+{
+    const Reddo2dPackRectsCfg *const args = pack->args;
+    const int turns = args->settings_read->rotation != 0u;
+    PackTrial trial = {0};
+    unsigned int reach[2] = {0u, 0u};
+    pack->ground.width = width;
+    EMBED_CALL(reddo2d_pack_ground.cleared, PackGroundCfg, .ground = &pack->ground);
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const unsigned int place = pack->orders[order][at].rect;
+        const Reddo2dPackRect *const rect = &args->rects[place];
+        pack->places[place].placed = 0u;
+        if (rect->page != REDDO2D_NONE)
+        {
+            continue;
+        }
+        const PackMask masks[2] = {{rect->width, rect->height, rect->mask},
+                                   {rect->height, rect->width, rect->turned_mask}};
+        PackPlace best = {0};
+        for (unsigned int way = 0u; way < ((turns && (rect->upright == 0u)) ? 2u : 1u); way += 1u)
+        {
+            PackPlace one = {.turned = way, .placed = 1u};
+            const int fits = EMBED_CALL(reddo2d_pack_ground.fit, PackGroundCfg, .ground_read = &pack->ground,
+                                        .mask = masks[way], .x_out = &one.x, .y_out = &one.y);
+            const int better =
+                fits && ((best.placed == 0u) || ((one.y + masks[way].height) < (best.y + masks[0].height)));
+            best = better ? one : best;
+        }
+        if (best.placed == 0u)
+        {
+            continue;
+        }
+        const PackMask *const mask = &masks[best.turned];
+        EMBED_CALL(reddo2d_pack_ground.taken, PackGroundCfg, .ground = &pack->ground, .mask = *mask, .x = best.x,
+                   .y = best.y);
+        pack->places[place] = best;
+        reach[0] = pack_most(reach[0], best.x + mask->width);
+        reach[1] = pack_most(reach[1], best.y + mask->height);
+        trial.placed += 1u;
+        trial.pixels += (unsigned long long)rect->width * rect->height;
+    }
+    trial.page = pack_page(pack, reach[0], reach[1]);
+    return trial;
+}
+
+// The best page of boxes kept in `best`, by the masks of the boxes where `masked` is 1. The first width is the side of
+// a square of the pixels that the boxes or the images take. The widths go to three times that side, and the last is the
+// most width. With more pixels than a page holds, the pack tries the most width
+static void pack_page_found(Pack *pack, int masked, PackTrial *best)
 {
     const int fast = pack->args->settings_read->fast != 0u;
     const unsigned int room = pack->most[0] - (2u * pack->edge[0]);
     const unsigned long long most = (unsigned long long)room * (pack->most[1] - (2u * pack->edge[1]));
-    const unsigned int side = (pack->pixels >= most) ? room : pack_square(pack->pixels);
-    PackTrial best = {0};
+    const unsigned long long pixels = masked ? pack->taken : pack->pixels;
+    const unsigned int side = (pixels >= most) ? room : pack_square(pixels);
+    const unsigned int first = masked ? PACK_MASK_ORDER : 0u;
+    const unsigned int orders = fast ? 1u : (masked ? PACK_MASK_ORDERS : PACK_ORDERS);
     unsigned int before = 0u;
-    for (unsigned int step = 0u; step <= PACK_WIDTHS; step += fast ? PACK_WIDTHS : 1u)
+    for (unsigned int step = 0u; step <= PACK_WIDTHS; step += fast ? PACK_WIDTHS : (masked ? PACK_MASK_STEP : 1u))
     {
         const unsigned int wide = (step == PACK_WIDTHS) ? room : (side + ((side * step) / (PACK_WIDTHS / 2u)));
         // the room of a page that the rules of the sides give
         const unsigned int ruled =
             pack_ruled(pack->args->settings_read, pack_most(wide + (2u * pack->edge[0]), pack->least[0]));
         const unsigned int width = pack_least(ruled - (2u * pack->edge[0]), room);
-        for (unsigned int order = 0u; (width != before) && (order < (fast ? 1u : PACK_ORDERS)); order += 1u)
+        for (unsigned int order = first; (width != before) && (order < (first + orders)); order += 1u)
         {
-            const PackTrial trial = pack_tried(pack, width, order);
-            pack_kept(pack, &trial, &best);
+            const PackTrial trial = masked ? pack_masks_tried(pack, width, order) : pack_tried(pack, width, order);
+            pack_kept(pack, &trial, best);
         }
         before = width;
     }
-    return best;
 }
 
 // The best page of a grid. Each count of columns from 1 to the most one gives a page
@@ -273,6 +333,22 @@ static PackTrial pack_grid_found(Pack *pack)
                                      .y = (at_cell / best_columns) * cell[1],
                                      .placed = placed ? 1u : 0u};
         at_cell += placed ? 1u : 0u;
+    }
+    return best;
+}
+
+// the best page of the boxes without a page: that of a grid, that of the boxes, or that of their masks
+static PackTrial pack_best_found(Pack *pack)
+{
+    if (pack->args->settings_read->packing == REDDO2D_PACKING_GRID)
+    {
+        return pack_grid_found(pack);
+    }
+    PackTrial best = {0};
+    pack_page_found(pack, 0, &best);
+    if (pack->masks != 0u)
+    {
+        pack_page_found(pack, 1, &best);
     }
     return best;
 }
@@ -318,6 +394,13 @@ static int pack_fits(const Pack *pack, unsigned int width, unsigned int height)
     return (width <= (pack->most[0] - (2u * pack->edge[0]))) && (height <= (pack->most[1] - (2u * pack->edge[1])));
 }
 
+// the pixels that the image of `rect` takes, with a row and a column of padding
+static unsigned long long pack_taken(const Pack *pack, const Reddo2dPackRect *rect)
+{
+    return EMBED_CALL(reddo2d_pack_ground.counted, PackGroundCfg, .mask = {rect->width, rect->height, rect->mask}) +
+           ((unsigned long long)rect->width * pack->padding[1]) + ((unsigned long long)rect->height * pack->padding[0]);
+}
+
 // Each box checked against the most size of a page, with the count and the pixels of the boxes into the pack. The
 // answer is REDDO2D_READ, or a refusal with the place of the box in `refused_out`
 static unsigned int pack_checked(Pack *pack)
@@ -339,6 +422,8 @@ static unsigned int pack_checked(Pack *pack)
         }
         rect->page = REDDO2D_NONE;
         pack->pixels += (unsigned long long)(rect->width + pack->padding[0]) * (rect->height + pack->padding[1]);
+        pack->masks += (rect->mask != NULL) ? 1u : 0u;
+        pack->taken += pack_taken(pack, rect);
     }
     *args->refused_out = REDDO2D_NONE;
     pack->left = args->count;
@@ -397,6 +482,8 @@ static void pack_page_put(Pack *pack, unsigned int page, const PackTrial *trial)
         rect->y = place->y + pack->edge[1];
         rect->turned = place->turned;
         pack->pixels -= (unsigned long long)(rect->width + pack->padding[0]) * (rect->height + pack->padding[1]);
+        pack->taken -= pack_taken(pack, rect);
+        pack->masks -= (rect->mask != NULL) ? 1u : 0u;
     }
     args->pages[page] = trial->page;
     pack->left -= trial->placed;
@@ -417,13 +504,18 @@ unsigned int reddo2d_pack_rects_put(const Reddo2dPackRectsCfg *args)
     const size_t orders = (size_t)args->count * sizeof(PackOrder);
     const size_t places = (size_t)args->count * sizeof(PackPlace);
     const size_t slots = (size_t)SKYLINE_SLOTS(pack.most[0] + pack.padding[0]) * sizeof(embed_u16);
+    pack.ground =
+        (PackGround){.height = pack.most[1] - (2u * pack.edge[1]), .padding = {pack.padding[0], pack.padding[1]}};
+    const size_t bits =
+        (pack.masks != 0u) ? ((size_t)pack.ground.height * PACK_GROUND_STRIDE(pack.most[0]) * sizeof(embed_u64)) : 0u;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        ((PACK_ORDERS + 1u) * orders) + (2u * places) + (3u * slots), args->owner);
+        bits + ((PACK_ORDERS + 1u) * orders) + (2u * places) + (3u * slots), args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    unsigned char *at = cell;
+    pack.ground.bits = (embed_u64 *)(void *)cell;
+    unsigned char *at = cell + bits;
     for (unsigned int order = 0u; order < PACK_ORDERS; order += 1u)
     {
         pack.orders[order] = (PackOrder *)(void *)at;
@@ -441,8 +533,7 @@ unsigned int reddo2d_pack_rects_put(const Reddo2dPackRectsCfg *args)
     // an empty page of the most size holds each box, and thus each page takes one box or more
     while (pack.left != 0u)
     {
-        const PackTrial trial =
-            (args->settings_read->packing == REDDO2D_PACKING_GRID) ? pack_grid_found(&pack) : pack_page_found(&pack);
+        const PackTrial trial = pack_best_found(&pack);
         if (trial.placed == 0u)
         {
             answer = REDDO2D_TOO_LARGE;

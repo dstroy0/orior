@@ -13,13 +13,16 @@
 #include "locus_carcerum/locus_carcerum.h"
 #include "pack_settings.h"
 #include "reddo2d.h"
+#include "texture_pack.h"
 
 typedef struct Reddo2dAtlasPackCfg Reddo2dAtlasPackCfg;
 
 // An image of an atlas: its name, its index with REDDO2D_ATLAS_NO_INDEX for none, and its size in pixels.
 //
 // `covered` is 1 where the covered pixels of the image stay, as a region needs them. `meshed` is 1 where a mesh shows
-// the image. Then `uvs` is the box of the UVs of its meshes: the left, the top, the right and the foot.
+// the image. Then `uvs` is the box of the UVs of its meshes: the left, the top, the right and the foot. `whole` is 1
+// where a region shows the image, which Polygons then packs by its box.
+//
 //
 // `patch` is 1 for a ninepatch, which keeps its whitespace and does not turn. `split` is its left, its right, its top
 // and its foot where `has_split` is 1, and `pad` is the same for its content
@@ -31,6 +34,7 @@ typedef struct
     unsigned int height;
     unsigned int covered;
     unsigned int meshed;
+    unsigned int whole;
     float uvs[4];
     unsigned int patch;
     unsigned int has_split;
@@ -54,6 +58,7 @@ typedef unsigned int (*Reddo2dAtlasDraw)(void *context, unsigned int at, float s
 
 // The images `images_read` of the groups `groups_read` packed, and each page and each atlas written into the folder
 // `out`, which is there. The atlas has the name `name`. `settings_read` gives the extension and the form of the atlas.
+// With Polygons, an image that only meshes show takes the triangles of `triangles_read`, in the order of the images.
 //
 // The cells come from `owner` on the temporary tier and the movable tier, and go back before the call returns. The
 // answer is REDDO2D_READ, a refusal of a draw or of the pack (texture_pack.h), or one of these:
@@ -70,6 +75,8 @@ struct Reddo2dAtlasPackCfg
     unsigned int count;
     const Reddo2dAtlasGroup *groups_read;
     unsigned int groups;
+    const Reddo2dTextureTriangle *triangles_read;
+    unsigned int triangles;
     const char *out;
     const char *name;
     Reddo2dAtlasDraw draw;

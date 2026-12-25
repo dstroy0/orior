@@ -34,20 +34,21 @@ static void export_folder_boxed(const ExportImages *found, Reddo2dFolderImages *
     for (unsigned int at = 0u; at < found->count; at += 1u)
     {
         const ExportImage *const own = &found->images[at];
-        for (unsigned int one = 0u; (own->meshed != 0u) && (one < images->count); one += 1u)
+        for (unsigned int one = 0u; one < images->count; one += 1u)
         {
             Reddo2dAtlasImage *const image = &images->images[one];
             if (!export_paths_meet(own->name, image->name))
             {
                 continue;
             }
-            for (unsigned int side = 0u; side < 4u; side += 1u)
+            image->whole |= own->covered;
+            for (unsigned int side = 0u; (own->meshed != 0u) && (side < 4u); side += 1u)
             {
                 const float both = (side < 2u) ? arith_min_f32(image->uvs[side], own->uvs[side])
                                                : arith_max_f32(image->uvs[side], own->uvs[side]);
                 image->uvs[side] = (image->meshed != 0u) ? both : own->uvs[side];
             }
-            image->meshed = 1u;
+            image->meshed |= own->meshed;
         }
     }
 }
@@ -68,9 +69,10 @@ static int export_folder_of(const char *path, char *folder)
     return mmgr_line_finish(&line) != 0u;
 }
 
-// The skeleton at `path` read, and the boxes of its meshes put on the images of the folder. The answer is REDDO2D_READ
-// or a refusal, with its line and its step in the call
-static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const char *path, Reddo2dFolderImages *images)
+// The skeleton at `path` read, and the boxes of its meshes put on the images of the folder. The triangles of the meshes
+// go into `triangles`. The answer is REDDO2D_READ or a refusal, with its line and its step in the call
+static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const char *path, Reddo2dFolderImages *images,
+                                         ExportTriangles *triangles)
 {
     char folder[REDDO2D_ART_PATH];
     unsigned long long size = 0ULL;
@@ -111,6 +113,7 @@ static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const cha
         if (answer == REDDO2D_READ)
         {
             export_folder_boxed(&found, images);
+            answer = export_triangles_put(args, images->images, images->count, export_paths_meet, triangles);
         }
         if (found.images != NULL)
         {
@@ -134,9 +137,11 @@ unsigned int reddo2d_export_folder(const Reddo2dExportCfg *args)
     {
         return answer;
     }
+    ExportTriangles triangles;
+    export_triangles_begun(args, &triangles);
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < args->projects); at += 1u)
     {
-        answer = export_project_boxed(args, args->projects_read[at], &images);
+        answer = export_project_boxed(args, args->projects_read[at], &images, &triangles);
         if (answer != REDDO2D_READ)
         {
             VerbaLinea line = mmgr_line_over(args->refused_out, REDDO2D_ART_PATH);
@@ -145,13 +150,15 @@ unsigned int reddo2d_export_folder(const Reddo2dExportCfg *args)
         }
     }
     unsigned int refused = REDDO2D_NONE;
-    answer = (answer == REDDO2D_READ)
-                 ? EMBED_CALL(reddo2d_atlas_pack.packed, Reddo2dAtlasPackCfg, .settings_read = args->packer_read,
-                              .images_read = images.images, .count = images.count, .groups_read = images.groups,
-                              .groups = images.groups_count, .out = args->out, .name = args->project,
-                              .draw = reddo2d_folder_images.drawn, .context = &images, .refused_out = &refused,
-                              .owner = args->owner)
-                 : answer;
+    answer = (answer == REDDO2D_READ) ? export_triangles_sorted(args, &triangles) : answer;
+    answer =
+        (answer == REDDO2D_READ)
+            ? EMBED_CALL(reddo2d_atlas_pack.packed, Reddo2dAtlasPackCfg, .settings_read = args->packer_read,
+                         .images_read = images.images, .count = images.count, .groups_read = images.groups,
+                         .groups = images.groups_count, .triangles_read = triangles.table, .triangles = triangles.count,
+                         .out = args->out, .name = args->project, .draw = reddo2d_folder_images.drawn,
+                         .context = &images, .refused_out = &refused, .owner = args->owner)
+            : answer;
     if (refused != REDDO2D_NONE)
     {
         VerbaLinea line = mmgr_line_over(args->refused_out, REDDO2D_ART_PATH);
@@ -160,6 +167,7 @@ unsigned int reddo2d_export_folder(const Reddo2dExportCfg *args)
         mmgr_line_put(&line, images.files[refused]);
         (void)mmgr_line_finish(&line);
     }
+    export_triangles_ended(args, &triangles);
     EMBED_CALL(reddo2d_folder_images.ended, Reddo2dFolderImagesCfg, .images = &images);
     return answer;
 }

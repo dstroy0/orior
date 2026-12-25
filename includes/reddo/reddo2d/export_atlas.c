@@ -89,7 +89,8 @@ static Reddo2dAtlasImage export_atlas_of(const ExportImage *image)
                               .width = image->width,
                               .height = image->height,
                               .covered = image->covered,
-                              .meshed = image->meshed};
+                              .meshed = image->meshed,
+                              .whole = image->covered};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made.name, .src = image->name, .bytes = REDDO2D_CHAIN_BYTES);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made.uvs, .src = image->uvs, .bytes = sizeof(made.uvs));
     return made;
@@ -111,6 +112,7 @@ static void export_boxes_put(const ExportImages *found, Reddo2dAtlasImage *image
         if (order == 0)
         {
             image->covered = own->covered;
+            image->whole = own->covered;
             image->meshed = own->meshed;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->uvs, .src = own->uvs, .bytes = sizeof(image->uvs));
             return;
@@ -131,9 +133,37 @@ static const Reddo2dPackSettings *export_packer(const Reddo2dExportCfg *args, Re
     return &defaults->packer;
 }
 
+// 1 where the names `one` and `other` are the same
+static int export_names_meet(const char *one, const char *other)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = REDDO2D_CHAIN_BYTES) != 0;
+}
+
+static unsigned int export_atlas_ran(ExportAtlas *atlas, const Reddo2dAtlasPackCfg *pack);
+
+// The pack `pack` ran, with the triangles of the meshes where a group packs by Polygons
+static unsigned int export_atlas_packed(ExportAtlas *atlas, const Reddo2dAtlasPackCfg *pack)
+{
+    if (!export_groups_masked(pack->groups_read, pack->groups))
+    {
+        return export_atlas_ran(atlas, pack);
+    }
+    ExportTriangles triangles;
+    export_triangles_begun(atlas->args, &triangles);
+    unsigned int answer =
+        export_triangles_put(atlas->args, pack->images_read, pack->count, export_names_meet, &triangles);
+    answer = (answer == REDDO2D_READ) ? export_triangles_sorted(atlas->args, &triangles) : answer;
+    Reddo2dAtlasPackCfg each = *pack;
+    each.triangles_read = triangles.table;
+    each.triangles = triangles.count;
+    answer = (answer == REDDO2D_READ) ? export_atlas_ran(atlas, &each) : answer;
+    export_triangles_ended(atlas->args, &triangles);
+    return answer;
+}
+
 // The pack `pack` ran with the name, the folder and the draw of the call of `atlas`. A refusal of the image of an
 // attachment has the line of that attachment
-static unsigned int export_atlas_packed(ExportAtlas *atlas, const Reddo2dAtlasPackCfg *pack)
+static unsigned int export_atlas_ran(ExportAtlas *atlas, const Reddo2dAtlasPackCfg *pack)
 {
     const Reddo2dExportCfg *const args = atlas->args;
     unsigned int refused = REDDO2D_NONE;

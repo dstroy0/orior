@@ -37,6 +37,37 @@ typedef struct
     unsigned int count;
 } ExportImages;
 
+// The triangles that meshes show of the images of a pack. The records grow on the text, and then the table has them in
+// the order of the images
+typedef struct
+{
+    PlatformText text;
+    Reddo2dTextureTriangle *table;
+    unsigned int count;
+} ExportTriangles;
+
+// 1 where the name `one` of the image of an attachment is that of the image `other` of a pack
+typedef int (*ExportMeet)(const char *one, const char *other);
+
+// 1 where a group of the `count` groups at `groups` packs by Polygons
+int export_groups_masked(const Reddo2dAtlasGroup *groups, unsigned int count);
+// the triangles begun with none, and their cells given back
+void export_triangles_begun(const Reddo2dExportCfg *args, ExportTriangles *triangles);
+void export_triangles_ended(const Reddo2dExportCfg *args, ExportTriangles *triangles);
+// The triangles of each mesh of the sheet of `args` added for the `count` images at `images` whose names meet. The
+// answer is REDDO2D_READ, REDDO2D_TEXT_LONG or REDDO2D_TOO_LARGE
+unsigned int export_triangles_put(const Reddo2dExportCfg *args, const Reddo2dAtlasImage *images, unsigned int count,
+                                  ExportMeet meets, ExportTriangles *triangles);
+// the table of the triangles made. The answer is REDDO2D_READ or REDDO2D_NO_CELL
+unsigned int export_triangles_sorted(const Reddo2dExportCfg *args, ExportTriangles *triangles);
+
+// The count of the images that `attachment` shows, and the name of its image `index` into `image`, 0 where it does not
+// fit (export_pack.c)
+unsigned int export_images_of(const Reddo2dExportCfg *args, const Reddo2dAttachment *attachment);
+int export_image_named(const Reddo2dAttachment *attachment, unsigned int index, ExportImage *image);
+// The mesh with the UVs of `attachment`. A linked mesh gives its parent, and a region or a mesh with no UVs gives NULL
+const Reddo2dAttachment *export_mesh_of(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment);
+
 // 1 where a region of `skeleton` leaves out its width or its height, and thus needs its image
 int export_sizes_open(const Reddo2dSkeleton *skeleton);
 // The images of the attachments of the sheet of `args` found in its art into `found`, each with its size. The regions

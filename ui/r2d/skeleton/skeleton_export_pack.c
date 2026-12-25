@@ -58,7 +58,7 @@ static const ExportRow s_pack_rows[] = {
      .when = EXPORT_AT(packer.output_format),
      .when_is = REDDO2D_PACK_JPG,
      .most = 1.0},
-    PACK_ROW_CHOICE("Packing", packing, "Rectangles", NULL, "Grid"),
+    PACK_ROW_CHOICE("Packing", packing, "Rectangles", "Polygons", "Grid"),
     PACK_ROW_CHECK("Premultiply alpha", premultiply),
     {.label = "Bleed", .place = EXPORT_AT(packer.bleed), .when = EXPORT_AT(packer.premultiply), .when_is = 0u},
     {.label = "Scale",

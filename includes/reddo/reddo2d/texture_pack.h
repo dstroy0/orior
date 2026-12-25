@@ -21,6 +21,7 @@ typedef struct Reddo2dTexturePackCfg Reddo2dTexturePackCfg;
 // top, its right and its foot, all 0 for none. A mesh keeps the box of its UVs. `covered` is 1 where the covered pixels
 // stay too, as a region needs them. `patch` is 1 for a ninepatch, which keeps its whitespace and does not turn.
 //
+// `masked` is 1 where Polygons keeps the triangles of the image alone, as only meshes show it.
 //
 // The pack gives the box that stays, its page and its place there. `page` is REDDO2D_NONE for an image that Ignore
 // blank images leaves out. `turned` is 1 where the image stands turned by 90 degrees against the clock, with its right
@@ -32,6 +33,7 @@ typedef struct
     unsigned int kept[4];
     unsigned int covered;
     unsigned int patch;
+    unsigned int masked;
     unsigned int left;
     unsigned int top;
     unsigned int trim_width;
@@ -43,6 +45,14 @@ typedef struct
     unsigned int same;
 } Reddo2dTextureImage;
 
+// A triangle that a mesh shows of the image `image`: three corners, each across and then down, from 0 to 1 over the
+// image
+typedef struct
+{
+    unsigned int image;
+    float points[6];
+} Reddo2dTextureTriangle;
+
 // The image `at` drawn into `raster`, which has the size of the image and is clear. The colors carry their alpha. Each
 // draw of one image gives the same pixels. The answer is REDDO2D_READ, or a refusal, which ends the pack
 typedef unsigned int (*Reddo2dTextureDraw)(void *context, unsigned int at, Raster *raster);
@@ -53,6 +63,9 @@ typedef unsigned int (*Reddo2dTexturePagePut)(void *context, unsigned int page, 
 // The `count` images at `images` packed by `settings_read`. The count of the pages goes into `pages_out` before the
 // first page goes to `page_put`. The colors of a page carry their alpha where `premultiply` of the settings is 1, and
 // for a JPG. Else they are straight.
+// With Polygons, an image with `masked` takes the pixels of its triangles alone, and other images can lie in the rest
+// of its box. The table `triangles_read` is in the order of the images, and `triangles_base` is the number of the first
+// image there.
 //
 // The call takes its cells from `owner` and gives them back before it returns. The answer is REDDO2D_READ, the refusal
 // of a draw or of a page, a refusal of the boxes (pack_rects.h), or one of these:
@@ -69,6 +82,9 @@ struct Reddo2dTexturePackCfg
     Reddo2dTextureDraw draw;
     Reddo2dTexturePagePut page_put;
     void *context;
+    const Reddo2dTextureTriangle *triangles_read;
+    unsigned int triangles;
+    unsigned int triangles_base;
     unsigned int *pages_out;
     unsigned int *refused_out;
     const CellOwner *owner;
