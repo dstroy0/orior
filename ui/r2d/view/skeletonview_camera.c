@@ -8,8 +8,9 @@
 // While J is down, a drag with the left button pans, and while U is down it zooms. A drag with the right button and
 // Ctrl zooms too. Up zooms in and down zooms out, and the place of the press stays where it is.
 //
-// The Outline pane has a camera of its own (skeletonview_outline.c). Its calls give a layout with the frame of the pane
-// as the viewport, and R2D_SKELETON_CAMERA_OUTLINE as `at`.
+// The Outline pane has a camera of its own (skeletonview_outline.c), and so has the preview of the Export pane
+// (skeletonview_export_preview.c). Their calls give a layout with the frame of the pane as the viewport, and the camera
+// of the pane as `at`.
 //
 // The hold of a press is one static record, as that of the camera of the Scene is (gameview_camera.c). A press of the
 // right button that ends with no pan is a click, and the view then picks the tool before
@@ -77,28 +78,39 @@ void skeletonview_camera_boxed(const SkeletonviewCtx *args)
     SkeletonviewLaid *const laid = args->laid_out;
     const R2dSheetHead *const head = args->shown->head;
     const int own = args->at == R2D_SKELETON_CAMERA_VIEWPORT;
-    const R2dSkeletonCamera *const camera = own ? &args->shown->camera : &args->shown->outline.camera;
+    const int exports = args->at == R2D_SKELETON_CAMERA_EXPORT;
+    const R2dSkeletonExportPreviewShown *const preview = &args->shown->exporter.preview;
+    const R2dSkeletonCamera exported = {.zoom = preview->camera[0], .x = preview->camera[1], .y = preview->camera[2]};
+    const R2dSkeletonCamera *const posed = own ? &args->shown->camera : &args->shown->outline.camera;
+    const R2dSkeletonCamera *const camera = exports ? &exported : posed;
+    const unsigned int sides[2] = {exports ? preview->frame.width : head->width,
+                                   exports ? preview->frame.height : head->height};
+    const int baked = (head->puts != 0ULL) && (head->refusal_length == 0u) && args->shown->framed;
     laid->box = (Rect){0, 0, 0, 0};
     laid->units = 1.0f;
-    if ((head->puts == 0ULL) || (head->refusal_length != 0u) || !args->shown->framed || (head->width == 0u) ||
-        (head->height == 0u))
+    if (!(exports ? (preview->ready != 0u) : baked) || (sides[0] == 0u) || (sides[1] == 0u))
     {
         return;
     }
     const Rect room = laid->viewport;
+    // the frame of an export has room round it for the marks at its corners
+    const int edge =
+        exports
+            ? (4 * EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_PAD))
+            : 0;
     const int most =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_ZOOM);
     // a frame is inside a page, a few thousand pixels a side, and a zoom of it is far inside a float
-    const float across = (float)room.width / (float)head->width;
-    const float down = (float)room.height / (float)head->height;
+    const float across = (float)(room.width - edge) / (float)sides[0];
+    const float down = (float)(room.height - edge) / (float)sides[1];
     const float fits = arith_min_f32(across, down);
     const float whole = arith_floor_f32(fits);
     const float fitted = (fits >= 1.0f) ? arith_min_f32(whole, (float)most) : fits;
     const int placed = camera->zoom > 0.0f;
     laid->units = placed ? camera->zoom : fitted;
     // the greatest zoom of the largest frame is far inside an int
-    const int width = (int)((float)head->width * laid->units);
-    const int height = (int)((float)head->height * laid->units);
+    const int width = (int)((float)sides[0] * laid->units);
+    const int height = (int)((float)sides[1] * laid->units);
     const CameraMiddle middle = camera_middle(laid);
     // the middle is a few frames from the frame at most, and its pixels are far inside an int
     const int x =
@@ -416,7 +428,7 @@ int skeletonview_camera_moved(const SkeletonviewCtx *args)
 
 int skeletonview_camera_released(void)
 {
-    // a click on the frame of the Outline pane picks no tool
+    // a click on the frame of a pane picks no tool
     const int clicks = (s_hold.does == CAMERA_CLICKS) && (s_hold.at == R2D_SKELETON_CAMERA_VIEWPORT);
     s_hold.does = CAMERA_FREE;
     return clicks;

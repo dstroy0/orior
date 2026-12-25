@@ -7,6 +7,8 @@
 // goes to its next word. A press on another setting opens its field. Export is lit while an export runs. A refusal of
 // the last export shows under the buttons.
 //
+// Preview opens the preview panel at the right of the settings (skeletonview_export_preview.c), for a format of images.
+//
 // Pack Settings opens a pane of its own, with the settings of the texture packer in the same two columns
 #include "skeletonview_internal.h"
 
@@ -22,7 +24,10 @@
 // the bytes of the value of a setting on show
 #define EXPORT_BYTES 256u
 
-static const char *const s_export_buttons[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {"Defaults", "Load", "Save", "Export"};
+static const char *const s_export_buttons[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {"Defaults", "Preview", "Load", "Save",
+                                                                              "Export"};
+// the place of Preview among the buttons
+#define EXPORT_PREVIEW 1u
 static const char s_export_output[] = "Output folder";
 static const char *const s_pack_buttons[R2D_SKELETONVIEW_PACK_BUTTONS] = {"Defaults", "Load", "Save"};
 
@@ -76,10 +81,24 @@ void skeletonview_export_laid(const SkeletonviewCtx *args)
     const unsigned int count = export_rows(args, 0, rows);
     const unsigned int height = export_height(count);
     const unsigned int warnings = args->shown->exporter.warnings_count;
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
+    const int previewed =
+        EMBED_CALL(skeletonview_export_preview_width, SkeletonviewCtx, .work = work, .shown = args->shown);
+    const int least =
+        EMBED_CALL(skeletonview_export_preview_height, SkeletonviewCtx, .work = work, .shown = args->shown);
     // the settings are a few dozen and the warnings a few, far inside an int
-    const Rect content = EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
-                                    .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_EXPORT,
-                                    .rect = {0, 0, width, ((int)height + 4 + (int)warnings) * step});
+    const int settled = ((int)height + 4 + (int)warnings) * step;
+    const int beside = (previewed != 0) ? (previewed + pad) : 0;
+    const Rect whole = EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
+                                  .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_EXPORT,
+                                  .rect = {0, 0, width + beside, (settled > least) ? settled : least});
+    // a narrow view leaves less room for the preview
+    const int inner = width - (2 * pad);
+    const Rect content = {whole.x, whole.y, (inner < whole.width) ? inner : whole.width, whole.height};
+    const int left = whole.x + content.width + pad;
+    EMBED_CALL(skeletonview_export_preview_laid, SkeletonviewCtx, .work = work, .shown = args->shown,
+               .laid_out = args->laid_out,
+               .rect = {left, whole.y, (previewed != 0) ? (whole.x + whole.width - left) : 0, whole.height});
     int named = 0;
     for (unsigned int format = 0u; format < REDDO2D_FORMATS; format += 1u)
     {
@@ -101,12 +120,17 @@ void skeletonview_export_laid(const SkeletonviewCtx *args)
     const int foot = top + ((int)height * step);
     parts[R2D_SKELETONVIEW_EXPORT_OUTPUT] = (Rect){content.x + label, foot, content.width - label - high - gap, high};
     parts[R2D_SKELETONVIEW_EXPORT_BROWSE] = (Rect){content.x + content.width - high, foot, high, high};
-    // Defaults, Load and Save stand at the left, and Export at the right
+    // Export stands at the right, and the other buttons at the left. A data format has no preview
+    const int images = args->shown->exporter.settings->format >= REDDO2D_FORMAT_GIF;
+    int next = content.x;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_EXPORT_BUTTONS; at += 1u)
     {
         const int last = at == (R2D_SKELETONVIEW_EXPORT_BUTTONS - 1u);
-        const int left = last ? (content.x + content.width - button) : (content.x + ((int)at * (button + gap)));
-        parts[R2D_SKELETONVIEW_EXPORT_BUTTON + at] = (Rect){left, foot + step, button, high};
+        const int shows = (at != EXPORT_PREVIEW) || images;
+        parts[R2D_SKELETONVIEW_EXPORT_BUTTON + at] =
+            shows ? (Rect){last ? (content.x + content.width - button) : next, foot + step, button, high}
+                  : (Rect){0, 0, 0, 0};
+        next += shows ? (button + gap) : 0;
     }
 }
 
@@ -117,6 +141,10 @@ static void export_buttoned(const SkeletonviewCtx *args, unsigned int at)
     {
         EMBED_CALL(r2d_skeleton_exporter.defaulted, R2dSkeletonExporterCfg, .at = 0u);
     }
+    else if (at == EXPORT_PREVIEW)
+    {
+        EMBED_CALL(r2d_skeleton_export_preview.turned, R2dSkeletonExportPreviewCfg, .at = 0u);
+    }
     else if (at == (R2D_SKELETONVIEW_EXPORT_BUTTONS - 1u))
     {
         (void)EMBED_CALL(r2d_skeleton_exports.ran, R2dSkeletonEditorCfg, .key = args->shown->key);
@@ -124,7 +152,7 @@ static void export_buttoned(const SkeletonviewCtx *args, unsigned int at)
     else
     {
         (void)EMBED_CALL(r2d_skeleton_exporter.asked, R2dSkeletonExporterCfg,
-                         .at = (at == 1u) ? R2D_SKELETON_EXPORTER_LOAD : R2D_SKELETON_EXPORTER_SAVE);
+                         .at = (at == (EXPORT_PREVIEW + 1u)) ? R2D_SKELETON_EXPORTER_LOAD : R2D_SKELETON_EXPORTER_SAVE);
     }
 }
 
@@ -154,6 +182,11 @@ static void export_row_pressed(const SkeletonviewCtx *args, int packer, unsigned
 unsigned int skeletonview_export_press(const SkeletonviewCtx *args)
 {
     const unsigned int part = args->at;
+    if (part >= R2D_SKELETONVIEW_EXPORT_PREVIEW)
+    {
+        return EMBED_CALL(skeletonview_export_preview_press, SkeletonviewCtx, .work = args->work, .shown = args->shown,
+                          .laid = args->laid, .at = part - R2D_SKELETONVIEW_EXPORT_PREVIEW);
+    }
     if (part >= R2D_SKELETONVIEW_EXPORT_BUTTON)
     {
         export_buttoned(args, part - R2D_SKELETONVIEW_EXPORT_BUTTON);
@@ -311,11 +344,16 @@ void skeletonview_export_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = parts[R2D_SKELETONVIEW_EXPORT_BROWSE],
                .text = "folder", .lit = (exporter->task == R2D_SKELETON_EXPORTER_FOLDER) ? 1ULL : 0ULL);
     static const unsigned int s_tasks[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {
-        R2D_SKELETON_EXPORTER_NONE, R2D_SKELETON_EXPORTER_LOAD, R2D_SKELETON_EXPORTER_SAVE,
+        R2D_SKELETON_EXPORTER_NONE, R2D_SKELETON_EXPORTER_NONE, R2D_SKELETON_EXPORTER_LOAD, R2D_SKELETON_EXPORTER_SAVE,
         R2D_SKELETON_EXPORTER_EXPORT};
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_EXPORT_BUTTONS; at += 1u)
     {
-        const int runs = (at != 0u) && (exporter->task == s_tasks[at]);
+        if (parts[R2D_SKELETONVIEW_EXPORT_BUTTON + at].width == 0)
+        {
+            continue;
+        }
+        const int runs = (at > EXPORT_PREVIEW) ? (exporter->task == s_tasks[at])
+                                               : ((at == EXPORT_PREVIEW) && (exporter->preview.open != 0u));
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
                    .rect = parts[R2D_SKELETONVIEW_EXPORT_BUTTON + at], .text = s_export_buttons[at],
                    .lit = runs ? 1ULL : 0ULL);
@@ -323,11 +361,13 @@ void skeletonview_export_draw(const SkeletonviewCtx *args)
     // the refusal has the row under the buttons
     const Rect button = parts[R2D_SKELETONVIEW_EXPORT_BUTTON];
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
-    const Rect said = {button.x, button.y + button.height + gap, parts[1].width + parts[2].width, button.height};
+    const Rect browse = parts[R2D_SKELETONVIEW_EXPORT_BROWSE];
+    const Rect said = {button.x, button.y + button.height + gap, browse.x + browse.width - button.x, button.height};
     EMBED_CALL(skeletonview_refusal_draw, SkeletonviewCtx, .work = work, .shown = args->shown,
                .rect = (Rect){button.x, button.y, said.width, button.height}, .at = R2D_SKELETON_EXPORTER_EXPORTS);
     const int refused = (exporter->refusal[0] != '\0') && (exporter->dialog == R2D_SKELETON_EXPORTER_EXPORTS);
     export_warnings_draw(args, (Rect){said.x, said.y + (refused ? (said.height + gap) : 0), said.width, said.height});
+    skeletonview_export_preview_draw(args);
 }
 
 void skeletonview_pack_laid(const SkeletonviewCtx *args)

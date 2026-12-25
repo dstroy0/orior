@@ -442,8 +442,10 @@ static int skeleton_editor_slider_stepped(unsigned int at, float steps);
 // numbers as the view shows them
 static void skeleton_editor_metrics_followed(void);
 static R2dSkeletonMetricsShown skeleton_editor_metrics_shown(void);
-// the Export pane as the view shows it (skeleton_exporter.c)
+// The Export pane as the view shows it (skeleton_exporter.c). The preview of the pane goes after the text and the
+// settings on show
 static R2dSkeletonExporterShown skeleton_editor_exporter_shown(void);
+static void skeleton_editor_exporter_followed(void);
 // The ghosts made again where what they show changed, and 1 while they need the pose bake to stay open
 // (skeleton_editor.c). Then come `Ghosting` as the view shows it, a row of the images of the ghosts, and the end of the
 // drag of a slider. The last two are the color `at` of `Ghosting`, 0xRRGGBBAA, and that color put at `color`
@@ -1809,6 +1811,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_constraint_picks_states();
     skeleton_editor_ghosts_followed();
     skeleton_editor_metrics_followed();
+    skeleton_editor_exporter_followed();
     const SkeletonEditor *const editor = &s_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];
     skeleton_editor_key_states(states);
@@ -4011,6 +4014,12 @@ static void skeleton_editor_camera_followed(const Reddo2dSkeleton *skeleton)
 
 void r2d_skeleton_camera_placed(const R2dSkeletonEditorCfg *args)
 {
+    if (args->at == R2D_SKELETON_CAMERA_EXPORT)
+    {
+        EMBED_CALL(r2d_skeleton_export_preview.zoomed, R2dSkeletonExportPreviewCfg, .zoom = args->zoom, .x = args->x,
+                   .y = args->y);
+        return;
+    }
     const R2dSheetHead *const head = &s_skeleton_editor.head;
     // a frame is a few thousand pixels a side, far inside a float
     const float width = (float)head->width;
@@ -6208,6 +6217,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     skeleton_editor_keys_released(args->now_ms);
     skeleton_editor_curve_released();
     skeleton_editor_favor_released();
+    EMBED_CALL(r2d_skeleton_export_preview.released, R2dSkeletonExportPreviewCfg, .at = 0u);
 }
 
 // Draw Order of the tree, as in Spine. The slots stand under it, and a `slot` higher in
@@ -14474,11 +14484,13 @@ static R2dSkeletonExporterShown skeleton_editor_exporter_shown(void)
     return shown;
 }
 
-// an export of the text that a read gives: whether it is that of the last export, and whether it started
+// An export of the text that a read gives. It has the key of the view, and whether it is that of the last export. Then
+// come whether it is the frame of the preview panel, and whether it started
 typedef struct
 {
     const char *key;
     int again;
+    int preview;
     int started;
 } SkeletonExports;
 
@@ -14501,7 +14513,7 @@ static void exports_skeleton_used(const Reddo2dSkeleton *skeleton, void *context
     // the text of a skeleton is under 64 MiB, and fits an unsigned int
     exports->started =
         EMBED_CALL(r2d_skeleton_exporter.started, R2dSkeletonExporterCfg, .key = exports->key, .again = exports->again,
-                   .text = text->text, .length = (unsigned int)text->length,
+                   .preview = exports->preview, .text = text->text, .length = (unsigned int)text->length,
                    .animation = (active != REDDO2D_NONE) ? active : first, .skin = skeleton_editor_skin_of(skeleton),
                    .pins_read = s_skins.places, .pins = s_skins.count, .pose_read = pose);
     if (pose != NULL)
@@ -14523,6 +14535,24 @@ int r2d_skeleton_exports_ran(const R2dSkeletonEditorCfg *args)
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = exports_text_read,
                      .context = &exports);
     return exports.started;
+}
+
+static void skeleton_editor_exporter_followed(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if (!s_panes.pane[R2D_SKELETON_PANE_EXPORT].open)
+    {
+        return;
+    }
+    const R2dSkeletonExporterShown shown = skeleton_editor_exporter_shown();
+    if (EMBED_CALL(r2d_skeleton_export_preview.due, R2dSkeletonExportPreviewCfg, .settings_read = shown.settings,
+                   .puts = editor->head.puts, .poses = editor->pose_serial, .name = editor->span.name,
+                   .skin = editor->skin, .pins_read = s_skins.places, .pins = s_skins.count))
+    {
+        SkeletonExports exports = {.key = editor->key, .preview = 1};
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = exports_text_read,
+                         .context = &exports);
+    }
 }
 
 static void skeleton_editor_changes_followed(void)
@@ -21485,6 +21515,7 @@ static const unsigned int s_slider_counts[R2D_SKELETON_PANES] = {
     [R2D_SKELETON_PANE_MESH_TOOLS] = R2D_SKELETON_SOFT_SLIDERS,
     [R2D_SKELETON_PANE_PLAYBACK] = R2D_SKELETON_PLAYBACK_SLIDERS,
     [R2D_SKELETON_PANE_GHOSTING] = R2D_SKELETON_GHOST_SLIDERS,
+    [R2D_SKELETON_PANE_EXPORT] = 1u,
 };
 _Static_assert((R2D_SKELETON_GHOST_SLIDERS <= R2D_SKELETON_PANE_SLIDERS) &&
                    (R2D_SKELETON_WEIGHTS_SLIDERS <= R2D_SKELETON_PANE_SLIDERS),
@@ -21517,6 +21548,9 @@ static float slider_number(unsigned int pane, unsigned int at)
     case R2D_SKELETON_PANE_PLAYBACK:
         // the number of a slider of Playback is a few hundred at most
         return (float)skeleton_editor_playback_shown().sliders[at];
+    case R2D_SKELETON_PANE_EXPORT:
+        // the frames of an export are 2^20 at most, and a float holds each whole
+        return (float)skeleton_editor_exporter_shown().preview.at;
     default:
         return s_ghosts.settings.sliders[at];
     }
@@ -21553,6 +21587,12 @@ static int slider_number_put(unsigned int pane, unsigned int at, float number)
             .at = at,
             .to = (unsigned int)arith_round_f32(arith_clamp_f32(number, 0.0f, (float)R2D_SKELETON_FRAMES_MOST))});
         changed = r2d_skeleton_playback_released(&(R2dSkeletonEditorCfg){.key = key});
+    }
+    else if (pane == R2D_SKELETON_PANE_EXPORT)
+    {
+        // a number below 0 is 0, and the panel stops at the last frame
+        EMBED_CALL(r2d_skeleton_export_preview.framed, R2dSkeletonExportPreviewCfg,
+                   .at = (unsigned int)arith_round_f32(arith_clamp_f32(number, 0.0f, (float)(1u << 20u))));
     }
     else
     {

@@ -7467,6 +7467,97 @@ static void textures_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_UNPACKER);
 }
 
+// 1 where the last draw of the preview panel ends inside ten seconds with a frame. Each read of the editor starts a
+// draw that is due, and the second read shows whether one runs
+static int export_previewed(void)
+{
+    const unsigned long long begun = clock_milliseconds();
+    int ended = 0;
+    while (!ended && ((clock_milliseconds() - begun) < 10000ULL))
+    {
+        (void)EMBED_CALL(r2d_skeleton_export_preview.ticked, R2dSkeletonExportPreviewCfg, .at = 0u);
+        (void)shown_read();
+        ended = shown_read().exporter.preview.runs == 0u;
+    }
+    return ended && (shown_read().exporter.preview.ready == 1u);
+}
+
+// a drag of the left button on the part `part` of the panel, from `x`, `y` by `across` and `down`
+static void export_preview_dragged(Work *work, const WindowFrame *frame, unsigned int part, int x, int y, int across,
+                                   int down)
+{
+    (void)key_pressed(work, frame, part, x, y, 0u, 1u);
+    (void)moved_to(work, frame, x + across, y + down, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+}
+
+// The preview panel of the Export pane, over the settings of a GIF of the skeleton of the check
+static void export_preview_checked(Work *work, const WindowFrame *frame)
+{
+    const unsigned int pane = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_EXPORT);
+    const unsigned int first = pane + R2D_SKELETONVIEW_EXPORT_PREVIEW;
+    (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_BUTTON + 1u);
+    const int drew = export_previewed();
+    const R2dSkeletonExportPreviewShown opened = shown_read().exporter.preview;
+    cli_check(drew && (opened.open == 1u) && (opened.frame.frames == 50u) && (opened.frame.width == 8u) &&
+                  (opened.frame.height == 8u) && (opened.frame.bytes != 0ULL),
+              "Preview opens the panel with the first frame of the export");
+    (void)pressed(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_AFTER);
+    (void)pressed(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_AFTER);
+    (void)pressed(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_BEFORE);
+    cli_check(export_previewed() && (shown_read().exporter.preview.frame.frame == 1u),
+              "the arrows step the frame of the panel");
+    int left = 0;
+    int top = 0;
+    int slider_x = 0;
+    int slider_y = 0;
+    const int found = part_found(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_FRAME, &left, &top) &&
+                      part_found(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_SLIDER, &slider_x, &slider_y);
+    export_preview_dragged(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_SLIDER, slider_x + 200, slider_y + 4,
+                           400, 0);
+    cli_check(found && export_previewed() && (shown_read().exporter.preview.frame.frame == 49u),
+              "a drag of the slider to its end shows the last frame");
+    (void)key_pressed(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_SLIDER, slider_x + 4, slider_y + 4, 0u, 1u);
+    (void)field_typed(work, frame, "7");
+    (void)key_typed(work, frame, "Enter");
+    cli_check(export_previewed() && (shown_read().exporter.preview.frame.frame == 7u),
+              "the number of the slider takes a typed text");
+
+    static const double s_crop[4] = {0.0, -4.0, 4.0, 4.0};
+    EMBED_CALL(r2d_skeleton_exporter.cropped, R2dSkeletonExporterCfg, .crop_read = s_crop);
+    const int cropped = export_previewed() && (shown_read().exporter.preview.frame.width == 4u);
+    // the place 2, 2 of the frame at the middle of the area, with 10 pixels for a unit
+    EMBED_CALL(r2d_skeleton_export_preview.zoomed, R2dSkeletonExportPreviewCfg, .zoom = 10.0f, .x = 2.0f, .y = 2.0f);
+    const unsigned int area = first + R2D_SKELETONVIEW_EXPORT_PREVIEW_FRAME;
+    const int middle_x = left + (shown_read().exporter.preview.size[0] / 2);
+    const int middle_y = top + ((slider_y - R2D_SKELETONVIEW_GAP - top) / 2);
+    export_preview_dragged(work, frame, area, middle_x + 20, middle_y + 20, 30, 10);
+    const Reddo2dExportSettings cornered = *shown_read().exporter.settings;
+    cli_check(cropped && (cornered.crop_place[0] == 0.0) && (cornered.crop_place[1] == -5.0) &&
+                  (cornered.crop_size[0] == 7.0) && (cornered.crop_size[1] == 5.0),
+              "a drag of an orange corner changes the sides of Crop at that corner");
+    cli_check(export_previewed() && (shown_read().exporter.preview.frame.width == 7u) &&
+                  (shown_read().exporter.preview.frame.height == 5u),
+              "the frame takes the new box of Crop at the release");
+    export_preview_dragged(work, frame, area, middle_x, middle_y, 10, -20);
+    const Reddo2dExportSettings moved = *shown_read().exporter.settings;
+    cli_check((moved.crop_place[0] == 1.0) && (moved.crop_place[1] == -3.0) && (moved.crop_size[0] == 7.0) &&
+                  (moved.crop_size[1] == 5.0),
+              "a drag inside the box moves Crop");
+    int edge_x = 0;
+    int edge_y = 0;
+    const unsigned int across = first + R2D_SKELETONVIEW_EXPORT_PREVIEW_ACROSS;
+    const int edged = part_found(work, frame, across, &edge_x, &edge_y);
+    const int wide = shown_read().exporter.preview.size[0];
+    export_preview_dragged(work, frame, across, edge_x, edge_y, 40, 0);
+    cli_check(edged && (shown_read().exporter.preview.size[0] == (wide + 40)) &&
+                  (shown_read().exporter.preview.hold == R2D_SKELETON_EXPORT_PREVIEW_FREE),
+              "a drag of the right edge makes the panel wider");
+    (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_BUTTON + 1u);
+    cli_check(shown_read().exporter.preview.open == 0u, "a second press on Preview closes the panel");
+    EMBED_CALL(r2d_skeleton_export_preview.ended, R2dSkeletonExportPreviewCfg, .at = 0u);
+}
+
 // The Export pane. Its export of an animation goes to the worker, and that of the current pose draws at once
 static void export_checked(Work *work, const WindowFrame *frame)
 {
@@ -7562,6 +7653,7 @@ static void export_checked(Work *work, const WindowFrame *frame)
     (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_BUTTON);
     cli_check((shown_read().exporter.settings->scale == 100.0) && (shown_read().exporter.settings->output[0] != '\0'),
               "Defaults puts the settings back and keeps the output folder");
+    export_preview_checked(work, frame);
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_EXPORT);
     textures_checked(work, frame);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);

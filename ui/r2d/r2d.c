@@ -505,9 +505,13 @@ static void r2d_export_woken(void)
     }
 }
 
-// the end of a task of the Export pane taken, and its refusal said
+// The end of a task of the Export pane taken, and its refusal said. The end of a draw of its preview goes first
 static void r2d_export_ticked(R2d *r2d)
 {
+    if (EMBED_CALL(r2d_skeleton_export_preview.ticked, R2dSkeletonExportPreviewCfg, .at = 0u))
+    {
+        r2d->owed = 1;
+    }
     if (!EMBED_CALL(r2d_skeleton_exporter.ticked, R2dSkeletonExporterCfg, .at = 0u))
     {
         return;

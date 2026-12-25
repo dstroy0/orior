@@ -9,6 +9,7 @@
 #include "../../../includes/reddo/reddo2d/export.h"
 #include "../../../includes/reddo/reddo2d/export_settings.h"
 #include "skeleton_export.h"
+#include "skeleton_export_preview.h"
 
 // the tasks of the worker, and none. The pickers of the packer give its two folders, and Load and Save of its settings.
 // Those of the unpacker give its atlas and its folder
@@ -48,7 +49,7 @@
 // The dialogs on show. First are the settings of the format of Export. `packer` has the settings that Pack Settings
 // shows, and `packs` is 1 where they are those of the Texture Packer. Then come the texts from
 // R2D_SKELETON_EXPORTER_INPUT on, and whether Unpremultiply alpha is on. Next are the task that runs, the dialog of the
-// last task and its refusal, empty for none. Last are the warnings of the last export
+// last task and its refusal, empty for none. Last are the warnings of the last export, and the preview panel
 typedef struct
 {
     const Reddo2dExportSettings *settings;
@@ -61,6 +62,7 @@ typedef struct
     const char *refusal;
     const char *warnings;
     unsigned int warnings_count;
+    R2dSkeletonExportPreviewShown preview;
 } R2dSkeletonExporterShown;
 
 typedef struct R2dSkeletonExporterCfg R2dSkeletonExporterCfg;
@@ -95,13 +97,15 @@ int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args);
 //
 // An export of images of the current pose draws `pose_read` from the `length` bytes at `text`, inside this call. A pose
 // points into the read of its text, and thus it does not go to the worker. 1, or 0 while a task runs and where no
-// worker starts
+// worker starts. With `preview` at 1, the frame of the preview panel draws in the same way, and no export runs
 int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args);
+// Crop of the format on show put at `crop_read`: its place, then its size
+void r2d_skeleton_exporter_cropped(const R2dSkeletonExporterCfg *args);
 // The end of a task taken: the path that a person chose, the settings that Load reads, or the file that Save writes.
 // 1 where a task ended, and the dialog then has its refusal
 int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args);
-// The task that runs waited for where it is an export, a pack or an unpack, before the program ends. No call waits for
-// a picker
+// The task that runs waited for where it is an export, a pack or an unpack, before the program ends. The draw of the
+// preview panel ends too. No call waits for a picker
 void r2d_skeleton_exporter_ended(const R2dSkeletonExporterCfg *args);
 
 struct R2dSkeletonExporterCfg
@@ -111,6 +115,8 @@ struct R2dSkeletonExporterCfg
     void (*woken)(void);
     unsigned int at;
     int again;
+    int preview;
+    const double *crop_read;
     const char *text;
     unsigned int length;
     unsigned int animation;
@@ -134,11 +140,12 @@ typedef struct
     void (*straightened)(const R2dSkeletonExporterCfg *args);
     int (*asked)(const R2dSkeletonExporterCfg *args);
     int (*started)(const R2dSkeletonExporterCfg *args);
+    void (*cropped)(const R2dSkeletonExporterCfg *args);
     int (*ticked)(const R2dSkeletonExporterCfg *args);
     void (*ended)(const R2dSkeletonExporterCfg *args);
 } R2dSkeletonExporterNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonExporterNs, begun, shown, formatted, pressed, text, typed, defaulted, packing,
-                   straightened, asked, started, ticked, ended);
+                   straightened, asked, started, cropped, ticked, ended);
 EMBED_TABLE_STORAGE R2dSkeletonExporterNs r2d_skeleton_exporter EMBED_UNUSED = {
     .begun = r2d_skeleton_exporter_begun,
     .shown = r2d_skeleton_exporter_shown,
@@ -151,6 +158,7 @@ EMBED_TABLE_STORAGE R2dSkeletonExporterNs r2d_skeleton_exporter EMBED_UNUSED = {
     .straightened = r2d_skeleton_exporter_straightened,
     .asked = r2d_skeleton_exporter_asked,
     .started = r2d_skeleton_exporter_started,
+    .cropped = r2d_skeleton_exporter_cropped,
     .ticked = r2d_skeleton_exporter_ticked,
     .ended = r2d_skeleton_exporter_ended,
 };

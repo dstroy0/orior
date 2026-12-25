@@ -810,9 +810,10 @@ typedef struct
     float share;
 } R2dSkeletonTimelineShown;
 
-// the cameras: that of the viewport, and that of the Outline pane
+// the cameras: that of the viewport, that of the Outline pane, and that of the preview of the Export pane
 #define R2D_SKELETON_CAMERA_VIEWPORT 0u
 #define R2D_SKELETON_CAMERA_OUTLINE 1u
+#define R2D_SKELETON_CAMERA_EXPORT 2u
 
 // The Outline view of Spine: its camera, 1 where it shows the ghosts, and 1 while the rectangle of the viewport shows
 typedef struct

@@ -224,6 +224,16 @@ void r2d_skeleton_exporter_shown(const R2dSkeletonExporterCfg *args)
     {
         args->shown_out->texts[at] = s_exporter.texts[at];
     }
+    EMBED_CALL(r2d_skeleton_export_preview.shown, R2dSkeletonExportPreviewCfg, .shown_out = &args->shown_out->preview);
+}
+
+void r2d_skeleton_exporter_cropped(const R2dSkeletonExporterCfg *args)
+{
+    Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
+    settings->crop_place[0] = args->crop_read[0];
+    settings->crop_place[1] = args->crop_read[1];
+    settings->crop_size[0] = args->crop_read[2];
+    settings->crop_size[1] = args->crop_read[3];
 }
 
 void r2d_skeleton_exporter_formatted(const R2dSkeletonExporterCfg *args)
@@ -477,6 +487,14 @@ static void exporter_export_taken(void)
 int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args)
 {
     SkeletonExporter *const exporter = &s_exporter;
+    if (args->preview)
+    {
+        return EMBED_CALL(r2d_skeleton_export_preview.started, R2dSkeletonExportPreviewCfg,
+                          .settings_read = &exporter->settings[exporter->format], .key = args->key,
+                          .path = exporter->path, .folder = exporter->folder, .animation = args->animation,
+                          .pose_read = args->pose_read, .text = args->text, .length = args->length,
+                          .woken = exporter->woken);
+    }
     if ((exporter_state() != EXPORTER_IDLE) || (args->again && (exporter->ran == 0u)))
     {
         return 0;
@@ -646,4 +664,5 @@ void r2d_skeleton_exporter_ended(const R2dSkeletonExporterCfg *args)
         platform_worker_joined(&s_exporter.worker);
         exporter_state_put(EXPORTER_IDLE);
     }
+    EMBED_CALL(r2d_skeleton_export_preview.ended, R2dSkeletonExportPreviewCfg, .at = 0u);
 }

@@ -710,11 +710,23 @@ void skeletonview_tint_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_moved(const SkeletonviewCtx *args);
 void skeletonview_tint_draw(const SkeletonviewCtx *args);
-// The open Timeline pane laid out in `laid_out` (skeletonview_timeline.c). Then come a press on its part `at`, and a
-// press of the right button. The wheel, a drag that the press holds, and the draw follow
+// The open Export pane laid out in `laid_out` (skeletonview_export.c), a press on its part `at`, and its draw. Then
+// come a press of the right button, the wheel, and a drag that the press holds. They go to the preview panel
+// (skeletonview_export_preview.c)
 void skeletonview_export_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_export_press(const SkeletonviewCtx *args);
 void skeletonview_export_draw(const SkeletonviewCtx *args);
+unsigned int skeletonview_export_right_press(const SkeletonviewCtx *args);
+int skeletonview_export_wheel(const SkeletonviewCtx *args);
+int skeletonview_export_dragged(const SkeletonviewCtx *args);
+// The width of the preview panel and its least height, 0 where it does not show. Then come its parts laid out inside
+// `rect`, a press on its part `at`, R2D_SKELETONVIEW_EXPORT_PREVIEW_*, and its draw (skeletonview_export_preview.c)
+int skeletonview_export_preview_width(const SkeletonviewCtx *args);
+int skeletonview_export_preview_height(const SkeletonviewCtx *args);
+void skeletonview_export_preview_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_export_preview_press(const SkeletonviewCtx *args);
+void skeletonview_export_preview_draw(const SkeletonviewCtx *args);
+// The open Pack Settings pane laid out in `laid_out` (skeletonview_export.c), a press on its part `at`, and its draw
 void skeletonview_pack_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_pack_press(const SkeletonviewCtx *args);
 void skeletonview_pack_draw(const SkeletonviewCtx *args);
@@ -732,6 +744,8 @@ void skeletonview_packer_draw(const SkeletonviewCtx *args);
 void skeletonview_unpacker_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_unpacker_press(const SkeletonviewCtx *args);
 void skeletonview_unpacker_draw(const SkeletonviewCtx *args);
+// The open Timeline pane laid out in `laid_out` (skeletonview_timeline.c). Then come a press on its part `at`, and a
+// press of the right button. The wheel, a drag that the press holds, and the draw follow
 void skeletonview_timeline_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_timeline_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_timeline_right_press(const SkeletonviewCtx *args);
