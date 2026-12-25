@@ -130,7 +130,9 @@ EMBED_INLINE void skeletonview_bone_mark_draw(const SkeletonviewCtx *args)
     if (args->text[0] != '\0')
     {
         EMBED_CALL(skeletonview_bone_icon_draw, SkeletonviewCtx, .work = &inside, .rect = (Rect){x, y, 0, 0},
-                   .text = args->text, .color = args->color);
+                   .text = args->text, .color = args->color,
+                   .pixels = EMBED_CALL(skeletonview_bone_scaled, SkeletonviewCtx, .work = args->work,
+                                        .pixels = (int)R2D_SKELETONVIEW_ICON));
         return;
     }
     const float across = bone->x1 - bone->x0;
@@ -139,7 +141,8 @@ EMBED_INLINE void skeletonview_bone_mark_draw(const SkeletonviewCtx *args)
     {
         return;
     }
-    const int reach = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = BONE_MARK_REACH);
+    const int reach =
+        EMBED_CALL(skeletonview_bone_scaled, SkeletonviewCtx, .work = args->work, .pixels = BONE_MARK_REACH);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &inside, .rect = (Rect){x - reach, y, (2 * reach) + 1, 1},
                .color = args->color);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &inside, .rect = (Rect){x, y - reach, 1, (2 * reach) + 1},

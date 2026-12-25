@@ -6,11 +6,13 @@
 #define R2D_SKELETON_SIZE_H
 #include "../../../includes/callback_cfg/callback_cfg.h"
 
-// The settings, each in unscaled pixels. The first is the height of a row of the Dopesheet and of the Graph. The second
-// is the way that a depth of the tree steps in. Then their count
+// The settings, the first two in unscaled pixels. The first is the height of a row of the Dopesheet and of the Graph.
+// The second is the way that a depth of the tree steps in. The third is the size of the bones in the viewport, in
+// percent. Then their count
 #define R2D_SKELETON_SIZE_ROW 0u
 #define R2D_SKELETON_SIZE_INDENT 1u
-#define R2D_SKELETON_SIZES 2u
+#define R2D_SKELETON_SIZE_BONE 2u
+#define R2D_SKELETON_SIZES 3u
 
 // the least and the greatest value of a setting, and the value that it starts with
 typedef struct

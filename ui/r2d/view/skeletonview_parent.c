@@ -269,8 +269,8 @@ unsigned int skeletonview_parent_viewport_press(const SkeletonviewCtx *args)
     }
     const SkeletonviewPlace place =
         EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args->work, .laid = args->laid);
-    const unsigned long long line =
-        EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
+    const unsigned long long line = EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x,
+                                               .y = place.y, .grip = place.bone_grip);
     unsigned int row = 0u;
     while ((row < shown->rows) &&
            ((shown->tree[row].kind != REDDO2D_TREE_BONE) || ((unsigned long long)shown->tree[row].line != line)))

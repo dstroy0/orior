@@ -182,8 +182,8 @@ static unsigned int bones_weights_press(const SkeletonviewCtx *args, Skeletonvie
     unsigned long long line = 0ULL;
     if (args->shown->weights.mode == R2D_SKELETON_WEIGHTS_BONES)
     {
-        line =
-            EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
+        line = EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y,
+                          .grip = place.bone_grip);
     }
     else
     {
@@ -210,8 +210,8 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
     // the mode of Add to Skin takes each press, and a press on no bone does nothing
     if (shown->skin_adding != 0u)
     {
-        const unsigned long long added =
-            EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
+        const unsigned long long added = EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x,
+                                                    .y = place.y, .grip = place.bone_grip);
         if (added == 0ULL)
         {
             return WORK_TAKEN;
@@ -270,8 +270,8 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = own);
         return WORK_CURSOR;
     }
-    const unsigned long long line =
-        EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
+    const unsigned long long line = EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x,
+                                               .y = place.y, .grip = place.bone_grip);
     if (line == 0ULL)
     {
         const unsigned long long shape =

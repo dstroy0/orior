@@ -244,6 +244,22 @@ EMBED_INLINE int skeletonview_scaled(const SkeletonviewCtx *args)
                       .scale = args->work->frame->scale);
 }
 
+// the setting Bone scale, 1 at 100 percent
+EMBED_INLINE float skeletonview_bone_scale(void)
+{
+    // a percent of a few hundred is exact in a float
+    return (float)EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_BONE) / 100.0f;
+}
+
+// `pixels` of a bone in the viewport, at the frame's scale and at Bone scale. The answer is 1 at least
+EMBED_INLINE int skeletonview_bone_scaled(const SkeletonviewCtx *args)
+{
+    const int whole = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = args->pixels);
+    // a few pixels at four times their size stay far inside an int
+    const int sized = (int)(((float)whole * skeletonview_bone_scale()) + 0.5f);
+    return (sized > 0) ? sized : 1;
+}
+
 // the text size of the toolbar at the frame's scale
 EMBED_INLINE unsigned int skeletonview_size(const SkeletonviewCtx *args)
 {
@@ -322,12 +338,14 @@ EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
                          EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
 }
 
-// The place x, y of the view in the units of the pose, and the reach of a press in those units
+// The place x, y of the view in the units of the pose, and the reach of a press in those units. The reach of a press on
+// a bone grows with Bone scale
 typedef struct
 {
     float x;
     float y;
     float grip;
+    float bone_grip;
 } SkeletonviewPlace;
 
 EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
@@ -336,9 +354,11 @@ EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
     const SkeletonviewLaid *const laid = args->laid;
     const float units = (laid->units > 0.0f) ? laid->units : 1.0f;
     // a place in the view and a reach are a few thousand pixels, far inside a float
-    return (SkeletonviewPlace){
-        (float)(work->x - laid->box.x) / units, (float)(work->y - laid->box.y) / units,
-        (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GRIP) / units};
+    const float grip =
+        (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GRIP) / units;
+    const float bones = skeletonview_bone_scale();
+    return (SkeletonviewPlace){(float)(work->x - laid->box.x) / units, (float)(work->y - laid->box.y) / units, grip,
+                               grip * ((bones > 1.0f) ? bones : 1.0f)};
 }
 
 // the place `place` of the pose in the pixels of the viewport, `start` the edge of the box

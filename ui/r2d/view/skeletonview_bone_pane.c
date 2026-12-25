@@ -284,9 +284,10 @@ void skeletonview_bone_icon_draw(const SkeletonviewCtx *args)
     {
         return;
     }
+    const int own_side =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = (int)R2D_SKELETONVIEW_ICON);
     // an icon's side is far inside an int and stays positive at any scale
-    const unsigned int side = (unsigned int)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work,
-                                                       .pixels = (int)R2D_SKELETONVIEW_ICON);
+    const unsigned int side = (unsigned int)((args->pixels > 0) ? args->pixels : own_side);
     char name[REDDO2D_CHAIN_BYTES + 8u];
     VerbaLinea line = mmgr_line_over(name, sizeof(name));
     mmgr_line_put(&line, "bone_");

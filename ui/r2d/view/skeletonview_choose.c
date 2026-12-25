@@ -91,8 +91,8 @@ unsigned int skeletonview_choose_viewport_press(const SkeletonviewCtx *args)
     }
     else
     {
-        line =
-            EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
+        line = EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y,
+                          .grip = place.bone_grip);
     }
     return (EMBED_CALL(r2d_skeleton_choose.put, R2dSkeletonEditorCfg, .key = shown->key, .line = line, .on = 1,
                        .x = place.x, .y = place.y) != 0u)

@@ -5,7 +5,7 @@
 
 // An icon of a row is 16 pixels high, and a lower row cuts it. A depth of the tree steps in as the explorer of tabvla
 // does at the start
-static const R2dSkeletonSizeRange s_ranges[R2D_SKELETON_SIZES] = {{16u, 32u, 22u}, {4u, 24u, 12u}};
+static const R2dSkeletonSizeRange s_ranges[R2D_SKELETON_SIZES] = {{16u, 32u, 22u}, {4u, 24u, 12u}, {25u, 400u, 100u}};
 
 // The value of each setting, and 1 in `given` after a put
 typedef struct

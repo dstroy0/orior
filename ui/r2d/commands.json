@@ -196,6 +196,7 @@
             { "label": "menu.preferences.spine.tooltips", "command": "tooltips", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.row-height", "command": "row-height", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.tree-indentation", "command": "tree-indentation", "args": "<count>", "setting": true },
+            { "label": "menu.preferences.spine.bone-scale", "command": "bone-scale", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.middle-mouse-pans", "command": "middle-mouse-pans", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.zoom-to-mouse", "command": "zoom-to-mouse", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.dopesheet-box-select-pause", "command": "dopesheet-box-select-pause", "args": "[on|off]", "setting": true },

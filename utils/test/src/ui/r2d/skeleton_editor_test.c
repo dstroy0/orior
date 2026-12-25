@@ -5686,6 +5686,35 @@ static void outline_pane_checked(Raster *raster, Work *work, const WindowFrame *
     EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 0.0f);
 }
 
+// Bone scale at 200 with the pointer at the middle `x`, `y` of the viewport. The sides of the long bone there stand 10
+// pixels from its middle line, and 5 at 100. The wheel stops at half of each zoom
+static void bone_scale_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette, int x,
+                               int y)
+{
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 64.0f, .x = shown_read().bones[0].x0,
+               .y = shown_read().bones[0].y0);
+    drawn(raster, work, frame, palette);
+    unsigned int changed = 0u;
+    static Color s_row[64];
+    for (unsigned int at = 0u; at < 64u; at += 1u)
+    {
+        s_row[at] = pixel_at(raster, x - 32 + (int)at, y - 7);
+    }
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_BONE, .value = 200u);
+    drawn(raster, work, frame, palette);
+    for (unsigned int at = 0u; at < 64u; at += 1u)
+    {
+        changed += (s_row[at] != pixel_at(raster, x - 32 + (int)at, y - 7)) ? 1u : 0u;
+    }
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 3.0f, .x = 8.0f, .y = 8.0f);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = x, .y = y, .rows = 1);
+    const float lower = shown_read().camera.zoom;
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_BONE, .value = 100u);
+    cli_check(changed != 0u, "Bone scale makes the bones larger");
+    cli_check(near(lower, 2.5f), "Bone scale moves the zooms of the wheel");
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 0.0f);
+}
+
 // The drags of Spine that pan and zoom, from the middle `x`, `y` of the viewport. They are those of the left button
 // with J and with U, and that of the right button with Ctrl. A release of the key and a blur each end its hold
 static void camera_drags_checked(Work *work, const WindowFrame *frame, int x, int y)
@@ -5828,6 +5857,7 @@ static void camera_checked(Raster *raster, Work *work, const WindowFrame *frame,
     cli_check(shown_read().camera.zoom == 0.0f, "Ctrl+Shift+F fits the skeleton in the viewport");
     outline_pane_checked(raster, work, frame, palette);
     camera_drags_checked(work, frame, middle_x, middle_y);
+    bone_scale_checked(raster, work, frame, palette, middle_x, middle_y);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

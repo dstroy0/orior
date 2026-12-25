@@ -23,6 +23,13 @@ static const float s_zooms[] = {0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.5f,  
                                 6.0f,   8.0f,        10.0f, 12.0f,       16.0f, 20.0f, 24.0f, 32.0f, 48.0f, 64.0f};
 #define CAMERA_ZOOMS ((unsigned int)(sizeof(s_zooms) / sizeof(s_zooms[0])))
 
+// The zoom `at` of the wheel and the slider. A larger Bone scale is for a larger skeleton, and each zoom shows more of
+// it
+static float camera_zoom(unsigned int at)
+{
+    return s_zooms[at] / skeletonview_bone_scale();
+}
+
 // the largest zoom that a frame of the selection takes
 #define CAMERA_FRAMED 16.0f
 // the share of a zoom that is no change of it
@@ -182,8 +189,8 @@ float skeletonview_camera_share(float units)
     float place = 0.0f;
     for (unsigned int at = 1u; at < CAMERA_ZOOMS; at += 1u)
     {
-        const float span = s_zooms[at] - s_zooms[at - 1u];
-        place += arith_clamp_f32((units - s_zooms[at - 1u]) / span, 0.0f, 1.0f);
+        const float span = camera_zoom(at) - camera_zoom(at - 1u);
+        place += arith_clamp_f32((units - camera_zoom(at - 1u)) / span, 0.0f, 1.0f);
     }
     return place / (float)(CAMERA_ZOOMS - 1u);
 }
@@ -200,7 +207,7 @@ static void camera_shared(const SkeletonviewLaid *laid, unsigned int camera, flo
     // the share is from 0 to 1, and its place is inside the table
     const unsigned int at = (unsigned int)arith_round_f32(share * (float)(CAMERA_ZOOMS - 1u));
     const CameraMiddle middle = camera_middle(laid);
-    camera_zoomed(laid, camera, s_zooms[at], middle.x, middle.y);
+    camera_zoomed(laid, camera, camera_zoom(at), middle.x, middle.y);
 }
 
 // the zoom of the slider of the viewport at the pixel `y`
@@ -286,9 +293,10 @@ int skeletonview_camera_wheel(const SkeletonviewCtx *args)
     float below = laid->units;
     for (unsigned int at = 0u; at < CAMERA_ZOOMS; at += 1u)
     {
-        const float upper = s_zooms[CAMERA_ZOOMS - 1u - at];
+        const float upper = camera_zoom(CAMERA_ZOOMS - 1u - at);
+        const float lower = camera_zoom(at);
         above = (upper > (laid->units * (1.0f + CAMERA_SMALL))) ? upper : above;
-        below = (s_zooms[at] < (laid->units * (1.0f - CAMERA_SMALL))) ? s_zooms[at] : below;
+        below = (lower < (laid->units * (1.0f - CAMERA_SMALL))) ? lower : below;
     }
     const float zoom = (work->rows < 0) ? above : below;
     if ((work->rows != 0) && (zoom != laid->units))
@@ -380,7 +388,7 @@ static void camera_drag_zoomed(const SkeletonviewCtx *args, float down)
     const float doubles =
         (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = CAMERA_DOUBLES);
     const float asked = s_hold.units * arith_pow_f32(2.0f, -down / doubles);
-    const float zoom = arith_clamp_f32(asked, s_zooms[0], s_zooms[CAMERA_ZOOMS - 1u]);
+    const float zoom = arith_clamp_f32(asked, camera_zoom(0u), camera_zoom(CAMERA_ZOOMS - 1u));
     const CameraMiddle middle = camera_middle(args->laid);
     // a place in the view is a few thousand pixels, far inside a float
     const float mouse =
@@ -521,13 +529,14 @@ void skeletonview_camera_framed(const SkeletonviewCtx *args)
     const Rect room = args->laid->viewport;
     const float width = 2.0f * (box[2] - box[0]);
     const float height = 2.0f * (box[3] - box[1]);
-    float zoom = s_zooms[0];
+    float zoom = camera_zoom(0u);
     for (unsigned int at = 1u; at < CAMERA_ZOOMS; at += 1u)
     {
         // the sides of the viewport are a few thousand pixels, far inside a float
-        const int fits = (s_zooms[at] <= CAMERA_FRAMED) && ((width * s_zooms[at]) <= (float)room.width) &&
-                         ((height * s_zooms[at]) <= (float)room.height);
-        zoom = fits ? s_zooms[at] : zoom;
+        const float next = camera_zoom(at);
+        const int fits =
+            (next <= CAMERA_FRAMED) && ((width * next) <= (float)room.width) && ((height * next) <= (float)room.height);
+        zoom = fits ? next : zoom;
     }
     EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = zoom, .x = (box[0] + box[2]) * 0.5f,
                .y = (box[1] + box[3]) * 0.5f);

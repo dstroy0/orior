@@ -23,11 +23,13 @@ typedef struct
     int y;
 } ShapeCorner;
 
-// the pixels `most` of the design at the scale of the window, or the share `share` of `length` where that is less
+// the pixels `most` of the design at the scale of the window and at Bone scale, or the share `share` of `length` where
+// that is less
 static float shape_reach(const SkeletonviewCtx *args, int most, float share, float length)
 {
     // a few pixels at the scale of the window fit a float
-    const float whole = (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = most);
+    const float whole =
+        (float)EMBED_CALL(skeletonview_bone_scaled, SkeletonviewCtx, .work = args->work, .pixels = most);
     const float part = share * length;
     return (part < whole) ? part : whole;
 }
