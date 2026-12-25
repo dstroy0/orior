@@ -1136,6 +1136,12 @@ int skeletonview_parent_moved(const SkeletonviewCtx *args);
 int skeletonview_parent_released(const SkeletonviewCtx *args);
 unsigned int skeletonview_parent_viewport_press(const SkeletonviewCtx *args);
 void skeletonview_parent_draw(const SkeletonviewCtx *args);
+// the row of the tree under the pointer, and the count of the rows for none
+unsigned int skeletonview_pointer_row(const SkeletonviewCtx *args);
+// the row under the pointer that links with the row `at` of a drag, of which one is a skin. REDDO2D_NONE for none
+unsigned int skeletonview_skin_row_found(const SkeletonviewCtx *args);
+// the frame round the row `at` of the tree, as the row of a drop has it. REDDO2D_NONE draws nothing
+void skeletonview_row_frame_draw(const SkeletonviewCtx *args);
 // The place of the row `at` among the rows of the tree on show. A row that is not on show has the place of the next
 // one after it
 EMBED_INLINE unsigned int skeletonview_row_place(const SkeletonviewCtx *args)

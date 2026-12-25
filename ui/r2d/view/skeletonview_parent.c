@@ -9,7 +9,9 @@
 // viewport, which then has the frame. The selected files go together (skeleton_editor.c).
 //
 // A skin, an event, an animation and a folder drop on a folder of their group, or on a record in it. A drop on the
-// group takes them out of each folder.
+// group takes them out of each folder. A bone drops on a skin, and a skin on a bone, a constraint or a folder of
+// constraints. The skin then takes the record.
+//
 //
 // While Set Parent is on for a bone or an image, a press on a bone in the viewport gives the new parent. A
 // press on no bone does nothing (skeleton_editor.c)
@@ -66,20 +68,47 @@ static unsigned int parent_records(const R2dSkeletonTreeRow *row)
     return record ? row->kind : row->records;
 }
 
+// 1 where one of the rows `from` and `row` is a skin, and the other is a bone, a constraint or a folder of constraints.
+// The skin `default` has no visibility dot, and it takes no bone and no constraint
+static int parent_skinned(const R2dSkeletonTreeRow *from, const R2dSkeletonTreeRow *row)
+{
+    const int leads = from->kind == REDDO2D_TREE_SKIN;
+    const R2dSkeletonTreeRow *const skin = leads ? from : row;
+    const R2dSkeletonTreeRow *const record = leads ? row : from;
+    return (skin->kind == REDDO2D_TREE_SKIN) && (skin->dot != R2D_SKELETON_TREE_DOT_NONE) &&
+           ((record->kind == REDDO2D_TREE_BONE) || (record->kind == REDDO2D_TREE_CONSTRAINT) ||
+            ((record->kind == REDDO2D_TREE_FOLDER) && (record->records == REDDO2D_TREE_CONSTRAINT)));
+}
+
+unsigned int skeletonview_skin_row_found(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    const unsigned int row =
+        EMBED_CALL(skeletonview_pointer_row, SkeletonviewCtx, .work = args->work, .shown = shown, .laid = args->laid);
+    const int takes = (row < shown->rows) && (args->at < shown->rows) && (shown->mode == R2D_SKELETON_EDITOR_SETUP) &&
+                      parent_skinned(&shown->tree[args->at], &shown->tree[row]);
+    return takes ? row : REDDO2D_NONE;
+}
+
+unsigned int skeletonview_pointer_row(const SkeletonviewCtx *args)
+{
+    const SkeletonviewLaid *const laid = args->laid;
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->tree, .x = args->work->x,
+                    .y = args->work->y))
+    {
+        return args->shown->rows;
+    }
+    // the pointer is inside the tree, and thus its row is not below 0
+    const unsigned int place = laid->first + (unsigned int)((args->work->y - laid->tree.y) / laid->row);
+    return (place < args->shown->seen) ? args->shown->tree_seen[place] : args->shown->rows;
+}
+
 // The row under the pointer that takes the drop, or REDDO2D_NONE. A bone takes a bone, and an attachment that its
 // `slot` shows takes another one. A file goes to the rows of parent_file_taken
 static unsigned int parent_row_found(const SkeletonviewCtx *args)
 {
-    const SkeletonviewLaid *const laid = args->laid;
     const R2dSkeletonEditorShown *const shown = args->shown;
-    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->tree, .x = args->work->x,
-                    .y = args->work->y))
-    {
-        return REDDO2D_NONE;
-    }
-    // the pointer is inside the tree, and thus its row is not below 0
-    const unsigned int place = laid->first + (unsigned int)((args->work->y - laid->tree.y) / laid->row);
-    const unsigned int row = (place < shown->seen) ? shown->tree_seen[place] : shown->rows;
+    const unsigned int row = skeletonview_pointer_row(args);
     if ((row >= shown->rows) || (s_parent.from >= shown->rows))
     {
         return REDDO2D_NONE;
@@ -90,6 +119,10 @@ static unsigned int parent_row_found(const SkeletonviewCtx *args)
         const int takes = parent_file_taken(shown->tree[row].kind, from->kind == REDDO2D_TREE_IMAGE) &&
                           (shown->mode == R2D_SKELETON_EDITOR_SETUP);
         return takes ? row : REDDO2D_NONE;
+    }
+    if (parent_skinned(from, &shown->tree[row]))
+    {
+        return (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? row : REDDO2D_NONE;
     }
     if (parent_records(from) != REDDO2D_NONE)
     {
@@ -176,8 +209,13 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
         parent_files_dropped(args, &drag);
         return drag.held;
     }
-    if ((drag.over < args->shown->rows) && (drag.from < args->shown->rows) &&
-        (parent_records(&args->shown->tree[drag.from]) != REDDO2D_NONE))
+    const int both = (drag.over < args->shown->rows) && (drag.from < args->shown->rows);
+    if (both && parent_skinned(&args->shown->tree[drag.from], &args->shown->tree[drag.over]))
+    {
+        (void)EMBED_CALL(r2d_skeleton_tree.skinned, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.from,
+                         .to = drag.over);
+    }
+    else if (both && (parent_records(&args->shown->tree[drag.from]) != REDDO2D_NONE))
     {
         (void)EMBED_CALL(r2d_skeleton_tree.dropped, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.from,
                          .to = drag.over);
@@ -232,20 +270,26 @@ static void parent_frame_draw(const SkeletonviewCtx *args, Rect inside)
 
 void skeletonview_parent_draw(const SkeletonviewCtx *args)
 {
-    const SkeletonviewLaid *const laid = args->laid;
-    const R2dSkeletonEditorShown *const shown = args->shown;
     if (s_parent.viewed)
     {
-        const SkeletonviewCtx viewport = {.work = args->work, .rect = laid->viewport};
-        parent_frame_draw(&viewport, laid->viewport);
+        const SkeletonviewCtx viewport = {.work = args->work, .rect = args->laid->viewport};
+        parent_frame_draw(&viewport, args->laid->viewport);
         return;
     }
+    EMBED_CALL(skeletonview_row_frame_draw, SkeletonviewCtx, .work = args->work, .shown = args->shown,
+               .laid = args->laid, .at = s_parent.over);
+}
+
+void skeletonview_row_frame_draw(const SkeletonviewCtx *args)
+{
+    const SkeletonviewLaid *const laid = args->laid;
+    const R2dSkeletonEditorShown *const shown = args->shown;
     unsigned int place = laid->first;
-    while ((s_parent.over != REDDO2D_NONE) && (place < shown->seen) && (shown->tree_seen[place] != s_parent.over))
+    while ((args->at != REDDO2D_NONE) && (place < shown->seen) && (shown->tree_seen[place] != args->at))
     {
         place += 1u;
     }
-    if ((s_parent.over == REDDO2D_NONE) || (place >= shown->seen))
+    if ((args->at == REDDO2D_NONE) || (place >= shown->seen))
     {
         return;
     }

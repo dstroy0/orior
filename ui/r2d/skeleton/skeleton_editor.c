@@ -10383,11 +10383,11 @@ static void skeleton_editor_keys_released(unsigned long long now_ms)
 // A press on the skin icon of a bone or a constraint opens each skin that names it, and picks it under each of them.
 // Remove then takes it out of each of those skins, as Spine does
 
-// the statements of the press, for the active skin of `skeleton`
+// The statements of the press, for the skin of the read. A read with none takes the active skin of `skeleton`
 static void link_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     R2dSkeletonSkinLink *const read = (R2dSkeletonSkinLink *)context;
-    read->skin = skeleton_editor_skin_of(skeleton);
+    read->skin = (read->skin == REDDO2D_NONE) ? skeleton_editor_skin_of(skeleton) : read->skin;
     r2d_skeleton_skin_link_made(skeleton, read);
 }
 
@@ -10399,6 +10399,42 @@ static void link_text_read(const EachTextLengthCfg *args)
     read->length = (unsigned int)args->length;
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
                      .use = link_put, .context = read, .owner = g_skeleton_owner);
+}
+
+// The statements of `read` put into the text of the view `key`. The first write is the state `first` of a step of undo,
+// and the others join it. 1, or 0 where the text does not change
+static int link_lines_written(const char *key, R2dSkeletonSkinLink *read, unsigned int first)
+{
+    // the cell holds a statement for each skin that the press writes, and one for the record
+    read->room = r2d_skeleton_skin_link_room(read);
+    read->cell =
+        g_platform_guard->temporary_buf_alloc((size_t)read->room * R2D_SKELETON_SKIN_LINK_BYTES, g_skeleton_owner);
+    if (read->cell == NULL)
+    {
+        return 0;
+    }
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = link_text_read, .context = read);
+    unsigned int drag = first;
+    int written = 0;
+    for (unsigned int at = 0u; at < read->count; at += 1u)
+    {
+        const R2dSkeletonSkinLinkLine *const one = &read->lines[at];
+        const ViewInput replaced = {.type = VIEW_REPLACE,
+                                    .text = one->put,
+                                    .length = one->length,
+                                    .from = {one->line, 0ULL},
+                                    .to = {one->line, one->units},
+                                    .drag = drag};
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+        const int taken =
+            EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
+        written = written || taken;
+        // the first write begins the step of undo, and the next joins it
+        drag = taken ? VIEW_DRAG_MOVED : drag;
+    }
+    g_platform_guard->buf_release(read->cell, g_skeleton_owner);
+    return written;
 }
 
 // The picked record put into the active skin, or out of the skin of its row, in the text of the view `key`. The
@@ -10414,38 +10450,88 @@ static int link_written(const char *key, int adds)
     // the skin of the row is under REDDO2D_SKINS, and so the shift stays inside the word
     const unsigned long long row_skin =
         (editor->link_skin != REDDO2D_NONE) ? (1ULL << (editor->link_skin & 63u)) : 0ULL;
-    const unsigned long long removes = editor->link_every ? editor->skins_opened : row_skin;
-    R2dSkeletonSkinLink read = {
-        .kind = editor->link_kind, .place = editor->link_place, .adds = adds, .removes = removes};
-    // the cell holds a statement for each skin that the press writes, and one for the record
-    read.room = r2d_skeleton_skin_link_room(&read);
-    read.cell =
-        g_platform_guard->temporary_buf_alloc((size_t)read.room * R2D_SKELETON_SKIN_LINK_BYTES, g_skeleton_owner);
-    if (read.cell == NULL)
+    R2dSkeletonSkinLink read = {.kind = editor->link_kind,
+                                .place = editor->link_place,
+                                .skin = REDDO2D_NONE,
+                                .adds = adds,
+                                .removes = editor->link_every ? editor->skins_opened : row_skin};
+    return link_lines_written(key, &read, VIEW_DRAG_BEGUN);
+}
+
+// The nodes of the row `row` into `nodes`, with their count: its own, or those of the constraints of a folder
+static unsigned int link_row_nodes(unsigned int row, unsigned int *nodes)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int folder = editor->tree[row].kind == REDDO2D_TREE_FOLDER;
+    nodes[0] = tree_row_node(row);
+    unsigned int count = (nodes[0] != REDDO2D_NONE) ? 1u : 0u;
+    for (unsigned int at = row + 1u;
+         folder && (at < editor->rows) && (editor->tree[at].depth > editor->tree[row].depth); at += 1u)
+    {
+        nodes[count] = tree_row_node(at);
+        count += (editor->tree[at].kind == REDDO2D_TREE_CONSTRAINT) ? 1u : 0u;
+    }
+    return count;
+}
+
+// The nodes `one` and `other` linked, where one of them is a skin and the other is a bone or a constraint. 1, or 0
+// where the text does not change
+static int link_nodes_written(const char *key, unsigned int one, unsigned int other, unsigned int first)
+{
+    const int leads = REDDO2D_SKELETON_KIND(one) == REDDO2D_SKELETON_SKIN;
+    const unsigned int skin = leads ? one : other;
+    const unsigned int record = leads ? other : one;
+    const int bone = REDDO2D_SKELETON_KIND(record) == REDDO2D_SKELETON_BONE;
+    if ((REDDO2D_SKELETON_KIND(skin) != REDDO2D_SKELETON_SKIN) ||
+        (!bone && (REDDO2D_SKELETON_KIND(record) != REDDO2D_SKELETON_CONSTRAINT)))
     {
         return 0;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = link_text_read, .context = &read);
-    unsigned int drag = VIEW_DRAG_BEGUN;
-    int written = 0;
-    for (unsigned int at = 0u; at < read.count; at += 1u)
+    R2dSkeletonSkinLink read = {.kind = bone ? REDDO2D_TREE_BONE : REDDO2D_TREE_CONSTRAINT,
+                                .place = REDDO2D_SKELETON_INDEX(record),
+                                .skin = REDDO2D_SKELETON_INDEX(skin),
+                                .adds = 1};
+    return link_lines_written(key, &read, first);
+}
+
+int r2d_skeleton_tree_skinned(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((args->at >= editor->rows) || (args->to >= editor->rows) || (editor->mode != R2D_SKELETON_EDITOR_SETUP))
     {
-        const R2dSkeletonSkinLinkLine *const one = &read.lines[at];
-        const ViewInput replaced = {.type = VIEW_REPLACE,
-                                    .text = one->put,
-                                    .length = one->length,
-                                    .from = {one->line, 0ULL},
-                                    .to = {one->line, one->units},
-                                    .drag = drag};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        const int taken =
-            EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
-        written = written || taken;
-        // the first write begins the step of undo, and the next joins it
-        drag = taken ? VIEW_DRAG_MOVED : drag;
+        return 0;
     }
-    g_platform_guard->buf_release(read.cell, g_skeleton_owner);
+    unsigned int count = 0u;
+    unsigned int *const nodes = tree_nodes_taken(&count);
+    unsigned int *const others =
+        g_platform_guard->temporary_buf_alloc(((size_t)editor->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
+    int written = 0;
+    if ((nodes != NULL) && (others != NULL))
+    {
+        // a drag of a row that is not in the selection takes that row alone
+        const unsigned int own = tree_row_node(args->at);
+        const int held = EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = nodes, .count = count,
+                                    .bytes = sizeof(unsigned int), .name = own) != 0;
+        count = held ? count : link_row_nodes(args->at, nodes);
+        const unsigned int targets = link_row_nodes(args->to, others);
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            for (unsigned int target = 0u; target < targets; target += 1u)
+            {
+                written = link_nodes_written(args->key, nodes[at], others[target],
+                                             written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN) ||
+                          written;
+            }
+        }
+    }
+    if (others != NULL)
+    {
+        g_platform_guard->buf_release(others, g_skeleton_owner);
+    }
+    if (nodes != NULL)
+    {
+        g_platform_guard->buf_release(nodes, g_skeleton_owner);
+    }
     return written;
 }
 

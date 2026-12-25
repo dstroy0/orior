@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_draw_order.c: the moves of a `slot` in Draw Order of the tree, as Spine takes them. A drag of a `slot`
 // there puts it between two others at the release, and a line shows the place until then. A drag of a constraint under
-// Constraints does the same, and a folder of either one goes with each record in it. The keys + and - move the `slot`
+// Constraints does the same, and a folder of either one goes with each record in it. A constraint or a folder of them
+// also drops on a skin, which has a frame then (skeletonview_parent.c).
+//
+// The keys + and - move the `slot`
 // or the folder of the selection by one place toward the front or the back, and with Shift by 5
 #include "skeletonview_internal.h"
 
@@ -15,7 +18,8 @@
 // The drag. It holds whether a press on a row is down, the row with its kind, the height of the press, and whether
 // the drag began. Then comes the gap of the list under the pointer, 0 over the first row, or REDDO2D_NONE. The row
 // under the gap follows, and the depth of the pointer. Then comes 1 where the list is the slots of the hierarchy, which
-// stand in the draw order while the filters take the bones out. Last is 1 for the list of the constraints
+// stand in the draw order while the filters take the bones out. Last are 1 for the list of the constraints, and the
+// skin under the pointer that takes them, REDDO2D_NONE for none
 typedef struct
 {
     int held;
@@ -28,9 +32,10 @@ typedef struct
     unsigned int level;
     int slots;
     int constrained;
+    unsigned int skin;
 } SkeletonviewDrawn;
 
-static SkeletonviewDrawn s_drawn = {.gap = REDDO2D_NONE};
+static SkeletonviewDrawn s_drawn = {.gap = REDDO2D_NONE, .skin = REDDO2D_NONE};
 
 void skeletonview_drawn_pressed(const SkeletonviewCtx *args)
 {
@@ -55,13 +60,14 @@ void skeletonview_drawn_pressed(const SkeletonviewCtx *args)
                                   .gap = REDDO2D_NONE,
                                   .slots = slots,
                                   .constrained = ((kind == REDDO2D_TREE_FOLDER) ? shown->tree[row].records : kind) ==
-                                                 REDDO2D_TREE_CONSTRAINT};
+                                                 REDDO2D_TREE_CONSTRAINT,
+                                  .skin = REDDO2D_NONE};
     skeletonview_tree_drag_begun();
 }
 
 void skeletonview_drawn_dropped(void)
 {
-    s_drawn = (SkeletonviewDrawn){.gap = REDDO2D_NONE};
+    s_drawn = (SkeletonviewDrawn){.gap = REDDO2D_NONE, .skin = REDDO2D_NONE};
     skeletonview_tree_drag_ended();
 }
 
@@ -197,7 +203,11 @@ int skeletonview_drawn_moved(const SkeletonviewCtx *args)
     s_drawn.moved = s_drawn.moved || (far && skeletonview_tree_drag_ready());
     EMBED_CALL(skeletonview_tree_drag_followed, SkeletonviewCtx, .work = args->work, .shown = args->shown,
                .laid = args->laid, .at = (s_drawn.moved != 0) ? 1u : 0u, .start = far);
-    s_drawn.gap = s_drawn.moved ? drawn_gap_found(args) : REDDO2D_NONE;
+    s_drawn.skin = (s_drawn.moved && s_drawn.constrained)
+                       ? EMBED_CALL(skeletonview_skin_row_found, SkeletonviewCtx, .work = args->work,
+                                    .shown = args->shown, .laid = args->laid, .at = s_drawn.row)
+                       : REDDO2D_NONE;
+    s_drawn.gap = (s_drawn.moved && (s_drawn.skin == REDDO2D_NONE)) ? drawn_gap_found(args) : REDDO2D_NONE;
     drawn_row_found(args);
     return 1;
 }
@@ -206,14 +216,16 @@ int skeletonview_drawn_released(void)
 {
     const SkeletonviewDrawn drag = s_drawn;
     skeletonview_drawn_dropped();
-    if (drag.gap != REDDO2D_NONE)
+    if ((drag.gap != REDDO2D_NONE) || (drag.skin != REDDO2D_NONE))
     {
-        int (*const placed)(const R2dSkeletonEditorCfg *) =
+        int (*const ordered)(const R2dSkeletonEditorCfg *) =
             drag.constrained ? r2d_skeleton_constraint.ordered : r2d_skeleton_draw_order.placed;
+        const int skinned = drag.skin != REDDO2D_NONE;
+        int (*const placed)(const R2dSkeletonEditorCfg *) = skinned ? r2d_skeleton_tree.skinned : ordered;
         R2dSkeletonEditorShown shown;
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-        (void)EMBED_CALL(placed, R2dSkeletonEditorCfg, .key = shown.key, .at = drag.row, .to = drag.to,
-                         .part = drag.level);
+        (void)EMBED_CALL(placed, R2dSkeletonEditorCfg, .key = shown.key, .at = drag.row,
+                         .to = skinned ? drag.skin : drag.to, .part = drag.level);
     }
     return drag.held;
 }
@@ -223,6 +235,8 @@ void skeletonview_drawn_draw(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     unsigned int first = 0u;
+    EMBED_CALL(skeletonview_row_frame_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .laid = laid,
+               .at = s_drawn.skin);
     if ((s_drawn.gap == REDDO2D_NONE) || (drawn_rows_found(args->shown, &first) == 0u))
     {
         return;

@@ -10005,6 +10005,29 @@ static void folders_checked(Raster *raster, Work *work, const WindowFrame *frame
     arm_undone(work, frame, key);
 
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    drawn(raster, work, frame, palette);
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_FOLDER, "legs"),
+                 tree_row_found(REDDO2D_TREE_SKIN, "hair/red"));
+    cli_check(view_holds(key, "skin hair/red ik legs/far\n") &&
+                  view_holds(key, "ik legs/far bones root.arm target root.aim order 1 skin true\n"),
+              "a folder of constraints drops on a skin, and the skin takes its constraints");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, "skin hair/red\n") && !view_holds(key, "skin true"), "one undo takes it back");
+    drawn(raster, work, frame, palette);
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_SKIN, "hair/red"), tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    cli_check(view_holds(key, "skin hair/red bones root.arm\n") &&
+                  view_holds(key, "bone root.arm length 8 skin true\n"),
+              "a skin drops on a bone, and takes the bone");
+    arm_undone(work, frame, key);
+    drawn(raster, work, frame, palette);
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_BONE, "aim"), tree_row_found(REDDO2D_TREE_SKIN, "hair/red"));
+    cli_check(view_holds(key, "skin hair/red bones root.aim\n"), "a bone drops on a skin");
+    arm_undone(work, frame, key);
+    drawn(raster, work, frame, palette);
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_BONE, "aim"), tree_row_found(REDDO2D_TREE_SKIN, "default"));
+    cli_check(!view_holds(key, "skin true"), "the skin `default` takes no bone");
+
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     (void)loom_pressed(work, frame, REDDO2D_TREE_CONSTRAINT, "last", 1u);
     cli_check(EMBED_CALL(r2d_skeleton_constraint.ordered, R2dSkeletonEditorCfg, .key = key,
                          .at = tree_row_found(REDDO2D_TREE_CONSTRAINT, "last"),

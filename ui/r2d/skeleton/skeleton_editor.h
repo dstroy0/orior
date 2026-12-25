@@ -1807,6 +1807,10 @@ int r2d_skeleton_tree_foldered(const R2dSkeletonEditorCfg *args);
 // The selection, a record or a folder of the row `at`, put into the folder of the row `to`. That is a folder, a record
 // in it, or the group for no folder. 1, or 0 where the text does not change (skeleton_editor.c)
 int r2d_skeleton_tree_dropped(const R2dSkeletonEditorCfg *args);
+// The row `at` of a drag put on the row `to`, in setup mode. One of them is a skin, and the other is a bone, a
+// constraint or a folder of constraints. The skin takes each of them, as Add to Skin does. Each selected node goes with
+// the row of the drag. 1, or 0 where the text does not change (skeleton_editor.c)
+int r2d_skeleton_tree_skinned(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1822,9 +1826,10 @@ typedef struct
     int (*exported)(const R2dSkeletonEditorCfg *args);
     int (*foldered)(const R2dSkeletonEditorCfg *args);
     int (*dropped)(const R2dSkeletonEditorCfg *args);
+    int (*skinned)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonTreeNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, gathered, deselected, linked,
-                   exported, foldered, dropped);
+                   exported, foldered, dropped, skinned);
 EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .opened = r2d_skeleton_tree_opened,
     .turned = r2d_skeleton_tree_turned,
@@ -1838,6 +1843,7 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .exported = r2d_skeleton_tree_exported,
     .foldered = r2d_skeleton_tree_foldered,
     .dropped = r2d_skeleton_tree_dropped,
+    .skinned = r2d_skeleton_tree_skinned,
 };
 
 // Clean Up of the selected animations in the view `key`, and `Layered` of them turned on or off, each as one step of

@@ -908,6 +908,9 @@ A drag puts a skin, an event, an animation or a folder onto a folder, or onto a 
 it out of its folders. A constraint goes into the gap that shows a line. At the end of a folder the gap is in the folder,
 and with the pointer further left it is outside.
 
+A bone, a constraint or a folder of constraints drops on a skin, and a skin drops on each of them. The skin then takes
+the record, as Add to Skin does. The skin `default` takes none.
+
 The constraints keep the order in which they apply. A constraint between two others of a folder parts the folder, which
 then shows twice. A drag of a folder of constraints takes each of them to the gap, in their order.
 
