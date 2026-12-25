@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_item.c: the press on the name of a row of the Dopesheet or of the Graph, as in Spine. It selects the
 // item of the row in the tree: a bone, a `slot`, an attachment, a constraint, an event, an animation or Draw Order.
-// With Ctrl, the press puts the item into the selection or out of it
+// With Ctrl, the press puts the item into the selection or out of it.
+//
+// A drag of the name of a bone moves its rows up or down. A selection changes the rows, and thus the press on the name
+// of a bone selects at its release
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -23,6 +26,40 @@ static unsigned int item_row_found(const R2dSkeletonEditorShown *shown, unsigned
         found = ((line == 0ULL) ? ordered : own) ? at : found;
     }
     return found;
+}
+
+// the modifier keys of the press that holds a row
+static unsigned int s_item_mods;
+
+unsigned int skeletonview_item_held(const SkeletonviewCtx *args)
+{
+    s_item_mods = args->work->mods;
+    return EMBED_CALL(r2d_skeleton_rows.held, R2dSkeletonEditorCfg, .at = args->at) ? WORK_TAKEN
+                                                                                    : skeletonview_item_press(args);
+}
+
+int skeletonview_item_dragged(const SkeletonviewCtx *args)
+{
+    const int row = (args->laid->row > 0) ? args->laid->row : 1;
+    // a place in the view is a few thousand pixels, far inside a float
+    return EMBED_CALL(r2d_skeleton_rows.dragged, R2dSkeletonEditorCfg,
+                      .row_place = (float)(args->work->y - args->laid->names.y) / (float)row);
+}
+
+void skeletonview_item_released(const SkeletonviewCtx *args)
+{
+    const unsigned int line = EMBED_CALL(r2d_skeleton_rows.dropped, R2dSkeletonEditorCfg, .key = NULL);
+    if (line == 0u)
+    {
+        return;
+    }
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    WorkCfg press = *args->work;
+    press.mods = s_item_mods;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = &press, .shown_out = &shown, .laid_out = &laid);
+    (void)EMBED_CALL(skeletonview_item_press, SkeletonviewCtx, .work = &press, .shown = &shown, .laid = &laid,
+                     .line = line);
 }
 
 unsigned int skeletonview_item_press(const SkeletonviewCtx *args)

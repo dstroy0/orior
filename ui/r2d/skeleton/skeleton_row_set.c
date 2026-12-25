@@ -79,6 +79,14 @@ void r2d_skeleton_row_set_chosen(const R2dSkeletonRowSetCfg *args)
         }
     }
     count = full ? 0u : count;
+    set->drawn = full ? 0u : drawn;
+    // an order of the rows goes where a record comes in, and else it stays
+    set->count = ((set->ordered != 0u) && (count != 0u)) ? 0u : set->count;
+    set->ordered = (count != 0u) ? 0u : set->ordered;
+    if (set->ordered != 0u)
+    {
+        return;
+    }
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < set->count; at += 1u)
     {
@@ -96,7 +104,6 @@ void r2d_skeleton_row_set_chosen(const R2dSkeletonRowSetCfg *args)
         }
     }
     set->count = kept;
-    set->drawn = full ? 0u : drawn;
 }
 
 void r2d_skeleton_row_set_placed(const R2dSkeletonRowSetCfg *args)
@@ -127,8 +134,10 @@ void r2d_skeleton_row_set_placed(const R2dSkeletonRowSetCfg *args)
         }
         count += (node != REDDO2D_NONE) ? 1u : 0u;
     }
-    places->count = EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = places->places, .count = count,
-                               .owner = args->owner);
+    // an `ordered` set gives the ranks alone
+    places->count = (set->ordered != 0u) ? 0u
+                                         : EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg,
+                                                      .dst = places->places, .count = count, .owner = args->owner);
     places->drawn = set->drawn;
     places->each = ((places->count == 0u) && (set->drawn == 0u)) ? 1u : 0u;
 }
@@ -151,12 +160,60 @@ int r2d_skeleton_row_set_shows(const R2dSkeletonRowSetCfg *args)
                       .bytes = sizeof(unsigned int), .name = owner);
 }
 
+unsigned int r2d_skeleton_row_set_landed(const R2dSkeletonRowSetCfg *args)
+{
+    const unsigned int *const starts = args->starts_read;
+    const unsigned int rows = starts[args->from + 1u] - starts[args->from];
+    unsigned int to = args->from;
+    // down past each bone whose rows go up over the first row of the moved bone
+    while ((to + 1u < args->nodes_count) && ((args->row + rows) >= starts[to + 2u]))
+    {
+        to += 1u;
+    }
+    // up over each bone whose first row the moved bone takes
+    while ((to > 0u) && (to <= args->from) && (args->row < (starts[to - 1u] + rows)))
+    {
+        to -= 1u;
+    }
+    return to;
+}
+
+void r2d_skeleton_row_set_moved(const R2dSkeletonRowSetCfg *args)
+{
+    R2dSkeletonRowSet *const set = args->set;
+    if ((set->count == 0u) || (set->ordered != 0u))
+    {
+        set->count = 0u;
+        set->ordered = 1u;
+        for (unsigned int at = 0u; (at < args->nodes_count) && (set->count < R2D_SKELETON_ROW_SET); at += 1u)
+        {
+            set->ids[set->count] = row_set_id(args, args->nodes_read[at]);
+            set->count += (set->ids[set->count] != 0ULL) ? 1u : 0u;
+        }
+    }
+    const unsigned int to = row_set_at(set->ids, set->count, row_set_id(args, args->nodes_read[args->to]));
+    unsigned int at = row_set_at(set->ids, set->count, row_set_id(args, args->nodes_read[args->from]));
+    if ((at >= set->count) || (to >= set->count))
+    {
+        return;
+    }
+    // the bone changes places with its neighbor up to its new place, and each bone between moves by one
+    while (at != to)
+    {
+        const unsigned int next = (at < to) ? (at + 1u) : (at - 1u);
+        const unsigned long long id = set->ids[at];
+        set->ids[at] = set->ids[next];
+        set->ids[next] = id;
+        at = next;
+    }
+}
+
 int r2d_skeleton_row_set_same(const R2dSkeletonRowSetCfg *args)
 {
     const R2dSkeletonRowSet *const one = args->set_read;
     const R2dSkeletonRowSet *const other = args->other_read;
     // the count is at most R2D_SKELETON_ROW_SET, and thus the bytes are inside the table
-    return (one->count == other->count) && (one->drawn == other->drawn) &&
+    return (one->count == other->count) && (one->drawn == other->drawn) && (one->ordered == other->ordered) &&
            ((one->count == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->ids, .other = other->ids,
                                               .bytes = (size_t)one->count * sizeof(one->ids[0])) == 0));
 }

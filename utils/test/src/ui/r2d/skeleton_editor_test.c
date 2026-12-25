@@ -382,6 +382,15 @@ static int pressed(Work *work, const WindowFrame *frame, unsigned int index)
     return EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = index);
 }
 
+// a press on the name `index` of a bone and its release, which selects the bone, with the modifier keys `mods`
+static int name_clicked(Work *work, const WindowFrame *frame, unsigned int index, unsigned int mods)
+{
+    const int answer = EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = index,
+                                  .mods = mods, .clicks = 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    return answer == (int)WORK_TAKEN;
+}
+
 // what the editor shows
 static R2dSkeletonEditorShown shown_read(void)
 {
@@ -527,7 +536,7 @@ static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
                   (cursor.line == 5ULL),
               "a press on the name Rotate picks Rotate and selects the bone");
-    cli_check((pressed(work, frame, R2D_SKELETONVIEW_NAMES + 1u) == (int)WORK_CURSOR) &&
+    cli_check(name_clicked(work, frame, R2D_SKELETONVIEW_NAMES + 1u, 0u) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
                   (cursor.line == 5ULL),
               "a press on the name of the bone puts the cursor on its statement");
@@ -2316,7 +2325,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     clipboard_checked(work, frame, key);
     filter_checked(work, frame, key);
     Position cursor = {0ULL, 0ULL};
-    cli_check((pressed(work, frame, R2D_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
+    cli_check(name_clicked(work, frame, R2D_SKELETONVIEW_CURVES + 1u, 0u) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
                   (cursor.line == 5ULL),
               "a press on the name of the bone puts the cursor on its statement");
@@ -11408,6 +11417,14 @@ static void deform_paste_checked(Work *work, const WindowFrame *frame)
     view_ended(key);
 }
 
+// the line from 0 of the cursor of the text of the view `key`
+static unsigned long long cursor_row(const char *key)
+{
+    Position cursor = {0ULL, 0ULL};
+    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    return cursor.line;
+}
+
 // 1 where the Dopesheet shows the bones of `names`, in that order, a space after each name
 static int sheet_bones_shown(const char *names)
 {
@@ -11459,6 +11476,18 @@ static void bone_rows_checked(Work *work, const WindowFrame *frame)
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE + 1u);
     (void)editor_stepped(key, "skel/ladder.skeleton");
     cli_check(sheet_bones_shown("low mid top "), "with no selection, the Dopesheet shows each bone with keys");
+    int name_x = 0;
+    int name_y = 0;
+    const unsigned long long row_kept = cursor_row(key);
+    cli_check(part_found(work, frame, R2D_SKELETONVIEW_NAMES + 1u, &name_x, &name_y) &&
+                  (key_pressed(work, frame, R2D_SKELETONVIEW_NAMES + 1u, name_x, name_y, 0u, 1u) == (int)WORK_TAKEN) &&
+                  moved_to(work, frame, name_x, name_y + R2D_SKELETONVIEW_ROW, 0u) && sheet_bones_shown("mid low top "),
+              "a drag of the name of a bone moves its row down");
+    (void)moved_to(work, frame, name_x, name_y + (2 * R2D_SKELETONVIEW_ROW), 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    cli_check(sheet_bones_shown("mid top low ") && (cursor_row(key) == row_kept),
+              "the release keeps the new order and selects no bone");
     bones_selected(work, frame, "top", "");
     (void)editor_stepped(key, "skel/ladder.skeleton");
     cli_check(sheet_bones_shown("top "), "a selected bone shows its row alone");
@@ -11466,6 +11495,14 @@ static void bone_rows_checked(Work *work, const WindowFrame *frame)
     (void)editor_stepped(key, "skel/ladder.skeleton");
     cli_check(sheet_bones_shown("top low "),
               "Ctrl adds the row of a bone after the others, in the order of the selection");
+    (void)part_found(work, frame, R2D_SKELETONVIEW_NAMES + 2u, &name_x, &name_y);
+    (void)key_pressed(work, frame, R2D_SKELETONVIEW_NAMES + 2u, name_x, name_y, 0u, 1u);
+    (void)moved_to(work, frame, name_x, name_y - R2D_SKELETONVIEW_ROW, 0u);
+    const int up = sheet_bones_shown("low top ");
+    (void)moved_to(work, frame, name_x, name_y, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    cli_check(up && sheet_bones_shown("top low "), "a drag moves the row of a selected bone up and down");
     (void)pressed(work, frame, R2D_SKELETONVIEW_LOCKING);
     (void)loom_pressed(work, frame, REDDO2D_TREE_SLOT, "step", 1u);
     (void)editor_stepped(key, "skel/ladder.skeleton");
@@ -11597,14 +11634,6 @@ static int parts_apart(Work *work, const WindowFrame *frame, unsigned int left, 
     return to - from;
 }
 
-// the line from 0 of the cursor of the text of the view `key`
-static unsigned long long cursor_row(const char *key)
-{
-    Position cursor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
-    return cursor.line;
-}
-
 // The presses on the names of the rows. A name selects its item in the tree, Ctrl adds the item, and a right press on
 // the name of a bone expands it. With the lock on, a press on a key selects the item of the key, and the key joins the
 // selection of keys. In the Graph, a name selects its item too, and so does a right press on a key
@@ -11656,13 +11685,13 @@ static void row_items_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     (void)editor_stepped(key, "skel/trellis.skeleton");
     cli_check(shown_read().keys[turned].selected == 1u, "the key stays selected while its bone has the cursor");
-    (void)pressed(work, frame, R2D_SKELETONVIEW_NAMES + 1u);
+    (void)name_clicked(work, frame, R2D_SKELETONVIEW_NAMES + 1u, 0u);
     (void)editor_stepped(key, "skel/trellis.skeleton");
-    (void)pressed_with(work, frame, R2D_SKELETONVIEW_NAMES + 2u, MOD_CONTROL);
+    (void)name_clicked(work, frame, R2D_SKELETONVIEW_NAMES + 2u, MOD_CONTROL);
     (void)pressed(work, frame, R2D_SKELETONVIEW_LOCKING);
     (void)editor_stepped(key, "skel/trellis.skeleton");
     cli_check(sheet_bones_shown("low mid "), "a press with Ctrl on the name of a bone adds it to the selection");
-    (void)pressed(work, frame, R2D_SKELETONVIEW_NAMES + 1u);
+    (void)name_clicked(work, frame, R2D_SKELETONVIEW_NAMES + 1u, 0u);
     (void)editor_stepped(key, "skel/trellis.skeleton");
     cli_check(sheet_bones_shown("low "), "unlocked, a press on the name of a bone leaves its row alone");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_NAMES) == (int)WORK_CURSOR) && (cursor_row(key) == 8ULL),

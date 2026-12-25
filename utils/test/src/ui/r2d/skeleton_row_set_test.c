@@ -99,6 +99,56 @@ static void sets_used(const Reddo2dSkeleton *skeleton, void *context)
     cli_check(s_placed.each != 0u, "a set whose records the text lost shows each key");
 }
 
+// the place of the bone `from` with the pointer on the row `row`. Four bones have 1, 3, 1 and 2 rows from the row 1 on
+static unsigned int landed(unsigned int from, unsigned int row)
+{
+    static const unsigned int s_starts[5] = {1u, 2u, 5u, 6u, 8u};
+    return EMBED_CALL(r2d_skeleton_row_set.landed, R2dSkeletonRowSetCfg, .nodes_count = 4u, .starts_read = s_starts,
+                      .from = from, .row = row);
+}
+
+static void landed_checked(void)
+{
+    cli_check((landed(0u, 1u) == 0u) && (landed(0u, 3u) == 0u) && (landed(0u, 4u) == 1u) && (landed(0u, 5u) == 2u) &&
+                  (landed(0u, 6u) == 2u) && (landed(0u, 7u) == 3u) && (landed(0u, 90u) == 3u),
+              "a bone goes down past a longer one where the pointer gets to the last row of that one");
+    cli_check((landed(3u, 7u) == 3u) && (landed(3u, 6u) == 2u) && (landed(3u, 5u) == 2u) && (landed(3u, 4u) == 2u) &&
+                  (landed(3u, 3u) == 1u) && (landed(3u, 2u) == 0u) && (landed(3u, 0u) == 0u),
+              "a bone goes up over each bone whose rows it takes");
+}
+
+// the bone `from` of the three bones moved to `to`, with the set placed again
+static void bone_moved(const Reddo2dSkeleton *skeleton, const unsigned int *nodes, unsigned int from, unsigned int to)
+{
+    EMBED_CALL(r2d_skeleton_row_set.moved, R2dSkeletonRowSetCfg, .rows_read = s_rows, .tree_places_read = s_places,
+               .rows = CHECK_ROWS, .nodes_read = nodes, .nodes_count = 3u, .from = from, .to = to, .set = &s_set);
+    EMBED_CALL(r2d_skeleton_row_set.placed, R2dSkeletonRowSetCfg, .skeleton_read = skeleton, .rows_read = s_rows,
+               .tree_places_read = s_places, .rows = CHECK_ROWS, .set_read = &s_set, .places_out = &s_placed,
+               .owner = g_r2d_owner);
+}
+
+static void moved_used(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    const unsigned int bones[3] = {CHECK_BONE(0u), CHECK_BONE(1u), CHECK_BONE(2u)};
+    s_set = (R2dSkeletonRowSet){.count = 0u};
+    bone_moved(skeleton, bones, 0u, 2u);
+    cli_check((s_placed.each != 0u) && (s_placed.count == 0u) && (s_placed.ranks[1] < s_placed.ranks[2]) &&
+                  (s_placed.ranks[2] < s_placed.ranks[0]) && (keys_shown(skeleton) == 63u),
+              "with no selection, a drag orders the bones, and each key still shows");
+    set_chosen(skeleton, NULL, 0u);
+    cli_check((s_set.ordered == 1u) && (s_placed.ranks[2] < s_placed.ranks[0]),
+              "a selection with no record keeps the order of the drag");
+    set_chosen(skeleton, bones, 2u);
+    cli_check((s_set.ordered == 0u) && (s_set.count == 2u) && (s_set.ids[0] == 100ULL),
+              "a selection of bones takes its own order");
+    set_chosen(skeleton, bones, 3u);
+    bone_moved(skeleton, bones, 2u, 0u);
+    set_chosen(skeleton, bones, 3u);
+    cli_check((s_set.ids[0] == 102ULL) && (s_set.ids[1] == 100ULL) && (s_set.ids[2] == 101ULL),
+              "a drag moves a selected bone, and the same selection keeps the order");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -108,5 +158,8 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
                      .use = sets_used, .context = &used, .owner = g_view_owner);
     cli_check(used, "the text of the check reads");
+    landed_checked();
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+                     .use = moved_used, .context = &used, .owner = g_view_owner);
     return cli_on_check();
 }

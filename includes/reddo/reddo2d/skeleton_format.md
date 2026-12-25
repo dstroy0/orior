@@ -1247,7 +1247,8 @@ dim behind the same curve on show, and a second Store lets the store go. Swap pu
 in the text, as one step of undo. The store then keeps the body that Swap replaced.
 
 The Graph shows the rows of each selected bone, or of each bone with no selection. A selected `slot`, attachment or
-constraint shows its bone. The rows go in the order of the selection. The dots of selected bones come on by themselves.
+constraint shows its bone. The rows go in the order of the selection, and a drag of the name of a bone moves its rows up
+or down. The Dopesheet has the same order and the same drag. The dots of selected bones come on by themselves.
 With no selection the dots of a few bones come on, and with many bones only those of the first one.
 
 Lock keeps the bones on show while the selection changes. Refresh shows those of the selection again, and the lock

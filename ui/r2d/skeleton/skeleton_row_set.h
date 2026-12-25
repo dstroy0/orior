@@ -14,11 +14,15 @@ typedef struct R2dSkeletonRowSetCfg R2dSkeletonRowSetCfg;
 
 // The records of a set in the order of their selection, each as the identity of its row in the tree. Thus an edit of
 // the text that moves a record keeps it in the set. `drawn` is 1 where the draw order shows too. A set with no record
-// and with `drawn` at 0 shows each record
+// and with `drawn` at 0 shows each record.
+//
+// `ordered` is 1 where a drag of the rows put bones in order while the set has no record. The identities then give the
+// order of the rows alone, and the set still counts as one with no record
 typedef struct
 {
     unsigned int count;
     unsigned int drawn;
+    unsigned int ordered;
     unsigned long long ids[R2D_SKELETON_ROW_SET];
 } R2dSkeletonRowSet;
 
@@ -35,7 +39,8 @@ typedef struct
 
 // The set `set` made of the `nodes_count` nodes at `nodes_read` of the selection. A `slot`, an attachment and a
 // constraint give their bone, and a `slot` and an attachment the draw order too. A node of another kind gives nothing.
-// A record that the set has keeps its place, and a new one goes after the others. `drawn` puts the draw order in
+// A record that the set has keeps its place, and a new one goes after the others. `drawn` puts the draw order in. A
+// selection with no record leaves the order of an `ordered` set
 void r2d_skeleton_row_set_chosen(const R2dSkeletonRowSetCfg *args);
 // the records of the set `set_read` in the read `skeleton_read` into `places_out`, without those that the text lost
 void r2d_skeleton_row_set_placed(const R2dSkeletonRowSetCfg *args);
@@ -43,6 +48,13 @@ void r2d_skeleton_row_set_placed(const R2dSkeletonRowSetCfg *args);
 int r2d_skeleton_row_set_shows(const R2dSkeletonRowSetCfg *args);
 // 1 where the sets `set_read` and `other_read` have the same records in the same order
 int r2d_skeleton_row_set_same(const R2dSkeletonRowSetCfg *args);
+// The place where a drag puts the bone `from` of `nodes_count` bones, with the pointer on the row `row`. `starts_read`
+// has the first row of each bone, and then the row after the last one. The pointer is then on the rows of the
+// bone, and the next move of the pointer does not put the bone back
+unsigned int r2d_skeleton_row_set_landed(const R2dSkeletonRowSetCfg *args);
+// The bone `from` of the `nodes_count` bones at `nodes_read`, the bones on show in their order, moved to the place `to`
+// in the set `set`. A set with no record takes the order of the bones first
+void r2d_skeleton_row_set_moved(const R2dSkeletonRowSetCfg *args);
 
 struct R2dSkeletonRowSetCfg
 {
@@ -60,6 +72,10 @@ struct R2dSkeletonRowSetCfg
     R2dSkeletonRowPlaces *places_out;
     const R2dSkeletonRowPlaces *placed_read;
     const Reddo2dKey *key_read;
+    const unsigned int *starts_read;
+    unsigned int row;
+    unsigned int from;
+    unsigned int to;
     const CellOwner *owner;
 };
 
@@ -69,13 +85,17 @@ typedef struct
     void (*placed)(const R2dSkeletonRowSetCfg *args);
     int (*shows)(const R2dSkeletonRowSetCfg *args);
     int (*same)(const R2dSkeletonRowSetCfg *args);
+    unsigned int (*landed)(const R2dSkeletonRowSetCfg *args);
+    void (*moved)(const R2dSkeletonRowSetCfg *args);
 } R2dSkeletonRowSetNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonRowSetNs, chosen, placed, shows, same);
+EMBED_TABLE_LAYOUT(R2dSkeletonRowSetNs, chosen, placed, shows, same, landed, moved);
 EMBED_TABLE_STORAGE R2dSkeletonRowSetNs r2d_skeleton_row_set EMBED_UNUSED = {
     .chosen = r2d_skeleton_row_set_chosen,
     .placed = r2d_skeleton_row_set_placed,
     .shows = r2d_skeleton_row_set_shows,
     .same = r2d_skeleton_row_set_same,
+    .landed = r2d_skeleton_row_set_landed,
+    .moved = r2d_skeleton_row_set_moved,
 };
 
 #endif

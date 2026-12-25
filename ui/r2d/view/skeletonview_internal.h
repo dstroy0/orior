@@ -639,6 +639,13 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args);
 // press on the row of the item in the tree, and Ctrl puts the item into the selection or out of it. The line 0 is
 // Draw Order. WORK_PASSED where no row has the line (skeletonview_item.c)
 unsigned int skeletonview_item_press(const SkeletonviewCtx *args);
+// The press on the name of the row `at` of the view at the foot, whose item has its statement at the line `line`. The
+// name of a bone holds its row for a drag, and its release selects the bone. Each other name selects its item at once
+unsigned int skeletonview_item_held(const SkeletonviewCtx *args);
+// The row of the hold moved with the pointer. 1, or 0 with no hold
+int skeletonview_item_dragged(const SkeletonviewCtx *args);
+// The end of the hold. A row that did not move selects its bone, as `skeletonview_item_press` does
+void skeletonview_item_released(const SkeletonviewCtx *args);
 // The press of the middle button on the row `at` of the tree. On a folder it selects the records in it, and a double
 // press selects those of its folders too. WORK_PASSED for another row (skeletonview_outlines.c)
 unsigned int skeletonview_row_middle_press(const SkeletonviewCtx *args);

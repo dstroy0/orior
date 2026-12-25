@@ -1512,6 +1512,14 @@ unsigned long long r2d_skeleton_rows_selected(const R2dSkeletonEditorCfg *args);
 // Ctrl+A in the Graph: the selection takes each key of the curve of the last press on a key or a handle. Where the
 // selection holds each of them, or no curve on show has a press, the selection takes each key on show
 void r2d_skeleton_rows_all(const R2dSkeletonEditorCfg *args);
+// A press on the name of the row `at` of the view at the foot, which holds the row for a drag as in Spine. 1 where the
+// row is that of a bone, or 0 where it holds no row
+int r2d_skeleton_rows_held(const R2dSkeletonEditorCfg *args);
+// The row of the hold moved with the pointer to `row_place`, in rows down from the first name on show. The bone takes
+// the place under the pointer with each row of its own. 1, or 0 with no hold
+int r2d_skeleton_rows_dragged(const R2dSkeletonEditorCfg *args);
+// The hold ended. The line of the statement of its bone, or 0 where the row moved or no row has a hold
+unsigned int r2d_skeleton_rows_dropped(const R2dSkeletonEditorCfg *args);
 // the bits of the filter `at` of R2D_SKELETON_FILTER_*, Filter and Reset of the menu after them with none
 unsigned int r2d_skeleton_filter_bits(const R2dSkeletonEditorCfg *args);
 // the menu of the filters of the view on show at the foot opened, or closed where it is open
@@ -1650,13 +1658,19 @@ typedef struct
     void (*refreshed)(const R2dSkeletonEditorCfg *args);
     unsigned long long (*selected)(const R2dSkeletonEditorCfg *args);
     void (*all)(const R2dSkeletonEditorCfg *args);
+    int (*held)(const R2dSkeletonEditorCfg *args);
+    int (*dragged)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*dropped)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonRowsNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonRowsNs, locked, refreshed, selected, all);
+EMBED_TABLE_LAYOUT(R2dSkeletonRowsNs, locked, refreshed, selected, all, held, dragged, dropped);
 EMBED_TABLE_STORAGE R2dSkeletonRowsNs r2d_skeleton_rows EMBED_UNUSED = {
     .locked = r2d_skeleton_rows_locked,
     .refreshed = r2d_skeleton_rows_refreshed,
     .selected = r2d_skeleton_rows_selected,
     .all = r2d_skeleton_rows_all,
+    .held = r2d_skeleton_rows_held,
+    .dragged = r2d_skeleton_rows_dragged,
+    .dropped = r2d_skeleton_rows_dropped,
 };
 
 // the filters of the Graph and of the Dopesheet, and their menu

@@ -1567,7 +1567,10 @@ static SkeletonEditor s_skeleton_editor;
 // read. `seen` is the digest of the last selection.
 //
 // The cursor of the text can go to the statement of another record while a row of the tree stays the pick. `node` is
-// that record, REDDO2D_NONE for none, and the rows are then those of it. `cursor` is the last record of the cursor
+// that record, REDDO2D_NONE for none, and the rows are then those of it. `cursor` is the last record of the cursor.
+//
+// A press on the name of a bone holds its row for a drag. `held` is the bone, REDDO2D_NONE for none, and `held_line` is
+// the line of its statement. `held_moved` is 1 after a move of the row
 typedef struct
 {
     R2dSkeletonRowSet chosen;
@@ -1577,6 +1580,9 @@ typedef struct
     unsigned char seen[BLAKE3_BYTES];
     unsigned int node;
     unsigned int cursor;
+    unsigned int held;
+    unsigned int held_line;
+    int held_moved;
 } SkeletonRowSets;
 
 static SkeletonRowSets s_row_sets;
@@ -7384,6 +7390,7 @@ static void row_sets_emptied(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_row_sets, .val = 0, .bytes = sizeof(s_row_sets));
     s_row_sets.node = REDDO2D_NONE;
     s_row_sets.cursor = REDDO2D_NONE;
+    s_row_sets.held = REDDO2D_NONE;
 }
 
 static void row_sets_chosen(const Reddo2dSkeleton *skeleton, const SkeletonRowNodes *nodes)
@@ -9788,13 +9795,13 @@ static void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     {
         places[at] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, at);
     }
-    const R2dSkeletonCurvesCount count = EMBED_CALL(
-        r2d_skeleton_curves.made, R2dSkeletonCurvesCfg, .skeleton_read = skeleton, .animation = animation,
-        .places = each ? places : placed->places, .places_count = each ? bones : placed->count,
-        .ranks_read = each ? NULL : placed->ranks, .filter = skeleton_editor_filter_read(R2D_SKELETON_EDITOR_GRAPH),
-        .key_kept = skeleton_editor_active_kept, .sheet_rows = R2D_SKELETON_EDITOR_SHEET_ROWS,
-        .sheet_keys = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_out = editor->graph, .keys_out = editor->graph_keys,
-        .points_out = editor->graph_points, .owner = g_skeleton_owner);
+    const R2dSkeletonCurvesCount count =
+        EMBED_CALL(r2d_skeleton_curves.made, R2dSkeletonCurvesCfg, .skeleton_read = skeleton, .animation = animation,
+                   .places = each ? places : placed->places, .places_count = each ? bones : placed->count,
+                   .ranks_read = placed->ranks, .filter = skeleton_editor_filter_read(R2D_SKELETON_EDITOR_GRAPH),
+                   .key_kept = skeleton_editor_active_kept, .sheet_rows = R2D_SKELETON_EDITOR_SHEET_ROWS,
+                   .sheet_keys = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_out = editor->graph,
+                   .keys_out = editor->graph_keys, .points_out = editor->graph_points, .owner = g_skeleton_owner);
     editor->graph_rows = count.rows;
     editor->graph_key_count = count.keys;
     editor->graph_point_count = count.points;
@@ -17579,6 +17586,107 @@ unsigned long long r2d_skeleton_rows_selected(const R2dSkeletonEditorCfg *args)
         s_row_sets.chosen = s_row_sets.shown[skeleton_editor_foot()];
     }
     return line;
+}
+
+int r2d_skeleton_rows_held(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int graph = skeleton_editor_foot() == R2D_SKELETON_EDITOR_GRAPH;
+    s_row_sets.held = REDDO2D_NONE;
+    if (args->at >= (graph ? editor->graph_rows : editor->sheet_rows))
+    {
+        return 0;
+    }
+    const unsigned int kind = graph ? editor->graph[args->at].kind : editor->sheet[args->at].kind;
+    const unsigned int target = graph ? editor->graph[args->at].target : editor->sheet[args->at].target;
+    const int bone = (kind == REDDO2D_DOPESHEET_RECORD) && (REDDO2D_SKELETON_KIND(target) == REDDO2D_SKELETON_BONE);
+    s_row_sets.held = bone ? target : REDDO2D_NONE;
+    s_row_sets.held_line = graph ? editor->graph[args->at].item : editor->sheet[args->at].item;
+    s_row_sets.held_moved = 0;
+    return bone;
+}
+
+// The bones of the rows on show in their order, and the first row of each. A curve of the Graph with no name has no
+// row. The last start is the row after the last bone, and `first` is the first row on show
+typedef struct
+{
+    unsigned int count;
+    unsigned int nodes[REDDO2D_BONES];
+    unsigned int starts[REDDO2D_BONES + 1u];
+    unsigned int first;
+} RowBones;
+
+static RowBones row_bones_found(int graph)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    RowBones bones = {.count = 0u};
+    unsigned int row = 0u;
+    int past = 0;
+    const unsigned int rows = graph ? editor->graph_rows : editor->sheet_rows;
+    for (unsigned int at = 0u; at < rows; at += 1u)
+    {
+        const unsigned int kind = graph ? editor->graph[at].kind : editor->sheet[at].kind;
+        const unsigned int target = graph ? editor->graph[at].target : editor->sheet[at].target;
+        const int record = kind == REDDO2D_DOPESHEET_RECORD;
+        const int bone = record && (REDDO2D_SKELETON_KIND(target) == REDDO2D_SKELETON_BONE);
+        bones.first = (at == (graph ? editor->graph_first : editor->sheet_first)) ? row : bones.first;
+        if (bone && (bones.count < REDDO2D_BONES))
+        {
+            bones.nodes[bones.count] = target;
+            bones.starts[bones.count] = row;
+            bones.count += 1u;
+        }
+        // the rows of the events and of the draw order stand after the last bone
+        past = past || (record && !bone);
+        row += (!graph || (editor->graph[at].part == 0u)) ? 1u : 0u;
+        bones.starts[bones.count] = past ? bones.starts[bones.count] : row;
+    }
+    return bones;
+}
+
+int r2d_skeleton_rows_dragged(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if (s_row_sets.held == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    const unsigned int foot = skeleton_editor_foot();
+    const int graph = foot == R2D_SKELETON_EDITOR_GRAPH;
+    const RowBones bones = row_bones_found(graph);
+    unsigned int from = 0u;
+    while ((from < bones.count) && (bones.nodes[from] != s_row_sets.held))
+    {
+        from += 1u;
+    }
+    if (from >= bones.count)
+    {
+        return 1;
+    }
+    // a place in the view is a few hundred rows from the first one, and a place over the names is the first row
+    const float place = arith_max_f32((float)bones.first + arith_floor_f32(args->row_place), 0.0f);
+    const unsigned int to = EMBED_CALL(r2d_skeleton_row_set.landed, R2dSkeletonRowSetCfg, .nodes_count = bones.count,
+                                       .starts_read = bones.starts, .from = from, .row = (unsigned int)place);
+    if (to != from)
+    {
+        R2dSkeletonRowSet *const shown = &s_row_sets.shown[foot];
+        EMBED_CALL(r2d_skeleton_row_set.moved, R2dSkeletonRowSetCfg, .rows_read = editor->tree,
+                   .tree_places_read = editor->tree_places, .rows = editor->rows, .nodes_read = bones.nodes,
+                   .nodes_count = bones.count, .from = from, .to = to, .set = shown);
+        // with no lock, the rows follow the selection, and thus the selection takes the order too
+        s_row_sets.chosen = editor->locked[foot] ? s_row_sets.chosen : *shown;
+        s_row_sets.held_moved = 1;
+        skeleton_editor_foot_read();
+    }
+    return 1;
+}
+
+unsigned int r2d_skeleton_rows_dropped(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    const int pressed = (s_row_sets.held != REDDO2D_NONE) && !s_row_sets.held_moved;
+    s_row_sets.held = REDDO2D_NONE;
+    return pressed ? s_row_sets.held_line : 0u;
 }
 
 void r2d_skeleton_rows_all(const R2dSkeletonEditorCfg *args)

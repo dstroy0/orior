@@ -168,8 +168,8 @@ EMBED_INLINE unsigned int sheet_name_pressed(const SkeletonviewCtx *args)
     {
         EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = tool, .axes = shown->axes);
     }
-    const unsigned int answer = EMBED_CALL(skeletonview_item_press, SkeletonviewCtx, .work = args->work, .shown = shown,
-                                           .laid = args->laid, .line = shown->sheet[args->at].item);
+    const unsigned int answer = EMBED_CALL(skeletonview_item_held, SkeletonviewCtx, .work = args->work, .shown = shown,
+                                           .laid = args->laid, .at = args->at, .line = shown->sheet[args->at].item);
     return (answer == WORK_PASSED) ? WORK_TAKEN : answer;
 }
 

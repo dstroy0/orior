@@ -631,6 +631,7 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
         EMBED_CALL(skeletonview_panes_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_timeline_scrubbed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+        EMBED_CALL(skeletonview_item_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
     {
@@ -795,6 +796,7 @@ static void skeletonview_released(const WorkCfg *args)
     EMBED_CALL(skeletonview_weights_released, SkeletonviewCtx, .work = args, .shown = &shown);
     EMBED_CALL(skeletonview_weights_clicked, SkeletonviewCtx, .work = args, .shown = &shown);
     (void)EMBED_CALL(r2d_skeleton_playback.released, R2dSkeletonEditorCfg, .key = shown.key);
+    EMBED_CALL(skeletonview_item_released, SkeletonviewCtx, .work = args);
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 

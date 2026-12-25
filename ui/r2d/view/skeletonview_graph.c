@@ -91,9 +91,9 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
     }
     if ((index >= R2D_SKELETONVIEW_CURVES) && (index < R2D_SKELETONVIEW_CURVES + shown->graph_rows))
     {
-        const unsigned int answer =
-            EMBED_CALL(skeletonview_item_press, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid,
-                       .line = shown->graph[index - R2D_SKELETONVIEW_CURVES].item);
+        const unsigned int answer = EMBED_CALL(skeletonview_item_held, SkeletonviewCtx, .work = work, .shown = shown,
+                                               .laid = args->laid, .at = index - R2D_SKELETONVIEW_CURVES,
+                                               .line = shown->graph[index - R2D_SKELETONVIEW_CURVES].item);
         return (answer == WORK_PASSED) ? WORK_TAKEN : answer;
     }
     const unsigned int plotted =
