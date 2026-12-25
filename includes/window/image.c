@@ -5,6 +5,7 @@
 
 #include "../compositor/compositor.h"
 #include "../platform/platform_pool.h"
+#include "../raster/raster_smooth.h"
 
 void window_image_draw(const WindowImageCfg *args)
 {
@@ -17,6 +18,16 @@ void window_image_draw(const WindowImageCfg *args)
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = shown) || (source.width == 0u) ||
         (source.height == 0u))
     {
+        return;
+    }
+    // the place has sides above 0, as a part of it shows
+    const unsigned int wide = (unsigned int)args->place.width;
+    const unsigned int high = (unsigned int)args->place.height;
+    const int means = args->means && ((wide < source.width) || (high < source.height));
+    const int sized = (wide != source.width) || (high != source.height);
+    if ((args->smoothing != 0u) && (means || (sized && (args->smoothing != RASTER_SMOOTH_NEAREST))))
+    {
+        window_image_smoothed(args, shown);
         return;
     }
     // the shown rectangle is inside the raster, and its sides are not negative

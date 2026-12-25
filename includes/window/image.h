@@ -35,8 +35,14 @@ typedef struct WindowImageCfg WindowImageCfg;
 // The image `source` drawn into `place`, no further than `clip` and the clip of the raster. The call `row` reads each
 // row of the source, and gives 1, or 0 where the page has no such row. Each pixel takes the nearest pixel of its
 // source. It goes over the raster as the compositor puts a pixel with its colors multiplied by its alpha. A row of the
-// source reads once for each row that it gives, and the rows that it gives share one sample
+// source reads once for each row that it gives, and the rows that it gives share one sample.
+//
+// `smoothing` is a word of RASTER_SMOOTHED (raster_smooth.h), and 0 is the nearest pixel. With `means`, a smaller place
+// takes the mean of the pixels that each pixel covers. With `keeps_edges`, a pixel that is not whole stays the nearest
+// one
 void window_image_draw(const WindowImageCfg *args);
+// the draw of an image with Smoothing or with the mean, into the part `shown` of its place (image_smooth.c)
+void window_image_smoothed(const WindowImageCfg *args, Rect shown);
 struct WindowImageCfg
 {
     Raster *raster;
@@ -44,6 +50,9 @@ struct WindowImageCfg
     Rect clip;
     WindowImage source;
     int (*row)(const WindowImageRowCfg *args);
+    unsigned int smoothing;
+    int means;
+    int keeps_edges;
 };
 
 typedef struct

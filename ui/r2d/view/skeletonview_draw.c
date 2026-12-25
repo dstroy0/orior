@@ -171,9 +171,12 @@ void skeletonview_frame_draw(const SkeletonviewCtx *args)
     }
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
     {
-        EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster, .place = place, .clip = laid->viewport,
-                   .source = (WindowImage){frame->page, frame->x, frame->y, frame->width, frame->height},
-                   .row = r2d_skeleton_editor_row);
+        skeletonview_image_draw(
+            (WindowImageCfg){.raster = work->raster,
+                             .place = place,
+                             .clip = laid->viewport,
+                             .source = {frame->page, frame->x, frame->y, frame->width, frame->height},
+                             .row = r2d_skeleton_editor_row});
     }
     if (ghosts)
     {

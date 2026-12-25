@@ -232,9 +232,11 @@ static void preview_frame_draw(const SkeletonviewCtx *args)
     const Rect place = {box_x + (int)arith_round_f32((float)frame->offset_x * units),
                         box_y + (int)arith_round_f32(top * units), (int)arith_round_f32((float)frame->width * units),
                         (int)arith_round_f32((float)frame->height * units)};
-    EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster, .place = place, .clip = area,
-               .source = (WindowImage){frame->page, frame->x, frame->y, frame->width, frame->height},
-               .row = r2d_skeleton_editor_row);
+    skeletonview_image_draw((WindowImageCfg){.raster = work->raster,
+                                             .place = place,
+                                             .clip = area,
+                                             .source = {frame->page, frame->x, frame->y, frame->width, frame->height},
+                                             .row = r2d_skeleton_editor_row});
 }
 
 // the slider `at` of the active track, with its word and its value

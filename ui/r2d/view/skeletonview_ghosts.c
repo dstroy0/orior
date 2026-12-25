@@ -306,10 +306,11 @@ void skeletonview_ghosts_layer_draw(const SkeletonviewCtx *args)
             EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)layer->height, .start = 0)};
         if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
         {
-            EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster, .place = place,
-                       .clip = laid->viewport,
-                       .source = (WindowImage){layer->page, 0u, 0u, layer->width, layer->height},
-                       .row = r2d_skeleton_editor_row);
+            skeletonview_image_draw((WindowImageCfg){.raster = work->raster,
+                                                     .place = place,
+                                                     .clip = laid->viewport,
+                                                     .source = {layer->page, 0u, 0u, layer->width, layer->height},
+                                                     .row = r2d_skeleton_editor_row});
         }
     }
     for (unsigned int at = 0u; at < ghosts->line_count; at += 1u)

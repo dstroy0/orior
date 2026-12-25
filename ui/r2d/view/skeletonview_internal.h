@@ -12,7 +12,9 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
+#include "../../../includes/raster/raster_smooth.h"
 #include "../../../includes/window/icons.h"
+#include "../../../includes/window/image.h"
 #include "../../gui/src/pane.h"
 #include "../skeleton/skeleton_editor.h"
 #include "../skeleton/skeleton_size.h"
@@ -242,6 +244,16 @@ EMBED_INLINE int skeletonview_scaled(const SkeletonviewCtx *args)
 {
     return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels,
                       .scale = args->work->frame->scale);
+}
+
+// an image of the skeleton drawn by `draw`, with the settings Smoothing, Anisotropic filtering and Keep edges
+EMBED_INLINE void skeletonview_image_draw(WindowImageCfg draw)
+{
+    draw.smoothing =
+        RASTER_SMOOTHED(EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_SMOOTHING));
+    draw.means = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_ANISOTROPIC);
+    draw.keeps_edges = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_EDGES);
+    window_image.draw(&draw);
 }
 
 // the setting Bone scale, 1 at 100 percent

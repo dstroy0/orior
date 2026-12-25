@@ -1387,10 +1387,14 @@ The gear at the foot of the strip of r2d opens and closes Preferences, and the g
 window is that of tabvla. Settings holds the view settings of the Dopesheet, and then those of the tree. A press on a view
 setting turns it on or off, and orior's folder keeps it for the next start of r2d.
 
-Four settings are numbers, each on a slider. Row height is the height of a row of the Dopesheet and the Graph, 16 to 32
+Five settings are numbers, each on a slider. Row height is the height of a row of the Dopesheet and the Graph, 16 to 32
 pixels. Tree indentation is the way that a depth of the tree steps in, 4 to 24 pixels. Bone scale is the size of the
 bones in the viewport, 25 to 400 percent. The zooms of the wheel and the slider go down as it goes up, and thus a large
 skeleton fits. Background: Size is the size of the checkers of the viewport, 10 to 120.
+
+Smoothing goes from 0 to 11, and it is the Smoothing of an export. At 0, a larger image shows its nearest pixels. With
+Anisotropic filtering, a smaller image takes the mean of the pixels that each pixel covers. With Keep edges, a pixel
+that is not whole has no smoothing.
 
 Three settings are the colors of the viewport, each as six or eight hex digits: Background, Background: Checkers and
 Background: Gradient. The last two digits of eight are the alpha, and an alpha of 0 hides that part. The gradient is
