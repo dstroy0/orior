@@ -75,6 +75,14 @@ unsigned int reddo2d_art_sequence(const Reddo2dArtCfg *args);
 // decodes no PNG file. The answer is REDDO2D_READ, or a refusal of the read of the art, which then has no image
 unsigned int reddo2d_art_missing(const Reddo2dArtCfg *args);
 
+// A bit for each of the `count` files at `names_read` that an attachment of `skeleton_read` draws, into the words at
+// `used_out`. The files are those of its `images`, as media_files.h names them. A sequence draws each of its images.
+// The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the pool of `owner` has no cell
+unsigned int reddo2d_art_used(const Reddo2dArtCfg *args);
+
+// 1 where the path `images` begins at the root of a drive or of the file system. Such a path takes no folder before it
+int reddo2d_art_rooted(const Reddo2dArtCfg *args);
+
 // the words of the bits of the attachments
 #define REDDO2D_ART_WORDS (REDDO2D_ATTACHMENTS / 64u)
 _Static_assert((REDDO2D_ATTACHMENTS % 64u) == 0u, "art.h: the attachments fill each word of their bits");
@@ -92,6 +100,9 @@ struct Reddo2dArtCfg
     Reddo2dSequence *sequence_out;
     const Reddo2dSkeleton *skeleton_read;
     unsigned long long *missing_out;
+    const char (*names_read)[REDDO2D_CHAIN_BYTES];
+    unsigned int count;
+    unsigned long long *used_out;
 };
 
 typedef struct
@@ -101,14 +112,18 @@ typedef struct
     unsigned int (*stamp)(const Reddo2dArtCfg *args);
     unsigned int (*sequence)(const Reddo2dArtCfg *args);
     unsigned int (*missing)(const Reddo2dArtCfg *args);
+    unsigned int (*used)(const Reddo2dArtCfg *args);
+    int (*rooted)(const Reddo2dArtCfg *args);
 } Reddo2dArtNs;
-EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended, stamp, sequence, missing);
+EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended, stamp, sequence, missing, used, rooted);
 EMBED_TABLE_STORAGE Reddo2dArtNs reddo2d_art EMBED_UNUSED = {
     .read = reddo2d_art_read,
     .ended = reddo2d_art_ended,
     .stamp = reddo2d_art_stamp,
     .sequence = reddo2d_art_sequence,
     .missing = reddo2d_art_missing,
+    .used = reddo2d_art_used,
+    .rooted = reddo2d_art_rooted,
 };
 
 #endif

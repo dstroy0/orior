@@ -26,8 +26,11 @@
 #define CHANGE_CLEAN_ADDS (1u << 16u)
 // the bytes that `Layered` or `Export` adds to a statement at most
 #define CHANGE_LINED_ADDS 32u
-// the bytes of the longest block: the word `placeholder` and a blank, a chain, two line breaks and the end of the text
-#define CHANGE_BLOCK_BYTES (REDDO2D_CHAIN_BYTES + 16u)
+// The bytes of the longest block: the word `placeholder` and a blank, a chain, two line breaks and the end of the text.
+// An event has the key `audio` with a second name, and each name can have its quotes
+#define CHANGE_BLOCK_BYTES ((2u * REDDO2D_CHAIN_BYTES) + 32u)
+// the bytes of a statement of the head past those of the text: its word, a name in quotes, and the line breaks
+#define CHANGE_HEAD_ADDS (REDDO2D_CHAIN_BYTES + 16u)
 // the bytes that Tint Black adds at most, for the `slot` and for each key
 #define CHANGE_TINT_ADDS 256u
 // the bytes that the new value of a `slot` adds at most: the key, and the name with a mark on each byte
@@ -335,7 +338,7 @@ void r2d_skeleton_change_block(const Reddo2dSkeleton *skeleton, void *context)
     const size_t opened = out.at;
     unsigned int before = 0u;
     const int made = EMBED_CALL(change->block_made, Reddo2dEditCfg, .skeleton_read = skeleton, .slot = change->slot,
-                                .out = &out, .lines_out = &before);
+                                .value_word = change->word, .out = &out, .lines_out = &before);
     // a line inside the text needs no line break before the block
     const int past = (before != 0u) && ((((unsigned long long)before - 1ULL) > breaks) ||
                                         ((((unsigned long long)before - 1ULL) == breaks) && open));
@@ -350,6 +353,33 @@ void r2d_skeleton_change_block(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int line = (before != 0u) ? before : (unsigned int)(breaks + (open ? 2ULL : 1ULL));
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
                .line = made ? line : 0u);
+}
+
+void r2d_skeleton_change_head(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonChangeHead *const change = (R2dSkeletonChangeHead *)context;
+    (void)skeleton;
+    VerbaLinea out;
+    // the line of the statement `skeleton` can go with a new statement, and it is no longer than the text
+    if (!change_begun(&change->run, (size_t)change->run.length + CHANGE_HEAD_ADDS, &out))
+    {
+        return;
+    }
+    unsigned int places[2] = {0u, 0u};
+    const int made = EMBED_CALL(reddo2d_edit_head.put, Reddo2dEditCfg, .text = change->run.text,
+                                .length = change_length(&change->run), .key_word = change->key_word,
+                                .value_word = change->word, .out = &out, .lines_out = places);
+    unsigned int breaks = 0u;
+    for (size_t at = 0u; at < out.at; at += 1u)
+    {
+        // the jump ends on a line break, or past the end
+        at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = out.out + at, .cap = out.at - at, .other = "\n");
+        breaks += (at < out.at) ? 1u : 0u;
+    }
+    // the run has two lines at most, in the place of one
+    change->moves = made ? ((int)breaks - 1) : 0;
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places, .bytes = out.at,
+               .line = made ? places[0] : 0u);
 }
 
 void r2d_skeleton_change_tint(const Reddo2dSkeleton *skeleton, void *context)

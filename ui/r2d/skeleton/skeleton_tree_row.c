@@ -6,6 +6,9 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
+// the bytes of the end of the name of an image
+#define TREE_END_BYTES 4u
+
 // The filter that takes the row `row` of the hierarchy out, or R2D_SKELETON_TREE_FILTERS for none
 static unsigned int tree_filter_of(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *row)
 {
@@ -50,10 +53,13 @@ static unsigned int tree_name_hidden(const char *name, const char *skin)
     return (starts && (name[length] == '/')) ? ((unsigned int)length + 1u) : 0u;
 }
 
-// The name that the row `row` shows. An attachment under a placeholder has a name of its own as in Spine, and `path`
-// holds it for a region or a mesh. `plain` is the place of the skin `default`
-static const char *tree_name_shown(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *row, unsigned int plain)
+// The name that the row of `args` shows. An attachment under a placeholder has a name of its own as in Spine, and
+// `path` holds it for a region or a mesh. `plain` is the place of the skin `default`
+static const char *tree_name_shown(const R2dSkeletonTreeRowCfg *args)
 {
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dTreeRow *const row = args->from;
+    const unsigned int plain = args->plain;
     const Reddo2dAttachment *const attachment =
         ((row->kind == REDDO2D_TREE_ATTACHMENT) && (row->place < skeleton->count.attachments))
             ? &skeleton->attachments[row->place]
@@ -62,7 +68,22 @@ static const char *tree_name_shown(const Reddo2dSkeleton *skeleton, const Reddo2
                     ((attachment->type == REDDO2D_ATTACHMENT_REGION) || (attachment->type == REDDO2D_ATTACHMENT_MESH) ||
                      (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH));
     return own ? attachment->path
-               : EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = row);
+               : EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = row,
+                            .images_read = args->media_read->files[REDDO2D_MEDIA_IMAGES],
+                            .audio_read = args->media_read->files[REDDO2D_MEDIA_AUDIO]);
+}
+
+// for the row `from` of a file under Images or Audio, 1 where the skeleton does not use it and 2 where it does, else 0
+static unsigned int tree_media(const R2dSkeletonMediaShown *media, const Reddo2dTreeRow *from)
+{
+    const unsigned int kind = (from->kind == REDDO2D_TREE_IMAGE) ? REDDO2D_MEDIA_IMAGES : REDDO2D_MEDIA_AUDIO;
+    const int file = (from->kind == REDDO2D_TREE_IMAGE) || (from->kind == REDDO2D_TREE_SOUND);
+    if (!file || (from->place >= REDDO2D_MEDIA_MOST))
+    {
+        return 0u;
+    }
+    // one bit of a word, 0 or 1
+    return 1u + (unsigned int)((media->used[kind][from->place / 64u] >> (from->place % 64u)) & 1ULL);
 }
 
 // Mesh of the attachment, one of R2D_SKELETON_MESH_*. A region of shapes has no image, and so no Mesh
@@ -193,13 +214,20 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     const int owned = args->every_skin && (owner < skeleton->count.skins) && (owner != args->plain);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row.skin, .src = owned ? skeleton->skins[owner].name : "",
                .cap = REDDO2D_CHAIN_BYTES);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row.name, .src = tree_name_shown(skeleton, from, args->plain),
-               .cap = REDDO2D_CHAIN_BYTES);
+    size_t named = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row.name, .src = tree_name_shown(args),
+                              .cap = REDDO2D_CHAIN_BYTES);
+    // an image shows its name with no end, as an attachment names it
+    const int image = (from->kind == REDDO2D_TREE_IMAGE) && (named > TREE_END_BYTES) &&
+                      EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = row.name + named - TREE_END_BYTES,
+                                 .cap = TREE_END_BYTES, .other = ".png", .ci = 1);
+    named -= image ? TREE_END_BYTES : 0u;
+    row.name[named] = '\0';
     // the name of the skin can stand after the name of the skeleton
     const unsigned int skeletal = tree_name_hidden(row.name, args->hidden_skeleton);
     row.hidden = skeletal + tree_name_hidden(row.name + skeletal, args->hidden_skin);
     tree_noted(skeleton, from, args->in_skin, &row);
     tree_warned(skeleton, args->warnings_read, from, &row);
+    row.media = tree_media(args->media_read, from);
     return row;
 }
 

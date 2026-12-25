@@ -14,10 +14,11 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the titles of the groups, as Spine names them, and the words of the kinds
-static const char *const s_groups[REDDO2D_TREE_GROUPS] = {"Skins", "Constraints", "Events", "Animations", "Draw Order"};
-static const char *const s_kinds[REDDO2D_TREE_KINDS] = {"bone",        "slot",       "attachment", "group",
-                                                        "skin",        "constraint", "event",      "animation",
-                                                        "placeholder", "attachment", "slot"};
+static const char *const s_groups[REDDO2D_TREE_GROUPS] = {"Skins",      "Constraints", "Events", "Animations",
+                                                          "Draw Order", "Images",      "Audio"};
+static const char *const s_kinds[REDDO2D_TREE_KINDS] = {
+    "bone",      "slot",        "attachment", "group", "skin",  "constraint", "event",
+    "animation", "placeholder", "attachment", "slot",  "image", "audio"};
 
 // The rows as the walk puts them: the skeleton, the rows and their room and count, and the deepest depth. The skin
 // `default` and the active skin follow, REDDO2D_NONE for none, and the opened skins. Then come the child bones and the
@@ -48,6 +49,12 @@ static int tree_skin_open(unsigned int active, unsigned long long opened, unsign
     return ((skin + 1u) == active) || (((opened >> (skin & 63u)) & 1ULL) != 0ULL);
 }
 
+// the count of the files of a node, 0 for a node with no list
+static unsigned int tree_files(const Reddo2dMediaFiles *files)
+{
+    return (files != NULL) ? files->count : 0u;
+}
+
 unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args)
 {
     const Reddo2dSkeletonCounts *const count = &args->skeleton_read->count;
@@ -61,7 +68,8 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args)
     }
     const unsigned int each = (args->every_skin != 0u) ? 3u : 2u;
     return REDDO2D_TREE_GROUPS + count->bones + (2u * count->slots) + (each * count->attachments) + count->skins +
-           count->constraints + count->events + count->animations + named;
+           count->constraints + count->events + count->animations + named + tree_files(args->images_read) +
+           tree_files(args->audio_read);
 }
 
 // a row put where the room holds it, at its depth or the deepest
@@ -377,6 +385,17 @@ static void tree_skins_put(TreeWalk *walk)
     }
 }
 
+// The group `group` of the files of a node with each file under it. No statement makes a file, and so each row has
+// the line 0
+static void tree_files_put(TreeWalk *walk, unsigned int group, unsigned int kind, const Reddo2dMediaFiles *files)
+{
+    tree_put(walk, REDDO2D_TREE_GROUP, group, 0u, 0u);
+    for (unsigned int file = 0u; file < tree_files(files); file += 1u)
+    {
+        tree_put(walk, kind, file, 1u, 0u);
+    }
+}
+
 unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -398,11 +417,13 @@ unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
     walk.constraints_shown = args->constraints_shown;
     tree_lists_laid(&walk);
     tree_bones_put(&walk);
-    tree_skins_put(&walk);
     tree_group_put(&walk, REDDO2D_TREE_CONSTRAINTS, REDDO2D_TREE_CONSTRAINT, skeleton->count.constraints);
     tree_order_put(&walk);
+    tree_skins_put(&walk);
     tree_group_put(&walk, REDDO2D_TREE_EVENTS, REDDO2D_TREE_EVENT, skeleton->count.events);
     tree_group_put(&walk, REDDO2D_TREE_ANIMATIONS, REDDO2D_TREE_ANIMATION, skeleton->count.animations);
+    tree_files_put(&walk, REDDO2D_TREE_IMAGES, REDDO2D_TREE_IMAGE, args->images_read);
+    tree_files_put(&walk, REDDO2D_TREE_AUDIO, REDDO2D_TREE_SOUND, args->audio_read);
     return walk.count;
 }
 
@@ -438,6 +459,10 @@ const char *reddo2d_tree_name(const Reddo2dTreeCfg *args)
         return skeleton->constraints[row->place].name;
     case REDDO2D_TREE_EVENT:
         return skeleton->events[row->place].name;
+    case REDDO2D_TREE_IMAGE:
+        return (row->place < tree_files(args->images_read)) ? args->images_read->names[row->place] : "";
+    case REDDO2D_TREE_SOUND:
+        return (row->place < tree_files(args->audio_read)) ? args->audio_read->names[row->place] : "";
     default:
         return skeleton->animations[row->place].name;
     }

@@ -359,9 +359,22 @@ void reddo2d_art_ended(const Reddo2dArtCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = art, .val = 0u, .bytes = sizeof(Reddo2dArt));
 }
 
+int reddo2d_art_rooted(const Reddo2dArtCfg *args)
+{
+    const char *const path = args->images;
+    return (path[0] == '/') || (path[0] == '\\') || ((path[0] != '\0') && (path[1] == ':'));
+}
+
 // The path of the art that `images` names, from `folder`, put on the walk. 1, or 0 where it passes REDDO2D_ART_PATH
 static int art_path_put(ArtWalk *walk, const Reddo2dArtCfg *args)
 {
+    if (reddo2d_art_rooted(args))
+    {
+        walk->length = art_length(args->images);
+        walk->base = walk->length + 1u;
+        return EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = walk->path, .src = args->images,
+                          .cap = REDDO2D_ART_PATH) < (REDDO2D_ART_PATH - 1u);
+    }
     walk->length = art_length(args->folder);
     if ((walk->length + 1u) > REDDO2D_ART_PATH)
     {
@@ -486,8 +499,9 @@ unsigned int reddo2d_art_sequence(const Reddo2dArtCfg *args)
 }
 
 // The name of the image of the attachment `one` into `name`, of ART_IMAGE_BYTES. It is empty for one with no image. The
-// name of a PNG file has dots in place of the slashes of its path. 1 where the attachment has an image
-static int art_attachment_named(const Reddo2dAttachment *one, int svg, char *name)
+// name of a PNG file has dots in place of the slashes of its path. A sequence gives its image `image`, from 0. 1 where
+// the attachment has an image
+static int art_attachment_named(const Reddo2dAttachment *one, int svg, unsigned int image, char *name)
 {
     name[0] = '\0';
     const int drawn = ((one->type == REDDO2D_ATTACHMENT_REGION) && (one->shapes == 0u)) ||
@@ -502,8 +516,7 @@ static int art_attachment_named(const Reddo2dAttachment *one, int svg, char *nam
     if (one->value[REDDO2D_ATTACHMENT_SEQUENCE_COUNT] != 0.0)
     {
         // the numbers of a sequence are small whole numbers, which the read holds
-        const unsigned int number = (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_START] +
-                                    (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_SETUP];
+        const unsigned int number = (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_START] + image;
         const unsigned int digits = (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_DIGITS];
         mmgr_line_decimal(&line, number, (digits != 0u) ? digits : 1u);
     }
@@ -537,7 +550,10 @@ unsigned int reddo2d_art_missing(const Reddo2dArtCfg *args)
     }
     for (unsigned int at = 0u; at < missing.count; at += 1u)
     {
-        const int imaged = art_attachment_named(&skeleton->attachments[at], svg, missing.names[at]);
+        const Reddo2dAttachment *const one = &skeleton->attachments[at];
+        const int imaged = art_attachment_named(
+            // the setup frame of a sequence is a small whole number, which the read holds
+            one, svg, (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_SETUP], missing.names[at]);
         args->missing_out[at / 64u] |= (imaged ? 1ULL : 0ULL) << (at % 64u);
     }
     Reddo2dArt art = {0};
@@ -566,6 +582,92 @@ unsigned int reddo2d_art_missing(const Reddo2dArtCfg *args)
     reddo2d_art_ended(&read);
     g_platform_guard->buf_release(missing.names, args->owner);
     return walk.answer;
+}
+
+// the images of the attachment `one`: those of its sequence, or 1
+static unsigned int art_attachment_images(const Reddo2dAttachment *one)
+{
+    // the count of a sequence is a small whole number, which the read holds
+    const unsigned int count = (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_COUNT];
+    return (count != 0u) ? count : 1u;
+}
+
+// the order of two names of images, whose bytes past their ends are 0
+static int art_name_order(const void *left, const void *right)
+{
+    // the difference of two bytes fits an int
+    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = ART_IMAGE_BYTES);
+}
+
+// 1 where the `count` sorted names at `names` have `name`
+static int art_name_held(const char (*names)[ART_IMAGE_BYTES], unsigned int count, const char *name)
+{
+    unsigned int low = 0u;
+    unsigned int high = count;
+    int held = 0;
+    while (!held && (low < high))
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int order = art_name_order(names[middle], name);
+        held = order == 0;
+        low = (order < 0) ? (middle + 1u) : low;
+        high = (order < 0) ? high : middle;
+    }
+    return held;
+}
+
+unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const int svg = art_ends(skeleton->images, art_length(skeleton->images), s_svg_end);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->used_out, .val = 0u,
+               .bytes = ((size_t)(args->count + 63u) / 64u) * sizeof(unsigned long long));
+    // the attachments are under REDDO2D_ATTACHMENTS, and so the images of all sequences lie inside the sum
+    unsigned int room = 1u;
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        room += art_attachment_images(&skeleton->attachments[at]);
+    }
+    char (*const names)[ART_IMAGE_BYTES] =
+        g_platform_guard->temporary_buf_alloc((size_t)room * ART_IMAGE_BYTES, args->owner);
+    void *const spare =
+        (names != NULL) ? g_platform_guard->temporary_buf_alloc((size_t)room * ART_IMAGE_BYTES, args->owner) : NULL;
+    if (spare == NULL)
+    {
+        if (names != NULL)
+        {
+            g_platform_guard->buf_release(names, args->owner);
+        }
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = names, .val = 0u, .bytes = (size_t)room * ART_IMAGE_BYTES);
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const one = &skeleton->attachments[at];
+        for (unsigned int image = 0u; image < art_attachment_images(one); image += 1u)
+        {
+            // a name that is empty gives its place to the next one
+            count += (art_attachment_named(one, svg, image, names[count]) && (names[count][0] != '\0')) ? 1u : 0u;
+        }
+    }
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = names, .bytes = ART_IMAGE_BYTES, .scratch = spare, .count = count,
+                     .order = art_name_order);
+    g_platform_guard->buf_release(spare, args->owner);
+    for (unsigned int file = 0u; file < args->count; file += 1u)
+    {
+        const char *const path = args->names_read[file];
+        char image[ART_IMAGE_BYTES] = {0};
+        if (svg)
+        {
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = image, .src = path, .cap = REDDO2D_CHAIN_BYTES);
+        }
+        const int named = svg || (art_image_named(path, art_length(path), image) != 0u);
+        const int held = named && art_name_held((const char (*)[ART_IMAGE_BYTES])names, count, image);
+        args->used_out[file / 64u] |= (held ? 1ULL : 0ULL) << (file % 64u);
+    }
+    g_platform_guard->buf_release(names, args->owner);
+    return REDDO2D_READ;
 }
 
 unsigned int reddo2d_art_read(const Reddo2dArtCfg *args)

@@ -76,13 +76,14 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 
 // the tabs open as a skeleton at most
 #define R2D_SKELETON_EDITOR_TABS 16u
-// The rows of the tree at most: its groups, and the most records of each kind that a skeleton holds. An attachment
-// can show twice, as a placeholder and under it, and the active skin can have a row under each placeholder. Each skin
-// can show the names of its keys, at most the words of a statement less 2. The editor takes a cell at the count of the
-// rows of the file
+// The rows of the tree at most. They are its groups, the most records of each kind that a skeleton holds, and the files
+// under Images and Audio. An attachment can show twice, as a placeholder and under it, and the active skin can have a
+// row under each placeholder. Each skin can show the names of its keys, at most the words of a statement less 2. The
+// editor takes a cell at the count of the rows of the file
 #define R2D_SKELETON_EDITOR_TREE_ROWS                                                                                  \
     (REDDO2D_TREE_GROUPS + REDDO2D_BONES + (2u * REDDO2D_SLOTS) + (3u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +         \
-     REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)))
+     REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)) +              \
+     (REDDO2D_MEDIA_KINDS * REDDO2D_MEDIA_MOST))
 
 // the modes of the editor
 #define R2D_SKELETON_EDITOR_SETUP 0u
@@ -689,6 +690,9 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_ANIMATION 14u
 // New Animation of the group Animations
 #define R2D_SKELETON_PROPERTIES_ANIMATIONS 15u
+// Refresh and Browse of the groups Images and Audio, and New Event of a file under Audio
+#define R2D_SKELETON_PROPERTIES_FILES 16u
+#define R2D_SKELETON_PROPERTIES_SOUND 17u
 
 // The words of Edit Mesh of Spine in their order. Modify, Create and Delete are its tools. New, Reset, Generate and
 // Trace follow, and then the options. Each option is a bit in the order of its word
@@ -2009,8 +2013,9 @@ EMBED_TABLE_STORAGE R2dSkeletonSlotNs r2d_skeleton_slot EMBED_UNUSED = {
     .separated = r2d_skeleton_slot_separated,
 };
 
-// New Event of Spine in the text of the view `key`, as one step of undo. The new event becomes the pick. The answer is
-// the line of its statement from 1, or 0 where the text does not change (skeleton_editor.c)
+// New Event of Spine in the text of the view `key`, as one step of undo. The new event becomes the pick. With a file
+// under Audio as the pick, the event takes the name and the path of the file. The answer is the line of its statement
+// from 1, or 0 where the text does not change (skeleton_editor.c)
 unsigned int r2d_skeleton_event_made(const R2dSkeletonEditorCfg *args);
 // The event of the row `at` of the tree keyed at the frame on show with its values on show. 1 where the text changed
 // (skeleton_editor.c)
@@ -2025,6 +2030,28 @@ EMBED_TABLE_LAYOUT(R2dSkeletonEventNs, made, keyed);
 EMBED_TABLE_STORAGE R2dSkeletonEventNs r2d_skeleton_event EMBED_UNUSED = {
     .made = r2d_skeleton_event_made,
     .keyed = r2d_skeleton_event_keyed,
+};
+
+// The picker of the system opened for the folder of the picked group, Images or Audio. 1 where it opened
+// (skeleton_editor.c)
+int r2d_skeleton_files_browsing(const R2dSkeletonEditorCfg *args);
+// The folder that a person chose there put into the text of the view `key`, once. 1 where the text changed
+int r2d_skeleton_files_browsed(const R2dSkeletonEditorCfg *args);
+// Refresh of Spine: the files under Images and Audio read again, and the rows of the tree with them. A change of a file
+// beside the skeleton does this too
+void r2d_skeleton_files_refreshed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*browsing)(const R2dSkeletonEditorCfg *args);
+    int (*browsed)(const R2dSkeletonEditorCfg *args);
+    void (*refreshed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonFilesNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonFilesNs, browsing, browsed, refreshed);
+EMBED_TABLE_STORAGE R2dSkeletonFilesNs r2d_skeleton_files EMBED_UNUSED = {
+    .browsing = r2d_skeleton_files_browsing,
+    .browsed = r2d_skeleton_files_browsed,
+    .refreshed = r2d_skeleton_files_refreshed,
 };
 
 // A press on the row `at` of the properties of the picked constraint: a check, the word `to` of a choice, Match, or

@@ -335,7 +335,9 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     // Ctrl puts the row into the selection or out of it, and Shift selects each row up to it. The mode of Add to Skin
     // takes each press, and a group has no node
     const unsigned int kind = (row < shown->rows) ? shown->tree[row].kind : REDDO2D_TREE_GROUP;
-    const int noded = (kind != REDDO2D_TREE_GROUP) && (kind != REDDO2D_TREE_VACANT) && (shown->skin_adding == 0u);
+    const int file = (row < shown->rows) && (shown->tree[row].media != 0u);
+    const int noded =
+        !file && (kind != REDDO2D_TREE_GROUP) && (kind != REDDO2D_TREE_VACANT) && (shown->skin_adding == 0u);
     if (noded && ((args->work->mods & (MOD_CONTROL | MOD_SHIFT)) != 0u))
     {
         const int adds = (args->work->mods & MOD_CONTROL) != 0u;
@@ -369,7 +371,16 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         return EMBED_CALL(skeletonview_tree_edit_begun, SkeletonviewCtx, .work = args->work, .shown = shown,
                           .at = R2D_SKELETON_TREE_RENAME);
     }
+    // a row with no statement, a group or a file, ends the selection before it is the pick
+    const int lineless = (row < shown->rows) && (shown->tree[row].line == 0u) && (shown->skin_adding == 0u) &&
+                         (file || (kind == REDDO2D_TREE_GROUP));
+    const unsigned int ended =
+        lineless ? EMBED_CALL(skeletonview_selection_ended, SkeletonviewCtx, .shown = shown) : WORK_TAKEN;
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
+    if (lineless)
+    {
+        return ended;
+    }
     if ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_PLACEHOLDER))
     {
         // a placeholder shares its line with its first attachment, which gives up the selection

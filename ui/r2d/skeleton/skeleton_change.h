@@ -75,7 +75,19 @@ typedef struct
     R2dSkeletonRun run;
     unsigned int slot;
     int (*block_made)(const Reddo2dEditCfg *);
+    // the audio file of a new event, NULL for none
+    const char *word;
 } R2dSkeletonChangeBlock;
+
+// A change of the statement `key_word` of the head, `images` or `audio`, which takes the name `word`. `moves` is then
+// the count of the lines that the text gains: 1, 0 or -1
+typedef struct
+{
+    R2dSkeletonRun run;
+    const char *key_word;
+    const char *word;
+    int moves;
+} R2dSkeletonChangeHead;
 
 // a turn of Tint Black: its run, the `slot`, and 1 to turn it on
 typedef struct
@@ -116,6 +128,8 @@ void r2d_skeleton_change_rate(const Reddo2dSkeleton *skeleton, void *context);
 // The change of a R2dSkeletonChangeBlock. A place past the last line is the end of the text. A text with no line break
 // at its end takes one before the block
 void r2d_skeleton_change_block(const Reddo2dSkeleton *skeleton, void *context);
+// the change of a R2dSkeletonChangeHead
+void r2d_skeleton_change_head(const Reddo2dSkeleton *skeleton, void *context);
 // the change of a R2dSkeletonChangeTint: the statement of the `slot` and its color keys in each animation
 void r2d_skeleton_change_tint(const Reddo2dSkeleton *skeleton, void *context);
 // the change of a R2dSkeletonChangeWord
@@ -188,9 +202,10 @@ typedef struct
     void (*slotted)(const Reddo2dSkeleton *skeleton, void *context);
     void (*drawn)(const Reddo2dSkeleton *skeleton, void *context);
     void (*stated)(const EachTextLengthCfg *args);
+    void (*head)(const Reddo2dSkeleton *skeleton, void *context);
 } R2dSkeletonChangeNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonChangeNs, attachment, bones, order, cleaned, layered, exported, rate, block, tint, word,
-                   boned, slotted, drawn, stated);
+                   boned, slotted, drawn, stated, head);
 EMBED_TABLE_STORAGE R2dSkeletonChangeNs r2d_skeleton_change EMBED_UNUSED = {
     .attachment = r2d_skeleton_change_attachment,
     .bones = r2d_skeleton_change_bones,
@@ -206,6 +221,7 @@ EMBED_TABLE_STORAGE R2dSkeletonChangeNs r2d_skeleton_change EMBED_UNUSED = {
     .slotted = r2d_skeleton_change_slotted,
     .drawn = r2d_skeleton_change_drawn,
     .stated = r2d_skeleton_change_stated,
+    .head = r2d_skeleton_change_head,
 };
 
 #endif

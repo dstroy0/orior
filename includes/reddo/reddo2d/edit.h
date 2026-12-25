@@ -648,8 +648,22 @@ EMBED_TABLE_STORAGE Reddo2dEditCompensationNs reddo2d_edit_compensation EMBED_UN
     .deformed = reddo2d_edit_compensation_deformed,
 };
 
+// The statement `key_word` of the head of the `length` bytes at `text`, `images` or `audio`, with the name `value_word`
+// onto `out`. It goes in the place of the lines from `lines_out[0]` up to `lines_out[1]`, from 1. An empty name takes
+// the statement out. The answer is 1, or 0 where the text stays as it is and where `out` is full (edit_head.c)
+int reddo2d_edit_head_put(const Reddo2dEditCfg *args);
+typedef struct
+{
+    int (*put)(const Reddo2dEditCfg *args);
+} Reddo2dEditHeadNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditHeadNs, put);
+EMBED_TABLE_STORAGE Reddo2dEditHeadNs reddo2d_edit_head EMBED_UNUSED = {
+    .put = reddo2d_edit_head_put,
+};
+
 // The statement of a new event onto `out`, as New Event of Spine. Its name is `event`, or `event` and the first number
-// from 2 that no other thing has. The line that it goes before goes into `lines_out`, from 1, and 0 for the end of the
+// from 2 that no other thing has. With an audio file in `value_word`, the event has that audio path, and it takes the
+// path with no end as its name. The line that it goes before goes into `lines_out`, from 1, and 0 for the end of the
 // text. The answer is 1, or 0 where `out` is full (edit_event.c)
 int reddo2d_edit_event_made(const Reddo2dEditCfg *args);
 // New Event of Spine

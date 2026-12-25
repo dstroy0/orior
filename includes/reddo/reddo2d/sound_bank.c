@@ -22,19 +22,13 @@ static const char *bank_path(const Reddo2dSkeleton *skeleton, unsigned int event
     return skeleton->text + text[0];
 }
 
-// 1 where the path `path` starts at the root of a drive or of the file system
-static int bank_rooted(const char *path)
-{
-    return (path[0] == '/') || (path[0] == '\\') || ((path[0] != '\0') && (path[1] == ':'));
-}
-
 unsigned int reddo2d_sound_bank_found(const Reddo2dSoundBankCfg *args)
 {
     unsigned int answer = REDDO2D_UNREAD;
     for (unsigned int end = 0u; (answer == REDDO2D_UNREAD) && (end < BANK_ENDS); end += 1u)
     {
         VerbaLinea line = mmgr_line_over(args->path_out, REDDO2D_ART_PATH);
-        if (!bank_rooted(args->audio))
+        if (!EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = args->audio))
         {
             mmgr_line_put(&line, args->folder);
             mmgr_line_ch(&line, '/');

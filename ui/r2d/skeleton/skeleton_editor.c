@@ -37,6 +37,7 @@
 #include "skeleton_frame_outline.h"
 #include "skeleton_graph_store.h"
 #include "skeleton_key_mark.h"
+#include "skeleton_media.h"
 #include "skeleton_plot.h"
 #include "skeleton_separate.h"
 #include "skeleton_sequence.h"
@@ -167,6 +168,8 @@ typedef struct
     unsigned int event_picked;
     char event_name[REDDO2D_CHAIN_BYTES];
     unsigned int event_row;
+    // the row of the file that the last press picked under Images or Audio, REDDO2D_NONE for none
+    unsigned int file_row;
     // the constraint that the last press picked with its name, REDDO2D_NONE for none
     unsigned int constraint_picked;
     char constraint_name[REDDO2D_CHAIN_BYTES];
@@ -1615,6 +1618,7 @@ void r2d_skeleton_editor_closed(const R2dSkeletonEditorCfg *args)
         skeleton_editor_changes_cleared();
         skeleton_editor_preview_closed();
         EMBED_CALL(r2d_skeleton_audio.ended, R2dSkeletonAudioCfg, .event = 0u);
+        EMBED_CALL(r2d_skeleton_media.ended, R2dSkeletonMediaCfg, .kind = 0u);
         s_skeleton_editor.key[0] = '\0';
     }
 }
@@ -1689,6 +1693,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->event_picked = REDDO2D_NONE;
     editor->event_row = REDDO2D_NONE;
     editor->event_name[0] = '\0';
+    editor->file_row = REDDO2D_NONE;
     editor->constraint_picked = REDDO2D_NONE;
     editor->constraint_name[0] = '\0';
     skeleton_editor_constraint_picks_alone();
@@ -4819,8 +4824,127 @@ static unsigned int constraint_state(const R2dSkeletonConstraintRule *rule)
                       .animates = skeleton_editor_inherit_animates());
 }
 
+// The properties of the groups Images and Audio, as rows of the same view. The first is the check Limit scanning, and
+// the second is the path of the folder. Refresh and Browse are words under them
+#define FILES_LIMIT 0u
+#define FILES_PATH 1u
+#define FILES_ROWS 2u
+
+// the node whose folder a person chooses in the picker of the system
+static unsigned int s_files_browsing;
+
+// the kind of the files of the picked group, REDDO2D_MEDIA_KINDS where the pick is another one
+static unsigned int files_kind(void)
+{
+    const unsigned int group = s_skeleton_editor.group_picked;
+    const unsigned int other = (group == REDDO2D_TREE_AUDIO) ? REDDO2D_MEDIA_AUDIO : REDDO2D_MEDIA_KINDS;
+    return (group == REDDO2D_TREE_IMAGES) ? REDDO2D_MEDIA_IMAGES : other;
+}
+
+static int skeleton_editor_files_offered(void)
+{
+    return files_kind() != REDDO2D_MEDIA_KINDS;
+}
+
+// the path of the picked group, NULL for the row of the check
+static const char *files_text(unsigned int at)
+{
+    R2dSkeletonMediaShown media;
+    EMBED_CALL(r2d_skeleton_media.shown, R2dSkeletonMediaCfg, .shown_out = &media);
+    return (at == FILES_PATH) ? media.paths[files_kind()] : NULL;
+}
+
+static void files_shown(R2dSkeletonConstraintShown *shown_out)
+{
+    R2dSkeletonMediaShown media;
+    EMBED_CALL(r2d_skeleton_media.shown, R2dSkeletonMediaCfg, .shown_out = &media);
+    const unsigned int kind = files_kind();
+    *shown_out = (R2dSkeletonConstraintShown){.rows = FILES_ROWS};
+    shown_out->row[FILES_LIMIT] = (R2dSkeletonConstraintRow){.label = "Limit scanning",
+                                                             .type = R2D_SKELETON_CONSTRAINT_CHECK,
+                                                             .text = "",
+                                                             .lit = media.limited[kind],
+                                                             .state = R2D_SKELETON_EDITOR_KEY_OFF};
+    shown_out->row[FILES_PATH] = (R2dSkeletonConstraintRow){.label = "Path",
+                                                            .type = R2D_SKELETON_CONSTRAINT_NUMBER,
+                                                            .text = media.paths[kind],
+                                                            .state = R2D_SKELETON_EDITOR_KEY_OFF};
+}
+
+// The path `path` put into the text of the view `key` for the files of the kind `kind`, as one step of undo. The cursor
+// stays on its statement. 1 where the text changed
+static int files_path_put(const char *key, unsigned int kind, const char *path)
+{
+    static const char *const s_words[REDDO2D_MEDIA_KINDS] = {"images", "audio"};
+    Position cursor = {0ULL, 0ULL};
+    const int held = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    R2dSkeletonChangeHead change = {.key_word = s_words[kind % REDDO2D_MEDIA_KINDS], .word = path};
+    skeleton_editor_text_used(key, r2d_skeleton_change.head, &change, &change.run);
+    const unsigned int line = skeleton_editor_run_put(key, &change.run);
+    if (line == 0u)
+    {
+        return 0;
+    }
+    if (held)
+    {
+        // a cursor past the statement moves with its own line
+        const int past = (cursor.line + 1ULL) > (unsigned long long)line;
+        const long long moved = (long long)cursor.line + (past ? change.moves : 0);
+        skeleton_editor_cursor_placed(key, (unsigned long long)moved + 1ULL);
+    }
+    skeleton_editor_tree_read();
+    return 1;
+}
+
+int r2d_skeleton_files_browsing(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    const unsigned int kind = files_kind();
+    if ((kind == REDDO2D_MEDIA_KINDS) ||
+        !EMBED_CALL(r2d_skeleton_exporter.asked, R2dSkeletonExporterCfg, .at = R2D_SKELETON_EXPORTER_MEDIA_FOLDER))
+    {
+        return 0;
+    }
+    s_files_browsing = kind;
+    return 1;
+}
+
+int r2d_skeleton_files_browsed(const R2dSkeletonEditorCfg *args)
+{
+    const char *const chosen =
+        EMBED_CALL(r2d_skeleton_exporter.text, R2dSkeletonExporterCfg, .at = R2D_SKELETON_EXPORTER_MEDIA);
+    if ((chosen == NULL) || (chosen[0] == '\0'))
+    {
+        return 0;
+    }
+    char folder[PATH_MAX_LEN];
+    char path[REDDO2D_CHAIN_BYTES];
+    skeleton_editor_folder(folder);
+    const int named = EMBED_CALL(r2d_skeleton_media.relative, R2dSkeletonMediaCfg, .folder = folder, .path = chosen,
+                                 .path_out = path);
+    EMBED_CALL(r2d_skeleton_exporter.typed, R2dSkeletonExporterCfg, .at = R2D_SKELETON_EXPORTER_MEDIA, .text = "",
+               .length = 0u);
+    return named && files_path_put(args->key, s_files_browsing, path);
+}
+
+void r2d_skeleton_files_refreshed(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    EMBED_CALL(r2d_skeleton_media.refreshed, R2dSkeletonMediaCfg, .kind = 0u);
+    // the first bake of a file gives its first rows
+    if (s_skeleton_editor.rows != 0u)
+    {
+        skeleton_editor_tree_read();
+    }
+}
+
 static void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_out)
 {
+    if (skeleton_editor_files_offered())
+    {
+        files_shown(shown_out);
+        return;
+    }
     // the rows of a sequence are rows of the same view
     if (skeleton_editor_sequence_offered())
     {
@@ -4885,6 +5009,10 @@ static int skeleton_editor_constraint_path(void)
 
 static const char *skeleton_editor_constraint_text(unsigned int at)
 {
+    if (skeleton_editor_files_offered())
+    {
+        return files_text(at);
+    }
     if (skeleton_editor_sequence_offered())
     {
         return skeleton_editor_sequence_text(at);
@@ -5013,6 +5141,10 @@ static int constraint_put(unsigned int at, double value)
 
 static int skeleton_editor_constraint_typed(unsigned int at, const char *text, unsigned long long length)
 {
+    if (skeleton_editor_files_offered())
+    {
+        return (at == FILES_PATH) && files_path_put(s_skeleton_editor.key, files_kind(), text);
+    }
     if (skeleton_editor_sequence_offered())
     {
         return skeleton_editor_sequence_typed(at, text, length);
@@ -5038,6 +5170,10 @@ static int skeleton_editor_constraint_typed(unsigned int at, const char *text, u
 
 static int skeleton_editor_constraint_stepped(unsigned int at, float steps)
 {
+    if (skeleton_editor_files_offered())
+    {
+        return 0;
+    }
     if (skeleton_editor_sequence_offered())
     {
         return skeleton_editor_sequence_stepped(at, steps);
@@ -5077,6 +5213,15 @@ static int constraint_match(void)
 
 int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args)
 {
+    if (skeleton_editor_files_offered())
+    {
+        if (args->at == FILES_LIMIT)
+        {
+            EMBED_CALL(r2d_skeleton_media.limited, R2dSkeletonMediaCfg, .kind = files_kind());
+            skeleton_editor_tree_read();
+        }
+        return 0;
+    }
     if (skeleton_editor_sequence_offered())
     {
         return skeleton_editor_sequence_pressed(args->at, args->to);
@@ -7814,7 +7959,8 @@ static int field_worded(unsigned int field)
 {
     return (field == R2D_SKELETON_FIELD_RENAME) || (field == R2D_SKELETON_FIELD_SEARCH) || field_replaces(field) ||
            field_exported(field) || (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
-           (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_AUDIO));
+           (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_AUDIO)) ||
+           (field_constrained(field) && skeleton_editor_files_offered());
 }
 
 // the field `field` of a transform tool opened with its number selected, where the toolbar shows it
@@ -17165,6 +17311,15 @@ static unsigned int skeleton_editor_properties(void)
         const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
         return setup ? R2D_SKELETON_PROPERTIES_CONSTRAINTS : R2D_SKELETON_PROPERTIES_NONE;
     }
+    if (skeleton_editor_files_offered())
+    {
+        return R2D_SKELETON_PROPERTIES_FILES;
+    }
+    if (editor->file_row < editor->rows)
+    {
+        const int sound = editor->tree[editor->file_row].kind == REDDO2D_TREE_SOUND;
+        return sound ? R2D_SKELETON_PROPERTIES_SOUND : R2D_SKELETON_PROPERTIES_NONE;
+    }
     if (editor->event_picked != REDDO2D_NONE)
     {
         return R2D_SKELETON_PROPERTIES_NONE;
@@ -17207,6 +17362,10 @@ static unsigned int skeleton_editor_picked_row(void)
     if (editor->group_picked != REDDO2D_NONE)
     {
         return editor->group_row;
+    }
+    if (editor->file_row != REDDO2D_NONE)
+    {
+        return editor->file_row;
     }
     if (editor->event_picked != REDDO2D_NONE)
     {
@@ -17549,6 +17708,8 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
     const int event = inside && (editor->tree[args->at].kind == REDDO2D_TREE_EVENT);
     editor->event_picked = event ? editor->tree_places[args->at] : REDDO2D_NONE;
     editor->event_row = event ? args->at : REDDO2D_NONE;
+    const int file = inside && (editor->tree[args->at].media != 0u);
+    editor->file_row = file ? args->at : REDDO2D_NONE;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->event_name, .src = event ? editor->tree[args->at].name : "",
                .cap = REDDO2D_CHAIN_BYTES);
     const int constrains = inside && (editor->tree[args->at].kind == REDDO2D_TREE_CONSTRAINT);
@@ -17604,7 +17765,11 @@ unsigned int r2d_skeleton_editor_placeholder_made(const R2dSkeletonEditorCfg *ar
 
 static unsigned int skeleton_editor_event_written(const char *key)
 {
-    R2dSkeletonChangeBlock made = {.slot = REDDO2D_NONE, .block_made = reddo2d_edit_event.made};
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int sound = (editor->file_row < editor->rows) && (editor->tree[editor->file_row].kind == REDDO2D_TREE_SOUND);
+    R2dSkeletonChangeBlock made = {.slot = REDDO2D_NONE,
+                                   .block_made = reddo2d_edit_event.made,
+                                   .word = sound ? editor->tree[editor->file_row].name : NULL};
     return skin_new_written(key, &made);
 }
 
@@ -18687,13 +18852,21 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     editor->skin_plain = defaulted ? REDDO2D_SKELETON_INDEX(plain) : REDDO2D_NONE;
     skeleton_editor_skins_foreign(skeleton);
     const int every_skin = skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
+    char folder[PATH_MAX_LEN];
+    skeleton_editor_folder(folder);
+    EMBED_CALL(r2d_skeleton_media.followed, R2dSkeletonMediaCfg, .skeleton_read = skeleton, .folder = folder,
+               .owner = g_skeleton_owner);
+    R2dSkeletonMediaShown media;
+    EMBED_CALL(r2d_skeleton_media.shown, R2dSkeletonMediaCfg, .shown_out = &media);
     const unsigned int count =
         EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton, .active = active,
-                   .opened = editor->skins_opened, .every_skin = (unsigned int)(every_skin != 0));
+                   .opened = editor->skins_opened, .every_skin = (unsigned int)(every_skin != 0),
+                   .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO]);
     // the rows of the last read have the state of each arrow, and the room can take their cell away. The picked
     // attachment keeps its pick by its identity, as a new order of the slots moves its row
     const unsigned long long attachment =
         (editor->attachment_row < editor->rows) ? editor->tree[editor->attachment_row].id : 0ULL;
+    const unsigned long long file = (editor->file_row < editor->rows) ? editor->tree[editor->file_row].id : 0ULL;
     const R2dSkeletonFolds folds = skeleton_editor_folds_taken();
     if ((count > R2D_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
     {
@@ -18710,11 +18883,12 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         EMBED_CALL(r2d_skeleton_tree_fold.ended, R2dSkeletonTreeFoldCfg, .folds = &folds, .owner = g_skeleton_owner);
         return;
     }
-    editor->rows = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows,
-                              .room = count, .deepest = R2D_SKELETON_EDITOR_TREE_DEEPEST, .active = active,
-                              .opened = editor->skins_opened, .bones_shown = hidden ? editor->bones_shown : NULL,
-                              .constraints_shown = hidden ? editor->constraints_shown : NULL,
-                              .every_skin = (unsigned int)(every_skin != 0));
+    editor->rows = EMBED_CALL(
+        reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows, .room = count,
+        .deepest = R2D_SKELETON_EDITOR_TREE_DEEPEST, .active = active, .opened = editor->skins_opened,
+        .bones_shown = hidden ? editor->bones_shown : NULL,
+        .constraints_shown = hidden ? editor->constraints_shown : NULL, .every_skin = (unsigned int)(every_skin != 0),
+        .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO]);
     skeleton_editor_drawn_followed(skeleton);
     skeleton_editor_constraint_picks_followed(skeleton);
     editor->link_row = REDDO2D_NONE;
@@ -18741,7 +18915,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                                             .plain = editor->skin_plain,
                                             .active = skin,
                                             .hidden_skin = hidden_skin,
-                                            .hidden_skeleton = hidden_skeleton};
+                                            .hidden_skeleton = hidden_skeleton,
+                                            .media_read = &media};
         const R2dSkeletonTreeRow made = r2d_skeleton_tree_row.made(&from);
         *row = made;
         row->key_state = R2D_SKELETON_EDITOR_KEY_OFF;
@@ -18763,6 +18938,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     skeleton_editor_folds_put(&folds);
     const unsigned int picked = TREE_FOUND(r2d_skeleton_tree_find.identified, .id = attachment);
     editor->attachment_row = (picked < editor->rows) ? picked : editor->attachment_row;
+    editor->file_row = tree_row_kept(TREE_FOUND(r2d_skeleton_tree_find.identified, .id = file));
     EMBED_CALL(r2d_skeleton_tree_fold.ended, R2dSkeletonTreeFoldCfg, .folds = &folds, .owner = g_skeleton_owner);
     skeleton_editor_drawn_rows();
     skeleton_editor_hidden_read();

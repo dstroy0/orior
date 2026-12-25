@@ -46,19 +46,20 @@ typedef struct
     unsigned int line;
 } TreeRequired;
 
-#define CHECK_ROWS 21u
+#define CHECK_ROWS 23u
 static const TreeRequired s_required[CHECK_ROWS] = {
     {REDDO2D_TREE_BONE, "hero", 0u, 2u},         {REDDO2D_TREE_SLOT, "body", 1u, 7u},
     {REDDO2D_TREE_ATTACHMENT, "mark", 2u, 11u},  {REDDO2D_TREE_BONE, "arm", 1u, 3u},
     {REDDO2D_TREE_SLOT, "sleeve", 2u, 8u},       {REDDO2D_TREE_ATTACHMENT, "cuff", 3u, 10u},
     {REDDO2D_TREE_PLACEHOLDER, "cuff", 3u, 14u}, {REDDO2D_TREE_BONE, "hand", 2u, 5u},
     {REDDO2D_TREE_BONE, "leg", 1u, 4u},          {REDDO2D_TREE_BONE, "loose", 0u, 6u},
+    {REDDO2D_TREE_GROUP, "Constraints", 0u, 0u}, {REDDO2D_TREE_GROUP, "Draw Order", 0u, 8u},
+    {REDDO2D_TREE_DRAWN, "sleeve", 1u, 8u},      {REDDO2D_TREE_DRAWN, "body", 1u, 7u},
     {REDDO2D_TREE_GROUP, "Skins", 0u, 9u},       {REDDO2D_TREE_SKIN, "default", 1u, 9u},
-    {REDDO2D_TREE_SKIN, "red", 1u, 13u},         {REDDO2D_TREE_GROUP, "Constraints", 0u, 0u},
-    {REDDO2D_TREE_GROUP, "Draw Order", 0u, 8u},  {REDDO2D_TREE_DRAWN, "sleeve", 1u, 8u},
-    {REDDO2D_TREE_DRAWN, "body", 1u, 7u},        {REDDO2D_TREE_GROUP, "Events", 0u, 16u},
+    {REDDO2D_TREE_SKIN, "red", 1u, 13u},         {REDDO2D_TREE_GROUP, "Events", 0u, 16u},
     {REDDO2D_TREE_EVENT, "step", 1u, 16u},       {REDDO2D_TREE_GROUP, "Animations", 0u, 17u},
-    {REDDO2D_TREE_ANIMATION, "walk", 1u, 17u},
+    {REDDO2D_TREE_ANIMATION, "walk", 1u, 17u},   {REDDO2D_TREE_GROUP, "Images", 0u, 0u},
+    {REDDO2D_TREE_GROUP, "Audio", 0u, 0u},
 };
 
 // the room of the rows: each record and each group, and each attachment again for the attachment under a placeholder

@@ -826,6 +826,8 @@ void skeletonview_preview_draw(const SkeletonviewCtx *args);
 // The selection of a bone ended, as Space, Escape and a double press in the viewport of Spine end it. The cursor of the
 // text goes to the statement of the active animation, or to the first line in setup mode (skeletonview_keys.c)
 unsigned int skeletonview_deselected(const SkeletonviewCtx *args);
+// The selection of `shown` ended, with the cursor of the text on that same statement (skeletonview_keys.c)
+unsigned int skeletonview_selection_ended(const SkeletonviewCtx *args);
 // The press of `work` on a button of the strip of the Graph given to the editor. A press on another part gives
 // WORK_PASSED (skeletonview_buttons.c)
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args);

@@ -27,7 +27,9 @@
 #define R2D_SKELETON_EXPORTER_UNPACK 10u
 #define R2D_SKELETON_EXPORTER_UNPACK_ATLAS 11u
 #define R2D_SKELETON_EXPORTER_UNPACK_OUTPUT 12u
-#define R2D_SKELETON_EXPORTER_TASKS 13u
+// the picker of the folder of Images or of Audio (skeleton_editor.h)
+#define R2D_SKELETON_EXPORTER_MEDIA_FOLDER 13u
+#define R2D_SKELETON_EXPORTER_TASKS 14u
 
 // the dialogs: Export, Pack Settings, the Texture Packer and the Texture Unpacker
 #define R2D_SKELETON_EXPORTER_EXPORTS 0u
@@ -36,15 +38,16 @@
 #define R2D_SKELETON_EXPORTER_UNPACKS 3u
 
 // The texts of the dialogs that no row has, past the rows. First is the output folder of Export. Then come the input
-// folder, the output folder and the name of the atlas of the packer. Last are the atlas and the output folder of the
-// unpacker
+// folder, the output folder and the name of the atlas of the packer. Then come the atlas and the output folder of the
+// unpacker. Last is the folder that a person chose for Images or for Audio, empty until then
 #define R2D_SKELETON_EXPORTER_OUTPUT R2D_SKELETON_EXPORT_ROWS
 #define R2D_SKELETON_EXPORTER_INPUT (R2D_SKELETON_EXPORTER_OUTPUT + 1u)
 #define R2D_SKELETON_EXPORTER_PACKED (R2D_SKELETON_EXPORTER_OUTPUT + 2u)
 #define R2D_SKELETON_EXPORTER_NAME (R2D_SKELETON_EXPORTER_OUTPUT + 3u)
 #define R2D_SKELETON_EXPORTER_ATLAS (R2D_SKELETON_EXPORTER_OUTPUT + 4u)
 #define R2D_SKELETON_EXPORTER_UNPACKED (R2D_SKELETON_EXPORTER_OUTPUT + 5u)
-#define R2D_SKELETON_EXPORTER_FIELDS (R2D_SKELETON_EXPORTER_OUTPUT + 6u)
+#define R2D_SKELETON_EXPORTER_MEDIA (R2D_SKELETON_EXPORTER_OUTPUT + 6u)
+#define R2D_SKELETON_EXPORTER_FIELDS (R2D_SKELETON_EXPORTER_OUTPUT + 7u)
 #define R2D_SKELETON_EXPORTER_TEXTS (R2D_SKELETON_EXPORTER_FIELDS - R2D_SKELETON_EXPORTER_INPUT)
 
 // The dialogs on show. First are the settings of the format of Export. `packer` has the settings that Pack Settings

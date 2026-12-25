@@ -7,7 +7,8 @@
 // With a skin active, a bone or a constraint has Add to Skin, and one under the skin has Remove. A region of an image
 // and a mesh have Mesh, which is lit for a mesh. A mesh has Wireframe, Edit Mesh, Freeze and Reset too.
 //
-// An animation has Clean Up and `Layered`. A skin, an attachment and an animation have `Export` as their last word
+// The groups Images and Audio have Refresh and Browse, and a file under Audio has New Event. An animation has Clean Up
+// and `Layered`. A skin, an attachment and an animation have `Export` as their last word
 #include "skeletonview_internal.h"
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
@@ -17,7 +18,7 @@
 // A `boundingbox` and a clip have their own edit, then the words of an attachment while Set Parent can take them. A
 // bone and a `slot` have the new attachments of PROPERTIES_NEW_WORDS in setup mode. Mesh stands alone, or after
 // the words of an attachment
-#define PROPERTIES_SETS 16u
+#define PROPERTIES_SETS 18u
 // the most words of a set, with `Export` after them
 #define PROPERTIES_SET_WORDS (R2D_SKELETONVIEW_PROPERTY_WORDS - 1u)
 // The words of a path, and the most words of a polygon. Then come the words of an attachment before those of a mesh,
@@ -58,15 +59,17 @@ static const char *const s_property_words[PROPERTIES_SETS][PROPERTIES_SET_WORDS]
     {"New Event", "", "", "", "", "", "", ""},
     {"Reset", "", "", "", "", "", "", ""},
     {"Clean Up", "Layered", "", "", "", "", "", ""},
-    {"New Animation", "", "", "", "", "", "", ""}};
+    {"New Animation", "", "", "", "", "", "", ""},
+    {"Refresh", "Browse", "", "", "", "", "", ""},
+    {"New Event", "", "", "", "", "", "", ""}};
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
-    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u, 1u, PROPERTIES_ANIMATION_WORDS, 1u};
+    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u, 1u, PROPERTIES_ANIMATION_WORDS, 1u, 2u, 1u};
 // the types of the new attachments, in the order of their words
 static const unsigned int s_new_types[PROPERTIES_NEW_WORDS] = {
     REDDO2D_ATTACHMENT_BOUNDINGBOX, REDDO2D_ATTACHMENT_CLIPPING, REDDO2D_ATTACHMENT_PATH, REDDO2D_ATTACHMENT_POINT};
 _Static_assert(
-    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_ANIMATIONS < PROPERTIES_SETS),
+    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_SOUND < PROPERTIES_SETS),
     "skeletonview_properties.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
@@ -206,13 +209,20 @@ static void properties_name_draw(const SkeletonviewCtx *args)
     {
         return;
     }
+    // the nodes of the files have titles of their own, and so have the files
+    const R2dSkeletonTreeRow *const row = &shown->tree[at];
+    const int files = shown->properties == R2D_SKELETON_PROPERTIES_FILES;
+    const int images = files && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->name, .other = "Images",
+                                           .cap = REDDO2D_CHAIN_BYTES);
+    const char *const file = (row->kind == REDDO2D_TREE_IMAGE) ? "Image File: " : "Audio File: ";
+    char title[REDDO2D_CHAIN_BYTES + 16u];
+    VerbaLinea line = mmgr_line_over(title, sizeof(title));
+    mmgr_line_put(&line, (row->media != 0u) ? file : "");
+    mmgr_line_put(&line, files ? (images ? "Image Files" : "Audio Files") : row->name);
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = (Rect){room.x, room.y, room.width, bar},
                .x = room.x +
                     EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = 2 * R2D_SKELETONVIEW_PAD),
-               .text = shown->tree[at].name,
-               .length =
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shown->tree[at].name, .cap = REDDO2D_CHAIN_BYTES),
-               .color = work->palette->text);
+               .text = title, .length = mmgr_line_finish(&line), .color = work->palette->text);
 }
 
 void skeletonview_properties_draw(const SkeletonviewCtx *args)
@@ -397,13 +407,25 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
         return EMBED_CALL(r2d_skeleton_constraint.settled, R2dSkeletonEditorCfg, .key = args->shown->key) ? WORK_EDITED
                                                                                                           : WORK_TAKEN;
     }
+    if (set == R2D_SKELETON_PROPERTIES_FILES)
+    {
+        if (index == R2D_SKELETONVIEW_PROPERTIES)
+        {
+            EMBED_CALL(r2d_skeleton_files.refreshed, R2dSkeletonEditorCfg, .key = args->shown->key);
+        }
+        else
+        {
+            (void)EMBED_CALL(r2d_skeleton_files.browsing, R2dSkeletonEditorCfg, .key = args->shown->key);
+        }
+        return WORK_TAKEN;
+    }
     // New Skin, New Event, New Animation and New Skin Placeholder put the cursor on the new statement
-    if ((set == R2D_SKELETON_PROPERTIES_SKINS) || (set == R2D_SKELETON_PROPERTIES_SLOT) ||
-        (set == R2D_SKELETON_PROPERTIES_EVENTS) || (set == R2D_SKELETON_PROPERTIES_ANIMATIONS))
+    const int events = (set == R2D_SKELETON_PROPERTIES_EVENTS) || (set == R2D_SKELETON_PROPERTIES_SOUND);
+    if ((set == R2D_SKELETON_PROPERTIES_SKINS) || (set == R2D_SKELETON_PROPERTIES_SLOT) || events ||
+        (set == R2D_SKELETON_PROPERTIES_ANIMATIONS))
     {
         const unsigned int line =
-            (set == R2D_SKELETON_PROPERTIES_EVENTS)
-                ? EMBED_CALL(r2d_skeleton_event.made, R2dSkeletonEditorCfg, .key = args->shown->key)
+            events ? EMBED_CALL(r2d_skeleton_event.made, R2dSkeletonEditorCfg, .key = args->shown->key)
             : (set == R2D_SKELETON_PROPERTIES_ANIMATIONS)
                 ? EMBED_CALL(r2d_skeleton_animation.made, R2dSkeletonEditorCfg, .key = args->shown->key)
             : (set == R2D_SKELETON_PROPERTIES_SKINS)

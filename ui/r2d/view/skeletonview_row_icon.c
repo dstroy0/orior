@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_row_icon.c: the icon of a constraint in the tree, and the warning of a row, as in Spine. Each kind of
 // constraint has its icon. That of a path constraint has the color of its first bone, as its position handle does. A
-// warning stands between the icon and the name
+// warning stands between the icon and the name. A file under Images or Audio has the icon of its kind, which is green
+// where the skeleton uses the file. Else the icon of an image has the color orange, and that of a sound the color red
 #include "skeletonview_internal.h"
 
 // the icon of each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
@@ -43,6 +44,12 @@ int skeletonview_row_icon_draw(const SkeletonviewCtx *args)
                                 ? (0xff000000u | (shown->bone_looks[row->constraint_bone].color >> 8u))
                                 : palette->text_2;
         x = row_icon_put(args, x, s_row_icons[row->constraint], color);
+    }
+    if (row->media != 0u)
+    {
+        const int image = row->kind == REDDO2D_TREE_IMAGE;
+        const Color unused = image ? palette->dot_stopping : palette->dot_failed;
+        x = row_icon_put(args, x, image ? "render" : "runs", (row->media == 2u) ? palette->dot_up : unused);
     }
     return (row->warned != 0u) ? row_icon_put(args, x, "alert", palette->dot_stopping) : x;
 }

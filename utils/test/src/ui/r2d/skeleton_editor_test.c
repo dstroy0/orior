@@ -255,20 +255,20 @@ static Rect box_placed(const WindowFrame *frame)
 
 // The tree of the square: the bone, its slot one deeper, and the attachment of the slot one deeper again. Then the
 // groups, with the skin under Skins and the `slot` under Draw Order. The row of the bone stands on the ground of the
-// selection while the cursor is on its statement. A press on the row of the slot puts the cursor on its statement, and
-// a press on a group with no records takes nothing
+// selection while the cursor is on its statement. A press on the row of the slot puts the cursor on its statement. A
+// press on a group with no records ends the selection
 static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette, const char *key)
 {
     R2dSkeletonEditorShown shown;
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-    cli_check((shown.rows == 11u) && (shown.tree[0].kind == REDDO2D_TREE_BONE) && (shown.tree[0].line == 6u) &&
+    cli_check((shown.rows == 13u) && (shown.tree[0].kind == REDDO2D_TREE_BONE) && (shown.tree[0].line == 6u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = shown.tree[0].name, .other = "root", .cap = 8ULL}) &&
                   (shown.tree[1].kind == REDDO2D_TREE_SLOT) && (shown.tree[1].depth == 1u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = shown.tree[1].name, .other = "body", .cap = 8ULL}) &&
                   (shown.tree[2].kind == REDDO2D_TREE_ATTACHMENT) && (shown.tree[2].depth == 2u) &&
-                  (shown.tree[3].kind == REDDO2D_TREE_GROUP) && (shown.tree[4].kind == REDDO2D_TREE_SKIN) &&
-                  (shown.tree[5].kind == REDDO2D_TREE_GROUP) && (shown.tree[5].line == 0u) &&
-                  (shown.tree[6].kind == REDDO2D_TREE_GROUP) && (shown.tree[7].kind == REDDO2D_TREE_DRAWN),
+                  (shown.tree[3].kind == REDDO2D_TREE_GROUP) && (shown.tree[3].line == 0u) &&
+                  (shown.tree[4].kind == REDDO2D_TREE_GROUP) && (shown.tree[5].kind == REDDO2D_TREE_DRAWN) &&
+                  (shown.tree[6].kind == REDDO2D_TREE_GROUP) && (shown.tree[7].kind == REDDO2D_TREE_SKIN),
               "the tree holds the bone, its slot and attachment, then the groups with the skin under Skins and the "
               "slot under Draw Order");
     const Rect rect = tree_body(frame);
@@ -292,10 +292,10 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, c
                   (cursor.line == 6ULL),
               "a press on the row of the slot puts the cursor on its statement");
     cli_check((EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame,
-                          .index = R2D_SKELETONVIEW_ROWS + 5u) == (int)WORK_TAKEN) &&
+                          .index = R2D_SKELETONVIEW_ROWS + 3u) == (int)WORK_CURSOR) &&
                   (EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame,
-                              .index = R2D_SKELETONVIEW_ROWS + 11u) == (int)WORK_TAKEN),
-              "a press on a group with no records, or past the last row, takes nothing");
+                              .index = R2D_SKELETONVIEW_ROWS + 13u) == (int)WORK_TAKEN),
+              "a press on a group with no records ends the selection, and one past the last row takes nothing");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = tree_x + 20, .y = row_y, .rows = 3);
     cli_check(work->scroll == 0u, "a tree whose rows all show does not scroll");
     const ViewInput off_bone = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
@@ -5937,7 +5937,8 @@ static void tree_search_checked(Work *work, const WindowFrame *frame)
     search_typed(work, frame, "?o*y");
     const int wild = tree_matches("body body ");
     search_typed(work, frame, "/^(net|zone)$/");
-    const int regular = tree_matches("net net zone zone ");
+    // the last match is the image of the art
+    const int regular = tree_matches("net net zone zone net ");
     search_typed(work, frame, "\\*");
     const int literal = tree_matches("");
     search_typed(work, frame, "/(/");
@@ -7892,6 +7893,75 @@ static void audio_pane_checked(Raster *raster, Work *work, const WindowFrame *fr
     cli_check(shown_read().audio.row_count == 1u, "an event with its dot off leaves the Audio pane");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_AUDIO);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// The groups Images and Audio of the tree. Audio has a row for each file of its folder, and the icon of a file that an
+// event plays is green. The Inspector has the path and Limit scanning. A typed path goes into the text, and New Event
+// of a file makes an event of its name
+static void files_node_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_rest[] = "/media\n"
+                                 "size 16 16\n"
+                                 "fps 10\n"
+                                 "bone root length 4\n"
+                                 "event step audio step\n"
+                                 "animation walk\n"
+                                 "time 0\n"
+                                 "root.rotate(deg 0)\n"
+                                 "end\n";
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "media/gun", .joined = folder);
+    cli_check(platform_folders_made(folder, 0755u), "media/gun");
+    file_written("media/step.wav", "x");
+    file_written("media/gun/shot.mp3", "x");
+    char sounding[PATH_MAX_LEN + sizeof(s_rest) + 32u];
+    VerbaLinea line = mmgr_line_over(sounding, sizeof(sounding));
+    mmgr_line_put(&line, "skeleton files\naudio ");
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, s_rest);
+    cli_check(mmgr_line_finish(&line) != 0u, "the skeleton of the files is whole");
+    file_written("skel/files.skeleton", sounding);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/files.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/files.skeleton", sounding, 1ULL);
+    (void)editor_stepped(key, "skel/files.skeleton");
+    const unsigned int step = tree_row_found(REDDO2D_TREE_SOUND, "step.wav");
+    const unsigned int shot = tree_row_found(REDDO2D_TREE_SOUND, "gun/shot.mp3");
+    const R2dSkeletonEditorShown listed = shown_read();
+    cli_check((step < listed.rows) && (shot < step) && (listed.tree[step].media == 2u) &&
+                  (listed.tree[shot].media == 1u) &&
+                  (tree_row_found(REDDO2D_TREE_GROUP, "Images") < tree_row_found(REDDO2D_TREE_GROUP, "Audio")),
+              "Audio has a row for each file of its folder, and knows those that an event plays");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Audio"));
+    const R2dSkeletonEditorShown group = shown_read();
+    cli_check((group.properties == R2D_SKELETON_PROPERTIES_FILES) && (group.constraint.rows == 2u) &&
+                  (group.constraint.row[0].lit == 1u),
+              "the Inspector of Audio has Limit scanning, which is on, and the path");
+    drawn(raster, work, frame, palette);
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_CONSTRAINT, 1u);
+    cli_check((shown_read().constraint.row[0].lit == 0u) && (shown_read().rows == listed.rows),
+              "a press turns Limit scanning off, and the files stay");
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_CONSTRAINT, 1u);
+    file_written("media/late.ogg", "x");
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES, 1u);
+    cli_check(shown_read().rows == (listed.rows + 1u), "Refresh finds a new file of the folder");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SOUND, "gun/shot.mp3"));
+    cli_check(shown_read().properties == R2D_SKELETON_PROPERTIES_SOUND, "a file under Audio has New Event");
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES, 1u);
+    const unsigned int made = tree_row_found(REDDO2D_TREE_EVENT, "gun/shot");
+    const R2dSkeletonEditorShown grown = shown_read();
+    cli_check(view_holds(key, "event gun/shot audio gun/shot.mp3\n") && (made < grown.rows) &&
+                  (grown.tree[tree_row_found(REDDO2D_TREE_SOUND, "gun/shot.mp3")].media == 2u),
+              "New Event of a file makes an event with its name and its path, and the file then has a use");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Images"));
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_CONSTRAINT + R2D_SKELETONVIEW_CONSTRAINT_PARTS, 1u);
+    (void)field_typed(work, frame, "my art");
+    (void)key_typed(work, frame, "Enter");
+    cli_check(view_holds(key, "skeleton files\nimages \"my art\"\naudio ") &&
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_FILES),
+              "a typed path goes into the text of the skeleton, and Images stays the pick");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
@@ -10635,6 +10705,7 @@ int program_main(int word_count, char **words)
     export_checked(&work, &frame);
     timeline_checked(&raster, &work, &frame, palette);
     audio_pane_checked(&raster, &work, &frame, palette);
+    files_node_checked(&raster, &work, &frame, palette);
     folds_checked(&raster, &work, &frame, palette);
     parent_checked(&work, &frame);
     duplicate_checked(&work, &frame);

@@ -1,0 +1,153 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_media.c: the lists of the files under Images and Audio. The bits of the files that the skeleton uses follow
+// each read of the text, and they read no disk
+#include "skeleton_media.h"
+
+#include "../../../includes/bounds/bounds.h"
+#include "../../../includes/reddo/reddo2d/art.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+
+#define MEDIA_WORDS (REDDO2D_MEDIA_MOST / 64u)
+_Static_assert((REDDO2D_MEDIA_MOST % 64u) == 0u, "skeleton_media.c: the bits of the files fill whole words");
+
+// A node: its files, and the path that they come from. `read` is 1 while the files are those of the path. `every` is 1
+// with Limit scanning off. Last are the bits of the files that the skeleton uses
+typedef struct
+{
+    Reddo2dMediaFiles files;
+    char path[REDDO2D_CHAIN_BYTES];
+    int read;
+    int every;
+    unsigned long long used[MEDIA_WORDS];
+} SkeletonMediaNode;
+
+// the nodes, the folder of the skeleton file at their last read, and the owner of their cells
+typedef struct
+{
+    SkeletonMediaNode nodes[REDDO2D_MEDIA_KINDS];
+    char folder[PATH_MAX_LEN];
+    const CellOwner *owner;
+} SkeletonMedia;
+
+static SkeletonMedia s_media;
+
+// the files of the node `node` given back
+static void media_node_ended(SkeletonMediaNode *node)
+{
+    if (node->files.names != NULL)
+    {
+        EMBED_CALL(reddo2d_media_files.ended, Reddo2dMediaFilesCfg, .files = &node->files, .owner = s_media.owner);
+    }
+    node->files = (Reddo2dMediaFiles){0};
+    node->read = 0;
+}
+
+void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args)
+{
+    const char *const paths[REDDO2D_MEDIA_KINDS] = {args->skeleton_read->images, args->skeleton_read->audio};
+    const int moved =
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_media.folder, .other = args->folder, .cap = PATH_MAX_LEN);
+    for (unsigned int kind = 0u; kind < REDDO2D_MEDIA_KINDS; kind += 1u)
+    {
+        SkeletonMediaNode *const node = &s_media.nodes[kind];
+        const int same =
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = node->path, .other = paths[kind], .cap = REDDO2D_CHAIN_BYTES);
+        if (moved || !same || !node->read)
+        {
+            media_node_ended(node);
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = node->path, .src = paths[kind], .cap = REDDO2D_CHAIN_BYTES);
+            // a folder that does not list shows no file
+            (void)EMBED_CALL(reddo2d_media_files.read, Reddo2dMediaFilesCfg, .kind = kind, .folder = args->folder,
+                             .path = node->path, .most = node->every ? REDDO2D_MEDIA_MOST : REDDO2D_MEDIA_LIMIT,
+                             .files = &node->files, .owner = args->owner);
+            node->read = 1;
+        }
+    }
+    s_media.owner = args->owner;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_media.folder, .src = args->folder, .cap = PATH_MAX_LEN);
+    SkeletonMediaNode *const images = &s_media.nodes[REDDO2D_MEDIA_IMAGES];
+    SkeletonMediaNode *const sounds = &s_media.nodes[REDDO2D_MEDIA_AUDIO];
+    // with no cell, the bits are all 0
+    (void)EMBED_CALL(reddo2d_art.used, Reddo2dArtCfg, .skeleton_read = args->skeleton_read,
+                     .names_read = (const char (*)[REDDO2D_CHAIN_BYTES])images->files.names,
+                     .count = images->files.count, .used_out = images->used, .owner = args->owner);
+    EMBED_CALL(reddo2d_media_files.sounded, Reddo2dMediaFilesCfg, .files_read = &sounds->files,
+               .skeleton_read = args->skeleton_read, .used_out = sounds->used);
+}
+
+void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args)
+{
+    for (unsigned int kind = 0u; kind < REDDO2D_MEDIA_KINDS; kind += 1u)
+    {
+        const SkeletonMediaNode *const node = &s_media.nodes[kind];
+        args->shown_out->files[kind] = &node->files;
+        args->shown_out->used[kind] = node->used;
+        args->shown_out->paths[kind] = node->path;
+        args->shown_out->limited[kind] = node->every ? 0u : 1u;
+    }
+}
+
+void r2d_skeleton_media_limited(const R2dSkeletonMediaCfg *args)
+{
+    SkeletonMediaNode *const node = &s_media.nodes[args->kind % REDDO2D_MEDIA_KINDS];
+    node->every = !node->every;
+    node->read = 0;
+}
+
+void r2d_skeleton_media_refreshed(const R2dSkeletonMediaCfg *args)
+{
+    (void)args;
+    for (unsigned int kind = 0u; kind < REDDO2D_MEDIA_KINDS; kind += 1u)
+    {
+        s_media.nodes[kind].read = 0;
+    }
+}
+
+void r2d_skeleton_media_ended(const R2dSkeletonMediaCfg *args)
+{
+    (void)args;
+    for (unsigned int kind = 0u; kind < REDDO2D_MEDIA_KINDS; kind += 1u)
+    {
+        media_node_ended(&s_media.nodes[kind]);
+        s_media.nodes[kind].path[0] = '\0';
+    }
+}
+
+// The path `path` into `slashed`, of PATH_MAX_LEN bytes, with a slash for each back slash and none at its end. The
+// answer is its bytes
+static size_t media_slashed(const char *path, char *slashed)
+{
+    size_t length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = slashed, .src = path, .cap = PATH_MAX_LEN);
+    for (size_t at = 0u; at < length; at += 1u)
+    {
+        // the jump ends on a back slash, or past the end
+        at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = slashed + at, .cap = length - at, .other = "\\");
+        slashed[at] = (at < length) ? '/' : '\0';
+    }
+    length -= ((length > 1u) && (slashed[length - 1u] == '/')) ? 1u : 0u;
+    slashed[length] = '\0';
+    return length;
+}
+
+int r2d_skeleton_media_relative(const R2dSkeletonMediaCfg *args)
+{
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    const size_t length = media_slashed(args->path, path);
+    const size_t base = media_slashed(args->folder, folder);
+    const int under =
+        (base != 0u) && (length >= base) && ((path[base] == '/') || (path[base] == '\0')) &&
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .cap = length, .other = folder,
+                   // the paths of Windows have no case
+                   .ci = EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = path) && (path[0] != '/'));
+    const size_t from = under ? (base + ((path[base] == '/') ? 1u : 0u)) : 0u;
+    const size_t bytes = length - from;
+    // the folder of the skeleton itself is `.`
+    const char *const named = (under && (bytes == 0u)) ? "." : (path + from);
+    const int fits = (length != 0u) && (bytes < REDDO2D_CHAIN_BYTES);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = args->path_out, .src = fits ? named : "",
+               .cap = REDDO2D_CHAIN_BYTES);
+    return fits;
+}

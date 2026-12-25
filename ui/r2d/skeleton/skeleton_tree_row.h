@@ -7,6 +7,7 @@
 #define R2D_SKELETON_TREE_ROW_H
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/reddo/reddo2d/warning.h"
+#include "skeleton_media.h"
 
 typedef struct R2dSkeletonTreeRowCfg R2dSkeletonTreeRowCfg;
 
@@ -124,6 +125,8 @@ typedef struct
     // color, REDDO2D_NONE for none
     unsigned int constraint;
     unsigned int constraint_bone;
+    // for a file under Images or Audio, 1 where the skeleton does not use it and 2 where it does, else 0
+    unsigned int media;
 } R2dSkeletonTreeRow;
 
 // The row `row_read` with what the row `from` of the tree of `skeleton_read` shows. That is its kind, its place in the
@@ -151,6 +154,8 @@ struct R2dSkeletonTreeRowCfg
     const char *hidden_skin;
     const char *hidden_skeleton;
     unsigned int type;
+    // the files under Images and Audio
+    const R2dSkeletonMediaShown *media_read;
 };
 
 typedef struct

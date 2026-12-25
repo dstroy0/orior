@@ -534,6 +534,7 @@ static void r2d_export_ticked(R2d *r2d)
         return;
     }
     r2d->owed = 1;
+    (void)EMBED_CALL(r2d_skeleton_files.browsed, R2dSkeletonEditorCfg, .key = r2d->view_key);
     R2dSkeletonExporterShown shown;
     EMBED_CALL(r2d_skeleton_exporter.shown, R2dSkeletonExporterCfg, .shown_out = &shown);
     if (shown.refusal[0] != '\0')
@@ -606,6 +607,10 @@ static void r2d_sheet_baked(R2d *r2d)
         return;
     }
     r2d->baked_serial = marks.serial;
+    if (art != r2d->art_baked)
+    {
+        EMBED_CALL(r2d_skeleton_files.refreshed, R2dSkeletonEditorCfg, .key = r2d->view_key);
+    }
     r2d->art_baked = art;
     r2d->bakes += 1ULL;
     // Explicit cast takes the count of the bakes as a word, which no run of r2d fills

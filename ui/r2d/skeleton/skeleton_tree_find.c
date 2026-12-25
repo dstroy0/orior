@@ -20,13 +20,14 @@ unsigned int r2d_skeleton_tree_find_lined(const R2dSkeletonTreeFindCfg *args)
 
 unsigned int r2d_skeleton_tree_find_placed(const R2dSkeletonTreeFindCfg *args)
 {
-    unsigned int found = args->count;
-    for (unsigned int row = 0u; row < args->count; row += 1u)
+    // the row of a group comes before the rows of the same record under a skin
+    unsigned int row = 0u;
+    while ((row < args->count) &&
+           ((args->rows_read[row].kind != args->kind) || (args->places_read[row] != args->place)))
     {
-        const int own = (args->rows_read[row].kind == args->kind) && (args->places_read[row] == args->place);
-        found = own ? row : found;
+        row += 1u;
     }
-    return found;
+    return row;
 }
 
 // the name of the record of the row of the kind `kind` at the place `place`, NULL for none
@@ -46,7 +47,7 @@ static const char *find_record_name(const Reddo2dSkeleton *skeleton, unsigned in
 unsigned int r2d_skeleton_tree_find_named(const R2dSkeletonTreeFindCfg *args)
 {
     unsigned int found = args->count;
-    for (unsigned int row = 0u; row < args->count; row += 1u)
+    for (unsigned int row = 0u; (found == args->count) && (row < args->count); row += 1u)
     {
         const char *const name = (args->rows_read[row].kind == args->kind)
                                      ? find_record_name(args->skeleton_read, args->kind, args->places_read[row])

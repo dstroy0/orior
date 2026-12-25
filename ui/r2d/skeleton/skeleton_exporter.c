@@ -59,6 +59,8 @@ static const ExporterTask s_tasks[R2D_SKELETON_EXPORTER_TASKS] = {
     [R2D_SKELETON_EXPORTER_UNPACK_ATLAS] = {R2D_SKELETON_EXPORTER_UNPACKS, 1u, PICK_FILE, R2D_SKELETON_EXPORTER_ATLAS},
     [R2D_SKELETON_EXPORTER_UNPACK_OUTPUT] = {R2D_SKELETON_EXPORTER_UNPACKS, 1u, PICK_FOLDER,
                                              R2D_SKELETON_EXPORTER_UNPACKED},
+    [R2D_SKELETON_EXPORTER_MEDIA_FOLDER] = {R2D_SKELETON_EXPORTER_EXPORTS, 1u, PICK_FOLDER,
+                                            R2D_SKELETON_EXPORTER_MEDIA},
 };
 
 // The state. First come the settings of each format, the format on show, and the skeleton with its view and its folder.

@@ -9,12 +9,14 @@
 // an attachment of the `slot`. The attachment of the active skin stands under its placeholder. With `every_skin`, the
 // attachment of each skin but `default` stands there, in the order of the file.
 //
-// Then come the groups Skins, Constraints, Events and Animations, each with its records under it, in the order of the
-// file. The bones and the constraints of the active skin stand under it. A row of a record keeps the line of its
-// statement. A group keeps the line of its first record, 0 where it has
-// none. A placeholder keeps the line of its statement, or of its first attachment
+// Then come the groups Constraints, Draw Order, Skins, Events and Animations, each with its records under it, in the
+// order of the file. Last come the groups Images and Audio with the files of their folders (media_files.h). The bones
+// and the constraints of the active skin stand under it. A row of a record keeps the line of its statement. A group
+// keeps the line of its first record, 0 where it has none. A placeholder keeps the line of its statement, or of its
+// first attachment
 #ifndef REDDO2D_TREE_H
 #define REDDO2D_TREE_H
+#include "media_files.h"
 #include "skeleton.h"
 
 // the kinds of a row of the tree
@@ -31,7 +33,10 @@
 #define REDDO2D_TREE_VACANT 9u
 // a `slot` under Draw Order
 #define REDDO2D_TREE_DRAWN 10u
-#define REDDO2D_TREE_KINDS 11u
+// a file under Images, and a file under Audio, with its place in the list of its node
+#define REDDO2D_TREE_IMAGE 11u
+#define REDDO2D_TREE_SOUND 12u
+#define REDDO2D_TREE_KINDS 13u
 
 // The places of the groups. Each of the first four is the kind of its records less REDDO2D_TREE_SKIN. Draw Order
 // stands after Constraints, and has a row for each `slot`, that in front first
@@ -40,7 +45,9 @@
 #define REDDO2D_TREE_EVENTS 2u
 #define REDDO2D_TREE_ANIMATIONS 3u
 #define REDDO2D_TREE_DRAW_ORDER 4u
-#define REDDO2D_TREE_GROUPS 5u
+#define REDDO2D_TREE_IMAGES 5u
+#define REDDO2D_TREE_AUDIO 6u
+#define REDDO2D_TREE_GROUPS 7u
 
 typedef struct Reddo2dTreeCfg Reddo2dTreeCfg;
 
@@ -64,13 +71,16 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args);
 //
 // A bone whose bit in `bones_shown` is 0 shows no row, nor do the bones under it. A constraint whose bit in
 // `constraints_shown` is 0 shows no row in the group Constraints. A NULL for either shows each record. The rows under
-// a skin stay
+// a skin stay.
+//
+// `images_read` and `audio_read` are the files under Images and under Audio, NULL for none. The name of a row of a file
+// comes from them too
 unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args);
 // The name that the row `row` shows. A bone and a `slot` show the last link of their chain. A group shows its title
 // as Spine names it. Each other record shows its name
 const char *reddo2d_tree_name(const Reddo2dTreeCfg *args);
-// The kind of the row `row` as a word: bone, slot, attachment, group, skin, constraint, event, animation or
-// placeholder
+// The kind of the row `row` as a word: bone, slot, attachment, group, skin, constraint, event, animation, placeholder,
+// image or audio
 const char *reddo2d_tree_kind(const Reddo2dTreeCfg *args);
 
 struct Reddo2dTreeCfg
@@ -85,6 +95,8 @@ struct Reddo2dTreeCfg
     const unsigned long long *bones_shown;
     const unsigned long long *constraints_shown;
     unsigned int every_skin;
+    const Reddo2dMediaFiles *images_read;
+    const Reddo2dMediaFiles *audio_read;
 };
 
 _Static_assert(REDDO2D_SKINS <= 64u, "a word holds a bit for each skin that the tree opens");

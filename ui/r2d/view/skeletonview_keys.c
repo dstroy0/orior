@@ -7,6 +7,18 @@
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
+unsigned int skeletonview_selection_ended(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    EMBED_CALL(r2d_skeleton_tree.deselected, R2dSkeletonEditorCfg, .key = NULL);
+    // the statement of an animation selects no record
+    const int animated =
+        (shown->mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown->span != NULL) && (shown->span->line != 0u);
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key,
+               .line = animated ? (unsigned long long)shown->span->line : 1ULL);
+    return WORK_CURSOR;
+}
+
 unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
 {
     (void)args;
@@ -54,13 +66,7 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     {
         return WORK_TAKEN;
     }
-    EMBED_CALL(r2d_skeleton_tree.deselected, R2dSkeletonEditorCfg, .key = NULL);
-    // the statement of an animation selects no record
-    const int animated =
-        (shown.mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown.span != NULL) && (shown.span->line != 0u);
-    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key,
-               .line = animated ? (unsigned long long)shown.span->line : 1ULL);
-    return WORK_CURSOR;
+    return EMBED_CALL(skeletonview_selection_ended, SkeletonviewCtx, .shown = &shown);
 }
 
 // The selection `which` selected again, a group from 0 or a step of R2D_SKELETON_SELECT_*. The row of its statement

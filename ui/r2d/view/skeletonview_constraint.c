@@ -287,7 +287,7 @@ static void constraint_number_draw(const SkeletonviewCtx *args)
     const char *const text = open ? shown->field_text : row->text;
     const unsigned long long length =
         open ? (unsigned long long)shown->field_length
-             : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_BYTES);
+             : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_LONG);
     // an open field is 1 or 0
     EMBED_CALL(skeletonview_box_draw, SkeletonviewCtx, .work = args->work, .shown = shown, .rect = args->rect,
                .text = text, .length = length, .lit = (unsigned long long)open);
