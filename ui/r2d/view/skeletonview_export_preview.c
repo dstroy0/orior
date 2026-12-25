@@ -233,6 +233,10 @@ unsigned int skeletonview_export_right_press(const SkeletonviewCtx *args)
 
 int skeletonview_export_wheel(const SkeletonviewCtx *args)
 {
+    if (skeletonview_export_names_wheel(args))
+    {
+        return 1;
+    }
     SkeletonviewLaid port = {0};
     preview_port(args, &port);
     return EMBED_CALL(skeletonview_camera_wheel, SkeletonviewCtx, .work = args->work, .laid = &port,

@@ -202,8 +202,12 @@ int r2d_skeleton_export_checked(const R2dSkeletonExportCfg *args)
 void r2d_skeleton_export_placed(const R2dSkeletonExportCfg *args)
 {
     const ExportRow *const row = export_row(args->at);
-    *args->place_out = (R2dSkeletonExportPlace){
-        .line = row->line, .group = row->group, .spread = row->spread, .foot = row->foot, .derived = row->derived};
+    *args->place_out = (R2dSkeletonExportPlace){.line = row->line,
+                                                .group = row->group,
+                                                .spread = row->spread,
+                                                .foot = row->foot,
+                                                .derived = row->derived,
+                                                .names = row->names};
 }
 
 const char *r2d_skeleton_export_word(const R2dSkeletonExportCfg *args)

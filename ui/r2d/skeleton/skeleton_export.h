@@ -37,10 +37,14 @@
 // Where a row stands in the dialog. The rows with one `line` in turn stand side by side after that name, and a `line`
 // of NULL is a line of its own. `group` is 1 for the settings of one format, which stand under a rule. `spread` is 1
 // for a choice with each of its words on show, and `foot` for a row between the buttons of the foot. `derived` is one
-// of the switches, or 0
+// of the switches, or 0. `names` tells which names the text of the row is one of, R2D_SKELETON_EXPORT_ANIMATIONS or
+// R2D_SKELETON_EXPORT_SKINS, and 0 for another text
+#define R2D_SKELETON_EXPORT_ANIMATIONS 1u
+#define R2D_SKELETON_EXPORT_SKINS 2u
 typedef struct
 {
     const char *line;
+    unsigned int names;
     unsigned int group;
     unsigned int spread;
     unsigned int foot;

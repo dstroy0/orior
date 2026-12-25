@@ -7702,6 +7702,29 @@ static void export_checked(Work *work, const WindowFrame *frame)
               "the current pose exports as one image");
 
     (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_FORMAT + REDDO2D_FORMAT_GIF);
+    // the parts of one word are 2 pixels away from those of the next one at least, and Single is the last word
+    int single_x = 0;
+    int single_y = 0;
+    const unsigned int animations = export_row("Animations");
+    const int spread = part_found(work, frame, animations, &single_x, &single_y);
+    int edge = 0;
+    while (part_looked(single_x + edge + 2, single_y) == animations)
+    {
+        edge += 2;
+    }
+    (void)key_pressed(work, frame, animations, single_x + edge, single_y, 0u, 1u);
+    const Reddo2dExportSettings *const own = shown_read().exporter.settings;
+    cli_check(spread && (own->animation_type == REDDO2D_EXPORT_SINGLE) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own->animation, .other = "slide",
+                             .cap = sizeof(own->animation)),
+              "a press on Single takes the active animation");
+    (void)pressed(work, frame, export_row("Animation"));
+    (void)field_typed(work, frame, "none");
+    (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_NAME);
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().exporter.settings->animation, .other = "slide",
+                         .cap = sizeof(own->animation)) &&
+                  !shown_read().field_open,
+              "the open field of an animation has a list, and a press on a name takes it");
     (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_BUTTON);
     cli_check((shown_read().exporter.settings->scale == 100.0) && (shown_read().exporter.settings->output[0] != '\0'),
               "Defaults puts the settings back and keeps the output folder");

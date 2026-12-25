@@ -5,8 +5,9 @@
 // one line under another, with the names of the lines before them. A line with no more room goes on in the next row.
 //
 // A press on a check turns it, and a press on a choice goes to its next word. A choice of a line can show each of its
-// words. A number has a field, and a slider where it has a range. A press on another setting opens its field. Some
-// values have a note beside them.
+// words. The field of an animation or of a skin has a list of the names (skeletonview_export_names.c). A number has a
+// field, and a slider where it has a range. A press on another setting opens its field. Some values have a note beside
+// them.
 //
 // The foot has Save and Load at the left. Open after export, Export and Cancel stand at the right, and Cancel closes
 // the pane. Export is lit while an export runs. A refusal of the last export shows under the foot, then its warnings.
@@ -363,6 +364,7 @@ void skeletonview_export_laid(const SkeletonviewCtx *args)
         Rect *const part = &parts[R2D_SKELETONVIEW_EXPORT_ROW + at];
         *part = (export_place(shown[at]).foot != 0u) ? opens : *part;
     }
+    skeletonview_export_names_laid(args);
 }
 
 // the press on the button `at`
@@ -425,6 +427,7 @@ static void export_word_pressed(const SkeletonviewCtx *args, Rect rect, unsigned
                        .y = args->work->y))
         {
             EMBED_CALL(r2d_skeleton_exporter.chose, R2dSkeletonExporterCfg, .at = row, .word = word);
+            skeletonview_export_names_started(args);
         }
     }
 }
@@ -478,6 +481,11 @@ static void export_row_pressed(const SkeletonviewCtx *args, unsigned int at)
 unsigned int skeletonview_export_press(const SkeletonviewCtx *args)
 {
     const unsigned int part = args->at;
+    if (part >= R2D_SKELETONVIEW_EXPORT_NAME)
+    {
+        return EMBED_CALL(skeletonview_export_names_press, SkeletonviewCtx, .shown = args->shown,
+                          .at = part - R2D_SKELETONVIEW_EXPORT_NAME);
+    }
     if (part >= R2D_SKELETONVIEW_EXPORT_PREVIEW)
     {
         return EMBED_CALL(skeletonview_export_preview_press, SkeletonviewCtx, .work = args->work, .shown = args->shown,
@@ -818,4 +826,5 @@ void skeletonview_export_draw(const SkeletonviewCtx *args)
     const int under = export_refused(exporter) ? 2 : 1;
     export_warnings_draw(args, (Rect){foot.x, foot.y + (under * (foot.height + gap)), foot.width, foot.height});
     skeletonview_export_preview_draw(args);
+    skeletonview_export_names_draw(args);
 }

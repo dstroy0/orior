@@ -719,6 +719,14 @@ void skeletonview_export_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_export_right_press(const SkeletonviewCtx *args);
 int skeletonview_export_wheel(const SkeletonviewCtx *args);
 int skeletonview_export_dragged(const SkeletonviewCtx *args);
+// The list of the names under the open field Animation or Skin of the Export pane, laid out in `laid_out`. Then come a
+// press on its entry `at`, the wheel over it, and its draw. `started` puts the active name into a field with no text
+// (skeletonview_export_names.c)
+void skeletonview_export_names_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_export_names_press(const SkeletonviewCtx *args);
+int skeletonview_export_names_wheel(const SkeletonviewCtx *args);
+void skeletonview_export_names_started(const SkeletonviewCtx *args);
+void skeletonview_export_names_draw(const SkeletonviewCtx *args);
 // The number `at` of the settings put at the place of the pointer on its slider. Then come a press on the setting `at`
 // of Export or of the texture packer, and its value drawn in `rect` (skeletonview_export.c)
 void skeletonview_export_slid(const SkeletonviewCtx *args);

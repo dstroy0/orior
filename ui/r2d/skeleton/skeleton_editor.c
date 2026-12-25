@@ -17867,7 +17867,9 @@ static R2dSkeletonListsShown skeleton_editor_lists_shown(void)
     // REDDO2D_NONE has each bit on
     EMBED_CALL(memor.set, MemoriaCfg, .dst = shown.rows, .val = 0xff, .bytes = sizeof(shown.rows));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.first, .src = s_skins.first, .bytes = sizeof(shown.first));
-    const int open = s_panes.pane[R2D_SKELETON_PANE_ANIMATIONS].open || s_panes.pane[R2D_SKELETON_PANE_SKINS].open;
+    // the Export pane has the names in its fields Animation and Skin
+    const int open = s_panes.pane[R2D_SKELETON_PANE_ANIMATIONS].open || s_panes.pane[R2D_SKELETON_PANE_SKINS].open ||
+                     s_panes.pane[R2D_SKELETON_PANE_EXPORT].open;
     const unsigned int rows = open ? editor->rows : 0u;
     for (unsigned int row = 0u; row < rows; row += 1u)
     {

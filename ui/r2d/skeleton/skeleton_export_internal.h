@@ -17,9 +17,9 @@
 // `factor`, where that is not 0. The choice of a number has the `values` of its words, from the least one up. A number
 // with a `slider` has a slider from its least to that number, in `steps` steps for each unit, 1 for a 0 there.
 //
-// `line`, `group`, `spread` and `foot` are those of R2dSkeletonExportPlace. A row with a `derived` has no setting of
-// its own, R2D_SKELETON_EXPORT_CROPS and those after it. `needs` is one of these too, and the row shows where it is
-// `needs_is`.
+// `line`, `group`, `spread`, `foot` and `names` are those of R2dSkeletonExportPlace. A row with a `derived` has no
+// setting of its own, R2D_SKELETON_EXPORT_CROPS and those after it. `needs` is one of these too, and the row shows
+// where it is `needs_is`.
 //
 // Last are the room of a text, and the place of the count of a list
 typedef struct
@@ -29,6 +29,7 @@ typedef struct
     unsigned int group;
     unsigned int spread;
     unsigned int foot;
+    unsigned int names;
     unsigned int derived;
     unsigned int needs;
     unsigned int needs_is;
