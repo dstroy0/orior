@@ -7,10 +7,11 @@
 // name is the chain of its attachment, with its skin before it. The pose bake of the sheet paints it (bake.h).
 //
 // A PNG part is an image at its own size. A group of the art is the box of its covered pixels, which one paint finds.
-// The pack (art_pack.h) trims each image, and the atlas holds how much it cut (atlas.h)
+// An image that a mesh shows holds the box of the UVs of its meshes too. The pack strips the whitespace round an image,
+// and it keeps that box (export_atlas.c)
 #include "../../arith/arith.h"
 #include "../../platform/platform_pool.h"
-#include "art_pack.h"
+
 #include "bake_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "export_internal.h"
@@ -18,17 +19,6 @@
 #include "png_write.h"
 #include "statement.h"
 #include "verba_scribo/verba_linea.h"
-
-// the bytes of the atlas text at most, for the most regions of an atlas
-#define EXPORT_ATLAS_BYTES (64ULL << 20u)
-
-// a pack of the export: its call, its images, and the atlas with the places of the images
-typedef struct
-{
-    const Reddo2dExportCfg *args;
-    const ExportImages *found;
-    Reddo2dAtlas atlas;
-} ExportPack;
 
 // 1 where the attachment `attachment` is a region of inline shapes
 static int export_shaped(const Reddo2dAttachment *attachment)
@@ -135,6 +125,54 @@ static int export_image_order(const void *left, const void *right)
     return (int)other->setup - (int)one->setup;
 }
 
+// The box of the UVs of the mesh `attachment` into `image`. A linked mesh has the UVs of its parent. A mesh with no UVs
+// keeps the covered pixels of its image, as a region does
+static void export_mesh_boxed(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment, ExportImage *image)
+{
+    const Reddo2dAttachment *mesh = attachment;
+    // the read refuses a ring of parents, and the count of the attachments ends the walk
+    for (unsigned int step = 0u;
+         (step < skeleton->count.attachments) && (mesh->type == REDDO2D_ATTACHMENT_LINKEDMESH) &&
+         (mesh->parent < skeleton->count.attachments);
+         step += 1u)
+    {
+        mesh = &skeleton->attachments[mesh->parent];
+    }
+    if (((attachment->type != REDDO2D_ATTACHMENT_MESH) && (attachment->type != REDDO2D_ATTACHMENT_LINKEDMESH)) ||
+        (mesh->uvs < 2u))
+    {
+        image->covered = 1u;
+        return;
+    }
+    const float *const uvs = &skeleton->numbers[mesh->first_uv];
+    image->meshed = 1u;
+    image->uvs[0] = uvs[0];
+    image->uvs[1] = uvs[1];
+    image->uvs[2] = uvs[0];
+    image->uvs[3] = uvs[1];
+    for (unsigned int at = 2u; (at + 1u) < mesh->uvs; at += 2u)
+    {
+        image->uvs[0] = arith_min_f32(image->uvs[0], uvs[at]);
+        image->uvs[1] = arith_min_f32(image->uvs[1], uvs[at + 1u]);
+        image->uvs[2] = arith_max_f32(image->uvs[2], uvs[at]);
+        image->uvs[3] = arith_max_f32(image->uvs[3], uvs[at + 1u]);
+    }
+}
+
+// What the attachments of `image` keep of it added to the record `kept` of the same name
+static void export_boxes_joined(ExportImage *kept, const ExportImage *image)
+{
+    const int first = kept->meshed == 0u;
+    kept->covered |= image->covered;
+    kept->meshed |= image->meshed;
+    for (unsigned int side = 0u; (image->meshed != 0u) && (side < 4u); side += 1u)
+    {
+        const float both = (side < 2u) ? arith_min_f32(kept->uvs[side], image->uvs[side])
+                                       : arith_max_f32(kept->uvs[side], image->uvs[side]);
+        kept->uvs[side] = first ? image->uvs[side] : both;
+    }
+}
+
 // Each image of each attachment into the table of `found`, with its place in the art. The answer is REDDO2D_READ, or a
 // refusal at the line of the attachment
 static unsigned int export_images_read(const Reddo2dExportCfg *args, ExportImages *found)
@@ -159,6 +197,7 @@ static unsigned int export_images_read(const Reddo2dExportCfg *args, ExportImage
             {
                 return REDDO2D_TEXT_LONG;
             }
+            export_mesh_boxed(skeleton, attachment, image);
             image->kind = shaped ? BAKE_SHAPES : bake_image_found(&from, attachment, index, "", &image->source);
             if (image->kind == BAKE_NONE)
             {
@@ -207,9 +246,7 @@ static unsigned int export_shapes_boxed(const Reddo2dExportCfg *args, ExportImag
     return answer;
 }
 
-// The image `image` drawn into `raster`, which is clear, with its place `left`, `top` of the art at the top left. The
-// answer is REDDO2D_READ, or the refusal of the paint
-static unsigned int export_image_drawn(const Reddo2dExportCfg *args, const ExportImage *image, Raster *raster)
+unsigned int export_image_drawn(const Reddo2dExportCfg *args, const ExportImage *image, float scale, Raster *raster)
 {
     const Reddo2dArt *const art = &args->sheet->art;
     const int shaped = image->kind == BAKE_SHAPES;
@@ -220,8 +257,10 @@ static unsigned int export_image_drawn(const Reddo2dExportCfg *args, const Expor
         const Reddo2dSvgDocument *const document = shaped ? region->document : &art->svg.document;
         unsigned int shape = 0u;
         // the art is far inside the pixels that a float counts whole
-        const VectorTransform place = {
-            .scale_x = 1.0f, .scale_y = 1.0f, .move_x = -(float)image->left, .move_y = -(float)image->top};
+        const VectorTransform place = {.scale_x = scale,
+                                       .scale_y = scale,
+                                       .move_x = -scale * (float)image->left,
+                                       .move_y = -scale * (float)image->top};
         return (document != NULL)
                    ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = document, .raster = raster,
                                 .transform = place, .first_shape = shaped ? region->first_shape : group->first_shape,
@@ -287,7 +326,7 @@ static unsigned int export_images_measured(const Reddo2dExportCfg *args, const E
         else
         {
             unsigned int box[4] = {0u, 0u, 0u, 0u};
-            answer = export_image_drawn(args, image, &canvas);
+            answer = export_image_drawn(args, image, 1.0f, &canvas);
             const int covered = (answer == REDDO2D_READ) && (bake_covered(&canvas, NULL, box) != 0u);
             bake_cleared(&canvas, (const unsigned int[4]){0u, 0u, canvas.width, canvas.height});
             // a place on the canvas is far inside an int
@@ -351,6 +390,10 @@ static void export_sizes_put(const Reddo2dExportCfg *args, ExportImages *found)
             found->images[kept] = *image;
             kept += 1u;
         }
+        else
+        {
+            export_boxes_joined(&found->images[kept - 1u], image);
+        }
     }
     found->count = kept;
 }
@@ -398,132 +441,5 @@ unsigned int export_images_found(const Reddo2dExportCfg *args, ExportImages *fou
     {
         export_sizes_put(args, found);
     }
-    return answer;
-}
-
-// the image `at` of the pack `context` drawn at the top left of the canvas `raster`
-static unsigned int export_pack_drawn(void *context, unsigned int at, Raster *raster)
-{
-    const ExportPack *const pack = (const ExportPack *)context;
-    return export_image_drawn(pack->args, &pack->found->images[at], raster);
-}
-
-// The page `page` of the pack `context` written as a PNG, with its record in the atlas. Its name is that of the
-// skeleton, and the number of the page after the first, as the texture packer of Spine names it
-static unsigned int export_page_written(void *context, unsigned int page, const Raster *raster)
-{
-    ExportPack *const pack = (ExportPack *)context;
-    const Reddo2dExportCfg *const args = pack->args;
-    Reddo2dAtlasPage *const record = &pack->atlas.pages[page];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0u, .bytes = sizeof(Reddo2dAtlasPage));
-    *record = (Reddo2dAtlasPage){.width = raster->width,
-                                 .height = raster->height,
-                                 .format = REDDO2D_ATLAS_RGBA8888,
-                                 .filter_min = REDDO2D_ATLAS_LINEAR,
-                                 .filter_mag = REDDO2D_ATLAS_LINEAR,
-                                 .repeat = REDDO2D_ATLAS_REPEAT_NONE,
-                                 .pma = 1u};
-    pack->atlas.pages_count = page + 1u;
-    VerbaLinea line = mmgr_line_over(record->name, REDDO2D_CHAIN_BYTES);
-    mmgr_line_put(&line, args->sheet->skeleton.name);
-    if (page > 0u)
-    {
-        mmgr_line_decimal(&line, page + 1ULL, 1u);
-    }
-    mmgr_line_put(&line, ".png");
-    const unsigned long long bound =
-        EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = raster->width, .height = raster->height);
-    if ((mmgr_line_finish(&line) == 0u) || (bound == 0ULL))
-    {
-        return (bound == 0ULL) ? REDDO2D_RANGE : REDDO2D_TEXT_LONG;
-    }
-    // the bound of a page is inside the bytes of a size, as the side of a page is
-    unsigned char *const file = g_platform_guard->temporary_buf_alloc((size_t)bound, args->owner);
-    if (file == NULL)
-    {
-        return REDDO2D_NO_CELL;
-    }
-    unsigned long long size = 0ULL;
-    unsigned int answer =
-        EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = raster->width, .height = raster->height,
-                   .raster = raster, .out = file, .room = bound, .size_out = &size, .owner = args->owner);
-    answer = (answer == REDDO2D_READ) ? export_file_written(args, record->name, "", file, size) : answer;
-    g_platform_guard->buf_release(file, args->owner);
-    return answer;
-}
-
-// The region of each image of the pack put on the atlas from its place in `placed`, and the atlas written
-static unsigned int export_atlas_written(ExportPack *pack, const Reddo2dArtImage *placed)
-{
-    const Reddo2dExportCfg *const args = pack->args;
-    Reddo2dAtlas *const atlas = &pack->atlas;
-    for (unsigned int at = 0u; at < pack->found->count; at += 1u)
-    {
-        const ExportImage *const image = &pack->found->images[at];
-        const Reddo2dArtImage *const place = &placed[at];
-        Reddo2dAtlasRegion *const region = &atlas->regions[at];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = region, .val = 0u, .bytes = sizeof(Reddo2dAtlasRegion));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->name, .src = image->name, .bytes = REDDO2D_CHAIN_BYTES);
-        region->page = place->page;
-        region->index = REDDO2D_ATLAS_NO_INDEX;
-        region->x = place->x;
-        region->y = place->y;
-        region->width = place->width;
-        region->height = place->height;
-        // a side of an image is far inside an int, and the atlas counts the cut of the foot from the foot up
-        region->offset_x = (embed_i32)place->left;
-        region->offset_y = (embed_i32)(image->height - place->top - place->height);
-        region->original_width = image->width;
-        region->original_height = image->height;
-    }
-    atlas->regions_count = pack->found->count;
-    PlatformText text;
-    platform_text_begun(&text, EXPORT_ATLAS_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
-    EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = atlas, .text_out = &text);
-    const char *const bytes = platform_text_bytes(&text);
-    const unsigned int answer = (bytes != NULL) ? export_file_written(args, args->sheet->skeleton.name, ".atlas", bytes,
-                                                                      platform_text_size(&text))
-                                                : REDDO2D_NO_CELL;
-    platform_text_ended(&text);
-    return answer;
-}
-
-unsigned int export_packed(const Reddo2dExportCfg *args, const ExportImages *found)
-{
-    if (found->count == 0u)
-    {
-        return REDDO2D_READ;
-    }
-    ExportPack pack = {.args = args, .found = found};
-    unsigned int width = 0u;
-    unsigned int height = 0u;
-    for (unsigned int at = 0u; at < found->count; at += 1u)
-    {
-        width = (found->images[at].width > width) ? found->images[at].width : width;
-        height = (found->images[at].height > height) ? found->images[at].height : height;
-    }
-    // a page holds one image at least, and thus the pages are no more than the images. A table of each is far inside a
-    // size
-    const size_t count = found->count;
-    const size_t regions = count * sizeof(Reddo2dAtlasRegion);
-    const size_t pages = count * sizeof(Reddo2dAtlasPage);
-    unsigned char *const cell =
-        g_platform_guard->temporary_buf_alloc(regions + pages + (count * sizeof(Reddo2dArtImage)), args->owner);
-    if (cell == NULL)
-    {
-        return REDDO2D_NO_CELL;
-    }
-    pack.atlas.regions = (Reddo2dAtlasRegion *)(void *)cell;
-    pack.atlas.regions_room = found->count;
-    pack.atlas.pages = (Reddo2dAtlasPage *)(void *)(cell + regions);
-    pack.atlas.pages_room = found->count;
-    Reddo2dArtImage *const placed = (Reddo2dArtImage *)(void *)(cell + regions + pages);
-    unsigned int made = 0u;
-    unsigned int answer =
-        EMBED_CALL(reddo2d_art_pack.packed, Reddo2dArtPackCfg, .width = width, .height = height,
-                   .side = REDDO2D_BAKE_SIDE, .images = placed, .count = found->count, .draw = export_pack_drawn,
-                   .page_put = export_page_written, .context = &pack, .pages_out = &made, .owner = args->owner);
-    answer = (answer == REDDO2D_READ) ? export_atlas_written(&pack, placed) : answer;
-    g_platform_guard->buf_release(cell, args->owner);
     return answer;
 }

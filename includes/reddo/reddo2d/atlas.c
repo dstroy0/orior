@@ -271,16 +271,28 @@ unsigned int reddo2d_atlas_frames(const Reddo2dAtlasCfg *args)
     return (end > first) ? first : REDDO2D_NONE;
 }
 
-// the key `key` and its `count` numbers on the line, with two blanks before it where `region` is 1
-static void atlas_numbers_put(VerbaLinea *line, int region, const char *key, const embed_i32 *numbers,
-                              unsigned int count)
+// the key `key` on the line, with two blanks before a key of a region, in the form `form`
+static void atlas_key_put(VerbaLinea *line, unsigned int form, int region, const char *key)
 {
-    mmgr_line_put(line, region ? "  " : "");
+    mmgr_line_put(line, (region && (form != REDDO2D_ATLAS_COMPACT)) ? "  " : "");
     mmgr_line_put(line, key);
-    mmgr_line_put(line, ": ");
+    mmgr_line_put(line, (form != REDDO2D_ATLAS_COMPACT) ? ": " : ":");
+}
+
+// the sign between two values of a key in the form `form`
+static const char *atlas_between(unsigned int form)
+{
+    return (form != REDDO2D_ATLAS_COMPACT) ? ", " : ",";
+}
+
+// the key `key` and its `count` numbers on the line, a key of a region where `region` is 1
+static void atlas_numbers_put(VerbaLinea *line, unsigned int form, int region, const char *key,
+                              const embed_i32 *numbers, unsigned int count)
+{
+    atlas_key_put(line, form, region, key);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        mmgr_line_put(line, (at == 0u) ? "" : ", ");
+        mmgr_line_put(line, (at == 0u) ? "" : atlas_between(form));
         mmgr_line_decimal_signed(line, numbers[at]);
     }
     mmgr_line_ch(line, '\n');
@@ -302,13 +314,13 @@ static void atlas_name_line_put(VerbaLinea *line, const char *name)
 }
 
 // The line of the pivot of the region. A number with a fraction goes as a decimal, and each other goes whole
-static void atlas_pivot_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
+static void atlas_pivot_put(VerbaLinea *line, unsigned int form, const Reddo2dAtlasRegion *region)
 {
     const embed_i32 whole[2] = {region->pivot_x, region->pivot_y};
-    mmgr_line_put(line, "  pivot: ");
+    atlas_key_put(line, form, 1, "pivot");
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        mmgr_line_put(line, (at == 0u) ? "" : ", ");
+        mmgr_line_put(line, (at == 0u) ? "" : atlas_between(form));
         if ((region->pivot_fixed[at] % REDDO2D_FIXED(1)) != 0)
         {
             // a double holds each number of 16.16 whole
@@ -323,13 +335,13 @@ static void atlas_pivot_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
 }
 
 // the lines of the region on the line, each key with a value other than the one the read takes without it
-static void atlas_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
+static void atlas_region_put(VerbaLinea *line, unsigned int form, const Reddo2dAtlasRegion *region)
 {
     atlas_name_line_put(line, region->name);
     // a side of a page is far below 2^31
     const embed_i32 bounds[4] = {(embed_i32)region->x, (embed_i32)region->y, (embed_i32)region->width,
                                  (embed_i32)region->height};
-    atlas_numbers_put(line, 1, "bounds", bounds, 4u);
+    atlas_numbers_put(line, form, 1, "bounds", bounds, 4u);
     const embed_i32 offsets[4] = {region->offset_x, region->offset_y, (embed_i32)region->original_width,
                                   (embed_i32)region->original_height};
     const int trimmed = (region->offset_x != 0) || (region->offset_y != 0) ||
@@ -337,76 +349,118 @@ static void atlas_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
     const embed_i32 duration = (embed_i32)region->duration;
     if (trimmed)
     {
-        atlas_numbers_put(line, 1, "offsets", offsets, 4u);
+        atlas_numbers_put(line, form, 1, "offsets", offsets, 4u);
     }
     if (region->rotate != 0.0f)
     {
-        mmgr_line_put(line, "  rotate: ");
+        atlas_key_put(line, form, 1, "rotate");
         // a double holds each float whole
         mmgr_line_general(line, (double)region->rotate, ATLAS_FLOAT_DIGITS, 0u, EMBED_FALSE);
         mmgr_line_ch(line, '\n');
     }
     if (region->has_split)
     {
-        atlas_numbers_put(line, 1, "split", region->split, 4u);
+        atlas_numbers_put(line, form, 1, "split", region->split, 4u);
     }
     if (region->has_pad)
     {
-        atlas_numbers_put(line, 1, "pad", region->pad, 4u);
+        atlas_numbers_put(line, form, 1, "pad", region->pad, 4u);
     }
     if (region->index != REDDO2D_ATLAS_NO_INDEX)
     {
-        atlas_numbers_put(line, 1, "index", &region->index, 1u);
+        atlas_numbers_put(line, form, 1, "index", &region->index, 1u);
     }
     if (region->has_pivot)
     {
-        atlas_pivot_put(line, region);
+        atlas_pivot_put(line, form, region);
     }
     if (region->duration != 0u)
     {
-        atlas_numbers_put(line, 1, "duration", &duration, 1u);
+        atlas_numbers_put(line, form, 1, "duration", &duration, 1u);
     }
     if (region->has_box)
     {
-        atlas_numbers_put(line, 1, "boundingbox", region->box, 4u);
+        atlas_numbers_put(line, form, 1, "boundingbox", region->box, 4u);
     }
     if (region->has_root)
     {
-        atlas_numbers_put(line, 1, "root", region->root, 2u);
+        atlas_numbers_put(line, form, 1, "root", region->root, 2u);
     }
 }
 
-// the lines of the page on the line, each key with a value other than the one the read takes without it
-static void atlas_page_put(VerbaLinea *line, const Reddo2dAtlasPage *page)
+// The lines of the region on the line in the form of the versions before 4.0. A turn of 90 degrees is `true` there
+static void atlas_legacy_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
+{
+    const unsigned int form = REDDO2D_ATLAS_LEGACY;
+    atlas_name_line_put(line, region->name);
+    atlas_key_put(line, form, 1, "rotate");
+    if ((region->rotate == 0.0f) || (region->rotate == 90.0f))
+    {
+        mmgr_line_put(line, (region->rotate == 0.0f) ? "false" : "true");
+    }
+    else
+    {
+        // a double holds each float whole
+        mmgr_line_general(line, (double)region->rotate, ATLAS_FLOAT_DIGITS, 0u, EMBED_FALSE);
+    }
+    mmgr_line_ch(line, '\n');
+    // a side of a page is far below 2^31
+    const embed_i32 place[2] = {(embed_i32)region->x, (embed_i32)region->y};
+    const embed_i32 size[2] = {(embed_i32)region->width, (embed_i32)region->height};
+    const embed_i32 original[2] = {(embed_i32)region->original_width, (embed_i32)region->original_height};
+    const embed_i32 offset[2] = {region->offset_x, region->offset_y};
+    atlas_numbers_put(line, form, 1, "xy", place, 2u);
+    atlas_numbers_put(line, form, 1, "size", size, 2u);
+    if (region->has_split)
+    {
+        atlas_numbers_put(line, form, 1, "split", region->split, 4u);
+    }
+    if (region->has_pad)
+    {
+        atlas_numbers_put(line, form, 1, "pad", region->pad, 4u);
+    }
+    atlas_numbers_put(line, form, 1, "orig", original, 2u);
+    atlas_numbers_put(line, form, 1, "offset", offset, 2u);
+    atlas_numbers_put(line, form, 1, "index", &region->index, 1u);
+}
+
+// The lines of the page on the line, each key with a value other than the one the read takes without it. The form of
+// the versions before 4.0 gives each key that those versions have
+static void atlas_page_put(VerbaLinea *line, unsigned int form, const Reddo2dAtlasPage *page)
 {
     atlas_name_line_put(line, page->name);
     // a side of a page is far below 2^31
     const embed_i32 size[2] = {(embed_i32)page->width, (embed_i32)page->height};
-    atlas_numbers_put(line, 0, "size", size, 2u);
-    if (page->format != REDDO2D_ATLAS_RGBA8888)
+    const int legacy = form == REDDO2D_ATLAS_LEGACY;
+    atlas_numbers_put(line, form, 0, "size", size, 2u);
+    if (legacy || (page->format != REDDO2D_ATLAS_RGBA8888))
     {
-        mmgr_line_put(line, "format: ");
+        atlas_key_put(line, form, 0, "format");
         mmgr_line_put(line, s_format_words[page->format]);
         mmgr_line_ch(line, '\n');
     }
-    if ((page->filter_min != REDDO2D_ATLAS_NEAREST) || (page->filter_mag != REDDO2D_ATLAS_NEAREST))
+    if (legacy || (page->filter_min != REDDO2D_ATLAS_NEAREST) || (page->filter_mag != REDDO2D_ATLAS_NEAREST))
     {
-        mmgr_line_put(line, "filter: ");
+        atlas_key_put(line, form, 0, "filter");
         mmgr_line_put(line, s_filter_words[page->filter_min]);
-        mmgr_line_put(line, ", ");
+        mmgr_line_put(line, atlas_between(form));
         mmgr_line_put(line, s_filter_words[page->filter_mag]);
         mmgr_line_ch(line, '\n');
     }
-    if (page->repeat != REDDO2D_ATLAS_REPEAT_NONE)
+    if (legacy || (page->repeat != REDDO2D_ATLAS_REPEAT_NONE))
     {
-        mmgr_line_put(line, "repeat: ");
+        atlas_key_put(line, form, 0, "repeat");
         mmgr_line_put(line, s_repeat_words[page->repeat]);
         mmgr_line_ch(line, '\n');
     }
-    mmgr_line_put(line, page->pma ? "pma: true\n" : "");
-    if (page->scale > 0.0f)
+    if (page->pma && !legacy)
     {
-        mmgr_line_put(line, "scale: ");
+        atlas_key_put(line, form, 0, "pma");
+        mmgr_line_put(line, "true\n");
+    }
+    if ((page->scale > 0.0f) && !legacy)
+    {
+        atlas_key_put(line, form, 0, "scale");
         // a double holds each float whole
         mmgr_line_general(line, (double)page->scale, ATLAS_FLOAT_DIGITS, 0u, EMBED_FALSE);
         mmgr_line_ch(line, '\n');
@@ -419,13 +473,19 @@ void reddo2d_atlas_written(const Reddo2dAtlasCfg *args)
     VerbaLinea *const line = &args->text_out->line;
     for (unsigned int page = 0u; page < atlas->pages_count; page += 1u)
     {
-        mmgr_line_put(line, (page == 0u) ? "" : "\n");
-        atlas_page_put(line, &atlas->pages[page]);
+        const int legacy = args->form == REDDO2D_ATLAS_LEGACY;
+        mmgr_line_put(line, ((page == 0u) && !legacy) ? "" : "\n");
+        atlas_page_put(line, args->form, &atlas->pages[page]);
         for (unsigned int at = 0u; at < atlas->regions_count; at += 1u)
         {
-            if (atlas->regions[at].page == page)
+            const Reddo2dAtlasRegion *const region = &atlas->regions[at];
+            if ((region->page == page) && legacy)
             {
-                atlas_region_put(line, &atlas->regions[at]);
+                atlas_legacy_region_put(line, region);
+            }
+            else if (region->page == page)
+            {
+                atlas_region_put(line, args->form, region);
             }
         }
     }

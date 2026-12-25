@@ -232,6 +232,7 @@ unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args)
         each.form = (settings->format == REDDO2D_FORMAT_BINARY) ? REDDO2D_EXPORT_BINARY : REDDO2D_EXPORT_JSON;
         each.clean = settings->clean;
         each.pack = settings->pack;
+        each.packer_read = &settings->packer;
         each.pretty = settings->pretty != 0u;
         each.data_format = settings->data_format;
         each.essential = settings->nonessential == 0u;

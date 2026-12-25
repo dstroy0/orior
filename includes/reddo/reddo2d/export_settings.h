@@ -14,6 +14,7 @@
 #include "art.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
+#include "pack_settings.h"
 #include "reddo2d.h"
 
 typedef struct Reddo2dExportSettingsCfg Reddo2dExportSettingsCfg;
@@ -59,55 +60,6 @@ typedef struct Reddo2dExportSettingsCfg Reddo2dExportSettingsCfg;
 // The versions of Spine that the export writes as a JSON, from the newest one. The place of a version is its
 // number: 4.2, 4.1, 4.0, 3.8, 3.7, 3.6 and 3.5
 #define REDDO2D_EXPORT_VERSIONS 7u
-
-// the most scales of the packer, and the bytes of the text of a suffix or of an extension
-#define REDDO2D_PACK_SCALES 8u
-#define REDDO2D_SETTING_BYTES 32u
-
-// The settings of the texture packer, as `pack.json` of Spine gives them. Each truth is 0 or 1. The words of a filter,
-// a wrap, a format, `scaleResampling` and `packing` are places in the lists of export_settings.c
-typedef struct
-{
-    unsigned int strip_x;
-    unsigned int strip_y;
-    unsigned int rotation;
-    unsigned int alias;
-    unsigned int ignore_blank;
-    double alpha_threshold;
-    double least[2];
-    double most[2];
-    unsigned int power_of_two;
-    unsigned int multiple_of_four;
-    unsigned int square;
-    unsigned int output_format;
-    double jpeg_quality;
-    unsigned int premultiply;
-    unsigned int bleed;
-    double bleed_steps;
-    double scales[REDDO2D_PACK_SCALES];
-    unsigned int scales_count;
-    char suffixes[REDDO2D_PACK_SCALES][REDDO2D_SETTING_BYTES];
-    unsigned int suffixes_count;
-    unsigned int resamplings[REDDO2D_PACK_SCALES];
-    unsigned int resamplings_count;
-    double padding[2];
-    unsigned int edge_padding;
-    unsigned int duplicate_padding;
-    unsigned int filters[2];
-    unsigned int wraps[2];
-    unsigned int pixel_format;
-    char atlas_extension[REDDO2D_SETTING_BYTES];
-    unsigned int combine_folders;
-    unsigned int flatten_paths;
-    unsigned int use_indexes;
-    unsigned int debug;
-    unsigned int fast;
-    unsigned int limit_memory;
-    unsigned int current_project;
-    unsigned int packing;
-    unsigned int pretty;
-    unsigned int legacy;
-} Reddo2dPackSettings;
 
 // The settings of an export. A format reads its own members alone, and the others keep their defaults. The numbers are
 // those of Spine: a scale in percent, a range in frames with -1 for none, and a pause in seconds.

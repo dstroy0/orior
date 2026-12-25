@@ -94,7 +94,7 @@ static const char *const s_filters[] = {
 static const char *const s_wraps[] = {"ClampToEdge", "Repeat", "MirroredRepeat"};
 static const char *const s_pixel_formats[] = {"RGBA8888", "RGBA4444",       "RGB888",   "RGB565",
                                               "Alpha",    "LuminanceAlpha", "Intensity"};
-static const char *const s_packings[] = {"rectangles", "polygons"};
+static const char *const s_packings[] = {"rectangles", "polygons", "grid"};
 
 #define SETTING_LIST(words_) {(words_), SPINE_ROWS(words_)}
 static const SettingWords s_data_words = SETTING_LIST(s_data_formats);

@@ -184,6 +184,39 @@ static void written_checked(void)
               "the text of the write reads back to the same tables");
 }
 
+// the atlas of the check written in the form `form`: 1 where the text is `text`
+static int formed(const Reddo2dAtlas *atlas, unsigned int form, const char *text)
+{
+    PlatformText made;
+    platform_text_begun(&made, 1ULL << 16u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = atlas, .text_out = &made, .form = form);
+    const char *const bytes = platform_text_bytes(&made);
+    const int right = (bytes != NULL) && (platform_text_size(&made) == length_of(text)) &&
+                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = text, .bytes = length_of(text)) == 0);
+    platform_text_ended(&made);
+    return right;
+}
+
+// one page with a turned region that a trim cut, in the compact form and in the form of the versions before 4.0
+static void forms_checked(void)
+{
+    static const char s_compact[] = "a.png\nsize:64,32\nfilter:Linear,Linear\npma:true\nhead\nbounds:2,4,10,20\n"
+                                    "offsets:1,3,12,24\nrotate:90\n";
+    static const char s_legacy[] = "\na.png\nsize: 64, 32\nformat: RGBA8888\nfilter: Linear, Linear\nrepeat: none\n"
+                                   "head\n  rotate: true\n  xy: 2, 4\n  size: 10, 20\n  orig: 12, 24\n"
+                                   "  offset: 1, 3\n  index: -1\n";
+    Reddo2dAtlas atlas = {0};
+    unsigned int line = 0u;
+    cli_check((read_of(s_compact, &atlas, s_again_regions, &line) == REDDO2D_READ) &&
+                  formed(&atlas, REDDO2D_ATLAS_COMPACT, s_compact),
+              "the compact form has no blanks, and reads back");
+    cli_check(formed(&atlas, REDDO2D_ATLAS_LEGACY, s_legacy), "the form before 4.0 gives each key of those versions");
+    cli_check((read_of(s_legacy, &atlas, s_again_regions, &line) == REDDO2D_READ) && (atlas.regions_count == 1u) &&
+                  (atlas.regions[0].rotate == 90.0f) && (atlas.regions[0].offset_y == 3) &&
+                  (atlas.regions[0].original_width == 12u),
+              "the form before 4.0 reads back");
+}
+
 // a name with a `:`, a pivot with a fraction, a whole pivot past the range of 16.16, and the names that need quotes
 static const char s_decimal[] = "a.png\nsize: 8, 8\n\"run:fast\"\nbounds: 0, 0, 8, 8\npivot: 3.5, -1.25\n"
                                 "far\nbounds: 0, 0, 8, 8\npivot: 40000, 0.5\n"
@@ -389,6 +422,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     read_checked();
     written_checked();
+    forms_checked();
     decimal_checked();
     pairs_checked();
     pages_checked();

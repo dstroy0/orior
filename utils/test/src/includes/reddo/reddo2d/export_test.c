@@ -151,6 +151,75 @@ static void pack_checked(void)
     }
 }
 
+// a mesh over the left half of the art of the body, 6 of its 12 pixels, and a region of the arm
+static const char s_meshed[] =
+    "skeleton meshed\nsize 40 40\nfps 10\nimages art.svg\nbone root\nslot root.torso attachment body\n"
+    "slot root.hand attachment arm\nskin default\nattachment root.torso.body mesh path body width 12 height 8\n"
+    "uvs 0 0 0.5 0 0.5 1 0 1\ntriangles 0 1 2 0 2 3\nvertices 0 0 6 0 6 8 0 8\nend\n"
+    "attachment root.hand.arm region path arm.left\nend\n";
+
+// the atlas `relative` of the check read into the tables of the check: the count of its regions
+static unsigned int atlas_read_of(const char *relative)
+{
+    const unsigned long long size = file_read(relative);
+    s_atlas = (Reddo2dAtlas){.pages = s_pages, .pages_room = 2u, .regions = s_regions, .regions_room = CHECK_REGIONS};
+    // the atlas of the check is a few hundred bytes
+    return ((size != 0ULL) &&
+            (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = s_file, .length = (unsigned int)size,
+                        .atlas = &s_atlas, .line_out = &s_line, .owner = g_view_owner) == REDDO2D_READ))
+               ? s_atlas.regions_count
+               : 0u;
+}
+
+// the skeleton with a mesh exported into `out` by the settings of the packer `packer`
+static unsigned int packed_by(const char *out, const Reddo2dPackSettings *packer)
+{
+    char folder[PATH_MAX_LEN];
+    path_of(out, folder);
+    (void)platform_folder_made(folder);
+    return EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_meshed, .length = sizeof(s_meshed) - 1u,
+                      .folder = s_root, .out = folder, .form = REDDO2D_EXPORT_JSON, .pack = 1u, .packer_read = packer,
+                      .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
+}
+
+static void packer_checked(void)
+{
+    Reddo2dExportSettings settings;
+    EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = &settings);
+    Reddo2dPackSettings *const packer = &settings.packer;
+    packer->rotation = 0u;
+    cli_check((packed_by("meshed", packer) == REDDO2D_READ) && (atlas_read_of("meshed/meshed.atlas") == 2u) &&
+                  (s_regions[region_at("body")].width == 6u) && (s_regions[region_at("body")].height == 8u) &&
+                  (s_regions[region_at("body")].original_width == 12u) &&
+                  (s_regions[region_at("arm/left")].width == 6u),
+              "an image that a mesh alone shows keeps the box of its UVs");
+    packer->scales_count = 2u;
+    packer->scales[1] = 0.5;
+    packer->premultiply = 0u;
+    packer->pretty = 1u;
+    cli_check((packed_by("scales", packer) == REDDO2D_READ) && (atlas_read_of("scales/1/meshed.atlas") == 2u) &&
+                  (s_pages[0].pma == 0u) && (atlas_read_of("scales/0.5/meshed.atlas") == 2u) &&
+                  (s_pages[0].scale == 0.5f) && (s_regions[region_at("body")].width == 3u) &&
+                  (s_regions[region_at("body")].original_height == 4u) && (file_read("scales/0.5/meshed.png") != 0ULL),
+              "each scale has its atlas in a folder of its own");
+    packer->suffixes_count = 2u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packer->suffixes[1], .src = "-half", .bytes = sizeof("-half"));
+    packer->output_format = REDDO2D_PACK_JPG;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packer->atlas_extension, .src = ".txt", .bytes = sizeof(".txt"));
+    cli_check((packed_by("suffix", packer) == REDDO2D_READ) && (atlas_read_of("suffix/meshed-half.txt") == 2u) &&
+                  (file_read("suffix/meshed-half.jpg") != 0ULL) && (file_read("suffix/1/meshed.jpg") != 0ULL),
+              "a scale with a suffix has its files beside the data, and the pages can be JPG");
+    packer->most[0] = 16.0;
+    packer->least[0] = 1.0;
+    packer->scales_count = 1u;
+    packer->strip_x = 0u;
+    packer->output_format = REDDO2D_PACK_PNG;
+    packer->most[1] = 11.0;
+    packer->least[1] = 1.0;
+    cli_check((packed_by("small", packer) == REDDO2D_TOO_LARGE) && (s_line == 9u),
+              "an image past the most size of a page is a refusal at its attachment");
+}
+
 static void refused_checked(void)
 {
     cli_check((exported(s_lost, sizeof(s_lost) - 1u, "lost", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_NAME_UNKNOWN) &&
@@ -174,7 +243,7 @@ static void shapes_checked(void)
     cli_check((file_read("drawn/drawn.json") != 0ULL) && file_has("\"path\":\"default/root/a/dot\"") &&
                   file_has("\"x\":15,\"y\":-12,\"rotation\":-90,\"width\":10,\"height\":4"),
               "the region of the image stands at the middle of the shapes, with their turn");
-    cli_check((file_read("drawn/drawn.atlas") != 0ULL) && file_has("default/root/a/dot\n  bounds: 0, 0, 10, 4"),
+    cli_check((file_read("drawn/drawn.atlas") != 0ULL) && file_has("default/root/a/dot\nbounds:2,2,10,4"),
               "the atlas has the box of the shapes");
 }
 
@@ -189,6 +258,7 @@ int program_main(int word_count, char **words)
     cli_check(platform_file_written(path, s_art, sizeof(s_art) - 1u), "the art of the check is written");
     data_checked();
     pack_checked();
+    packer_checked();
     shapes_checked();
     refused_checked();
     return cli_on_check();

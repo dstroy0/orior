@@ -53,6 +53,13 @@ typedef struct Reddo2dAtlasCfg Reddo2dAtlasCfg;
 #define REDDO2D_ATLAS_REPEAT_Y 2u
 #define REDDO2D_ATLAS_REPEAT_XY 3u
 
+// The forms of the text of an atlas. The first has blanks in each line and before each key of a region. The second has
+// none of them, and the third is the text that the runtimes of Spine before 4.0 read. That one gives each key of a page
+// and a region, and it has no `pma`, no `scale` and no key of reddo2d
+#define REDDO2D_ATLAS_PRETTY 0u
+#define REDDO2D_ATLAS_COMPACT 1u
+#define REDDO2D_ATLAS_LEGACY 2u
+
 // the index of a region that is no frame of an animation
 #define REDDO2D_ATLAS_NO_INDEX (-1)
 
@@ -161,8 +168,8 @@ unsigned int reddo2d_atlas_found(const Reddo2dAtlasCfg *args);
 // The frames of the animation `name` of `atlas_read`: the place of its first region, and the count into `count_out`.
 // The answer is REDDO2D_NONE where it has none
 unsigned int reddo2d_atlas_frames(const Reddo2dAtlasCfg *args);
-// The text of `atlas_read` put on `text_out`, page after page, each region in the order of the table. A key with the
-// value that the read takes where the key is absent does not go, and no pair goes
+// The text of `atlas_read` put on `text_out` in the form `form`, page after page, each region in the order of the
+// table. A key with the value that the read takes where the key is absent does not go, and no pair goes
 void reddo2d_atlas_written(const Reddo2dAtlasCfg *args);
 // The regions of `atlas` sorted by name and index once, through a cell from `owner`. The answer is REDDO2D_READ,
 // REDDO2D_NO_CELL, or REDDO2D_TWICE for a name and index that come twice. The later line of the two goes into
@@ -184,6 +191,7 @@ struct Reddo2dAtlasCfg
     embed_i32 index;
     unsigned int *count_out;
     PlatformText *text_out;
+    unsigned int form;
 };
 
 typedef struct
