@@ -149,36 +149,6 @@ int cli_branch_is(unsigned int place, const char *path, embed_word bytes)
                &(CarcerMovableCfg){.cell = branch.cell, .offset = branch.path, .src = path, .bytes = bytes}) == 0;
 }
 
-void cli_branch_read(const CliSymbolsTreeAtCfg *args)
-{
-    const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
-    if (chunk == NULL)
-    {
-        // a place of no chunk is free
-        memor.set(&(MemoriaCfg){.dst = args->branch_out, .val = 0, .bytes = sizeof(*args->branch_out)});
-        return;
-    }
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = chunk,
-        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * sizeof(CliTreeBranch),
-        .dst = args->branch_out,
-        .bytes = sizeof(CliTreeBranch)});
-}
-
-void cli_branch_write(const CliSymbolsTreeAtCfg *args)
-{
-    const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
-    if (chunk == NULL)
-    {
-        return;
-    }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = chunk,
-        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * sizeof(CliTreeBranch),
-        .src = args->branch,
-        .bytes = sizeof(CliTreeBranch)});
-}
-
 const char *cli_branch_copy_path(const CliSymbolsTreeBranchScratchCfg *args)
 {
     return args->scratch_read + args->branch->path;

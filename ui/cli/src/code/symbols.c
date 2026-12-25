@@ -1225,8 +1225,40 @@ _Static_assert(CLI_BRANCHES_MAX < PLATFORM_POOL_MOVABLE, "the movable cells cann
 _Static_assert((CLI_BRANCH_CHUNKS * CLI_BRANCH_CHUNK) == CLI_BRANCHES_MAX, "the chunks cover every place");
 
 static unsigned int s_cell_max;
+// each chunk's cell, NULL where no place of it is in use. Also its places in use, and a bit for each in use
+static const CarcerMovableEntry *s_chunk[CLI_BRANCH_CHUNKS];
 static unsigned int s_chunk_used[CLI_BRANCH_CHUNKS];
 static unsigned long long s_chunk_bits[CLI_BRANCH_CHUNKS][CLI_BRANCH_CHUNK_WORDS];
+
+void cli_branch_read(const CliSymbolsTreeAtCfg *args)
+{
+    const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
+    if (chunk == NULL)
+    {
+        // a place of no chunk is free
+        memor.set(&(MemoriaCfg){.dst = args->branch_out, .val = 0, .bytes = sizeof(*args->branch_out)});
+        return;
+    }
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = chunk,
+        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * sizeof(CliTreeBranch),
+        .dst = args->branch_out,
+        .bytes = sizeof(CliTreeBranch)});
+}
+
+void cli_branch_write(const CliSymbolsTreeAtCfg *args)
+{
+    const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
+    if (chunk == NULL)
+    {
+        return;
+    }
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+        .cell = chunk,
+        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * sizeof(CliTreeBranch),
+        .src = args->branch,
+        .bytes = sizeof(CliTreeBranch)});
+}
 
 // The order: a record for each merged branch, sorted by the hash, `s_ordered` of them, `s_emptied` of them marked
 // empty. The run: the records of the branches put since the last merge, in the order that the call put them,

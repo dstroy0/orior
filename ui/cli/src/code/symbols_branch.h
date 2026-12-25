@@ -70,9 +70,6 @@ typedef struct
 
 #define CLI_BRANCH_CHUNKS (CLI_BRANCHES_MAX / CLI_BRANCH_CHUNK)
 
-// each chunk's cell, NULL where no place of it is in use. Also its places in use, and a bit for each in use
-static const CarcerMovableEntry *s_chunk[CLI_BRANCH_CHUNKS];
-
 typedef struct
 {
     const char *path;
