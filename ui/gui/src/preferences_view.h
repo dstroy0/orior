@@ -11,9 +11,9 @@
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/machine/state.h"
 #include "../../../includes/plugins/plugins.h"
+#include "../../../includes/window/chrome.h"
 #include "../../../includes/window/input_event.h"
 #include "../../../includes/window/pointer.h"
-#include "chrome.h"
 #include "preferences.h"
 
 // The keys in orior's folder of the settings that each program takes. First come the switch of less motion and the

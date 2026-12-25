@@ -10,12 +10,12 @@
 // (stages.c).
 #ifndef GUI_STAGES_H
 #define GUI_STAGES_H
-#include "../../../includes/window/base.h"
-#include "../../../includes/window/claim.h"
-#include "../../../includes/window/docks.h"
-#include "../../../includes/window/sides.h"
+#include "base.h"
+#include "claim.h"
+#include "docks.h"
 #include "embed_dispatch_layout.h"
 #include "menubar.h"
+#include "sides.h"
 
 typedef struct GuiStagesAutohideCfg GuiStagesAutohideCfg;
 typedef struct GuiStagesCfg GuiStagesCfg;

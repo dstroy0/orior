@@ -11,6 +11,7 @@
 #define GUI_WINDOW_CRUMBS_H
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
+#include "../../../includes/window/statusbar.h"
 #include "../../cli/src/code/crumbs.h"
 #include "embed_dispatch_layout.h"
 
@@ -27,6 +28,8 @@ float gui_crumbs_draw(const GuiCrumbsCfg *args);
 unsigned int gui_crumbs_count(const GuiCrumbsCfg *args);
 Rect gui_crumbs_place(const GuiCrumbsCfg *args);
 int gui_crumbs_hit(const GuiCrumbsCfg *args);
+// the crumbs drawn in the room that the status bar gives them (statusbar.h)
+float gui_crumbs_status(const GuiStatusCrumbsCfg *args);
 struct GuiCrumbsCfg
 {
     Raster *raster;

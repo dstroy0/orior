@@ -5,12 +5,10 @@
 // left as the crumbs part lays them out, and the notice a gap after them, with Silence beside it. One pass lays out the
 // bar and draws it, or with no raster only lays it out. Thus a press finds what the drawing showed
 #include "statusbar.h"
-#include "../../../includes/command_line/commands.h"
-#include "../../../includes/messages/messages.h"
-#include "../../../includes/pool/pool.h"
-#include "../../../includes/text/text.h"
-#include "crumbs.h"
-#include "thread.h"
+#include "../command_line/commands.h"
+#include "../messages/messages.h"
+#include "../pool/pool.h"
+#include "../text/text.h"
 
 // the ellipsis a notice cut short ends in, and the texts of Silence and Do Not Disturb
 static const char s_ellipsis[] = "\xe2\x80\xa6";
@@ -412,9 +410,15 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
         (float)(args->frame->status.x + side_menu_capacity +
                 EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_STATUS_PAD, .scale = scale));
     // the crumbs as the crumbs part positions them, the notice a gap after them where any is
-    float x = EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = raster, .palette = args->palette, .size = size,
-                         .x_f32 = crumbs_x, .baseline = baseline, .clip = capacity, .scale = scale);
-    x += (EMBED_CALL(gui_crumbs.count, GuiCrumbsCfg, .index = 0u) != 0u) ? (float)gap : 0.0f;
+    const GuiStatusCrumbsCfg crumbs = {.raster = raster,
+                                       .palette = args->palette,
+                                       .size = size,
+                                       .x_f32 = crumbs_x,
+                                       .baseline = baseline,
+                                       .clip = capacity,
+                                       .scale = scale};
+    float x = (args->status->crumbs != NULL) ? args->status->crumbs(&crumbs) : crumbs_x;
+    x += (x > crumbs_x) ? (float)gap : 0.0f;
     // the notice's first line, as much as half the window's width and the width before the items. The ellipsis ends
     // what does not fit, and a failure's line goes in the fail color. Silence goes beside it, quieter
     if ((args->status->notice == NULL) || (args->status->notice[0] == '\0'))

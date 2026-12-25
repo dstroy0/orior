@@ -11,14 +11,16 @@
 // column, and the selection. Last, the line ends, the encoding, the indentation and the lock (statusbar.c)
 #ifndef GUI_WINDOW_STATUSBAR_H
 #define GUI_WINDOW_STATUSBAR_H
-#include "../../../includes/window/frame.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/icons.h"
-#include "../../../includes/window/palette.h"
+#include "../../../includes/window/hits.h"
 #include "embed_dispatch_layout.h"
+#include "frame.h"
+#include "glyphs.h"
+#include "icons.h"
+#include "palette.h"
 
 typedef struct GuiStatusbarStatusCfg GuiStatusbarStatusCfg;
 typedef struct GuiStatusbarCfg GuiStatusbarCfg;
+typedef struct GuiStatusCrumbsCfg GuiStatusCrumbsCfg;
 typedef struct GuiStatusbarBytesCfg GuiStatusbarBytesCfg;
 typedef struct GuiStatusbarXCfg GuiStatusbarXCfg;
 
@@ -107,6 +109,8 @@ typedef struct
     const GuiStatusItem *items;
     unsigned int items_count;
     void (*item_text)(const GuiStatusbarCfg *args);
+    // the call that draws the crumbs of the program at the left of the bar, NULL for none
+    float (*crumbs)(const GuiStatusCrumbsCfg *args);
     int notice_alone;
 } GuiStatus;
 
@@ -157,6 +161,19 @@ struct GuiStatusbarCfg
     unsigned long long size;
     const GuiStatus *status;
     unsigned int item;
+};
+
+// The room of the crumbs: they start at `x_f32` on `baseline` at the size `size`, and `clip` cuts them. The raster is
+// NULL where the call only lays them out. The call answers with the x after the last crumb
+struct GuiStatusCrumbsCfg
+{
+    Raster *raster;
+    const Palette *palette;
+    unsigned int size;
+    float x_f32;
+    int baseline;
+    Rect clip;
+    int scale;
 };
 
 struct GuiStatusbarBytesCfg

@@ -5,9 +5,9 @@
 // them by index
 #include "stages.h"
 
-#include "../../../includes/window/block.h"
+#include "block.h"
 
-#include "../../../includes/command_line/command_line_base.h"
+#include "../command_line/command_line_base.h"
 
 // the slats' shares and their reveals as last read, which the numbers run on from
 typedef struct

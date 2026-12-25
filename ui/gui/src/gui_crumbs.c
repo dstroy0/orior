@@ -122,3 +122,10 @@ int gui_crumbs_hit(const GuiCrumbsCfg *args)
     *args->index_out = low - 1u;
     return 1;
 }
+
+float gui_crumbs_status(const GuiStatusCrumbsCfg *args)
+{
+    return EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = args->raster, .palette = args->palette,
+                      .size = args->size, .x_f32 = args->x_f32, .baseline = args->baseline, .clip = args->clip,
+                      .scale = args->scale);
+}

@@ -11,8 +11,8 @@
 // items shows none at its right
 #include "../../../../../includes/window/base.h"
 #include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/statusbar.h"
 #include "../../../../../ui/gui/src/crumbs.h"
-#include "../../../../../ui/gui/src/statusbar.h"
 #include "../../../../../ui/gui/src/thread.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
@@ -111,6 +111,7 @@ int program_main(int word_count, char **words)
     // the check's bar holds tab's items
     status.items = gui_status_items;
     status.items_count = gui_status_items_count;
+    status.crumbs = gui_crumbs_status;
     status.path = "ui/gui/src/interface.c";
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
     status.has_cursor = 1;

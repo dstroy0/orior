@@ -240,7 +240,8 @@ GuiStatus window_status_read(const GuiWindowCtx *args)
                        args->window_read->plugin_badge,
                        gui_status_items,
                        gui_status_items_count,
-                       NULL};
+                       NULL,
+                       gui_crumbs_status};
 }
 
 void window_theme_image_draw(const GuiWindowCtx *args)

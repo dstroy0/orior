@@ -6,8 +6,8 @@
 // opened anew is at its first row
 #include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/menubar.h"
 #include "../../../../../includes/window/top_menu.h"
-#include "../../../../../ui/gui/src/menubar.h"
 #include "../cli/cli_check.h"
 
 // The row `at` of the part's own rows: its label, command and args in `text`, and the three pointers into it. The text

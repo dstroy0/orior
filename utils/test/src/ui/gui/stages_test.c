@@ -6,7 +6,7 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../includes/window/palette.h"
-#include "../../../../../ui/gui/src/stages.h"
+#include "../../../../../includes/window/stages.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
 

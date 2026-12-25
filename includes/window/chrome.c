@@ -3,11 +3,11 @@
 // chrome.c: the parts of a window round its view, for each program that draws such a window. The calls take the
 // program's frame, glyphs and palette, and they keep the rest in the program's GuiChrome (chrome.h)
 #include "chrome.h"
-#include "../../../includes/window/block.h"
-#include "../../../includes/window/controls.h"
-#include "../../../includes/window/pointer.h"
-#include "../../../includes/window/window_calls.h"
-#include "../../../includes/window/window_ground.h"
+#include "block.h"
+#include "controls.h"
+#include "pointer.h"
+#include "window_calls.h"
+#include "window_ground.h"
 
 // The lattice's ground under the base. Then the base that the last whole frame put down, and whether it holds that
 // base. A frame of changes alone copies its part of the base from there, because the lattice and the grounds change

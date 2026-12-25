@@ -6,20 +6,20 @@
 // glyphs and the palette stay the program's own, and each call takes them from it (chrome.c)
 #ifndef GUI_CHROME_H
 #define GUI_CHROME_H
-#include "../../../includes/window/base.h"
-#include "../../../includes/window/button.h"
-#include "../../../includes/window/claim.h"
-#include "../../../includes/window/docks.h"
-#include "../../../includes/window/ground.h"
-#include "../../../includes/window/side_menu.h"
-#include "../../../includes/window/sides.h"
-#include "../../../includes/window/top_menu.h"
-#include "../../../includes/window/wordmark.h"
-#include "../../../includes/window_thread/window_thread_calls.h"
+#include "../window_thread/window_thread_calls.h"
+#include "base.h"
+#include "button.h"
+#include "claim.h"
+#include "docks.h"
 #include "embed_dispatch_layout.h"
+#include "ground.h"
 #include "menubar.h"
+#include "side_menu.h"
+#include "sides.h"
 #include "stages.h"
 #include "statusbar.h"
+#include "top_menu.h"
+#include "wordmark.h"
 
 typedef struct GuiChromeCfg GuiChromeCfg;
 

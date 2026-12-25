@@ -3,11 +3,11 @@
 // menubar.c: the menu bar. What is open, the marks, and what the reader can choose are the menus' own, read where they
 // are (commands.c). This file works out where each title and menu is, and which pixel is on what.
 #include "menubar.h"
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/pool/pool.h"
+#include "../arith/arith.h"
+#include "../pool/pool.h"
 
-#include "../../../includes/glass/glass.h"
-#include "../../../includes/window/top_menu.h"
+#include "../glass/glass.h"
+#include "top_menu.h"
 
 // the max titles the bar shows at a window width in the page's pixels, narrowest last, as the page folds them
 typedef struct
