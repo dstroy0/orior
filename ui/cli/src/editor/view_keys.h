@@ -36,6 +36,9 @@
 
 int view_by_name(const ViewCtx *args);
 
+// whether the name `key` is a command of the view: a binary search of the sorted names
+int view_command_listed(const ViewAtCfg *args);
+
 // a key's name parsed: the modifier keys down into `mod`, `shift` and `alt`, and the key's own name
 const char *view_key_read(const ViewCtx *args);
 

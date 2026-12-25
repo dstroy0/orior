@@ -8015,6 +8015,17 @@ const unsigned short *cli_view_vim_line(const CliViewVimCfg *args)
     return call.result;
 }
 
+void cli_view_vim_line_end(const CliViewVimCfg *args)
+{
+    // the copy is the view's temporary take, passed out read-only and given back here
+    g_platform_guard->buf_release((void *)(embed_word)args->units, g_views_owner);
+}
+
+int view_command_known(const ViewAtCfg *args)
+{
+    return view_command_listed(args);
+}
+
 static unsigned int cli_view_vim_rows_run(const CliViewVimCfg *args)
 {
     CliView copy;

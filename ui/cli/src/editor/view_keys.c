@@ -87,7 +87,8 @@ int view_by_name(const ViewCtx *args)
     return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->required, .cap = 64ULL});
 }
 
-int view_command_known(const ViewAtCfg *args)
+// whether the name `key` is a command of the view: a binary search of the sorted names
+int view_command_listed(const ViewAtCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = NAME_MAX_LEN});
     unsigned int low = 0u;

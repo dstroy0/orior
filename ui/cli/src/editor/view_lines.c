@@ -290,9 +290,3 @@ int view_text_put(VerbaLinea *line, void *context)
     return EMBED_CALL(document_out.file_put, DocumentOutCfg, .key = saving->key, .out = line,
                       .err_msg = saving->err_msg);
 }
-
-void cli_view_vim_line_end(const CliViewVimCfg *args)
-{
-    // the copy is the view's temporary take, passed out read-only and given back here
-    g_platform_guard->buf_release((void *)(embed_word)args->units, g_views_owner);
-}
