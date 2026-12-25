@@ -31,8 +31,8 @@ VectorTransform bake_bone(const Bake *bake, const Reddo2dPoseBone *bone)
                              .skew_y = bone->c * scale,
                              .skew_x = bone->b * scale,
                              .scale_y = bone->d * scale,
-                             .move_x = bone->world_x * scale,
-                             .move_y = bone->world_y * scale};
+                             .move_x = (bone->world_x * scale) + bake->move[0],
+                             .move_y = (bone->world_y * scale) + bake->move[1]};
 }
 
 // a channel of 0 to 1 as a channel of 255, rounded
@@ -83,7 +83,7 @@ static unsigned int frame_vertices(Bake *bake, unsigned int slot, float *reach)
     {
         // the places go x then y
         const unsigned int side = place % 2u;
-        bake->positions[place] *= bake->scale;
+        bake->positions[place] = (bake->positions[place] * bake->scale) + bake->move[side];
         reach[side] = arith_min_f32(reach[side], bake->positions[place]);
         reach[side + 2u] = arith_max_f32(reach[side + 2u], bake->positions[place]);
     }

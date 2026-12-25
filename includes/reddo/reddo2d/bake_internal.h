@@ -201,6 +201,8 @@ typedef struct
 // each use puts its box back. `companion_art` holds a record for each region, those of the masks after those of the
 // normals. `records` is the count of the regions (bake_sequence.c).
 //
+// `move` is the place of the origin of the world in the frame, which a view of a pose bake gives. It is 0 for a bake.
+//
 // A pose bake outlasts the call that began it. Thus its bake holds a copy of that call and of its measure, and its call
 // and its measure point to them. The refusal of a paint of a pose bake goes into its own line
 typedef struct Bake Bake;
@@ -215,6 +217,7 @@ struct Bake
     unsigned int width;
     unsigned int height;
     float scale;
+    float move[2];
     Reddo2dSvgFile shapes;
     char *shapes_text;
     const Raster **images;
@@ -318,7 +321,7 @@ void bake_meshes_ended(Bake *bake);
 // physics
 void bake_pose_stepped(Bake *bake, unsigned int animation, double time);
 // The matrix of a bone as a transform into the pixels of the frame (bake_frame.c). A point of the bone goes to
-// a x + b y + world x, c x + d y + world y, times the scale of the bake
+// a x + b y + world x, c x + d y + world y, times the scale of the bake. The move of the bake comes after that
 VectorTransform bake_bone(const Bake *bake, const Reddo2dPoseBone *bone);
 // The places from `low` to `high` of a side of `side` pixels, a pixel wider at each end, into `span`: the first and
 // the count (bake_frame.c)

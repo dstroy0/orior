@@ -1,0 +1,259 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// export_render_test.c: the check of the export of images and of video. A red square of 10 by 10 moves 20 units across
+// in one second. The files have the names, the sizes and the frames that the settings ask for, and their pixels are
+// those of the square
+#include "../../../../../../includes/formats/png/png.h"
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_pool.h"
+#include "../../../../../../includes/reddo/reddo2d/export.h"
+#include "../../../ui/cli/cli_check.h"
+
+#include "memoria_operor/memoria_operor.h"
+
+#define CHECK_FILE (1u << 18u)
+#define CHECK_PIXELS (64u * 64u)
+#define CHECK_RED 0xffff0000u
+
+static char s_root[PATH_MAX_LEN];
+static Reddo2dSheet s_sheet;
+static Reddo2dExportSettings s_settings;
+static unsigned char s_file[CHECK_FILE];
+static unsigned long long s_size;
+static Color s_pixels[CHECK_PIXELS];
+static Raster s_raster = {.pixels = s_pixels};
+static unsigned int s_line;
+static unsigned int s_step;
+
+static const char s_text[] = "skeleton box\nsize 40 40\nfps 10\nbone root\nbone root.box\n"
+                             "slot root.box.a attachment square\nskin default\nattachment root.box.a.square region\n"
+                             "rect 0 0 10 10 color ff0000ff\nend\nend\nskin half\n"
+                             "attachment root.box.a.square region\nrect 0 0 10 10 color 0000ff80\nend\nend\n"
+                             "animation move\ntime 0\nroot.box.translate(px 0 0)\ntime 1\n"
+                             "root.box.translate(px 20 0)\nend\n"
+                             "animation still\ntime 0\nroot.box.translate(px 0 0)\ntime 0.5\n"
+                             "root.box.translate(px 0 0)\nend\n";
+
+// the path of `relative` in the folder of the check into `path`
+static void path_of(const char *relative, char *path)
+{
+    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
+    mmgr_line_put(&line, s_root);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, relative);
+    (void)mmgr_line_finish(&line);
+}
+
+// the defaults of `format` put into the settings of the check, for the animation `move` at 10 frames a second
+static void settings_begun(unsigned int format)
+{
+    EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .format = format, .settings = &s_settings);
+    s_settings.fps = 10.0;
+}
+
+// The skeleton of the check drawn by its settings to `out` in the folder of the check, with the current skin `skin`
+static unsigned int drawn(const char *out, unsigned int skin)
+{
+    char path[PATH_MAX_LEN];
+    path_of(out, path);
+    return EMBED_CALL(reddo2d_export.rendered, Reddo2dExportCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+                      .folder = s_root, .out = path, .settings_read = &s_settings, .animation = 0u, .skin = skin,
+                      .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
+}
+
+// the file `relative` of the check read, 0 bytes for one that is not there
+static unsigned long long file_read(const char *relative)
+{
+    char path[PATH_MAX_LEN];
+    path_of(relative, path);
+    s_size = 0ULL;
+    s_size = platform_file_read(path, s_file, sizeof(s_file), &s_size) ? s_size : 0ULL;
+    return s_size;
+}
+
+// the PNG file `relative` read into the raster of the check: 1 where it reads and is `width` by `height`
+static int png_is(const char *relative, unsigned int width, unsigned int height)
+{
+    const int whole =
+        (file_read(relative) != 0ULL) &&
+        (EMBED_CALL(formats_png.read, PngCfg, .bytes = s_file, .size = s_size, .raster = &s_raster,
+                    .capacity = CHECK_PIXELS, .width_max = 64u, .height_max = 64u, .owner = g_view_owner) == PNG_READ);
+    return whole && (s_raster.width == width) && (s_raster.height == height);
+}
+
+static Color pixel(unsigned int x, unsigned int y)
+{
+    return s_pixels[((size_t)y * s_raster.width) + x];
+}
+
+// how many times the last file has the `bytes` bytes at `part`
+static unsigned int counted(const char *part, size_t bytes)
+{
+    unsigned int count = 0u;
+    const unsigned char *from = s_file;
+    // the file of the check fits a size
+    size_t left = (size_t)s_size;
+    while (left >= bytes)
+    {
+        // a file holds bytes of 0, and so the find goes from one first byte to the next
+        const unsigned char *const found =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = (unsigned char)part[0], .bytes = left - bytes + 1u);
+        if (found == NULL)
+        {
+            break;
+        }
+        count += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = found, .other = part, .bytes = bytes) == 0) ? 1u : 0u;
+        left -= (size_t)(found - from) + 1u;
+        from = found + 1;
+    }
+    return count;
+}
+
+static void frames_checked(void)
+{
+    settings_begun(REDDO2D_FORMAT_PNG);
+    cli_check((drawn("png/", REDDO2D_NONE) == REDDO2D_READ) && png_is("png/move_0.png", 10u, 10u) &&
+                  (pixel(5u, 5u) == CHECK_RED) && png_is("png/move_9.png", 10u, 10u),
+              "a sequence of PNG files has a file for each frame, in the box of that frame");
+    cli_check((file_read("png/move_10.png") == 0ULL) && (file_read("png/still_0.png") == 0ULL),
+              "the last frame stays out, and the other animations do too");
+    s_settings.max_bounds = 1u;
+    s_settings.last_frame = 1u;
+    s_settings.animation_type = REDDO2D_EXPORT_ALL;
+    cli_check((drawn("bounds/", REDDO2D_NONE) == REDDO2D_READ) && png_is("bounds/move_03.png", 30u, 10u) &&
+                  (pixel(6u, 5u) == CHECK_RED) && (pixel(5u, 5u) == 0u) && (pixel(16u, 5u) == 0u),
+              "with Maximum bounds, each frame has the box of all the frames");
+    cli_check(png_is("bounds/move_10.png", 30u, 10u) && (pixel(29u, 5u) == CHECK_RED) && (pixel(19u, 5u) == 0u) &&
+                  png_is("bounds/still_5.png", 30u, 10u),
+              "with Include last frame, the end of the animation goes out too");
+    s_settings.range[0] = 2.0;
+    s_settings.range[1] = 3.0;
+    s_settings.animation_type = REDDO2D_EXPORT_CURRENT;
+    cli_check((drawn("range/", REDDO2D_NONE) == REDDO2D_READ) && (file_read("range/move_01.png") == 0ULL) &&
+                  (file_read("range/move_02.png") != 0ULL) && (file_read("range/move_03.png") != 0ULL) &&
+                  (file_read("range/move_04.png") == 0ULL),
+              "a range keeps its frames alone");
+}
+
+static void sizes_checked(void)
+{
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.export_type = REDDO2D_EXPORT_POSE;
+    s_settings.scale = 200.0;
+    cli_check((drawn("pose.png", REDDO2D_NONE) == REDDO2D_READ) && png_is("pose.png", 20u, 20u) &&
+                  (pixel(19u, 19u) == CHECK_RED),
+              "the current pose at a scale of 200 percent goes to the one file");
+    s_settings.fit[0] = 40.0;
+    s_settings.fit[1] = 30.0;
+    cli_check((drawn("small.png", REDDO2D_NONE) == REDDO2D_READ) && png_is("small.png", 10u, 10u),
+              "Fit does not enlarge a smaller image");
+    s_settings.enlarge = 1u;
+    s_settings.pad = 1u;
+    cli_check((drawn("fit.png", REDDO2D_NONE) == REDDO2D_READ) && png_is("fit.png", 40u, 30u) &&
+                  (pixel(20u, 15u) == CHECK_RED) && (pixel(2u, 15u) == 0u) && (pixel(37u, 15u) == 0u),
+              "with Enlarge and Pad, the image has the size of Fit with room beside it");
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.export_type = REDDO2D_EXPORT_POSE;
+    s_settings.crop_place[0] = -2.0;
+    s_settings.crop_place[1] = -12.0;
+    s_settings.crop_size[0] = 8.0;
+    s_settings.crop_size[1] = 6.0;
+    // the box of the crop is -2 to 6 across, and 6 to 12 down. The square ends at 10
+    cli_check((drawn("crop.png", REDDO2D_NONE) == REDDO2D_READ) && png_is("crop.png", 8u, 6u) &&
+                  (pixel(2u, 3u) == CHECK_RED) && (pixel(1u, 3u) == 0u) && (pixel(2u, 4u) == 0u),
+              "Crop takes its box, with the y of Spine");
+}
+
+static void colors_checked(void)
+{
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.export_type = REDDO2D_EXPORT_POSE;
+    cli_check((drawn("half.png", 1u) == REDDO2D_READ) && png_is("half.png", 10u, 10u) && (pixel(5u, 5u) == 0x800000ffu),
+              "a PNG holds straight colors, and the current skin draws");
+    s_settings.has_background = 1u;
+    s_settings.background = 0xffffffffu;
+    cli_check((drawn("ground.png", 1u) == REDDO2D_READ) && png_is("ground.png", 10u, 10u) &&
+                  (pixel(5u, 5u) == 0xff7f7fffu),
+              "a background goes under the image");
+    s_settings.skin_type = REDDO2D_EXPORT_ALL;
+    s_settings.skin_none = 1u;
+    cli_check((drawn("skins/", REDDO2D_NONE) == REDDO2D_READ) && (file_read("skins/half-box.png") != 0ULL) &&
+                  (file_read("skins/none-box.png") != 0ULL),
+              "each skin and no skin have a file of their own");
+}
+
+static void moving_checked(void)
+{
+    settings_begun(REDDO2D_FORMAT_GIF);
+    s_settings.pause = 0.5;
+    cli_check((drawn("move.gif", REDDO2D_NONE) == REDDO2D_READ) && (file_read("move.gif") != 0ULL) &&
+                  (s_file[6] == 30u - 2u) && (s_file[8] == 10u) && (counted("\x21\xf9\x04", 3u) == 10u),
+              "a GIF has one frame for each frame of the animation, in the box of all of them");
+    settings_begun(REDDO2D_FORMAT_APNG);
+    s_settings.pause = 0.5;
+    cli_check((drawn("move.png", REDDO2D_NONE) == REDDO2D_READ) && png_is("move.png", 28u, 10u) &&
+                  (pixel(5u, 5u) == CHECK_RED) && (counted("fcTL", 4u) == 10u) && (counted("fdAT", 4u) == 9u) &&
+                  (counted("acTL", 4u) == 1u),
+              "an APNG reads as its first frame and has the chunks of the others");
+    settings_begun(REDDO2D_FORMAT_AVI);
+    s_settings.repeat = 2.0;
+    s_settings.pause = 0.5;
+    cli_check((drawn("move.avi", REDDO2D_NONE) == REDDO2D_READ) && (file_read("move.avi") != 0ULL) &&
+                  (counted("RIFF", 4u) == 1u) && (counted("IHDR", 4u) == 25u),
+              "an AVI plays the animation twice, and then has the frames of the pause");
+    settings_begun(REDDO2D_FORMAT_MOV);
+    s_settings.encoding = REDDO2D_ENCODING_RAW;
+    cli_check((drawn("move.mov", REDDO2D_NONE) == REDDO2D_READ) &&
+                  (file_read("move.mov") > (10ULL * 28ULL * 10ULL * 4ULL)) && (counted("moov", 4u) == 1u),
+              "a MOV has the pixels of each frame");
+    settings_begun(REDDO2D_FORMAT_GIF);
+    s_settings.animation_type = REDDO2D_EXPORT_ALL;
+    s_settings.output_type = REDDO2D_OUTPUT_ANIMATIONS;
+    cli_check((drawn("each/", REDDO2D_NONE) == REDDO2D_READ) && (file_read("each/move.gif") != 0ULL) &&
+                  (file_read("each/still.gif") != 0ULL) && (s_file[6] == 10u) && (counted("\x21\xf9\x04", 3u) == 5u),
+              "a file for each animation has the name and the box of its animation");
+    settings_begun(REDDO2D_FORMAT_JPEG);
+    s_settings.export_type = REDDO2D_EXPORT_POSE;
+    cli_check((drawn("jpeg/", REDDO2D_NONE) == REDDO2D_READ) && (file_read("jpeg/box.jpg") != 0ULL) &&
+                  (s_file[0] == 0xffu) && (s_file[1] == 0xd8u),
+              "one file in a folder has the name of the skeleton");
+}
+
+static void refused_checked(void)
+{
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.animation_type = REDDO2D_EXPORT_SINGLE;
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_settings.animation, .src = "gone",
+                     .cap = REDDO2D_CHAIN_BYTES);
+    cli_check(drawn("gone/", REDDO2D_NONE) == REDDO2D_NAME_UNKNOWN,
+              "an animation that the skeleton does not have refuses");
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.range[0] = 40.0;
+    cli_check(drawn("gone/", REDDO2D_NONE) == REDDO2D_RANGE, "a range past the animation refuses");
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.scale = 1.0e6;
+    cli_check(drawn("gone/", REDDO2D_NONE) == REDDO2D_TOO_LARGE, "an image past the most of a side refuses");
+    settings_begun(REDDO2D_FORMAT_JSON);
+    cli_check(drawn("gone/", REDDO2D_NONE) == REDDO2D_UNKNOWN, "the data formats do not draw");
+}
+
+int program_main(int word_count, char **words)
+{
+    static const char *const s_folders[] = {"png", "bounds", "range", "skins", "each", "jpeg", "gone"};
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    cli_check_folder("export_render", s_root);
+    for (unsigned int at = 0u; at < (sizeof(s_folders) / sizeof(s_folders[0])); at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        path_of(s_folders[at], path);
+        (void)platform_folder_made(path);
+    }
+    frames_checked();
+    sizes_checked();
+    colors_checked();
+    moving_checked();
+    refused_checked();
+    return cli_on_check();
+}

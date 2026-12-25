@@ -83,8 +83,9 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     measure->side = (args->page_side == 0u) ? REDDO2D_BAKE_SIDE : args->page_side;
-    measure->width = bake_frame_side(skeleton->width, bake_scale(args));
-    measure->height = bake_frame_side(skeleton->height, bake_scale(args));
+    const Reddo2dBakeView *const view = args->view_read;
+    measure->width = (view != NULL) ? view->width : bake_frame_side(skeleton->width, bake_scale(args));
+    measure->height = (view != NULL) ? view->height : bake_frame_side(skeleton->height, bake_scale(args));
     measure->frames = reddo2d_bake_frames(args);
     measure->points = bake_clip_points(skeleton);
     measure->vertices = bake_mesh_vertices(skeleton, &measure->triangles);
@@ -151,6 +152,14 @@ static int bake_sized(const Reddo2dSkeleton *skeleton, unsigned int side, unsign
     const int wide = (width > 0.0) && ((width + REDDO2D_BAKE_PADDING) <= (double)side);
     const int tall = (height > 0.0) && ((height + REDDO2D_BAKE_PADDING) <= (double)side);
     return wide && tall && (skeleton->fps > 0.0) && (side <= 65535u);
+}
+
+// the scale and the move of `view` put on `bake`
+static void bake_viewed(Bake *bake, const Reddo2dBakeView *view)
+{
+    bake->scale = view->scale;
+    bake->move[0] = view->x;
+    bake->move[1] = view->y;
 }
 
 // The bake laid out in the cell at `cell` by the measure `measure`. The frame, the layer and the cover start clear. The
@@ -455,7 +464,11 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     *pose_bake = (Reddo2dPoseBake){0};
     BakeMeasure measure;
     bake_measured(args, &measure);
-    if (!bake_sized(skeleton, measure.side, bake_scale(args)))
+    const Reddo2dBakeView *const view = args->view_read;
+    const int sized = (view != NULL) ? ((view->width != 0u) && (view->width <= 65535u) && (view->height != 0u) &&
+                                        (view->height <= 65535u) && (view->scale > 0.0f))
+                                     : bake_sized(skeleton, measure.side, bake_scale(args));
+    if (!sized)
     {
         return REDDO2D_RANGE;
     }
@@ -473,6 +486,11 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     bake->held_args.bones_out = NULL;
     bake->held_args.outlines_out = NULL;
     bake->held_args.pose_read = NULL;
+    bake->held_args.view_read = NULL;
+    if (view != NULL)
+    {
+        bake_viewed(bake, view);
+    }
     bake->held_measure = measure;
     bake->args = &bake->held_args;
     bake->measure = &bake->held_measure;
@@ -490,6 +508,11 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
     // the meshes hold one copy of their images, and the text of the images goes now
     platform_text_ended(&bake->mesh_text);
+    if ((answer == REDDO2D_READ) && (args->images_out != NULL))
+    {
+        bake_images_put(bake);
+    }
+    bake->held_args.images_out = NULL;
     pose_bake->frame = bake->frame;
     *args->refused_out = bake->refused;
     if (answer != REDDO2D_READ)
@@ -508,6 +531,10 @@ unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args)
         return REDDO2D_RANGE;
     }
     Bake *const bake = (Bake *)pose_bake->cell;
+    if (args->view_read != NULL)
+    {
+        bake_viewed(bake, args->view_read);
+    }
     bake_cleared(&bake->frame, pose_bake->box);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = args->pose_read, .bytes = sizeof(Reddo2dPose));
     bake->refused = 0u;

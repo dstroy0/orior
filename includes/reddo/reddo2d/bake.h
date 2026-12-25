@@ -81,6 +81,17 @@ typedef struct
     float box[4];
 } Reddo2dBakeImage;
 
+// The view of a pose bake. It holds the size of its frame in pixels, then the pixels of a unit. The place of the origin
+// of the world in the frame comes last. An export draws a pose at any scale through it, and in any box
+typedef struct
+{
+    unsigned int width;
+    unsigned int height;
+    float scale;
+    float x;
+    float y;
+} Reddo2dBakeView;
+
 // The frames of all the animations of `skeleton_read`: one for each step of its fps, and one at least for each. Where
 // `setup` is 1, one more frame holds the setup pose
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
@@ -162,13 +173,18 @@ typedef struct
 // kind of each region and reads the document of the inline shapes. It finds the box of each group of the art, and lays
 // the images of the meshes. Each of these comes once, and stays until the end of the pose bake.
 //
+// Where `view_read` is not NULL, the frame has the size of that view, and `scale` and the box of the head do nothing.
+// Where `images_out` is not NULL, it takes the image of each attachment, as for a bake.
+//
+//
 // The cells come from `owner` on the persistent tier, as the pose bake outlasts the call. The skeleton and the art stay
 // in place until the end of the pose bake. The answer is REDDO2D_READ, or a refusal as the bake gives it, at the line
 // in `refused_out`. A refusal gives back each cell, and the pose bake stays closed
 unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args);
 // The pose `pose_read` drawn into the frame of the pose bake `pose_bake`, as a frame of a bake draws. The pose is a
 // pose of the world of the skeleton of the pose bake, from the root of the frame (pose.h). The draw first clears the
-// box of the last pose. Then the box takes the pixels with cover, 0 by 0 where no pixel has cover. The answer is
+// box of the last pose. Then the box takes the pixels with cover, 0 by 0 where no pixel has cover. Where `view_read` is
+// not NULL, the pose draws at the scale and the place of that view, and its size does nothing. The answer is
 // REDDO2D_READ, or the refusal of a paint at the line in `refused_out`
 unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args);
 // The image of the attachment `attachment` of the pose bake `pose_bake` into `image_out`. Its pixels stay until the end
@@ -214,6 +230,7 @@ struct Reddo2dBakeCfg
     unsigned int *count_out;
     unsigned int setup;
     Reddo2dPoseBake *pose_bake;
+    const Reddo2dBakeView *view_read;
     const Reddo2dPose *pose_read;
     unsigned int attachment;
     Raster *image_out;

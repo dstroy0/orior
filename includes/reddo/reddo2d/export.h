@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // export.h: the export of a skeleton, as Export of Spine gives it. The data export writes the JSON or the binary of
 // Spine (spine_write.h). With Pack, it also writes an atlas of the images that the attachments use, and its pages.
+// The export of images writes the frames of the animations as GIF, PNG, APNG, JPEG, AVI or MOV. The settings are those
+// of the Export dialog of Spine (export_settings.h, export_render.c, export_sink.c).
 //
 // The export changes nothing in the text of the skeleton. It makes the data in the pool first, and only then writes a
 // file. Thus a refusal of the skeleton leaves no file (export.c, export_pack.c)
 #ifndef REDDO2D_EXPORT_H
 #define REDDO2D_EXPORT_H
+#include "export_settings.h"
 #include "sheet.h"
 
 typedef struct Reddo2dExportCfg Reddo2dExportCfg;
@@ -32,6 +35,24 @@ typedef struct Reddo2dExportCfg Reddo2dExportCfg;
 // file that does not write. Its line goes into `line_out` and its step into `step_out`. The caller gives the refusal
 // its text through `sheet` (reddo2d_sheet.refusal_put)
 unsigned int reddo2d_export_data(const Reddo2dExportCfg *args);
+// The skeleton of the `length` bytes at `text` drawn by the settings `settings_read` into the files of `out`. An `out`
+// that ends with a `/` is a folder, which is there. Else it is the path of a single file, or the begin of each path.
+//
+// One file takes the name of the skeleton in a folder. A file for each animation takes the name of its animation, and a
+// file for each frame has the number of the frame after it. The name of the skin comes first where the export has more
+// than one skin.
+//
+// The current animation is `animation`, and the current skins are `skin` with the `pins` pinned skins at `pins_read`.
+// The current pose is `pose_read`, a pose of the world, and the setup pose where that is NULL. The cells come from
+// `owner` on the temporary tier and go back before the call returns.
+//
+// The answer is REDDO2D_READ, or a refusal of the read, of the art or of the paint, or one of these:
+// - REDDO2D_UNKNOWN for a format that is not of images.
+// - REDDO2D_NAME_UNKNOWN for a skin or an animation that the skeleton does not have.
+// - REDDO2D_RANGE for a range with no frame, or a scale or an fps of 0.
+// - REDDO2D_TABLE_FULL for more than 1048576 frames, and REDDO2D_TOO_LARGE for a side past REDDO2D_PNG_SIDE.
+// - REDDO2D_UNWRITTEN for a file that does not write, and REDDO2D_NO_CELL.
+unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args);
 
 struct Reddo2dExportCfg
 {
@@ -46,15 +67,23 @@ struct Reddo2dExportCfg
     const CellOwner *owner;
     unsigned int *line_out;
     unsigned int *step_out;
+    const Reddo2dExportSettings *settings_read;
+    unsigned int animation;
+    unsigned int skin;
+    const unsigned int *pins_read;
+    unsigned int pins;
+    const Reddo2dPose *pose_read;
 };
 
 typedef struct
 {
     unsigned int (*data)(const Reddo2dExportCfg *args);
+    unsigned int (*rendered)(const Reddo2dExportCfg *args);
 } Reddo2dExportNs;
-EMBED_TABLE_LAYOUT(Reddo2dExportNs, data);
+EMBED_TABLE_LAYOUT(Reddo2dExportNs, data, rendered);
 EMBED_TABLE_STORAGE Reddo2dExportNs reddo2d_export EMBED_UNUSED = {
     .data = reddo2d_export_data,
+    .rendered = reddo2d_export_rendered,
 };
 
 #endif
