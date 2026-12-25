@@ -345,7 +345,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_hover.init, GuiHoverCfg);
     EMBED_CALL(gui_signature.init, GuiSignatureCfg, .signature = &args->window->signature);
     EMBED_CALL(window_tip.init, TipCfg, .tip = &args->window->tip);
-    EMBED_CALL(gui_suggest.init, GuiSuggestCfg, .suggest = &args->window->suggest);
+    EMBED_CALL(gui_suggest.init, GuiSuggestCfg);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->rename);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->remote);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->words);
@@ -414,7 +414,7 @@ void gui_window_end(const GuiWindowCfg *args)
     window->terminal.frame[0] = NULL;
     window->terminal.frame[1] = NULL;
     EMBED_CALL(gui_hover.end, GuiHoverCfg);
-    window->suggest.panel = NULL;
+    EMBED_CALL(gui_suggest.end, GuiSuggestCfg);
     window->signature.panel = NULL;
     s_window = NULL;
     // no paint draws into a ground as the window lets its rasters go
@@ -3246,8 +3246,7 @@ static void window_wheel(const InputHandlerCfg *args)
                              ((units * step * (long long)GUI_SCROLL_NOTCH_ROWS) / (long long)WHEEL_UNITS));
         return;
     }
-    if (EMBED_CALL(gui_suggest_x.holds, GuiSuggestXCfg, .suggest_read = &window->suggest, .x = args->input->x,
-                   .y = args->input->y))
+    if (EMBED_CALL(gui_suggest.holds, GuiSuggestCfg, .x = args->input->x, .y = args->input->y))
     {
         servers_panels_wheel(&(ServersPanelsCfg){.rows = args->input->rows});
         EMBED_CALL(window_panels_take, GuiWindowCtx, .window = window);
@@ -6837,17 +6836,15 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_hover_raster.draw, GuiHoverRasterCfg, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
-    const CompletionPanel *const completions = args->window->suggest.panel;
-    args->window->suggest.rect = (Rect){0, 0, 0, 0};
-    args->window->suggest.list = (Rect){0, 0, 0, 0};
+    const CompletionPanel *const completions = EMBED_CALL(gui_suggest.shown, GuiSuggestCfg);
+    EMBED_CALL(gui_suggest.box_clear, GuiSuggestCfg);
     if ((completions != NULL) &&
         EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
                    .editor_read = &args->window->editor, .place = frame->editor, .cell = cell, .scale = frame->scale,
                    .line = completions->line, .col = completions->from, .rect = &anchor))
     {
-        EMBED_CALL(gui_suggest_raster.draw, GuiSuggestRasterCfg, .suggest = &args->window->suggest,
-                   .raster = args->window->raster, .palette = args->window->palette, .anchor = anchor,
-                   .bounds = frame->inside, .scale = frame->scale);
+        EMBED_CALL(gui_suggest_raster.draw, GuiSuggestRasterCfg, .raster = args->window->raster,
+                   .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     args->window->signature.rect = (Rect){0, 0, 0, 0};
     if ((args->window->signature.panel != NULL) && (args->window->editor.frame != NULL) &&
@@ -7230,14 +7227,12 @@ static void window_panels_take(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const int hovered = EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL;
-    const int suggested = window->suggest.panel != NULL;
+    const int suggested = EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) != NULL;
     const int signature_displayed = window->signature.panel != NULL;
     const int hover_displayed = EMBED_CALL(gui_hover.take, GuiHoverCfg);
-    window->suggest.panel = servers_panels_completion(&(ServersPanelsCfg){.panel = &window->completion_panel})
-                                ? &window->completion_panel
-                                : NULL;
+    const int suggest_displayed = EMBED_CALL(gui_suggest.take, GuiSuggestCfg);
     window->signature.panel = servers_panels_signature();
-    window->pending = (hover_displayed != hovered) || ((window->suggest.panel != NULL) != suggested) ||
+    window->pending = (hover_displayed != hovered) || (suggest_displayed != suggested) ||
                       ((window->signature.panel != NULL) != signature_displayed) || window->pending;
 }
 
@@ -7245,7 +7240,7 @@ static void window_panels_take(const GuiWindowCtx *args)
 static void window_panels_hide(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window;
-    if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (window->suggest.panel == NULL) &&
+    if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) == NULL) &&
         (window->signature.panel == NULL))
     {
         servers_panels_hide();

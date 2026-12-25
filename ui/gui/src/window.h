@@ -158,7 +158,6 @@ typedef struct WindowWindow
     GuiPane definitions_pane;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
     int definitions_job;
-    GuiSuggest suggest;
     GuiSignature signature;
     GuiRename rename;
     // the box of the far tree that open-remote asks for where its words name none. Then the far file whose text the
@@ -173,7 +172,6 @@ typedef struct WindowWindow
     int chord_ended;
     Tip tip;
     GuiTerminal terminal;
-    CompletionPanel completion_panel;
     unsigned long long caret_blink_start_ms;
     unsigned int caret_color;
     int caret_alone;

@@ -7,9 +7,56 @@
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/frame.h"
 
+// The completion of the program. It keeps the rows that the panels gave last, and the panel shown (NULL for none).
+// It also keeps the rectangles of the list, its rows and the detail pane that the call drew last
+typedef struct
+{
+    CompletionPanel held;
+    const CompletionPanel *panel;
+    Rect rect;
+    Rect list;
+    Rect detail;
+} GuiSuggest;
+
+static GuiSuggest s_suggest;
+
 void gui_suggest_init(const GuiSuggestCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->suggest, .val = 0, .bytes = sizeof(*args->suggest)});
+    (void)args;
+    memor.set(&(MemoriaCfg){.dst = &s_suggest, .val = 0, .bytes = sizeof(s_suggest)});
+}
+
+int gui_suggest_take(const GuiSuggestCfg *args)
+{
+    (void)args;
+    s_suggest.panel = servers_panels_completion(&(ServersPanelsCfg){.panel = &s_suggest.held}) ? &s_suggest.held : NULL;
+    return s_suggest.panel != NULL;
+}
+
+void gui_suggest_end(const GuiSuggestCfg *args)
+{
+    (void)args;
+    s_suggest.panel = NULL;
+}
+
+const CompletionPanel *gui_suggest_shown(const GuiSuggestCfg *args)
+{
+    (void)args;
+    return s_suggest.panel;
+}
+
+void gui_suggest_box_clear(const GuiSuggestCfg *args)
+{
+    (void)args;
+    s_suggest.rect = (Rect){0, 0, 0, 0};
+    s_suggest.list = (Rect){0, 0, 0, 0};
+}
+
+int gui_suggest_meets(const GuiSuggestCfg *args)
+{
+    return (s_suggest.panel != NULL) && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                                                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                                                       .one = s_suggest.rect, .other = args->rect));
 }
 
 typedef struct
@@ -19,17 +66,16 @@ typedef struct
     const char *type;
 } SuggestCtx;
 
-int gui_suggest_holds(const GuiSuggestXCfg *args)
+int gui_suggest_holds(const GuiSuggestCfg *args)
 {
-    return (args->suggest_read->panel != NULL) &&
-           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->suggest_read->rect, .x = args->x,
-                      .y = args->y);
+    return (s_suggest.panel != NULL) &&
+           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_suggest.rect, .x = args->x, .y = args->y);
 }
 
-int gui_suggest_row_at(const GuiSuggestXCfg *args)
+int gui_suggest_row_at(const GuiSuggestCfg *args)
 {
-    const CompletionPanel *const panel = args->suggest_read->panel;
-    const Rect list = args->suggest_read->list;
+    const CompletionPanel *const panel = s_suggest.panel;
+    const Rect list = s_suggest.list;
     if ((panel == NULL) || (panel->rows == 0u) || (list.height <= 0) ||
         !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = list, .x = args->x, .y = args->y))
     {
@@ -83,7 +129,7 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
     Rect anchor = args->anchor;
     Rect bounds = args->bounds;
     int scale = args->scale;
-    const CompletionPanel *const panel = args->suggest->panel;
+    const CompletionPanel *const panel = s_suggest.panel;
     if ((panel == NULL) || (panel->rows == 0u))
     {
         return;
@@ -138,18 +184,17 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
                  : 0;
     int pixel_width = list_width + detail_width;
     pixel_width = (pixel_width > bounds.width) ? bounds.width : pixel_width;
-    args->suggest->rect = EMBED_CALL(
+    s_suggest.rect = EMBED_CALL(
         panel_width.place, PanelWidthCfg, .anchor = anchor, .pixel_width = pixel_width, .pixel_height = list_height,
         .back = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_SUGGEST_BACK, .scale = scale),
         .bounds = bounds, .above = 0, .scale = scale);
-    args->suggest->list =
-        (Rect){args->suggest->rect.x, args->suggest->rect.y + pad_y, list_width, (int)rows * row_height};
-    args->suggest->detail = detailed ? (Rect){args->suggest->rect.x + list_width, args->suggest->rect.y,
-                                              pixel_width - list_width, list_height}
-                                     : (Rect){0, 0, 0, 0};
-    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = raster, .palette = palette, .rect = args->suggest->rect,
+    s_suggest.list = (Rect){s_suggest.rect.x, s_suggest.rect.y + pad_y, list_width, (int)rows * row_height};
+    s_suggest.detail =
+        detailed ? (Rect){s_suggest.rect.x + list_width, s_suggest.rect.y, pixel_width - list_width, list_height}
+                 : (Rect){0, 0, 0, 0};
+    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = raster, .palette = palette, .rect = s_suggest.rect,
                .scale = scale);
-    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->suggest->rect, .other = bounds);
+    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = s_suggest.rect, .other = bounds);
     const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size, .top = 0,
                                     .pixel_height = row_height);
     for (unsigned int row = 0u; row < rows; row += 1u)
@@ -158,8 +203,7 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
         CompletionRow read = {"", 0ULL, "", "", 0ULL, 0u};
         (void)servers_panels_completion_row(&(ServersPanelsCfg){.row = row, .out = &read});
         const CompletionRow *const item = &read;
-        const Rect row_rect = {args->suggest->list.x, args->suggest->list.y + ((int)row * row_height), list_width,
-                               row_height};
+        const Rect row_rect = {s_suggest.list.x, s_suggest.list.y + ((int)row * row_height), list_width, row_height};
         if (at == panel->chosen)
         {
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
@@ -211,8 +255,8 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
         const int line = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale);
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                      .one = (Rect){args->suggest->detail.x, args->suggest->detail.y + line, line,
-                                                    args->suggest->detail.height - (2 * line)},
+                                      .one = (Rect){s_suggest.detail.x, s_suggest.detail.y + line, line,
+                                                    s_suggest.detail.height - (2 * line)},
                                       .other = clip),
                    .color = palette->widget_line);
         const int detail_pad_x =
@@ -225,16 +269,15 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
         mmgr_line_ch(&text, '`');
         mmgr_line_put_n(&text, chosen->detail, (chosen->detail_length < PANEL_RUN) ? chosen->detail_length : PANEL_RUN);
         mmgr_line_ch(&text, '`');
-        const Rect detail_clip =
-            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                       .one = (Rect){args->suggest->detail.x + detail_pad_x, args->suggest->detail.y + detail_pad_y,
-                                     args->suggest->detail.width - (2 * detail_pad_x),
-                                     args->suggest->detail.height - (2 * detail_pad_y)},
-                       .other = clip);
+        const Rect detail_clip = EMBED_CALL(
+            raster_one.rect_intersect, RasterOneCfg,
+            .one = (Rect){s_suggest.detail.x + detail_pad_x, s_suggest.detail.y + detail_pad_y,
+                          s_suggest.detail.width - (2 * detail_pad_x), s_suggest.detail.height - (2 * detail_pad_y)},
+            .other = clip);
         (void)EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = raster, .palette = palette, .text = fenced,
-                         .length = mmgr_line_ok(&text) ? text.at : 0ULL, .x = args->suggest->detail.x + detail_pad_x,
-                         .y = args->suggest->detail.y + detail_pad_y,
-                         .pixel_width = args->suggest->detail.width - (2 * detail_pad_x), .scale = scale,
+                         .length = mmgr_line_ok(&text) ? text.at : 0ULL, .x = s_suggest.detail.x + detail_pad_x,
+                         .y = s_suggest.detail.y + detail_pad_y,
+                         .pixel_width = s_suggest.detail.width - (2 * detail_pad_x), .scale = scale,
                          .clip = detail_clip);
     }
 }

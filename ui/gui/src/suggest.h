@@ -11,7 +11,6 @@
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiSuggestRasterCfg GuiSuggestRasterCfg;
-typedef struct GuiSuggestXCfg GuiSuggestXCfg;
 typedef struct GuiSuggestCfg GuiSuggestCfg;
 
 // the sizes in unscaled pixels: a row's height, and the list's least and max width, 16rem and 26rem. Also the detail
@@ -31,28 +30,29 @@ typedef struct GuiSuggestCfg GuiSuggestCfg;
 #define GUI_SUGGEST_DETAIL_PAD_X 11
 #define GUI_SUGGEST_DETAIL_PAD_Y 6
 
-// The completion: the shown panel, NULL for none, with its rows read from the panels. Also the list's rectangle, the
-// rows' and the detail pane's, where the call drew them last
-typedef struct
-{
-    const CompletionPanel *panel;
-    Rect rect;
-    Rect list;
-    Rect detail;
-} GuiSuggest;
+// The completion is static state of suggest.c: the rows that the panels gave last, the panel shown and its rectangles
 
 // a completion that shows nothing
 void gui_suggest_init(const GuiSuggestCfg *args);
+// the rows read again from the servers' panels; 1 where a panel shows after the read
+int gui_suggest_take(const GuiSuggestCfg *args);
+// the panel shown goes, and the rows that the panels gave last stay
+void gui_suggest_end(const GuiSuggestCfg *args);
+// the panel shown, NULL for none
+const CompletionPanel *gui_suggest_shown(const GuiSuggestCfg *args);
+// the list's rectangles cleared before a frame draws the panels
+void gui_suggest_box_clear(const GuiSuggestCfg *args);
+// whether the list displayed meets `rect`
+int gui_suggest_meets(const GuiSuggestCfg *args);
 // whether the pixel at x, y is in the list or its detail pane
-int gui_suggest_holds(const GuiSuggestXCfg *args);
+int gui_suggest_holds(const GuiSuggestCfg *args);
 // the row's place among the items at x, y, into `at`. 1, or 0 where the pixel is on no row
-int gui_suggest_row_at(const GuiSuggestXCfg *args);
+int gui_suggest_row_at(const GuiSuggestCfg *args);
 // the list drawn for the prefix whose first cell is `anchor`, under its row inside `bounds` at `scale`. The detail pane
 // goes beside it where the chosen item has a detail. The call records the rectangles
 void gui_suggest_draw(const GuiSuggestRasterCfg *args);
 struct GuiSuggestRasterCfg
 {
-    GuiSuggest *suggest;
     Raster *raster;
     const Palette *palette;
     Rect anchor;
@@ -60,35 +60,33 @@ struct GuiSuggestRasterCfg
     int scale;
 };
 
-struct GuiSuggestXCfg
+struct GuiSuggestCfg
 {
-    const GuiSuggest *suggest_read;
     int x;
     int y;
     unsigned int *at;
-};
-
-struct GuiSuggestCfg
-{
-    GuiSuggest *suggest;
+    Rect rect;
 };
 
 typedef struct
 {
     void (*init)(const GuiSuggestCfg *args);
+    int (*take)(const GuiSuggestCfg *args);
+    void (*end)(const GuiSuggestCfg *args);
+    const CompletionPanel *(*shown)(const GuiSuggestCfg *args);
+    void (*box_clear)(const GuiSuggestCfg *args);
+    int (*meets)(const GuiSuggestCfg *args);
+    int (*holds)(const GuiSuggestCfg *args);
+    int (*row_at)(const GuiSuggestCfg *args);
 } GuiSuggestNs;
-EMBED_TABLE_LAYOUT(GuiSuggestNs, init);
+EMBED_TABLE_LAYOUT(GuiSuggestNs, init, take, end, shown, box_clear, meets, holds, row_at);
 EMBED_TABLE_STORAGE GuiSuggestNs gui_suggest EMBED_UNUSED = {
     .init = gui_suggest_init,
-};
-
-typedef struct
-{
-    int (*holds)(const GuiSuggestXCfg *args);
-    int (*row_at)(const GuiSuggestXCfg *args);
-} GuiSuggestXNs;
-EMBED_TABLE_LAYOUT(GuiSuggestXNs, holds, row_at);
-EMBED_TABLE_STORAGE GuiSuggestXNs gui_suggest_x EMBED_UNUSED = {
+    .take = gui_suggest_take,
+    .end = gui_suggest_end,
+    .shown = gui_suggest_shown,
+    .box_clear = gui_suggest_box_clear,
+    .meets = gui_suggest_meets,
     .holds = gui_suggest_holds,
     .row_at = gui_suggest_row_at,
 };

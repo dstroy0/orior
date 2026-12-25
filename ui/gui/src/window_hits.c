@@ -130,13 +130,12 @@ void window_hit_read(const GuiWindowCtx *args)
     input->hit = CLI_HIT_NONE;
     input->x = x;
     input->y = y;
-    if (EMBED_CALL(gui_suggest_x.row_at, GuiSuggestXCfg, .suggest_read = &window->suggest, .x = x, .y = y,
-                   .at = &input->index))
+    if (EMBED_CALL(gui_suggest.row_at, GuiSuggestCfg, .x = x, .y = y, .at = &input->index))
     {
         input->hit = CLI_HIT_SUGGEST_ROW;
         return;
     }
-    if (EMBED_CALL(gui_suggest_x.holds, GuiSuggestXCfg, .suggest_read = &window->suggest, .x = x, .y = y))
+    if (EMBED_CALL(gui_suggest.holds, GuiSuggestCfg, .x = x, .y = y))
     {
         input->hit = CLI_HIT_SUGGEST_LIST;
         return;
