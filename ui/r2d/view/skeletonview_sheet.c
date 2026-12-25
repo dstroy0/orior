@@ -159,8 +159,7 @@ EMBED_INLINE void sheet_cursor_put(const SkeletonviewCtx *args)
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
 }
 
-// A press on the name of a row of a timeline picks its tool. A press on the name of another row puts the cursor of the
-// text on its statement
+// A press on the name of a row selects its item in the tree. The name of a timeline picks its tool too
 EMBED_INLINE unsigned int sheet_name_pressed(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
@@ -168,10 +167,10 @@ EMBED_INLINE unsigned int sheet_name_pressed(const SkeletonviewCtx *args)
     if (tool != R2D_SKELETONVIEW_TOOLS)
     {
         EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = tool, .axes = shown->axes);
-        return WORK_TAKEN;
     }
-    EMBED_CALL(sheet_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->sheet[args->at].line);
-    return WORK_CURSOR;
+    const unsigned int answer = EMBED_CALL(skeletonview_item_press, SkeletonviewCtx, .work = args->work, .shown = shown,
+                                           .laid = args->laid, .line = shown->sheet[args->at].item);
+    return (answer == WORK_PASSED) ? WORK_TAKEN : answer;
 }
 
 unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
@@ -209,6 +208,12 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
     }
     if (index >= R2D_SKELETONVIEW_KEYS)
     {
+        // with the lock on, a press on a key selects its item, and the rows stay
+        const unsigned int item = shown->keys[index - R2D_SKELETONVIEW_KEYS].item;
+        const unsigned int picked = (shown->locked && !control)
+                                        ? EMBED_CALL(skeletonview_item_press, SkeletonviewCtx, .work = work,
+                                                     .shown = shown, .laid = laid, .line = item)
+                                        : WORK_PASSED;
         const unsigned long long line = EMBED_CALL(r2d_skeleton_sheet.keyed, R2dSkeletonEditorCfg,
                                                    .at = index - R2D_SKELETONVIEW_KEYS, .adds = control && !shift);
         if (!control || shift)
@@ -222,7 +227,10 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
             EMBED_CALL(r2d_skeleton_sheet.boxed, R2dSkeletonEditorCfg, .place = place.frame, .row_place = place.row,
                        .adds = 1);
         }
-        EMBED_CALL(sheet_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
+        if (picked == WORK_PASSED)
+        {
+            EMBED_CALL(sheet_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
+        }
         return WORK_CURSOR;
     }
     if ((index >= R2D_SKELETONVIEW_MARKS) && (index < R2D_SKELETONVIEW_MARKS + shown->sheet_rows))
@@ -232,7 +240,8 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
     }
     if ((index >= R2D_SKELETONVIEW_NAMES) && (index < R2D_SKELETONVIEW_NAMES + shown->sheet_rows))
     {
-        return EMBED_CALL(sheet_name_pressed, SkeletonviewCtx, .shown = shown, .at = index - R2D_SKELETONVIEW_NAMES);
+        return EMBED_CALL(sheet_name_pressed, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid,
+                          .at = index - R2D_SKELETONVIEW_NAMES);
     }
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->keys, .x = work->x, .y = work->y))
     {

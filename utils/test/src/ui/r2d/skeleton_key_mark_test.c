@@ -114,10 +114,11 @@ static void rows_used(const Reddo2dSkeleton *skeleton, void *context)
     const Reddo2dDopesheetKey keys[2] = {{.frame = 0u, .line = 8u}, {.frame = 5u, .part = 1u, .line = 11u}};
     const unsigned int lines[1] = {11u};
     R2dSkeletonSheetKey shown[2];
-    EMBED_CALL(r2d_skeleton_sheet_row.keyed, R2dSkeletonSheetRowCfg, .keys_read = keys, .count = 2u,
-               .lines_read = lines, .lines = 1u, .keys_out = shown);
+    EMBED_CALL(r2d_skeleton_sheet_row.keyed, R2dSkeletonSheetRowCfg, .skeleton_read = skeleton, .keys_read = keys,
+               .count = 2u, .lines_read = lines, .lines = 1u, .keys_out = shown);
     cli_check((shown[0].selected == 0u) && (shown[1].selected == 1u) && (shown[1].frame == 5u) && (shown[1].part == 1u),
               "a key at a selected line is lit");
+    cli_check((shown[0].item == 3u) && (made[0].item == 3u), "a key and a row have the line of their bone");
 }
 
 // the sample read, and `use` called with its skeleton

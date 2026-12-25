@@ -88,13 +88,10 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
     }
     if ((index >= R2D_SKELETONVIEW_CURVES) && (index < R2D_SKELETONVIEW_CURVES + shown->graph_rows))
     {
-        const ViewInput placed = {
-            .type = VIEW_POSITION, .row = shown->graph[index - R2D_SKELETONVIEW_CURVES].line - 1ULL, .column = 0ULL};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = shown->key, .input = &placed,
-                         .err_msg = &err_msg);
-        return WORK_CURSOR;
+        const unsigned int answer =
+            EMBED_CALL(skeletonview_item_press, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid,
+                       .line = shown->graph[index - R2D_SKELETONVIEW_CURVES].item);
+        return (answer == WORK_PASSED) ? WORK_TAKEN : answer;
     }
     const unsigned int plotted =
         EMBED_CALL(skeletonview_plot_press, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid);
@@ -142,9 +139,26 @@ unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args)
     {
         return WORK_PASSED;
     }
+    // a right press on a key selects its item, as in Spine
+    const unsigned int key = work->index - R2D_SKELETONVIEW_PLOT_KEYS;
+    unsigned int answer = WORK_PASSED;
+    if ((work->index >= R2D_SKELETONVIEW_PLOT_KEYS) && (key < args->shown->graph_key_count))
+    {
+        const R2dSkeletonEditorShown *const shown = args->shown;
+        unsigned int row = 0u;
+        while ((row < shown->graph_rows) && ((shown->graph[row].kind != REDDO2D_DOPESHEET_TIMELINE) ||
+                                             (key >= (shown->graph[row].first_key + shown->graph[row].keys))))
+        {
+            row += 1u;
+        }
+        answer = (row < shown->graph_rows)
+                     ? EMBED_CALL(skeletonview_item_press, SkeletonviewCtx, .work = work, .shown = shown,
+                                  .laid = args->laid, .line = shown->graph[row].item)
+                     : WORK_PASSED;
+    }
     const SkeletonviewPlotPlace share = EMBED_CALL(graph_share, SkeletonviewCtx, .work = work, .laid = args->laid);
     EMBED_CALL(r2d_skeleton_graph.held, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value);
-    return WORK_TAKEN;
+    return (answer == WORK_PASSED) ? WORK_TAKEN : answer;
 }
 
 int skeletonview_graph_dragged(const SkeletonviewCtx *args)

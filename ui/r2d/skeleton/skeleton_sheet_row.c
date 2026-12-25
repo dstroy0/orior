@@ -22,6 +22,8 @@ void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args)
         row->keys = from->keys;
         row->target = from->target;
         row->timeline = from->timeline;
+        row->item = EMBED_CALL(reddo2d_dopesheet_row.line, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
+                               .row = from);
         VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
         EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
                    .animation = args->animation, .row = from, .out = &name);
@@ -34,6 +36,17 @@ void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args)
     }
 }
 
+// the line of the statement of the item that the key `key` of `skeleton` keys
+static unsigned int row_key_item(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
+{
+    const Reddo2dDopesheetRow row = {.kind = REDDO2D_DOPESHEET_TIMELINE,
+                                     .target = key->target,
+                                     .timeline = key->timeline,
+                                     .attachment = EMBED_CALL(reddo2d_dopesheet_row.attachment, Reddo2dDopesheetRowCfg,
+                                                              .skeleton_read = skeleton, .key_read = key)};
+    return EMBED_CALL(reddo2d_dopesheet_row.line, Reddo2dDopesheetRowCfg, .skeleton_read = skeleton, .row = &row);
+}
+
 void r2d_skeleton_sheet_row_keyed(const R2dSkeletonSheetRowCfg *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
@@ -41,7 +54,9 @@ void r2d_skeleton_sheet_row_keyed(const R2dSkeletonSheetRowCfg *args)
         const Reddo2dDopesheetKey *const from = &args->keys_read[at];
         const int selected = EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->lines_read,
                                         .count = args->lines, .bytes = sizeof(unsigned int), .name = from->line);
-        args->keys_out[at] =
-            (R2dSkeletonSheetKey){from->frame, from->curve, from->line, (unsigned int)selected, from->part};
+        args->keys_out[at] = (R2dSkeletonSheetKey){
+            from->frame, from->curve,
+            from->line,  (unsigned int)selected,
+            from->part,  row_key_item(args->skeleton_read, &args->skeleton_read->keys[from->key])};
     }
 }

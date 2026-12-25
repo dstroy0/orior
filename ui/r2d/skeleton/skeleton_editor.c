@@ -18353,8 +18353,9 @@ static void sheet_rows_put(const Reddo2dSkeleton *skeleton, unsigned int animati
     SkeletonEditor *const editor = &s_skeleton_editor;
     EMBED_CALL(r2d_skeleton_sheet_row.made, R2dSkeletonSheetRowCfg, .skeleton_read = skeleton, .animation = animation,
                .rows_read = rows, .count = rows_count, .rows_out = editor->sheet);
-    EMBED_CALL(r2d_skeleton_sheet_row.keyed, R2dSkeletonSheetRowCfg, .keys_read = keys, .count = keys_count,
-               .lines_read = editor->selection, .lines = editor->selections, .keys_out = editor->keys);
+    EMBED_CALL(r2d_skeleton_sheet_row.keyed, R2dSkeletonSheetRowCfg, .skeleton_read = skeleton, .keys_read = keys,
+               .count = keys_count, .lines_read = editor->selection, .lines = editor->selections,
+               .keys_out = editor->keys);
     editor->sheet_rows = rows_count;
     editor->key_count = keys_count;
 }

@@ -24,7 +24,7 @@ void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args);
 // have their `slot`, their attachment and their skin
 void reddo2d_dopesheet_row_whole(const Reddo2dDopesheetRowCfg *args);
 // The line of the statement of the item of the row `row`: the bone, the `slot`, the attachment, the constraint or the
-// event. The line of the row for the overview and for the draw order
+// event. The overview has the line of the animation, and the draw order has 0
 unsigned int reddo2d_dopesheet_row_line(const Reddo2dDopesheetRowCfg *args);
 
 struct Reddo2dDopesheetRowCfg

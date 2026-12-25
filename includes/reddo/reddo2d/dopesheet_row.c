@@ -186,7 +186,11 @@ unsigned int reddo2d_dopesheet_row_line(const Reddo2dDopesheetRowCfg *args)
     {
         return attachment->line;
     }
-    switch ((row->kind == REDDO2D_DOPESHEET_OVERVIEW) ? 0u : REDDO2D_SKELETON_KIND(row->target))
+    if (row->kind == REDDO2D_DOPESHEET_OVERVIEW)
+    {
+        return row->line;
+    }
+    switch (REDDO2D_SKELETON_KIND(row->target))
     {
     case REDDO2D_SKELETON_BONE:
         return skeleton->bones[index].line;
@@ -197,6 +201,6 @@ unsigned int reddo2d_dopesheet_row_line(const Reddo2dDopesheetRowCfg *args)
     case REDDO2D_SKELETON_EVENT:
         return skeleton->events[index].line;
     default:
-        return row->line;
+        return 0u;
     }
 }

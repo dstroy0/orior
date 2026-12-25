@@ -1155,8 +1155,14 @@ expanded row stays expanded at each new bake.
 
 A press on the ruler shows its frame. A press on a key selects it, shows its frame, and puts the cursor on its statement.
 A press on a key of the overview or of a record selects each key under it, as in Spine.
-A press on the name of a timeline picks its tool, and a press on another name puts the cursor on its statement. The
-wheel scrolls the rows.
+The wheel scrolls the rows.
+
+A press on the name of a row selects its item in the tree, as in Spine. The name of the animation selects the animation.
+The name of a bone selects the bone, and the name of a timeline selects its item. With Ctrl, the press puts the item
+into the selection or out of it. The name of a bone transform picks its tool too. A right press on the name of a bone
+expands or collapses it.
+
+With the lock on, a press on a key selects its item, and the rows stay.
 
 A press with Ctrl adds a key to the selection, or takes it out of the selection. Ctrl+A selects each key of the row of
 the last press on a key. Where the selection holds each of them, Ctrl+A selects each key on show. A drag in empty room
@@ -1184,8 +1190,11 @@ them in the file. A `time` with no key after it goes. The lines under a key move
 drag.
 
 The tab Graph stands beside the tab Dopesheet, and one of them is on show. The Graph shows a curve for each value of
-each timeline under the selected bones. With no selected bone, it shows the curves of each bone. The name of each row stands at the left after its dot, and a press on a dot shows or hides its curves. The plot
-puts the frame across and the value up.
+each timeline under the selected bones. With no selected bone, it shows the curves of each bone. The plot puts the
+frame across and the value up.
+
+The name of each row stands at the left after its dot, and a press on a dot shows or hides its curves. A press on a name
+selects its item, and a right press on a key of the plot selects the item of the key.
 
 Frame fits the plot to the selected keys, and Auto fits it to each curve on show at each read. The wheel zooms the plot
 round the pointer. A right drag pans it, and Alt with a right drag zooms each axis apart.

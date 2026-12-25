@@ -78,6 +78,10 @@ unsigned int skeletonview_sheet_right_press(const SkeletonviewCtx *args)
     {
         return WORK_PASSED;
     }
+    // the call changes nothing for a row that does not expand, and the number of another part is past the rows
+    EMBED_CALL(r2d_skeleton_sheet.expanded, R2dSkeletonEditorCfg,
+               .at = (work->index >= R2D_SKELETONVIEW_NAMES) ? (work->index - R2D_SKELETONVIEW_NAMES)
+                                                             : R2D_SKELETON_EDITOR_SHEET_ROWS);
     const SkeletonviewPlotPlace share = EMBED_CALL(sheet_share, SkeletonviewCtx, .work = work, .laid = laid);
     EMBED_CALL(r2d_skeleton_sheet.pan_held, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value);
     return WORK_TAKEN;

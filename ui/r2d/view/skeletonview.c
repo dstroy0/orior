@@ -682,10 +682,6 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     return EMBED_CALL(skeletonview_bone_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
 }
 
-// A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
-// Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. On the
-// visibility dot of a bone it takes each dot under it too. In the viewport it holds the viewport for a pan
-// (skeletonview_camera.c). Elsewhere the view passes it
 // With Double click shortcuts off, the second press of a double press is one more press
 static unsigned int skeletonview_press_counted(const WorkCfg *args)
 {
@@ -700,6 +696,10 @@ static unsigned int skeletonview_press_counted(const WorkCfg *args)
     return skeletonview_press(&once);
 }
 
+// A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
+// Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. On the
+// visibility dot of a bone it takes each dot under it too. In the viewport it holds the viewport for a pan
+// (skeletonview_camera.c). Elsewhere the view passes it
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
     // in a drag of a row, a right press opens and closes rows alone
@@ -756,7 +756,8 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
         return WORK_TAKEN;
     }
     return (shown.tab == R2D_SKELETON_EDITOR_GRAPH)
-               ? EMBED_CALL(skeletonview_graph_right_press, SkeletonviewCtx, .work = args, .laid = &laid)
+               ? EMBED_CALL(skeletonview_graph_right_press, SkeletonviewCtx, .work = args, .shown = &shown,
+                            .laid = &laid)
                : EMBED_CALL(skeletonview_sheet_right_press, SkeletonviewCtx, .work = args, .laid = &laid);
 }
 

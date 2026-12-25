@@ -635,6 +635,10 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args);
 // The press on the row `at` of the tree. Set Parent and Add to Skin take it while one of them is on. Else it picks the
 // row and puts the cursor on its statement
 unsigned int skeletonview_row_press(const SkeletonviewCtx *args);
+// The press on a name of the Dopesheet or of the Graph, whose item has its statement at the line `line`. It is the
+// press on the row of the item in the tree, and Ctrl puts the item into the selection or out of it. The line 0 is
+// Draw Order. WORK_PASSED where no row has the line (skeletonview_item.c)
+unsigned int skeletonview_item_press(const SkeletonviewCtx *args);
 // The press of the middle button on the row `at` of the tree. On a folder it selects the records in it, and a double
 // press selects those of its folders too. WORK_PASSED for another row (skeletonview_outlines.c)
 unsigned int skeletonview_row_middle_press(const SkeletonviewCtx *args);
@@ -1239,8 +1243,8 @@ int skeletonview_sheet_frame_x(const SkeletonviewCtx *args);
 int skeletonview_sheet_place_x(const SkeletonviewCtx *args);
 // the column of the Dopesheet under the place `x`, with its fraction (skeletonview_sheet_view.c)
 float skeletonview_sheet_column(const SkeletonviewCtx *args);
-// A press of the right button on the ruler, the names or the keys of the Dopesheet holds them for a pan. WORK_PASSED
-// elsewhere (skeletonview_sheet_view.c)
+// A press of the right button on the ruler, the names or the keys of the Dopesheet holds them for a pan. On the name of
+// a bone it expands or collapses the bone. WORK_PASSED elsewhere (skeletonview_sheet_view.c)
 unsigned int skeletonview_sheet_right_press(const SkeletonviewCtx *args);
 // The pointer of `work` pans the Dopesheet of the hold. 1, or 0 with no hold (skeletonview_sheet_view.c)
 int skeletonview_sheet_dragged(const SkeletonviewCtx *args);
