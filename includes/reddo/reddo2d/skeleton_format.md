@@ -238,7 +238,7 @@ weights as the vertices of a mesh take them. A path has two knots at least.
 
 `closed true` joins the last knot to the first. With `constantSpeed true`, the default, the constraint measures the
 curves in the world. Else `lengths` gives the length from the start of the path to the end of each curve, one for each
-knot.
+knot. An export to Spine gives each path its `lengths`. It measures a path with none in the setup pose.
 
 A shape draws with its color, `color <rrggbbaa>`, and fills. With `stroke <width>`, a shape draws its edge with a
 round pen of that width.

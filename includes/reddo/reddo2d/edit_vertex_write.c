@@ -98,18 +98,8 @@ static void edit_write_lengths(const Reddo2dEditCfg *args, const char *blank, un
         return;
     }
     const unsigned int knots = set->vertices / 3u;
-    const unsigned int numbers = 2u * set->vertices;
-    const int closed = set->closed != 0u;
-    const unsigned int curves = closed ? knots : (knots - 1u);
-    const unsigned int count = closed ? (numbers + 2u) : (numbers - 4u);
-    float world[(2u * REDDO2D_EDIT_VERTICES) + 2u];
     float lengths[REDDO2D_EDIT_VERTICES / 3u];
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        world[at] = set->world[(at + 2u) % numbers];
-    }
-    const float whole = pose_path_measured(world, curves, lengths);
-    lengths[knots - 1u] = closed ? lengths[knots - 1u] : whole;
+    pose_path_lengths(set->world, set->vertices, set->closed != 0u, lengths);
     VerbaLinea *const out = args->out;
     mmgr_line_ch(out, '\n');
     (void)mmgr_line_put_n(out, blank, indent);

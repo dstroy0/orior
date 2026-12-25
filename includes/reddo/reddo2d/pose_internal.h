@@ -96,6 +96,9 @@ void pose_path_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char
 // measures them. Each curve is eight numbers, a knot, two handles and a knot, and the next curve begins at its last
 // knot. The answer is the length of the whole path (pose_path.c)
 float pose_path_measured(const float *world, unsigned int count, float *curves);
+// The `lengths` of the path with `vertices` vertices at the world places `places`, one for each knot, as the file gives
+// them. `closed` is 1 for a closed path. The last length of an open path is that of the whole path (pose_path.c)
+void pose_path_lengths(const float *places, unsigned int vertices, int closed, float *lengths);
 // The physics constraint `constraint` of the skeleton of the pose applied, by the physics and the mode of the pose. Its
 // bone takes a 1 in `moved` (pose_physics.c)
 void pose_physics_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);

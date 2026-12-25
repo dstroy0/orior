@@ -5,6 +5,7 @@
 // and puts its member on the JSON (spine_write_row.c). The export's own sources alone include this
 #ifndef REDDO2D_SPINE_WRITE_INTERNAL_H
 #define REDDO2D_SPINE_WRITE_INTERNAL_H
+#include "pose.h"
 #include "skeleton_internal.h"
 #include "spine_write.h"
 
@@ -42,6 +43,9 @@ typedef struct
 // `notes` is the line of the notes, NULL for an export that refuses what the version does not hold. `newest` is the
 // ruleset of the newest version. `lost` has each thing that has its note, with their count.
 //
+// `pose` is the setup pose with each bone active, which measures a path with no `lengths`. It is NULL up to the first
+// of those paths, and `owner` owns its cell.
+//
 // Where `pretty` is 1, each member has a line of its own, with a tab for each bracket round it. `depth` is the count of
 // the open brackets. `nested` is 1 where the last element of the open bracket is a bracket. A list of numbers stays on
 // one line
@@ -64,6 +68,8 @@ typedef struct
     int pretty;
     unsigned int depth;
     int nested;
+    Reddo2dPose *pose;
+    const CellOwner *owner;
 } SpineWrite;
 
 // a text of a source under its key, with its length. A NULL text is not there

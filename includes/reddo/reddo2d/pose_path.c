@@ -143,6 +143,22 @@ float pose_path_measured(const float *world, unsigned int count, float *curves)
     return length;
 }
 
+void pose_path_lengths(const float *places, unsigned int vertices, int closed, float *lengths)
+{
+    const unsigned int knots = vertices / 3u;
+    const unsigned int numbers = 2u * vertices;
+    const unsigned int curves = closed ? knots : (knots - 1u);
+    const unsigned int count = closed ? (numbers + 2u) : (numbers - 4u);
+    float world[(2u * REDDO2D_PATH_VERTICES) + 2u];
+    // the first knot begins the walk, and the handle before it ends a closed one
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        world[at] = places[(at + 2u) % numbers];
+    }
+    const float whole = pose_path_measured(world, curves, lengths);
+    lengths[knots - 1u] = closed ? lengths[knots - 1u] : whole;
+}
+
 // The length to the end of each of the 10 parts of the curve `w`, as Spine measures them. The answer is the length of
 // the curve
 static float path_parts_measured(PathWork *work, const float *w)

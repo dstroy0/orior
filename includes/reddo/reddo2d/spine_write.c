@@ -6,6 +6,7 @@
 // animations come last (spine_write_animation.c)
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "pose_internal.h"
 #include "spine_write_internal.h"
 
 // The numbers of the head: x, the bottom of the box, its sides, the frames in a second, and the scale of reference.
@@ -278,6 +279,33 @@ static SpineWriteList spine_listed(const SpineWrite *write, const char *key, uns
     return (SpineWriteList){.key = key, .numbers = &write->skeleton->numbers[first], .count = count};
 }
 
+// The `lengths` of the path `path` into `lengths`, measured in the setup pose. A path of constant speed can have none
+// in the text, and each version of Spine takes one for each knot. The first of those paths makes the pose
+static void spine_path_measured(SpineWrite *write, const Reddo2dAttachment *path, float *lengths)
+{
+    const Reddo2dSkeleton *const skeleton = write->skeleton;
+    if (write->pose == NULL)
+    {
+        write->pose = (Reddo2dPose *)g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), write->owner);
+        spine_write_refused(write, write->pose == NULL, REDDO2D_NO_CELL);
+        if (write->pose == NULL)
+        {
+            return;
+        }
+        EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = write->pose,
+                   .skin = REDDO2D_NONE, .every_bone = 1u);
+        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = write->pose);
+    }
+    float places[2u * REDDO2D_PATH_VERTICES];
+    // the place of an attachment in its table is below REDDO2D_ATTACHMENTS
+    write->pose->slots[path->slot].attachment = (unsigned int)(path - skeleton->attachments);
+    if (EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = write->pose, .slot = path->slot,
+                   .positions_out = places, .room = 2u * REDDO2D_PATH_VERTICES) != 0u)
+    {
+        pose_path_lengths(places, path->vertices, path->value[REDDO2D_ATTACHMENT_CLOSED] != 0.0, lengths);
+    }
+}
+
 // The attachment `attachment` as the member of its name
 static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *attachment)
 {
@@ -329,10 +357,16 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
                               ? spine_listed(write, "edges", attachment->first_edge, attachment->edges)
                               : (SpineWriteList){.key = NULL};
     }
+    float lengths[REDDO2D_PATH_VERTICES / 3u] = {0.0f};
     if (path)
     {
         source.lists[1] = spine_listed(write, "lengths", attachment->first_length, attachment->lengths);
-        spine_write_refused(write, attachment->lengths != (attachment->vertices / 3u), REDDO2D_WORD_COUNT);
+        if (attachment->lengths == 0u)
+        {
+            spine_path_measured(write, attachment, lengths);
+            source.lists[1] =
+                (SpineWriteList){.key = "lengths", .numbers = lengths, .count = attachment->vertices / 3u};
+        }
     }
     spine_write_opened(write, attachment->name, '{');
     spine_write_record_put(write, record, &source);
@@ -473,7 +507,8 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
                         .first = 1,
                         .bones = names,
                         .slots = names + bones,
-                        .answer = REDDO2D_READ};
+                        .answer = REDDO2D_READ,
+                        .owner = args->owner};
     SpineName *const sorted = names + bones + slots;
     write.answer = spine_names_found(&write, 1, names, sorted, bones, args->owner);
     write.answer = (write.answer == REDDO2D_READ)
@@ -495,6 +530,10 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
         spine_write_animations(&write, args->owner);
         spine_write_closed(&write, '}');
         mmgr_line_ch(write.out, '\n');
+    }
+    if (write.pose != NULL)
+    {
+        g_platform_guard->buf_release(write.pose, args->owner);
     }
     g_platform_guard->buf_release(names, args->owner);
     // the line of a text past its bound fills, and its bytes are then not whole

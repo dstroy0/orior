@@ -330,10 +330,7 @@ static void refusals_checked(void)
     static const CheckRefusal s_refusals[] = {
         {"skeleton a\nbone root\nslot root.a\nskin default\nattachment root.a.b region\ndot 0 0 color ff0000ff stroke "
          "2\nend\nend\n",
-         REDDO2D_UNKNOWN, 5u, "a region that draws shapes is a refusal at its line"},
-        {"skeleton a\nbone root\nslot root.a\nskin default\nattachment root.a.b path\nvertices 0 0 1 1 2 2 3 3 4 4 5 "
-         "5\nend\nend\n",
-         REDDO2D_WORD_COUNT, 5u, "a path with no lengths is a refusal at its line"}};
+         REDDO2D_UNKNOWN, 5u, "a region that draws shapes is a refusal at its line"}};
     for (unsigned int at = 0u; at < (sizeof(s_refusals) / sizeof(s_refusals[0])); at += 1u)
     {
         const CheckRefusal *const refusal = &s_refusals[at];
@@ -350,6 +347,49 @@ static void refusals_checked(void)
     }
 }
 
+// A path that the check exports: its text and the list of its lengths in the JSON
+typedef struct
+{
+    const char *text;
+    const char *lengths;
+    const char *what;
+} CheckPath;
+
+// A path of constant speed with no `lengths` in its text takes them from the setup pose. The bones have a scale of 2, a
+// place across, and a second bone for the weights
+static void paths_checked(void)
+{
+    static const CheckPath s_paths[] = {
+        {"skeleton a\nbone root scaleX 2 scaleY 2\nslot root.a\nskin default\nattachment root.a.b path\n"
+         "vertices -1 0 0 0 1 0 2 0 3 0 4 0 5 0 6 0 7 0\nend\nend\n",
+         "\"lengths\":[6,12,12]", "an open path takes the length to the end of each curve, and then the whole length"},
+        {"skeleton a\nbone root\nslot root.a\nskin default\nattachment root.a.b path closed true\n"
+         "vertices 1 0 0 0 1 0 2 0 3 0 2 0\nend\nend\n",
+         "\"lengths\":[3,6]", "a closed path takes the length of the curve back to its start too"},
+        {"skeleton a\nbone root\nbone root.far x 30\nslot root.a\nskin default\nattachment root.a.b path\n"
+         "vertices 1 root -1 0 1 1 root 0 0 1 1 root 10 0 1\nvertices 1 root.far -10 0 1 1 root.far 0 0 1 1 root.far 9 "
+         "0 "
+         "1\nend\nend\n",
+         "\"lengths\":[30,30]", "a path with weights takes its lengths from the places of its bones"}};
+    for (unsigned int at = 0u; at < (sizeof(s_paths) / sizeof(s_paths[0])); at += 1u)
+    {
+        const CheckPath *const path = &s_paths[at];
+        PlatformText json;
+        platform_text_begun(&json, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        unsigned int line = 0u;
+        // a text of the check is a few hundred bytes at most
+        const unsigned int length =
+            (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path->text, .cap = 4096u);
+        const unsigned int answer = exported(path->text, length, &json, &line);
+        cli_check((answer == REDDO2D_READ) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = platform_text_bytes(&json),
+                                                         .cap = platform_text_size(&json), .other = path->lengths,
+                                                         .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                                                 .src = path->lengths, .cap = 64u)),
+                  path->what);
+        platform_text_ended(&json);
+    }
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -362,5 +402,6 @@ int program_main(int word_count, char **words)
     forms_checked();
     samples_checked();
     refusals_checked();
+    paths_checked();
     return cli_on_check();
 }
