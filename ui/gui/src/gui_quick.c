@@ -282,7 +282,7 @@ unsigned int gui_quick_hit(const GuiQuickCfg *args)
     EMBED_CALL(cli_quick.view, CliQuickCfg, .view_out = &view);
     if (!view.open)
     {
-        return CLI_HIT_NONE;
+        return WINDOW_HIT_NONE;
     }
     const QuickLayout layout = EMBED_CALL(quick_layout, QuickCtx, .frame = args->frame, .view = &view);
     if ((layout.row_height > 0) &&
@@ -290,11 +290,11 @@ unsigned int gui_quick_hit(const GuiQuickCfg *args)
     {
         // a pixel inside the rows is on a row that is not negative
         *args->index_out = view.scroll + (unsigned int)((args->y - layout.rows.y) / layout.row_height);
-        return CLI_HIT_QUICK_ROW;
+        return WINDOW_HIT_QUICK_ROW;
     }
     return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = layout.box, .x = args->x, .y = args->y)
-               ? CLI_HIT_QUICK_BOX
-               : CLI_HIT_QUICK_OUTSIDE;
+               ? WINDOW_HIT_QUICK_BOX
+               : WINDOW_HIT_QUICK_OUTSIDE;
 }
 
 int gui_quick_key(const GuiQuickCfg *args)

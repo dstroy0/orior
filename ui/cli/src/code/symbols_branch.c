@@ -52,7 +52,7 @@ unsigned long long cli_branch_stamp(const SymbolsCtx *args)
 EMBED_INLINE int cli_branch_seen_run(const SymbolsCtx *args)
 {
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
-    if (file == CLI_BRANCHES_MAX)
+    if (file == BRANCHES_MAX)
     {
         return 0;
     }
@@ -75,11 +75,11 @@ static int cli_tree_has_file_run(const SymbolsPathNameCfg *args)
 {
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
     CliTreeBranch branch = {0};
-    if (file != CLI_BRANCHES_MAX)
+    if (file != BRANCHES_MAX)
     {
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
     }
-    const int has = (file != CLI_BRANCHES_MAX) && !branch.folder;
+    const int has = (file != BRANCHES_MAX) && !branch.folder;
     return has;
 }
 
@@ -95,11 +95,11 @@ static int cli_tree_has_folder_run(const SymbolsPathNameCfg *args)
 {
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
     CliTreeBranch branch = {0};
-    if (file != CLI_BRANCHES_MAX)
+    if (file != BRANCHES_MAX)
     {
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
     }
-    const int has = (file != CLI_BRANCHES_MAX) && branch.folder;
+    const int has = (file != BRANCHES_MAX) && branch.folder;
     return has;
 }
 

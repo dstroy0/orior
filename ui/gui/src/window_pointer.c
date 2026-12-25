@@ -27,6 +27,7 @@
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/backdrop.h"
 #include "../../../includes/window/controls.h"
+#include "../../../includes/window/faces.h"
 #include "../../../includes/window/lights.h"
 #include "../../../includes/window/pages.h"
 #include "../../../includes/window/reader_bar.h"
@@ -89,7 +90,6 @@
 #include "definitions.h"
 #include "diffview.h"
 #include "explorer.h"
-#include "faces.h"
 #include "git.h"
 #include "gutter.h"
 #include "mergeview.h"
@@ -127,7 +127,7 @@ unsigned long long window_glide_due_ms(const GuiWindowCtx *args)
     {
         if (args->window_read->glide[hand].active)
         {
-            return clock_milliseconds() + GUI_STAGE_MS;
+            return clock_milliseconds() + WINDOW_STAGE_MS;
         }
     }
     return 0ULL;
@@ -214,7 +214,7 @@ int window_pointer_surface_called(const GuiWindowPointerCfg *args)
     {
         return 0;
     }
-    const unsigned int border = EMBED_CALL(gui_chrome.pointer_shape, GuiChromeCfg, .hit = args->hit);
+    const unsigned int border = EMBED_CALL(window_chrome.pointer_shape, WindowChromeCfg, .hit = args->hit);
     return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = input->x, .y = input->y,
                       .shape = (border != POINTER_SHAPES) ? border : POINTER_ARROW, .shown = 1);
 }
@@ -236,7 +236,8 @@ unsigned int window_preferences_hit_called(const GuiWindowInputCfg *args)
     Rect client[WINDOW_HIT_CLIENTS];
     ViewHits hits = {.client = client};
     EMBED_CALL(gui_window_table.preferences_hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
-    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
+    return EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = args->input->x,
+                      .y = args->input->y);
 }
 
 void window_hits_called(const GuiWindowHitsCfg *args)
@@ -259,7 +260,7 @@ void window_hits_called(const GuiWindowHitsCfg *args)
     }
     hits->clients = clients;
     // the window's sizes, the controls, the eye, the bar's tools and the caption
-    EMBED_CALL(gui_chrome.hits, GuiChromeCfg, .chrome_read = &window->chrome, .frame_read = frame, .hits = hits,
+    EMBED_CALL(window_chrome.hits, WindowChromeCfg, .chrome_read = &window->chrome, .frame_read = frame, .hits = hits,
                .time_ms = clock_milliseconds());
     // the reader's toolbar row is the client's, its buttons and the room between them
     hits->client[hits->clients] = frame->reader_bar;
@@ -271,5 +272,6 @@ unsigned int window_hit_called(const GuiWindowInputCfg *args)
     Rect client[WINDOW_HIT_CLIENTS];
     ViewHits hits = {.client = client};
     EMBED_CALL(gui_window_table.hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
-    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
+    return EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = args->input->x,
+                      .y = args->input->y);
 }

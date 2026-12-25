@@ -29,8 +29,8 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     const double step = 22.0 / arith_root(3.0) / arith_root(8.0);
 
@@ -76,25 +76,26 @@ int program_main(int word_count, char **words)
 
     // the loop's stages
     LatticeStageAt at = lattice_stage(0.0);
-    cli_check((at.type == LATTICE_SIDED) && (at.angle == 0.0) && (at.part == 0.0),
+    // a type of the lattice is a small number, which a double holds whole
+    cli_check((at.type == (double)LATTICE_SIDED) && (at.angle == 0.0) && (at.part == 0.0),
               "the loop begins at rest, the left side ordered");
     at = lattice_stage(36.0);
-    cli_check((at.type == LATTICE_SPREAD) && adjacent(at.front, 0.55, 1e-9) && adjacent(at.part, 0.5, 1e-9),
+    cli_check((at.type == (double)LATTICE_SPREAD) && adjacent(at.front, 0.55, 1e-9) && adjacent(at.part, 0.5, 1e-9),
               "halfway through the spread the front is halfway across the ramp, eased");
     at = lattice_stage(66.0);
-    cli_check((at.type == LATTICE_WHOLE) && adjacent(at.part, 0.5, 1e-9),
+    cli_check((at.type == (double)LATTICE_WHOLE) && adjacent(at.part, 0.5, 1e-9),
               "halfway through the inversion the whole lattice is half loose");
     at = lattice_stage(90.0);
-    cli_check((at.type == LATTICE_GATHER) && adjacent(at.angle, LATTICE_PI / 2.0, 1e-9),
+    cli_check((at.type == (double)LATTICE_GATHER) && adjacent(at.angle, LATTICE_PI / 2.0, 1e-9),
               "the gathering orders from the top");
     at = lattice_stage(120.0);
-    cli_check((at.type == LATTICE_SIDED) && adjacent(at.angle, LATTICE_PI * 0.75, 1e-9),
+    cli_check((at.type == (double)LATTICE_SIDED) && adjacent(at.angle, LATTICE_PI * 0.75, 1e-9),
               "halfway through the first turn the side is at three eighths");
     at = lattice_stage(152.0);
-    cli_check((at.type == LATTICE_SIDED) && adjacent(at.angle, LATTICE_PI * 1.25, 1e-9),
+    cli_check((at.type == (double)LATTICE_SIDED) && adjacent(at.angle, LATTICE_PI * 1.25, 1e-9),
               "the second turn counts the first");
     at = lattice_stage(200.0);
-    cli_check((at.type == LATTICE_SIDED) && (at.angle == 0.0) && (at.part == 0.0),
+    cli_check((at.type == (double)LATTICE_SIDED) && (at.angle == 0.0) && (at.part == 0.0),
               "the loop comes round after two hundred seconds");
 
     // the shades
@@ -112,30 +113,32 @@ int program_main(int word_count, char **words)
     lattice_shaded(&pens, &shades);
     cli_check(shades.color[0] == 0x800000ffu, "the first shade is the first pen, red first in memory and the ink last");
     cli_check(shades.color[LATTICE_SHADES - 1u] == 0x80ff0000u, "the last shade is the last pen");
-    cli_check(adjacent(shades.radius[0], 1.0 * LATTICE_FITS, 1e-6) &&
-                  adjacent(shades.radius[LATTICE_SHADES - 1u], 2.0 * LATTICE_FITS, 1e-6),
+    // each cast widens a float to a double, which holds it whole
+    cli_check(adjacent((double)shades.radius[0], 1.0 * LATTICE_FITS, 1e-6) &&
+                  adjacent((double)shades.radius[LATTICE_SHADES - 1u], 2.0 * LATTICE_FITS, 1e-6),
               "a shade's radius is the pen's at the share that fits");
     cli_check((shades.color[128] & 0xffu) < 0xffu && (shades.color[128] & 0xffu) > 0u,
               "a shade between two pens blends them");
 
     // moved
     cli_check(lattice_position(CHECK_ENTRY, 100.0, 50.0) == 242u, "the lattice is positioned over 100 by 50 again");
-    cli_check(lattice_dots_moved(lattice, 100.0, 50.0, 0.0, &shades), "the dots are moved at the loop's start");
-    cli_check(adjacent(lattice->dots[0].across, step / 2.0, 1e-5) &&
-                  adjacent(lattice->dots[0].down, step / 2.0, 1e-5) &&
+    cli_check(lattice_dots_moved(lattice, 100.0, 50.0, 0.0, &shades) != 0u, "the dots are moved at the loop's start");
+    cli_check(adjacent((double)lattice->dots[0].across, step / 2.0, 1e-5) &&
+                  adjacent((double)lattice->dots[0].down, step / 2.0, 1e-5) &&
                   ((lattice->dots[0].color & 0x00ffffffu) == (shades.color[0] & 0x00ffffffu)),
               "a point on the ordered side is at its origin in the first shade's color");
     cli_check((lattice->dots[0].color >> 24u) == 0u,
               "a point at its origin among neighbors at theirs has no ink: it fades into the ground");
     const LatticeDot *const last = &lattice->dots[241];
     const double reach = LATTICE_REACH / LATTICE_OFFSET_MAX;
-    cli_check(adjacent(last->across, step / 2.0 + 21.0 * step + lattice->offsets[241u * 2u] * reach, 1e-4) &&
-                  (last->color == shades.color[LATTICE_SHADES - 1u]),
-              "a point on the disordered side is moved by its offset's share of the reach in the last shade");
+    cli_check(
+        adjacent((double)last->across, step / 2.0 + 21.0 * step + (double)lattice->offsets[241u * 2u] * reach, 1e-4) &&
+            (last->color == shades.color[LATTICE_SHADES - 1u]),
+        "a point on the disordered side is moved by its offset's share of the reach in the last shade");
 
     // displayed
     cli_check(!lattice_shows(0.0, 15.0), "the loop shows no change through the rest");
-    cli_check(lattice_shows(0.0, 30.0), "the loop shows a change through the spread");
+    cli_check(lattice_shows(0.0, 30.0) != 0u, "the loop shows a change through the spread");
     const double after = lattice_displayed_after(0.0, 0.0);
     cli_check((after >= 16.0) && (after <= 20.0), "the first change shows soon after the spread begins");
     cli_check(lattice_displayed_after(0.0, after + 0.1) >= after + 0.1,

@@ -22,10 +22,10 @@
 // and sizes are in hundredths of a point
 #include "preview_latex.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/font/font_families.h"
 #include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/utf8/utf8.h"
-#include "../print/font_families.h"
 #include "../text/sort.h"
 #include "latex_faces.h"
 #include "latex_metrics.h"
@@ -13063,7 +13063,7 @@ static int faces_named(const char *folder, const char *text, unsigned int length
         }
         const char *const family[1][4] = {{name, "", "", ""}};
         char paths[4][PATH_MAX_LEN];
-        EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = family, .count = 1u, .paths = paths);
+        EMBED_CALL(font_families.find, FontFamiliesCfg, .families = family, .count = 1u, .paths = paths);
         memor.cpy(&(MemoriaCfg){.dst = path_out, .src = paths[0], .bytes = PATH_MAX_LEN});
         return path_out[0] != '\0';
     }
@@ -13113,7 +13113,7 @@ static void faces_row_found(const LatexRow *row, void *context)
 static void faces_paths_found(const char *folder, const LatexFaceNames *named)
 {
     char symbol[4][PATH_MAX_LEN];
-    EMBED_CALL(cli_font_families.symbol, CliFontFamiliesCfg, .paths = symbol);
+    EMBED_CALL(font_families.symbol, FontFamiliesCfg, .paths = symbol);
     memor.cpy(
         &(MemoriaCfg){.dst = s_faces_files[LATEX_FILE_SYMBOL].path, .src = symbol[0], .bytes = sizeof(symbol[0])});
     s_faces_files[LATEX_FILE_SYMBOL].looked = 1;
@@ -13146,11 +13146,11 @@ static void faces_paths_found(const char *folder, const LatexFaceNames *named)
         }
         else if (kind == 0u)
         {
-            EMBED_CALL(cli_font_families.sans, CliFontFamiliesCfg, .paths = paths);
+            EMBED_CALL(font_families.sans, FontFamiliesCfg, .paths = paths);
         }
         else
         {
-            EMBED_CALL(cli_font_families.monospace, CliFontFamiliesCfg, .paths = paths);
+            EMBED_CALL(font_families.monospace, FontFamiliesCfg, .paths = paths);
         }
         for (unsigned int style = 0u; style < walk.styles; style += 1u)
         {

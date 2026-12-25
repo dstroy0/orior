@@ -49,7 +49,7 @@ extern "C"
     // a report appended as the record `cells/<name>` to the run this process is a member of, and nothing where it is a
     // member of none
     void pool_reported(const char *name, const VerbaLinea *report);
-    // at a command's end: the cellblock's peaks recorded as `cells/cli_cells` and each owner's as `cells/<name>`, to
+    // at a command's end: the cellblock's peaks recorded as `cells/pool_cells` and each owner's as `cells/<name>`, to
     // the run this process is a member of
     void pool_peaks_report(void);
     // MMgr's telemetry to the error stream, from the window's main thread on its memory tick. The line is

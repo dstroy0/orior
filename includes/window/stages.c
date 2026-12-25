@@ -31,7 +31,7 @@ typedef struct
     WindowFrame *positioned;
     Base *base;
     const Palette *palette;
-    GuiMenubar *menubar;
+    WindowMenubar *menubar;
     unsigned long long moment;
 } StagesCtx;
 EMBED_INLINE StagesSlats stages_bands_read(const StagesCtx *args)
@@ -56,7 +56,7 @@ EMBED_INLINE void stages_bands_append(const StagesCtx *args)
 EMBED_INLINE unsigned long long stages_moment(const StagesCtx *args)
 {
     return (args->at + 1u == args->count) ? args->end_ms
-                                          : args->time_ms + ((unsigned long long)args->at * GUI_STAGE_MS);
+                                          : args->time_ms + ((unsigned long long)args->at * WINDOW_STAGE_MS);
 }
 
 // `positioned` at the claim's numbers, the side's slide and the panel's arrival at `moment`, and the base and the menu
@@ -66,7 +66,7 @@ EMBED_INLINE void stages_one_layout(const StagesCtx *args)
     Autohide *claim = args->claim;
     Base *base = args->base;
     const Palette *palette = args->palette;
-    GuiMenubar *menubar = args->menubar;
+    WindowMenubar *menubar = args->menubar;
     AutohideNumbers numbers;
     EMBED_CALL(autohide_state.numbers, AutohideStateCfg, .claim = claim, .time_ms = args->moment, .numbers = &numbers);
     args->positioned->side_displayed = EMBED_CALL(window_sides.is, SidesCfg, .sides_read = args->sides_read,
@@ -81,11 +81,12 @@ EMBED_INLINE void stages_one_layout(const StagesCtx *args)
     // a window with no menu bar has no titles to lay out
     if (menubar != NULL)
     {
-        EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = menubar, .frame = args->positioned);
+        EMBED_CALL(window_menubar_bar.titles_layout, WindowMenubarBarCfg, .menubar = menubar,
+                   .frame = args->positioned);
     }
 }
 
-int gui_stages_init(const GuiStagesAutohideCfg *args)
+int window_stages_init(const WindowStagesAutohideCfg *args)
 {
     Autohide *claim = args->claim;
     const WindowFrame *frame = args->frame;
@@ -100,7 +101,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
     const unsigned long long later_ms = (side_end_ms > claim_end_ms) ? side_end_ms : claim_end_ms;
     const unsigned long long end_ms = (docks_end_ms > later_ms) ? docks_end_ms : later_ms;
     // the stages are the slide's time over a stage's, and one for the end: far fewer than an int counts
-    const unsigned int count = (unsigned int)((end_ms - args->time_ms + GUI_STAGE_MS - 1ULL) / GUI_STAGE_MS) + 1u;
+    const unsigned int count = (unsigned int)((end_ms - args->time_ms + WINDOW_STAGE_MS - 1ULL) / WINDOW_STAGE_MS) + 1u;
     const StagesSlats from = EMBED_CALL(stages_bands_read, StagesCtx, .autohide_read = claim);
     WindowFrame positioned = *frame;
     unsigned long long words = 0ULL;
@@ -118,10 +119,10 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
         runs += args->base->run_first[args->base->bands];
         titles += (args->menubar != NULL) ? args->menubar->titles : 0u;
     }
-    const unsigned long long stage_bytes = (unsigned long long)count * sizeof(GuiStage);
+    const unsigned long long stage_bytes = (unsigned long long)count * sizeof(WindowStage);
     const unsigned long long word_bytes = words * sizeof(unsigned int);
     const unsigned long long run_bytes = runs * sizeof(BaseRun);
-    const unsigned long long title_bytes = titles * sizeof(GuiTitle);
+    const unsigned long long title_bytes = titles * sizeof(WindowTitle);
     // the runs and the titles lie on the stages' alignment, and the call pads the words up to it
     const unsigned long long word_capacity = (word_bytes + 7ULL) & ~7ULL;
     // the stages, the words, the runs and the titles lie in the stages part of the block, positioned anew each time
@@ -132,10 +133,10 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
     {
         return 0;
     }
-    GuiStage *const stage = (GuiStage *)cell;
+    WindowStage *const stage = (WindowStage *)cell;
     unsigned int *word_text = (unsigned int *)(cell + stage_bytes);
     BaseRun *run = (BaseRun *)(cell + stage_bytes + word_capacity);
-    GuiTitle *title = (GuiTitle *)(cell + stage_bytes + word_capacity + run_bytes);
+    WindowTitle *title = (WindowTitle *)(cell + stage_bytes + word_capacity + run_bytes);
     positioned = *frame;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -145,7 +146,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
                    .menubar = args->menubar,
                    .moment = EMBED_CALL(stages_moment, StagesCtx, .at = at, .count = count, .time_ms = args->time_ms,
                                         .end_ms = end_ms));
-        GuiStage *const one = &stage[at];
+        WindowStage *const one = &stage[at];
         one->frame = positioned;
         one->hole_count =
             EMBED_CALL(frame_holes_table.holes, FrameHolesCfg, .frame_read = &positioned, .holes = one->holes);
@@ -167,7 +168,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
         {
             memor.cpy(&(MemoriaCfg){.dst = title,
                                     .src = args->menubar->title,
-                                    .bytes = (unsigned long long)args->menubar->titles * sizeof(GuiTitle)});
+                                    .bytes = (unsigned long long)args->menubar->titles * sizeof(WindowTitle)});
             one->titles = args->menubar->titles;
             one->folded_from = args->menubar->folded_from;
         }
@@ -183,7 +184,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
     return 1;
 }
 
-const GuiStage *gui_stages_at(const GuiStagesReadCfg *args)
+const WindowStage *window_stages_at(const WindowStagesReadCfg *args)
 {
     if (args->stages_read->stage == NULL)
     {
@@ -194,12 +195,13 @@ const GuiStage *gui_stages_at(const GuiStagesReadCfg *args)
         return &args->stages_read->stage[args->stages_read->count - 1u];
     }
     // a moment before the first stage is the first's, and a stage's index is far fewer than an int counts
-    return &args->stages_read->stage[(args->time_ms > args->stages_read->start_ms)
-                                         ? (unsigned int)((args->time_ms - args->stages_read->start_ms) / GUI_STAGE_MS)
-                                         : 0u];
+    return &args->stages_read
+                ->stage[(args->time_ms > args->stages_read->start_ms)
+                            ? (unsigned int)((args->time_ms - args->stages_read->start_ms) / WINDOW_STAGE_MS)
+                            : 0u];
 }
 
-void gui_stage_autohide_alloc(const GuiStagesCfg *args)
+void window_stage_autohide_alloc(const WindowStagesCfg *args)
 {
     const AutohideNumbers *const numbers = &args->stage->frame.claim;
     const StagesSlats panel_bands = {{numbers->grown_top, numbers->grown_left, numbers->grown_bottom},

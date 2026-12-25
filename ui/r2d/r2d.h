@@ -144,8 +144,8 @@ typedef struct
     int system_scale;
     PaletteOwn palette_own;
     const Palette *palette;
-    GuiChrome chrome;
-    GuiMenubar menubar;
+    WindowChrome chrome;
+    WindowMenubar menubar;
     unsigned int toolbar_pointed;
     int paused_way;
     int owed;

@@ -78,7 +78,7 @@ EMBED_TABLE_STORAGE CliSymbolsTreeCountNs cli_symbols_tree_count EMBED_UNUSED = 
 // caller asks for a stop. Then which opening of the tree it is, and whether the thread of the walk runs
 static char s_cli_tree_root[PATH_MAX_LEN];
 
-// how many of the CLI_BRANCHES_MAX places the branches took (symbols.c)
+// how many of the BRANCHES_MAX places the branches took (symbols.c)
 static unsigned int s_cli_branch_count;
 
 // whether a walk goes (symbols.c)
@@ -158,7 +158,7 @@ EMBED_INLINE int cli_branch_join_run(const SymbolsCtx *args)
     unsigned long long written = args->written;
     const unsigned int file =
         EMBED_CALL(cli_symbols_tree_path.branch_exists, CliSymbolsTreePathCfg, .path = path, .folder = 0);
-    if (file == CLI_BRANCHES_MAX)
+    if (file == BRANCHES_MAX)
     {
         return 0;
     }
@@ -589,16 +589,16 @@ static void cli_tree_path_list_run(const EachPathLengthCfg *args)
     if (EMBED_ATOMIC_LOAD(&s_generation) == listing->generation)
     {
         unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = path);
-        if (file == CLI_BRANCHES_MAX)
+        if (file == BRANCHES_MAX)
         {
             file = EMBED_CALL(cli_symbols_tree_path.branch_exists, CliSymbolsTreePathCfg, .path = path, .folder = 0);
-            if ((file != CLI_BRANCHES_MAX) && (listing->emit != NULL))
+            if ((file != BRANCHES_MAX) && (listing->emit != NULL))
             {
                 EMBED_CALL(listing->emit, EachPathTypeCfg, .context = listing->context, .path = path,
                            .type = CHANGE_ADDED);
             }
         }
-        if (file != CLI_BRANCHES_MAX)
+        if (file != BRANCHES_MAX)
         {
             CliTreeBranch branch;
             EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
@@ -806,12 +806,12 @@ static void cli_mirror_path_job(void *context)
     const unsigned int file =
         (EMBED_ATOMIC_LOAD(&s_generation) == one->generation)
             ? EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = one->path)
-            : CLI_BRANCHES_MAX;
-    if (!one->there && (file != CLI_BRANCHES_MAX))
+            : BRANCHES_MAX;
+    if (!one->there && (file != BRANCHES_MAX))
     {
         EMBED_CALL(cli_branch_remove, SymbolsCtx, .file = file);
     }
-    one->joined = one->there && (file == CLI_BRANCHES_MAX);
+    one->joined = one->there && (file == BRANCHES_MAX);
 }
 
 // The files of a mirror to join: their paths, which git ignores, how many, and the generation the mirror is for
@@ -1218,11 +1218,11 @@ int tree_unwalked_within(unsigned long long milliseconds)
 // the path. A run of the newest goes beside it. Each knows its closest parent
 
 // every file a table can name, and the one taken while the cell it replaces still is
-_Static_assert(CLI_BRANCHES_MAX < PLATFORM_POOL_MOVABLE, "the movable cells cannot name every symbol file");
+_Static_assert(BRANCHES_MAX < PLATFORM_POOL_MOVABLE, "the movable cells cannot name every symbol file");
 
 #define CLI_BRANCH_CHUNK_WORDS (CLI_BRANCH_CHUNK / 64u)
 #define CLI_BRANCH_RUN 256u
-_Static_assert((CLI_BRANCH_CHUNKS * CLI_BRANCH_CHUNK) == CLI_BRANCHES_MAX, "the chunks cover every place");
+_Static_assert((CLI_BRANCH_CHUNKS * CLI_BRANCH_CHUNK) == BRANCHES_MAX, "the chunks cover every place");
 
 static unsigned int s_cell_max;
 // each chunk's cell, NULL where no place of it is in use. Also its places in use, and a bit for each in use
@@ -1263,7 +1263,7 @@ void cli_branch_write(const CliSymbolsTreeAtCfg *args)
 // The order: a record for each merged branch, sorted by the hash, `s_ordered` of them, `s_emptied` of them marked
 // empty. The run: the records of the branches put since the last merge, in the order that the call put them,
 // `s_run_count` of them. The room: what the sort of a full run writes as it merges
-static CliBranchRecord s_order[CLI_BRANCHES_MAX];
+static CliBranchRecord s_order[BRANCHES_MAX];
 static unsigned int s_ordered;
 static unsigned int s_emptied;
 static CliBranchRecord s_run[CLI_BRANCH_RUN];
@@ -1291,7 +1291,7 @@ EMBED_INLINE void cli_run_merged_with(const SymbolsTableCtx *args, CliRunMergedC
     unsigned int retained = 0u;
     for (unsigned int at = 0u; at < s_ordered; at += 1u)
     {
-        if (s_order[at].place != CLI_BRANCHES_MAX)
+        if (s_order[at].place != BRANCHES_MAX)
         {
             s_order[retained] = s_order[at];
             retained += 1u;
@@ -1378,16 +1378,16 @@ unsigned int cli_branch_get(const CliSymbolsTreePathCfg *args)
     }
     for (unsigned int at = cli_order_from(hash); (at < s_ordered) && (s_order[at].hash == hash); at += 1u)
     {
-        if ((s_order[at].place != CLI_BRANCHES_MAX) && cli_branch_is(s_order[at].place, args->path, bytes))
+        if ((s_order[at].place != BRANCHES_MAX) && cli_branch_is(s_order[at].place, args->path, bytes))
         {
             return s_order[at].place;
         }
     }
-    return CLI_BRANCHES_MAX;
+    return BRANCHES_MAX;
 }
 
 // a free place taken: the first free place of the first chunk with room. The call takes and zeroes the chunk's cell
-// where none is, and sets the place's bit. The place, or CLI_BRANCHES_MAX where no place is free or the cells cannot
+// where none is, and sets the place's bit. The place, or BRANCHES_MAX where no place is free or the cells cannot
 // meet the chunk
 EMBED_INLINE unsigned int cli_place_taken(const SymbolsTableCtx *args)
 {
@@ -1399,7 +1399,7 @@ EMBED_INLINE unsigned int cli_place_taken(const SymbolsTableCtx *args)
     }
     if (chunk == CLI_BRANCH_CHUNKS)
     {
-        return CLI_BRANCHES_MAX;
+        return BRANCHES_MAX;
     }
     if (s_chunk[chunk] == NULL)
     {
@@ -1407,7 +1407,7 @@ EMBED_INLINE unsigned int cli_place_taken(const SymbolsTableCtx *args)
             (unsigned long long)CLI_BRANCH_CHUNK * sizeof(CliTreeBranch), g_code_owner);
         if (s_chunk[chunk] == NULL)
         {
-            return CLI_BRANCHES_MAX;
+            return BRANCHES_MAX;
         }
         EMBED_CALL(cli_cell_zeroed, SymbolsTableCtx, .entry = s_chunk[chunk],
                    .bytes = (unsigned long long)CLI_BRANCH_CHUNK * sizeof(CliTreeBranch));
@@ -1461,14 +1461,14 @@ EMBED_INLINE void cli_bucket_unlinked(const SymbolsTableCtx *args)
     {
         if (s_order[at].place == args->file)
         {
-            s_order[at].place = CLI_BRANCHES_MAX;
+            s_order[at].place = BRANCHES_MAX;
             s_emptied += 1u;
             return;
         }
     }
 }
 
-// the branch of `path`, `bytes` with its end, joined under `parent`: its place, or CLI_BRANCHES_MAX where the table or
+// the branch of `path`, `bytes` with its end, joined under `parent`: its place, or BRANCHES_MAX where the table or
 // the cells cannot meet it
 EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
 {
@@ -1476,13 +1476,13 @@ EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_code_owner);
     if (cell == NULL)
     {
-        return CLI_BRANCHES_MAX;
+        return BRANCHES_MAX;
     }
     const unsigned int place = EMBED_CALL(cli_place_taken, SymbolsTableCtx, .file = 0u);
-    if (place == CLI_BRANCHES_MAX)
+    if (place == BRANCHES_MAX)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_code_owner);
-        return CLI_BRANCHES_MAX;
+        return BRANCHES_MAX;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = args->path, .bytes = bytes});
     // a path is below PATH_MAX_LEN, which an unsigned int counts
@@ -1501,7 +1501,7 @@ EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
     s_run[s_run_count] = (CliBranchRecord){cli_hash(args), place};
     s_run_count += 1u;
     EMBED_CALL(cli_symbols_tree.branch_cell_count, CliSymbolsTreeCfg, .bytes = (unsigned int)bytes);
-    if (args->parent < CLI_BRANCHES_MAX)
+    if (args->parent < BRANCHES_MAX)
     {
         CliTreeBranch above;
         EMBED_CALL(cli_branch_read, CliSymbolsTreeAtCfg, .file = args->parent, .branch_out = &above);
@@ -1516,14 +1516,14 @@ EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
 unsigned int cli_branch_exists(const CliSymbolsTreePathCfg *args)
 {
     const unsigned int found = cli_symbols_tree_path.branch_get(args);
-    if (found != CLI_BRANCHES_MAX)
+    if (found != BRANCHES_MAX)
     {
         return found;
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
     if (length >= PATH_MAX_LEN)
     {
-        return CLI_BRANCHES_MAX;
+        return BRANCHES_MAX;
     }
     unsigned int parent = (args->path[0] == '@') ? CLI_BRANCH_MOUNTED : CLI_BRANCH_TOP;
     char above[PATH_MAX_LEN];
@@ -1537,18 +1537,18 @@ unsigned int cli_branch_exists(const CliSymbolsTreePathCfg *args)
         above[slash] = '\0';
         const unsigned int folder_at =
             EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = above);
-        parent = (folder_at != CLI_BRANCHES_MAX) ? folder_at
-                                                 : EMBED_CALL(cli_branch_init, SymbolsTableCtx, .path = above,
-                                                              .bytes = slash + 1ULL, .parent = parent, .folder = 1);
+        parent = (folder_at != BRANCHES_MAX) ? folder_at
+                                             : EMBED_CALL(cli_branch_init, SymbolsTableCtx, .path = above,
+                                                          .bytes = slash + 1ULL, .parent = parent, .folder = 1);
         above[slash] = '/';
-        if (parent == CLI_BRANCHES_MAX)
+        if (parent == BRANCHES_MAX)
         {
-            return CLI_BRANCHES_MAX;
+            return BRANCHES_MAX;
         }
     }
     const unsigned int place = EMBED_CALL(cli_branch_init, SymbolsTableCtx, .path = args->path, .bytes = length + 1ULL,
                                           .parent = parent, .folder = args->folder);
-    if ((place == CLI_BRANCHES_MAX) && (parent < CLI_BRANCHES_MAX))
+    if ((place == BRANCHES_MAX) && (parent < BRANCHES_MAX))
     {
         CliTreeBranch folder;
         EMBED_CALL(cli_branch_read, CliSymbolsTreeAtCfg, .file = parent, .branch_out = &folder);
@@ -1562,7 +1562,7 @@ unsigned int cli_branch_exists(const CliSymbolsTreePathCfg *args)
 
 static void cli_branch_leave(const CliSymbolsTreeFileCfg *args)
 {
-    for (unsigned int at = args->file; at < CLI_BRANCHES_MAX;)
+    for (unsigned int at = args->file; at < BRANCHES_MAX;)
     {
         CliTreeBranch branch;
         EMBED_CALL(cli_branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &branch);
@@ -1580,14 +1580,14 @@ static void cli_branch_leave(const CliSymbolsTreeFileCfg *args)
         const CliTreeBranch left = {0};
         EMBED_CALL(cli_branch_write, CliSymbolsTreeAtCfg, .file = at, .branch = &left);
         EMBED_CALL(cli_place_left, SymbolsTableCtx, .file = at);
-        unsigned int next = CLI_BRANCHES_MAX;
-        if (parent < CLI_BRANCHES_MAX)
+        unsigned int next = BRANCHES_MAX;
+        if (parent < BRANCHES_MAX)
         {
             CliTreeBranch above;
             EMBED_CALL(cli_branch_read, CliSymbolsTreeAtCfg, .file = parent, .branch_out = &above);
             above.below -= 1u;
             EMBED_CALL(cli_branch_write, CliSymbolsTreeAtCfg, .file = parent, .branch = &above);
-            next = (above.below == 0u) ? parent : CLI_BRANCHES_MAX;
+            next = (above.below == 0u) ? parent : BRANCHES_MAX;
         }
         at = next;
     }
@@ -1632,7 +1632,7 @@ static void cli_tree_clear(void)
 static int cli_tree_names_each_run(const SymbolsPathEachCfg *args)
 {
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
-    if (file >= CLI_BRANCHES_MAX)
+    if (file >= BRANCHES_MAX)
     {
         return 0;
     }
@@ -2257,11 +2257,11 @@ EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
     }
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = path);
     CliTreeBranch read = {0};
-    if (file != CLI_BRANCHES_MAX)
+    if (file != BRANCHES_MAX)
     {
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &read);
     }
-    const CliTreeBranch *const stored = (file != CLI_BRANCHES_MAX) ? &read : NULL;
+    const CliTreeBranch *const stored = (file != BRANCHES_MAX) ? &read : NULL;
     char *const scratch = (stored != NULL) ? cli_branch_copy_alloc() : NULL;
     if (scratch != NULL)
     {

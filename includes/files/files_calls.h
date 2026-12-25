@@ -8,6 +8,9 @@
 #include "../system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
+// the most paths that the list of a tree holds
+#define FILES_MAX 50000u
+
 typedef struct FilesContextCfg FilesContextCfg;
 typedef struct FilesPasteCfg FilesPasteCfg;
 typedef struct FilesCountCfg FilesCountCfg;
@@ -64,7 +67,7 @@ typedef struct
     const Picked *files;
 } FilesEachCfg;
 
-// Every file of the tree at `root`, at max CLI_FILES_MAX of them, sorted, in a movable cell of the files module. The
+// Every file of the tree at `root`, at max FILES_MAX of them, sorted, in a movable cell of the files module. The
 // files go to `each` with `context`, and the module gives the cell back before it returns. Returns 1, or 0 where the
 // cellblock cannot meet the view and the files do not go to `each` (files_seen.c)
 int files_each(const FilesRootPathsCfg *args);
@@ -73,7 +76,7 @@ int files_each(const FilesRootPathsCfg *args);
 const char *files_view_at(const FilesViewCfg *args);
 int files_view_contains(const FilesViewCfg *args);
 // The files of the folder at `root`, less `.git` and `target`, walked from its top. Each file's path from the top
-// goes to `each`, at max CLI_FILES_MAX of them (files_seen.c)
+// goes to `each`, at max FILES_MAX of them (files_seen.c)
 void files_walk(const FilesRootEachContextCfg *args);
 // Each path the tree lists off its trunk passed to `each`, git's where git reads the tree, its word into `*git`.
 // Returns 1 where the listing is whole. A folder's list alone works the same way. Then whether a path runs through a

@@ -79,7 +79,7 @@ void test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_re
 {
     tree_begun();
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = "src/area.c");
-    TEST_ASSERT_NOT_EQUAL(CLI_BRANCHES_MAX, file);
+    TEST_ASSERT_NOT_EQUAL(BRANCHES_MAX, file);
     CliTreeBranch branch;
     EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
     TEST_ASSERT_NOT_NULL(branch.cell);
@@ -125,7 +125,7 @@ void test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last(v
     TEST_ASSERT_EQUAL_UINT(3u, before);
     const unsigned int file =
         EMBED_CALL(cli_symbols_tree_path.branch_exists, CliSymbolsTreePathCfg, .path = "src/new.c", .folder = 0);
-    TEST_ASSERT_NOT_EQUAL(CLI_BRANCHES_MAX, file);
+    TEST_ASSERT_NOT_EQUAL(BRANCHES_MAX, file);
     TEST_ASSERT_EQUAL_UINT(file,
                            EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = "src/new.c"));
     CliTreeBranch branch;
@@ -149,7 +149,7 @@ void test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last(v
     EMBED_CALL(cli_symbols_tree_count.branch_files_count, CliSymbolsTreeCountCfg, .count = &after,
                .bytes_u64s = &bytes);
     TEST_ASSERT_EQUAL_UINT(before, after);
-    TEST_ASSERT_EQUAL_UINT(CLI_BRANCHES_MAX,
+    TEST_ASSERT_EQUAL_UINT(BRANCHES_MAX,
                            EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = "src/new.c"));
     tree_walk_stop();
     cli_tree_clear();

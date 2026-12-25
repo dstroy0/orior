@@ -4,8 +4,8 @@
 // past the rows selects the room. The menu opens at the pointer, and a press on one of its rows runs its command. A
 // right press on the Scene moves the camera and opens no menu
 #include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/faces.h"
 #include "../../../../../includes/window/pages.h"
-#include "../../../../../ui/gui/src/faces.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview.h"
@@ -185,8 +185,9 @@ static int row_found(const char *command, Input *place)
         unsigned int index = 0u;
         CommandLineItem item;
         *place = (Input){.type = INPUT_DOWN, .button = BUTTON_LEFT, .x = menu.x + (menu.width / 2), .y = y};
-        if ((EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = &s_r2d.menubar, .scale = s_r2d.frame.scale,
-                        .x = place->x, .y = y, .level = &level, .index = &index) == CLI_HIT_MENU_ROW) &&
+        if ((EMBED_CALL(window_menubar_x.hit, WindowMenubarXCfg, .menubar_read = &s_r2d.menubar,
+                        .scale = s_r2d.frame.scale, .x = place->x, .y = y, .level = &level,
+                        .index = &index) == WINDOW_HIT_MENU_ROW) &&
             menus_row(&(MenusCfg){.level = level, .at = index, .item = &item}) &&
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item.command, .other = command, .cap = LABEL_MAX_LEN))
         {
@@ -468,14 +469,14 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

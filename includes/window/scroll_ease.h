@@ -10,14 +10,14 @@ typedef struct ScrollEaseCfg ScrollEaseCfg;
 
 // The milliseconds in which an eased scroll covers all but a share of 1/e of its way. Then the max milliseconds one
 // step counts, and a late frame does not jump. Last, the part of a pixel within which a scroll stops
-#define GUI_SCROLL_EASE_MS 70.0
-#define GUI_SCROLL_STEP_MAX_MS 40ULL
-#define GUI_SCROLL_STILL 0.25
+#define WINDOW_SCROLL_EASE_MS 70.0
+#define WINDOW_SCROLL_STEP_MAX_MS 40ULL
+#define WINDOW_SCROLL_STILL 0.25
 
-// the share of its way that a scroll goes in `since_ms` milliseconds, GUI_SCROLL_STEP_MAX_MS at most
+// the share of its way that a scroll goes in `since_ms` milliseconds, WINDOW_SCROLL_STEP_MAX_MS at most
 double window_scroll_ease_share(const ScrollEaseCfg *args);
 // The scroll at `position` stepped by the share `share` of its way to `to`. It stops once it is within
-// GUI_SCROLL_STILL of a pixel of that place. 1 where it still moves
+// WINDOW_SCROLL_STILL of a pixel of that place. 1 where it still moves
 int window_scroll_ease_toward(const ScrollEaseCfg *args);
 
 struct ScrollEaseCfg

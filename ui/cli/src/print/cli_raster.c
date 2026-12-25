@@ -5,10 +5,11 @@
 // face. A page on its side turns onto the paper as it feeds
 #include "../../../../includes/arith/arith.h"
 #include "../../../../includes/font/font.h"
+#include "../../../../includes/font/font_families.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/regexp/regexp.h"
-#include "font_families.h"
+#include "print.h"
 
 // the max bytes of a page's pixels, the max glyphs cached drawn, and the max coverage they cover
 #define CLI_PAGE_BYTES (1u << 26u)
@@ -92,7 +93,7 @@ int cli_print_faces(const CliPrintJsonCfg *args)
     s_typefaces->cover_capacity = (s_typefaces->cover != NULL) ? CLI_COVER_CACHE : 0ULL;
     s_typefaces->cover_used = 0ULL;
     char paths[4][PATH_MAX_LEN];
-    EMBED_CALL(cli_font_families.monospace, CliFontFamiliesCfg, .paths = paths);
+    EMBED_CALL(font_families.monospace, FontFamiliesCfg, .paths = paths);
     for (unsigned int face = 0u; face < 4u; face += 1u)
     {
         // the whole file of a face, kept while the print draws from it, in a temporary cell of its size and the slack.

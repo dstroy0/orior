@@ -97,7 +97,7 @@ struct WorkTable
 // A press gives a command to `command_run`, with `context` as its first word. The call gives 1 where the command ran.
 // It is NULL where the program has no commands.
 //
-// A press and a move hold the modifier keys down in `mods`, as GUI_MOD_* bits. A press also holds the count of the
+// A press and a move hold the modifier keys down in `mods`, as MOD_* bits. A press also holds the count of the
 // presses in a row in `clicks`, 2 for a double press
 void window_work_init(const WorkCfg *args);
 void work_open(const WorkCfg *args);

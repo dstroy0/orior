@@ -192,7 +192,7 @@ unsigned long long document_head_line_units(const DocumentLineUnitsCfg *args);
 // the changes between the lines of `then` and the lines of `now`, each passed to `each` with `context` in order
 // (diff.c). The call first sets aside the lines that the two share at their start and end. Then it runs the shortest
 // edit of Myers on the rest. It reads each line as its hash, and checks it against the other where the hashes agree.
-// The return is 1, or 0 where the edit takes more than CLI_DIFF_MAX_EDITS rounds or the texts are too far apart. The
+// The return is 1, or 0 where the edit takes too many rounds or the texts are too far apart. The
 // same is true where the cells cannot meet the capacity of the edit
 int diff_line_changes(const DocumentOutThenCfg *args);
 // the matches that find gives for the text under `key` (document_store.c)
@@ -203,8 +203,7 @@ int document_find(const DocumentOutNeedleCfg *args);
 #define DOC_PREFIX 300u
 
 // what the walk calls on its thread after a step that passes on the colors or folds of lines that a view reads. The
-// call takes no argument: the runs of the lines are in the branch for the reader. cli_document_colored_wake calls it
-// too
+// call takes no argument: the runs of the lines are in the branch for the reader.
 typedef void (*DocColored)(void);
 // A read of the names that the tokens of the text under `key` take. That is the names table of its grammar, which the
 // grammar store owns (highlight.h). The empty name is first, and the name of a run is a place among them. `name` is a
@@ -382,7 +381,7 @@ int document_folds_each(const DocumentContextCfg *args);
 // mirrors. The return is 1, or 0 where the pages hold no paged text under `key` or the cells cannot meet the states of
 // its lines (document_store.c)
 int document_page(const DocumentKeyFromCfg *args);
-// the changes of the view, written to the paged text under `key` as cli_pages_edit writes them, and its shape written.
+// the changes of the view, written to the paged text under `key`, and its shape written.
 // The edits carry the states of the lines they leave, and the lines they write have no colors. The call wakes the walk.
 // The return is 1, or 0 with the reason in `err_msg` (document_store.c)
 int document_paged_edit(const DocumentOutCfg *args);

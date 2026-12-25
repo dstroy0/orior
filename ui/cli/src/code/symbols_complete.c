@@ -70,11 +70,11 @@ EMBED_INLINE void complete_branch(const SymbolsCompleteCtx *args)
 {
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
     CliTreeBranch branch = {0};
-    if (file < CLI_BRANCHES_MAX)
+    if (file < BRANCHES_MAX)
     {
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
     }
-    char *const scratch = ((file < CLI_BRANCHES_MAX) && branch.used) ? cli_branch_copy_alloc() : NULL;
+    char *const scratch = ((file < BRANCHES_MAX) && branch.used) ? cli_branch_copy_alloc() : NULL;
     if (scratch == NULL)
     {
         return;

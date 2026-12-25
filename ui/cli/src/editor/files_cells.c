@@ -157,7 +157,7 @@ int cli_files_work_init(const CliFilesBytesCtx *args)
         return 1;
     }
     // each bounded by its limit, which an unsigned int counts
-    files->max = (unsigned int)((args->count < CLI_FILES_MAX) ? args->count : CLI_FILES_MAX);
+    files->max = (unsigned int)((args->count < FILES_MAX) ? args->count : FILES_MAX);
     files->text_max = (args->bytes < CLI_FILES_TEXT) ? args->bytes : CLI_FILES_TEXT;
     files->start = EMBED_CALL(cli_files_bytes_internal.work_alloc, CliFilesBytesCtx,
                               .bytes = (unsigned long long)files->max * sizeof(unsigned int));

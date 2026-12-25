@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// wordmark_test.c: the wordmark's check: made with no eye home, the eye lands home, the tree read is told, the eye's
-// square in the bar has a size once the eye is home and the eye is drawn on it, and TABVLA's way down and opacity stay
-// in their ranges
+// wordmark_test.c: the wordmark's check. The wordmark starts with no eye home, and the eye then lands home. The
+// wordmark tells that it read the tree. The eye's square in the bar has a size once the eye is home, and the eye draws
+// on it. TABVLA's way down and its opacity stay in their ranges
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../includes/window/icons.h"
@@ -15,12 +15,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

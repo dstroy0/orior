@@ -82,8 +82,7 @@ typedef struct FramePixelsCfg FramePixelsCfg;
 // how far either side of the panel's top line its grip reaches, the 6px grip set 3px above it
 #define TERMINAL_GRIP 3
 
-// the preview's modes as the frame positions them, the numbers of the CLI's CLI_PREVIEW_OFF, CLI_PREVIEW_BESIDE and
-// CLI_PREVIEW_ALONE
+// the preview's modes as the frame positions them
 #define FRAME_PREVIEW_OFF 0
 #define FRAME_PREVIEW_BESIDE 1
 #define FRAME_PREVIEW_ALONE 2
@@ -197,11 +196,11 @@ typedef struct
 //   - the rectangles of the panel and of its views, moved down by that share of TERMINAL_ARRIVES. The panel draws
 //     there.
 //   - the shown share of the panel, its opacity at those parts.
-//   - the mode of the preview, one of GUI_FRAME_PREVIEW_*, with its rectangle. It has none while it is off.
+//   - the mode of the preview, one of FRAME_PREVIEW_*, with its rectangle. It has none while it is off.
 //   - beside the text, the preview has its share of the editor's width at the right, in thousandths, 0 for half. Each
 //     side keeps PREVIEW_MIN. Alone, it has the whole rectangle of the editor, and the editor keeps no width under
 //     it.
-//   - the split of the editor, one of GUI_FRAME_SPLIT_*, and whether the editor takes the second half, with the
+//   - the split of the editor, one of FRAME_SPLIT_*, and whether the editor takes the second half, with the
 //     rectangle of the other half. The other half has none while the split is off.
 //   - whether the definitions show, with the rectangle of their column at the right of the inside. The column has no
 //     width while they do not show.
@@ -216,7 +215,7 @@ typedef struct
 //     and no pane, and no point is on it. The bar's tools then go to the right end of the bar.
 //   - the side_menu's tools whose icons the frame hides, one bit for each tool at its place. A hidden tool's button has
 //     no width, and the buttons after it close up.
-//   - the part that takes the whole inside, one of GUI_FRAME_SOLO_*.
+//   - the part that takes the whole inside, one of FRAME_SOLO_*.
 //   - whether the work holds one view alone. It then has no tabs row and no map, and the editor takes their room.
 //   - the two scrollbars of the editor, one down its right side and one along its foot. Each takes the width of a
 //     scrollbar from the own rectangle of the editor. There are none where the editor has no room for them.
@@ -315,7 +314,7 @@ void frame_terminal(const FrameDisplayedCfg *args);
 // the work's inside positioned again with the preview's mode `displayed`: off, the editor whole. Beside, the editor's
 // right half the preview's; alone, the editor's rectangle the preview's and the editor left none of its width
 void frame_preview(const FrameDisplayedCfg *args);
-// The work's inside positioned again with the editor's split `displayed`, one of GUI_FRAME_SPLIT_*. Where `second` is
+// The work's inside positioned again with the editor's split `displayed`, one of FRAME_SPLIT_*. Where `second` is
 // 1, the editor takes the right or the lower half, and the other half is the split's
 void frame_split(const FrameDisplayedCfg *args);
 // The work's inside positioned again with the definitions shown where `displayed` is 1. Their column takes
@@ -334,7 +333,7 @@ void frame_controls(const FrameDisplayedCfg *args);
 void frame_reader_bar(const FrameDisplayedCfg *args);
 // the parts positioned again with the tabs down the side where `displayed` is 1, else in the row above the editor
 void frame_tabs_down(const FrameDisplayedCfg *args);
-// the parts positioned again with `displayed`, one of GUI_FRAME_SOLO_*, as the part that takes the whole inside
+// the parts positioned again with `displayed`, one of FRAME_SOLO_*, as the part that takes the whole inside
 void frame_solo(const FrameDisplayedCfg *args);
 // the parts positioned again for the `numbers` of the claim:
 //   - the work grows to the window less the gap on each side as the claim runs.

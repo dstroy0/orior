@@ -4,8 +4,8 @@
 // claim that takes the edges away. Then come the strip down the left and the side pane. Last come the beads of the bar
 // and of the controls, and the wordmark. Each program that draws such a window holds one record of them. The frame, the
 // glyphs and the palette stay the program's own, and each call takes them from it (chrome.c)
-#ifndef GUI_CHROME_H
-#define GUI_CHROME_H
+#ifndef WINDOW_CHROME_H
+#define WINDOW_CHROME_H
 #include "../window_thread/window_thread_calls.h"
 #include "base.h"
 #include "button.h"
@@ -21,7 +21,7 @@
 #include "top_menu.h"
 #include "wordmark.h"
 
-typedef struct GuiChromeCfg GuiChromeCfg;
+typedef struct WindowChromeCfg WindowChromeCfg;
 
 // The chrome. It holds the base every frame starts from. chrome.c keeps the lattice's ground under it and the wordmark.
 // It also keeps the base that the last whole frame put down.
@@ -43,8 +43,8 @@ typedef struct
     Autohide claim;
     int autohide_moving;
     int buttons_moving;
-    GuiStages stages;
-    const GuiStage *stage;
+    WindowStages stages;
+    const WindowStage *stage;
     int stages_stale;
     SideMenu side_menu;
     Sides sides;
@@ -61,111 +61,111 @@ typedef struct
     int strip_edge;
     int system_title;
     unsigned int pressed;
-} GuiChrome;
+} WindowChrome;
 
 // What a tick or a move of the pointer gives back, as bits. The window owes a frame. The claim, the side or the panel
 // moves. The slides came to rest at this tick, and the view takes its size again. The side pane's waits ended, and the
 // window lays the side out again
-#define GUI_CHROME_OWED 1u
-#define GUI_CHROME_MOVING 2u
-#define GUI_CHROME_RESTED 4u
-#define GUI_CHROME_SIDES 8u
+#define WINDOW_CHROME_OWED 1u
+#define WINDOW_CHROME_MOVING 2u
+#define WINDOW_CHROME_RESTED 4u
+#define WINDOW_CHROME_SIDES 8u
 
 // The places of the chrome's deadlines. They are the claim's, the next stage of the slides and the next draw of the
 // ground. Then the wordmark's, the waits of the side pane, and the next stage of the beads. 0 is no deadline
-#define GUI_CHROME_WAKE_CLAIM 0u
-#define GUI_CHROME_WAKE_SLIDE 1u
-#define GUI_CHROME_WAKE_GROUND 2u
-#define GUI_CHROME_WAKE_WORDMARK 3u
-#define GUI_CHROME_WAKE_SIDES 4u
-#define GUI_CHROME_WAKE_BEAD 5u
-#define GUI_CHROME_WAKES 6u
+#define WINDOW_CHROME_WAKE_CLAIM 0u
+#define WINDOW_CHROME_WAKE_SLIDE 1u
+#define WINDOW_CHROME_WAKE_GROUND 2u
+#define WINDOW_CHROME_WAKE_WORDMARK 3u
+#define WINDOW_CHROME_WAKE_SIDES 4u
+#define WINDOW_CHROME_WAKE_BEAD 5u
+#define WINDOW_CHROME_WAKES 6u
 
 // The chrome begun: the strip with the tools `tools`, `tools_count` of them, the side, the panel, the claim at
 // `time_ms`, the wordmark, the ground and the beads. The strip shows the panes of `panes`, which last as long as the
 // chrome. The chrome is all zero before the call. 1, or 0 where the ground has no place
-int gui_chrome_begin(const GuiChromeCfg *args);
+int window_chrome_begin(const WindowChromeCfg *args);
 // The chrome let go: the ground's paint settled, and each of its parts let go. The block's parts stay the program's
-void gui_chrome_end(const GuiChromeCfg *args);
+void window_chrome_end(const WindowChromeCfg *args);
 // The base's tile tables taken at `width` by `height` where the base has none. Nothing else of the chrome changes. 1,
 // or 0 where the block refuses the take
-int gui_chrome_taken(const GuiChromeCfg *args);
+int window_chrome_taken(const WindowChromeCfg *args);
 // The chrome at `width` by `height` and `scale`: the base, the ground on `ground` and `ground_next`, the frame and the
 // side, then the claim's layout. 1 where the ground took its place at the size
-int gui_chrome_resized(const GuiChromeCfg *args);
+int window_chrome_resized(const WindowChromeCfg *args);
 // The frame laid out for the claim, the side's slide and the panel's arrival at `time_ms`. A movement reads its stage,
 // and a rest takes the place the numbers give. The titles of `menubar` go with the frame, and NULL is no titles
-void gui_chrome_layout(const GuiChromeCfg *args);
+void window_chrome_layout(const WindowChromeCfg *args);
 // The claim made where `on` and its switch ask, or let go. The strip's switch makes a claim of the strip alone. 1 where
 // the claim changed and the frame took its layout again
-int gui_chrome_claim(const GuiChromeCfg *args);
+int window_chrome_claim(const WindowChromeCfg *args);
 // whether the pointer at `x`, `y` is over the part that the claim shows
-int gui_chrome_over(const GuiChromeCfg *args);
+int window_chrome_over(const WindowChromeCfg *args);
 // Less motion as the system and the settings ask. The claim's slides go to where they end, the name goes home with no
 // flight, and the lattice stays still. A movement on show takes its layout again
-void gui_chrome_motion(const GuiChromeCfg *args);
+void window_chrome_motion(const WindowChromeCfg *args);
 // the window on the screen where `on` is 1, and off it where 0: the lattice's clock stands still while it is off
-void gui_chrome_shown(const GuiChromeCfg *args);
+void window_chrome_shown(const WindowChromeCfg *args);
 // The wordmark of the chrome, to read
-const Wordmark *gui_chrome_wordmark_read(const GuiChromeCfg *args);
+const Wordmark *window_chrome_wordmark_read(const WindowChromeCfg *args);
 // The eye home at once
-void gui_chrome_wordmark_land(const GuiChromeCfg *args);
+void window_chrome_wordmark_land(const WindowChromeCfg *args);
 // The pane displayed, with the name on it from `time_ms`
-void gui_chrome_wordmark_are(const GuiChromeCfg *args);
+void window_chrome_wordmark_are(const WindowChromeCfg *args);
 // The tree read: the pane leaves once its least time is past
-void gui_chrome_wordmark_tree_read(const GuiChromeCfg *args);
+void window_chrome_wordmark_tree_read(const WindowChromeCfg *args);
 // The paint of the lattice's ground shown where it ended. 1 where it showed, and the window then owes a frame
-int gui_chrome_ground_shown(const GuiChromeCfg *args);
+int window_chrome_ground_shown(const WindowChromeCfg *args);
 // One tick at the menu's state `menu_open`: the claim, the side's waits, the wordmark, the ground and the beads. The
-// beads of `buttons_more_read` move with those of the chrome. The bits of GUI_CHROME_OWED and the rest
-unsigned int gui_chrome_tick(const GuiChromeCfg *args);
-// the chrome's deadlines into `deadlines_out`, GUI_CHROME_WAKES of them, with the beads of `buttons_more_read`
-void gui_chrome_deadlines(const GuiChromeCfg *args);
+// beads of `buttons_more_read` move with those of the chrome. The bits of WINDOW_CHROME_OWED and the rest
+unsigned int window_chrome_tick(const WindowChromeCfg *args);
+// the chrome's deadlines into `deadlines_out`, WINDOW_CHROME_WAKES of them, with the beads of `buttons_more_read`
+void window_chrome_deadlines(const WindowChromeCfg *args);
 // The base of a frame on `raster`. A frame of changes alone copies its part of the kept base. A stage maps its own
 // base, and a frame at rest lays the base out. 1 where the base drew anew, and the program's ground image goes over it
-int gui_chrome_ground(const GuiChromeCfg *args);
+int window_chrome_ground(const WindowChromeCfg *args);
 // the base of a whole frame kept, and the corners of the bar's, the strip's and the status bar's panes rounded
-void gui_chrome_panes(const GuiChromeCfg *args);
+void window_chrome_panes(const WindowChromeCfg *args);
 // The parts about the view: the holes that they make, the work's outline and the strip. Then the bar with the title
 // `title` and the tools `top_tools`, the controls, and the status bar of `status`. The outline takes the signal where
 // `focused`
-void gui_chrome_parts(const GuiChromeCfg *args);
+void window_chrome_parts(const WindowChromeCfg *args);
 // the large name as it is or goes, and the eye over the bar and the strip
-void gui_chrome_wordmark(const GuiChromeCfg *args);
+void window_chrome_wordmark(const WindowChromeCfg *args);
 // The chrome's part of `hits`: the sizes, the border, the controls, the eye, the bar's tools and the caption. The
 // clients go after those that `hits` holds
-void gui_chrome_hits(const GuiChromeCfg *args);
+void window_chrome_hits(const WindowChromeCfg *args);
 // where the pixel `x`, `y` is on `hits_read`, one of the places HIT_*, on any thread
-unsigned int gui_chrome_hit_of(const GuiChromeCfg *args);
+unsigned int window_chrome_hit_of(const WindowChromeCfg *args);
 // The shape of the pointer for the place `hit`. It is a resize arrow on a side or a corner, and the hand on a control.
 // POINTER_SHAPES is for the client and the caption, where the program gives the shape
-unsigned int gui_chrome_pointer_shape(const GuiChromeCfg *args);
+unsigned int window_chrome_pointer_shape(const WindowChromeCfg *args);
 // A press at `x`, `y` in the top band while the claim keeps the bar away. The bar shows at once with no rest and no
 // slide. 1 where it showed
-int gui_chrome_top_band(const GuiChromeCfg *args);
+int window_chrome_top_band(const WindowChromeCfg *args);
 // A press that the program's hit test read as `hit`. A press on a control flattens its bead, and the system acts on it
 // at the release. The control pressed, HIT_CLIENT for none
-unsigned int gui_chrome_press(const GuiChromeCfg *args);
+unsigned int window_chrome_press(const WindowChromeCfg *args);
 // a press on the strip's tool `at` flattens its bead
-void gui_chrome_tool_press(const GuiChromeCfg *args);
+void window_chrome_tool_press(const WindowChromeCfg *args);
 // A move of the pointer to `x`, `y` at the menu's state `menu_open`: the claim, the strip and the side pane follow it.
-// The bits of GUI_CHROME_OWED and GUI_CHROME_SIDES
-unsigned int gui_chrome_move(const GuiChromeCfg *args);
+// The bits of WINDOW_CHROME_OWED and WINDOW_CHROME_SIDES
+unsigned int window_chrome_move(const WindowChromeCfg *args);
 // the pointer left the window: the claim, the side pane and the strip let it go
-void gui_chrome_leave(const GuiChromeCfg *args);
+void window_chrome_leave(const WindowChromeCfg *args);
 // a release: each bead that a press flattened springs back, with those of `buttons_more`
-void gui_chrome_release(const GuiChromeCfg *args);
-struct GuiChromeCfg
+void window_chrome_release(const WindowChromeCfg *args);
+struct WindowChromeCfg
 {
-    GuiChrome *chrome;
-    const GuiChrome *chrome_read;
+    WindowChrome *chrome;
+    const WindowChrome *chrome_read;
     WindowFrame *frame;
     const WindowFrame *frame_read;
     Raster *raster;
     Raster *ground;
     Raster *ground_next;
     const Palette *palette;
-    GuiMenubar *menubar;
+    WindowMenubar *menubar;
     Buttons *buttons_more;
     const Buttons *buttons_more_read;
     const Tool *tools;
@@ -175,7 +175,7 @@ struct GuiChromeCfg
     const char *title;
     unsigned int marked;
     int focused;
-    const GuiStatus *status;
+    const WindowStatus *status;
     ViewHits *hits;
     const ViewHits *hits_read;
     unsigned long long *deadlines_out;
@@ -193,83 +193,83 @@ struct GuiChromeCfg
 
 typedef struct
 {
-    int (*begin)(const GuiChromeCfg *args);
-    void (*end)(const GuiChromeCfg *args);
-    int (*taken)(const GuiChromeCfg *args);
-    int (*resized)(const GuiChromeCfg *args);
-    void (*layout)(const GuiChromeCfg *args);
-    int (*claim)(const GuiChromeCfg *args);
-    int (*over)(const GuiChromeCfg *args);
-    void (*motion)(const GuiChromeCfg *args);
-    void (*shown)(const GuiChromeCfg *args);
-    unsigned int (*tick)(const GuiChromeCfg *args);
-    void (*deadlines)(const GuiChromeCfg *args);
-    int (*ground)(const GuiChromeCfg *args);
-    void (*panes)(const GuiChromeCfg *args);
-    void (*parts)(const GuiChromeCfg *args);
-    void (*wordmark)(const GuiChromeCfg *args);
-    void (*hits)(const GuiChromeCfg *args);
-    unsigned int (*hit_of)(const GuiChromeCfg *args);
-    unsigned int (*pointer_shape)(const GuiChromeCfg *args);
-    int (*top_band)(const GuiChromeCfg *args);
-    unsigned int (*press)(const GuiChromeCfg *args);
-    void (*tool_press)(const GuiChromeCfg *args);
-    unsigned int (*move)(const GuiChromeCfg *args);
-    void (*leave)(const GuiChromeCfg *args);
-    void (*release)(const GuiChromeCfg *args);
-} GuiChromeNs;
-EMBED_TABLE_LAYOUT(GuiChromeNs, begin, end, taken, resized, layout, claim, over, motion, shown, tick, deadlines, ground,
-                   panes, parts, wordmark, hits, hit_of, pointer_shape, top_band, press, tool_press, move, leave,
-                   release);
-EMBED_TABLE_STORAGE GuiChromeNs gui_chrome EMBED_UNUSED = {
-    .begin = gui_chrome_begin,
-    .end = gui_chrome_end,
-    .taken = gui_chrome_taken,
-    .resized = gui_chrome_resized,
-    .layout = gui_chrome_layout,
-    .claim = gui_chrome_claim,
-    .over = gui_chrome_over,
-    .motion = gui_chrome_motion,
-    .shown = gui_chrome_shown,
-    .tick = gui_chrome_tick,
-    .deadlines = gui_chrome_deadlines,
-    .ground = gui_chrome_ground,
-    .panes = gui_chrome_panes,
-    .parts = gui_chrome_parts,
-    .wordmark = gui_chrome_wordmark,
-    .hits = gui_chrome_hits,
-    .hit_of = gui_chrome_hit_of,
-    .pointer_shape = gui_chrome_pointer_shape,
-    .top_band = gui_chrome_top_band,
-    .press = gui_chrome_press,
-    .tool_press = gui_chrome_tool_press,
-    .move = gui_chrome_move,
-    .leave = gui_chrome_leave,
-    .release = gui_chrome_release,
+    int (*begin)(const WindowChromeCfg *args);
+    void (*end)(const WindowChromeCfg *args);
+    int (*taken)(const WindowChromeCfg *args);
+    int (*resized)(const WindowChromeCfg *args);
+    void (*layout)(const WindowChromeCfg *args);
+    int (*claim)(const WindowChromeCfg *args);
+    int (*over)(const WindowChromeCfg *args);
+    void (*motion)(const WindowChromeCfg *args);
+    void (*shown)(const WindowChromeCfg *args);
+    unsigned int (*tick)(const WindowChromeCfg *args);
+    void (*deadlines)(const WindowChromeCfg *args);
+    int (*ground)(const WindowChromeCfg *args);
+    void (*panes)(const WindowChromeCfg *args);
+    void (*parts)(const WindowChromeCfg *args);
+    void (*wordmark)(const WindowChromeCfg *args);
+    void (*hits)(const WindowChromeCfg *args);
+    unsigned int (*hit_of)(const WindowChromeCfg *args);
+    unsigned int (*pointer_shape)(const WindowChromeCfg *args);
+    int (*top_band)(const WindowChromeCfg *args);
+    unsigned int (*press)(const WindowChromeCfg *args);
+    void (*tool_press)(const WindowChromeCfg *args);
+    unsigned int (*move)(const WindowChromeCfg *args);
+    void (*leave)(const WindowChromeCfg *args);
+    void (*release)(const WindowChromeCfg *args);
+} WindowChromeNs;
+EMBED_TABLE_LAYOUT(WindowChromeNs, begin, end, taken, resized, layout, claim, over, motion, shown, tick, deadlines,
+                   ground, panes, parts, wordmark, hits, hit_of, pointer_shape, top_band, press, tool_press, move,
+                   leave, release);
+EMBED_TABLE_STORAGE WindowChromeNs window_chrome EMBED_UNUSED = {
+    .begin = window_chrome_begin,
+    .end = window_chrome_end,
+    .taken = window_chrome_taken,
+    .resized = window_chrome_resized,
+    .layout = window_chrome_layout,
+    .claim = window_chrome_claim,
+    .over = window_chrome_over,
+    .motion = window_chrome_motion,
+    .shown = window_chrome_shown,
+    .tick = window_chrome_tick,
+    .deadlines = window_chrome_deadlines,
+    .ground = window_chrome_ground,
+    .panes = window_chrome_panes,
+    .parts = window_chrome_parts,
+    .wordmark = window_chrome_wordmark,
+    .hits = window_chrome_hits,
+    .hit_of = window_chrome_hit_of,
+    .pointer_shape = window_chrome_pointer_shape,
+    .top_band = window_chrome_top_band,
+    .press = window_chrome_press,
+    .tool_press = window_chrome_tool_press,
+    .move = window_chrome_move,
+    .leave = window_chrome_leave,
+    .release = window_chrome_release,
 };
 
 typedef struct
 {
-    int (*shown)(const GuiChromeCfg *args);
-} GuiChromeGroundNs;
-EMBED_TABLE_LAYOUT(GuiChromeGroundNs, shown);
-EMBED_TABLE_STORAGE GuiChromeGroundNs gui_chrome_ground_table EMBED_UNUSED = {
-    .shown = gui_chrome_ground_shown,
+    int (*shown)(const WindowChromeCfg *args);
+} WindowChromeGroundNs;
+EMBED_TABLE_LAYOUT(WindowChromeGroundNs, shown);
+EMBED_TABLE_STORAGE WindowChromeGroundNs window_chrome_ground_table EMBED_UNUSED = {
+    .shown = window_chrome_ground_shown,
 };
 
 typedef struct
 {
-    const Wordmark *(*read)(const GuiChromeCfg *args);
-    void (*land)(const GuiChromeCfg *args);
-    void (*are)(const GuiChromeCfg *args);
-    void (*tree_read)(const GuiChromeCfg *args);
-} GuiChromeWordmarkNs;
-EMBED_TABLE_LAYOUT(GuiChromeWordmarkNs, read, land, are, tree_read);
-EMBED_TABLE_STORAGE GuiChromeWordmarkNs gui_chrome_wordmark_table EMBED_UNUSED = {
-    .read = gui_chrome_wordmark_read,
-    .land = gui_chrome_wordmark_land,
-    .are = gui_chrome_wordmark_are,
-    .tree_read = gui_chrome_wordmark_tree_read,
+    const Wordmark *(*read)(const WindowChromeCfg *args);
+    void (*land)(const WindowChromeCfg *args);
+    void (*are)(const WindowChromeCfg *args);
+    void (*tree_read)(const WindowChromeCfg *args);
+} WindowChromeWordmarkNs;
+EMBED_TABLE_LAYOUT(WindowChromeWordmarkNs, read, land, are, tree_read);
+EMBED_TABLE_STORAGE WindowChromeWordmarkNs window_chrome_wordmark_table EMBED_UNUSED = {
+    .read = window_chrome_wordmark_read,
+    .land = window_chrome_wordmark_land,
+    .are = window_chrome_wordmark_are,
+    .tree_read = window_chrome_wordmark_tree_read,
 };
 
 #endif

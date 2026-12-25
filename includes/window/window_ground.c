@@ -172,12 +172,12 @@ static void window_ground_work(void *context)
     }
 }
 
-void gui_ground_waking(void (*woken)(void))
+void window_ground_waking(void (*woken)(void))
 {
     s_ground_woken = woken;
 }
 
-int gui_ground_tick(const GuiGroundCfg *args)
+int window_ground_tick(const WindowGroundCfg *args)
 {
     Background *const ground = args->ground;
     const unsigned long long now_ms = clock_milliseconds();
@@ -219,7 +219,7 @@ int gui_ground_tick(const GuiGroundCfg *args)
     return 0;
 }
 
-int gui_ground_shown(const GuiGroundCfg *args)
+int window_ground_shown(const WindowGroundCfg *args)
 {
     Background *const ground = args->ground;
     if (!ground->painting)
@@ -237,7 +237,7 @@ int gui_ground_shown(const GuiGroundCfg *args)
     return 1;
 }
 
-void gui_ground_settled(const GuiGroundCfg *args)
+void window_ground_settled(const WindowGroundCfg *args)
 {
     Background *const ground = args->ground;
     if (!ground->painting)

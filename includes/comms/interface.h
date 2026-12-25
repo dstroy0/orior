@@ -16,7 +16,7 @@
 // A body longer than the transfer layer's SMALL goes through it. The frame contains {"transfer": {"length"}} where the
 // body would be, and the region passed over with the frame contains the body's JSON. On Windows the transfer names the
 // region's handle too. That is the handle of the process that sends, which the container takes from it. Or it is the
-// handle that the container made in the process that listens (cli_interface.c, cli_comms.c, interface_client.c,
+// handle that the container made in the process that listens (interface_client.c,
 // windows_interface.c, posix_interface.c)
 #ifndef INTERFACE_H
 #define INTERFACE_H
@@ -34,7 +34,7 @@ typedef struct IpcCfg IpcCfg;
 typedef struct IpcClient IpcClient;
 
 // the interface opened to the comms layer, once, its address into `address`, sized for PATH_MAX_LEN: 1, or 0 with
-// why given (cli_comms.c)
+// why given
 int ipc_open(const IpcAddressCfg *args);
 
 // the interface at `address` joined with `key`: the client, or NULL with why given (interface_client.c)

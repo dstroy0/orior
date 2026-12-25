@@ -29,7 +29,7 @@ unsigned int gui_crumbs_count(const GuiCrumbsCfg *args);
 Rect gui_crumbs_place(const GuiCrumbsCfg *args);
 int gui_crumbs_hit(const GuiCrumbsCfg *args);
 // the crumbs drawn in the room that the status bar gives them (statusbar.h)
-float gui_crumbs_status(const GuiStatusCrumbsCfg *args);
+float gui_crumbs_status(const WindowStatusCrumbsCfg *args);
 struct GuiCrumbsCfg
 {
     Raster *raster;

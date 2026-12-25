@@ -36,7 +36,7 @@ void dialog_window_free(const DialogWindowCfg *args)
 {
     (void)args;
     // no paint draws into the ground as the window lets its rasters go
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_dialog_window.ground);
+    EMBED_CALL(window_ground.settled, WindowGroundCfg, .ground = &s_dialog_window.ground);
     s_dialog_window.raster = (Raster){0};
     EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &s_dialog_window.ground,
                .now_ms = clock_milliseconds());
@@ -48,9 +48,9 @@ void dialog_window_tick(const DialogWindowCfg *args)
 {
     if (s_dialog_window.dialog.displayed)
     {
-        s_dialog_window.pending =
-            EMBED_CALL(gui_ground.tick, GuiGroundCfg, .palette = args->palette, .ground = &s_dialog_window.ground) ||
-            s_dialog_window.pending;
+        s_dialog_window.pending = EMBED_CALL(window_ground.tick, WindowGroundCfg, .palette = args->palette,
+                                             .ground = &s_dialog_window.ground) ||
+                                  s_dialog_window.pending;
     }
 }
 
@@ -67,7 +67,7 @@ void dialog_window_shown(const DialogWindowCfg *args)
 {
     (void)args;
     s_dialog_window.pending =
-        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &s_dialog_window.ground) || s_dialog_window.pending;
+        EMBED_CALL(window_ground.shown, WindowGroundCfg, .ground = &s_dialog_window.ground) || s_dialog_window.pending;
 }
 
 void dialog_window_owed(const DialogWindowCfg *args)
@@ -206,7 +206,7 @@ void gui_window_dialog_resize(const DialogWindowCfg *args)
     s_dialog_window.ground_raster.height = height;
     s_dialog_window.ground_next.width = width;
     s_dialog_window.ground_next.height = height;
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_dialog_window.ground);
+    EMBED_CALL(window_ground.settled, WindowGroundCfg, .ground = &s_dialog_window.ground);
     (void)EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                      .background_fill = &s_dialog_window.ground, .raster = &s_dialog_window.ground_raster,
                      .raster_next = &s_dialog_window.ground_next, .width = width, .height = height,
@@ -241,7 +241,8 @@ unsigned int gui_window_dialog_hit(const DialogWindowCfg *args)
     Rect client[WINDOW_HIT_CLIENTS];
     ViewHits hits = {.client = client};
     EMBED_CALL(gui_window_dialog_table.hits, DialogWindowCfg, .hits = &hits);
-    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
+    return EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = args->input->x,
+                      .y = args->input->y);
 }
 
 void gui_window_dialog_draw(const DialogWindowCfg *args)

@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// terminal_test.c: the terminal pane's check: a line the xterm grammar reads, each escape sequence a keyword of a
-// dotted token, drawn through the pane as a tab's line is: the sequences take no column, the character after
-// keyword.foreground.1 is in the terminal's red, the character after keyword.reset in the text's color, and the
-// character after keyword.inverse on the text's color as its ground
+// terminal_test.c: the terminal pane's check. The xterm grammar reads a line, with each escape sequence a keyword of a
+// dotted token. The pane draws the line as it draws a tab's line, and the sequences take no column.
+//
+// The character after keyword.foreground.1 is in the terminal's red. The character after keyword.reset is in the text's
+// color. The character after keyword.inverse has the text's color as its ground
 #include "../../../../../includes/plugins/plugins.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/terminal.h"
@@ -32,12 +33,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

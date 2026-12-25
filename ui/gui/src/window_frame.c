@@ -27,6 +27,7 @@
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/backdrop.h"
 #include "../../../includes/window/controls.h"
+#include "../../../includes/window/faces.h"
 #include "../../../includes/window/lights.h"
 #include "../../../includes/window/pages.h"
 #include "../../../includes/window/reader_bar.h"
@@ -89,7 +90,6 @@
 #include "definitions.h"
 #include "diffview.h"
 #include "explorer.h"
-#include "faces.h"
 #include "git.h"
 #include "gutter.h"
 #include "mergeview.h"
@@ -200,7 +200,7 @@ void window_editor_bar_numbers(const GuiWindowCtx *args)
 
 // what the status bar shows, from the view displayed, the editor's frame as last taken, the notices and the window's
 // own
-GuiStatus window_status_read(const GuiWindowCtx *args)
+WindowStatus window_status_read(const GuiWindowCtx *args)
 {
     const ViewFrame *const displayed = args->window_read->editor.frame;
     const int at = editor_view_displayed();
@@ -217,31 +217,31 @@ GuiStatus window_status_read(const GuiWindowCtx *args)
     const Position cursor = (displayed != NULL) ? displayed->cursor : none;
     const Position anchor = (displayed != NULL) ? displayed->anchor : none;
     // the layout that the CLI holds, copied into the record that the bar draws from
-    static GuiStatusLayout s_status_layout;
+    static WindowStatusLayout s_status_layout;
     const CliStatusLayout *const layout = cli_view_layout_status();
     _Static_assert(sizeof(s_status_layout.order) == sizeof(layout->order), "the bar has the items of the CLI's layout");
     memor.cpy(&(MemoriaCfg){.dst = s_status_layout.order, .src = layout->order, .bytes = sizeof(layout->order)});
     s_status_layout.hidden = layout->hidden;
-    return (GuiStatus){named ? s_status_path : "",
-                       displayed != NULL,
-                       cursor.line,
-                       cursor.col,
-                       anchor.line,
-                       anchor.col,
-                       named && EMBED_CALL(editor_document.crlf, DocumentCfg, .key = key),
-                       (displayed != NULL) ? displayed->indent_tabs : -1,
-                       (displayed != NULL) ? displayed->indent_size : 4u,
-                       args->window_read->memory_bytes,
-                       noticed ? s_status_notice : "",
-                       command_line_notice_failed(),
-                       notices_focused(),
-                       notices_waiting(),
-                       &s_status_layout,
-                       args->window_read->plugin_badge,
-                       gui_status_items,
-                       gui_status_items_count,
-                       NULL,
-                       gui_crumbs_status};
+    return (WindowStatus){named ? s_status_path : "",
+                          displayed != NULL,
+                          cursor.line,
+                          cursor.col,
+                          anchor.line,
+                          anchor.col,
+                          named && EMBED_CALL(editor_document.crlf, DocumentCfg, .key = key),
+                          (displayed != NULL) ? displayed->indent_tabs : -1,
+                          (displayed != NULL) ? displayed->indent_size : 4u,
+                          args->window_read->memory_bytes,
+                          noticed ? s_status_notice : "",
+                          command_line_notice_failed(),
+                          notices_focused(),
+                          notices_waiting(),
+                          &s_status_layout,
+                          args->window_read->plugin_badge,
+                          gui_status_items,
+                          gui_status_items_count,
+                          NULL,
+                          gui_crumbs_status};
 }
 
 void window_theme_image_draw(const GuiWindowCtx *args)

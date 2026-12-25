@@ -3,8 +3,8 @@
 // font_families.c: the font files of a family found in the system's font folders, and the monospace fonts impero draws
 // with
 #include "font_families.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../callback_cfg/callback_cfg.h"
+#include "../command_line/command_line_base.h"
 
 typedef struct
 {
@@ -26,18 +26,18 @@ typedef struct
     char *found;
     const char *folder;
     unsigned int depth;
-} CliFontWalk;
+} FontWalk;
 
-EMBED_INLINE int cli_same_name(const FamiliesCtx *args)
+EMBED_INLINE int font_same_name(const FamiliesCtx *args)
 {
     const char *other = args->other;
     return cellul.eq(&(CatenaFinitaCfg){.src = args->one, .other = other, .cap = POOL_BYTES, .ci = 1});
 }
 
-static void cli_walk_each(const EachNameIsFolderCfg *args)
+static void font_walk_each(const EachNameIsFolderCfg *args)
 {
     void *context = args->context;
-    CliFontWalk *const walk = (CliFontWalk *)context;
+    FontWalk *const walk = (FontWalk *)context;
     if (walk->found[0] != '\0')
     {
         return;
@@ -53,11 +53,11 @@ static void cli_walk_each(const EachNameIsFolderCfg *args)
     }
     if (args->is_folder && (walk->depth > 1u))
     {
-        CliFontWalk inner = {walk->name, walk->found, path, walk->depth - 1u};
-        EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = path, .each = cli_walk_each,
+        FontWalk inner = {walk->name, walk->found, path, walk->depth - 1u};
+        EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = path, .each = font_walk_each,
                    .context_bytess = &inner);
     }
-    else if (!args->is_folder && EMBED_CALL(cli_same_name, FamiliesCtx, .one = args->name, .other = walk->name))
+    else if (!args->is_folder && EMBED_CALL(font_same_name, FamiliesCtx, .one = args->name, .other = walk->name))
     {
         memor.cpy(&(MemoriaCfg){.dst = walk->found,
                                 .src = path,
@@ -67,7 +67,7 @@ static void cli_walk_each(const EachNameIsFolderCfg *args)
 
 // The font file `name` found in the folders: in one of them. Where the system nests its fonts, the search goes under
 // one to a depth of four. A Linux distribution puts each font in a folder of its own under the fonts folder
-EMBED_INLINE int cli_find(const FamiliesCtx *args)
+EMBED_INLINE int font_find_family(const FamiliesCtx *args)
 {
     args->found[0] = '\0';
     if (args->name[0] == '\0')
@@ -88,9 +88,9 @@ EMBED_INLINE int cli_find(const FamiliesCtx *args)
         args->found[0] = '\0';
         if (system_facts()->fonts_nested)
         {
-            CliFontWalk walk = {args->name, args->found, args->folders[at], 4u};
+            FontWalk walk = {args->name, args->found, args->folders[at], 4u};
             EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[at],
-                       .each = cli_walk_each, .context_bytess = &walk);
+                       .each = font_walk_each, .context_bytess = &walk);
             if (args->found[0] != '\0')
             {
                 return 1;
@@ -101,7 +101,7 @@ EMBED_INLINE int cli_find(const FamiliesCtx *args)
 }
 
 // a folder put after the folders looked in, `under` after `base`
-EMBED_INLINE void cli_folder(const FamiliesCtx *args)
+EMBED_INLINE void font_folder_add(const FamiliesCtx *args)
 {
     unsigned int *count = args->count_pointer;
     VerbaLinea line = {args->folders[*count], PATH_MAX_LEN, 0ULL};
@@ -111,7 +111,7 @@ EMBED_INLINE void cli_folder(const FamiliesCtx *args)
 }
 
 // the folders that the system saves its fonts in, into `folders`, which has room for four. The call returns their count
-EMBED_INLINE unsigned int cli_font_folders(const FamiliesCtx *args)
+EMBED_INLINE unsigned int font_folders_read(const FamiliesCtx *args)
 {
     unsigned int count = 0u;
     char named[PATH_MAX_LEN];
@@ -121,36 +121,36 @@ EMBED_INLINE unsigned int cli_font_folders(const FamiliesCtx *args)
         const SystemFolder *const folder = &system_facts()->font_folders[at];
         if (folder->variable == NULL)
         {
-            EMBED_CALL(cli_folder, FamiliesCtx, .folders = args->folders, .count_pointer = &count, .base = folder->path,
-                       .under = "");
+            EMBED_CALL(font_folder_add, FamiliesCtx, .folders = args->folders, .count_pointer = &count,
+                       .base = folder->path, .under = "");
         }
         else if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = folder->variable,
                             .value_out = named, .capacity = sizeof(named)))
         {
-            EMBED_CALL(cli_folder, FamiliesCtx, .folders = args->folders, .count_pointer = &count, .base = named,
+            EMBED_CALL(font_folder_add, FamiliesCtx, .folders = args->folders, .count_pointer = &count, .base = named,
                        .under = folder->path);
         }
     }
     return count;
 }
 
-void cli_font_find(const CliFontFamiliesCfg *args)
+void font_find(const FontFamiliesCfg *args)
 {
     unsigned int count = args->count;
     char folders[4][PATH_MAX_LEN];
-    const unsigned int folder_count = EMBED_CALL(cli_font_folders, FamiliesCtx, .folders = folders);
+    const unsigned int folder_count = EMBED_CALL(font_folders_read, FamiliesCtx, .folders = folders);
     for (unsigned int face = 0u; face < 4u; face += 1u)
     {
         args->paths[face][0] = '\0';
     }
     for (unsigned int family = 0u; family < count; family += 1u)
     {
-        if (EMBED_CALL(cli_find, FamiliesCtx, .folders = folders, .count = folder_count,
+        if (EMBED_CALL(font_find_family, FamiliesCtx, .folders = folders, .count = folder_count,
                        .name = args->families[family][0], .found = args->paths[0]))
         {
             for (unsigned int face = 1u; face < 4u; face += 1u)
             {
-                EMBED_CALL(cli_find, FamiliesCtx, .folders = folders, .count = folder_count,
+                EMBED_CALL(font_find_family, FamiliesCtx, .folders = folders, .count = folder_count,
                            .name = args->families[family][face], .found = args->paths[face]);
             }
             return;
@@ -158,7 +158,7 @@ void cli_font_find(const CliFontFamiliesCfg *args)
     }
 }
 
-void cli_font_monospace(const CliFontFamiliesCfg *args)
+void font_monospace(const FontFamiliesCfg *args)
 {
     static const char *const s_families[8][4] = {
         {"IBMPlexMono-Regular.ttf", "IBMPlexMono-Bold.ttf", "IBMPlexMono-Italic.ttf", "IBMPlexMono-BoldItalic.ttf"},
@@ -171,17 +171,17 @@ void cli_font_monospace(const CliFontFamiliesCfg *args)
         {"Menlo.ttc", "", "", ""},
         {"cour.ttf", "courbd.ttf", "couri.ttf", "courbi.ttf"},
         {"Courier New.ttf", "Courier New Bold.ttf", "Courier New Italic.ttf", "Courier New Bold Italic.ttf"}};
-    EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_families, .count = 8u, .paths = args->paths);
+    EMBED_CALL(font_families.find, FontFamiliesCfg, .families = s_families, .count = 8u, .paths = args->paths);
 }
 
-void cli_font_symbol(const CliFontFamiliesCfg *args)
+void font_symbol(const FontFamiliesCfg *args)
 {
     static const char *const s_families[3][4] = {
         {"seguisym.ttf", "", "", ""}, {"DejaVuSans.ttf", "", "", ""}, {"NotoSansSymbols2-Regular.ttf", "", "", ""}};
-    EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_families, .count = 3u, .paths = args->paths);
+    EMBED_CALL(font_families.find, FontFamiliesCfg, .families = s_families, .count = 3u, .paths = args->paths);
 }
 
-void cli_font_sans(const CliFontFamiliesCfg *args)
+void font_sans(const FontFamiliesCfg *args)
 {
     static const char *const s_families[6][4] = {
         {"segoeui.ttf", "segoeuib.ttf", "segoeuii.ttf", "segoeuiz.ttf"},
@@ -191,5 +191,5 @@ void cli_font_sans(const CliFontFamiliesCfg *args)
          "LiberationSans-BoldItalic.ttf"},
         {"Helvetica.ttc", "", "", ""},
         {"arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"}};
-    EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_families, .count = 6u, .paths = args->paths);
+    EMBED_CALL(font_families.find, FontFamiliesCfg, .families = s_families, .count = 6u, .paths = args->paths);
 }

@@ -4,26 +4,26 @@
 // the monospace fonts impero draws with (font_families.c)
 #ifndef PRINT_FONT_FAMILIES_H
 #define PRINT_FONT_FAMILIES_H
+#include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
-#include "print.h"
 
-typedef struct CliFontFamiliesCfg CliFontFamiliesCfg;
+typedef struct FontFamiliesCfg FontFamiliesCfg;
 
 // the first family of `families`, `count` of them, whose regular face the system's font folders hold. Each family is
 // its files regular, bold, italic and bold italic, with an empty name for a face that it lacks. Each face's path goes
 // into `paths`, with room for four of PATH_MAX_LEN. A path is empty where the call finds no family or face
-void cli_font_find(const CliFontFamiliesCfg *args);
+void font_find(const FontFamiliesCfg *args);
 // the monospace fonts that impero draws with: the first found of those that the editor uses and those that each system
 // has
-void cli_font_monospace(const CliFontFamiliesCfg *args);
+void font_monospace(const FontFamiliesCfg *args);
 // the sans fonts of the window's interface and of the LaTeX preview and its PDF: the first found of those that each
 // system has
-void cli_font_sans(const CliFontFamiliesCfg *args);
+void font_sans(const FontFamiliesCfg *args);
 // The symbol font of the window, and of the LaTeX preview and its PDF: the first found of those that each system has.
 // It draws a character that the face of a text lacks. Its one file is the first of `paths`
-void cli_font_symbol(const CliFontFamiliesCfg *args);
+void font_symbol(const FontFamiliesCfg *args);
 
-struct CliFontFamiliesCfg
+struct FontFamiliesCfg
 {
     const char *const (*families)[4];
     unsigned int count;
@@ -32,17 +32,17 @@ struct CliFontFamiliesCfg
 
 typedef struct
 {
-    void (*find)(const CliFontFamiliesCfg *args);
-    void (*monospace)(const CliFontFamiliesCfg *args);
-    void (*sans)(const CliFontFamiliesCfg *args);
-    void (*symbol)(const CliFontFamiliesCfg *args);
-} CliFontFamiliesNs;
-EMBED_TABLE_LAYOUT(CliFontFamiliesNs, find, monospace, sans, symbol);
-EMBED_TABLE_STORAGE CliFontFamiliesNs cli_font_families EMBED_UNUSED = {
-    .find = cli_font_find,
-    .monospace = cli_font_monospace,
-    .sans = cli_font_sans,
-    .symbol = cli_font_symbol,
+    void (*find)(const FontFamiliesCfg *args);
+    void (*monospace)(const FontFamiliesCfg *args);
+    void (*sans)(const FontFamiliesCfg *args);
+    void (*symbol)(const FontFamiliesCfg *args);
+} FontFamiliesNs;
+EMBED_TABLE_LAYOUT(FontFamiliesNs, find, monospace, sans, symbol);
+EMBED_TABLE_STORAGE FontFamiliesNs font_families EMBED_UNUSED = {
+    .find = font_find,
+    .monospace = font_monospace,
+    .sans = font_sans,
+    .symbol = font_symbol,
 };
 
 #endif

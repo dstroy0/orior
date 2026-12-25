@@ -19,8 +19,10 @@
 #include "../../includes/window/block.h"
 #include "../../includes/window/chrome.h"
 #include "../../includes/window/controls.h"
+#include "../../includes/window/faces.h"
 #include "../../includes/window/frame.h"
 #include "../../includes/window/glyphs.h"
+#include "../../includes/window/hits.h"
 #include "../../includes/window/icons.h"
 #include "../../includes/window/input_event.h"
 #include "../../includes/window/lights.h"
@@ -35,9 +37,7 @@
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
 #include "../cli/src/editor/files.h"
-#include "../gui/src/faces.h"
 #include "../gui/src/preferences_view.h"
-#include "../gui/src/thread.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d.h"
@@ -86,8 +86,8 @@ embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
         return R2D_PACER_REFRESH;
     }
     const unsigned long long now_ms = clock_milliseconds();
-    unsigned long long deadlines[GUI_CHROME_WAKES];
-    EMBED_CALL(gui_chrome.deadlines, GuiChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
+    unsigned long long deadlines[WINDOW_CHROME_WAKES];
+    EMBED_CALL(window_chrome.deadlines, WindowChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
                .deadlines_out = deadlines, .time_ms = now_ms);
     // the end of the rest of a tip is a deadline beside those of the chrome
     unsigned long long next_ms = r2d_tips_rest() ? EMBED_CALL(window_tip_read.deadline_ms, TipCfg) : 0ULL;
@@ -101,7 +101,7 @@ embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
     // the end of the rest on a row of a menu
     const unsigned long long rest_ms = menus_rest_due();
     next_ms = ((rest_ms != 0ULL) && ((next_ms == 0ULL) || (rest_ms < next_ms))) ? rest_ms : next_ms;
-    for (unsigned int at = 0u; at < GUI_CHROME_WAKES; at += 1u)
+    for (unsigned int at = 0u; at < WINDOW_CHROME_WAKES; at += 1u)
     {
         if ((deadlines[at] != 0ULL) && ((next_ms == 0ULL) || (deadlines[at] < next_ms)))
         {

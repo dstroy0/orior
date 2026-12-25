@@ -473,7 +473,7 @@ EMBED_TABLE_STORAGE CliFilesBytesRequestedNs cli_files_bytes_requested_internal 
 };
 
 // The views the files sources take for their own work. A view is every file of the tree at `root`, at max
-// CLI_FILES_MAX, sorted, positioned flat in a temporary cell. The types view is each name and each ending once, sorted.
+// FILES_MAX, sorted, positioned flat in a temporary cell. The types view is each name and each ending once, sorted.
 // Each returns NULL where the cellblock cannot meet it. The source that takes a view gives it back with the let before
 // it returns (files_seen.c)
 const Files *cli_files_view(const FilesRootPathsCfg *args);

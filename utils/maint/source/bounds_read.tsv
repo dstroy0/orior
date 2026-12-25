@@ -147,7 +147,7 @@ ui/cli/src/plugins/validate_report.c	cli_validate_finding_append	args->work->fin
 ui/cli/src/plugins/validate_run.c	validate_fill	runs	args->program	1	bounded	2367c26f59ef42fa	the one chain of callers gives found.program, a room of a path
 ui/cli/src/plugins/validate_tool.c	tool_look	look->ids[at]	tool->id	1	bounded	073b7731023d36ce	the call returns on an id of NAME_MAX_LEN or more just above
 ui/cli/src/plugins/validate_tool.c	cli_validate_tool_for	args->id	min	1	bounded	4e9cfbf8d03f66f9	each id of the look is a room of NAME_MAX_LEN, and the one caller gives a room of that size
-ui/cli/src/print/font_families.c	cli_walk_each	walk->found	path	1	bounded	ee8ad6f1b3849aba	path is a line-checked PATH_MAX_LEN local, and the caller writes found as a line of PATH_MAX_LEN
+includes/font/font_families.c	font_walk_each	walk->found	path	1	bounded	ee8ad6f1b3849aba	path is a line-checked PATH_MAX_LEN local, and the caller writes found as a line of PATH_MAX_LEN
 ui/cli/src/print/raster_write.c	cli_print_pwg_page	head + 1732u	media	1	bounded	89bceba9f823f46d	cli_print_media gives one of two literals of 22 bytes at most, into the media field of 64
 ui/cli/src/programs/binary.c	cli_pe_read	folder	path	1	bounded	13b1cd6fc6c0f0fa	cli_binary_read refuses a path of PATH_MAX_LEN or more before it reads, and folder is PATH_MAX_LEN
 ui/cli/src/programs/binary_elf.c	executables_folder_get	args->out	args->path	1	bounded	8f7f548e2341002f	both callers pass a PATH_MAX_LEN out; the path is the program's, which cli_binary_read refuses at PATH_MAX_LEN or more, or a library's at, a line of PATH_MAX_LEN

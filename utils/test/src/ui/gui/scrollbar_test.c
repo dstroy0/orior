@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// scrollbar_test.c: the scrollbar's check, down a side and across a foot: nothing is where the whole is in view;
-// the thumb's length is the share in view and its place the share before it, at the start for the first line and at
-// the end for the last; a press lands on an arrow, the thumb or the track before or after it; a thumb dragged to a
-// place puts the line there in view; the thumb is drawn, round at its ends, and the arrows with it; and a layout at
-// the same scale and direction retains the masks it made
+// scrollbar_test.c: the scrollbar's check, down a side and across a foot. Nothing is there where the whole is in view.
+// The thumb's length is the share in view, and its place is the share before it. The thumb is at the start for the
+// first line and at the end for the last. A press lands on an arrow, on the thumb, or on the track before or after it.
+//
+// A drag of the thumb to a place puts the line there in view. The scrollbar draws the thumb with round ends, and the
+// arrows with it. A layout at the same scale and direction retains the masks that it made
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/scrollbar.h"
 #include "../cli/cli_check.h"
 
-// the color the raster is filled with before the scrollbar is drawn, which no part of the palette is
+// the color that fills the raster before the scrollbar draws, which no part of the palette has
 #define SCROLLBAR_TEST_UNDER 0xff123456u
 
 // whether any pixel of `rect` differs from the ground the check positioned
@@ -120,7 +121,7 @@ static void scrollbar_checked(Raster *raster, const Palette *palette, Scrollbar 
                                  : (Rect){rect.x, track_start, rect.width, thumb_start - track_start - 1};
     cli_check(!painted(raster, clear), "the track itself is left clear");
 
-    // arranged again at the same scale and direction, the masks it made are retained
+    // a second layout at the same scale and direction retains the masks that the first made
     const unsigned char *const made = bar->arrow_before.cover;
     bar->arrow_cover[0][0] = 77u;
     EMBED_CALL(window_scrollbar.layout, ScrollbarCfg, .bar = bar, .rect = rect, .across = across, .scale = 100);
@@ -133,8 +134,8 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     Raster raster;

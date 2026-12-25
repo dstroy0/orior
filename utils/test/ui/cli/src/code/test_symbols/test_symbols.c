@@ -254,7 +254,7 @@ void test_many_branches_are_found_through_the_merges_and_the_ones_let_go_are_not
     {
         many_path(at, path, sizeof(path));
         s_place[at] = EMBED_CALL(cli_symbols_tree_path.branch_exists, CliSymbolsTreePathCfg, .path = path, .folder = 0);
-        TEST_ASSERT_NOT_EQUAL(CLI_BRANCHES_MAX, s_place[at]);
+        TEST_ASSERT_NOT_EQUAL(BRANCHES_MAX, s_place[at]);
     }
     for (unsigned int at = 0u; at < MANY; at += 2u)
     {
@@ -264,12 +264,12 @@ void test_many_branches_are_found_through_the_merges_and_the_ones_let_go_are_not
     {
         many_path(at, path, sizeof(path));
         const unsigned int found = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = path);
-        TEST_ASSERT_EQUAL_UINT(((at % 2u) == 0u) ? CLI_BRANCHES_MAX : s_place[at], found);
+        TEST_ASSERT_EQUAL_UINT(((at % 2u) == 0u) ? BRANCHES_MAX : s_place[at], found);
     }
     many_path(0u, path, sizeof(path));
     const unsigned int again =
         EMBED_CALL(cli_symbols_tree_path.branch_exists, CliSymbolsTreePathCfg, .path = path, .folder = 0);
-    TEST_ASSERT_NOT_EQUAL(CLI_BRANCHES_MAX, again);
+    TEST_ASSERT_NOT_EQUAL(BRANCHES_MAX, again);
     TEST_ASSERT_EQUAL_UINT(again, EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = path));
     // the many let go, so that the tree is as the tests after this one find it
     EMBED_CALL(cli_symbols_tree_file.branch_leave, CliSymbolsTreeFileCfg, .file = again);
@@ -278,7 +278,7 @@ void test_many_branches_are_found_through_the_merges_and_the_ones_let_go_are_not
         EMBED_CALL(cli_symbols_tree_file.branch_leave, CliSymbolsTreeFileCfg, .file = s_place[at]);
     }
     many_path(1u, path, sizeof(path));
-    TEST_ASSERT_EQUAL_UINT(CLI_BRANCHES_MAX,
+    TEST_ASSERT_EQUAL_UINT(BRANCHES_MAX,
                            EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = path));
 }
 

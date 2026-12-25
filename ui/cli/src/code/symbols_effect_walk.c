@@ -269,7 +269,7 @@ EMBED_INLINE int cli_effect_tree_file_run(const SymbolsEffectCtx *args)
     mmgr_line_put_n(&line, args->named, args->length);
     return (mmgr_line_finish(&line) != 0ULL) &&
            EMBED_CALL(cli_effect_path_init, SymbolsEffectCtx, .path = joined, .out = args->out) &&
-           (EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->out) != CLI_BRANCHES_MAX);
+           (EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->out) != BRANCHES_MAX);
 }
 
 // the job of cli_effect_tree_file, run by the thread that holds the claim of the tree

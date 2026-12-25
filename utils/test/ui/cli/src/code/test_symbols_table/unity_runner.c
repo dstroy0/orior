@@ -89,8 +89,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/code/test_symbols_table/test_symbols_table.c");
-  run_test(test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_reported, "test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_reported", 74);
-  run_test(test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last, "test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last", 114);
+  run_test(test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_reported, "test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_reported", 78);
+  run_test(test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last, "test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last", 118);
 
   return UNITY_END();
 }

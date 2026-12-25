@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// panel_test.c: the panels' shared box and Markdown: the box filled with the widget's ground inside its line, a
-// paragraph one line high and two paragraphs two with the margin between, a fenced block a code line a line, a rule
-// its margins and line, a long paragraph wrapped in a narrow width, inline code drawn in the type's color, and a box
-// placed below its cell where the capacity allows, above where it does not, and saved inside its bounds
+// panel_test.c: the check of the panels' shared box and Markdown. The widget's ground fills the box inside its line. A
+// paragraph is one line high, and two paragraphs are two lines with the margin between. A fenced block gives a line for
+// each code line, and a rule gives its margins and its line. A long paragraph wraps in a narrow width, and inline code
+// takes the type's color.
+//
+// A box goes below its cell where the capacity allows, and above it where it does not. It stays inside its bounds
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/panel.h"
 #include "../cli/cli_check.h"
@@ -29,12 +31,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         mmgr_line_finish(&why);
         cli_check(0, error_text);

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// glass_test.c: the glass's check: the grain's tile is the same every time, its alphas within the grain's share of
-// white and varying across the tile; a pane drawn over the ground is tinted, grained inside and rounded at its
-// corners, and two panes position the same grain at one pixel of the window
+// glass_test.c: the glass's check. The grain's tile is the same every time. Its alphas stay within the grain's share of
+// white and vary across the tile. A pane over the ground has a tint, has the grain inside, and is round at its corners.
+// Two panes place the same grain at one pixel of the window
 #include "../../../../../includes/glass/glass.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/palette.h"
@@ -13,8 +13,8 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     const unsigned char *const grain = glass_grain();
     cli_check(grain == glass_grain(), "the grain is made once");
@@ -59,8 +59,8 @@ int program_main(int word_count, char **words)
               "the pane's corner is rounded off to the ground");
     cli_check(raster.pixels[(5u * 200u) + 60u] == palette->background_fill, "the ground above the pane is");
 
-    // the grain is anchored to the window: a second pane over the first positions the same tile at each pixel, which a
-    // pane drawn once over twice the tint shows as the pane drawn twice
+    // The window anchors the grain. A second pane over the first places the same tile at each pixel. One pane over
+    // twice the tint thus shows as two panes do
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = whole,
                .color = palette->background_fill);
     EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = &raster,

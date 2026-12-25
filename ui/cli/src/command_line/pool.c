@@ -328,7 +328,7 @@ void pool_peaks_report(void)
     char report[96];
     VerbaLinea line = {report, sizeof(report), 0u, NULL, NULL, 0u};
     pool_usage_write(&line);
-    pool_reported("cli_cells", &line);
+    pool_reported("pool_cells", &line);
     PoolOwnerRead owners[MMGR_CARCER_OWNERS];
     const unsigned int count = EMBED_CALL(pool_owners_read, PoolCtx, .owners = owners);
     for (unsigned int at = 0u; at < count; at += 1u)

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// dialog_test.c: the dialog's check. It checks the ask and its refusals, the size the texts want, the layout of the
-// head, the body and the foot, each button's press and release, Enter, Escape and the keys that move the mark, and the
-// drawn grounds against the editor's and the tabs row's
+// dialog_test.c: the dialog's check. It checks the ask and its refusals, the size that the texts want, and the layout
+// of the head, the body and the foot. It checks each button's press and release, Enter, Escape and the keys that move
+// the mark. It checks the grounds of the dialog against the grounds of the editor and of the tabs row
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/dialog.h"
 #include "../cli/cli_check.h"
@@ -18,12 +18,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    cli_check(EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why),
+    cli_check(EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why),
               "the glyphs are read");
     static PaletteOwn own;
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &own, .scheme = SCHEME_DARK);
@@ -132,8 +132,8 @@ int program_main(int word_count, char **words)
                .y = close.y + (close.height / 2), .change = &change);
     cli_check((change.type == DIALOG_CLOSED) && !dialog.displayed, "a press and a release on the close mark closes it");
 
-    // the grounds as drawn: the body on the editor's ground, the head band on the tabs row's surface, the margin on
-    // the glass, and the preferred button on the displayed tab's ground
+    // The grounds on the raster. The body is on the editor's ground, and the head band on the tabs row's surface. The
+    // margin is on the glass, and the preferred button on the ground of the tab on show
     (void)EMBED_CALL(dialog_asking.ask, DialogAskCfg, .dialog = &dialog, .title = "Close engine.md",
                      .body = "engine.md has changes that are not saved.\nSave them before it closes?", .labels = labels,
                      .count = 3u, .preferred = 0u);

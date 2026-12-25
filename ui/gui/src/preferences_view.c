@@ -41,7 +41,7 @@ void gui_preferences_view_end(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
     // no paint draws into the ground as the program lets its rasters go
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_preferences_window.ground);
+    EMBED_CALL(window_ground.settled, WindowGroundCfg, .ground = &s_preferences_window.ground);
     s_preferences_window.raster = (Raster){0};
     EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &s_preferences_window.ground,
                .now_ms = clock_milliseconds());
@@ -124,7 +124,7 @@ void gui_preferences_view_resize(const GuiPreferencesViewCfg *args)
     // commits their pages as far as that size reaches. A size past a segment of the block keeps the rasters as they
     // are. The pages go back as the window closes. No paint draws into the ground's rasters while the block makes them
     // again
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_preferences_window.ground);
+    EMBED_CALL(window_ground.settled, WindowGroundCfg, .ground = &s_preferences_window.ground);
     Raster drawn = s_preferences_window.raster;
     Raster ground = s_preferences_window.ground_raster;
     Raster ground_next = s_preferences_window.ground_next;
@@ -238,7 +238,7 @@ static void preferences_pointed(const GuiPreferencesViewCfg *args)
         return;
     }
     const unsigned int border =
-        EMBED_CALL(gui_chrome.pointer_shape, GuiChromeCfg, .hit = gui_preferences_view_hit(args));
+        EMBED_CALL(window_chrome.pointer_shape, WindowChromeCfg, .hit = gui_preferences_view_hit(args));
     (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = input->x, .y = input->y,
                      .shape = (border != POINTER_SHAPES) ? border : POINTER_ARROW, .shown = 1);
 }
@@ -326,7 +326,8 @@ unsigned int gui_preferences_view_hit(const GuiPreferencesViewCfg *args)
     Rect client[WINDOW_HIT_CLIENTS];
     ViewHits hits = {.client = client};
     EMBED_CALL(gui_preferences_view_hits, GuiPreferencesViewCfg, .view_read = args->view, .hits = &hits);
-    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
+    return EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = args->input->x,
+                      .y = args->input->y);
 }
 
 void gui_preferences_view_tick(const GuiPreferencesViewCfg *args)
@@ -336,7 +337,7 @@ void gui_preferences_view_tick(const GuiPreferencesViewCfg *args)
     const int tab_beads_moving =
         EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &view->preferences.buttons,
                    .time_ms = clock_milliseconds()) != 0ULL;
-    const int painted = EMBED_CALL(gui_ground.tick, GuiGroundCfg, .palette = &view->palette_own->colors,
+    const int painted = EMBED_CALL(window_ground.tick, WindowGroundCfg, .palette = &view->palette_own->colors,
                                    .ground = &s_preferences_window.ground);
     view->pending = painted || tab_beads_moving || view->preferences.buttons_moving || view->pending;
     view->preferences.buttons_moving = tab_beads_moving;
@@ -368,7 +369,7 @@ void gui_preferences_view_draw(const GuiPreferencesViewCfg *args)
 void gui_preferences_view_given(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_preferences_window.ground);
+    EMBED_CALL(window_ground.settled, WindowGroundCfg, .ground = &s_preferences_window.ground);
     s_preferences_window.raster = (Raster){0};
     s_preferences_window.ground_raster = (Raster){0};
     s_preferences_window.ground_next = (Raster){0};
@@ -388,7 +389,7 @@ void gui_preferences_view_paused(const GuiPreferencesViewCfg *args)
 void gui_preferences_view_shown(const GuiPreferencesViewCfg *args)
 {
     args->view->pending =
-        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &s_preferences_window.ground) || args->view->pending;
+        EMBED_CALL(window_ground.shown, WindowGroundCfg, .ground = &s_preferences_window.ground) || args->view->pending;
 }
 
 unsigned long long gui_preferences_view_deadline_ms(const GuiPreferencesViewCfg *args)

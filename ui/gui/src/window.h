@@ -143,10 +143,10 @@ typedef struct WindowWindow
     WindowFrame frame;
     Raster *raster;
     Raster *displayed;
-    GuiChrome chrome;
+    WindowChrome chrome;
     const Palette *palette;
     GuiEditor editor;
-    GuiMenubar menubar;
+    WindowMenubar menubar;
     // the button of the reader's toolbar that the pointer is on, -1 for none
     int reader_bar_pointed;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
@@ -409,10 +409,10 @@ static const char *const gui_window_wake_names[GUI_WINDOW_WAKES] = {
 #define TOP_MENU_TOOL_TOOLCHAINS 2u
 #define TOP_MENU_TOOL_DEFINITIONS 3u
 // the status bar's items, each by its number, and how many. The window gives them to the status that the bar draws
-static const GuiStatusItem gui_status_items[] = {
-    {NULL, GUI_STATUS_ITEM_LOCK},      {NULL, GUI_STATUS_ITEM_INDENTATION}, {NULL, GUI_STATUS_ITEM_ENCODING},
-    {NULL, GUI_STATUS_ITEM_LINE_ENDS}, {NULL, GUI_STATUS_ITEM_SELECTION},   {NULL, GUI_STATUS_ITEM_CURSOR},
-    {NULL, GUI_STATUS_ITEM_FOCUS},     {NULL, GUI_STATUS_ITEM_MEMORY},      {NULL, GUI_STATUS_ITEM_PLUGINS},
+static const WindowStatusItem gui_status_items[] = {
+    {NULL, WINDOW_STATUS_ITEM_LOCK},      {NULL, WINDOW_STATUS_ITEM_INDENTATION}, {NULL, WINDOW_STATUS_ITEM_ENCODING},
+    {NULL, WINDOW_STATUS_ITEM_LINE_ENDS}, {NULL, WINDOW_STATUS_ITEM_SELECTION},   {NULL, WINDOW_STATUS_ITEM_CURSOR},
+    {NULL, WINDOW_STATUS_ITEM_FOCUS},     {NULL, WINDOW_STATUS_ITEM_MEMORY},      {NULL, WINDOW_STATUS_ITEM_PLUGINS},
 };
 static const unsigned int gui_status_items_count = sizeof(gui_status_items) / sizeof(gui_status_items[0]);
 unsigned int gui_window_timeout_source(void);

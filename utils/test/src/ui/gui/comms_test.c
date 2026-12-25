@@ -21,7 +21,6 @@
 
 #define COMMS_FOOT 260
 
-// register a part `name` that listens and sends on `grant`. Its key goes into `key`
 // the tree's wake: the check draws no window, and a wake has nothing to do
 static void tree_woken(void)
 {
@@ -40,6 +39,7 @@ static int command_ran(void *context, const char *name, const char *const *words
                       .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed);
 }
 
+// registers the part `name`, which listens and sends on `grant`, and puts its key into `key`
 static void part_registered(const char *name, const char *grant, char *key)
 {
     const char *const grants[1] = {grant};
@@ -82,12 +82,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

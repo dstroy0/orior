@@ -504,7 +504,7 @@ static unsigned long long cells_in_use(unsigned long long *owners)
     for (size_t at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
     {
         const int logs_asks =
-            cellul.eq(&(CatenaFinitaCfg){.src = mmgr_owner_table[at].name, .other = "cli_comms", .cap = POOL_BYTES});
+            cellul.eq(&(CatenaFinitaCfg){.src = mmgr_owner_table[at].name, .other = "comms", .cap = POOL_BYTES});
         const unsigned long long own = logs_asks ? 0ULL : (unsigned long long)mmgr_owner_in_use(&mmgr_owner_table[at]);
         in_use += own;
         if (owners != NULL)
@@ -554,7 +554,7 @@ static unsigned long long cells_settled(unsigned long long *owners)
 // the bytes of each branch of the tree's symbols into `bytes`, 0 for a place no branch uses
 static void branches_read(unsigned int *bytes)
 {
-    for (unsigned int file = 0u; file < CLI_BRANCHES_MAX; file += 1u)
+    for (unsigned int file = 0u; file < BRANCHES_MAX; file += 1u)
     {
         CliTreeBranch branch;
         cli_branch_read(&(CliSymbolsTreeAtCfg){.file = file, .branch_out = &branch});
@@ -566,7 +566,7 @@ static void branches_read(unsigned int *bytes)
 // path and its bytes after each round.
 static void branches_grown(const unsigned int *second, const unsigned int *sixth)
 {
-    for (unsigned int file = 0u; file < CLI_BRANCHES_MAX; file += 1u)
+    for (unsigned int file = 0u; file < BRANCHES_MAX; file += 1u)
     {
         if (second[file] == sixth[file])
         {
@@ -702,8 +702,8 @@ static void cells_rounds_checked(void)
               "the tree holds the rounds' document before the rounds");
     static unsigned long long s_round_owners[6][MMGR_CARCER_OWNERS];
     static RoundTiers s_round_tiers[6];
-    static unsigned int s_second_branches[CLI_BRANCHES_MAX];
-    static unsigned int s_sixth_branches[CLI_BRANCHES_MAX];
+    static unsigned int s_second_branches[BRANCHES_MAX];
+    static unsigned int s_sixth_branches[BRANCHES_MAX];
     unsigned long long after_first = 0ULL;
     unsigned long long after_last = 0ULL;
     int every_round_opened = 1;
@@ -1374,13 +1374,14 @@ static void stepped_for(unsigned long long milliseconds)
 }
 
 // The window stepped until its scroll comes to rest, for 5 s at most. A step eases the scroll by at most
-// GUI_SCROLL_STEP_MAX_MS of the clock. A loaded machine steps less often, and takes more of the clock to the same rest
+// WINDOW_SCROLL_STEP_MAX_MS of the clock. A loaded machine steps less often, and takes more of the clock to the same
+// rest
 static void scroll_rested(void)
 {
     const unsigned long long until = clock_milliseconds() + 5000ULL;
     do
     {
-        stepped_for(GUI_SCROLL_STEP_MAX_MS);
+        stepped_for(WINDOW_SCROLL_STEP_MAX_MS);
     } while (s_window.scroll_moving && (clock_milliseconds() < until));
 }
 
@@ -1391,7 +1392,7 @@ static void displayed_waited(unsigned int part)
     const unsigned long long until = clock_milliseconds() + 5000ULL;
     do
     {
-        stepped_for(GUI_SCROLL_STEP_MAX_MS);
+        stepped_for(WINDOW_SCROLL_STEP_MAX_MS);
     } while (((s_window.chrome.claim.displayed != part) ||
               EMBED_CALL(autohide.moving, AutohideCfg, .autohide_read = &s_window.chrome.claim,
                          .time_ms = clock_milliseconds())) &&
@@ -2131,7 +2132,8 @@ static void pointer_checked(void)
               "to item create-file with no menu open queues a move inside the File title that holds it");
     // In the open menu, the move goes to the row whose items hold it, and to an item's own row where the menu shows it
     menus_title_open(&(MenusCfg){.at = 0u, .marked = 0});
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &s_window.menubar, .frame = &s_window.frame);
+    EMBED_CALL(window_menubar_bar.menus_layout, WindowMenubarBarCfg, .menubar = &s_window.menubar,
+               .frame = &s_window.frame);
     s_window.driven_count = 0u;
     cli_check(asked_words("pointer", to_title, 5u) && (s_window.driven_count == 1u) &&
                   EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_window.menubar.menu_rect[0],
@@ -2369,7 +2371,7 @@ static void redraws_checked(void)
     EMBED_CALL(autohide_on.set, AutohideOnCfg, .claim = &s_window.chrome.claim, .on = !s_window.chrome.claim.autohidden,
                .now_ms = sent_ms);
     EMBED_CALL(gui_window_autohide.autohide_layout, GuiWindowAutohideCfg, .window = &s_window,
-               .time_ms = sent_ms + GUI_STAGE_MS);
+               .time_ms = sent_ms + WINDOW_STAGE_MS);
     cli_check((s_window.chrome.stage != NULL) && (s_window.chrome.stages.count != 0u) &&
                   (s_window.frame.claim.claim == s_window.chrome.stage->frame.claim.claim),
               "while the claim slides the frame is the stage located at the moment");
@@ -2960,10 +2962,10 @@ static void reader_menus_checked(void)
                   (frame->reader_bar.y == frame->top_menu.y + frame->top_menu.height) &&
                   (frame->work.y >= frame->reader_bar.y + frame->reader_bar.height),
               "the toolbar's row shows under the bar's titles, and the work starts under it");
-    const Rect button = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = frame, .at = 0u);
+    const Rect button = EMBED_CALL(window_reader_bar.button, WindowReaderBarCfg, .frame = frame, .at = 0u);
     cli_check((button.width > 0) &&
-                  (EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = frame, .x = button.x + (button.width / 2),
-                              .y = button.y + (button.height / 2)) == 0u),
+                  (EMBED_CALL(window_reader_bar.hit, WindowReaderBarCfg, .frame = frame,
+                              .x = button.x + (button.width / 2), .y = button.y + (button.height / 2)) == 0u),
               "a press on the row's button finds its item");
     cli_check(asked("toolbar", "off") && !frame->reader_bar_shown && (frame->reader_bar.height == 0) &&
                   asked("toolbar", "on") && frame->reader_bar_shown,
@@ -4474,7 +4476,7 @@ static void file_checked(void)
                                         ? ", terminal keys"
                                         : ", editor keys");
         mmgr_line_put(&edited_line, s_window.editing ? ", editing" : ", not editing");
-        mmgr_line_put(&edited_line, EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists
+        mmgr_line_put(&edited_line, EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists
                                         ? ", name's pane up"
                                         : ", name's pane down");
         char notice[PATH_MAX_LEN] = "";
@@ -4817,23 +4819,26 @@ static void view_thread_checked(void)
                            .clients = 1u,
                            .caption = {0, 0, 800, 30}};
     const ViewHits whole = {0};
-    cli_check(EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &whole, .x = 2, .y = 2) == HIT_CLIENT,
+    cli_check(EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &whole, .x = 2, .y = 2) == HIT_CLIENT,
               "a surface of no width is the client everywhere");
     cli_check(
-        (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 2, .y = 2) == HIT_TOP_LEFT) &&
-            (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 797, .y = 597) == HIT_BOTTOM_RIGHT) &&
-            (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 797, .y = 300) == HIT_RIGHT) &&
-            (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 400, .y = 598) == HIT_BOTTOM),
+        (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 2, .y = 2) == HIT_TOP_LEFT) &&
+            (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 797, .y = 597) ==
+             HIT_BOTTOM_RIGHT) &&
+            (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 797, .y = 300) == HIT_RIGHT) &&
+            (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 400, .y = 598) == HIT_BOTTOM),
         "a pixel within the border's width is the border or the corner it is on");
     cli_check(
-        (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 660, .y = 15) == HIT_MINIMIZE) &&
-            (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 710, .y = 15) == HIT_MAXIMIZE) &&
-            (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 760, .y = 15) == HIT_CLOSE),
+        (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 660, .y = 15) == HIT_MINIMIZE) &&
+            (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 710, .y = 15) ==
+             HIT_MAXIMIZE) &&
+            (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 760, .y = 15) == HIT_CLOSE),
         "a pixel on a control is that control");
-    cli_check((EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 150, .y = 15) == HIT_CLIENT) &&
-                  (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 400, .y = 15) == HIT_CAPTION) &&
-                  (EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = 400, .y = 300) == HIT_CLIENT),
-              "the caption gives way to a client rectangle over it, and a pixel on neither is the client");
+    cli_check(
+        (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 150, .y = 15) == HIT_CLIENT) &&
+            (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 400, .y = 15) == HIT_CAPTION) &&
+            (EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = 400, .y = 300) == HIT_CLIENT),
+        "the caption gives way to a client rectangle over it, and a pixel on neither is the client");
 
     char home_before[PATH_MAX_LEN] = {0};
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_HOME",
@@ -5457,14 +5462,14 @@ int program_main(int word_count, char **words)
     // flight of the name to the bar and its fade end, so that no check starts while the name still owes frames.
     Wake pause = WAKE_INIT;
     const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
-    while ((EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists ||
-            (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exit_start_ms != 0ULL)) &&
+    while ((EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists ||
+            (EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exit_start_ms != 0ULL)) &&
            (clock_milliseconds() < last_ms))
     {
         stepped();
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
     }
-    cli_check(!EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists,
+    cli_check(!EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists,
               "the name's pane leaves once the tree is read");
     // the place past the folder's last slash of either type, 0 where it has none
     const unsigned long long past_slash =

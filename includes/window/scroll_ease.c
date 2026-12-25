@@ -7,15 +7,16 @@
 
 double window_scroll_ease_share(const ScrollEaseCfg *args)
 {
-    // the time is GUI_SCROLL_STEP_MAX_MS at most, and a double holds it whole
-    const double span = (double)((args->since_ms < GUI_SCROLL_STEP_MAX_MS) ? args->since_ms : GUI_SCROLL_STEP_MAX_MS);
-    return 1.0 - arith_exp(-span / GUI_SCROLL_EASE_MS);
+    // the time is WINDOW_SCROLL_STEP_MAX_MS at most, and a double holds it whole
+    const double span =
+        (double)((args->since_ms < WINDOW_SCROLL_STEP_MAX_MS) ? args->since_ms : WINDOW_SCROLL_STEP_MAX_MS);
+    return 1.0 - arith_exp(-span / WINDOW_SCROLL_EASE_MS);
 }
 
 int window_scroll_ease_toward(const ScrollEaseCfg *args)
 {
     *args->position += (args->to - *args->position) * args->share;
-    if (arith_abs(args->to - *args->position) < GUI_SCROLL_STILL)
+    if (arith_abs(args->to - *args->position) < WINDOW_SCROLL_STILL)
     {
         *args->position = args->to;
         return 0;

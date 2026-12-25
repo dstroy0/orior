@@ -1,18 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// crumbs_test.c: the status bar's crumbs: a view on src/code/a.py with the cursor inside a method positions the
-// folders, the file and the declarations it is in, in that order, with the CLI's texts; their rectangles are in the
-// order of x, a press finds the crumb under it and none in a gap; the row cut short leaves out the crumbs that do not
-// fit whole; a folder's crumb lists its entries, each opening its path, and a declaration's its neighbors, each going
-// to its line; and with the setting off nothing is positioned
+// crumbs_test.c: the check of the status bar's crumbs. A view on src/code/a.py has its cursor inside a method. The bar
+// places the folders, the file and the declarations around the cursor, in that order, with the CLI's texts. Their
+// rectangles are in the order of x. A press finds the crumb under it, and none in a gap. A short row leaves out the
+// crumbs that do not fit whole.
+//
+// A folder's crumb lists its entries, and each opens its path. A declaration's crumb lists its neighbors, and each goes
+// to its line. With the setting off the bar places nothing
 #include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../ui/gui/src/crumbs.h"
 #include "../cli/cli_check.h"
 
-// the row `at` of the part's own rows: its label, command and args in `text`, with room for
-// LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN, and the three pointers into it. 1, or 0 past the rows
+// The row `at` of the part's own rows. Its label, command and args go into `text`, with the three pointers into it. The
+// text has room for LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN. 1, or 0 past the rows
 static int own_row(unsigned int at, CommandLineItem *item, char *text)
 {
     if (!menus_own_read(&(MenusCfg){.at = at, .item = item}))
@@ -73,12 +75,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

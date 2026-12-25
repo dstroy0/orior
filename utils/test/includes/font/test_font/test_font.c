@@ -10,7 +10,7 @@
 // its glyphs
 #include "includes/coverage/coverage.h"
 #include "includes/font/font.h"
-#include "ui/cli/src/print/font_families.h"
+#include "includes/font/font_families.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static FontContours s_contours;
@@ -26,7 +26,7 @@ static Font s_font;
 // the system's monospace font read into s_font, the test ignored where the system has none
 static void system_font_read(void)
 {
-    EMBED_CALL(cli_font_families.monospace, CliFontFamiliesCfg, .paths = s_paths);
+    EMBED_CALL(font_families.monospace, FontFamiliesCfg, .paths = s_paths);
     if (s_paths[0][0] == '\0')
     {
         TEST_IGNORE_MESSAGE("the system has no monospace font");

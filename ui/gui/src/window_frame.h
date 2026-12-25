@@ -29,6 +29,7 @@
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/backdrop.h"
 #include "../../../includes/window/controls.h"
+#include "../../../includes/window/faces.h"
 #include "../../../includes/window/lights.h"
 #include "../../../includes/window/pages.h"
 #include "../../../includes/window/reader_bar.h"
@@ -91,7 +92,6 @@
 #include "definitions.h"
 #include "diffview.h"
 #include "explorer.h"
-#include "faces.h"
 #include "git.h"
 #include "gutter.h"
 #include "mergeview.h"
@@ -126,7 +126,7 @@ int window_caret_cover(const GuiWindowCtx *args);
 
 void window_editor_bar_numbers(const GuiWindowCtx *args);
 
-GuiStatus window_status_read(const GuiWindowCtx *args);
+WindowStatus window_status_read(const GuiWindowCtx *args);
 
 // The chosen theme's image over the editor's ground and the ground of its split, in the raster's clip. The base draws
 // first, and the frame keeps both as its base (window.c)

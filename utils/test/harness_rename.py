@@ -556,7 +556,7 @@ def register(source):
     p.add_argument("--plural", default="", help="the new word's plural, the new word and s where none")
     p.add_argument("--whole", action="store_true",
                    help="the word is a whole identifier, renamed only where an identifier or a comment's word is it exactly")
-    p.add_argument("--folders", nargs="+", default=["ui", "src", "utils", "examples", "evidence"],
+    p.add_argument("--folders", nargs="+", default=["ui", "src", "utils", "examples", "evidence", "includes"],
                    help="the folders read, from the top of the tree")
     p.add_argument("--exclude", nargs="+", default=[], help="the files excluded, from the top of the tree")
     p.add_argument("--write", action="store_true", help="the files written; else the collisions and counts alone")

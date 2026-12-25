@@ -14,11 +14,11 @@ typedef struct
 {
     int width;
     unsigned int titles;
-} GuiTitlesAt;
+} WindowTitlesAt;
 
-static const GuiTitlesAt s_titles_at[] = {{1600, MENUBAR_TITLES}, {1440, 13u}, {1280, 11u}, {1120, 9u}, {0, 7u}};
+static const WindowTitlesAt s_titles_at[] = {{1600, MENUBAR_TITLES}, {1440, 13u}, {1280, 11u}, {1120, 9u}, {0, 7u}};
 
-void gui_menubar_init(const GuiMenubarCfg *args)
+void window_menubar_init(const WindowMenubarCfg *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->menubar, .val = 0, .bytes = sizeof(*args->menubar)});
     args->menubar->pointed = -1;
@@ -27,8 +27,8 @@ void gui_menubar_init(const GuiMenubarCfg *args)
 typedef struct
 {
     unsigned long long *length;
-    const GuiMenubar *menubar;
-    const GuiTitle *title;
+    const WindowMenubar *menubar;
+    const WindowTitle *title;
     unsigned int size;
     int scale;
     const CommandLineItem *row;
@@ -36,7 +36,7 @@ typedef struct
     unsigned int index;
     int x;
     int y;
-    GuiMenubar *menubar_out;
+    WindowMenubar *menubar_out;
     const WindowFrame *frame;
     const Rect *adjacent;
     Raster *raster;
@@ -104,7 +104,7 @@ EMBED_INLINE int menubar_label_x(const MenubarCtx *args)
 // the rectangle of the row `index` of the open menu at `level`, at its rows' scroll
 EMBED_INLINE Rect menubar_row_rect(const MenubarCtx *args)
 {
-    const GuiMenubar *menubar = args->menubar;
+    const WindowMenubar *menubar = args->menubar;
     int scale = args->scale;
     const Rect menu = menubar->menu_rect[args->level];
     const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = MENU_PAD, .scale = scale);
@@ -124,7 +124,7 @@ EMBED_INLINE Rect menubar_row_rect(const MenubarCtx *args)
 // `adjacent` is that item's rectangle. It goes to the item's other side where the right has no room
 static void menubar_menu_position(const MenubarCtx *args)
 {
-    GuiMenubar *menubar = args->menubar_out;
+    WindowMenubar *menubar = args->menubar_out;
     const unsigned int level_rows = menus_level_rows(&(MenusCfg){.level = args->level});
     const int scale = args->frame->scale;
     const unsigned int size =
@@ -186,7 +186,7 @@ static void menubar_menu_position(const MenubarCtx *args)
 // the rows of the open menu at `level` scrolled no further than their ends
 EMBED_INLINE void menubar_scroll_clamp(const MenubarCtx *args)
 {
-    GuiMenubar *const menubar = args->menubar_out;
+    WindowMenubar *const menubar = args->menubar_out;
     const int max = menubar->content[args->level] - menubar->menu_rect[args->level].height;
     int scrolled = menubar->scrolled[args->level];
     scrolled = (scrolled > max) ? max : scrolled;
@@ -197,7 +197,7 @@ EMBED_INLINE void menubar_scroll_clamp(const MenubarCtx *args)
 // marked anew scrolls into view by the least that shows it whole, as a browser scrolls what takes the keys
 static void menubar_scroll_layout(const MenubarCtx *args)
 {
-    GuiMenubar *const menubar = args->menubar_out;
+    WindowMenubar *const menubar = args->menubar_out;
     const unsigned int at_level = args->level;
     const int level_pointed = menus_level_pointed(&(MenusCfg){.level = at_level});
     const unsigned int level_rows = menus_level_rows(&(MenusCfg){.level = at_level});
@@ -235,9 +235,9 @@ static void menubar_scroll_layout(const MenubarCtx *args)
     EMBED_CALL(menubar_scroll_clamp, MenubarCtx, .menubar_out = menubar, .level = at_level);
 }
 
-void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
+void window_menubar_menus_layout(const WindowMenubarBarCfg *args)
 {
-    GuiMenubar *const menubar = args->menubar;
+    WindowMenubar *const menubar = args->menubar;
     if ((menus_levels() == 0u) || ((menus_open_title() >= 0) && (menubar->titles == 0u)))
     {
         return;
@@ -286,18 +286,19 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
     }
 }
 
-void gui_menubar_titles_alloc(const GuiMenubarFrameCfg *args)
+void window_menubar_titles_alloc(const WindowMenubarFrameCfg *args)
 {
-    memor.cpy(&(MemoriaCfg){
-        .dst = args->menubar->title, .src = args->title, .bytes = (unsigned long long)args->count * sizeof(GuiTitle)});
+    memor.cpy(&(MemoriaCfg){.dst = args->menubar->title,
+                            .src = args->title,
+                            .bytes = (unsigned long long)args->count * sizeof(WindowTitle)});
     args->menubar->titles = args->count;
     args->menubar->folded_from = args->folded_from;
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = args->menubar, .frame = args->frame);
+    EMBED_CALL(window_menubar_bar.menus_layout, WindowMenubarBarCfg, .menubar = args->menubar, .frame = args->frame);
 }
 
-void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
+void window_menubar_titles_layout(const WindowMenubarBarCfg *args)
 {
-    GuiMenubar *const menubar = args->menubar;
+    WindowMenubar *const menubar = args->menubar;
     const unsigned int count = menu_titles();
     menubar->titles = 0u;
     // the bar moves under a pointer stationary, which marks no title until it moves, while a menu open saves its
@@ -342,14 +343,14 @@ void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
     const int margin_y =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TITLE_MARGIN_Y, .scale = args->frame->scale);
     const int pixel_height = args->frame->top_menu.height - (2 * margin_y);
-    GuiTitle folded = {0u, 1, {0, 0, 0, 0}};
+    WindowTitle folded = {0u, 1, {0, 0, 0, 0}};
     const int folded_width = EMBED_CALL(menubar_title_width, MenubarCtx, .menubar = menubar, .title = &folded,
                                         .size = size, .scale = args->frame->scale);
     int x = start;
     menubar->folded_from = count;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        GuiTitle title = {at, 0, {0, 0, 0, 0}};
+        WindowTitle title = {at, 0, {0, 0, 0, 0}};
         const int pixel_width = EMBED_CALL(menubar_title_width, MenubarCtx, .menubar = menubar, .title = &title,
                                            .size = size, .scale = args->frame->scale);
         // the title fits where it and the folded title after it would, or it is the last and fits alone
@@ -373,7 +374,7 @@ void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
         menubar->title[menubar->titles] = folded;
         menubar->titles += 1u;
     }
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = menubar, .frame = args->frame);
+    EMBED_CALL(window_menubar_bar.menus_layout, WindowMenubarBarCfg, .menubar = menubar, .frame = args->frame);
 }
 
 // the title at x, y, -1 for none
@@ -391,12 +392,12 @@ EMBED_INLINE int menubar_title_at(const MenubarCtx *args)
     return -1;
 }
 
-int gui_menubar_holds(const GuiMenubarXCfg *args)
+int window_menubar_holds(const WindowMenubarXCfg *args)
 {
     unsigned int level = 0u;
     unsigned int index = 0u;
-    return EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = args->menubar_read, .scale = args->scale,
-                      .x = args->x, .y = args->y, .level = &level, .index = &index) != CLI_HIT_NONE;
+    return EMBED_CALL(window_menubar_x.hit, WindowMenubarXCfg, .menubar_read = args->menubar_read, .scale = args->scale,
+                      .x = args->x, .y = args->y, .level = &level, .index = &index) != WINDOW_HIT_NONE;
 }
 
 // Whether the list `list`, or a list of its rows, holds an item that runs the command `command`. The rows of each list
@@ -422,7 +423,7 @@ static int menubar_list_holds(unsigned int list, const char *command, unsigned i
     return holds;
 }
 
-int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
+int window_menubar_item_rect(const WindowMenubarItemCfg *args)
 {
     // the item's own row where an open menu shows it, else the row of a list on the way to it, the deepest menu first
     for (unsigned int pass = 0u; pass < 2u; pass += 1u)
@@ -471,15 +472,15 @@ int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
     return 0;
 }
 
-unsigned int gui_menubar_hit(const GuiMenubarXCfg *args)
+unsigned int window_menubar_hit(const WindowMenubarXCfg *args)
 {
-    const GuiMenubar *const menubar = args->menubar_read;
+    const WindowMenubar *const menubar = args->menubar_read;
     const int title = EMBED_CALL(menubar_title_at, MenubarCtx, .menubar = menubar, .x = args->x, .y = args->y);
     if (title >= 0)
     {
         // the title is among the titles
         *args->index = (unsigned int)title;
-        return CLI_HIT_MENU_TITLE;
+        return WINDOW_HIT_MENU_TITLE;
     }
     for (unsigned int level = menus_levels(); level > 0u; level -= 1u)
     {
@@ -502,12 +503,12 @@ unsigned int gui_menubar_hit(const GuiMenubarXCfg *args)
                 break;
             }
         }
-        return CLI_HIT_MENU_ROW;
+        return WINDOW_HIT_MENU_ROW;
     }
-    return CLI_HIT_NONE;
+    return WINDOW_HIT_NONE;
 }
 
-int gui_menubar_move(const GuiMenubarGlyphsFrameXCfg *args)
+int window_menubar_move(const WindowMenubarGlyphsFrameXCfg *args)
 {
     const int title = EMBED_CALL(menubar_title_at, MenubarCtx, .menubar = args->menubar, .x = args->x, .y = args->y);
     const int changed = title != args->menubar->pointed;
@@ -515,9 +516,9 @@ int gui_menubar_move(const GuiMenubarGlyphsFrameXCfg *args)
     return changed;
 }
 
-int gui_menubar_wheel(const GuiMenubarGlyphsFrameXCfg *args)
+int window_menubar_wheel(const WindowMenubarGlyphsFrameXCfg *args)
 {
-    GuiMenubar *const menubar = args->menubar;
+    WindowMenubar *const menubar = args->menubar;
     for (unsigned int level = menus_levels(); level > 0u; level -= 1u)
     {
         if ((level <= MENUBAR_MENU_LEVELS) &&
@@ -536,7 +537,7 @@ int gui_menubar_wheel(const GuiMenubarGlyphsFrameXCfg *args)
     return 0;
 }
 
-void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
+void window_menubar_titles_draw(const WindowMenubarGlyphsFrameCfg *args)
 {
     Raster *raster = args->raster;
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
@@ -547,7 +548,7 @@ void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
     const int open = menus_open_title();
     for (unsigned int at = 0u; at < args->menubar_read->titles; at += 1u)
     {
-        const GuiTitle *const title = &args->menubar_read->title[at];
+        const WindowTitle *const title = &args->menubar_read->title[at];
         // the titles are fewer than an int counts
         const int lit = ((int)at == open) || ((int)at == args->menubar_read->pointed);
         if (lit)
@@ -576,7 +577,7 @@ void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
     }
 }
 
-void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
+void window_menubar_menus_draw(const WindowMenubarGlyphsFrameCfg *args)
 {
     Raster *raster = args->raster;
     const int scale = args->frame->scale;

@@ -70,7 +70,7 @@ typedef struct
     int system_scale;
     PaletteOwn palette_choice_own;
     PaletteOwn *palette_own;
-    GuiChrome *chrome;
+    WindowChrome *chrome;
     const GuiPreferencesProgram *program;
     void *context;
 } GuiPreferencesView;

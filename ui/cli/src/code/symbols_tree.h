@@ -15,11 +15,10 @@ typedef struct CliSymbolsTreeCfg CliSymbolsTreeCfg;
 typedef struct CliSymbolsTreeFileCfg CliSymbolsTreeFileCfg;
 typedef struct CliSymbolsTreeAtCfg CliSymbolsTreeAtCfg;
 
-// the max stored branches. Also what a branch's closest parent reads at the tree's top. Also what it reads where it is
-// on a mount beside the tree, whose folders have no branch
-#define CLI_BRANCHES_MAX 131072u
-#define CLI_BRANCH_TOP CLI_BRANCHES_MAX
-#define CLI_BRANCH_MOUNTED (CLI_BRANCHES_MAX + 1u)
+// what a branch's closest parent reads at the tree's top. Also what it reads where it is on a mount beside the tree,
+// whose folders have no branch
+#define CLI_BRANCH_TOP BRANCHES_MAX
+#define CLI_BRANCH_MOUNTED (BRANCHES_MAX + 1u)
 
 // One declaration stored: its name among its file's cell, what it is among the same cell, and its line
 typedef struct
@@ -72,9 +71,9 @@ const CliDeclaration *cli_branch_copy_declarations(const CliSymbolsTreeBranchScr
 // a stored file's path, copied into `path`, sized for PATH_MAX_LEN
 void cli_branch_path_read(const CliSymbolsTreeBranchPathCfg *args);
 // the branch of `path` found, joined where none is, with every folder down to it joined as it goes, a cell of its path
-// alone. Its place, or CLI_BRANCHES_MAX where the table or the cells cannot meet it
+// alone. Its place, or BRANCHES_MAX where the table or the cells cannot meet it
 unsigned int cli_branch_get(const CliSymbolsTreePathCfg *args);
-// the place of a path's branch, CLI_BRANCHES_MAX where the tree stores none
+// the place of a path's branch, BRANCHES_MAX where the tree stores none
 unsigned int cli_branch_exists(const CliSymbolsTreePathCfg *args);
 
 struct CliSymbolsTreeBranchScratchCfg

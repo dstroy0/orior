@@ -15,9 +15,7 @@
 #include "../text/patterns.h"
 #include "embed_dispatch_layout.h"
 
-// the max paths the tree's list contains, and the max bytes of them
-#define CLI_FILES_MAX 50000u
-
+// the max bytes of the paths that the tree's list contains
 #define CLI_FILES_TEXT (1u << 23u)
 
 // One entry of a folder: its name, its path from the tree's top, whether it is a folder, and whether git ignores it

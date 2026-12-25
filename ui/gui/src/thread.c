@@ -295,7 +295,8 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
                          &transfer->ring, stamp, &seen);
         transfer->taken += 1u;
     }
-    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = transfer->retained, .x = args->x, .y = args->y);
+    return EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = transfer->retained, .x = args->x,
+                      .y = args->y);
 }
 
 // On the view's thread: the buffer of the next map of `surface`, with its ticket's entry granted. NULL where every

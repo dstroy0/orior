@@ -14,7 +14,7 @@
 //
 // A channel's name is words joined by slashes, as lsp/rust or db/rows. A grant is a name, or a name that ends in a
 // slash and a star for every channel under it. Or it is * alone for every channel. A body is JSON, as its speaker wrote
-// it (cli_comms.c)
+// it
 #ifndef COMMS_H
 #define COMMS_H
 #include "../callback_cfg/callback_cfg.h"
@@ -43,34 +43,32 @@ typedef struct CommsListenerCfg CommsListenerCfg;
 // capacity for it, and then the layer does not count it received
 typedef int (*CommsRecvFn)(const CommsRecvCfg *args);
 
-// whether the grant `grant` names the channel `channel` (cli_comms.c)
+// whether the grant `grant` names the channel `channel`
 int comms_grants(const CommsGrantCfg *args);
-// whether the grant `inner` names only channels that the grant `outer` names (cli_comms.c)
+// whether the grant `inner` names only channels that the grant `outer` names
 int comms_within(const CommsInnerCfg *args);
 
 // a part named `name`, registered by the container and granted the channels `listen`, `listens` of them, and
 // `send_grant`, `send_grants` of them. Its key goes into `key`, sized for COMMS_KEY. The container gives it to the
 // process `process` where `has_process`. Else it is one of the container's own, whose key the interface never takes. 1,
-// or 0 with why given (cli_comms.c)
+// or 0 with why given
 int comms_comms_register(const CommsNameCfg *args);
 // the same, but the interface takes its key from any process that owns it. The code stores that key where only the
-// reader can read it. 1, or 0 with why given (cli_comms.c)
+// reader can read it. 1, or 0 with why given
 int comms_register_persistent(const CommsNameCfg *args);
 // a part that the part of `parent` starts, granted channels of the parent's own alone. 1, or 0 with why given
-// (cli_comms.c)
 int comms_register_under(const CommsNameCfg *args);
 
-// whether the interface takes the key of `key`'s part from any process that owns it (cli_comms.c)
+// whether the interface takes the key of `key`'s part from any process that owns it
 int comms_is_persistent(const CommsProcessCfg *args);
-// the part of `key`, given the process `process` once it started (cli_comms.c)
+// the part of `key`, given the process `process` once it started
 void comms_bind(const CommsProcessCfg *args);
-// the part of `key` taken away, with every channel that it listened on (cli_comms.c)
+// the part of `key` taken away, with every channel that it listened on
 void comms_leave(const CommsProcessCfg *args);
 // the process that the code registered the part of `key` for, into `process`. Returns 1, or 0 where the key is no
-// part's or it has no process (cli_comms.c)
+// part's or it has no process
 int comms_process_get(const CommsKeyProcessCfg *args);
 // the name of the part of `key`, into `name`, sized for NAME_MAX_LEN. Returns 1, or 0 where the key is no part's
-// (cli_comms.c)
 int comms_name_get(const CommsKeyCfg *args);
 
 // the part of `key`, made a listener on `channel`, a channel or a grant that its key must name. The code passes each
@@ -79,15 +77,15 @@ int comms_name_get(const CommsKeyCfg *args);
 // walk, in the sender's thread, which keeps the order of what one thread sends. The listener's number goes into
 // `listener`.
 //
-// 1, or 0 with why given (cli_comms.c)
+// 1, or 0 with why given
 int comms_listen(const CommsChannelCfg *args);
-// the listener let go (cli_comms.c)
+// the listener let go
 void comms_unlisten(const CommsListenerCfg *args);
 
 // the `size` bytes of `body` sent on `channel` as the part of `key`. How many listeners received it goes into
-// `delivered`. 1, or 0 with why given (cli_comms.c)
+// `delivered`. 1, or 0 with why given
 int comms_send(const CommsChannelErrMsgCfg *args);
-// the `bytes` of a body on `channel`, counted as bytes that went through the transfer layer (cli_comms.c)
+// the `bytes` of a body on `channel`, counted as bytes that went through the transfer layer
 void comms_transfer(const CommsChannelBytesCfg *args);
 
 struct CommsNameCfg
@@ -161,7 +159,7 @@ struct CommsInnerCfg
     const char *outer;
 };
 
-// The Comms pane as the window reads it (cli_comms.c): one of four views, Channels, Requests, Network and Report. The
+// The Comms pane as the window reads it: one of four views, Channels, Requests, Network and Report. The
 // Channels view is current until the reader chooses another. The Channels view lists a group row Parts with its count,
 // and a row for each part registered, by name. Then a group row Channels with its count, and a row for each channel
 // that carried or refused a message, by name. Under a channel opened, it lists a row for each of its last messages, the
@@ -214,29 +212,28 @@ typedef struct
     char detail_copied[COMMS_ROW_TEXT];
 } CommsRow;
 
-// the pane begun, with `woken` to wake the view's thread when the Requests view's answer comes in (cli_comms.c)
+// the pane begun, with `woken` to wake the view's thread when the Requests view's answer comes in
 void comms_pane_begin(const CommsPaneCfg *args);
 // while the pane is `displayed`, the Channels view listed again where the layer's stamp moved or where `force`. Also
-// the view displayed, stepped on at `now_ms`. Returns 1 where either changed what the pane draws (cli_comms.c)
+// the view displayed, stepped on at `now_ms`. Returns 1 where either changed what the pane draws
 int comms_pane_step(const CommsPaneCfg *args);
-// the millisecond that the Channels view next looks at the layer while `displayed`, 0 for none (cli_comms.c)
+// the millisecond that the Channels view next looks at the layer while `displayed`, 0 for none
 unsigned long long comms_pane_deadline_ms(const CommsPaneCfg *args);
-// how many rows the Channels view has (cli_comms.c)
+// how many rows the Channels view has
 unsigned int comms_pane_rows(const CommsPaneCfg *args);
-// the row `at` into `row`: 1, or 0 past the last (cli_comms.c)
+// the row `at` into `row`: 1, or 0 past the last
 int comms_pane_row(const CommsPaneCfg *args);
-// the channel of the row `at`, opened under it, or closed where it is open (cli_comms.c)
+// the channel of the row `at`, opened under it, or closed where it is open
 void comms_pane_toggle(const CommsPaneCfg *args);
-// the row of the channel last opened or closed, -1 for none (cli_comms.c)
+// the row of the channel last opened or closed, -1 for none
 int comms_pane_current(const CommsPaneCfg *args);
-// the view displayed (cli_comms.c)
+// the view displayed
 unsigned int comms_pane_view(const CommsPaneCfg *args);
-// the view `view` chosen (cli_comms.c)
+// the view `view` chosen
 void comms_pane_choose(const CommsPaneCfg *args);
-// the count of parts and channels as a sentence, with its bytes into `length_out` (cli_comms.c)
+// the count of parts and channels as a sentence, with its bytes into `length_out`
 const char *comms_pane_summary(const CommsPaneCfg *args);
 // the text of the head's action `at`, a view's choice or the layer's read again, with its bytes into `length_out`
-// (cli_comms.c)
 const char *comms_pane_label(const CommsPaneCfg *args);
 struct CommsPaneCfg
 {
@@ -251,7 +248,7 @@ struct CommsPaneCfg
     unsigned long long *length_out;
 };
 
-// The Comms commands of the catalog run (cli_comms.c). They are send-request, copy-as-curl and private-environment
+// The Comms commands of the catalog run. They are send-request, copy-as-curl and private-environment
 // on the request that the displayed view's cursor is in. Also network, network-off, report, remote-rejoin and
 // remote-copy-address. A command that shows a view of the pane chooses it and answers 1 in `displayed_out`. One whose
 // text goes to the system's clipboard writes it into `clipboard`. One that opens a file writes its path in the tree
@@ -261,9 +258,9 @@ struct CommsPaneCfg
 int comms_command_run(const CommsCommandCfg *args);
 
 // the layer's cells let go at the end: every part's grants, every channel's stored messages, the stored rings and the
-// tables (cli_comms.c)
+// tables
 void comms_end(void);
-// the pane's own cell, let go at the end (cli_comms.c)
+// the pane's own cell, let go at the end
 void comms_pane_end(void);
 struct CommsCommandCfg
 {

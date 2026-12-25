@@ -118,7 +118,7 @@ const CommandLineItem *terminal_tabs_menu(void);
 int terminal_tabs_key(const TerminalTabsCfg *args);
 // the text of `length` bytes, typed where the panel takes the keys: 1, or 0 where it does not
 int terminal_tabs_text(const TerminalTabsCfg *args);
-// a press on what `hit` names, a CLI_TERMINAL_HIT_*. A press elsewhere takes the keys from the panel
+// a press on what `hit` names. A press elsewhere takes the keys from the panel
 void terminal_tabs_press(const TerminalTabsPressCfg *args);
 // The keys moved with the pointer, as the focus follows it. A `hit` of TERMINAL_HIT_PANE gives the keys to the
 // screen at `index`, 0 or 1. Any other hit takes them from the panel. Returns 1 where the keys changed hands

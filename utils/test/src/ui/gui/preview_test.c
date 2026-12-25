@@ -1,14 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview_test.c: the preview part's check on a tree of its own, a Markdown file open as a view: with the mode off the
-// frame has no preview and nothing is drawn; beside, the items are drawn in the editor's right half and the editor
-// retains its left; alone, the preview fills the editor's rectangle; the wheel moves the top by whole rows and no
-// further than the last item fills the rectangle; nothing is drawn outside the rectangle, the draw starting at the item
-// the CLI finds for the top; a press on a link passes the CLI's answer on and a press elsewhere does nothing; the
-// cursor's line draws its block's mark; and a scroll of the editor moves the preview's top with no scroll going back to
+// preview_test.c: the preview part's check on a tree of its own, with a Markdown file open as a view. With the mode off
+// the frame has no preview, and the part draws nothing. Beside the text, the items go in the editor's right half, and
+// the editor retains its left. Alone, the preview fills the editor's rectangle.
+//
+// The wheel moves the top by whole rows until the last item fills the rectangle, and no further. The draw starts at the
+// item that the CLI finds for the top, and it draws nothing outside the rectangle. A press on a link passes the CLI's
+// answer on, and a press elsewhere does nothing.
+//
+// The cursor's line draws its block's mark. A scroll of the editor moves the preview's top, and no scroll goes back to
 // the editor. A picture of a LaTeX text draws its pixels, whole and cut by the rectangle
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/faces.h"
+#include "../../../../../ui/gui/src/page_faces.h"
 #include "../../../../../ui/gui/src/preview.h"
 #include "../cli/cli_check.h"
 
@@ -124,12 +129,13 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
+    window_glyph_faces_pages(gui_page_face_path);
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -217,7 +223,7 @@ int program_main(int word_count, char **words)
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)stepped(key, &frame, now_ms);
 
-    // the wheel by whole rows, bounded at the last item filling the rectangle
+    // the wheel moves by whole rows, and stops where the last item fills the rectangle
     cli_check(EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &frame, .rows = 1) &&
                   (EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0) == GUI_PREVIEW_ROW),
               "a wheel row moves the top by a row");
@@ -239,7 +245,7 @@ int program_main(int word_count, char **words)
 
     // a press on the link opens the file it names; one elsewhere does nothing
     (void)EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &frame, .rows = -100000);
-    // the rows passed out are copies the next row read replaces: each is copied before the next read
+    // the next read of a row replaces the row before it, thus the check copies each row before the next read
     const CliPreviewItem *const link_row =
         EMBED_CALL(cli_preview_item.item, CliPreviewItemCfg, .at = run_reading("next"));
     const CliPreviewItem link = (link_row != NULL) ? *link_row : (CliPreviewItem){0};

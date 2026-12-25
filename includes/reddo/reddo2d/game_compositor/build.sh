@@ -10,7 +10,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../.." && pwd)"
 CC="${CC:-clang}"
 
-# the system's body for this machine, with the libraries it links, as utils/test/src/ui/gui/gui_test.sh gives them
+# the system's body for this machine, with the libraries it links
 BODY_CLIENT=""
 BODY_REQUESTS=""
 BODY_AUDIO=""
@@ -53,7 +53,7 @@ WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)
 source "$TOP/ui/cli/lto_words.sh"
 
 bash "$TOP/ui/cli/build.sh" library "$TARGET" || exit 1
-CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
+LIBRARY_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
 NAME="$(awk -F'\t' '$1 == "game_compositor" { print $2 }' "$TOP/bin_names.tsv")"
 OUT="$TOP/build/cli/$TARGET"
 # on Windows the program holds the icon of reddo, which the shell shows for its file and in the taskbar
@@ -69,5 +69,5 @@ SOURCES=("$HERE"/*.c "$BODY" "$BODY_PADS" "${REDDO_POOL_SOURCES[@]}")
 [ -n "$BODY_AUDIO" ] && SOURCES+=("$BODY_AUDIO")
 "$CC" "--target=$TARGET" -std=c11 -O2 -g "${LTO_WORDS[@]}" "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" \
     ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$OUT/$NAME$SUFFIX" \
-    "${SOURCES[@]}" "$OUT/lib$CLI_NAME.a" "${LIBRARIES[@]}" || exit 1
+    "${SOURCES[@]}" "$OUT/lib$LIBRARY_NAME.a" "${LIBRARIES[@]}" || exit 1
 echo "$OUT/$NAME$SUFFIX"

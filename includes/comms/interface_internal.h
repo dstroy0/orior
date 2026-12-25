@@ -53,7 +53,7 @@ typedef struct
 // a frame in `frame`, with room for `capacity`, and its size in `size`: what the read came to, with why where it broke.
 // A write of the frame of `size` bytes at `bytes`, with the region that the caller gives: 1, or 0 where it fails. A
 // text field of `size` bytes of `frame` from `at`: where it ends past its 0, or 0 where no 0 ends it. A read of the
-// transfer at `transfer`, `size` bytes: 1, or 0 with why (cli_interface.c)
+// transfer at `transfer`, `size` bytes: 1, or 0 with why
 int ipc_frame_read(const IpcErrMsgEndCtx *args);
 int ipc_frame_write(const IpcEndCtx *args);
 // a frame of `size` bytes, read from `at`

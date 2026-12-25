@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // chrome.c: the parts of a window round its view, for each program that draws such a window. The calls take the
-// program's frame, glyphs and palette, and they keep the rest in the program's GuiChrome (chrome.h)
+// program's frame, glyphs and palette, and they keep the rest in the program's WindowChrome (chrome.h)
 #include "chrome.h"
 #include "block.h"
 #include "controls.h"
@@ -26,8 +26,8 @@ static ChromeState s_chrome;
 // The chrome of a call, the raster that it draws on and the part of the raster that the call copies
 typedef struct
 {
-    GuiChrome *chrome;
-    const GuiChrome *chrome_read;
+    WindowChrome *chrome;
+    const WindowChrome *chrome_read;
     Raster *raster;
     Rect part;
 } ChromeCtx;
@@ -90,9 +90,9 @@ EMBED_INLINE void chrome_base_retain(const ChromeCtx *args)
 }
 
 // whether a bead of the strip, the bar, the controls or `buttons_more_read` moves at `time_ms`
-EMBED_INLINE int chrome_beads_moving(const GuiChromeCfg *args)
+EMBED_INLINE int chrome_beads_moving(const WindowChromeCfg *args)
 {
-    const GuiChrome *const chrome = args->chrome_read;
+    const WindowChrome *const chrome = args->chrome_read;
     return (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &chrome->side_menu.buttons,
                        .time_ms = args->time_ms) != 0ULL) ||
            (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &chrome->top_menu_buttons,
@@ -105,9 +105,9 @@ EMBED_INLINE int chrome_beads_moving(const GuiChromeCfg *args)
 }
 
 // whether the claim, the side's slide or the panel's arrival moves at `time_ms`
-EMBED_INLINE int chrome_moving(const GuiChromeCfg *args)
+EMBED_INLINE int chrome_moving(const WindowChromeCfg *args)
 {
-    const GuiChrome *const chrome = args->chrome_read;
+    const WindowChrome *const chrome = args->chrome_read;
     return EMBED_CALL(autohide.moving, AutohideCfg, .autohide_read = &chrome->claim, .time_ms = args->time_ms) ||
            (EMBED_CALL(window_sides.slide_end_ms, SidesCfg, .sides_read = &chrome->sides, .time_ms = args->time_ms) !=
             0ULL) ||
@@ -115,9 +115,9 @@ EMBED_INLINE int chrome_moving(const GuiChromeCfg *args)
             0ULL);
 }
 
-int gui_chrome_begin(const GuiChromeCfg *args)
+int window_chrome_begin(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &chrome->side_menu, .panes = args->panes);
     chrome->side_menu.tools = args->tools;
     chrome->side_menu.tools_count = args->tools_count;
@@ -131,11 +131,11 @@ int gui_chrome_begin(const GuiChromeCfg *args)
                       .now_ms = args->time_ms);
 }
 
-void gui_chrome_end(const GuiChromeCfg *args)
+void window_chrome_end(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     // no paint draws into the ground as the chrome lets its rasters go
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_chrome.ground);
+    EMBED_CALL(window_ground.settled, WindowGroundCfg, .ground = &s_chrome.ground);
     s_chrome.wordmark.flight_first = NULL;
     s_chrome.wordmark.flight_span = NULL;
     s_chrome.wordmark.flight_cover = NULL;
@@ -164,7 +164,7 @@ void gui_chrome_end(const GuiChromeCfg *args)
     chrome->base.positioned = 0;
 }
 
-int gui_chrome_taken(const GuiChromeCfg *args)
+int window_chrome_taken(const WindowChromeCfg *args)
 {
     if (args->chrome->base.tile_red_blue != NULL)
     {
@@ -175,13 +175,13 @@ int gui_chrome_taken(const GuiChromeCfg *args)
                       .height = args->height);
 }
 
-int gui_chrome_resized(const GuiChromeCfg *args)
+int window_chrome_resized(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     EMBED_CALL(base_width.resize, BaseWidthCfg, .base = &chrome->base,
                .width = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = args->width),
                .height = args->height);
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_chrome.ground);
+    EMBED_CALL(window_ground.settled, WindowGroundCfg, .ground = &s_chrome.ground);
     const int positioned =
         EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = args->time_ms,
                    .background_fill = &s_chrome.ground, .raster = args->ground, .raster_next = args->ground_next,
@@ -193,43 +193,43 @@ int gui_chrome_resized(const GuiChromeCfg *args)
                                        .side_menu_read = &chrome->side_menu, .time_ms = args->time_ms),
                .away = EMBED_CALL(window_sides.away, SidesCfg, .sides_read = &chrome->sides, .time_ms = args->time_ms));
     chrome->stages_stale = 1;
-    gui_chrome_layout(args);
+    window_chrome_layout(args);
     return positioned;
 }
 
-void gui_chrome_layout(const GuiChromeCfg *args)
+void window_chrome_layout(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     WindowFrame *const frame = args->frame;
     // The claim's slides, the side pane's slide and the panel's arrival go through the stages. The frame of each stage
     // takes its place with all of them at the moment of the stage
-    if (EMBED_CALL(chrome_moving, GuiChromeCfg, .chrome_read = chrome, .time_ms = args->time_ms))
+    if (EMBED_CALL(chrome_moving, WindowChromeCfg, .chrome_read = chrome, .time_ms = args->time_ms))
     {
         if ((chrome->stages.stage == NULL) || (chrome->stages.created_for != chrome->claim.sent) ||
             chrome->stages_stale)
         {
             if (chrome->stage != NULL)
             {
-                EMBED_CALL(gui_stages_table.stage_autohide_alloc, GuiStagesCfg, .stage = chrome->stage,
+                EMBED_CALL(window_stages_table.stage_autohide_alloc, WindowStagesCfg, .stage = chrome->stage,
                            .claim = &chrome->claim);
             }
             chrome->stage = NULL;
             chrome->stages_stale = 0;
-            (void)EMBED_CALL(gui_stages_autohide.init, GuiStagesAutohideCfg, .stages = &chrome->stages,
+            (void)EMBED_CALL(window_stages_autohide.init, WindowStagesAutohideCfg, .stages = &chrome->stages,
                              .claim = &chrome->claim, .sides_read = &chrome->sides,
                              .side_menu_read = &chrome->side_menu, .docks_read = &chrome->docks, .frame = frame,
                              .base = &chrome->base, .palette = args->palette, .menubar = args->menubar,
                              .time_ms = args->time_ms);
         }
-        const GuiStage *const stage =
-            EMBED_CALL(gui_stages_read.at, GuiStagesReadCfg, .stages_read = &chrome->stages, .time_ms = args->time_ms);
+        const WindowStage *const stage = EMBED_CALL(window_stages_read.at, WindowStagesReadCfg,
+                                                    .stages_read = &chrome->stages, .time_ms = args->time_ms);
         if (stage != NULL)
         {
             chrome->stage = stage;
             *frame = stage->frame;
             if (args->menubar != NULL)
             {
-                EMBED_CALL(gui_menubar_frame.titles_alloc, GuiMenubarFrameCfg, .menubar = args->menubar,
+                EMBED_CALL(window_menubar_frame.titles_alloc, WindowMenubarFrameCfg, .menubar = args->menubar,
                            .title = stage->title, .count = stage->titles, .folded_from = stage->folded_from,
                            .frame = frame);
             }
@@ -253,13 +253,13 @@ void gui_chrome_layout(const GuiChromeCfg *args)
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = frame, .numbers = &numbers);
     if (args->menubar != NULL)
     {
-        EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = args->menubar, .frame = frame);
+        EMBED_CALL(window_menubar_bar.titles_layout, WindowMenubarBarCfg, .menubar = args->menubar, .frame = frame);
     }
 }
 
-int gui_chrome_claim(const GuiChromeCfg *args)
+int window_chrome_claim(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     const int whole = args->on && chrome->autohide_wanted;
     const int on = whole || chrome->strip_edge;
     const int left_alone = !whole && chrome->strip_edge;
@@ -270,11 +270,11 @@ int gui_chrome_claim(const GuiChromeCfg *args)
     EMBED_CALL(autohide_on.set, AutohideOnCfg, .claim = &chrome->claim, .on = on, .left_alone = left_alone,
                .now_ms = args->time_ms);
     chrome->autohide_moving = 1;
-    gui_chrome_layout(args);
+    window_chrome_layout(args);
     return 1;
 }
 
-int gui_chrome_over(const GuiChromeCfg *args)
+int window_chrome_over(const WindowChromeCfg *args)
 {
     const WindowFrame *const frame = args->frame_read;
     const int x = args->x;
@@ -328,9 +328,9 @@ int gui_chrome_over(const GuiChromeCfg *args)
     return 0;
 }
 
-void gui_chrome_motion(const GuiChromeCfg *args)
+void window_chrome_motion(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     chrome->motion_still = chrome->motion_system || chrome->motion_saved;
     EMBED_CALL(autohide_still_table.still, AutohideStillCfg, .claim = &chrome->claim, .still = chrome->motion_still,
                .now_ms = args->time_ms);
@@ -340,102 +340,104 @@ void gui_chrome_motion(const GuiChromeCfg *args)
                .paused = chrome->motion_still || chrome->off_screen || chrome->lattice_frozen, .now_ms = args->time_ms);
     if (chrome->stage != NULL)
     {
-        gui_chrome_layout(args);
+        window_chrome_layout(args);
     }
 }
 
-void gui_chrome_shown(const GuiChromeCfg *args)
+void window_chrome_shown(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     chrome->off_screen = !args->on;
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &s_chrome.ground,
                .paused = !args->on || chrome->motion_still || chrome->lattice_frozen, .now_ms = args->time_ms);
 }
 
-int gui_chrome_ground_shown(const GuiChromeCfg *args)
+int window_chrome_ground_shown(const WindowChromeCfg *args)
 {
     (void)args;
-    return EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &s_chrome.ground);
+    return EMBED_CALL(window_ground.shown, WindowGroundCfg, .ground = &s_chrome.ground);
 }
 
-unsigned int gui_chrome_tick(const GuiChromeCfg *args)
+unsigned int window_chrome_tick(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     unsigned int bits = 0u;
     (void)EMBED_CALL(autohide_state.step, AutohideStateCfg, .claim = &chrome->claim, .menu_open = args->menu_open,
                      .time_ms = args->time_ms);
-    const int moving = EMBED_CALL(chrome_moving, GuiChromeCfg, .chrome_read = chrome, .time_ms = args->time_ms);
+    const int moving = EMBED_CALL(chrome_moving, WindowChromeCfg, .chrome_read = chrome, .time_ms = args->time_ms);
     // The frame takes its place for the claim's numbers, the side's slide and the panel's arrival. It does so while any
     // of them moves, and as they come to rest. A tick with all at rest owes nothing for them
     if (moving || chrome->autohide_moving)
     {
-        gui_chrome_layout(args);
-        bits |= GUI_CHROME_OWED;
+        window_chrome_layout(args);
+        bits |= WINDOW_CHROME_OWED;
     }
     if (chrome->autohide_moving && !moving)
     {
-        bits |= GUI_CHROME_RESTED;
+        bits |= WINDOW_CHROME_RESTED;
     }
     if (moving)
     {
-        bits |= GUI_CHROME_MOVING;
+        bits |= WINDOW_CHROME_MOVING;
     }
     chrome->autohide_moving = moving;
     // the side pane's waits end: the pane collapses or shows again, or a tool's pane shows as a preview
     if (EMBED_CALL(window_sides.tick, SidesCfg, .sides = &chrome->sides, .side_menu = &chrome->side_menu,
                    .still = chrome->motion_still, .menu_open = args->menu_open, .time_ms = args->time_ms))
     {
-        bits |= GUI_CHROME_SIDES;
+        bits |= WINDOW_CHROME_SIDES;
     }
     if (EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .palette = args->palette,
                    .frame = args->frame, .now_ms = args->time_ms))
     {
-        bits |= GUI_CHROME_OWED;
+        bits |= WINDOW_CHROME_OWED;
     }
     // the ground where its loop shows a change
-    if (EMBED_CALL(gui_ground.tick, GuiGroundCfg, .ground = &s_chrome.ground, .palette = args->palette))
+    if (EMBED_CALL(window_ground.tick, WindowGroundCfg, .ground = &s_chrome.ground, .palette = args->palette))
     {
-        bits |= GUI_CHROME_OWED;
+        bits |= WINDOW_CHROME_OWED;
     }
     // the beads draw each frame while a press or a release runs, and one time more as they come to rest
-    const int beads_moving = EMBED_CALL(chrome_beads_moving, GuiChromeCfg, .chrome_read = chrome,
+    const int beads_moving = EMBED_CALL(chrome_beads_moving, WindowChromeCfg, .chrome_read = chrome,
                                         .buttons_more_read = args->buttons_more_read, .time_ms = args->time_ms);
     if (beads_moving || chrome->buttons_moving)
     {
-        bits |= GUI_CHROME_OWED;
+        bits |= WINDOW_CHROME_OWED;
     }
     chrome->buttons_moving = beads_moving;
     return bits;
 }
 
-void gui_chrome_deadlines(const GuiChromeCfg *args)
+void window_chrome_deadlines(const WindowChromeCfg *args)
 {
-    const GuiChrome *const chrome = args->chrome_read;
+    const WindowChrome *const chrome = args->chrome_read;
     unsigned long long *const deadline = args->deadlines_out;
-    deadline[GUI_CHROME_WAKE_CLAIM] =
+    deadline[WINDOW_CHROME_WAKE_CLAIM] =
         EMBED_CALL(autohide.next_deadline_ms, AutohideCfg, .autohide_read = &chrome->claim, .time_ms = args->time_ms);
     // the side pane's slide and the panel's arrival read their next stage a stage on
-    deadline[GUI_CHROME_WAKE_SLIDE] = ((EMBED_CALL(window_sides.slide_end_ms, SidesCfg, .sides_read = &chrome->sides,
-                                                   .time_ms = args->time_ms) != 0ULL) ||
-                                       (EMBED_CALL(window_docks.arrive_end_ms, DocksCfg, .docks_read = &chrome->docks,
-                                                   .time_ms = args->time_ms) != 0ULL))
-                                          ? args->time_ms + GUI_STAGE_MS
-                                          : 0ULL;
-    deadline[GUI_CHROME_WAKE_GROUND] = EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
-                                                  .background_fill = &s_chrome.ground, .now_ms = args->time_ms);
-    deadline[GUI_CHROME_WAKE_WORDMARK] = EMBED_CALL(wordmark_reads.next_deadline_ms, WordmarkReadCfg,
-                                                    .wordmark_read = &s_chrome.wordmark, .now_ms = args->time_ms);
-    deadline[GUI_CHROME_WAKE_SIDES] = EMBED_CALL(window_sides.next_deadline_ms, SidesCfg, .sides_read = &chrome->sides);
+    deadline[WINDOW_CHROME_WAKE_SLIDE] = ((EMBED_CALL(window_sides.slide_end_ms, SidesCfg, .sides_read = &chrome->sides,
+                                                      .time_ms = args->time_ms) != 0ULL) ||
+                                          (EMBED_CALL(window_docks.arrive_end_ms, DocksCfg,
+                                                      .docks_read = &chrome->docks, .time_ms = args->time_ms) != 0ULL))
+                                             ? args->time_ms + WINDOW_STAGE_MS
+                                             : 0ULL;
+    deadline[WINDOW_CHROME_WAKE_GROUND] = EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
+                                                     .background_fill = &s_chrome.ground, .now_ms = args->time_ms);
+    deadline[WINDOW_CHROME_WAKE_WORDMARK] = EMBED_CALL(wordmark_reads.next_deadline_ms, WordmarkReadCfg,
+                                                       .wordmark_read = &s_chrome.wordmark, .now_ms = args->time_ms);
+    deadline[WINDOW_CHROME_WAKE_SIDES] =
+        EMBED_CALL(window_sides.next_deadline_ms, SidesCfg, .sides_read = &chrome->sides);
     // the beads read their next stage a stage on while a press or a release runs
-    deadline[GUI_CHROME_WAKE_BEAD] = EMBED_CALL(chrome_beads_moving, GuiChromeCfg, .chrome_read = chrome,
-                                                .buttons_more_read = args->buttons_more_read, .time_ms = args->time_ms)
-                                         ? args->time_ms + GUI_STAGE_MS
-                                         : 0ULL;
+    deadline[WINDOW_CHROME_WAKE_BEAD] =
+        EMBED_CALL(chrome_beads_moving, WindowChromeCfg, .chrome_read = chrome,
+                   .buttons_more_read = args->buttons_more_read, .time_ms = args->time_ms)
+            ? args->time_ms + WINDOW_STAGE_MS
+            : 0ULL;
 }
 
-int gui_chrome_ground(const GuiChromeCfg *args)
+int window_chrome_ground(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     const WindowFrame *const frame = args->frame_read;
     const Palette *const palette = args->palette;
     Raster *const raster = args->raster;
@@ -449,7 +451,7 @@ int gui_chrome_ground(const GuiChromeCfg *args)
         EMBED_CALL(chrome_ground_read, ChromeCtx, .chrome_read = chrome, .raster = raster);
     const int view_displayed = !s_chrome.wordmark.exists;
     // a stage of the movement brings its map; only a frame at rest lays its base out
-    const GuiStage *const stage = view_displayed ? chrome->stage : NULL;
+    const WindowStage *const stage = view_displayed ? chrome->stage : NULL;
     if (clipped && EMBED_CALL(chrome_retained_fits, ChromeCtx, .chrome_read = chrome, .raster = raster))
     {
         // a frame of changes alone copies its part of the base that the last whole frame laid out
@@ -481,9 +483,9 @@ int gui_chrome_ground(const GuiChromeCfg *args)
     return 1;
 }
 
-void gui_chrome_panes(const GuiChromeCfg *args)
+void window_chrome_panes(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     const WindowFrame *const frame = args->frame_read;
     const Palette *const palette = args->palette;
     Raster *const raster = args->raster;
@@ -510,9 +512,9 @@ void gui_chrome_panes(const GuiChromeCfg *args)
                .corners_only = 1);
 }
 
-void gui_chrome_parts(const GuiChromeCfg *args)
+void window_chrome_parts(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     const WindowFrame *const frame = args->frame_read;
     const Palette *const palette = args->palette;
     Raster *const raster = args->raster;
@@ -521,7 +523,7 @@ void gui_chrome_parts(const GuiChromeCfg *args)
     const Raster *const background_fill =
         EMBED_CALL(chrome_ground_read, ChromeCtx, .chrome_read = chrome, .raster = raster);
     const int view_displayed = !s_chrome.wordmark.exists;
-    const GuiStage *const stage = view_displayed ? chrome->stage : NULL;
+    const WindowStage *const stage = view_displayed ? chrome->stage : NULL;
     const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = background_fill,
                                    .color = palette->deep, .glass = palette->glass, .grain = palette->grain);
     // The work's outline is a layer over the work's inside. First the holes that the parts make take the base again,
@@ -575,12 +577,12 @@ void gui_chrome_parts(const GuiChromeCfg *args)
                .buttons = &chrome->controls_buttons, .time_ms = args->time_ms);
     if (args->status != NULL)
     {
-        EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = raster, .palette = palette,
+        EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = raster, .palette = palette,
                    .frame = frame, .status = args->status);
     }
 }
 
-void gui_chrome_wordmark(const GuiChromeCfg *args)
+void window_chrome_wordmark(const WindowChromeCfg *args)
 {
     EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .raster = args->raster,
                .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
@@ -588,9 +590,9 @@ void gui_chrome_wordmark(const GuiChromeCfg *args)
                .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
 }
 
-void gui_chrome_hits(const GuiChromeCfg *args)
+void window_chrome_hits(const WindowChromeCfg *args)
 {
-    const GuiChrome *const chrome = args->chrome_read;
+    const WindowChrome *const chrome = args->chrome_read;
     const WindowFrame *const frame = args->frame_read;
     ViewHits *const hits = args->hits;
     hits->width = frame->width;
@@ -624,7 +626,7 @@ void gui_chrome_hits(const GuiChromeCfg *args)
     }
 }
 
-unsigned int gui_chrome_hit_of(const GuiChromeCfg *args)
+unsigned int window_chrome_hit_of(const WindowChromeCfg *args)
 {
     const ViewHits *const hits = args->hits_read;
     if (hits->width == 0u)
@@ -689,7 +691,7 @@ unsigned int gui_chrome_hit_of(const GuiChromeCfg *args)
                : HIT_CLIENT;
 }
 
-unsigned int gui_chrome_pointer_shape(const GuiChromeCfg *args)
+unsigned int window_chrome_pointer_shape(const WindowChromeCfg *args)
 {
     static const unsigned char s_shapes[HIT_CLOSE + 1u] = {
         [HIT_CLIENT] = POINTER_SHAPES,
@@ -709,9 +711,9 @@ unsigned int gui_chrome_pointer_shape(const GuiChromeCfg *args)
     return (args->hit <= HIT_CLOSE) ? s_shapes[args->hit] : POINTER_SHAPES;
 }
 
-int gui_chrome_top_band(const GuiChromeCfg *args)
+int window_chrome_top_band(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     const WindowFrame *const frame = args->frame;
     if (!chrome->claim.autohidden || chrome->claim.left_alone || (chrome->claim.displayed == AUTOHIDE_TOP) ||
         (EMBED_CALL(autohide_width.zone, AutohideWidthCfg, .width = frame->width, .height = frame->height,
@@ -723,13 +725,13 @@ int gui_chrome_top_band(const GuiChromeCfg *args)
     EMBED_CALL(autohide_pointer.show_now, AutohidePointerCfg, .claim = &chrome->claim, .x = args->x, .y = args->y,
                .zone = AUTOHIDE_TOP, .now_ms = args->time_ms);
     chrome->autohide_moving = 1;
-    gui_chrome_layout(args);
+    window_chrome_layout(args);
     return 1;
 }
 
-unsigned int gui_chrome_press(const GuiChromeCfg *args)
+unsigned int window_chrome_press(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     const unsigned int hit = args->hit;
     chrome->pressed = ((hit == HIT_MINIMIZE) || (hit == HIT_MAXIMIZE) || (hit == HIT_CLOSE)) ? hit : HIT_CLIENT;
     if (chrome->pressed != HIT_CLIENT)
@@ -747,16 +749,16 @@ unsigned int gui_chrome_press(const GuiChromeCfg *args)
     return chrome->pressed;
 }
 
-void gui_chrome_tool_press(const GuiChromeCfg *args)
+void window_chrome_tool_press(const WindowChromeCfg *args)
 {
     EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &args->chrome->side_menu,
                .frame = args->frame_read, .at = args->at, .time_ms = args->time_ms);
     args->chrome->buttons_moving = 1;
 }
 
-unsigned int gui_chrome_move(const GuiChromeCfg *args)
+unsigned int window_chrome_move(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     const WindowFrame *const frame = args->frame;
     unsigned int bits = 0u;
     if (chrome->claim.autohidden)
@@ -766,41 +768,41 @@ unsigned int gui_chrome_move(const GuiChromeCfg *args)
                        EMBED_CALL(autohide_width.zone, AutohideWidthCfg, .width = frame->width, .height = frame->height,
                                   .scale = frame->scale, .controls_width = frame->controls.width, .x = args->x,
                                   .y = args->y, .work_top = frame->inside.y, .single_view = frame->single_view),
-                   .over_parts = EMBED_CALL(gui_chrome_over, GuiChromeCfg, .chrome_read = chrome, .frame_read = frame,
-                                            .x = args->x, .y = args->y, .time_ms = args->time_ms),
+                   .over_parts = EMBED_CALL(window_chrome_over, WindowChromeCfg, .chrome_read = chrome,
+                                            .frame_read = frame, .x = args->x, .y = args->y, .time_ms = args->time_ms),
                    .menu_open = args->menu_open, .now_ms = args->time_ms);
         if (EMBED_CALL(autohide.moving, AutohideCfg, .autohide_read = &chrome->claim, .time_ms = args->time_ms))
         {
             chrome->autohide_moving = 1;
-            gui_chrome_layout(args);
-            bits |= GUI_CHROME_OWED;
+            window_chrome_layout(args);
+            bits |= WINDOW_CHROME_OWED;
         }
     }
     if (EMBED_CALL(side_menu_frame_x.move, SideMenuFrameXCfg, .side_menu = &chrome->side_menu, .frame = frame,
                    .x = args->x, .y = args->y, .time_ms = args->time_ms))
     {
-        bits |= GUI_CHROME_OWED;
+        bits |= WINDOW_CHROME_OWED;
     }
     // the side pane's waits begin and end by where the pointer is, and a preview that the pointer left goes back
     if (EMBED_CALL(window_sides.move, SidesCfg, .sides = &chrome->sides, .side_menu = &chrome->side_menu,
                    .still = chrome->motion_still, .frame = frame, .x = args->x, .y = args->y, .time_ms = args->time_ms))
     {
-        bits |= GUI_CHROME_SIDES;
+        bits |= WINDOW_CHROME_SIDES;
     }
     return bits;
 }
 
-void gui_chrome_leave(const GuiChromeCfg *args)
+void window_chrome_leave(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     EMBED_CALL(autohide_still_table.leave, AutohideStillCfg, .claim = &chrome->claim, .now_ms = args->time_ms);
     EMBED_CALL(window_sides.leave, SidesCfg, .sides = &chrome->sides, .time_ms = args->time_ms);
     EMBED_CALL(side_menu_frame_x.leave, SideMenuFrameXCfg, .side_menu = &chrome->side_menu, .frame = args->frame_read);
 }
 
-void gui_chrome_release(const GuiChromeCfg *args)
+void window_chrome_release(const WindowChromeCfg *args)
 {
-    GuiChrome *const chrome = args->chrome;
+    WindowChrome *const chrome = args->chrome;
     // a bead let go springs back where a press flattened it
     EMBED_CALL(side_menu_frame_x.release, SideMenuFrameXCfg, .side_menu = &chrome->side_menu, .frame = args->frame_read,
                .time_ms = args->time_ms);
@@ -813,24 +815,24 @@ void gui_chrome_release(const GuiChromeCfg *args)
     chrome->buttons_moving = 1;
 }
 
-const Wordmark *gui_chrome_wordmark_read(const GuiChromeCfg *args)
+const Wordmark *window_chrome_wordmark_read(const WindowChromeCfg *args)
 {
     (void)args;
     return &s_chrome.wordmark;
 }
 
-void gui_chrome_wordmark_land(const GuiChromeCfg *args)
+void window_chrome_wordmark_land(const WindowChromeCfg *args)
 {
     (void)args;
     EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &s_chrome.wordmark);
 }
 
-void gui_chrome_wordmark_are(const GuiChromeCfg *args)
+void window_chrome_wordmark_are(const WindowChromeCfg *args)
 {
     EMBED_CALL(wordmark_frame.are, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .now_ms = args->time_ms);
 }
 
-void gui_chrome_wordmark_tree_read(const GuiChromeCfg *args)
+void window_chrome_wordmark_tree_read(const WindowChromeCfg *args)
 {
     (void)args;
     EMBED_CALL(wordmark_still_table.tree_read, WordmarkStillCfg, .wordmark = &s_chrome.wordmark);

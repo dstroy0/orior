@@ -231,7 +231,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
     if (!panel->open || !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->terminal,
                                     .x = args->x, .y = args->y))
     {
-        return CLI_HIT_NONE;
+        return WINDOW_HIT_NONE;
     }
     for (unsigned int view = 0u; view < panel->views; view += 1u)
     {
@@ -246,7 +246,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
                 EMBED_CALL(terminal_cell, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
                            .view = view, .x = args->x, .y = args->y, .row = args->row, .column = args->column);
             }
-            return CLI_HIT_TERMINAL;
+            return WINDOW_HIT_TERMINAL;
         }
     }
     for (unsigned int at = 0u; at < 2u; at += 1u)
@@ -255,7 +255,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
                        .rect = EMBED_CALL(terminal_tool, TerminalCtx, .frame = args->frame, .at = at), .x = args->x,
                        .y = args->y))
         {
-            return (at == 0u) ? CLI_HIT_TERMINAL_NEW : CLI_HIT_TERMINAL_SPLIT;
+            return (at == 0u) ? WINDOW_HIT_TERMINAL_NEW : WINDOW_HIT_TERMINAL_SPLIT;
         }
     }
     for (unsigned int at = 0u; at < panel->tabs; at += 1u)
@@ -267,11 +267,11 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
         {
             *args->index = at;
             return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = close, .x = args->x, .y = args->y)
-                       ? CLI_HIT_TERMINAL_TAB_CLOSE
-                       : CLI_HIT_TERMINAL_TAB;
+                       ? WINDOW_HIT_TERMINAL_TAB_CLOSE
+                       : WINDOW_HIT_TERMINAL_TAB;
         }
     }
-    return CLI_HIT_TERMINAL_PANEL;
+    return WINDOW_HIT_TERMINAL_PANEL;
 }
 
 // the side_menu inside `place`: each tab, the tab on show on the ground with the signal under it, and the two tools.

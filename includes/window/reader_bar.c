@@ -7,24 +7,25 @@
 
 typedef struct
 {
-    const GuiReaderBarCfg *drawn;
+    const WindowReaderBarCfg *drawn;
     const CommandLineItem *item;
     const char *icon;
     Rect button;
     Color color;
 } ReaderBarCtx;
 
-Rect gui_reader_bar_button(const GuiReaderBarCfg *args)
+Rect window_reader_bar_button(const WindowReaderBarCfg *args)
 {
     const WindowFrame *const frame = args->frame;
     const int scale = frame->scale;
     const int side =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_BUTTON, .scale = scale);
-    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_GAP, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_BUTTON, .scale = scale);
+    const int gap =
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_GAP, .scale = scale);
     const int line =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_LINE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_LINE, .scale = scale);
     int x = frame->reader_bar.x +
-            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_START, .scale = scale);
+            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_START, .scale = scale);
     const int y = frame->reader_bar.y + ((frame->reader_bar.height - side) / 2);
     CommandLineItem item;
     const char *icon = "";
@@ -44,7 +45,7 @@ Rect gui_reader_bar_button(const GuiReaderBarCfg *args)
     return shown ? (Rect){x, y, side, side} : (Rect){x, y, 0, 0};
 }
 
-unsigned int gui_reader_bar_hit(const GuiReaderBarCfg *args)
+unsigned int window_reader_bar_hit(const WindowReaderBarCfg *args)
 {
     const unsigned int count = EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u);
     if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->reader_bar, .x = args->x,
@@ -55,7 +56,7 @@ unsigned int gui_reader_bar_hit(const GuiReaderBarCfg *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                       .rect = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = args->frame, .at = at),
+                       .rect = EMBED_CALL(window_reader_bar.button, WindowReaderBarCfg, .frame = args->frame, .at = at),
                        .x = args->x, .y = args->y))
         {
             return at;
@@ -68,10 +69,10 @@ unsigned int gui_reader_bar_hit(const GuiReaderBarCfg *args)
 // shows in upper case, centred in the bold face of the bar's heads
 EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
 {
-    const GuiReaderBarCfg *const drawn = args->drawn;
+    const WindowReaderBarCfg *const drawn = args->drawn;
     const int scale = drawn->frame->scale;
     const unsigned int icon_side = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                            .pixels = GUI_READER_BAR_ICON, .scale = scale);
+                                                            .pixels = WINDOW_READER_BAR_ICON, .scale = scale);
     const RasterMask *const mask_bits =
         (args->icon[0] != '\0') ? EMBED_CALL(window_icons.icon, IconsCfg, .name = args->icon, .size = icon_side,
                                              .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS)
@@ -89,7 +90,7 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
     char character[2] = {(named[0] != '\0') ? named[0] : '?', '\0'};
     character[0] = ((character[0] >= 'a') && (character[0] <= 'z')) ? (char)(character[0] - ('a' - 'A')) : character[0];
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                       .pixels = (int)GUI_READER_BAR_CHARACTER, .scale = scale);
+                                                       .pixels = (int)WINDOW_READER_BAR_CHARACTER, .scale = scale);
     const float measured = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD_BOLD,
                                       .size = size, .text = character, .length = 1ULL);
     const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD_BOLD, .size = size,
@@ -100,7 +101,7 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
                      .clip = drawn->frame->reader_bar);
 }
 
-void gui_reader_bar_draw(const GuiReaderBarCfg *args)
+void window_reader_bar_draw(const WindowReaderBarCfg *args)
 {
     const WindowFrame *const frame = args->frame;
     if (frame->reader_bar.height <= 0)
@@ -110,7 +111,7 @@ void gui_reader_bar_draw(const GuiReaderBarCfg *args)
     const int scale = frame->scale;
     const int one = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale);
     const int line_room =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_LINE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_LINE, .scale = scale);
     const unsigned int radius =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale);
     const unsigned int count = EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u);
@@ -122,12 +123,12 @@ void gui_reader_bar_draw(const GuiReaderBarCfg *args)
         {
             break;
         }
-        const Rect button = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = frame, .at = at);
+        const Rect button = EMBED_CALL(window_reader_bar.button, WindowReaderBarCfg, .frame = frame, .at = at);
         if (item.line)
         {
             // a line of a pixel down the middle of its room, the button's height, at the row's middle
-            const int side =
-                EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_BUTTON, .scale = scale);
+            const int side = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_BUTTON,
+                                        .scale = scale);
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                        .rect = (Rect){button.x + (line_room / 2),
                                       frame->reader_bar.y + ((frame->reader_bar.height - side) / 2), one, side},

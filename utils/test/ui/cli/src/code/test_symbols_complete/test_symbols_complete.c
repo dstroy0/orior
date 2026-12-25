@@ -16,7 +16,7 @@
 // Stand-ins take the tree's branch of a file, its copy and its declarations, and the leaves of the line under edit with
 // their text. They also take the text of the names passed on, which a case begins with no cell
 
-// the branch of the file, CLI_BRANCHES_MAX for none, the branch read, and whether the pool refuses its copy's cell
+// the branch of the file, BRANCHES_MAX for none, the branch read, and whether the pool refuses its copy's cell
 static unsigned int s_file;
 static CliTreeBranch s_branch;
 static int s_copy_refused;
@@ -227,7 +227,7 @@ void test_a_file_with_no_branch_or_no_copy_or_no_leaves_offers_what_it_has(void)
 {
     line_leaves();
     // no branch, a branch not in use, and a copy the pool refuses: the line alone offers
-    s_file = CLI_BRANCHES_MAX;
+    s_file = BRANCHES_MAX;
     TEST_ASSERT_TRUE(completed(1u, 5u));
     TEST_ASSERT_EQUAL_STRING("alpaca:local alpine:parameter alpx: alpha: ", s_offered);
     s_file = 7u;

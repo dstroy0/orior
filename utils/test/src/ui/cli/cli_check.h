@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// cli_check.h: the checks of orior's C side: each printed as it is made, `ok` or `FAIL` and what it checks, and their
-// count and failures printed last as the harness reads them, `N checks, M failed` (cli_check.c)
+// cli_check.h: the checks of orior's C side. Each check prints `ok` or `FAIL` and what it checks. The count and the
+// failures come last, as the harness reads them, `N checks, M failed` (cli_check.c)
 #ifndef CLI_CHECK_H
 #define CLI_CHECK_H
 
@@ -14,8 +14,8 @@
 
 // The system's pages the window's block lays out in, the CLI's (ui/gui/src/gui_pages.c). Then the faces the window's
 // glyphs read, this system's (ui/gui/src/faces.c)
-const BlockPages *gui_block_pages(void);
-const GlyphsFaces *gui_glyph_faces(void);
+const BlockPages *window_block_pages(void);
+const GlyphsFaces *window_glyph_faces(void);
 
 // the largest monitor a check reserves the window's block for, every raster a check draws a part of it
 #define CLI_CHECK_MONITOR_WIDTH 3440u

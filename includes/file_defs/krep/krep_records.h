@@ -27,7 +27,7 @@
 // Or it grows the piece that ends just before it. A drop cuts the record out of its piece.
 //
 // A set writes the new words and moves the place of the record to them. The record keeps its id. This is the shape of
-// the pages of the command line, which edit a file of any size with no copy of it (cli_pages.c).
+// the pages of the command line, which edit a file of any size with no copy of it.
 //
 // Records compare as numbers, and the code finds them as numbers. No search reads a text. A text holds only what no
 // number gives, and a person reads it through the decoder of the format.

@@ -5,8 +5,8 @@
 // newline ends each line.
 //
 // A read copies one line into the room of a walk that the caller holds (krep_records.h, krep_record_read). The walk
-// holds a window of the file's lines on the temporary tier, and the caller ends the walk before its function returns
-// (cli_pages.c, cli_pages_edit_run). The read refuses a line longer than the room, and gives NULL.
+// holds a window of the file's lines on the temporary tier, and the caller ends the walk before its function returns.
+// The read refuses a line longer than the room, and gives NULL.
 //
 // An edit is one put of the lines that it writes (file_paging_put). Its lines go into the shadow, a stream of the .qry
 // of the run. With no run the file opens from the disk for reads alone, and each edit gives 0.

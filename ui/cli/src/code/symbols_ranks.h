@@ -29,7 +29,7 @@
 #include "symbols_tree.h"
 #include "symbols_usages.h"
 
-// a record of a branch: the hash of its path and its place, CLI_BRANCHES_MAX in the order where the branch left
+// a record of a branch: the hash of its path and its place, BRANCHES_MAX in the order where the branch left
 typedef struct
 {
     unsigned long long hash;

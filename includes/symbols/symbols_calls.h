@@ -9,6 +9,9 @@
 #include "../system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
+// the most branches that the tree holds
+#define BRANCHES_MAX 131072u
+
 typedef struct SymbolsPathCfg SymbolsPathCfg;
 typedef struct SymbolsPathTextCfg SymbolsPathTextCfg;
 typedef struct SymbolsPathContextCfg SymbolsPathContextCfg;
@@ -44,7 +47,7 @@ int symbols_score(const SymbolsQueryCfg *args);
 // every branch forgotten, for a tree opened in place of the last
 void tree_forgotten(void);
 // the tree at `root` listed, one time as it opens: every file git tracks or would track. For a tree git cannot read, it
-// lists every file less `.git` and `target`. Each file is a branch under its closest parent, at max CLI_BRANCHES_MAX of
+// lists every file less `.git` and `target`. Each file is a branch under its closest parent, at max BRANCHES_MAX of
 // them. A tree with a listing already keeps it. Then: whether the tree has a listing, without a new one; whether git
 // gave the listing; and the time of the last listing, in milliseconds
 void symbols_tree_list(const SymbolsContextCfg *args);
@@ -58,7 +61,7 @@ void code_tree_files_count(const SymbolsCountCfg *args);
 int code_tree_next_file(const SymbolsAtCfg *args);
 int symbols_tree_has_file(const SymbolsPathNameCfg *args);
 int symbols_tree_has_folder(const SymbolsPathNameCfg *args);
-// a change the tree tells of: its path from the tree's top, and its type, a CLI_CHANGE_ number
+// a change the tree tells of: its path from the tree's top, and its type, a CHANGE_ number
 typedef void (*TreeChange)(const EachPathTypeCfg *args);
 // what the trunk keeps now at each of `paths`, `count` of them, mirrored to its closest parent. A file git does not
 // ignore joins, and the walk reads that file and not the tree. A folder's own files join. A path with nothing there

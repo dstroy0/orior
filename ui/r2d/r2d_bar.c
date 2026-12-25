@@ -19,8 +19,10 @@
 #include "../../includes/window/block.h"
 #include "../../includes/window/chrome.h"
 #include "../../includes/window/controls.h"
+#include "../../includes/window/faces.h"
 #include "../../includes/window/frame.h"
 #include "../../includes/window/glyphs.h"
+#include "../../includes/window/hits.h"
 #include "../../includes/window/icons.h"
 #include "../../includes/window/input_event.h"
 #include "../../includes/window/lights.h"
@@ -35,9 +37,7 @@
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
 #include "../cli/src/editor/files.h"
-#include "../gui/src/faces.h"
 #include "../gui/src/preferences_view.h"
-#include "../gui/src/thread.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d.h"
@@ -155,13 +155,13 @@ unsigned int r2d_panes_place(const char *text)
 // of the row into `index`
 unsigned int r2d_menus_hit(const R2d *r2d, const Input *input, unsigned int *level, unsigned int *index)
 {
-    return EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = &r2d->menubar, .scale = r2d->frame.scale,
+    return EMBED_CALL(window_menubar_x.hit, WindowMenubarXCfg, .menubar_read = &r2d->menubar, .scale = r2d->frame.scale,
                       .x = input->x, .y = input->y, .level = level, .index = index);
 }
 
 void r2d_menus_laid(const R2dReadCfg *args)
 {
-    const GuiMenubar *const menubar = &args->r2d->menubar;
+    const WindowMenubar *const menubar = &args->r2d->menubar;
     const unsigned int titles = menu_titles();
     const int folded = menubar->folded_from < titles;
     menus_bar(&(MenusCfg){.displayed = folded ? menubar->folded_from : titles, .folded = folded});
@@ -169,7 +169,7 @@ void r2d_menus_laid(const R2dReadCfg *args)
 
 unsigned int r2d_menus_clients(const R2dReadCfg *args)
 {
-    const GuiMenubar *const menubar = &args->r2d->menubar;
+    const WindowMenubar *const menubar = &args->r2d->menubar;
     unsigned int clients = 0u;
     for (unsigned int at = 0u; at < menubar->titles; at += 1u)
     {
@@ -189,7 +189,7 @@ int r2d_menus_holds(const R2dReadCfg *args)
 {
     unsigned int level = 0u;
     unsigned int index = 0u;
-    return r2d_menus_hit(args->r2d, args->input, &level, &index) != CLI_HIT_NONE;
+    return r2d_menus_hit(args->r2d, args->input, &level, &index) != WINDOW_HIT_NONE;
 }
 
 // the place of the button whose command is `command`, TOOLBAR_BUTTONS where none has it
@@ -207,10 +207,10 @@ unsigned int r2d_toolbar_place(const char *command)
 // the rectangle of the button `at`. The three stand side by side at the middle of the window
 Rect r2d_toolbar_button(const WindowFrame *frame, unsigned int at)
 {
-    const int side =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_BUTTON, .scale = frame->scale);
+    const int side = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_BUTTON,
+                                .scale = frame->scale);
     const int gap =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_GAP, .scale = frame->scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_GAP, .scale = frame->scale);
     const int buttons = (int)TOOLBAR_BUTTONS;
     const int start = ((int)frame->width - (buttons * side) - ((buttons - 1) * gap)) / 2;
     // a place among the buttons is far inside what an int represents
@@ -360,8 +360,8 @@ R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y, unsigned long long now_m
         place.anchor = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = control);
     }
     else if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg,
-                        .wordmark_read = EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg), .frame = &r2d->frame,
-                        .x = x, .y = y, .now_ms = now_ms))
+                        .wordmark_read = EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg),
+                        .frame = &r2d->frame, .x = x, .y = y, .now_ms = now_ms))
     {
         place.label = "orior";
         place.anchor = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = now_ms);

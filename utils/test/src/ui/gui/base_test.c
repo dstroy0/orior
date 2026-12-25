@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// base_test.c: the base's check: the map positioned for a frame and positioned again only as the frame changes, the
-// frame's start drawn through it in one pass, the editor's and the tabs row's grounds the fill's own blend, the sheet
-// and a pane the ink with the grain, the lines' ring and the map's column the lattice, and a hole the sheet
+// base_test.c: the base's check. The base places its map for a frame, and places it again only as the frame changes.
+// One pass draws the frame's start through the map. The grounds of the editor and of the tabs row are the blend of the
+// fill. The sheet and a pane are the ink with the grain. The lines' ring and the map's column are the lattice, and a
+// hole is the sheet
 #include "../../../../../includes/window/base.h"
 #include "../../../../../includes/window/block.h"
 #include "../cli/cli_check.h"
@@ -59,8 +60,8 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     WindowFrame frame = {0};
@@ -123,7 +124,7 @@ int program_main(int word_count, char **words)
                   (grain_at(top_menu_x, top_menu_y) != grain_at(gap_x, gap_y)),
               "the pane reads apart from the sheet");
 
-    // the lattice as a raster of the window's size is read pixel for pixel
+    // the check reads the lattice pixel for pixel, as a raster of the window's size
     Raster background_fill;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &background_fill, .width = 800u,
                          .height = 600u, .part = BLOCK_FRAMES, .segment = 1u),
@@ -176,9 +177,9 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                           .controls_steady = 0),
               "positioned again for the claim's frame it is");
-    // the bar a quarter revealed is a quarter of the gap down less three quarters of its height, half a pixel
-    // past a row's edge: its foot falls in the middle of a row, which takes the ink at an alpha halfway between the
-    // pane's and the sheet's
+    // The bar shows a quarter of its height. It is a quarter of the gap down, less three quarters of its height, half a
+    // pixel past a row's edge. Its foot thus falls in the middle of a row. That row takes the ink at an alpha halfway
+    // between the pane's and the sheet's
     numbers.reveal_top = FIXED_ONE / 4;
     claimed(&frame, &numbers);
     const int foot_row = (FRAME_GAP / 4) + TOP_MENU_HEIGHT - (((3 * TOP_MENU_HEIGHT) + 2) / 4);
@@ -209,7 +210,7 @@ int program_main(int word_count, char **words)
                          .controls_steady = 1) &&
                   (base.positioned_count == 5u),
               "the controls' pane located positions the map again");
-    // the controls' tab halfway down with the bar away: its pane positioned by the base at the part halfway from the
+    // The controls' tab is halfway down with the bar away. The base places its pane at the part halfway from the
     // sheet's tint to a pane's, as a slat's edge is
     numbers.reveal_top = 0;
     numbers.inset_top = 0;
@@ -253,8 +254,8 @@ int program_main(int word_count, char **words)
                         .x = frame.side.x + frame.side.width - 2,
                         .y = frame.side.y + frame.side.height - 2) == BASE_CLEAR),
         "the side pane halfway gone lies at its halfway part where it is, and the side it has left is the lattice");
-    // the terminal's panel halfway through its arrival: its ground and its views' where they are, each at the part
-    // halfway, and the band above it that it has yet to come up to the lattice
+    // The terminal's panel is halfway through its arrival. Its ground and the ground of its views are where they are,
+    // each at the part halfway. The band above it, which it has yet to come up to, is the lattice
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 0);
     EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = 240,
                .away = FIXED_ONE / 2);

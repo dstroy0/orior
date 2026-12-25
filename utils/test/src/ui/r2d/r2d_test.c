@@ -21,8 +21,8 @@
 #include "../../../../../includes/machine/reach.h"
 #include "../../../../../includes/window/claim.h"
 #include "../../../../../includes/window/controls.h"
+#include "../../../../../includes/window/faces.h"
 #include "../../../../../includes/window/pages.h"
-#include "../../../../../ui/gui/src/faces.h"
 #include "../../../../../ui/gui/src/thread.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
@@ -577,8 +577,9 @@ static int r2d_row_found(const R2d *r2d, const char *command, Input *place)
         unsigned int index = 0u;
         CommandLineItem item;
         *place = (Input){.type = INPUT_DOWN, .x = menu.x + (menu.width / 2), .y = y};
-        if ((EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = &r2d->menubar, .scale = r2d->frame.scale,
-                        .x = place->x, .y = y, .level = &level, .index = &index) == CLI_HIT_MENU_ROW) &&
+        if ((EMBED_CALL(window_menubar_x.hit, WindowMenubarXCfg, .menubar_read = &r2d->menubar,
+                        .scale = r2d->frame.scale, .x = place->x, .y = y, .level = &level,
+                        .index = &index) == WINDOW_HIT_MENU_ROW) &&
             menus_row(&(MenusCfg){.level = level, .at = index, .item = &item}) && r2d_words_same(item.command, command))
         {
             return 1;
@@ -887,14 +888,14 @@ int program_main(int word_count, char **words)
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
     r2d->monitor_width = CLI_CHECK_MONITOR_WIDTH;
     r2d->monitor_height = CLI_CHECK_MONITOR_HEIGHT;
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = r2d->monitor_width,
-                         .height = r2d->monitor_height),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),
+                         .width = r2d->monitor_width, .height = r2d->monitor_height),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it: each tool of the strip runs only a command of the catalog
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

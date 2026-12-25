@@ -4,33 +4,33 @@
 // shows the icon that it names. A name that no icon has shows its first character, and with no name the label's first
 // character shows. A line goes for each "-". A button whose command the reader cannot choose now shows faded, and the
 // pointer's button shows on its own ground (reader_bar.c)
-#ifndef GUI_READER_BAR_H
-#define GUI_READER_BAR_H
+#ifndef WINDOW_READER_BAR_H
+#define WINDOW_READER_BAR_H
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
 #include "icons.h"
 #include "palette.h"
 
-typedef struct GuiReaderBarCfg GuiReaderBarCfg;
+typedef struct WindowReaderBarCfg WindowReaderBarCfg;
 
 // In the pixels of the page: a button's side, the gap between two buttons, and the room of a line. Then the room before
 // the first button, the icon's side in its button, and the size of a character that stands for an icon
-#define GUI_READER_BAR_BUTTON 26
-#define GUI_READER_BAR_GAP 4
-#define GUI_READER_BAR_LINE 9
-#define GUI_READER_BAR_START 12
-#define GUI_READER_BAR_ICON 16
-#define GUI_READER_BAR_CHARACTER 14u
+#define WINDOW_READER_BAR_BUTTON 26
+#define WINDOW_READER_BAR_GAP 4
+#define WINDOW_READER_BAR_LINE 9
+#define WINDOW_READER_BAR_START 12
+#define WINDOW_READER_BAR_ICON 16
+#define WINDOW_READER_BAR_CHARACTER 14u
 
 // The rectangle of the button `at` in the frame's toolbar row, of no width for a line or past the items. Then the
 // button at x, y, the toolbar's count where none is. Then the row drawn, with the button `pointed` on its ground, -1
 // for none
-Rect gui_reader_bar_button(const GuiReaderBarCfg *args);
-unsigned int gui_reader_bar_hit(const GuiReaderBarCfg *args);
-void gui_reader_bar_draw(const GuiReaderBarCfg *args);
+Rect window_reader_bar_button(const WindowReaderBarCfg *args);
+unsigned int window_reader_bar_hit(const WindowReaderBarCfg *args);
+void window_reader_bar_draw(const WindowReaderBarCfg *args);
 
-struct GuiReaderBarCfg
+struct WindowReaderBarCfg
 {
     const WindowFrame *frame;
     Raster *raster;
@@ -43,15 +43,15 @@ struct GuiReaderBarCfg
 
 typedef struct
 {
-    Rect (*button)(const GuiReaderBarCfg *args);
-    unsigned int (*hit)(const GuiReaderBarCfg *args);
-    void (*draw)(const GuiReaderBarCfg *args);
-} GuiReaderBarNs;
-EMBED_TABLE_LAYOUT(GuiReaderBarNs, button, hit, draw);
-EMBED_TABLE_STORAGE GuiReaderBarNs gui_reader_bar EMBED_UNUSED = {
-    .button = gui_reader_bar_button,
-    .hit = gui_reader_bar_hit,
-    .draw = gui_reader_bar_draw,
+    Rect (*button)(const WindowReaderBarCfg *args);
+    unsigned int (*hit)(const WindowReaderBarCfg *args);
+    void (*draw)(const WindowReaderBarCfg *args);
+} WindowReaderBarNs;
+EMBED_TABLE_LAYOUT(WindowReaderBarNs, button, hit, draw);
+EMBED_TABLE_STORAGE WindowReaderBarNs window_reader_bar EMBED_UNUSED = {
+    .button = window_reader_bar_button,
+    .hit = window_reader_bar_hit,
+    .draw = window_reader_bar_draw,
 };
 
 #endif
