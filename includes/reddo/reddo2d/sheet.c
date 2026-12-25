@@ -187,7 +187,8 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
                       .stopped = args->stopped, .context = args->context, .owner = args->owner,
                       .refused_out = args->line_out, .live = (sheet->live_cell != NULL) ? &sheet->live : NULL,
                       .bones_out = sheet->bones, .outlines_out = sheet->outlines, .places_out = sheet->places,
-                      .images_out = sheet->images, .setup = args->setup, .missing = args->missing);
+                      .images_out = sheet->images, .setup = args->setup, .missing = args->missing,
+                      .culled = args->culled);
 }
 
 unsigned int reddo2d_sheet_read(const Reddo2dSheetCfg *args)
@@ -257,11 +258,12 @@ unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args)
     {
         *args->step_out = REDDO2D_SHEET_BAKE;
         const Reddo2dArt *const art = &sheet->art;
-        answer = EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = &sheet->skeleton,
-                            .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL,
-                            .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
-                            .skin = REDDO2D_NONE, .scale = args->scale, .owner = args->owner,
-                            .refused_out = args->line_out, .pose_bake = &sheet->pose_bake, .missing = args->missing);
+        answer =
+            EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = &sheet->skeleton,
+                       .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
+                       .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
+                       .scale = args->scale, .owner = args->owner, .refused_out = args->line_out,
+                       .pose_bake = &sheet->pose_bake, .missing = args->missing, .culled = args->culled);
     }
     if (answer != REDDO2D_READ)
     {

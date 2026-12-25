@@ -186,6 +186,8 @@ typedef struct
 // in place until the end of the pose bake. The answer is REDDO2D_READ, or a refusal as the bake gives it, at the line
 // in `refused_out`. A refusal gives back each cell, and the pose bake stays closed
 //
+// Where `culled` is 1, the bake leaves out a region or a triangle of a mesh that shows its back.
+//
 // The images go by `smoothing`, a word of RASTER_SMOOTHED (raster_smooth.h), 0 for none. `samples` is the count of the
 // samples of a pixel at the edges of a mesh: 2, 4, 8 or 16. Any other count is one sample
 unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args);
@@ -246,6 +248,7 @@ struct Reddo2dBakeCfg
     unsigned int smoothing;
     unsigned int samples;
     unsigned int missing;
+    unsigned int culled;
 };
 
 typedef struct

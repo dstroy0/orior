@@ -1399,6 +1399,9 @@ that is not whole has no smoothing.
 A region or a mesh whose image is not there shows a red picture at the size of the image. With `Missing images` off, that
 picture is black. A bake to files, a game and an export refuse such a skeleton.
 
+With Backface culling, the viewport does not draw a region or a triangle of a mesh that shows its back. A scale below 0
+turns an image to its back.
+
 Three settings are the colors of the viewport, each as six or eight hex digits: Background, Background: Checkers and
 Background: Gradient. The last two digits of eight are the alpha, and an alpha of 0 hides that part. The gradient is
 clear at the top of the viewport and has its whole alpha at the foot. A setting with no color takes one from the theme.

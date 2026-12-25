@@ -316,7 +316,7 @@ static int companion_mesh_drawn(Bake *bake, unsigned int at, const BakeCompanion
                            .source = &companion->image, .positions = bake->positions, .uvs = uvs,
                            .triangles = &triangles[place], .vertices = mesh->vertices, .count = step, .linear = 1,
                            .texels = COMPOSITOR_TEXELS_WEIGHED, .weights = &bake->regions[at].image,
-                           .turn = normals ? turn.way : NULL);
+                           .turn = normals ? turn.way : NULL, .culled = (bake->args->culled != 0u) ? 1 : 0);
     }
     if (drawn)
     {

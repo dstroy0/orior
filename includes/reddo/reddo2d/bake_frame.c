@@ -338,7 +338,8 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
                                         .count = mesh->triangles,
                                         .linear = 1,
                                         .premultiplied = (region->kind == BAKE_MESH_GROUP) ? 1 : 0,
-                                        .smoothing = bake->args->smoothing};
+                                        .smoothing = bake->args->smoothing,
+                                        .culled = (bake->args->culled != 0u) ? 1 : 0};
     const unsigned int samples = bake->args->samples;
     const unsigned int power = (samples == 2u) ? 1u : ((samples == 4u) ? 2u : ((samples == 8u) ? 3u : 4u));
     const int sampled = (samples == (1u << power)) && (within[2] != 0u) && (within[3] != 0u);
@@ -376,6 +377,12 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
     EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg,
                .first = bake_bone(bake, &bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
                .transform_out = &transform);
+    // a transform that mirrors the region shows its back
+    const float facing = (transform.scale_x * transform.scale_y) - (transform.skew_x * transform.skew_y);
+    if ((args->culled != 0u) && (facing < 0.0f))
+    {
+        return REDDO2D_READ;
+    }
     unsigned int within[4] = {0u, 0u, bake->width, bake->height};
     if (region->kind == BAKE_PART)
     {

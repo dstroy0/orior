@@ -126,6 +126,9 @@ static int r2d_export_opened(const char *path, VerbaLinea *said);
 // The call of the watch of the folder of the skeleton at a change, on the thread of the watch. The next frame asks the
 // baker, which bakes where the art changed
 static void r2d_art_changed(void);
+
+// the bit of the setting `Backface culling` in the word `looks`, over the way of an image that no art has
+#define R2D_LOOK_CULLED 4u
 // The frame of the window: the baker asked for the sheet where the text changed, the editor stepped, and the chrome
 // ticked. Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the
 // next deadline
@@ -558,12 +561,13 @@ static void r2d_text_baked(const EachTextLengthCfg *args)
     // Explicit cast reads the context as the count that the baker gave
     const embed_atomic_word_value *const run = (const embed_atomic_word_value *)args->context;
     const R2d *const r2d = &s_r2d;
-    const embed_atomic_word_value missing =
-        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->missing);
+    const embed_atomic_word_value looks =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->looks);
     EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = args->text,
                .size = args->length, .run = *run, .stopped = r2d_bake_stopped, .put = r2d_bake_put,
-               // the word holds a REDDO2D_MISSING_*, which fits an unsigned int
-               .missing = (unsigned int)missing);
+               // the word holds a REDDO2D_MISSING_* under R2D_LOOK_CULLED, and each fits an unsigned int
+               .missing = (unsigned int)(looks & (R2D_LOOK_CULLED - 1u)),
+               .culled = ((looks & R2D_LOOK_CULLED) != 0u) ? 1u : 0u);
 }
 
 static void r2d_baker(void *context)
@@ -602,22 +606,24 @@ static void r2d_art_changed(void)
 }
 
 // The baker asked for the sheet where the serial of the text moved, or a file in the folder of the skeleton changed. A
-// change of the setting `Missing images` asks for it too. A text and art as the last bake read them bake no more
-// (servers_sheets_bake.c)
+// change of the settings `Missing images` and `Backface culling` asks for it too. A text and art as the last bake read
+// them bake no more (servers_sheets_bake.c)
 static void r2d_sheet_baked(R2d *r2d)
 {
     DocumentMarks marks;
     const embed_atomic_word_value art =
         EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->art_changed);
     const int shows = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_MISSING);
-    const embed_atomic_word_value missing = shows ? REDDO2D_MISSING_SHOWN : REDDO2D_MISSING_BLACK;
-    const int same = missing == EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->missing);
+    const int culls = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_BACKFACE);
+    const embed_atomic_word_value looks =
+        (shows ? REDDO2D_MISSING_SHOWN : REDDO2D_MISSING_BLACK) | (culls ? R2D_LOOK_CULLED : 0u);
+    const int same = looks == EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->looks);
     if (!document_marks(r2d->view_key, &marks) ||
         (same && (marks.serial == r2d->baked_serial) && (art == r2d->art_baked)))
     {
         return;
     }
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->missing, .value = missing);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->looks, .value = looks);
     r2d->baked_serial = marks.serial;
     if (art != r2d->art_baked)
     {

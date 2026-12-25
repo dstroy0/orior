@@ -346,6 +346,14 @@ static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshV
     }
 }
 
+// Whether the triangle of the area `area` on the target shows the back of the image. Its corners then go the other way
+// around in the image. A triangle with no area in the image shows no side
+EMBED_INLINE int mesh_faces_away(const MeshVertex *a, const MeshVertex *b, const MeshVertex *c, long long area)
+{
+    const float image = ((b->u - a->u) * (c->v - a->v)) - ((b->v - a->v) * (c->u - a->u));
+    return ((image < 0.0f) && (area > 0LL)) || ((image > 0.0f) && (area < 0LL));
+}
+
 int compositor_triangles(const CompositorTrianglesCfg *args)
 {
     const Raster *const weights = args->weights;
@@ -375,6 +383,7 @@ int compositor_triangles(const CompositorTrianglesCfg *args)
         (void)mesh_vertex_read(args, args->triangles[at + 1u], &b);
         (void)mesh_vertex_read(args, args->triangles[at + 2u], &c);
         long long area = mesh_edge(&a, &b, c.x, c.y);
+        area = ((args->culled != 0) && mesh_faces_away(&a, &b, &c, area)) ? 0LL : area;
         if (area < 0LL)
         {
             const MeshVertex turned = b;

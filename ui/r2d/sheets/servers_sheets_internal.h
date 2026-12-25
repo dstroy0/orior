@@ -20,6 +20,7 @@ typedef struct
     unsigned int line;
     unsigned int step;
     unsigned int missing;
+    unsigned int culled;
 } R2dSheetMark;
 
 // A sheet as the bake makes it. It holds its mark and its head. Then it holds the movable cell of each page, of the

@@ -215,13 +215,14 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
     unsigned int step = REDDO2D_SHEET_SKELETON;
     // the size is under R2D_SHEETS_TEXT, as checked, and fits an unsigned int
     unsigned int answer = (args->size < R2D_SHEETS_TEXT) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
-    answer = (answer == REDDO2D_READ)
-                 ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text,
-                              .length = (unsigned int)args->size, .folder = folder, .page_side = REDDO2D_BAKE_SIDE,
-                              .budget = R2D_SHEETS_BUDGET, .bones = 1u, .setup = setup, .page_put = bake_page_put,
-                              .stopped = bake_stopped, .context = bake, .missing = args->missing, .sheet = &bake->sheet,
-                              .owner = g_servers_owner, .line_out = &line, .step_out = &step)
-                 : answer;
+    answer =
+        (answer == REDDO2D_READ)
+            ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = (unsigned int)args->size,
+                         .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .budget = R2D_SHEETS_BUDGET, .bones = 1u,
+                         .setup = setup, .page_put = bake_page_put, .stopped = bake_stopped, .context = bake,
+                         .missing = args->missing, .culled = args->culled, .sheet = &bake->sheet,
+                         .owner = g_servers_owner, .line_out = &line, .step_out = &step)
+            : answer;
     if (answer == REDDO2D_READ)
     {
         answer = (!bake->lost && bake_kept(bake)) ? REDDO2D_READ : REDDO2D_NO_CELL;
@@ -240,6 +241,7 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
     made->mark.line = (answer == REDDO2D_READ) ? 0u : line;
     made->mark.step = step;
     made->mark.missing = args->missing;
+    made->mark.culled = args->culled;
     if (answer != REDDO2D_READ)
     {
         r2d_sheets_released(made);
@@ -279,7 +281,8 @@ void r2d_sheets_baked(const CliServersSheetsCfg *args)
     blake3(args->text, args->size, digest);
     R2dSheetMark had;
     const int kept = r2d_sheets_marked(key, &had);
-    if (kept && (had.missing == args->missing) && bake_same(&had, digest, folder))
+    const int looks = (had.missing == args->missing) && (had.culled == args->culled);
+    if (kept && looks && bake_same(&had, digest, folder))
     {
         return;
     }

@@ -204,6 +204,29 @@ static void weighed_checked(void)
               "a turn of 90 points a normal to the right down");
 }
 
+// With `culled`, a quad draws from its front alone, whichever way its triangles list their corners
+static void culled_checked(void)
+{
+    static embed_u32 s_white[1] = {0xffffffffu};
+    static const embed_u32 s_turned[6] = {0u, 2u, 1u, 0u, 3u, 2u};
+    const Raster white = {1u, 1u, s_white, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float front[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
+    const float back[8] = {4.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 4.0f, 4.0f};
+    for (unsigned int way = 0u; way < 4u; way += 1u)
+    {
+        const int faces = way < 2u;
+        cleared();
+        const int drawn = EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &s_target,
+                                     .source = &white, .positions = faces ? front : back, .uvs = s_whole,
+                                     .triangles = ((way & 1u) != 0u) ? s_turned : s_quad, .vertices = 4u, .count = 6u,
+                                     .premultiplied = 1, .culled = 1);
+        cli_check(drawn && (s_pixels[0] == (faces ? 0xffffffffu : 0u)), "a culled mesh shows its front alone");
+    }
+    cleared();
+    (void)quad_drawn(back, &white, 0, 1);
+    cli_check(s_pixels[0] == 0xffffffffu, "a mesh with no `culled` shows its back");
+}
+
 // Each refusal draws nothing
 static void refusals_checked(void)
 {
@@ -229,6 +252,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     seams_checked();
+    culled_checked();
     texels_checked(0);
     texels_checked(1);
     mix_checked();

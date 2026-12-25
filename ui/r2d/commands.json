@@ -196,6 +196,7 @@
             { "label": "menu.preferences.spine.tooltips", "command": "tooltips", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.row-height", "command": "row-height", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.tree-indentation", "command": "tree-indentation", "args": "<count>", "setting": true },
+            { "label": "menu.preferences.spine.backface-culling", "command": "backface-culling", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.background", "command": "background", "args": "<color>", "setting": true },
             { "label": "menu.preferences.spine.background-checkers", "command": "background-checkers", "args": "<color>", "setting": true },
             { "label": "menu.preferences.spine.background-gradient", "command": "background-gradient", "args": "<color>", "setting": true },

@@ -884,6 +884,10 @@ void compositor_covered_row(const CompositorCoverCfg *args);
 // `sample` moves the place that a triangle must hold from the center of a pixel, x then y, in 256ths of a pixel. The
 // color stays that of the center, as in the multisample of a GPU.
 //
+// Where `culled` is 1, the call leaves out a triangle that shows the back of the image. Its vertices go the other way
+// around on the target than in the image.
+//
+//
 // The target has its colors multiplied by its alpha. The result is 1, or 0 with no pixel drawn. It is 0 where the
 // count is no multiple of 3, a place passes `vertices`, the image is empty, or a vertex lies past 65535 pixels
 int compositor_triangles(const CompositorTrianglesCfg *args);
@@ -1238,6 +1242,7 @@ struct CompositorTrianglesCfg
     const float *turn;
     embed_u32 smoothing;
     embed_i32 sample[2];
+    int culled;
 };
 
 struct CompositorNormalCfg

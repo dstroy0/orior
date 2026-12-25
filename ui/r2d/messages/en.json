@@ -63,6 +63,7 @@
     "menu.preferences.spine": "Spine",
     "menu.preferences.spine.anisotropic-filtering": "Smoothing: Anisotropic filtering",
     "menu.preferences.spine.auto-scroll": "Auto scroll",
+    "menu.preferences.spine.backface-culling": "Backface culling",
     "menu.preferences.spine.background": "Background",
     "menu.preferences.spine.background-checkers": "Background: Checkers",
     "menu.preferences.spine.background-gradient": "Background: Gradient",

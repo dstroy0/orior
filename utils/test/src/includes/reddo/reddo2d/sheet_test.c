@@ -281,6 +281,42 @@ static void missing_checked(void)
     }
 }
 
+// a mirrored square: a sheet with `culled` does not draw it, and one with no `culled` does
+static void culled_checked(void)
+{
+    static const char s_back[] = "skeleton back\n"
+                                 "size 16 16\n"
+                                 "bone root x 8 y 8 scaleX -1\n"
+                                 "slot root.one attachment one\n"
+                                 "skin default\n"
+                                 "attachment root.one.one region\n"
+                                 "rect -4 -4 8 8 color ff0000ff\n"
+                                 "end\n"
+                                 "end\n";
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    for (unsigned int culled = 0u; culled < 2u; culled += 1u)
+    {
+        static Reddo2dPose pose;
+        const unsigned int begun = EMBED_CALL(
+            reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_back, .length = length_of(s_back), .folder = s_root,
+            .sheet = &s_sheet, .owner = g_view_owner, .line_out = &line, .step_out = &step, .culled = culled);
+        cli_check(begun == REDDO2D_READ, "the mirrored square begins its pose_bake");
+        if (begun != REDDO2D_READ)
+        {
+            continue;
+        }
+        EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_sheet.skeleton, .pose = &pose,
+                   .skin = REDDO2D_NONE);
+        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
+        const unsigned int drawn =
+            EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose, .line_out = &line);
+        cli_check((drawn == REDDO2D_READ) && (posed_count(0xffff0000u) == ((culled == 1u) ? 0u : 64u)),
+                  "a mirrored region draws only where the sheet has no `culled`");
+        EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
+    }
+}
+
 static void made_checked(void)
 {
     unsigned int line = 0u;
@@ -413,6 +449,7 @@ int program_main(int word_count, char **words)
     cli_check_folder("sheet_tree", s_root);
     made_checked();
     missing_checked();
+    culled_checked();
     bones_checked();
     setup_checked();
     pose_bake_checked();
