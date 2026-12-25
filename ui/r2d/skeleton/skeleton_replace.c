@@ -89,15 +89,32 @@ static void replace_with_put(const R2dSkeletonReplaceRead *read, const char *nam
     }
 }
 
-// The name `name` with each match of the pattern replaced into `made`, empty where it is too long. The answer is the
-// count of the matches
-static unsigned int replace_name_made(const R2dSkeletonReplaceRead *read, const Regexp *regexp, const char *name,
-                                      char *made)
+// The bytes of the folders before the own name of the node `node`, whose whole name is `name`. 0 with `Show folders`
+// on, and for a node that stands in no folder
+static size_t replace_folders(const R2dSkeletonReplaceRead *read, unsigned int node, const char *name)
 {
+    const unsigned int kind = REDDO2D_SKELETON_KIND(node);
+    const int foldered = (kind == REDDO2D_SKELETON_SLOT) || (kind == REDDO2D_SKELETON_CONSTRAINT) ||
+                         (kind == REDDO2D_SKELETON_EVENT) || (kind == REDDO2D_SKELETON_SKIN) ||
+                         (kind == REDDO2D_SKELETON_ANIMATION);
+    const char *const slash =
+        (foldered && !replace_option(read, R2D_SKELETON_REPLACE_FOLDERS))
+            ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '/')
+            : NULL;
+    // the slash stands in the name, at or after its first byte
+    return (slash != NULL) ? ((size_t)(slash - name) + 1u) : 0u;
+}
+
+// The name `whole` with each match of the pattern after its first `folders` bytes replaced into `made`. `made` is empty
+// for a name that is too long, and for folders with no name after them. The answer is the count of the matches
+static unsigned int replace_name_made(const R2dSkeletonReplaceRead *read, const Regexp *regexp, const char *whole,
+                                      size_t folders, char *made)
+{
+    const char *const name = whole + folders;
     unsigned int characters[REDDO2D_CHAIN_BYTES];
     // the byte that each character starts at, and the end of the name after the last one
     unsigned int bytes[REDDO2D_CHAIN_BYTES + 1u];
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES - folders);
     const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name, .size = size,
                                                 .characters = characters, .capacity_u64 = REDDO2D_CHAIN_BYTES);
     bytes[0] = 0u;
@@ -114,6 +131,7 @@ static unsigned int replace_name_made(const R2dSkeletonReplaceRead *read, const 
         return 0u;
     }
     VerbaLinea line = mmgr_line_over(made, REDDO2D_CHAIN_BYTES);
+    mmgr_line_put_n(&line, whole, folders);
     unsigned int found = 0u;
     unsigned long long kept = 0ULL;
     const int once = replace_option(read, R2D_SKELETON_REPLACE_FIRST);
@@ -136,7 +154,7 @@ static unsigned int replace_name_made(const R2dSkeletonReplaceRead *read, const 
         at = (kept > at) ? kept : (at + 1ULL);
     }
     mmgr_line_put_n(&line, name + bytes[kept], size - bytes[kept]);
-    if (mmgr_line_finish(&line) == 0u)
+    if (mmgr_line_finish(&line) <= folders)
     {
         made[0] = '\0';
     }
@@ -207,7 +225,9 @@ static void replace_matched(const Reddo2dSkeleton *skeleton, const R2dSkeletonRe
         {
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made, .src = name, .cap = REDDO2D_CHAIN_BYTES);
         }
-        const int matches = empty ? leaves : (replace_name_made(read, &names->regexp, name, made) != 0u);
+        const int matches =
+            empty ? leaves
+                  : (replace_name_made(read, &names->regexp, name, replace_folders(read, node, name), made) != 0u);
         read->matches->node[read->matches->count] = node;
         read->matches->count += matches ? 1u : 0u;
     }

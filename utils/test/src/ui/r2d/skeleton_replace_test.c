@@ -21,7 +21,7 @@ int r2d_refused(const R2dCfg *args)
 }
 
 static const char s_text[] = "skeleton o\nfps 10\nbone root\nbone root.arm\nbone root.arm.hand\nbone root.Army\n"
-                             "slot root.arm.sleeve\n";
+                             "slot root.arm.sleeve\nevent hits/hit\n";
 
 // the settings of the pane, its checks, the images that the art does not have, and what a find gives
 static R2dSkeletonReplaceSettings s_settings;
@@ -93,6 +93,26 @@ static void finds_checked(void)
     cli_check(s_matches.count == 0u, "a skeleton with no active skin has no match in the scope Current skin");
 }
 
+static void folders_checked(void)
+{
+    settled("hit", "kick", 0u);
+    s_settings.types = 1u << REDDO2D_FIND_EVENTS;
+    (void)found(NULL, 0u, 0);
+    cli_check((s_matches.count == 1u) && shows(0u, "hits/hit", "hits/kick"), "a find leaves the folders of a name");
+    settled("hit", "kick", 1u << R2D_SKELETON_REPLACE_FOLDERS);
+    s_settings.types = 1u << REDDO2D_FIND_EVENTS;
+    (void)found(NULL, 0u, 0);
+    cli_check((s_matches.count == 1u) && shows(0u, "hits/hit", "kicks/kick"), "Show folders takes them too");
+    settled("^", "low/", 1u << R2D_SKELETON_REPLACE_REGEX);
+    s_settings.types = 1u << REDDO2D_FIND_EVENTS;
+    (void)found(NULL, 0u, 0);
+    cli_check(shows(0u, "hits/hit", "hits/low/hit"), "the start of a name is after its folders");
+    settled("hit", "", 0u);
+    s_settings.types = 1u << REDDO2D_FIND_EVENTS;
+    (void)found(NULL, 0u, 0);
+    cli_check((s_matches.rows == 1u) && !s_matches.row[0].fits, "folders with no name after them do not fit");
+}
+
 static void patterns_checked(void)
 {
     settled("(a)(r)", "$2$1", 1u << R2D_SKELETON_REPLACE_REGEX);
@@ -149,6 +169,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(1u << 26u);
     finds_checked();
     patterns_checked();
+    folders_checked();
     replaces_checked();
     return cli_on_check();
 }

@@ -10,13 +10,15 @@
 #include "skeleton_run.h"
 
 // The options of Find and replace, each the place of its bit, and their count. In order they are `Match case`,
-// `First occurence`, `Regular expression`, `Unused` and `Missing images`
+// `First occurence`, `Regular expression`, `Unused`, `Missing images` and `Show folders`. With the last one off, a find
+// looks at the name of a record after its folders, and the folders stay
 #define R2D_SKELETON_REPLACE_CASE 0u
 #define R2D_SKELETON_REPLACE_FIRST 1u
 #define R2D_SKELETON_REPLACE_REGEX 2u
 #define R2D_SKELETON_REPLACE_UNUSED 3u
 #define R2D_SKELETON_REPLACE_MISSING 4u
-#define R2D_SKELETON_REPLACE_OPTIONS 5u
+#define R2D_SKELETON_REPLACE_FOLDERS 5u
+#define R2D_SKELETON_REPLACE_OPTIONS 6u
 // its scopes, and their count: Entire project, Tree selection and Current skin
 #define R2D_SKELETON_REPLACE_PROJECT 0u
 #define R2D_SKELETON_REPLACE_SELECTION 1u

@@ -1092,6 +1092,9 @@ the paths of the images. Its options are Match case, First occurence, Regular ex
 scopes are Entire project, Tree selection and Current skin. A press on a type takes that type alone, and with Ctrl or
 Shift it turns the type.
 
+A find looks at the name of a record after its folders. With `Show folders` on it looks at the folders too, and a
+replace can change them.
+
 The matches stand at the right of the pane, each with its new name. A press on a match turns its check. A green arrow
 says that the new name can go, and a red one says that it cannot. Select or Mod and Enter selects the matches in the
 tree. Replace or Enter puts the new names as one step of undo, and Escape closes the pane. With Regular expression, `$1`
