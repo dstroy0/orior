@@ -996,6 +996,8 @@ void skeletonview_camera_draw(const SkeletonviewCtx *args);
 // the rulers laid out at the edges of the viewport, which gives them their room, and drawn (skeletonview_rulers.c)
 void skeletonview_rulers_laid(const SkeletonviewCtx *args);
 void skeletonview_rulers_draw(const SkeletonviewCtx *args);
+// the background of the viewport drawn: its color, its checkers, its gradient, and the lines of the origin of the world
+void skeletonview_ground_draw(const SkeletonviewCtx *args);
 // The height of the rows of the properties of a bone in the Inspector, 0 where none shows (skeletonview_bone_keys.c).
 // The next four lay them out, find the part under the pointer, take a press, and draw them. They are in that file too
 int skeletonview_bone_keys_height(const SkeletonviewCtx *args);

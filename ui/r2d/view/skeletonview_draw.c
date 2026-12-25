@@ -192,7 +192,7 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
     const SkeletonviewLaid *const laid = args->laid;
     const R2dSkeletonEditorShown *const shown = args->shown;
     const R2dSheetHead *const head = shown->head;
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->viewport, .color = palette->well);
+    EMBED_CALL(skeletonview_ground_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     if (head->refusal_length != 0u)
     {
         const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);

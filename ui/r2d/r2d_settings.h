@@ -76,6 +76,9 @@ unsigned int r2d_spine_setting(const char *key);
 // the setting that is a number whose key is `key`, R2D_SKELETON_SIZE_*, and R2D_SKELETON_SIZES where none is
 unsigned int r2d_spine_number(const char *key);
 
+// the color of the background whose key is `key`, R2D_SKELETON_GROUND_*, and R2D_SKELETON_GROUNDS where none is
+unsigned int r2d_spine_ground(const char *key);
+
 // The range of the count `key`, where it is a setting of the skeleton editor. 1 where it is
 int r2d_preferences_ranged(const GuiPreferencesViewCfg *args);
 

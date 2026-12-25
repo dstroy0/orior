@@ -44,6 +44,7 @@
 #include "r2d_started.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
+#include "skeleton/skeleton_ground.h"
 #include "skeleton/skeleton_size.h"
 #include "view/gameview.h"
 #include "view/gameview_play.h"
@@ -114,13 +115,28 @@ unsigned int r2d_spine_setting(const char *key)
 
 // The keys of the settings that are numbers in orior's folder, in the order of R2D_SKELETON_SIZE_*
 static const char *const s_number_keys[R2D_SKELETON_SIZES] = {"spine.row-height", "spine.tree-indentation",
-                                                              "spine.bone-scale"};
+                                                              "spine.bone-scale", "spine.background-size"};
 
 unsigned int r2d_spine_number(const char *key)
 {
     unsigned int at = 0u;
     while ((at < R2D_SKELETON_SIZES) &&
            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = s_number_keys[at], .cap = LABEL_MAX_LEN))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+// The keys of the colors of the background in orior's folder, in the order of R2D_SKELETON_GROUND_*
+static const char *const s_ground_keys[R2D_SKELETON_GROUNDS] = {"spine.background", "spine.background-checkers",
+                                                                "spine.background-gradient"};
+
+unsigned int r2d_spine_ground(const char *key)
+{
+    unsigned int at = 0u;
+    while ((at < R2D_SKELETON_GROUNDS) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = s_ground_keys[at], .cap = LABEL_MAX_LEN))
     {
         at += 1u;
     }

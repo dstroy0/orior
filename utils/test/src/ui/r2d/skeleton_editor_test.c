@@ -35,6 +35,7 @@
 #include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_ground.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
 #include "../../../../../ui/r2d/view/skeletonview.h"
 #include "../../../../../ui/r2d/view/skeletonview_internal.h"
@@ -5611,6 +5612,15 @@ static void handles_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the checkers and the gradient of the background clear, so that the checks find the plain well
+static void ground_cleared(void)
+{
+    for (unsigned int at = R2D_SKELETON_GROUND_CHECKERS; at < R2D_SKELETON_GROUNDS; at += 1u)
+    {
+        (void)EMBED_CALL(r2d_skeleton_ground.put, R2dSkeletonGroundCfg, .at = at, .text = "00000000", .length = 8ULL);
+    }
+}
+
 // whether the camera of the viewport has the zoom `zoom`, with the place `x`, `y` of the frame at the middle
 static int camera_at(float zoom, float x, float y)
 {
@@ -5713,6 +5723,44 @@ static void bone_scale_checked(Raster *raster, Work *work, const WindowFrame *fr
     cli_check(changed != 0u, "Bone scale makes the bones larger");
     cli_check(near(lower, 2.5f), "Bone scale moves the zooms of the wheel");
     EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 0.0f);
+}
+
+// The background with checkers of white on black, and a gradient of white. Two squares side by side differ, and the
+// gradient makes the foot lighter. The text that is no color gives the theme back
+static void background_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette, int x,
+                               int y)
+{
+    static const char *const s_texts[R2D_SKELETON_GROUNDS] = {"000000", "ffffff80", "ffffff00"};
+    for (unsigned int at = 0u; at < R2D_SKELETON_GROUNDS; at += 1u)
+    {
+        const unsigned long long length = (at == 0u) ? 6ULL : 8ULL;
+        cli_check(
+            EMBED_CALL(r2d_skeleton_ground.put, R2dSkeletonGroundCfg, .at = at, .text = s_texts[at], .length = length),
+            "the background takes a color");
+    }
+    drawn(raster, work, frame, palette);
+    unsigned int black = 0u;
+    unsigned int light = 0u;
+    for (int at = 0; at < 62; at += 1)
+    {
+        const Color color = pixel_at(raster, x + 200 + at, y - 200) & 0xffffffu;
+        black += (color == 0u) ? 1u : 0u;
+        light += (color == 0x808080u) ? 1u : 0u;
+    }
+    cli_check((black == 31u) && (light == 31u), "the checkers are squares of 31 pixels at the size 50");
+    (void)EMBED_CALL(r2d_skeleton_ground.put, R2dSkeletonGroundCfg, .at = R2D_SKELETON_GROUND_CHECKERS,
+                     .text = "00000000", .length = 8ULL);
+    (void)EMBED_CALL(r2d_skeleton_ground.put, R2dSkeletonGroundCfg, .at = R2D_SKELETON_GROUND_GRADIENT,
+                     .text = "ffffffff", .length = 8ULL);
+    drawn(raster, work, frame, palette);
+    cli_check((pixel_at(raster, x + 200, y - 200) & 0xffu) < (pixel_at(raster, x + 200, y + 200) & 0xffu),
+              "the gradient grows to the foot");
+    cli_check(!EMBED_CALL(r2d_skeleton_ground.put, R2dSkeletonGroundCfg, .at = R2D_SKELETON_GROUND_BACKGROUND,
+                          .text = "blue", .length = 4ULL) &&
+                  (EMBED_CALL(r2d_skeleton_ground.color, R2dSkeletonGroundCfg, .at = R2D_SKELETON_GROUND_BACKGROUND,
+                              .first = 5u) == 5u),
+              "a text that is no color gives the color of the theme back");
+    ground_cleared();
 }
 
 // The drags of Spine that pan and zoom, from the middle `x`, `y` of the viewport. They are those of the left button
@@ -5858,6 +5906,7 @@ static void camera_checked(Raster *raster, Work *work, const WindowFrame *frame,
     outline_pane_checked(raster, work, frame, palette);
     camera_drags_checked(work, frame, middle_x, middle_y);
     bone_scale_checked(raster, work, frame, palette, middle_x, middle_y);
+    background_checked(raster, work, frame, palette, middle_x, middle_y);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
@@ -11883,6 +11932,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
+    ground_cleared();
     cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");

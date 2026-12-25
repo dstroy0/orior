@@ -8,11 +8,12 @@
 
 // The settings, the first two in unscaled pixels. The first is the height of a row of the Dopesheet and of the Graph.
 // The second is the way that a depth of the tree steps in. The third is the size of the bones in the viewport, in
-// percent. Then their count
+// percent. The fourth is the size of the checkers of the viewport. Then their count
 #define R2D_SKELETON_SIZE_ROW 0u
 #define R2D_SKELETON_SIZE_INDENT 1u
 #define R2D_SKELETON_SIZE_BONE 2u
-#define R2D_SKELETON_SIZES 3u
+#define R2D_SKELETON_SIZE_CHECKERS 3u
+#define R2D_SKELETON_SIZES 4u
 
 // the least and the greatest value of a setting, and the value that it starts with
 typedef struct

@@ -318,7 +318,7 @@ EMBED_INLINE void preferences_step(const GuiPreferencesViewCfg *args)
     }
 }
 
-// the text typed for the row `at` taken as its value and saved in orior's folder
+// the text typed for the row `at` taken as its value, saved in orior's folder, and given to the program
 EMBED_INLINE void preferences_typed(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
@@ -332,6 +332,7 @@ EMBED_INLINE void preferences_typed(const GuiPreferencesViewCfg *args)
     mmgr_line_put_n(&value, view->preferences.entered, view->preferences.entered_length);
     (void)mmgr_line_finish(&value);
     EMBED_CALL(gui_preferences_view_setting_save, GuiPreferencesViewCfg, .key = row->key, .value = row->value);
+    EMBED_CALL(view->program->applied, GuiPreferencesViewCfg, .view = view, .key = row->key, .value = row->value);
 }
 
 // The row `at` taken out of the rows, and the rows after it moved up a place. The section that had it holds one row

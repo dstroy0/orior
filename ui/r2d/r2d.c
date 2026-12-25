@@ -54,6 +54,7 @@
 #include "r2d_started.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
+#include "skeleton/skeleton_ground.h"
 #include "skeleton/skeleton_size.h"
 #include "view/gameview.h"
 #include "view/gameview_play.h"
@@ -2252,6 +2253,19 @@ static int r2d_number_applied(const char *key, const char *value)
     return 1;
 }
 
+// The color of the background taken from the setting `key`. 1 where the key names one, or 0
+static int r2d_ground_applied(const char *key, const char *value)
+{
+    const unsigned int at = r2d_spine_ground(key);
+    if (at == R2D_SKELETON_GROUNDS)
+    {
+        return 0;
+    }
+    const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 16ULL);
+    (void)EMBED_CALL(r2d_skeleton_ground.put, R2dSkeletonGroundCfg, .at = at, .text = value, .length = size);
+    return 1;
+}
+
 static void r2d_preferences_play_saved(void)
 {
     for (unsigned int at = 0u; at < R2D_PLAY_STATES; at += 1u)
@@ -2318,7 +2332,7 @@ static void r2d_preferences_applied(const GuiPreferencesViewCfg *args)
         return;
     }
     if (r2d_panel_applied(args->key, args->value) || r2d_play_applied(args->key, args->value) ||
-        r2d_number_applied(args->key, args->value))
+        r2d_number_applied(args->key, args->value) || r2d_ground_applied(args->key, args->value))
     {
         r2d->owed = 1;
         return;
