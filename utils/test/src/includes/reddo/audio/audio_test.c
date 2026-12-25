@@ -221,6 +221,8 @@ static void states_checked(void)
     (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_mixer, .sound = 0u, .gain = AUDIO_GAIN_ONE);
     EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_mixer, .out = s_out, .count = 2u);
     cli_check(samples_are(s_out, 4u, 1000) && (s_mixer.voice_at[0] == 2u), "a mixer begins with its sound on");
+    EMBED_CALL(audio.loudness, AudioCfg, .mixer = &s_mixer, .gain = AUDIO_GAIN_ONE / 4);
+    EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_mixer, .out = s_out, .count = 0u);
     EMBED_CALL(audio.stated, AudioCfg, .mixer = &s_mixer, .state = AUDIO_MUTED);
     EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_mixer, .out = s_out, .count = 2u);
     cli_check(samples_are(s_out, 4u, 0) && (s_mixer.voice_at[0] == 4u),
@@ -233,8 +235,8 @@ static void states_checked(void)
               "a paused mixer gives silence, its voice stays, and its order waits");
     EMBED_CALL(audio.stated, AudioCfg, .mixer = &s_mixer, .state = AUDIO_SOUNDING);
     EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_mixer, .out = s_out, .count = 2u);
-    cli_check(samples_are(s_out, 4u, 2000) && (s_mixer.voice_at[0] == 6u) && (s_mixer.voices == 2u),
-              "after the pause the voice goes on, and the order starts its own");
+    cli_check(samples_are(s_out, 4u, 500) && (s_mixer.voice_at[0] == 6u) && (s_mixer.voices == 2u),
+              "after the pause the voice goes on, the order starts its own, and both have the gain of all voices");
 }
 
 // the next number of a generator of the same numbers on each run

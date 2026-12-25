@@ -73,7 +73,8 @@ typedef struct
 
 // The mixer: the sounds that its voices play. Then each voice with its sound, its next frame and the gain of each of
 // its channels, and the count of the voices that play. The sum of one pass comes next, then the ring of the orders and
-// its bytes. Last is the state, an AUDIO_SOUNDING, AUDIO_MUTED or AUDIO_PAUSED
+// its bytes. Then
+// comes the state, an AUDIO_SOUNDING, AUDIO_MUTED or AUDIO_PAUSED. Last is the gain of all voices, in 1/32768
 typedef struct
 {
     const AudioSound *sounds;
@@ -86,6 +87,7 @@ typedef struct
     mmgr_ring orders;
     EMBED_ALIGN(8) unsigned char order_bytes[AUDIO_ORDERS * sizeof(AudioOrder)];
     embed_atomic_u32 state;
+    embed_atomic_u32 loudness;
 } AudioMixer;
 
 // The frames of the sound that the `length` bytes at `text` hold, at the rate `rate`, into `frames_out`. A rate of 0 is
@@ -95,10 +97,14 @@ unsigned int audio_wave_counted(const AudioCfg *args);
 // audio_wave_counted gives for the same `rate`. Each frame comes at that rate in two channels, between the two frames
 // of the file on each side of it. One channel goes to both. The answer is that of audio_wave_counted
 unsigned int audio_wave_read(const AudioCfg *args);
-// The mixer `mixer` begun with the `sounds_count` sounds at `sounds`, with no voice and no order, and its sounds on
+// The mixer `mixer` begun with the `sounds_count` sounds at `sounds`, with no voice and no order. Its sounds are on,
+// and the gain of all voices is AUDIO_GAIN_ONE
 void audio_mixer_begun(const AudioCfg *args);
 // the state of `mixer` set to `state`. The next mix of the device takes it
 void audio_stated(const AudioCfg *args);
+// The gain `gain` put on all voices of `mixer`, from 0 to AUDIO_GAIN_ONE. The next mix of the device takes it, for the
+// voices that play too
+void audio_loudness(const AudioCfg *args);
 // An order to play the sound `sound` of `mixer` at the gain `gain` and the balance `balance`, put in the ring. A
 // balance of 0 plays both channels at the gain. Only the thread of the game calls this. The answer is AUDIO_READ, or
 // AUDIO_FULL where the ring has no room
@@ -138,8 +144,9 @@ typedef struct
     void (*mixed)(const AudioCfg *args);
     void (*mixed_scalar)(const AudioCfg *args);
     void (*stated)(const AudioCfg *args);
+    void (*loudness)(const AudioCfg *args);
 } AudioNs;
-EMBED_TABLE_LAYOUT(AudioNs, wave_counted, wave_read, mixer_begun, played, mixed, mixed_scalar, stated);
+EMBED_TABLE_LAYOUT(AudioNs, wave_counted, wave_read, mixer_begun, played, mixed, mixed_scalar, stated, loudness);
 EMBED_TABLE_STORAGE AudioNs audio EMBED_UNUSED = {
     .wave_counted = audio_wave_counted,
     .wave_read = audio_wave_read,
@@ -148,6 +155,7 @@ EMBED_TABLE_STORAGE AudioNs audio EMBED_UNUSED = {
     .mixed = audio_mixed,
     .mixed_scalar = audio_mixed_scalar,
     .stated = audio_stated,
+    .loudness = audio_loudness,
 };
 
 #endif

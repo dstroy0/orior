@@ -58,6 +58,8 @@ void audio_mixer_begun(const AudioCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = mixer, .val = 0, .bytes = sizeof(*mixer));
     mixer->sounds = args->sounds;
     mixer->sounds_count = args->sounds_count;
+    // the gain is above 0, and an unsigned int holds it
+    EMBED_ATOMIC_STORE(&mixer->loudness, (unsigned int)AUDIO_GAIN_ONE);
     (void)anularis.init(&(AnularisCfg){.ring = &mixer->orders,
                                        .buf = mixer->order_bytes,
                                        .capacity = sizeof(mixer->order_bytes),
@@ -67,6 +69,13 @@ void audio_mixer_begun(const AudioCfg *args)
 void audio_stated(const AudioCfg *args)
 {
     EMBED_ATOMIC_STORE(&args->mixer->state, args->state);
+}
+
+void audio_loudness(const AudioCfg *args)
+{
+    const embed_i32 low = (args->gain < 0) ? 0 : args->gain;
+    // the gain is above 0, and an unsigned int holds it
+    EMBED_ATOMIC_STORE(&args->mixer->loudness, (unsigned int)((low > AUDIO_GAIN_ONE) ? AUDIO_GAIN_ONE : low));
 }
 
 unsigned int audio_played(const AudioCfg *args)
@@ -189,9 +198,9 @@ static void mix_clamped(embed_i16 *out, const embed_i32 *sum, unsigned int count
     }
 }
 
-// One pass of the mix of `mixer` into the `frames` frames at `out`, AUDIO_BLOCK at most. A voice at the end of its
-// sound takes the place of the last voice
-static void mix_pass(AudioMixer *mixer, embed_i16 *out, unsigned int frames, int lanes)
+// One pass of the mix of `mixer` into the `frames` frames at `out`, AUDIO_BLOCK at most. The gain of each voice takes
+// the gain `loudness` of all voices. A voice at the end of its sound takes the place of the last voice
+static void mix_pass(AudioMixer *mixer, embed_i16 *out, unsigned int frames, embed_i32 loudness, int lanes)
 {
     const unsigned int samples = frames * AUDIO_CHANNELS;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = mixer->sum, .val = 0, .bytes = samples * sizeof(embed_i32));
@@ -201,8 +210,11 @@ static void mix_pass(AudioMixer *mixer, embed_i16 *out, unsigned int frames, int
         const AudioSound *const sound = &mixer->sounds[mixer->voice_sound[voice]];
         const unsigned int left = sound->count - mixer->voice_at[voice];
         const unsigned int taken = (left < frames) ? left : frames;
-        mix_added(mixer->sum, &sound->frames[mixer->voice_at[voice] * AUDIO_CHANNELS], taken * AUDIO_CHANNELS,
-                  mixer->voice_gain[voice], lanes);
+        // each gain is AUDIO_GAIN_ONE at most, and the product stays in 32 bits
+        const embed_i32 gain[AUDIO_CHANNELS] = {(mixer->voice_gain[voice][0] * loudness) >> 15,
+                                                (mixer->voice_gain[voice][1] * loudness) >> 15};
+        mix_added(mixer->sum, &sound->frames[mixer->voice_at[voice] * AUDIO_CHANNELS], taken * AUDIO_CHANNELS, gain,
+                  lanes);
         mixer->voice_at[voice] += taken;
         const int ended = mixer->voice_at[voice] == sound->count;
         const unsigned int last = mixer->voices - 1u;
@@ -221,15 +233,17 @@ static void mix_pass(AudioMixer *mixer, embed_i16 *out, unsigned int frames, int
 static void mix_all(const AudioCfg *args, int lanes)
 {
     AudioMixer *const mixer = args->mixer;
-    // one read holds for the whole call, as the other thread can write the state at any time
+    // one read of each holds for the whole call, as the other thread can write them at any time
     const unsigned int state = EMBED_ATOMIC_LOAD(&mixer->state);
+    // the gain is AUDIO_GAIN_ONE at most, inside 32 bits with a sign
+    const embed_i32 loudness = (embed_i32)EMBED_ATOMIC_LOAD(&mixer->loudness);
     if (state != AUDIO_PAUSED)
     {
         mix_orders_taken(mixer);
         for (unsigned int at = 0u; at < args->count; at += AUDIO_BLOCK)
         {
             const unsigned int frames = ((args->count - at) < AUDIO_BLOCK) ? args->count - at : AUDIO_BLOCK;
-            mix_pass(mixer, &args->out[at * AUDIO_CHANNELS], frames, lanes);
+            mix_pass(mixer, &args->out[at * AUDIO_CHANNELS], frames, loudness, lanes);
         }
     }
     if (state != AUDIO_SOUNDING)

@@ -107,6 +107,19 @@ static void bank_checked(void)
               "a path reads with and without the end of its name, and in a folder in the folder");
     cli_check((s_bank.event[3] == REDDO2D_NONE) && (s_bank.answer[s_bank.event[4]] == REDDO2D_UNREAD),
               "an event with no path has no sound, and a file that is not there is a refusal of its own");
+    unsigned char first[REDDO2D_BANK_DIGEST];
+    unsigned char second[REDDO2D_BANK_DIGEST];
+    Reddo2dSoundBankCfg digest = {
+        .skeleton_read = &s_sheet.skeleton, .folder = s_root, .digest_out = first, .owner = g_view_owner};
+    int whole = reddo2d_sound_bank.digest(&digest) == REDDO2D_READ;
+    digest.digest_out = second;
+    whole = whole && (reddo2d_sound_bank.digest(&digest) == REDDO2D_READ);
+    cli_check(whole && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = sizeof(first)) == 0),
+              "the same files have the same digest");
+    digest.folder = "nowhere";
+    whole = whole && (reddo2d_sound_bank.digest(&digest) == REDDO2D_READ);
+    cli_check(whole && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = sizeof(first)) != 0),
+              "other files have another digest");
     char path[REDDO2D_ART_PATH];
     cli_check((EMBED_CALL(reddo2d_sound_bank.found, Reddo2dSoundBankCfg, .folder = "nowhere", .audio = s_root,
                           .name = "sounds/step", .name_length = 11u, .path_out = path) == REDDO2D_READ),

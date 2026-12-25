@@ -28,6 +28,7 @@
 #include "../../../includes/text/text.h"
 #include "../console.h"
 #include "skeleton_attachment_change.h"
+#include "skeleton_audio.h"
 #include "skeleton_bits.h"
 #include "skeleton_bone_change.h"
 #include "skeleton_change.h"
@@ -921,6 +922,10 @@ static void skeleton_editor_event_keyed(int written);
 // next one takes each name whose time ends, and gives 1 where one went. The last one gives the time that the first name
 // ends, 0 for no name
 static void skeleton_editor_event_passed(unsigned long long now_ms);
+// the sounds of the event keys read again for a play (skeleton_editor.c)
+static void skeleton_editor_event_sounded(void);
+// the folder of the file of the editor, or `.`, put into the PATH_MAX_LEN bytes at `folder` (skeleton_editor.c)
+static void skeleton_editor_folder(char *folder);
 static int skeleton_editor_event_faded(unsigned long long now_ms);
 static unsigned long long skeleton_editor_event_deadline(void);
 // 1 where the selected attachment can take a sequence, and so its rows show (skeleton_editor.c). The next
@@ -1607,6 +1612,7 @@ void r2d_skeleton_editor_closed(const R2dSkeletonEditorCfg *args)
         r2d_skeleton_editor_released(args);
         skeleton_editor_changes_cleared();
         skeleton_editor_preview_closed();
+        EMBED_CALL(r2d_skeleton_audio.ended, R2dSkeletonAudioCfg, .event = 0u);
         s_skeleton_editor.key[0] = '\0';
     }
 }
@@ -7115,7 +7121,9 @@ static void skeleton_editor_tree_edit_shown(R2dSkeletonTreeEditShown *shown_out)
 // values of the key at the frame on show, or else those of the setup pose.
 //
 // A playback shows the name of each event that it meets for a moment, over the skeleton. An event with its visibility
-// dot off shows no name. Nor does an event that the filters of the Dopesheet and of the Graph both leave out
+// dot off shows no name. Nor does an event that the filters of the Dopesheet and of the Graph both leave out.
+//
+// The sound of an event with an audio path plays with its key (skeleton_audio.h). The dot turns it off too
 
 // the marks of what the last read of the picked event saw
 #define EVENT_MARKS 6u
@@ -7199,10 +7207,17 @@ static int skeleton_editor_event_put(const R2dSkeletonKeyPutCfg *put)
     return r2d_skeleton_key_put.events(&own);
 }
 
+static void event_audio_read(const Reddo2dSkeleton *skeleton, void *context);
+
 static void skeleton_editor_event_keys(const Reddo2dSkeleton *skeleton, unsigned int animation)
 {
     s_event.key_count = 0u;
     s_event.serial += 1ULL;
+    if (s_skeleton_editor.playing != 0)
+    {
+        // the text can change while the play goes on
+        event_audio_read(skeleton, NULL);
+    }
     const Reddo2dAnimation *const held = &skeleton->animations[animation];
     unsigned int count = 0u;
     for (unsigned int at = 0u; (at < held->keys) && (count < R2D_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
@@ -7462,6 +7477,21 @@ unsigned int r2d_skeleton_event_made(const R2dSkeletonEditorCfg *args)
     return line;
 }
 
+// the sounds of the event keys of `skeleton` read for the active animation
+static void event_audio_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    char folder[PATH_MAX_LEN];
+    skeleton_editor_folder(folder);
+    EMBED_CALL(r2d_skeleton_audio.read, R2dSkeletonAudioCfg, .skeleton_read = skeleton,
+               .animation = skeleton_editor_animation_found(skeleton), .folder = folder, .owner = g_skeleton_owner);
+}
+
+static void skeleton_editor_event_sounded(void)
+{
+    skeleton_editor_text_used(s_skeleton_editor.key, event_audio_read, NULL, NULL);
+}
+
 static void skeleton_editor_event_passed(unsigned long long now_ms)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -7476,6 +7506,8 @@ static void skeleton_editor_event_passed(unsigned long long now_ms)
         {
             continue;
         }
+        (void)EMBED_CALL(r2d_skeleton_audio.played, R2dSkeletonAudioCfg, .event = event,
+                         .place = editor->at * REDDO2D_DOPESHEET_PARTS, .parts = REDDO2D_DOPESHEET_PARTS);
         unsigned int named = 0u;
         for (unsigned int key = 0u; key < s_event.key_count; key += 1u)
         {
@@ -12590,11 +12622,7 @@ static void replace_missing_read(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
     char folder[PATH_MAX_LEN];
-    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_skeleton_editor.path, .out = folder))
-    {
-        folder[0] = '.';
-        folder[1] = '\0';
-    }
+    skeleton_editor_folder(folder);
     (void)EMBED_CALL(reddo2d_art.missing, Reddo2dArtCfg, .folder = folder, .skeleton_read = skeleton,
                      .missing_out = s_replace.missing, .owner = g_skeleton_owner);
 }
@@ -13208,6 +13236,7 @@ static int skeleton_editor_advanced(unsigned long long now_ms)
     SkeletonEditor *const editor = &s_skeleton_editor;
     if ((editor->playing == 0) || (editor->span.frames == 0u))
     {
+        EMBED_CALL(r2d_skeleton_audio.stopped, R2dSkeletonAudioCfg, .event = 0u);
         // a play that ended leaves the frame on show whole, and a press between two frames keeps its place
         const int left = s_playback.played && (s_playback.part != 0.0f);
         s_playback.part = s_playback.played ? 0.0f : s_playback.part;
@@ -13242,12 +13271,17 @@ unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *a
     const unsigned long long played = plays ? (between ? s_playback.next_ms : editor->due_ms) : 0ULL;
     const unsigned long long previewed = skeleton_editor_preview_deadline();
     // the soonest of the times, where each is not 0
-    const unsigned long long times[5] = {
-        previewed, skeleton_editor_event_deadline(), skeleton_editor_picture_deadline(),
+    // the sounds of a play that stopped end at once, and the time 1 is long past
+    const int sounds = !plays && EMBED_CALL(r2d_skeleton_audio.sounding, R2dSkeletonAudioCfg, .event = 0u);
+    const unsigned long long times[6] = {
+        previewed,
+        skeleton_editor_event_deadline(),
+        skeleton_editor_picture_deadline(),
         skeleton_editor_outline_deadline(),
+        sounds ? 1ULL : 0ULL,
         EMBED_CALL(r2d_skeleton_toast.deadline, R2dSkeletonToastCfg, .shown_read = &s_toast)};
     unsigned long long soonest = played;
-    for (unsigned int at = 0u; at < 5u; at += 1u)
+    for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         const int sooner = (times[at] != 0ULL) && ((soonest == 0ULL) || (times[at] < soonest));
         soonest = sooner ? times[at] : soonest;
@@ -13316,6 +13350,7 @@ static void play_started(int way, unsigned long long now_ms)
     s_playback.next_ms = now_ms + PLAYBACK_STEP_MS;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_playback.physics, .val = 0, .bytes = sizeof(Reddo2dPhysics));
     skeleton_editor_frame_read();
+    skeleton_editor_event_sounded();
     skeleton_editor_event_passed(now_ms);
     editor->due_ms = now_ms + play_duration();
 }
@@ -13751,11 +13786,7 @@ static void skeleton_editor_pose_begun(const EachTextLengthCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     char folder[PATH_MAX_LEN];
-    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = editor->path, .out = folder))
-    {
-        folder[0] = '.';
-        folder[1] = '\0';
-    }
+    skeleton_editor_folder(folder);
     unsigned int line = 0u;
     unsigned int step = 0u;
     if (args->length < R2D_SHEETS_TEXT)
@@ -15279,11 +15310,7 @@ static void preview_sheet_begun(const EachTextLengthCfg *args)
 {
     SkeletonPreview *const preview = &s_preview;
     char folder[PATH_MAX_LEN];
-    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_skeleton_editor.path, .out = folder))
-    {
-        folder[0] = '.';
-        folder[1] = '\0';
-    }
+    skeleton_editor_folder(folder);
     unsigned int line = 0u;
     unsigned int step = 0u;
     if (args->length < R2D_SHEETS_TEXT)
@@ -16268,12 +16295,7 @@ static int sequence_turned(void)
     if (read->sequence.count == 0u)
     {
         char folder[PATH_MAX_LEN];
-        if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_skeleton_editor.path,
-                        .out = folder))
-        {
-            folder[0] = '.';
-            folder[1] = '\0';
-        }
+        skeleton_editor_folder(folder);
         R2dSkeletonSequenceWrite found = {.finds = 1, .folder = folder};
         return sequence_written(&found);
     }
@@ -20108,6 +20130,15 @@ static void skeleton_editor_visible_keyed(int written)
 {
     EMBED_CALL(r2d_skeleton_bits.keyed, R2dSkeletonBitsCfg, .bits = s_visible.changed, .keying = s_visible.keying,
                .words = VISIBLE_WORDS, .written = written);
+}
+
+static void skeleton_editor_folder(char *folder)
+{
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_skeleton_editor.path, .out = folder))
+    {
+        folder[0] = '.';
+        folder[1] = '\0';
+    }
 }
 
 static void skeleton_editor_text_used(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),

@@ -4,6 +4,8 @@
 // same path, else its file reads. The table of the sounds is short, and thus the search goes over all of it
 #include "sound_bank.h"
 
+#include "../../codecs/blake3/blake3.h"
+#include "../../platform/platform.h"
 #include "art.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sound_file.h"
@@ -105,6 +107,41 @@ unsigned int reddo2d_sound_bank_read(const Reddo2dSoundBankCfg *args)
         bank->count += 1u;
     }
     return answer;
+}
+
+unsigned int reddo2d_sound_bank_digest(const Reddo2dSoundBankCfg *args)
+{
+    _Static_assert(REDDO2D_BANK_DIGEST == BLAKE3_BYTES, "the digest of a bank is one of BLAKE3");
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    PlatformText text;
+    // each event puts a path and a time, and the text grows with the events
+    platform_text_begun(&text, (unsigned long long)REDDO2D_EVENTS * (REDDO2D_ART_PATH + sizeof(unsigned long long)),
+                        (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    for (unsigned int event = 0u; event < skeleton->count.events; event += 1u)
+    {
+        unsigned int length = 0u;
+        const char *const name = bank_path(skeleton, event, &length);
+        if (length == 0u)
+        {
+            continue;
+        }
+        char path[REDDO2D_ART_PATH] = "";
+        unsigned long long changed = 0ULL;
+        if (EMBED_CALL(reddo2d_sound_bank.found, Reddo2dSoundBankCfg, .folder = args->folder, .audio = skeleton->audio,
+                       .name = name, .name_length = length, .path_out = path) == REDDO2D_READ)
+        {
+            (void)platform_file_modified(path, &changed);
+        }
+        mmgr_line_put(&text.line, path);
+        (void)mmgr_line_put_n(&text.line, (const char *)&changed, sizeof(changed));
+    }
+    const int whole = mmgr_line_ok(&text.line) != 0u;
+    if (whole)
+    {
+        blake3(platform_text_bytes(&text), platform_text_size(&text), args->digest_out);
+    }
+    platform_text_ended(&text);
+    return whole ? REDDO2D_READ : REDDO2D_NO_CELL;
 }
 
 void reddo2d_sound_bank_ended(const Reddo2dSoundBankCfg *args)
