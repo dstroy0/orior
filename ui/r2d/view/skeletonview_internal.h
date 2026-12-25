@@ -890,6 +890,8 @@ int skeletonview_event_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_event_press(const SkeletonviewCtx *args);
 void skeletonview_event_draw(const SkeletonviewCtx *args);
 void skeletonview_event_names_draw(const SkeletonviewCtx *args);
+// the toast at the foot of the viewport drawn
+void skeletonview_toast_draw(const SkeletonviewCtx *args);
 
 // The height of the lines of a constraint in the Inspector, 0 where none shows (skeletonview_constraint.c). The next
 // five lay the rows out, give the part under the pointer, press it, move the lines for the wheel, and draw them

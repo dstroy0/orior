@@ -30,7 +30,9 @@ static int act_welded(const R2dSkeletonWeightActCfg *args, const Reddo2dWeightsC
     weld.weights_read = args->other_read;
     weld.mesh_read = args->other_mesh_read;
     weld.options = args->weld;
-    return reddo2d_weights.welded(&weld) != 0u;
+    const unsigned int welds = reddo2d_weights.welded(&weld);
+    *args->welds_out += welds;
+    return welds != 0u;
 }
 
 // the bone of the skeleton that has the name of the copied bone `bone`, REDDO2D_NONE for none

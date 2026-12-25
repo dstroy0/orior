@@ -1327,6 +1327,14 @@ static void skeleton_editor_camera_followed(const Reddo2dSkeleton *skeleton);
 static R2dSkeletonOutlineShown skeleton_editor_outline_shown(void);
 static int skeleton_editor_outline_faded(unsigned long long now_ms);
 static unsigned long long skeleton_editor_outline_deadline(void);
+// the toast on show
+static R2dSkeletonToastShown s_toast;
+
+static void skeleton_editor_toasted(const R2dSkeletonToast *toast)
+{
+    EMBED_CALL(r2d_skeleton_toast.put, R2dSkeletonToastCfg, .toast = toast, .shown = &s_toast);
+}
+
 // The viewport options that are on, each at its bit. Then whether the option `column` of the kind `kind` is on, and
 // the kind of the attachment type `type` (skeleton_editor.c)
 static unsigned int skeleton_editor_options(void);
@@ -1768,7 +1776,9 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
 {
     skeleton_editor_replace_followed();
     const int read = skeleton_sheet_read() | skeleton_editor_tree_followed() | skeleton_editor_mesh_left();
-    const int faded = skeleton_editor_event_faded(args->now_ms) | skeleton_editor_outline_faded(args->now_ms);
+    const int faded =
+        skeleton_editor_event_faded(args->now_ms) | skeleton_editor_outline_faded(args->now_ms) |
+        EMBED_CALL(r2d_skeleton_toast.faded, R2dSkeletonToastCfg, .shown = &s_toast, .now_ms = args->now_ms);
     const int advanced = skeleton_editor_advanced(args->now_ms) | faded;
     const int followed = skeleton_editor_sheet_followed();
     // the Dopesheet follows the cursor first, and while Sync is on, its read makes the Graph too
@@ -1829,6 +1839,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .ghosts = skeleton_editor_ghosts_shown(),
         .metrics = skeleton_editor_metrics_shown(),
         .outline = skeleton_editor_outline_shown(),
+        .toast = s_toast.text,
         .timeline = skeleton_editor_timeline_shown(),
         .moment = skeleton_editor_moment(),
         .part = skeleton_editor_part(),
@@ -4285,6 +4296,8 @@ int r2d_skeleton_clip_copied(const R2dSkeletonEditorCfg *args)
     }
     // a paste takes the last copy, of keys or of transforms
     skeleton_editor_transforms_dropped();
+    skeleton_editor_toasted(
+        &(R2dSkeletonToast){.action = "Copy", .things = {"Keys", NULL}, .counts = {s_clipboard.count, 0u}});
     return 1;
 }
 
@@ -4307,9 +4320,16 @@ int r2d_skeleton_clip_pasted(const R2dSkeletonEditorCfg *args)
     R2dSkeletonTake *const take = skeleton_editor_keys_take();
     // a frame of an animation is far inside the places of a double
     const double start = (double)skeleton_editor_place() / ((double)REDDO2D_DOPESHEET_PARTS * take->fps);
-    return EMBED_CALL(r2d_skeleton_take.pasted, R2dSkeletonTakeCfg, .take = take, .clip_read = &s_clipboard,
-                      .seconds = start, .kind = editor->sheet_selected_kind, .record = editor->sheet_selected) &&
-           skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
+    const int written =
+        EMBED_CALL(r2d_skeleton_take.pasted, R2dSkeletonTakeCfg, .take = take, .clip_read = &s_clipboard,
+                   .seconds = start, .kind = editor->sheet_selected_kind, .record = editor->sheet_selected) &&
+        skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
+    if (written)
+    {
+        skeleton_editor_toasted(
+            &(R2dSkeletonToast){.action = "Paste", .things = {"Keys", NULL}, .counts = {s_clipboard.count, 0u}});
+    }
+    return written;
 }
 
 // Compensation of Spine for the drag and the number fields of a bone. With Images on, the
@@ -5135,6 +5155,8 @@ int r2d_skeleton_constraint_copied(const R2dSkeletonEditorCfg *args)
     {
         s_copied.kind = read->kind;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copied.values, .src = read->values, .bytes = sizeof(read->values));
+        skeleton_editor_toasted(
+            &(R2dSkeletonToast){.action = "Copy", .things = {"Constraints", NULL}, .counts = {1u, 0u}});
     }
     return s_copied.held;
 }
@@ -5210,6 +5232,7 @@ unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args)
     const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
     const unsigned int picked = editor->constraint_picked;
     const unsigned long long picks = skeleton_editor_constraint_picks();
+    unsigned int takes = 0u;
     int written = 0;
     for (unsigned int at = 0u; at < REDDO2D_CONSTRAINTS; at += 1u)
     {
@@ -5223,9 +5246,12 @@ unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args)
         if (s_constraint.read.found && (s_constraint.read.kind == s_copied.kind))
         {
             written = setup ? constraint_pasted_setup(written) : (constraint_pasted_change() || written);
+            takes += 1u;
         }
     }
     editor->constraint_picked = picked;
+    skeleton_editor_toasted(
+        &(R2dSkeletonToast){.action = "Paste", .things = {"Constraints", NULL}, .counts = {takes, 0u}});
     if (!setup && written)
     {
         // each change then takes its key in one step of undo
@@ -6900,6 +6926,11 @@ unsigned int r2d_skeleton_tree_put(const R2dSkeletonEditorCfg *args)
     }
     tree_edit_text_each(args->key, r2d_skeleton_tree_edit_put, &read);
     unsigned int line = skeleton_editor_run_put(args->key, &read.run);
+    if ((line != 0u) && (read.gone_keys != 0u))
+    {
+        skeleton_editor_toasted(&(R2dSkeletonToast){
+            .action = "Delete", .things = {"Attachment keys", NULL}, .counts = {read.gone_keys, 0u}});
+    }
     if (line != 0u)
     {
         line = (action == R2D_SKELETON_TREE_DELETE)
@@ -10509,9 +10540,12 @@ unsigned int r2d_skeleton_mesh_pressed(const R2dSkeletonEditorCfg *args)
     if (edge != REDDO2D_NONE)
     {
         const Reddo2dEditCfg change = {.edge = edge};
-        return skeleton_editor_mesh_changed(reddo2d_edit_mesh.edge_deleted, &change, VIEW_DRAG_NONE)
-                   ? R2D_SKELETON_PATH_EDITED
-                   : R2D_SKELETON_PATH_REFUSED;
+        const int goes = skeleton_editor_mesh_changed(reddo2d_edit_mesh.edge_deleted, &change, VIEW_DRAG_NONE) != 0;
+        if (!goes)
+        {
+            skeleton_editor_toasted(&(R2dSkeletonToast){.action = "Delete", .things = {"Edges", NULL}});
+        }
+        return goes ? R2D_SKELETON_PATH_EDITED : R2D_SKELETON_PATH_REFUSED;
     }
     return mesh_edge_pressed(args, image);
 }
@@ -13133,10 +13167,12 @@ unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *a
     const unsigned long long played = plays ? (between ? s_playback.next_ms : editor->due_ms) : 0ULL;
     const unsigned long long previewed = skeleton_editor_preview_deadline();
     // the soonest of the times, where each is not 0
-    const unsigned long long times[4] = {previewed, skeleton_editor_event_deadline(),
-                                         skeleton_editor_picture_deadline(), skeleton_editor_outline_deadline()};
+    const unsigned long long times[5] = {
+        previewed, skeleton_editor_event_deadline(), skeleton_editor_picture_deadline(),
+        skeleton_editor_outline_deadline(),
+        EMBED_CALL(r2d_skeleton_toast.deadline, R2dSkeletonToastCfg, .shown_read = &s_toast)};
     unsigned long long soonest = played;
-    for (unsigned int at = 0u; at < 4u; at += 1u)
+    for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         const int sooner = (times[at] != 0ULL) && ((soonest == 0ULL) || (times[at] < soonest));
         soonest = sooner ? times[at] : soonest;
@@ -18193,11 +18229,28 @@ static void transforms_copied(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
+// the toast of the action `action` on the copy
+static void transforms_toasted(const char *action)
+{
+    const SkeletonTransforms *const transforms = &s_transforms;
+    const int vertices = transforms->holds == TRANSFORMS_VERTICES;
+    const R2dSkeletonToast points = {
+        .action = action, .things = {"Vertices", NULL}, .counts = {transforms->vertices, 0u}};
+    const R2dSkeletonToast items = {.action = action,
+                                    .things = {"Bones", "Attachments"},
+                                    .counts = {transforms->bones.count, transforms->items.count}};
+    skeleton_editor_toasted(vertices ? &points : &items);
+}
+
 int r2d_skeleton_transform_copied(const R2dSkeletonEditorCfg *args)
 {
     skeleton_editor_order_followed();
     R2dSkeletonVertexRead read = {.use = transforms_copied};
     skeleton_editor_vertices_each(args->key, &read);
+    if (read.answer != 0u)
+    {
+        transforms_toasted("Copy");
+    }
     return read.answer != 0u;
 }
 
@@ -18332,6 +18385,7 @@ int r2d_skeleton_transform_pasted(const R2dSkeletonEditorCfg *args)
             return 0;
         }
         const int world = args->axes == REDDO2D_AXES_WORLD;
+        transforms_toasted("Paste");
         return skeleton_editor_vertices_pasted(
             args->key, &(R2dSkeletonVertexPaste){.vertex = order->vertex,
                                                  .count = order->count,
@@ -18346,6 +18400,9 @@ int r2d_skeleton_transform_pasted(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
+    skeleton_editor_toasted(&(R2dSkeletonToast){.action = "Paste",
+                                                .things = {"Bones", "Attachments"},
+                                                .counts = {s_transforms_set.count, s_transforms_set.items}});
     const int changed = skeleton_editor_bones_changed(args->key, &s_transforms_set, VIEW_DRAG_NONE);
     skeleton_editor_compensate_released();
     // the bones on show follow the change of animate mode, also where no key takes it
@@ -20326,6 +20383,9 @@ static int skeleton_editor_weights_followed(void)
     return 1;
 }
 
+// the vertices that the last Weld changed on each attachment
+static unsigned int s_weights_welds;
+
 // The action on the attachment of `set`, or of `mesh`, from `pose`. Its new vertices go into `made`, or into
 // `mesh_made` for a mesh. 1 where they changed
 static int weights_changed(const Reddo2dPose *pose, const Reddo2dEditVertices *set, const Reddo2dEditMesh *mesh,
@@ -20354,9 +20414,9 @@ static int weights_changed(const Reddo2dPose *pose, const Reddo2dEditVertices *s
         .locked = s_weights_table.locked, .bone_picks = s_weights.picks, .vertex_picks = weights_vertices(),
         // the slider of the bones is from 1 to 7
         .most = (unsigned int)s_weights.sliders[0], .least = s_weights.sliders[1], .bound_read = s_weights.bound,
-        .other_read = other, .other_mesh_read = other_mesh, .weld = s_weights.weld, .names = s_weights_copied_names,
-        .copied_picks_read = s_weights_copied_picks, .made_out = &s_weights_made, .room_out = &s_weights_other,
-        .owner = g_skeleton_owner);
+        .other_read = other, .other_mesh_read = other_mesh, .weld = s_weights.weld, .welds_out = &s_weights_welds,
+        .names = s_weights_copied_names, .copied_picks_read = s_weights_copied_picks, .made_out = &s_weights_made,
+        .room_out = &s_weights_other, .owner = g_skeleton_owner);
 }
 
 // the action on a mesh, as a change of its block
@@ -20999,6 +21059,11 @@ static int weights_bones_copied(int every)
                    .other_names = s_weights_copied_names);
     s_weights_copied.bones = (count != 0u) ? count : s_weights_copied.bones;
     s_weights_copies = (count != 0u) ? WEIGHTS_COPY_BONES : s_weights_copies;
+    if (count != 0u)
+    {
+        skeleton_editor_toasted(
+            &(R2dSkeletonToast){.action = "Copy", .things = {"Bones", NULL}, .counts = {count, 0u}});
+    }
     return count != 0u;
 }
 
@@ -21019,6 +21084,9 @@ int r2d_skeleton_weights_copied(const R2dSkeletonEditorCfg *args)
                .bytes = sizeof(s_weights_copied_picks));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_weights_copied_names, .src = s_weights_names,
                .bytes = sizeof(s_weights_copied_names));
+    skeleton_editor_order_followed();
+    skeleton_editor_toasted(
+        &(R2dSkeletonToast){.action = "Copy", .things = {"Vertices", NULL}, .counts = {s_transforms_order.count, 0u}});
     return 1;
 }
 
@@ -21026,13 +21094,22 @@ int r2d_skeleton_weights_pasted(const R2dSkeletonEditorCfg *args)
 {
     if (s_weights.ready && (s_weights_copies == WEIGHTS_COPY_BONES))
     {
-        return weights_put(args->key, &(R2dSkeletonWeightsWork){.action = R2D_SKELETON_WEIGHTS_BONES_PASTE}) ? 2 : 1;
+        const int bound = weights_put(args->key, &(R2dSkeletonWeightsWork){.action = R2D_SKELETON_WEIGHTS_BONES_PASTE});
+        const unsigned int bones = bound ? s_weights_copied.bones : 0u;
+        skeleton_editor_toasted(
+            &(R2dSkeletonToast){.action = "Paste", .things = {"Bones", NULL}, .counts = {bones, 0u}});
+        return bound ? 2 : 1;
     }
     if (!skeleton_editor_weighing() || (weights_vertices() == NULL) || (s_weights_copies == WEIGHTS_COPY_NONE))
     {
         return 0;
     }
-    return weights_put(args->key, &(R2dSkeletonWeightsWork){.action = R2D_SKELETON_WEIGHTS_PASTE}) ? 2 : 1;
+    skeleton_editor_order_followed();
+    const unsigned int vertices = s_transforms_order.count;
+    const int pasted = weights_put(args->key, &(R2dSkeletonWeightsWork){.action = R2D_SKELETON_WEIGHTS_PASTE});
+    skeleton_editor_toasted(
+        &(R2dSkeletonToast){.action = "Paste", .things = {"Vertices", NULL}, .counts = {pasted ? vertices : 0u, 0u}});
+    return pasted ? 2 : 1;
 }
 
 // The weight that the slider Weight shows: that of the first selected bone on the first selected vertex, or 0. While a
@@ -21539,8 +21616,14 @@ int r2d_skeleton_weights_pressed(const R2dSkeletonEditorCfg *args)
     if (welds)
     {
         // an attachment gives itself no weights
-        return ((slot + 1u) != editor->shape) &&
-               weights_put(args->key, &(R2dSkeletonWeightsWork){.action = R2D_SKELETON_WEIGHTS_WELD, .slot = slot});
+        s_weights_welds = 0u;
+        const int welded =
+            ((slot + 1u) != editor->shape) &&
+            weights_put(args->key, &(R2dSkeletonWeightsWork){.action = R2D_SKELETON_WEIGHTS_WELD, .slot = slot});
+        // with no overlap or no common bones the count is 0
+        skeleton_editor_toasted(
+            &(R2dSkeletonToast){.action = "Weld", .things = {"Vertices", NULL}, .counts = {s_weights_welds, 0u}});
+        return welded;
     }
     EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = args->key, .line = args->line);
     return weights_put(args->key, &(R2dSkeletonWeightsWork){.action = R2D_SKELETON_WEIGHTS_BIND});

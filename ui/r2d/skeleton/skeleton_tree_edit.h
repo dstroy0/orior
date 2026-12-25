@@ -25,7 +25,8 @@
 //
 // A read gives the rest. The options that the pane shows come first, then its title and the line of Delete. Then come
 // the `slot` and the skin of an attachment that takes a copy. The selection after the edit follows: the kind and the
-// place of its first node, and the count of the copies at `nodes`. Last is whether the edit has something to do
+// place of its first node, and the count of the copies at `nodes`. Then comes the count of the attachment keys that
+// go with a Delete. Last is whether the edit has something to do
 typedef struct
 {
     R2dSkeletonRun run;
@@ -46,6 +47,7 @@ typedef struct
     unsigned int kind;
     unsigned int place;
     unsigned int copies;
+    unsigned int gone_keys;
     int ready;
 } R2dSkeletonTreeEditRead;
 

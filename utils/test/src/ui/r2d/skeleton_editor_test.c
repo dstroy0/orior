@@ -393,6 +393,13 @@ static int stepped_at(const char *key, unsigned long long now_ms)
     return EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key, .now_ms = now_ms);
 }
 
+// the time of a toast on show over, for a check that waits for another time
+static void toast_gone(const char *key)
+{
+    (void)stepped_at(key, 1ULL);
+    (void)stepped_at(key, 1ULL + R2D_SKELETON_TOAST_MS);
+}
+
 // The play of the animation: Play shows the next frame at the end of the time of each frame. With no loop it goes on
 // past the last frame, and with the loop it goes round to the first. A second press on Play ends the play
 static void play_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
@@ -1630,6 +1637,7 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     cli_check(found && (pressed(work, frame, glyphs, R2D_SKELETONVIEW_CURRENT) == (int)WORK_TAKEN) &&
                   shown_read().sheet_current,
               "Current stands in the bar of the Dopesheet, and a press turns it on");
+    toast_gone(key);
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 1u);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_LOOP);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY);
@@ -5565,6 +5573,7 @@ static void outline_pane_checked(Raster *raster, Work *work, const WindowFrame *
               "the wheel over the pane zooms the pane alone");
     (void)pressed(work, frame, glyphs, (int)(first + R2D_SKELETONVIEW_OUTLINE_FIT));
     cli_check(shown_read().outline.camera.zoom == 0.0f, "the other button fits the skeleton in the pane");
+    toast_gone(NULL);
     // the viewport shows less than the pane. The zoom stays, and the left edge of the pane stands outside the frame
     EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 64.0f, .x = 8.0f, .y = 8.0f);
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
@@ -6403,6 +6412,12 @@ static void weights_letter(Work *work, const WindowFrame *frame, Glyphs *glyphs,
 
 // The bones list of the mesh with its two bones. A press takes a bone out of the selection, and a drag moves two bones.
 // Copy and Paste take the bones to the clip
+// 1 where the toast on show is `text`
+static int toast_is(const char *text)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().toast, .other = text, .cap = REDDO2D_CHAIN_BYTES);
+}
+
 static void weights_bones_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
     const unsigned int list = R2D_SKELETONVIEW_WEIGHTS_LIST;
@@ -6434,11 +6449,20 @@ static void weights_bones_checked(Work *work, const WindowFrame *frame, Glyphs *
     weights_bone_alone(work, frame, glyphs, 0u);
     (void)weights_pressed(work, frame, glyphs, list, 0u);
     (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_TOP + 1u, 0u);
+    const int says = toast_is("Copy: Bones 2");
+    // the press steps the editor at the time 0, and the rest of the pointer on a row can come sooner
+    (void)stepped_at(key, R2D_SKELETON_TOAST_MS - 1ULL);
+    const unsigned long long due = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = key);
+    const int stays = toast_is("Copy: Bones 2") && (due != 0ULL) && (due <= R2D_SKELETON_TOAST_MS);
+    const int ends = stepped_at(key, R2D_SKELETON_TOAST_MS);
+    cli_check(says && stays && ends && toast_is(""),
+              "Copy shows a toast with the count of the bones, and it goes after its time");
     (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "cut", 0u);
     const int bare = shown_read().weights.bones == 0u;
     cli_check(bare && (weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_TOP + 2u, 0u) == WORK_EDITED) &&
                   weights_list_is("upper lower ") && (shown_read().weights.row[0].has != 0u),
               "Copy and Paste bind the bones of the mesh to the clip, with the weights of Auto");
+    cli_check(toast_is("Paste: Bones 2"), "Paste shows a toast in the place of the one before");
     arm_undone(work, frame, glyphs, key);
     (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "skin", 0u);
 }

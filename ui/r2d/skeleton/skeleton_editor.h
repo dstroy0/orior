@@ -61,6 +61,7 @@
 #include "skeleton_sheet_key.h"
 #include "skeleton_sheet_row.h"
 #include "skeleton_take.h"
+#include "skeleton_toast.h"
 #include "skeleton_tree_edit.h"
 #include "skeleton_tree_related.h"
 #include "skeleton_tree_row.h"
@@ -953,6 +954,8 @@ typedef struct
     R2dSkeletonGhostsShown ghosts;
     R2dSkeletonMetricsShown metrics;
     R2dSkeletonOutlineShown outline;
+    // the text of the toast, empty for none
+    const char *toast;
     R2dSkeletonTimelineShown timeline;
     // the frame on show, with the part of a frame that a play or a press is past it. Then the parts of a press alone
     float moment;

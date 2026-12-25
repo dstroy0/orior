@@ -51,7 +51,8 @@ int r2d_skeleton_weight_act_kept(const R2dSkeletonWeightActCfg *args);
 // bones of the bits `bound_read`.
 //
 // The weights `other_read` are those of the other attachment of Weld, of the stroke, or of the copy. The mesh of Weld
-// is `other_mesh_read`, NULL for no mesh, and `weld` is one of REDDO2D_WELD_*. A copy has the names of its bones, and
+// is `other_mesh_read`, NULL for no mesh, and `weld` is one of REDDO2D_WELD_*. Weld adds the count of its vertices to
+// `welds_out`. A copy has the names of its bones, and
 // the vertices that it comes from in `copied_picks_read`. The tables `made_out` and `room_out` are room for the work
 struct R2dSkeletonWeightActCfg
 {
@@ -71,6 +72,7 @@ struct R2dSkeletonWeightActCfg
     const Reddo2dEditWeights *other_read;
     const Reddo2dEditMesh *other_mesh_read;
     unsigned int weld;
+    unsigned int *welds_out;
     char (*names)[REDDO2D_CHAIN_BYTES];
     const unsigned long long *copied_picks_read;
     Reddo2dEditWeights *made_out;

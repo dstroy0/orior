@@ -252,6 +252,7 @@ void r2d_skeleton_tree_edit_put(const Reddo2dSkeleton *skeleton, void *context)
     if (read->action == R2D_SKELETON_TREE_DELETE)
     {
         (void)tree_deleted(skeleton, read, &gone);
+        read->gone_keys = gone.attachment_keys;
     }
     else if (read->action == R2D_SKELETON_TREE_RENAME)
     {

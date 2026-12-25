@@ -1292,6 +1292,10 @@ The actions and the brushes work on each attachment, as one step of undo. Select
 last attachment, and an action or a brush with them changes it alone. A bone that the list does not have is gray in the
 viewport.
 
+An action that shows nothing by itself gives a toast, as in Spine. A toast stands at the foot of the viewport for two
+seconds, with the action and the count of the things that it took. Copy and Paste give one, and so does Weld. Delete
+gives one where attachment keys go with an attachment, and where an edge of Edit Mesh cannot go.
+
 The button beside `Bones:` selects the vertices that have a weight on a selected bone. Copy takes the names of the
 selected bones, or of each bone where none is in the selection. Paste binds those bones to the selected attachment. With
 the Weights tool on and vertices in the selection, the two take the weights of the vertices.
