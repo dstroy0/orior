@@ -125,15 +125,21 @@ static unsigned int wave_walked(const unsigned char *text, unsigned int length, 
     return AUDIO_READ;
 }
 
-// The frames of the sound of `wave` at AUDIO_RATE: the last frame of the sound falls on the last frame of the file.
-// The answer is the count, or AUDIO_FRAMES_MOST + 1 where it is past the most
-static unsigned long long wave_frames_made(const AudioWave *wave)
+// the rate of the call, AUDIO_RATE where it gives none
+static unsigned int wave_rate(const AudioCfg *args)
+{
+    return (args->rate != 0u) ? args->rate : AUDIO_RATE;
+}
+
+// The frames of the sound of `wave` at the rate `rate`: the last frame of the sound falls on the last frame of the
+// file. The answer is the count, or AUDIO_FRAMES_MOST + 1 where it is past the most
+static unsigned long long wave_frames_made(const AudioWave *wave, unsigned int rate)
 {
     if (wave->frames == 0u)
     {
         return 0ULL;
     }
-    const unsigned long long made = (((unsigned long long)(wave->frames - 1u) * AUDIO_RATE) / wave->rate) + 1ULL;
+    const unsigned long long made = (((unsigned long long)(wave->frames - 1u) * rate) / wave->rate) + 1ULL;
     return (made > AUDIO_FRAMES_MOST) ? (unsigned long long)AUDIO_FRAMES_MOST + 1ULL : made;
 }
 
@@ -145,7 +151,7 @@ unsigned int audio_wave_counted(const AudioCfg *args)
     {
         return answer;
     }
-    const unsigned long long frames = wave_frames_made(&wave);
+    const unsigned long long frames = wave_frames_made(&wave, wave_rate(args));
     if (frames > AUDIO_FRAMES_MOST)
     {
         return AUDIO_TOO_LARGE;
@@ -170,17 +176,18 @@ unsigned int audio_wave_read(const AudioCfg *args)
 {
     AudioWave wave;
     unsigned int answer = wave_walked(args->text, args->length, &wave);
-    const unsigned long long frames = (answer == AUDIO_READ) ? wave_frames_made(&wave) : 0ULL;
+    const unsigned long long frames = (answer == AUDIO_READ) ? wave_frames_made(&wave, wave_rate(args)) : 0ULL;
     answer = ((answer == AUDIO_READ) && (frames != args->frames_count)) ? AUDIO_TOO_LARGE : answer;
     if (answer != AUDIO_READ)
     {
         return answer;
     }
     const unsigned int last = (wave.frames != 0u) ? wave.frames - 1u : 0u;
+    const unsigned int rate = wave_rate(args);
     // each frame of the sound is one step of the resample, and that step is the work of the read
     for (unsigned int frame = 0u; frame < args->frames_count; frame += 1u)
     {
-        const unsigned long long place = ((unsigned long long)frame * wave.rate * 65536ULL) / AUDIO_RATE;
+        const unsigned long long place = ((unsigned long long)frame * wave.rate * 65536ULL) / rate;
         // the place falls on a frame of the file, whose count is an unsigned int
         const unsigned int before = (unsigned int)(place >> 16u);
         const unsigned int after = (before < last) ? before + 1u : last;

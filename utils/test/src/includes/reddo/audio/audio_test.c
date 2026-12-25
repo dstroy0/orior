@@ -169,6 +169,15 @@ static void mixes_checked(void)
     cli_check((s_out[0] == 1000 - 501) && (s_out[5] == 1000 - 501) && (s_out[6] == -501) && (s_out[9] == -501),
               "a voice adds at its gain, and a sound that ends adds nothing after its end");
     cli_check(s_mixer.voices == 1u, "a sound that ends gives back its voice");
+    static AudioMixer s_sided;
+    EMBED_CALL(audio.mixer_begun, AudioCfg, .mixer = &s_sided, .sounds = sounds, .sounds_count = 3u);
+    (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_sided, .sound = 2u, .gain = AUDIO_GAIN_ONE,
+                     .balance = AUDIO_GAIN_ONE);
+    (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_sided, .sound = 1u, .gain = AUDIO_GAIN_ONE,
+                     .balance = -AUDIO_GAIN_ONE / 2);
+    EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_sided, .out = s_out, .count = 5u);
+    cli_check((s_out[0] == -1001) && (s_out[1] == 1000 - 501) && (s_out[8] == -1001) && (s_out[9] == -501),
+              "a balance takes its share from the gain of the other channel");
     unsigned int taken = 0u;
     while (EMBED_CALL(audio.played, AudioCfg, .mixer = &s_mixer, .sound = 0u, .gain = AUDIO_GAIN_ONE) == AUDIO_READ)
     {
@@ -265,8 +274,12 @@ static void lanes_checked(void)
             const unsigned int sound = mix_next(&seed) % MIX_TEST_SOUNDS;
             // a gain up to AUDIO_GAIN_ONE fits 32 bits with a sign
             const embed_i32 gain = (embed_i32)(mix_next(&seed) % ((unsigned int)AUDIO_GAIN_ONE + 1u));
-            (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_one, .sound = sound, .gain = gain);
-            (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_other, .sound = sound, .gain = gain);
+            // the balance goes to both sides of 0
+            const embed_i32 balance =
+                (embed_i32)(mix_next(&seed) % ((2u * (unsigned int)AUDIO_GAIN_ONE) + 1u)) - AUDIO_GAIN_ONE;
+            (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_one, .sound = sound, .gain = gain, .balance = balance);
+            (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_other, .sound = sound, .gain = gain,
+                             .balance = balance);
         }
         const unsigned int count = 1u + (mix_next(&seed) % (AUDIO_BLOCK * 3u));
         EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_one, .out = s_lanes, .count = count);

@@ -3,10 +3,13 @@
 // audio_mix.c: the mixer (audio.h). The ring holds the orders as segments of one order each. The thread of the game
 // fills the next segment and publishes it, and the thread of the device takes the front segment and releases it.
 //
-// A pass of the mix clears the sum, then adds each voice: each sample times the gain of its voice, shifted down by 15
-// bits. A sum of 32 voices stays inside 32 bits. The pass then clamps each sample of the sum to 16 bits. The adds go in
-// any order and give the same bits, as each add is whole. Thus a voice that ends takes the place of the last voice.
-// The lanes add AUDIO_LANES samples at a time, and the samples past the last whole step go one at a time
+// A pass of the mix clears the sum, then adds each voice. A voice adds each sample times the gain of its channel,
+// shifted down by 15 bits. A sum of 32 voices stays inside 32 bits. The pass then clamps each sample of the sum to 16
+// bits. The adds go in any order and give the same bits, as each add is whole. Thus a voice that ends takes the place
+// of the last voice.
+//
+// The lanes add AUDIO_LANES samples at a time, and the samples past the last whole step go one at a
+// time
 #include "audio.h"
 #include "embed_compiler_directives.h"
 #include "memoria_operor/memoria_operor.h"
@@ -34,8 +37,17 @@ static inline AudioWords mix_splat(embed_i32 value)
     const AudioWords lanes = {0};
     return lanes + value;
 }
+
+// the two numbers at `pair` in turn, as the samples of the channels lie
+static inline AudioWords mix_paired(const embed_i32 *pair)
+{
+    return (AudioWords){pair[0], pair[1], pair[0], pair[1], pair[0], pair[1], pair[0], pair[1]};
+}
 #endif
 
+_Static_assert(AUDIO_CHANNELS == 2u, "the gains of a voice are those of the left and the right channel");
+_Static_assert((sizeof(AudioOrder) & (sizeof(AudioOrder) - 1u)) == 0u,
+               "the bytes of an order are a power of two, as the ring takes them");
 _Static_assert((AUDIO_ORDERS & (AUDIO_ORDERS - 1u)) == 0u, "AUDIO_ORDERS is a power of two, as the ring takes it");
 _Static_assert((long long)AUDIO_VOICES *(AUDIO_SAMPLE_MOST + 1LL) <= 0x7fffffffLL,
                "a sum of AUDIO_VOICES voices at full gain stays inside 32 bits");
@@ -65,7 +77,7 @@ unsigned int audio_played(const AudioCfg *args)
     {
         return AUDIO_FULL;
     }
-    const AudioOrder order = {args->sound, args->gain};
+    const AudioOrder order = {.sound = args->sound, .gain = args->gain, .balance = args->balance};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = anularis.seg_at(&(AnularisCfg){.ring = &mixer->orders, .index = at}),
                .src = &order, .bytes = sizeof(order));
     anularis.seg_publish(&(AnularisCfg){.ring = &mixer->orders});
@@ -88,8 +100,16 @@ static unsigned int mix_voice_taken(AudioMixer *mixer)
     return furthest;
 }
 
+// the number `value` clamped from `least` to AUDIO_GAIN_ONE
+static embed_i32 mix_bounded(embed_i32 value, embed_i32 least)
+{
+    const embed_i32 low = (value < least) ? least : value;
+    return (low > AUDIO_GAIN_ONE) ? AUDIO_GAIN_ONE : low;
+}
+
 // Each order in the ring taken and released. An order of a sound that the mixer has, with frames, starts a voice at
-// the first frame of the sound. The mix clamps its gain from 0 to AUDIO_GAIN_ONE, and each product stays in 32 bits
+// the first frame of the sound. The mix clamps its gain from 0 to AUDIO_GAIN_ONE, and each product stays in 32 bits.
+// A balance to one side takes its share from the gain of the other side
 static void mix_orders_taken(AudioMixer *mixer)
 {
     size_t at = 0u;
@@ -104,21 +124,24 @@ static void mix_orders_taken(AudioMixer *mixer)
             const unsigned int voice = mix_voice_taken(mixer);
             mixer->voice_sound[voice] = order.sound;
             mixer->voice_at[voice] = 0u;
-            const embed_i32 least = (order.gain < 0) ? 0 : order.gain;
-            mixer->voice_gain[voice] = (least > AUDIO_GAIN_ONE) ? AUDIO_GAIN_ONE : least;
+            const embed_i32 gain = mix_bounded(order.gain, 0);
+            const embed_i32 balance = mix_bounded(order.balance, -AUDIO_GAIN_ONE);
+            mixer->voice_gain[voice][0] = (gain * (AUDIO_GAIN_ONE - ((balance > 0) ? balance : 0))) >> 15;
+            mixer->voice_gain[voice][1] = (gain * (AUDIO_GAIN_ONE + ((balance < 0) ? balance : 0))) >> 15;
         }
     }
 }
 
-// The `count` samples at `samples`, each times `gain` and shifted down by 15 bits, added into the sum `sum`. With
-// `lanes`, the whole steps of AUDIO_LANES go as lanes
-static void mix_added(embed_i32 *sum, const embed_i16 *samples, unsigned int count, embed_i32 gain, int lanes)
+// The `count` samples at `samples`, each times the gain of its channel at `gain` and shifted down by 15 bits, added
+// into the sum `sum`. The first sample is one of the left channel. With `lanes`, the whole steps of AUDIO_LANES go as
+// lanes
+static void mix_added(embed_i32 *sum, const embed_i16 *samples, unsigned int count, const embed_i32 *gain, int lanes)
 {
     unsigned int at = 0u;
 #if AUDIO_VECTOR
     if (lanes)
     {
-        const AudioWords gains = mix_splat(gain);
+        const AudioWords gains = mix_paired(gain);
         for (; (at + AUDIO_LANES) <= count; at += AUDIO_LANES)
         {
             AudioShorts taken;
@@ -134,7 +157,7 @@ static void mix_added(embed_i32 *sum, const embed_i16 *samples, unsigned int cou
 #endif
     for (; at < count; at += 1u)
     {
-        sum[at] += ((embed_i32)samples[at] * gain) >> 15;
+        sum[at] += ((embed_i32)samples[at] * gain[at & 1u]) >> 15;
     }
 }
 
@@ -185,7 +208,8 @@ static void mix_pass(AudioMixer *mixer, embed_i16 *out, unsigned int frames, int
         const unsigned int last = mixer->voices - 1u;
         mixer->voice_sound[voice] = ended ? mixer->voice_sound[last] : mixer->voice_sound[voice];
         mixer->voice_at[voice] = ended ? mixer->voice_at[last] : mixer->voice_at[voice];
-        mixer->voice_gain[voice] = ended ? mixer->voice_gain[last] : mixer->voice_gain[voice];
+        mixer->voice_gain[voice][0] = mixer->voice_gain[ended ? last : voice][0];
+        mixer->voice_gain[voice][1] = mixer->voice_gain[ended ? last : voice][1];
         mixer->voices -= ended ? 1u : 0u;
         voice += ended ? 0u : 1u;
     }

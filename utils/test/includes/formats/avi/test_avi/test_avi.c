@@ -228,6 +228,54 @@ void test_an_odd_count_of_bytes_takes_a_zero_byte_after_it(void)
     TEST_ASSERT_EQUAL_UINT(AVI_LARGE, formats_avi.frame(&call));
 }
 
+void test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames(void)
+{
+    static unsigned int s_sounds[FRAMES];
+    unsigned long long size = 0ULL;
+    s_size = 0ULL;
+    for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
+    {
+        s_sizes[frame] = 101u;
+        s_sounds[frame] = 7056u;
+    }
+    AviCfg call = avi_call(AVI_PNG, &size);
+    call.sounds = s_sounds;
+    call.sound_rate = 44100u;
+    TEST_ASSERT_EQUAL_UINT(AVI_WRITTEN, formats_avi.head(&call));
+    TEST_ASSERT_EQUAL_UINT(AVI_HEAD_BYTES + AVI_SOUND_HEAD_BYTES, size);
+    // two streams, and the second one right after the first one
+    TEST_ASSERT_EQUAL_UINT(2u, word_at(56ULL));
+    const unsigned long long video = 32ULL + word_at(28ULL);
+    const unsigned long long sound = video + 8ULL + word_at(video + 4ULL);
+    name_at(sound + 8ULL, "strl");
+    name_at(sound + 20ULL, "auds");
+    TEST_ASSERT_EQUAL_UINT(44100u, word_at(sound + 44ULL) / word_at(sound + 40ULL));
+    TEST_ASSERT_EQUAL_UINT((7056u / 4u) * FRAMES, word_at(sound + 52ULL));
+    TEST_ASSERT_EQUAL_UINT(4u, word_at(sound + 64ULL));
+    name_at(sound + 76ULL, "strf");
+    TEST_ASSERT_EQUAL_HEX(0x00020001u, word_at(sound + 84ULL));
+    TEST_ASSERT_EQUAL_UINT(44100u, word_at(sound + 88ULL));
+    TEST_ASSERT_EQUAL_UINT(176400u, word_at(sound + 92ULL));
+    TEST_ASSERT_EQUAL_HEX(0x00100004u, word_at(sound + 96ULL));
+    const unsigned long long movi = sound + 8ULL + word_at(sound + 4ULL);
+    name_at(movi + 8ULL, "movi");
+    TEST_ASSERT_EQUAL_UINT(4u + ((8u + 102u + 8u + 7056u) * FRAMES), word_at(movi + 4ULL));
+    TEST_ASSERT_EQUAL_UINT(AVI_WRITTEN, formats_avi.end(&call));
+    TEST_ASSERT_EQUAL_UINT(8u + (32u * FRAMES), size);
+    name_at(24ULL, "01wb");
+    TEST_ASSERT_EQUAL_UINT(4u + 8u + 102u, word_at(32ULL));
+    TEST_ASSERT_EQUAL_UINT(7056u, word_at(36ULL));
+    name_at(40ULL, "00dc");
+    TEST_ASSERT_EQUAL_UINT(4u + 8u + 102u + 8u + 7056u, word_at(48ULL));
+    // a chunk of the sound has the name of its stream
+    call.bytes = 8u;
+    call.sound = 1;
+    TEST_ASSERT_EQUAL_UINT(AVI_WRITTEN, formats_avi.frame(&call));
+    name_at(0ULL, "01wb");
+    call.sound_rate = AVI_SOUND_RATE_MAX + 1u;
+    TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.head(&call));
+}
+
 void test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse(void)
 {
     unsigned long long size = 7ULL;

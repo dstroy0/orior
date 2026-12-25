@@ -132,6 +132,7 @@ typedef struct
     double quality;
     unsigned int transparent;
     unsigned int encoding;
+    unsigned int audio;
     unsigned int opens;
     Reddo2dPackSettings packer;
 } Reddo2dExportSettings;

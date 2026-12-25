@@ -16,6 +16,7 @@ extern void test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue(void);
 extern void test_a_jpeg_file_holds_a_whole_image_in_each_frame(void);
 extern void test_a_png_file_names_its_encoding(void);
 extern void test_a_file_that_plays_once_has_no_loop(void);
+extern void test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run(void);
 extern void test_a_value_outside_its_range_and_a_small_room_refuse(void);
 
 
@@ -94,6 +95,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_that_plays_once_has_no_loop");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_and_a_small_room_refuse");
       UNITY_PRINT_EOL();
       return 0;
@@ -106,7 +109,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_jpeg_file_holds_a_whole_image_in_each_frame, "test_a_jpeg_file_holds_a_whole_image_in_each_frame", 225);
   run_test(test_a_png_file_names_its_encoding, "test_a_png_file_names_its_encoding", 242);
   run_test(test_a_file_that_plays_once_has_no_loop, "test_a_file_that_plays_once_has_no_loop", 249);
-  run_test(test_a_value_outside_its_range_and_a_small_room_refuse, "test_a_value_outside_its_range_and_a_small_room_refuse", 272);
+  run_test(test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run,
+           "test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run", 272);
+  run_test(test_a_value_outside_its_range_and_a_small_room_refuse,
+           "test_a_value_outside_its_range_and_a_small_room_refuse", 324);
 
   return UNITY_END();
 }

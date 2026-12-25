@@ -190,7 +190,7 @@ int program_main(int argument_count, char **argument_values)
         *back = '/';
     }
     char path[PATH_MAX_LEN];
-    path_of("in/deeper.skeleton", path);
+    path_of("in", path);
     (void)platform_folders_made(path, 0755u);
     text_written("in/two.skeleton", s_two);
     text_written("in/one.skeleton", s_one);

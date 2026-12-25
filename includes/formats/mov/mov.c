@@ -108,6 +108,7 @@ unsigned int mov_head(const MovCfg *args)
     for (unsigned int frame = 0u; frame < args->frames; frame += 1u)
     {
         bytes += args->sizes[frame];
+        bytes += (args->sounds != NULL) ? args->sounds[frame] : 0u;
     }
     mov_word(&line, 1u);
     mov_name(&line, "mdat");
@@ -140,8 +141,70 @@ unsigned int mov_raw(const MovCfg *args)
     return MOV_WRITTEN;
 }
 
-// The table of the frames: their encoding, their time, their one run in the data, the size of each, and the place of
-// the run
+// The places of the runs of a track in the data, one for each frame, in 64 bits. The run of the sound of a frame comes
+// after the frame
+static void mov_places(MovLine *line, const MovCfg *args, int sound)
+{
+    const unsigned long long places = mov_begun(line, "co64");
+    mov_word(line, 0u);
+    mov_word(line, args->frames);
+    unsigned long long place = MOV_HEAD_BYTES;
+    for (unsigned int frame = 0u; frame < args->frames; frame += 1u)
+    {
+        line->at += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + line->at,
+                               .val = place + (sound ? args->sizes[frame] : 0u), .width = MMGR_ENDIAN_64);
+        // both counts widen in the sum
+        place += (unsigned long long)args->sizes[frame] + args->sounds[frame];
+    }
+    mov_ended(line, places);
+}
+
+// The table of the sound: its form, its time, its run for each frame, the bytes of a sample, and the places of the runs
+static void mov_sound_table(MovLine *line, const MovCfg *args, unsigned int samples)
+{
+    const unsigned long long table = mov_begun(line, "stbl");
+    const unsigned long long kinds = mov_begun(line, "stsd");
+    mov_word(line, 0u);
+    mov_word(line, 1u);
+    // The sound: samples of 16 bits with the low byte first, and the file that holds them. Then come its version, its
+    // channels and the bits of a sample. Last is its rate, with 16 bits after the point
+    const unsigned long long form = mov_begun(line, "sowt");
+    mov_zeros(line, 6u);
+    mov_half(line, 1u);
+    mov_zeros(line, 8u);
+    mov_half(line, 2u);
+    mov_half(line, 16u);
+    mov_zeros(line, 4u);
+    mov_word(line, args->sound_rate * MOV_ONE);
+    mov_ended(line, form);
+    mov_ended(line, kinds);
+    const unsigned long long times = mov_begun(line, "stts");
+    mov_word(line, 0u);
+    mov_word(line, 1u);
+    mov_word(line, samples);
+    mov_word(line, 1u);
+    mov_ended(line, times);
+    const unsigned long long runs = mov_begun(line, "stsc");
+    mov_word(line, 0u);
+    mov_word(line, args->frames);
+    for (unsigned int frame = 0u; frame < args->frames; frame += 1u)
+    {
+        mov_word(line, frame + 1u);
+        mov_word(line, args->sounds[frame] / MOV_SOUND_STEP);
+        mov_word(line, 1u);
+    }
+    mov_ended(line, runs);
+    const unsigned long long sizes = mov_begun(line, "stsz");
+    mov_word(line, 0u);
+    mov_word(line, MOV_SOUND_STEP);
+    mov_word(line, samples);
+    mov_ended(line, sizes);
+    mov_places(line, args, 1);
+    mov_ended(line, table);
+}
+
+// The table of the frames: their encoding, their time, their runs in the data, the size of each, and the places of the
+// runs. With no sound between the frames, all frames are one run
 static void mov_table(MovLine *line, const MovCfg *args)
 {
     const unsigned long long table = mov_begun(line, "stbl");
@@ -175,7 +238,7 @@ static void mov_table(MovLine *line, const MovCfg *args)
     mov_word(line, 0u);
     mov_word(line, 1u);
     mov_word(line, 1u);
-    mov_word(line, args->frames);
+    mov_word(line, (args->sounds != NULL) ? 1u : args->frames);
     mov_word(line, 1u);
     mov_ended(line, runs);
     const unsigned long long sizes = mov_begun(line, "stsz");
@@ -187,29 +250,39 @@ static void mov_table(MovLine *line, const MovCfg *args)
         mov_word(line, args->sizes[frame]);
     }
     mov_ended(line, sizes);
-    const unsigned long long places = mov_begun(line, "stco");
-    mov_word(line, 0u);
-    mov_word(line, 1u);
-    mov_word(line, MOV_HEAD_BYTES);
-    mov_ended(line, places);
+    if (args->sounds != NULL)
+    {
+        mov_places(line, args, 0);
+    }
+    else
+    {
+        const unsigned long long places = mov_begun(line, "stco");
+        mov_word(line, 0u);
+        mov_word(line, 1u);
+        mov_word(line, MOV_HEAD_BYTES);
+        mov_ended(line, places);
+    }
     mov_ended(line, table);
 }
 
-// The media of the track: its times, its handler, and its image with the place of its data, which is this file
-static void mov_media(MovLine *line, const MovCfg *args)
+// The media of a track: its times, its handler, and its image or its sound with the place of its data, which is this
+// file. `samples` is the count of the samples of the sound, 0 for the track of the frames
+static void mov_media(MovLine *line, const MovCfg *args, unsigned int samples)
 {
     const unsigned long long media = mov_begun(line, "mdia");
     const unsigned long long times = mov_begun(line, "mdhd");
     mov_zeros(line, 12u);
-    mov_word(line, args->rate);
-    mov_word(line, args->frames);
+    const int sound = samples != 0u;
+    mov_word(line, sound ? args->sound_rate : args->rate);
+    mov_word(line, sound ? samples : args->frames);
     mov_word(line, 0u);
     mov_ended(line, times);
-    mov_handler(line, "mhlr", "vide");
+    mov_handler(line, "mhlr", sound ? "soun" : "vide");
     const unsigned long long image = mov_begun(line, "minf");
-    const unsigned long long shown = mov_begun(line, "vmhd");
-    mov_word(line, 1u);
-    mov_zeros(line, 8u);
+    // the head of the sound has its balance, 0 for both sides
+    const unsigned long long shown = mov_begun(line, sound ? "smhd" : "vmhd");
+    mov_word(line, sound ? 0u : 1u);
+    mov_zeros(line, sound ? 4u : 8u);
     mov_ended(line, shown);
     mov_handler(line, "dhlr", "url ");
     const unsigned long long data = mov_begun(line, "dinf");
@@ -221,9 +294,39 @@ static void mov_media(MovLine *line, const MovCfg *args)
     mov_ended(line, file);
     mov_ended(line, files);
     mov_ended(line, data);
-    mov_table(line, args);
+    if (sound)
+    {
+        mov_sound_table(line, args, samples);
+    }
+    else
+    {
+        mov_table(line, args);
+    }
     mov_ended(line, image);
     mov_ended(line, media);
+}
+
+// The track of the frames, or that of the sound where it has `samples`. It is on and in the movie, with its number, its
+// length, the strength of its sound, its matrix and its size
+static void mov_track(MovLine *line, const MovCfg *args, unsigned int samples)
+{
+    const int sound = samples != 0u;
+    const unsigned long long track = mov_begun(line, "trak");
+    const unsigned long long track_head = mov_begun(line, "tkhd");
+    mov_word(line, 0x0fu);
+    mov_zeros(line, 8u);
+    mov_word(line, sound ? 2u : 1u);
+    mov_word(line, 0u);
+    mov_word(line, args->frames);
+    mov_zeros(line, 12u);
+    mov_half(line, sound ? 0x0100u : 0u);
+    mov_half(line, 0u);
+    mov_matrix(line);
+    mov_word(line, sound ? 0u : (args->width * MOV_ONE));
+    mov_word(line, sound ? 0u : (args->height * MOV_ONE));
+    mov_ended(line, track_head);
+    mov_media(line, args, samples);
+    mov_ended(line, track);
 }
 
 unsigned int mov_end(const MovCfg *args)
@@ -233,7 +336,19 @@ unsigned int mov_end(const MovCfg *args)
     {
         return MOV_RANGE;
     }
-    if (args->room < (MOV_END_BYTES + ((unsigned long long)MOV_SIZE_BYTES * args->frames)))
+    const int sounds = args->sounds != NULL;
+    if (sounds && ((args->sound_rate == 0u) || (args->sound_rate > MOV_SOUND_RATE_MAX)))
+    {
+        return MOV_RANGE;
+    }
+    const unsigned long long each = sounds ? MOV_SOUND_SIZE_BYTES : MOV_SIZE_BYTES;
+    unsigned long long samples = 0ULL;
+    for (unsigned int frame = 0u; sounds && (frame < args->frames); frame += 1u)
+    {
+        samples += args->sounds[frame] / MOV_SOUND_STEP;
+    }
+    if ((args->room < ((sounds ? MOV_SOUND_END_BYTES : MOV_END_BYTES) + (each * args->frames))) ||
+        (samples > 0xffffffffULL))
     {
         return MOV_LARGE;
     }
@@ -249,23 +364,14 @@ unsigned int mov_end(const MovCfg *args)
     mov_zeros(&line, 10u);
     mov_matrix(&line);
     mov_zeros(&line, 24u);
-    mov_word(&line, 2u);
+    mov_word(&line, (samples != 0ULL) ? 3u : 2u);
     mov_ended(&line, head);
-    const unsigned long long track = mov_begun(&line, "trak");
-    // the track: it is on and in the movie, with its number, its length, its matrix and its size
-    const unsigned long long track_head = mov_begun(&line, "tkhd");
-    mov_word(&line, 0x0fu);
-    mov_zeros(&line, 8u);
-    mov_word(&line, 1u);
-    mov_word(&line, 0u);
-    mov_word(&line, args->frames);
-    mov_zeros(&line, 16u);
-    mov_matrix(&line);
-    mov_word(&line, args->width * MOV_ONE);
-    mov_word(&line, args->height * MOV_ONE);
-    mov_ended(&line, track_head);
-    mov_media(&line, args);
-    mov_ended(&line, track);
+    mov_track(&line, args, 0u);
+    if (samples != 0ULL)
+    {
+        // the count is inside 32 bits, as above
+        mov_track(&line, args, (unsigned int)samples);
+    }
     if (args->forever)
     {
         // the loop from the start again is 0, and a zero word ends the list

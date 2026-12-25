@@ -60,43 +60,48 @@ typedef struct
     unsigned int count;
 } AudioSound;
 
-// An order to play the sound `sound` at the gain `gain`, in 1/32768
+// An order to play the sound `sound` at the gain `gain`, in 1/32768. The balance takes strength from one channel, from
+// -AUDIO_GAIN_ONE for the left channel alone to AUDIO_GAIN_ONE for the right one alone. `filled` is 0, and it makes the
+// bytes of an order a power of two, as the ring takes them
 typedef struct
 {
     unsigned int sound;
     embed_i32 gain;
+    embed_i32 balance;
+    unsigned int filled;
 } AudioOrder;
 
-// The mixer: the sounds that its voices play. Then each voice with its sound, its next frame and its gain, and the
-// count of the voices that play. The sum of one pass comes next, then the ring of the orders and its bytes. Last is the
-// state, an AUDIO_SOUNDING, AUDIO_MUTED or AUDIO_PAUSED
+// The mixer: the sounds that its voices play. Then each voice with its sound, its next frame and the gain of each of
+// its channels, and the count of the voices that play. The sum of one pass comes next, then the ring of the orders and
+// its bytes. Last is the state, an AUDIO_SOUNDING, AUDIO_MUTED or AUDIO_PAUSED
 typedef struct
 {
     const AudioSound *sounds;
     unsigned int sounds_count;
     unsigned int voice_sound[AUDIO_VOICES];
     unsigned int voice_at[AUDIO_VOICES];
-    embed_i32 voice_gain[AUDIO_VOICES];
+    embed_i32 voice_gain[AUDIO_VOICES][AUDIO_CHANNELS];
     unsigned int voices;
-    _Alignas(32) embed_i32 sum[AUDIO_BLOCK * AUDIO_CHANNELS];
+    embed_i32 sum[AUDIO_BLOCK * AUDIO_CHANNELS];
     mmgr_ring orders;
-    _Alignas(16) unsigned char order_bytes[AUDIO_ORDERS * sizeof(AudioOrder)];
+    EMBED_ALIGN(8) unsigned char order_bytes[AUDIO_ORDERS * sizeof(AudioOrder)];
     embed_atomic_u32 state;
 } AudioMixer;
 
-// The frames of the sound that the `length` bytes at `text` hold, at AUDIO_RATE, into `frames_out`. The answer is
-// AUDIO_READ, AUDIO_NOT_WAVE, AUDIO_FORMAT or AUDIO_TOO_LARGE
+// The frames of the sound that the `length` bytes at `text` hold, at the rate `rate`, into `frames_out`. A rate of 0 is
+// AUDIO_RATE. The answer is AUDIO_READ, AUDIO_NOT_WAVE, AUDIO_FORMAT or AUDIO_TOO_LARGE
 unsigned int audio_wave_counted(const AudioCfg *args);
 // The sound that the `length` bytes at `text` hold, read into the `frames_count` frames at `frames`, the count that
-// audio_wave_counted gives. Each frame comes at AUDIO_RATE in two channels, between the two frames of the file on each
-// side of it. One channel goes to both. The answer is that of audio_wave_counted
+// audio_wave_counted gives for the same `rate`. Each frame comes at that rate in two channels, between the two frames
+// of the file on each side of it. One channel goes to both. The answer is that of audio_wave_counted
 unsigned int audio_wave_read(const AudioCfg *args);
 // The mixer `mixer` begun with the `sounds_count` sounds at `sounds`, with no voice and no order, and its sounds on
 void audio_mixer_begun(const AudioCfg *args);
 // the state of `mixer` set to `state`. The next mix of the device takes it
 void audio_stated(const AudioCfg *args);
-// An order to play the sound `sound` of `mixer` at the gain `gain`, put in the ring. Only the thread of the game calls
-// this. The answer is AUDIO_READ, or AUDIO_FULL where the ring has no room
+// An order to play the sound `sound` of `mixer` at the gain `gain` and the balance `balance`, put in the ring. A
+// balance of 0 plays both channels at the gain. Only the thread of the game calls this. The answer is AUDIO_READ, or
+// AUDIO_FULL where the ring has no room
 unsigned int audio_played(const AudioCfg *args);
 // The `count` frames at `out` mixed from each voice of `mixer`, after the orders in the ring start their voices. Only
 // the thread of the device calls this. A sound that ends gives back its voice. Where all voices play, an order takes
@@ -109,6 +114,7 @@ struct AudioCfg
 {
     const unsigned char *text;
     unsigned int length;
+    unsigned int rate;
     unsigned int *frames_out;
     embed_i16 *frames;
     unsigned int frames_count;
@@ -117,6 +123,7 @@ struct AudioCfg
     unsigned int sounds_count;
     unsigned int sound;
     embed_i32 gain;
+    embed_i32 balance;
     embed_i16 *out;
     unsigned int count;
     unsigned int state;

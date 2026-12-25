@@ -14,10 +14,16 @@
 #define AVI_STREAM_HEAD 56u
 #define AVI_IMAGE_HEAD 40u
 #define AVI_LIST_BYTES 12u
+// the bytes of the head of the sound, its channels, and the bits of a sample of one channel
+#define AVI_WAVE_HEAD 16u
+#define AVI_WAVE_CHANNELS 2u
+#define AVI_WAVE_BITS 16u
 // the bytes of a pixel of a raw frame
 #define AVI_PIXEL 4u
-// the flag of a file with an index, and the flag of a frame that needs no other frame
+// The flags of a file with an index, and of a file whose streams go in turn. Then the flag of a frame that needs no
+// other frame
 #define AVI_HAS_INDEX 0x10u
+#define AVI_IN_TURN 0x100u
 #define AVI_WHOLE_FRAME 0x10u
 // the most bytes that a size of the format holds
 #define AVI_SIZE_MAX 0xffffffffULL
@@ -74,6 +80,7 @@ static unsigned long long avi_frames_bytes(const AviCfg *args)
     for (unsigned int frame = 0u; frame < args->frames; frame += 1u)
     {
         bytes += avi_chunk_bytes(args->sizes[frame]);
+        bytes += (args->sounds != NULL) ? avi_chunk_bytes(args->sounds[frame]) : 0ULL;
     }
     return bytes;
 }
@@ -81,7 +88,47 @@ static unsigned long long avi_frames_bytes(const AviCfg *args)
 // the bytes of the index of all frames of `args`, with its chunk
 static unsigned long long avi_index_bytes(const AviCfg *args)
 {
-    return AVI_CHUNK_BYTES + ((unsigned long long)AVI_INDEX_BYTES * args->frames);
+    const unsigned long long streams = (args->sounds != NULL) ? 2ULL : 1ULL;
+    return AVI_CHUNK_BYTES + (AVI_INDEX_BYTES * streams * args->frames);
+}
+
+// The stream of the sound in the head: its kind, no encoding, and its flags. Then the bytes in a second as a quotient,
+// its samples, its largest chunk, and the bytes of a sample. Last is the head of the sound itself
+static void avi_sound_head(AviLine *line, const AviCfg *args)
+{
+    unsigned int largest = 0u;
+    unsigned long long bytes = 0ULL;
+    for (unsigned int frame = 0u; frame < args->frames; frame += 1u)
+    {
+        largest = (args->sounds[frame] > largest) ? args->sounds[frame] : largest;
+        bytes += args->sounds[frame];
+    }
+    const unsigned int second = args->sound_rate * AVI_SOUND_STEP;
+    avi_chunk(line, "LIST", 4u + (2u * AVI_CHUNK_BYTES) + AVI_STREAM_HEAD + AVI_WAVE_HEAD);
+    avi_name(line, "strl");
+    avi_chunk(line, "strh", AVI_STREAM_HEAD);
+    avi_name(line, "auds");
+    for (unsigned int word = 0u; word < 4u; word += 1u)
+    {
+        avi_word(line, 0u);
+    }
+    avi_word(line, AVI_SOUND_STEP);
+    avi_word(line, second);
+    avi_word(line, 0u);
+    // the bytes of the sound are inside the 4 GiB of the file
+    avi_word(line, (unsigned int)(bytes / AVI_SOUND_STEP));
+    avi_word(line, largest);
+    avi_word(line, 0xffffffffu);
+    avi_word(line, AVI_SOUND_STEP);
+    avi_word(line, 0u);
+    avi_word(line, 0u);
+    avi_chunk(line, "strf", AVI_WAVE_HEAD);
+    avi_half(line, 1u);
+    avi_half(line, AVI_WAVE_CHANNELS);
+    avi_word(line, args->sound_rate);
+    avi_word(line, second);
+    avi_half(line, AVI_SOUND_STEP);
+    avi_half(line, AVI_WAVE_BITS);
 }
 
 unsigned int avi_head(const AviCfg *args)
@@ -91,9 +138,15 @@ unsigned int avi_head(const AviCfg *args)
     {
         return AVI_RANGE;
     }
+    const int sounds = args->sounds != NULL;
+    if (sounds && ((args->sound_rate == 0u) || (args->sound_rate > AVI_SOUND_RATE_MAX)))
+    {
+        return AVI_RANGE;
+    }
+    const unsigned int sound_head = sounds ? AVI_SOUND_HEAD_BYTES : 0u;
     const unsigned long long frames_bytes = avi_frames_bytes(args);
-    const unsigned long long whole = AVI_HEAD_BYTES + frames_bytes + avi_index_bytes(args);
-    if ((args->room < AVI_HEAD_BYTES) || (whole > AVI_SIZE_MAX))
+    const unsigned long long whole = AVI_HEAD_BYTES + sound_head + frames_bytes + avi_index_bytes(args);
+    if ((args->room < (AVI_HEAD_BYTES + sound_head)) || (whole > AVI_SIZE_MAX))
     {
         return AVI_LARGE;
     }
@@ -108,7 +161,7 @@ unsigned int avi_head(const AviCfg *args)
     // the size of the whole file is inside 32 bits, and so is each part of it
     avi_chunk(&line, "RIFF", (unsigned int)(whole - AVI_CHUNK_BYTES));
     avi_name(&line, "AVI ");
-    avi_chunk(&line, "LIST", 4u + AVI_CHUNK_BYTES + AVI_FILE_HEAD + AVI_CHUNK_BYTES + stream_bytes);
+    avi_chunk(&line, "LIST", 4u + AVI_CHUNK_BYTES + AVI_FILE_HEAD + AVI_CHUNK_BYTES + stream_bytes + sound_head);
     avi_name(&line, "hdrl");
     // The head of the file: the microseconds of a frame, the most bytes in a second, the step of the chunks, and the
     // flags. Then the frames, the frames before the start, the streams, the largest frame, and the size
@@ -116,10 +169,10 @@ unsigned int avi_head(const AviCfg *args)
     avi_word(&line, (1000000u + (args->rate / 2u)) / args->rate);
     avi_word(&line, (second > AVI_SIZE_MAX) ? 0xffffffffu : (unsigned int)second);
     avi_word(&line, 0u);
-    avi_word(&line, AVI_HAS_INDEX);
+    avi_word(&line, sounds ? (AVI_HAS_INDEX | AVI_IN_TURN) : AVI_HAS_INDEX);
     avi_word(&line, args->frames);
     avi_word(&line, 0u);
-    avi_word(&line, 1u);
+    avi_word(&line, sounds ? 2u : 1u);
     avi_word(&line, largest);
     avi_word(&line, args->width);
     avi_word(&line, args->height);
@@ -162,6 +215,10 @@ unsigned int avi_head(const AviCfg *args)
     for (unsigned int word = 0u; word < 4u; word += 1u)
     {
         avi_word(&line, 0u);
+    }
+    if (sounds)
+    {
+        avi_sound_head(&line, args);
     }
     // the size of the list of the frames counts its name
     avi_chunk(&line, "LIST", (unsigned int)(4ULL + frames_bytes));
@@ -209,7 +266,7 @@ unsigned int avi_frame(const AviCfg *args)
         return AVI_LARGE;
     }
     AviLine line = {.out = args->out};
-    avi_chunk(&line, (args->encoding == AVI_RAW) ? "00db" : "00dc", args->bytes);
+    avi_chunk(&line, args->sound ? "01wb" : ((args->encoding == AVI_RAW) ? "00db" : "00dc"), args->bytes);
     if ((args->bytes & 1u) != 0u)
     {
         args->out[whole - 1ULL] = 0u;
@@ -241,6 +298,15 @@ unsigned int avi_end(const AviCfg *args)
         avi_word(&line, (unsigned int)place);
         avi_word(&line, args->sizes[frame]);
         place += avi_chunk_bytes(args->sizes[frame]);
+        if (args->sounds != NULL)
+        {
+            avi_name(&line, "01wb");
+            avi_word(&line, AVI_WHOLE_FRAME);
+            // as above, the place is inside 32 bits
+            avi_word(&line, (unsigned int)place);
+            avi_word(&line, args->sounds[frame]);
+            place += avi_chunk_bytes(args->sounds[frame]);
+        }
     }
     *args->size_out = whole;
     return AVI_WRITTEN;

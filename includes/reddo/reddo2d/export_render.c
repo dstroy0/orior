@@ -27,6 +27,9 @@
 #include "memoria_operor/memoria_operor.h"
 #include "png_write.h"
 
+// a count of frames that gives the samples of one frame as a quotient
+#define RENDER_SECOND 65536u
+
 // the most frames of one export, and the most frames of the pause after an animation
 #define RENDER_FRAMES (1u << 20u)
 // The part of a frame, and the part of a pixel, that a count forgives. A duration is a decimal, and a corner of an
@@ -70,13 +73,22 @@ typedef struct
     unsigned int last;
 } RenderRun;
 
+// The sound of a render: the sounds of the skeleton, the track that mixes them, and the room of the sound of one frame
+typedef struct
+{
+    Reddo2dSoundBank bank;
+    Reddo2dSoundtrack track;
+    EMBED_ALIGN(8) unsigned char room[REDDO2D_EXPORT_SOUND_BYTES];
+} RenderSound;
+
 // A render. It holds its call, its skeleton and the pass of the walk. Then come the skins and the animations that it
 // walks. Then come the poses, the physics and the track of the walk.
 //
 // The files follow with their count, and the file
 // and the frame of the walk. Then come the outlines of a pose with their places, and the images of the attachments.
 // Next are the open file, the raster of a frame, and the room of the encoder. Then come the bytes of the frames of a
-// video, and the frames that wait for the pack. Last are the frames that the pass of a preview went by
+// video and of their sound, and the sound itself, NULL for none. Next are the frames that wait for the pack. Last are
+// the frames that the pass of a preview went by
 typedef struct
 {
     const Reddo2dExportCfg *args;
@@ -105,6 +117,8 @@ typedef struct
     unsigned char *room;
     unsigned long long room_bytes;
     unsigned int *sizes;
+    unsigned int *sounds;
+    RenderSound *sound;
     ExportFrames packed;
     unsigned int passed;
 } ExportRender;
@@ -486,10 +500,13 @@ static unsigned int render_opened(ExportRender *render, unsigned int at, unsigne
     char path[REDDO2D_ART_PATH];
     unsigned int answer = render_closed(render);
     answer = ((answer == REDDO2D_READ) && !render_path(render, file, path)) ? REDDO2D_TEXT_LONG : answer;
+    RenderSound *const sound = render->sound;
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_export_sink.opened, Reddo2dExportSinkCfg, .sink = &render->sink,
                               .settings_read = render->settings, .path = path, .width = file->width,
-                              .height = file->height, .frames = frames, .sizes = render->sizes, .names = names)
+                              .height = file->height, .frames = frames, .sizes = render->sizes, .names = names,
+                              .sounds = render->sounds, .track = (sound != NULL) ? &sound->track : NULL,
+                              .sound_room = (sound != NULL) ? sound->room : NULL)
                  : answer;
     render->open = (answer == REDDO2D_READ) ? at : render->open;
     return answer;
@@ -794,6 +811,37 @@ static unsigned int render_visited(ExportRender *render, const RenderFile *named
     return REDDO2D_READ;
 }
 
+// The animation `animation` put next on the track of the sound. A file for each animation starts in silence, and in one
+// file the sounds go on into the next animation. The track passes the time before the first frame of the range `first`
+static void render_sound_animated(ExportRender *render, unsigned int animation, unsigned int first)
+{
+    RenderSound *const sound = render->sound;
+    if ((sound == NULL) || (render->pass != RENDER_DRAW))
+    {
+        return;
+    }
+    if (render->settings->output_type == REDDO2D_OUTPUT_ANIMATIONS)
+    {
+        EMBED_CALL(reddo2d_soundtrack.begun, Reddo2dSoundtrackCfg, .track = &sound->track,
+                   .skeleton_read = render->skeleton, .bank_read = &sound->bank);
+    }
+    // the samples of a second of the video, which has a whole count of frames in a second
+    const Reddo2dExportSinkCfg second = {.settings_read = render->settings, .count = RENDER_SECOND};
+    const double frame = (double)reddo2d_export_sink.samples(&second) / (double)RENDER_SECOND;
+    EMBED_CALL(reddo2d_soundtrack.animated, Reddo2dSoundtrackCfg, .track = &sound->track, .animation = animation,
+               .plays = render_plays(render->settings), .second = frame * render->settings->fps);
+    const Reddo2dExportSinkCfg passed = {.settings_read = render->settings, .count = first};
+    unsigned long long left = reddo2d_export_sink.samples(&passed);
+    while (left != 0ULL)
+    {
+        // the lesser of the two fits the room
+        const unsigned int count = (left < REDDO2D_EXPORT_SOUND_RATE) ? (unsigned int)left : REDDO2D_EXPORT_SOUND_RATE;
+        EMBED_CALL(reddo2d_soundtrack.mixed, Reddo2dSoundtrackCfg, .track = &sound->track,
+                   .out = (embed_i16 *)(void *)sound->room, .count = count);
+        left -= count;
+    }
+}
+
 // The frames of the animation of `named` in its skin, each at its file. The files go on from `*file`. The physics steps
 // through the plays of `Warm Up` first
 static unsigned int render_animation_walked(ExportRender *render, RenderFile *named, unsigned int *file)
@@ -812,6 +860,7 @@ static unsigned int render_animation_walked(ExportRender *render, RenderFile *na
         step.time = time;
         (void)reddo2d_track.stepped(&step);
     }
+    render_sound_animated(render, named->animation, run.first);
     unsigned int answer = REDDO2D_READ;
     const int apart = render_apart(settings);
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at <= run.last); at += 1u)
@@ -897,8 +946,8 @@ static unsigned int render_bake_begun(const ExportRender *render, const Reddo2dB
                       .samples = render_samples(render->settings));
 }
 
-// The tables of the first pass in one cell: the files, the bytes of the frames, the outlines, their places and the
-// images. NULL where the pool has no cell
+// The tables of the first pass in one cell. They are the files, the bytes of the frames and of their sound, the
+// outlines, their places and the images. NULL where the pool has no cell
 static void *render_tables_laid(ExportRender *render)
 {
     const unsigned int vertices = EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg,
@@ -909,7 +958,7 @@ static void *render_tables_laid(ExportRender *render)
     const size_t outlines = (size_t)render->outlines_count * sizeof(Reddo2dBakeOutline);
     const size_t sizes = (size_t)render->times * sizeof(unsigned int);
     const size_t places = (size_t)vertices * 2u * sizeof(float);
-    const size_t whole = images + files + outlines + sizes + places + 8u;
+    const size_t whole = images + files + outlines + (2u * sizes) + places + 8u;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(whole, render->args->owner);
     if (cell == NULL)
     {
@@ -921,7 +970,8 @@ static void *render_tables_laid(ExportRender *render)
     render->files = (RenderFile *)(void *)(cell + images);
     render->outlines = (Reddo2dBakeOutline *)(void *)(cell + images + files);
     render->sizes = (unsigned int *)(void *)(cell + images + files + outlines);
-    render->places = (float *)(void *)(cell + images + files + outlines + sizes);
+    render->sounds = render->sizes + render->times;
+    render->places = (float *)(void *)(cell + images + files + outlines + (2u * sizes));
     return cell;
 }
 
@@ -952,6 +1002,19 @@ static unsigned int render_packed(ExportRender *render)
     return whole ? EMBED_CALL(reddo2d_export_frames.packed, ExportFramesCfg, .frames = &render->packed,
                               .packer_read = &render->settings->packer, .folder = folder, .name = name)
                  : REDDO2D_TEXT_LONG;
+}
+
+// the sounds of the render given back, where it has some
+static void render_sound_ended(ExportRender *render)
+{
+    if (render->sound == NULL)
+    {
+        return;
+    }
+    EMBED_CALL(reddo2d_sound_bank.ended, Reddo2dSoundBankCfg, .bank = &render->sound->bank,
+               .owner = render->args->owner);
+    g_platform_guard->buf_release(render->sound, render->args->owner);
+    render->sound = NULL;
 }
 
 // The two passes of the render, with the cells of the second one, which is `pass`
@@ -996,6 +1059,45 @@ static unsigned int render_ran(ExportRender *render, unsigned int pass)
     return answer;
 }
 
+// The sounds of a video with `Include audio` read into a cell of their own, where a key of its animations starts one. A
+// sound that does not read refuses at the line of its event
+static unsigned int render_sound_begun(ExportRender *render, unsigned int pass)
+{
+    const Reddo2dExportCfg *const args = render->args;
+    const Reddo2dExportSettings *const settings = render->settings;
+    const int video = (settings->format == REDDO2D_FORMAT_AVI) || (settings->format == REDDO2D_FORMAT_MOV);
+    if ((pass != RENDER_DRAW) || !video || (settings->audio == 0u) || render_alone(settings))
+    {
+        return REDDO2D_READ;
+    }
+    RenderSound *const sound = g_platform_guard->temporary_buf_alloc(sizeof(RenderSound), args->owner);
+    if (sound == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    render->sound = sound;
+    unsigned int answer = EMBED_CALL(reddo2d_sound_bank.read, Reddo2dSoundBankCfg, .bank = &sound->bank,
+                                     .skeleton_read = render->skeleton, .folder = args->folder,
+                                     .rate = REDDO2D_EXPORT_SOUND_RATE, .owner = args->owner);
+    unsigned int keys = 0u;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < render->animations); at += 1u)
+    {
+        unsigned int count = 0u;
+        answer = EMBED_CALL(reddo2d_soundtrack.counted, Reddo2dSoundtrackCfg, .skeleton_read = render->skeleton,
+                            .bank_read = &sound->bank, .animation = render->walked[at], .count_out = &count,
+                            .line_out = args->line_out);
+        keys += count;
+    }
+    if ((answer == REDDO2D_READ) && (keys != 0u))
+    {
+        EMBED_CALL(reddo2d_soundtrack.begun, Reddo2dSoundtrackCfg, .track = &sound->track,
+                   .skeleton_read = render->skeleton, .bank_read = &sound->bank);
+        return REDDO2D_READ;
+    }
+    render_sound_ended(render);
+    return answer;
+}
+
 // The skeleton of the call read and rendered, with `pass` as its second pass
 static unsigned int render_called(const Reddo2dExportCfg *args, unsigned int pass)
 {
@@ -1025,6 +1127,7 @@ static unsigned int render_called(const Reddo2dExportCfg *args, unsigned int pas
         render->open = REDDO2D_NONE;
         answer = render_found(render);
         answer = (answer == REDDO2D_READ) ? render_counted(render) : answer;
+        answer = (answer == REDDO2D_READ) ? render_sound_begun(render, pass) : answer;
         void *const tables = (answer == REDDO2D_READ) ? render_tables_laid(render) : NULL;
         if (tables != NULL)
         {
@@ -1036,6 +1139,7 @@ static unsigned int render_called(const Reddo2dExportCfg *args, unsigned int pas
         {
             answer = (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
         }
+        render_sound_ended(render);
         g_platform_guard->buf_release(render, args->owner);
     }
     else

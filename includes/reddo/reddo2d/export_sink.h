@@ -6,13 +6,21 @@
 #ifndef REDDO2D_EXPORT_SINK_H
 #define REDDO2D_EXPORT_SINK_H
 #include "export_settings.h"
+#include "soundtrack.h"
 
 typedef struct Reddo2dExportSinkCfg Reddo2dExportSinkCfg;
 
+// The samples in a second of the sound of a video, as in Spine. Then the room of the sound of one frame. It has the
+// bytes of a chunk, and a second of samples of 16 bits in two channels
+#define REDDO2D_EXPORT_SOUND_RATE 44100u
+#define REDDO2D_EXPORT_SOUND_BYTES (16u + (REDDO2D_EXPORT_SOUND_RATE * 4u))
+
 // An open file. It holds its settings, its path and its size. Then come the frames that it takes, the frames that it
-// has, and the times of those frames. A frame of a video counts once for each of its times. Then come the bytes of each
-// frame of a video, and the bytes of the file. Then comes the time of the next frame in the parts of a second of the
-// format.
+// has, and the times of those frames. A frame of a video counts once for each of its times.
+//
+// Then come the bytes of each frame of a video, and those of its sound with the track and the room of the sound. Next
+// are the bytes of the file.
+// Then comes the time of the next frame in the parts of a second of the format.
 //
 // The last ones are for a PSD. First is the most bytes of the name of a layer. Then come the bytes of the channels of
 // all layers, and the bytes of the merged image. That image waits at the start of `out` from its put to the close
@@ -26,6 +34,9 @@ typedef struct
     unsigned int put;
     unsigned int passed;
     unsigned int *sizes;
+    unsigned int *sounds;
+    Reddo2dSoundtrack *track;
+    unsigned char *sound_room;
     unsigned long long at;
     unsigned long long shown;
     unsigned int names;
@@ -40,7 +51,10 @@ unsigned long long reddo2d_export_sink_room(const Reddo2dExportSinkCfg *args);
 const char *reddo2d_export_sink_extension(const Reddo2dExportSinkCfg *args);
 // The file `path` begun as `sink` for `frames` frames of `width` by `height`. A video keeps the bytes of each frame at
 // `sizes`, which has room for them. A PSD takes each frame as a layer, whose name has `names` bytes at most. The answer
-// is REDDO2D_READ, or a refusal
+// is REDDO2D_READ, or a refusal.
+//
+// A video with sound takes the samples of each frame from `track`, whose room is the REDDO2D_EXPORT_SOUND_BYTES bytes
+// at `sound_room`. It keeps the bytes of the sound of each frame at `sounds`. `track` is NULL for a file with none.
 unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args);
 // The raster `raster` put as the next frame of `sink`. The colors of its pixels carry their alpha, and the call can
 // change them. The frame stays for `times` frames, 1 at least. `out` has the `room` bytes of reddo2d_export_sink_room.
@@ -57,6 +71,9 @@ unsigned int reddo2d_export_sink_closed(const Reddo2dExportSinkCfg *args);
 // for the put, and the answer is that of the put
 unsigned int reddo2d_export_sink_measured(const Reddo2dExportSinkCfg *args);
 
+// the samples of the sound of `settings_read` that pass in the time of `count` frames of a video from its start
+unsigned long long reddo2d_export_sink_samples(const Reddo2dExportSinkCfg *args);
+
 struct Reddo2dExportSinkCfg
 {
     Reddo2dExportSink *sink;
@@ -66,6 +83,10 @@ struct Reddo2dExportSinkCfg
     unsigned int height;
     unsigned int frames;
     unsigned int *sizes;
+    unsigned int *sounds;
+    Reddo2dSoundtrack *track;
+    unsigned char *sound_room;
+    unsigned int count;
     Raster *raster;
     unsigned int times;
     unsigned int names;
@@ -87,8 +108,9 @@ typedef struct
     unsigned int (*put)(const Reddo2dExportSinkCfg *args);
     unsigned int (*closed)(const Reddo2dExportSinkCfg *args);
     unsigned int (*measured)(const Reddo2dExportSinkCfg *args);
+    unsigned long long (*samples)(const Reddo2dExportSinkCfg *args);
 } Reddo2dExportSinkNs;
-EMBED_TABLE_LAYOUT(Reddo2dExportSinkNs, room, extension, opened, put, closed, measured);
+EMBED_TABLE_LAYOUT(Reddo2dExportSinkNs, room, extension, opened, put, closed, measured, samples);
 EMBED_TABLE_STORAGE Reddo2dExportSinkNs reddo2d_export_sink EMBED_UNUSED = {
     .room = reddo2d_export_sink_room,
     .extension = reddo2d_export_sink_extension,
@@ -96,6 +118,7 @@ EMBED_TABLE_STORAGE Reddo2dExportSinkNs reddo2d_export_sink EMBED_UNUSED = {
     .put = reddo2d_export_sink_put,
     .closed = reddo2d_export_sink_closed,
     .measured = reddo2d_export_sink_measured,
+    .samples = reddo2d_export_sink_samples,
 };
 
 #endif

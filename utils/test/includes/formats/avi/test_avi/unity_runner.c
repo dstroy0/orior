@@ -16,6 +16,7 @@ extern void test_a_raw_file_holds_the_rows_from_the_last_one_up(void);
 extern void test_a_jpeg_file_holds_a_whole_image_in_each_frame(void);
 extern void test_a_png_file_names_its_encoding(void);
 extern void test_an_odd_count_of_bytes_takes_a_zero_byte_after_it(void);
+extern void test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames(void);
 extern void test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse(void);
 
 
@@ -94,6 +95,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_odd_count_of_bytes_takes_a_zero_byte_after_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse");
       UNITY_PRINT_EOL();
       return 0;
@@ -106,7 +109,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_jpeg_file_holds_a_whole_image_in_each_frame, "test_a_jpeg_file_holds_a_whole_image_in_each_frame", 194);
   run_test(test_a_png_file_names_its_encoding, "test_a_png_file_names_its_encoding", 210);
   run_test(test_an_odd_count_of_bytes_takes_a_zero_byte_after_it, "test_an_odd_count_of_bytes_takes_a_zero_byte_after_it", 217);
-  run_test(test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse, "test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse", 231);
+  run_test(test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames,
+           "test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames", 231);
+  run_test(test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse,
+           "test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse", 279);
 
   return UNITY_END();
 }

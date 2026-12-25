@@ -274,6 +274,10 @@ static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int
         (row >= R2D_SKELETON_EXPORT_SHOWN) ? exporter->packer : exporter->settings;
     const char *const label = EMBED_CALL(r2d_skeleton_export.label, R2dSkeletonExportCfg, .at = row);
     const unsigned int form = EMBED_CALL(r2d_skeleton_export.form, R2dSkeletonExportCfg, .at = row);
+    const int across = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = EXPORT_LABEL);
+    char note[EXPORT_BYTES];
+    EMBED_CALL(r2d_skeleton_export.note, R2dSkeletonExportCfg, .settings_read = settings, .at = row, .text_out = note,
+               .room = sizeof(note));
     if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_BUTTON))
     {
         // the button is lit while its pane is open over the settings of this pane
@@ -283,15 +287,14 @@ static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int
                 : EMBED_CALL(r2d_skeleton_export.checked, R2dSkeletonExportCfg, .settings_read = settings, .at = row);
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = rect, .text = label,
                    .lit = on ? 1ULL : 0ULL);
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x + across, .text = note,
+                   .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = note, .cap = sizeof(note)),
+                   .color = work->palette->text_2);
         return;
     }
-    const int across = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = EXPORT_LABEL);
     char text[EXPORT_BYTES];
     EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = settings, .at = row, .text_out = text,
                .room = sizeof(text));
-    char note[EXPORT_BYTES];
-    EMBED_CALL(r2d_skeleton_export.note, R2dSkeletonExportCfg, .settings_read = settings, .at = row, .text_out = note,
-               .room = sizeof(note));
     const int noted = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = EXPORT_NOTED);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const Rect name = {rect.x, rect.y, across, rect.height};

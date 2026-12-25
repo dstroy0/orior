@@ -269,6 +269,58 @@ void test_a_file_that_plays_once_has_no_loop(void)
     TEST_ASSERT_EQUAL_HEX(0x20000010u, word_at(32ULL));
 }
 
+void test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run(void)
+{
+    static unsigned int s_sounds[FRAMES];
+    unsigned long long size = 0ULL;
+    s_size = 0ULL;
+    for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
+    {
+        s_sizes[frame] = 90u + frame;
+        s_sounds[frame] = 7056u;
+    }
+    MovCfg call = mov_call(MOV_PNG, &size);
+    call.sounds = s_sounds;
+    call.sound_rate = 44100u;
+    call.room = MOV_SOUND_END_BYTES + (MOV_SOUND_SIZE_BYTES * FRAMES);
+    TEST_ASSERT_EQUAL_UINT(MOV_WRITTEN, formats_mov.end(&call));
+    TEST_ASSERT_TRUE((size == word_at(0ULL)) && (size <= call.room));
+    TEST_ASSERT_EQUAL_UINT(3u, word_at(atom_in(0ULL, "mvhd") + 104ULL));
+    // the track of the sound comes last
+    const unsigned long long track = atom_in(0ULL, "trak");
+    const unsigned long long head = atom_in(track, "tkhd");
+    TEST_ASSERT_EQUAL_UINT(2u, word_at(head + 20ULL));
+    TEST_ASSERT_EQUAL_HEX(0x0100u, half_at(head + 44ULL));
+    const unsigned long long media = atom_in(track, "mdia");
+    TEST_ASSERT_EQUAL_UINT(44100u, word_at(atom_in(media, "mdhd") + 20ULL));
+    TEST_ASSERT_EQUAL_UINT((7056u / 4u) * FRAMES, word_at(atom_in(media, "mdhd") + 24ULL));
+    TEST_ASSERT_EQUAL_CHAR_ARRAY("mhlrsoun", s_file + atom_in(media, "hdlr") + 12u, 8u);
+    const unsigned long long sound = atom_in(media, "minf");
+    TEST_ASSERT_EQUAL_UINT(16u, word_at(atom_in(sound, "smhd")));
+    const unsigned long long table = atom_in(sound, "stbl");
+    const unsigned long long form = atom_in(table, "stsd") + 16ULL;
+    TEST_ASSERT_EQUAL_UINT(36u, word_at(form));
+    TEST_ASSERT_EQUAL_CHAR_ARRAY("sowt", s_file + form + 4u, 4u);
+    TEST_ASSERT_EQUAL_UINT(2u, half_at(form + 24ULL));
+    TEST_ASSERT_EQUAL_UINT(16u, half_at(form + 26ULL));
+    TEST_ASSERT_EQUAL_UINT(44100u, half_at(form + 32ULL));
+    TEST_ASSERT_EQUAL_UINT(4u, word_at(atom_in(table, "stsz") + 12ULL));
+    const unsigned long long runs = atom_in(table, "stsc");
+    const unsigned long long places = atom_in(table, "co64");
+    TEST_ASSERT_EQUAL_UINT(FRAMES, word_at(places + 12ULL));
+    unsigned int at = MOV_HEAD_BYTES;
+    for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(at + s_sizes[frame], word_at(places + 20ULL + (8ULL * frame)));
+        TEST_ASSERT_EQUAL_UINT(7056u / 4u, word_at(runs + 20ULL + (12ULL * frame)));
+        at += s_sizes[frame] + s_sounds[frame];
+    }
+    TEST_ASSERT_EQUAL_UINT(MOV_WRITTEN, formats_mov.head(&call));
+    TEST_ASSERT_EQUAL_UINT(at - 20u, word_at(32ULL));
+    call.sound_rate = 0u;
+    TEST_ASSERT_EQUAL_UINT(MOV_RANGE, formats_mov.end(&call));
+}
+
 void test_a_value_outside_its_range_and_a_small_room_refuse(void)
 {
     unsigned long long size = 7ULL;

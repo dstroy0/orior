@@ -279,6 +279,13 @@ frame to the next, and it comes to rest at the start of each play.
 `event <name>` at the top, and the keys `int`, `float`, `string`, `audio`, `volume` and `balance`, declares an event.
 The `volume` is 1 where it is absent, each other number 0, and each text empty.
 
+An event with an `audio` path plays a sound file. The path starts in the folder that the `audio` of the skeleton names,
+and it can leave out the end of the name. The read tries `.wav`, `.mp3`, `.ogg` and then the path as it is. It takes a
+WAV file of PCM in 8 or 16 bits, in 1 or 2 channels.
+
+The `balance` goes from -1, the left channel alone, to 1, the right channel alone. An export of AVI or MOV has the sound
+of the event keys, where its setting `audio` is on. A sound file that is not there then refuses at the line of its event.
+
 ## Animations
 
 An animation block begins with `animation` and its name, and ends with `end`. A `time` statement gives the time in

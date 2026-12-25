@@ -226,6 +226,7 @@ static const ExportRow s_rows[] = {
      .most = 1000.0},
     {.label = "Include last frame", .formats = EXPORT_IMAGES, .place = EXPORT_AT(last_frame), .moves = 1u},
     {.label = "Forever", .formats = EXPORT_LOOPED, .place = EXPORT_AT(forever), .moves = 1u},
+    {.label = "Include audio", .formats = EXPORT_VIDEO, .place = EXPORT_AT(audio)},
     {.label = "Animation repeat",
      .form = R2D_SKELETON_EXPORT_NUMBER,
      .formats = EXPORT_WHOLE,
@@ -349,6 +350,7 @@ static const ExportNote s_notes[] = {
     {EXPORT_IMAGES & ~EXPORT_BIT(REDDO2D_FORMAT_GIF), EXPORT_AT(quality), 65.0, 70.0, "Medium"},
     {EXPORT_BIT(REDDO2D_FORMAT_PSD), EXPORT_AT(encoding), REDDO2D_ENCODING_RLE, REDDO2D_ENCODING_RLE,
      "Fast, small (default)"},
+    {EXPORT_VIDEO, EXPORT_AT(audio), 0.0, 1.0, "PCM, 44.1 kHz, 16-bit, stereo"},
 };
 #define EXPORT_NOTES ((unsigned int)(sizeof(s_notes) / sizeof(s_notes[0])))
 // the least Smoothing and the most one that have a linear filter, and the percent of each step
@@ -505,15 +507,17 @@ void r2d_skeleton_export_note(const R2dSkeletonExportCfg *args)
     const Reddo2dExportSettings *const settings = args->settings_read;
     const ExportRow *const row = export_row(args->at);
     const int number = row->form == R2D_SKELETON_EXPORT_NUMBER;
+    const int check = row->form == R2D_SKELETON_EXPORT_CHECK;
     VerbaLinea line = mmgr_line_over(args->text_out, args->room);
     args->text_out[0] = '\0';
-    if (!number && (row->form != R2D_SKELETON_EXPORT_CHOICE))
+    if (!number && !check && (row->form != R2D_SKELETON_EXPORT_CHOICE))
     {
         return;
     }
     const double value =
-        number ? *(const double *)(const void *)((const unsigned char *)settings + row->place) * export_factor(row)
-               : (double)export_word(settings, row);
+        number  ? *(const double *)(const void *)((const unsigned char *)settings + row->place) * export_factor(row)
+        : check ? (double)export_whole(settings, row->place)
+                : (double)export_word(settings, row);
     const char *text = "";
     for (unsigned int at = 0u; at < EXPORT_NOTES; at += 1u)
     {

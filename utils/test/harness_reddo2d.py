@@ -4,6 +4,7 @@
 
     `harness.py reddo2d check [name...]`  each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named.
     `harness.py reddo2d r2d [name...]`    each *_test.c under utils/test/src/ui/r2d, or those named.
+    `harness.py reddo2d audio [name...]`    each *_test.c under utils/test/src/includes/reddo/audio, or those named.
     `harness.py reddo2d physics [name...]`  each *_test.c under utils/test/src/includes/reddo/physics, or those named.
 
     `harness.py reddo2d demo`             the demo game built, and played to its end from its replay.
@@ -37,6 +38,7 @@ ROOT = findroot.root()
 GUI_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "gui", "gui_test.sh")
 REDDO2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "reddo2d", "reddo2d_test.sh")
 R2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "r2d", "r2d_test.sh")
+AUDIO_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "audio", "audio_test.sh")
 PHYSICS_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "physics", "physics_test.sh")
 GAME_BUILD = os.path.join(ROOT, "includes", "reddo", "reddo2d", "game_compositor", "build.sh")
 DEMO_GAME = os.path.join(ROOT, "examples", "reddo2d", "demo.game")
@@ -106,6 +108,11 @@ def cmd_check(a):
 def cmd_r2d(a):
     """The checks of r2d, each *_test.c under utils/test/src/ui/r2d, or those named"""
     return checks_ran(R2D_CHECKS, a.names, "r2d check")
+
+
+def cmd_audio(a):
+    """The checks of the sound, each *_test.c under utils/test/src/includes/reddo/audio, or those named"""
+    return checks_ran(AUDIO_CHECKS, a.names, "audio check")
 
 
 def cmd_physics(a):
@@ -347,6 +354,9 @@ def register(sub):
     p = reddo2d.add_parser("r2d", help="each *_test.c under utils/test/src/ui/r2d, or those named")
     p.add_argument("names", nargs="*", help="checks by name")
     p.set_defaults(fn=cmd_r2d)
+    p = reddo2d.add_parser("audio", help="each *_test.c under utils/test/src/includes/reddo/audio, or those named")
+    p.add_argument("names", nargs="*")
+    p.set_defaults(fn=cmd_audio)
     p = reddo2d.add_parser("physics", help="each *_test.c under utils/test/src/includes/reddo/physics, or those named")
     p.add_argument("names", nargs="*", help="checks by name")
     p.set_defaults(fn=cmd_physics)

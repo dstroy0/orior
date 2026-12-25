@@ -29,25 +29,35 @@
 _Static_assert((AVI_HEAD_BYTES <= 256u) && (MOV_HEAD_BYTES <= 256u) && (APNG_HEAD_BYTES <= 256u) &&
                    (GIF_HEAD_BYTES <= 256u),
                "export_sink.c: the room of a head must hold the head of each format");
-#define SINK_HEAD_BYTES 256u
+#define SINK_HEAD_BYTES 512u
+_Static_assert((AVI_HEAD_BYTES + AVI_SOUND_HEAD_BYTES) <= SINK_HEAD_BYTES,
+               "export_sink.c: the room of a head must hold the head of an AVI with sound");
+_Static_assert((AVI_SOUND_STEP == MOV_SOUND_STEP) && (AVI_SOUND_STEP == (AUDIO_CHANNELS * sizeof(embed_i16))) &&
+                   (AVI_CHUNK_BYTES <= 16u),
+               "export_sink.c: a sample of a video must be one of the mixer, and a chunk must fit its room");
 
 _Static_assert((PSD_NORMAL == REDDO2D_BLEND_NORMAL) && (PSD_ADDITIVE == REDDO2D_BLEND_ADDITIVE) &&
                    (PSD_MULTIPLY == REDDO2D_BLEND_MULTIPLY) && (PSD_SCREEN == REDDO2D_BLEND_SCREEN) &&
                    (PSD_HEAD_BYTES <= SINK_HEAD_BYTES),
                "export_sink.c: the blend codes of a slot must be those of a layer, and the head must fit its room");
 
+// 1 where `settings` make a video
+static int sink_video(const Reddo2dExportSettings *settings)
+{
+    return (settings->format == REDDO2D_FORMAT_AVI) || (settings->format == REDDO2D_FORMAT_MOV);
+}
+
 // 1 where the format or the encoding of `settings` writes each frame as JPEG
 static int sink_jpeg(const Reddo2dExportSettings *settings)
 {
-    const int video = (settings->format == REDDO2D_FORMAT_AVI) || (settings->format == REDDO2D_FORMAT_MOV);
-    return (settings->format == REDDO2D_FORMAT_JPEG) || (video && (settings->encoding == REDDO2D_ENCODING_JPEG));
+    return (settings->format == REDDO2D_FORMAT_JPEG) ||
+           (sink_video(settings) && (settings->encoding == REDDO2D_ENCODING_JPEG));
 }
 
 // 1 where the format or the encoding of `settings` writes the pixels of each frame with no code
 static int sink_raw(const Reddo2dExportSettings *settings)
 {
-    const int video = (settings->format == REDDO2D_FORMAT_AVI) || (settings->format == REDDO2D_FORMAT_MOV);
-    return video && (settings->encoding == REDDO2D_ENCODING_RAW);
+    return sink_video(settings) && (settings->encoding == REDDO2D_ENCODING_RAW);
 }
 
 // the number `value` of the settings as a whole number from `least` to `most`
@@ -56,6 +66,18 @@ static unsigned int sink_whole(double value, unsigned int least, unsigned int mo
     const double kept = (value < (double)least) ? (double)least : ((value > (double)most) ? (double)most : value);
     // a number between two unsigned ints fits one
     return (unsigned int)(kept + 0.5);
+}
+
+// the frames in a second that the head of a video of `settings` gives
+static unsigned int sink_rate(const Reddo2dExportSettings *settings)
+{
+    return sink_whole(settings->fps, 1u, AVI_RATE_MAX);
+}
+
+unsigned long long reddo2d_export_sink_samples(const Reddo2dExportSinkCfg *args)
+{
+    // the count of the frames widens before the product
+    return ((unsigned long long)args->count * REDDO2D_EXPORT_SOUND_RATE) / sink_rate(args->settings_read);
 }
 
 // The level of the deflate of the settings. A Compression of 0 puts the pixels with no code
@@ -144,6 +166,9 @@ unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args)
                                 .height = args->height,
                                 .frames = args->frames,
                                 .sizes = args->sizes,
+                                .sounds = args->sounds,
+                                .track = sink_video(settings) ? args->track : NULL,
+                                .sound_room = args->sound_room,
                                 .names = args->names};
     if (!EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = sink->path, .src = args->path, .cap = REDDO2D_ART_PATH))
     {
@@ -157,10 +182,11 @@ unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args)
         answer = EMBED_CALL(formats_gif.head, GifCfg, .width = args->width, .height = args->height,
                             .forever = settings->forever != 0u, .out = head, .room = sizeof(head), .size_out = &size);
     }
-    else if ((settings->format == REDDO2D_FORMAT_AVI) || (settings->format == REDDO2D_FORMAT_MOV))
+    else if (sink_video(settings))
     {
         // the head of a video goes over these bytes at the close
-        size = (settings->format == REDDO2D_FORMAT_AVI) ? AVI_HEAD_BYTES : MOV_HEAD_BYTES;
+        const unsigned long long sound = (sink->track != NULL) ? AVI_SOUND_HEAD_BYTES : 0ULL;
+        size = (settings->format == REDDO2D_FORMAT_AVI) ? (AVI_HEAD_BYTES + sound) : MOV_HEAD_BYTES;
     }
     if (settings->format == REDDO2D_FORMAT_PSD)
     {
@@ -250,7 +276,32 @@ static unsigned int sink_encoded(const Reddo2dExportSinkCfg *args, unsigned int 
     return (answer == AVI_WRITTEN) ? REDDO2D_READ : REDDO2D_RANGE;
 }
 
-// The frame of a video put `times` times, with its bytes at `sizes`
+// The sound of the frame `frame` of the video `sink` taken from its track and put after the frame, with its bytes at
+// `sounds`. An AVI has it in a chunk
+static unsigned int sink_sound_put(Reddo2dExportSink *sink, unsigned int frame)
+{
+    const int chunked = sink->settings->format == REDDO2D_FORMAT_AVI;
+    const Reddo2dExportSinkCfg from = {.settings_read = sink->settings, .count = frame};
+    const Reddo2dExportSinkCfg to = {.settings_read = sink->settings, .count = frame + 1u};
+    // a frame lasts a second at most, and its samples fit the room
+    const unsigned int count = (unsigned int)(reddo2d_export_sink.samples(&to) - reddo2d_export_sink.samples(&from));
+    // the samples start 16 bytes into the room, and thus lie at a multiple of their size
+    unsigned char *const samples = sink->sound_room + 16u;
+    EMBED_CALL(reddo2d_soundtrack.mixed, Reddo2dSoundtrackCfg, .track = sink->track,
+               .out = (embed_i16 *)(void *)samples, .count = count);
+    sink->sounds[frame] = count * AVI_SOUND_STEP;
+    if (!chunked)
+    {
+        return sink_grown(sink, samples, sink->sounds[frame]);
+    }
+    unsigned long long size = 0ULL;
+    const unsigned int put = EMBED_CALL(formats_avi.frame, AviCfg, .bytes = sink->sounds[frame], .sound = 1,
+                                        .out = samples - AVI_CHUNK_BYTES,
+                                        .room = REDDO2D_EXPORT_SOUND_BYTES - 16u + AVI_CHUNK_BYTES, .size_out = &size);
+    return (put == AVI_WRITTEN) ? sink_grown(sink, samples - AVI_CHUNK_BYTES, size) : REDDO2D_TOO_LARGE;
+}
+
+// The frame of a video put `times` times, with its bytes at `sizes`. The sound of each time follows it
 static unsigned int sink_video_put(const Reddo2dExportSinkCfg *args)
 {
     Reddo2dExportSink *const sink = args->sink;
@@ -272,6 +323,7 @@ static unsigned int sink_video_put(const Reddo2dExportSinkCfg *args)
         // as above, the bytes of a frame fit
         sink->sizes[sink->put + time] = (unsigned int)data;
         answer = sink_grown(sink, args->out, size);
+        answer = ((answer == REDDO2D_READ) && (sink->track != NULL)) ? sink_sound_put(sink, sink->put + time) : answer;
     }
     return answer;
 }
@@ -471,9 +523,14 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
     Reddo2dExportSink *const sink = args->sink;
     const Reddo2dExportSettings *const settings = sink->settings;
     const int chunked = settings->format == REDDO2D_FORMAT_AVI;
-    const unsigned long long room = chunked ? (AVI_CHUNK_BYTES + ((unsigned long long)AVI_INDEX_BYTES * sink->put))
-                                            : (MOV_END_BYTES + ((unsigned long long)MOV_SIZE_BYTES * sink->put));
-    // an export has a bound on its frames, and 16 bytes for each fit a size
+    const int sound = sink->track != NULL;
+    const unsigned int *const sounds = sound ? sink->sounds : NULL;
+    // the bytes of the end, and its bytes for each frame
+    const unsigned long long whole_bytes = chunked ? AVI_CHUNK_BYTES : (sound ? MOV_SOUND_END_BYTES : MOV_END_BYTES);
+    const unsigned long long each =
+        chunked ? (AVI_INDEX_BYTES * (sound ? 2u : 1u)) : (sound ? MOV_SOUND_SIZE_BYTES : MOV_SIZE_BYTES);
+    const unsigned long long room = whole_bytes + (each * sink->put);
+    // an export has a bound on its frames, and 32 bytes for each fit a size
     unsigned char *const end = g_platform_guard->temporary_buf_alloc((size_t)room, args->owner);
     if (end == NULL)
     {
@@ -482,7 +539,7 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
     unsigned char head[SINK_HEAD_BYTES];
     unsigned long long end_size = 0ULL;
     unsigned long long head_size = 0ULL;
-    const unsigned int rate = sink_whole(settings->fps, 1u, AVI_RATE_MAX);
+    const unsigned int rate = sink_rate(settings);
     int whole = 0;
     if (chunked)
     {
@@ -494,6 +551,8 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
                                                                                   : AVI_PNG,
                       .frames = sink->put,
                       .sizes = sink->sizes,
+                      .sounds = sounds,
+                      .sound_rate = REDDO2D_EXPORT_SOUND_RATE,
                       .out = end,
                       .room = room,
                       .size_out = &end_size};
@@ -514,6 +573,8 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
                       .forever = settings->forever != 0u,
                       .frames = sink->put,
                       .sizes = sink->sizes,
+                      .sounds = sounds,
+                      .sound_rate = REDDO2D_EXPORT_SOUND_RATE,
                       .out = end,
                       .room = room,
                       .size_out = &end_size};

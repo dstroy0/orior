@@ -185,6 +185,7 @@ static const SettingRow s_rows[] = {
     SETTING_WORD_AT(SETTING_GIF, "alphaDitherOption", alpha_dither_option, s_range_words),
     SETTING_AT(SETTING_NUMBER, SETTING_QUALITY, "quality", quality),
     SETTING_AT(SETTING_TRUTH, SETTING_GIF, "transparency", transparent),
+    SETTING_AT(SETTING_TRUTH, SETTING_VIDEO, "audio", audio),
     SETTING_AT(SETTING_TRUTH, SETTING_REPEAT, "repeat", forever),
     SETTING_AT(SETTING_TRUTH, SETTING_RENDER, "pad", pad),
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "msaa", msaa),
@@ -321,7 +322,8 @@ static const Reddo2dExportSettings s_defaults = {.nonessential = 1u,
                                                  .alpha_dither = 0.4,
                                                  .alpha_dither_type = 1u,
                                                  .quality = 90.0,
-                                                 .transparent = 1u};
+                                                 .transparent = 1u,
+                                                 .audio = 1u};
 
 void reddo2d_export_settings_begun(const Reddo2dExportSettingsCfg *args)
 {
