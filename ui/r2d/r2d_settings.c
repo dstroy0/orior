@@ -173,3 +173,31 @@ void r2d_scene_put(const char *folder, const char *key)
     }
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
+
+int r2d_scene_saved(const R2d *r2d, char *reason, unsigned long long capacity)
+{
+    char folder[PATH_MAX_LEN];
+    char key[PATH_MAX_LEN + sizeof(SCENE_KEY)];
+    // a state that never came back stays as orior's folder has it
+    if (!r2d->game || !r2d->scene_begun || !r2d_scene_keyed(r2d, key, sizeof(key), folder))
+    {
+        return 1;
+    }
+    const unsigned long long room = EMBED_CALL(r2d_scene_state.room, R2dSceneStateCfg, .length = 0u);
+    char *const text = g_platform_guard->temporary_buf_alloc(room, g_view_owner);
+    if (text == NULL)
+    {
+        return 1;
+    }
+    VerbaLinea line = mmgr_line_over(text, room);
+    VerbaLinea why = mmgr_line_over(reason, capacity);
+    const int saved = !EMBED_CALL(r2d_scene_state.written, R2dSceneStateCfg, .out = &line) ||
+                      (mmgr_line_finish(&line) == 0ULL) ||
+                      state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = text, .err_msg = &why});
+    if (!saved)
+    {
+        (void)mmgr_line_finish(&why);
+    }
+    g_platform_guard->buf_release(text, g_view_owner);
+    return saved;
+}

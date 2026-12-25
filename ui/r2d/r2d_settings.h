@@ -89,4 +89,8 @@ int r2d_scene_keyed(const R2d *r2d, char *key, size_t capacity, char *folder);
 // the state of the key `key` in `folder` put into the open editor
 void r2d_scene_put(const char *folder, const char *key);
 
+// The state of the open game saved under its key in orior's folder. 1, or 0 with the reason in the `capacity` bytes of
+// `reason`. A game that does not show its scene, and a state that does not write, give 1 and save nothing
+int r2d_scene_saved(const R2d *r2d, char *reason, unsigned long long capacity);
+
 #endif

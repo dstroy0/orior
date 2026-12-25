@@ -332,3 +332,68 @@ int r2d_middle_of(int from, unsigned int over, unsigned int size)
     // a window's sides are far inside what an int represents
     return from + (((int)over - (int)size) / 2);
 }
+
+R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y, unsigned long long now_ms)
+{
+    static const char *const s_control_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
+    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = r2d);
+    R2dTipPlace place = {NULL, NULL, {x, y, 1, 1}, 0};
+    unsigned int at = 0u;
+    const unsigned int control = EMBED_CALL(window_controls.hit, ControlsCfg, .frame = &r2d->frame, .x = x, .y = y);
+    if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
+                   .frame = &r2d->frame, .x = x, .y = y, .at_pointer = &at) &&
+        (at < set->count))
+    {
+        CommandLineItem item;
+        place.label = command_line_message(set->tools[at].label);
+        place.keys = menus_named(&(MenusCfg){.name = set->tools[at].command, .item = &item}) ? item.keys : "";
+        place.anchor = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &r2d->chrome.side_menu,
+                                  .frame = &r2d->frame, .at = at);
+        place.beside = 1;
+    }
+    else if (control < WINDOW_CONTROLS)
+    {
+        place.label = command_line_message(s_control_labels[control]);
+        place.anchor = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = control);
+    }
+    else if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg, .wordmark_read = &r2d->chrome.wordmark,
+                        .frame = &r2d->frame, .x = x, .y = y, .now_ms = now_ms))
+    {
+        place.label = "orior";
+        place.anchor = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = now_ms);
+    }
+    else
+    {
+        const char *command = NULL;
+        const Input pointed = {.type = INPUT_MOVED, .x = x, .y = y};
+        CommandLineItem item;
+        place.label = EMBED_CALL(r2d_toolbar_tip, R2dReadCfg, .r2d = r2d, .input = &pointed, .rects_out = &place.anchor,
+                                 .command_out = &command);
+        place.keys = ((command != NULL) && menus_named(&(MenusCfg){.name = command, .item = &item})) ? item.keys : NULL;
+    }
+    return place;
+}
+
+R2dToolsLit r2d_tools_lit_of(const R2d *r2d)
+{
+    const R2dSkeletonEditorShown *const shown = &r2d->shown;
+    const int preferring = r2d->preferences_view.preferences.displayed;
+    if (r2d->game)
+    {
+        const int batching = EMBED_CALL(r2d_game_editor.batching, R2dGameEditorCfg, .key = NULL);
+        const int profiling = EMBED_CALL(r2d_game_editor.profiling, R2dGameEditorCfg, .key = NULL);
+        return (R2dToolsLit){SIDE_MENU_NONE, SIDE_MENU_NONE, SIDE_MENU_NONE,
+                             (batching ? (1u << R2D_GAME_TOOL_BATCHING) : 0u) |
+                                 (profiling ? (1u << R2D_GAME_TOOL_PROFILER) : 0u) |
+                                 (preferring ? (1u << R2D_GAME_TOOL_PREFERENCES) : 0u)};
+    }
+    const R2dSkeletonPane *const panes = shown->panes.pane;
+    return (R2dToolsLit){(shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE,
+                         (shown->mode != R2D_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
+                         : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
+                                                                      : (int)R2D_TOOL_DOPESHEET,
+                         (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE,
+                         ((panes[R2D_SKELETON_PANE_PREVIEW].open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
+                             ((panes[R2D_SKELETON_PANE_WEIGHTS].open != 0) ? (1u << R2D_TOOL_WEIGHTS) : 0u) |
+                             (preferring ? (1u << R2D_TOOL_PREFERENCES) : 0u)};
+}

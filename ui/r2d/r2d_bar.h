@@ -127,6 +127,32 @@ unsigned int r2d_tool_of(const R2dReadCfg *args);
 // the tool `at` of the strip of a skeleton used. The editor works on the view that it shows
 void r2d_tools_skeleton_used(unsigned int at);
 
+// The tip of a place in the window. This is its label, its keys and the rectangle that it stands by. `beside` is 1
+// where the tip stands beside a tool of the strip. The label is NULL where the place has no tip
+typedef struct
+{
+    const char *label;
+    const char *keys;
+    Rect anchor;
+    int beside;
+} R2dTipPlace;
+
+// the tip of the place x, y of the window of `r2d` at the time `now_ms`
+R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y, unsigned long long now_ms);
+
+// The tools of the strip that show as on. These are the tool of the mode, the tool of the view at the foot and the
+// tool at the right. Each is SIDE_MENU_NONE where none is on. Then one bit for each floating window that is open
+typedef struct
+{
+    int displayed;
+    int foot;
+    int right;
+    unsigned int window_lit;
+} R2dToolsLit;
+
+// the tools of the strip of `r2d` that show as on, from what the editor shows
+R2dToolsLit r2d_tools_lit_of(const R2d *r2d);
+
 // the place of a window whose side is `size`, in the middle of the side `over` that starts at `from`
 int r2d_middle_of(int from, unsigned int over, unsigned int size);
 
