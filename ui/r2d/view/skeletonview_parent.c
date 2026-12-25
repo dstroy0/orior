@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_parent.c: a drag of a row of the tree onto another row, as in Spine. A bone that drops on another bone
-// goes under it. An attachment that drops on another attachment gives it its transform. The copy and the paste of the
-// transforms do that, and the paste asks for World or Local (skeletonview_paste.c). The row under the pointer has a
-// frame until the release.
+// goes under it, and a `slot` goes to the bone. An attachment that drops on another attachment gives it its transform.
+// The copy and the paste of the transforms do that, and the paste asks for World or Local (skeletonview_paste.c). The
+// row under the pointer has a frame until the release.
 //
 // An audio file drops on an event. An image drops on a bone, a `slot`, an attachment or a skin placeholder, and on the
 // viewport, which then has the frame. The selected files go together (skeleton_editor.c).
@@ -13,7 +13,7 @@
 // constraints. The skin then takes the record.
 //
 //
-// While Set Parent is on for a bone or an image, a press on a bone in the viewport gives the new parent. A
+// While Set Parent is on for a bone, a `slot` or an image, a press on a bone in the viewport gives the new parent. A
 // press on no bone does nothing (skeleton_editor.c)
 #include "skeletonview_internal.h"
 
@@ -124,6 +124,10 @@ static unsigned int parent_row_found(const SkeletonviewCtx *args)
     {
         return (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? row : REDDO2D_NONE;
     }
+    if (from->kind == REDDO2D_TREE_SLOT)
+    {
+        return (shown->tree[row].kind == REDDO2D_TREE_BONE) ? row : REDDO2D_NONE;
+    }
     if (parent_records(from) != REDDO2D_NONE)
     {
         // a constraint under a skin has the depth of a record under its group, and it takes no folder
@@ -226,7 +230,10 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
     }
     else if (drag.over != REDDO2D_NONE)
     {
-        (void)EMBED_CALL(r2d_skeleton_parent.bone_put, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.over);
+        const int slots = (drag.from < args->shown->rows) && (args->shown->tree[drag.from].kind == REDDO2D_TREE_SLOT);
+        unsigned int (*const put)(const R2dSkeletonEditorCfg *) =
+            slots ? r2d_skeleton_parent.slots_put : r2d_skeleton_parent.bone_put;
+        (void)EMBED_CALL(put, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.over);
     }
     return drag.held;
 }
@@ -234,7 +241,8 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
 unsigned int skeletonview_parent_viewport_press(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
-    if ((shown->parenting != R2D_SKELETON_PARENTING_BONE) && (shown->parenting != R2D_SKELETON_PARENTING_IMAGE))
+    if ((shown->parenting != R2D_SKELETON_PARENTING_BONE) && (shown->parenting != R2D_SKELETON_PARENTING_IMAGE) &&
+        (shown->parenting != R2D_SKELETON_PARENTING_SLOT))
     {
         return WORK_PASSED;
     }

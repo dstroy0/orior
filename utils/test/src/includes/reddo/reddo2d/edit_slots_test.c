@@ -162,6 +162,74 @@ static int boned(const char *text, size_t length, const char *parent, const char
     return same && (made != REDDO2D_NONE) && (s_skeleton.bones[made].line == line);
 }
 
+// 1 where the slots of the bits `picks` of `text` go to the bone `parent`, and the text changes to `whole`. With NULL
+// in `whole` the move is a refusal
+static int parented(const char *text, size_t length, const char *parent, unsigned long long picks, const char *whole)
+{
+    static char s_put[CHECK_TEXT];
+    static char s_new[CHECK_TEXT];
+    const unsigned long long words[REDDO2D_SLOTS / 64u] = {picks};
+    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    unsigned int places[2] = {REDDO2D_NONE, REDDO2D_NONE};
+    // a text of the check is a few hundred bytes
+    const unsigned int size = (unsigned int)length;
+    const int made = text_read(text, size) &&
+                     EMBED_CALL(reddo2d_edit_bone.slots_parented, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
+                                .text = text, .length = size, .bone = place_of(parent), .vertex_picks = words,
+                                .out = &out, .places_out = places, .owner = g_view_owner);
+    if (!made || (whole == NULL))
+    {
+        return !made && (whole == NULL);
+    }
+    VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
+    const size_t after = line_byte(text, length, places[1]);
+    (void)mmgr_line_put_n(&joined, text, line_byte(text, length, places[0]));
+    (void)mmgr_line_put_n(&joined, s_put, out.at);
+    (void)mmgr_line_put_n(&joined, text + after, length - after);
+    // the joined text is no longer than its room
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = sizeof(s_new)) &&
+           text_read(s_new, (unsigned int)joined.at);
+}
+
+// Set Parent of slots. Their names follow in each statement, and a name that something else has takes a number
+static void parented_checked(void)
+{
+    static const char s_hats[] = "skeleton t\n"
+                                 "bone root\n"
+                                 "bone root.arm x 4\n"
+                                 "bone root.leg x 2\n"
+                                 "slot root.arm.hat attachment hat\n"
+                                 "slot root.leg.hat\n"
+                                 "slot root.arm.cuff\n"
+                                 "skin default\n"
+                                 "attachment root.arm.hat.hat region width 4 height 4\n"
+                                 "end\n"
+                                 "animation bend\n"
+                                 "time 0\n"
+                                 "root.arm.hat.attachment(hat)\n"
+                                 "end\n";
+    static const char s_moved[] = "skeleton t\n"
+                                  "bone root\n"
+                                  "bone root.arm x 4\n"
+                                  "bone root.leg x 2\n"
+                                  "slot root.leg.hat2 attachment hat\n"
+                                  "slot root.leg.hat\n"
+                                  "slot root.leg.cuff\n"
+                                  "skin default\n"
+                                  "attachment root.leg.hat2.hat region width 4 height 4\n"
+                                  "end\n"
+                                  "animation bend\n"
+                                  "time 0\n"
+                                  "root.leg.hat2.attachment(hat)\n"
+                                  "end\n";
+    cli_check(parented(s_hats, sizeof(s_hats) - 1u, "root.leg", 5ULL, s_moved),
+              "slots go to another bone, and what names them follows");
+    cli_check(parented(s_hats, sizeof(s_hats) - 1u, "root.leg", 7ULL, s_moved),
+              "a `slot` that the bone has already keeps its name");
+    cli_check(parented(s_hats, sizeof(s_hats) - 1u, "root.leg", 2ULL, NULL),
+              "a move of a `slot` to its own bone changes nothing");
+}
+
 // The key color of the slots sleeve and palm: one run of the text from the first of them to the last. The `slot` with
 // no word gives up its key
 static void keyed_checked(void)
@@ -212,6 +280,7 @@ int program_main(int word_count, char **words)
               "a `slot` that stays keeps its own bone");
     cli_check(!boned(s_nested, sizeof(s_nested) - 1u, "root", "root.cuff", 2ULL, s_nested_moved, "root.cuff2"),
               "a first `slot` that is not among the slots is a refusal");
+    parented_checked();
     keyed_checked();
     return cli_on_check();
 }

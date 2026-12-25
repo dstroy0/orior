@@ -30,6 +30,8 @@
 // New Bone comes after the new attachments of a bone. Then come Set Parent for a bone that is no root, and Split for a
 // bone with a length
 #define PROPERTIES_BONE_WORDS (PROPERTIES_NEW_WORDS + 1u)
+// Set Parent of a `slot` comes after its New Skin Placeholder and the new attachments
+#define PROPERTIES_SLOT_PARENT (PROPERTIES_NEW_WORDS + 1u)
 #define PROPERTIES_MESH_TURN 0u
 #define PROPERTIES_MESH_WIREFRAME 1u
 #define PROPERTIES_MESH_EDIT 2u
@@ -48,7 +50,7 @@ static const char *const s_property_words[PROPERTIES_SETS][PROPERTIES_SET_WORDS]
     {"", "", "", "", "", "", "", ""},
     {"Edit Path", "Closed", "Constant Speed", "", "", "", "", ""},
     {"New Skin", "", "", "", "", "", "", ""},
-    {"New Skin Placeholder", "New Bounding Box", "New Clipping", "New Path", "New Point", "", "", ""},
+    {"New Skin Placeholder", "New Bounding Box", "New Clipping", "New Path", "New Point", "Set Parent", "", ""},
     {"Add to Skin", "New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", "Split"},
     {"Remove", "", "", "", "", "", "", ""},
     {"", "", "", "", "", "", "", ""},
@@ -121,8 +123,9 @@ static unsigned int properties_own(const R2dSkeletonEditorShown *shown)
     {
         return s_property_counts[set] + bones;
     }
+    // the new attachments of a `slot` and its Set Parent both stand in setup mode
     const unsigned int after =
-        (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? meshes : (news ? PROPERTIES_NEW_WORDS : 0u);
+        (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? meshes : (news ? PROPERTIES_SLOT_PARENT : 0u);
     return parents ? PROPERTIES_PATH_WORDS : (s_property_counts[set] + after);
 }
 
@@ -274,6 +277,10 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     {
         on[0] = shown->parenting;
     }
+    if (set == R2D_SKELETON_PROPERTIES_SLOT)
+    {
+        on[PROPERTIES_SLOT_PARENT] = shown->parenting;
+    }
     if (set == R2D_SKELETON_PROPERTIES_ANIMATION)
     {
         on[PROPERTIES_ANIMATION_LAYERED] = shown->animation_layered;
@@ -353,6 +360,11 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     {
         return EMBED_CALL(r2d_skeleton_tree.exported, R2dSkeletonEditorCfg, .key = args->shown->key) ? WORK_EDITED
                                                                                                      : WORK_TAKEN;
+    }
+    if ((set == R2D_SKELETON_PROPERTIES_SLOT) && (index == (R2D_SKELETONVIEW_PROPERTIES + PROPERTIES_SLOT_PARENT)))
+    {
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
     }
     const int second = (index != R2D_SKELETONVIEW_PROPERTIES) &&
                        ((set == R2D_SKELETON_PROPERTIES_SLOT) || (set == R2D_SKELETON_PROPERTIES_LINK));

@@ -10,6 +10,9 @@
 //
 // The new bone has no transform of its own yet, and the move after this one gives it its place.
 //
+// Set Parent of Spine for slots is the same change with no new bone: the slots go to a bone of the skeleton.
+//
+//
 // The change is one run of the text, from the first line that changes to the last
 #include "edit_internal.h"
 
@@ -91,6 +94,18 @@ static int slots_name_free(const Reddo2dEditCfg *args, const char *name)
     return vacant;
 }
 
+// 1 where no `slot` before the `slot` `slot` has its new chain in the walk
+static int slots_chain_own(const SlotsWalk *walk, unsigned int slot)
+{
+    int own = 1;
+    for (unsigned int before = 0u; own && (before < slot); before += 1u)
+    {
+        own = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = walk->chains[before], .other = walk->chains[slot],
+                         .cap = REDDO2D_CHAIN_BYTES) == EMBED_FALSE;
+    }
+    return own;
+}
+
 // The name of the new bone and the new chain of each `slot` that moves. 1, or 0 where a chain is too long
 static int slots_named(SlotsWalk *walk)
 {
@@ -114,15 +129,34 @@ static int slots_named(SlotsWalk *walk)
         for (unsigned int number = 1u; fits && !own && (number <= names); number += 1u)
         {
             fits = slots_chain_put(walk->bone, slots_link(skeleton->slots[slot].name), number, walk->chains[slot]);
-            own = 1;
-            for (unsigned int before = 0u; own && (before < slot); before += 1u)
-            {
-                own = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = walk->chains[before], .other = walk->chains[slot],
-                                 .cap = REDDO2D_CHAIN_BYTES) == EMBED_FALSE;
-            }
+            own = slots_chain_own(walk, slot);
         }
     }
     return vacant && fits;
+}
+
+// The new chain of each `slot` that moves to the bone of the arguments, with a number after a link that something else
+// has. 1, or 0 where a chain is too long
+static int slots_parent_named(SlotsWalk *walk)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    // each name of the file takes at most one of the names that the walk tries, and thus one past their count is free
+    const unsigned int names = skeleton->count.bones + skeleton->count.constraints + skeleton->count.slots + 1u;
+    int fits = 1;
+    for (unsigned int slot = 0u; fits && (slot < skeleton->count.slots); slot += 1u)
+    {
+        walk->chains[slot][0] = '\0';
+        int own = !slots_moved(args, slot);
+        for (unsigned int number = 1u; fits && !own && (number <= names); number += 1u)
+        {
+            fits = slots_chain_put(skeleton->bones[args->bone].name, slots_link(skeleton->slots[slot].name), number,
+                                   walk->chains[slot]);
+            own = fits && slots_name_free(args, walk->chains[slot]) && slots_chain_own(walk, slot);
+        }
+        fits = fits && own;
+    }
+    return fits;
 }
 
 // The `slot` that moves whose chain is the longest front of `name` that names a thing. The bytes of the front go into
@@ -273,6 +307,42 @@ static void slots_walked(SlotsWalk *walk)
         // the last bone ends the text
         slots_bone_put(walk, at);
     }
+}
+
+int reddo2d_edit_bone_slots_parented(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if (args->bone >= skeleton->count.bones)
+    {
+        return 0;
+    }
+    // a `slot` that the bone has already keeps its chain
+    unsigned long long picks[REDDO2D_SLOTS / 64u] = {0ULL};
+    unsigned int count = 0u;
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        const int moves = slots_moved(args, slot) && (skeleton->slots[slot].bone != args->bone);
+        picks[slot / 64u] |= (moves ? 1ULL : 0ULL) << (slot % 64u);
+        count += moves ? 1u : 0u;
+    }
+    Reddo2dEditCfg own = *args;
+    own.vertex_picks = picks;
+    // the lines of a text count from 1, and thus the walk puts no bone
+    SlotsWalk walk = {.args = &own, .line = 0u};
+    walk.chains = (count != 0u) ? g_platform_guard->temporary_buf_alloc(
+                                      (unsigned long long)REDDO2D_SLOTS * REDDO2D_CHAIN_BYTES, args->owner)
+                                : NULL;
+    if (walk.chains == NULL)
+    {
+        return 0;
+    }
+    const int named = slots_parent_named(&walk);
+    if (named)
+    {
+        slots_walked(&walk);
+    }
+    g_platform_guard->buf_release(walk.chains, args->owner);
+    return named && walk.begun && (mmgr_line_ok(args->out) != EMBED_FALSE);
 }
 
 int reddo2d_edit_bone_slotted(const Reddo2dEditCfg *args)

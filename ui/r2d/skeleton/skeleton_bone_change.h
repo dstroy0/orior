@@ -19,6 +19,9 @@ void r2d_skeleton_bone_change_grown(const R2dSkeletonBoneChangeCfg *args);
 // A new bone under the bone `bone` that takes the slots with a bit in `slot_picks_read`, and the name of the `slot`
 // `slot`. The place in the new text of the bone that each `slot` had goes into `rode_out`. 1, or 0 for no change
 int r2d_skeleton_bone_change_slotted(const R2dSkeletonBoneChangeCfg *args);
+// The slots with a bit in `slot_picks_read` moved to the bone `bone`. The cursor stays with the `slot` `slot`, and the
+// bone that each `slot` had goes into `rode_out`
+void r2d_skeleton_bone_change_slots_parented(const R2dSkeletonBoneChangeCfg *args);
 // The tip of the bone `bone` of `pose` moved from the place `from_read` to `x`, `y`, with the bits `keep` of the keys.
 // Each bone with a bit in `picks_read` changes its length with it. `touched_out` keeps the bits of the values of each
 // bone that changed since the press
@@ -70,17 +73,20 @@ typedef struct
     void (*made)(const R2dSkeletonBoneChangeCfg *args);
     void (*grown)(const R2dSkeletonBoneChangeCfg *args);
     int (*slotted)(const R2dSkeletonBoneChangeCfg *args);
+    void (*slots_parented)(const R2dSkeletonBoneChangeCfg *args);
     void (*stretched)(const R2dSkeletonBoneChangeCfg *args);
     unsigned int (*moving)(const R2dSkeletonBoneChangeCfg *args);
     void (*parented)(const R2dSkeletonBoneChangeCfg *args);
     void (*split)(const R2dSkeletonBoneChangeCfg *args);
     void (*compensated)(const R2dSkeletonBoneChangeCfg *args);
 } R2dSkeletonBoneChangeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonBoneChangeNs, made, grown, slotted, stretched, moving, parented, split, compensated);
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneChangeNs, made, grown, slotted, slots_parented, stretched, moving, parented, split,
+                   compensated);
 EMBED_TABLE_STORAGE R2dSkeletonBoneChangeNs r2d_skeleton_bone_change EMBED_UNUSED = {
     .made = r2d_skeleton_bone_change_made,
     .grown = r2d_skeleton_bone_change_grown,
     .slotted = r2d_skeleton_bone_change_slotted,
+    .slots_parented = r2d_skeleton_bone_change_slots_parented,
     .stretched = r2d_skeleton_bone_change_stretched,
     .moving = r2d_skeleton_bone_change_moving,
     .parented = r2d_skeleton_bone_change_parented,

@@ -65,15 +65,43 @@ void r2d_skeleton_bone_change_grown(const R2dSkeletonBoneChangeCfg *args)
     r2d_skeleton_bone_change_made(&tip);
 }
 
+// The run of a change that gives slots new chains begun. Each record names two slots at most, and a chain is under
+// REDDO2D_CHAIN_BYTES
+static int bone_change_slots_begun(const R2dSkeletonBoneChangeCfg *args, VerbaLinea *out)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const size_t names = (size_t)skeleton->count.slots + skeleton->count.constraints + skeleton->count.keys +
+                         (2u * (size_t)skeleton->count.attachments);
+    return bone_change_begun(args->run, (size_t)args->run->length + (names * REDDO2D_CHAIN_BYTES) + BONE_CHANGE_ADDS,
+                             out);
+}
+
+void r2d_skeleton_bone_change_slots_parented(const R2dSkeletonBoneChangeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    VerbaLinea out;
+    if ((args->slot >= skeleton->count.slots) || !bone_change_slots_begun(args, &out))
+    {
+        return;
+    }
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        args->rode_out[slot] = skeleton->slots[slot].bone;
+    }
+    unsigned int places[2] = {0u, 0u};
+    const int made = EMBED_CALL(reddo2d_edit_bone.slots_parented, Reddo2dEditCfg, .skeleton_read = skeleton,
+                                .bone = args->bone, .vertex_picks = args->slot_picks_read, .text = args->run->text,
+                                .length = bone_change_length(args->run), .out = &out, .places_out = places,
+                                .owner = args->run->owner);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
+               .line = made ? skeleton->slots[args->slot].line : 0u);
+}
+
 int r2d_skeleton_bone_change_slotted(const R2dSkeletonBoneChangeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    // each record names two slots at most, and a chain is under REDDO2D_CHAIN_BYTES
-    const size_t names = (size_t)skeleton->count.slots + skeleton->count.constraints + skeleton->count.keys +
-                         (2u * (size_t)skeleton->count.attachments);
     VerbaLinea out;
-    if (!bone_change_begun(args->run, (size_t)args->run->length + (names * REDDO2D_CHAIN_BYTES) + BONE_CHANGE_ADDS,
-                           &out))
+    if (!bone_change_slots_begun(args, &out))
     {
         return 0;
     }

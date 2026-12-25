@@ -906,11 +906,8 @@ static void skeleton_editor_visible_keying(void);
 static int skeleton_editor_visible_put(const R2dSkeletonKeyPutCfg *put);
 // The put of keys ended. The changes that it keyed go where `written` is 1 (skeleton_editor.c)
 static void skeleton_editor_visible_keyed(int written);
-// The value `word` for the key `key_word` of the statement of the `slot` `slot` in the text of the view `key`, NULL to
-// take the key out. `drag` is the step of undo. 1 where the text changed (skeleton_editor.c)
-static int skeleton_editor_slot_word_put(const char *key, unsigned int slot, const char *key_word, const char *word,
-                                         unsigned int drag);
-// The same for the statement at the line `line` from 1 of that text (skeleton_editor.c)
+// The value `word` for the key `key_word` of the statement at the line `line` from 1 of the text of the view `key`,
+// NULL to take the key out. `drag` is the step of undo. 1 where the text changed (skeleton_editor.c)
 static int skeleton_editor_line_word_put(const char *key, unsigned int line, const char *key_word, const char *word,
                                          unsigned int drag);
 // The statement of a new event put into the text of the view `key`. The answer is its line, 0 for none
@@ -1113,6 +1110,12 @@ static int skeleton_editor_run_stayed(const char *key, R2dSkeletonRun *run,
                                       void (*use)(const Reddo2dSkeleton *skeleton, void *context), void *context);
 // 1 where Set Parent shows for the selected bones, and 1 while it takes the next press (skeleton_editor.c)
 static int skeleton_editor_bone_parents(void);
+// 1 where Set Parent takes the selected slots, and 1 while it is on for them (skeleton_editor.c)
+static int skeleton_editor_slot_parents(void);
+static int skeleton_editor_slot_parenting(void);
+// The selected nodes of the tree in the order of their kinds and their places, in a cell of the temporary tier, with
+// their count. A folder gives each of its records. NULL where the pool has no cell (skeleton_editor.c)
+static unsigned int *tree_nodes_taken(unsigned int *count_out);
 static int skeleton_editor_bone_parenting(void);
 // The bone whose properties show: that of the cursor, or the first selected bone, or REDDO2D_NONE. Then come whether
 // the bone `bone` is a root, and the count of the bones of the text (skeleton_editor.c)
@@ -2039,11 +2042,12 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .choosing_kind = skeleton_editor_choose_kind(),
         .choosing_path = skeleton_editor_constraint_path(),
         .constraint_kinds = skeleton_editor_choose_offered(),
-        .parenting =
-            skeleton_editor_image_parenting()
-                ? R2D_SKELETON_PARENTING_IMAGE
-                : (skeleton_editor_parenting() ? R2D_SKELETON_PARENTING_ATTACHMENT
-                                               : (skeleton_editor_bone_parenting() ? R2D_SKELETON_PARENTING_BONE : 0u)),
+        .parenting = skeleton_editor_image_parenting()
+                         ? R2D_SKELETON_PARENTING_IMAGE
+                         : (skeleton_editor_parenting() ? R2D_SKELETON_PARENTING_ATTACHMENT
+                            : skeleton_editor_slot_parenting()
+                                ? R2D_SKELETON_PARENTING_SLOT
+                                : (skeleton_editor_bone_parenting() ? R2D_SKELETON_PARENTING_BONE : 0u)),
         .bone_parents = skeleton_editor_bone_parents() ? 1u : 0u};
     args->shown_out->tag_count = skeleton_editor_tags_read(&args->shown_out->tags);
     skeleton_editor_bone_keys_shown(&args->shown_out->bone);
@@ -3202,6 +3206,132 @@ unsigned int r2d_skeleton_parent_bone_put(const R2dSkeletonEditorCfg *args)
     skeleton_editor_bone_row_picked(args->key, picks.run.line);
     skeleton_editor_picks_put(picks.picks, picks.run.line);
     return picks.run.line;
+}
+
+// Set Parent of Spine for the selected slots, in setup mode alone. Each `slot` goes to the new bone, and its
+// attachments keep their places in the world. The two writes undo as one step, and the slots stay the selection
+
+// The read of a move of slots: its run, the new bone, the `slot` that keeps the cursor and the bits of the slots. Then
+// comes the bone that each `slot` had
+typedef struct
+{
+    R2dSkeletonRun run;
+    unsigned int bone;
+    unsigned int slot;
+    unsigned long long picks[R2D_SKELETON_SLOT_WORDS];
+    unsigned int rode[REDDO2D_SLOTS];
+} SlotParentRead;
+
+// the vertices of an attachment that goes with its `slot`
+static Reddo2dEditVertices s_slot_vertices;
+
+static int skeleton_editor_slot_parents(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && !editor->skin_adding && (editor->slot_picked != REDDO2D_NONE);
+}
+
+static int skeleton_editor_slot_parenting(void)
+{
+    return s_skeleton_editor.parenting && skeleton_editor_slot_parents();
+}
+
+// the run of the new chains of the slots in `skeleton`
+static void slot_parent_moved(const Reddo2dSkeleton *skeleton, void *context)
+{
+    SlotParentRead *const read = (SlotParentRead *)context;
+    EMBED_CALL(r2d_skeleton_bone_change.slots_parented, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton,
+               .run = &read->run, .bone = read->bone, .slot = read->slot, .slot_picks_read = read->picks,
+               .rode_out = read->rode);
+}
+
+// The run of the attachments of the slots at their new bone in `skeleton`, each at its place in the world. The bone
+// itself has no change
+static void slot_parent_placed(const Reddo2dSkeleton *skeleton, void *context)
+{
+    SlotParentRead *const read = (SlotParentRead *)context;
+    Reddo2dPose *const poses = g_platform_guard->temporary_buf_alloc(2u * sizeof(Reddo2dPose), g_skeleton_owner);
+    if (poses == NULL)
+    {
+        return;
+    }
+    skeleton_editor_posed(skeleton, &poses[0]);
+    unsigned int changed[REDDO2D_BONES] = {0u};
+    unsigned long long picks[R2D_SKELETON_PICK_WORDS] = {0ULL};
+    Reddo2dPoseValues values[REDDO2D_BONES];
+    values[read->bone] = poses[0].bones[read->bone].local;
+    picks[read->bone / 64u] = 1ULL << (read->bone % 64u);
+    if (EMBED_CALL(reddo2d_edit_compensation.posed, Reddo2dEditCfg, .poses = poses, .vertex_picks = picks,
+                   .values_read = values, .options = REDDO2D_COMPENSATE_IMAGES, .changed_out = changed) != 0u)
+    {
+        s_bone_set.count = 0u;
+        s_bone_set.items = 0u;
+        s_bone_set.rode = read->rode;
+        s_bone_set.line = skeleton->slots[read->slot].line;
+        EMBED_CALL(r2d_skeleton_bone_change.compensated, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton,
+                   .run = &read->run, .pose = poses, .set_read = &s_bone_set, .picks_read = picks,
+                   .changed_read = changed, .options = REDDO2D_COMPENSATE_IMAGES, .vertices_out = &s_slot_vertices);
+        s_bone_set.rode = NULL;
+    }
+    g_platform_guard->buf_release(poses, g_skeleton_owner);
+}
+
+// The bits of the slots of the `count` nodes at `nodes` into `picks`. The answer is 1 where one of them is a `slot`
+static int slot_parent_picked(const unsigned int *nodes, unsigned int count, unsigned long long *picks)
+{
+    int held = 0;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const int slot = REDDO2D_SKELETON_KIND(nodes[at]) == REDDO2D_SKELETON_SLOT;
+        const unsigned int place = REDDO2D_SKELETON_INDEX(nodes[at]) % REDDO2D_SLOTS;
+        picks[place / 64u] |= (slot ? 1ULL : 0ULL) << (place % 64u);
+        held = held || slot;
+    }
+    return held;
+}
+
+unsigned int r2d_skeleton_parent_slots_put(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (!skeleton_editor_slot_parents() || (args->at >= editor->rows) ||
+        (editor->tree[args->at].kind != REDDO2D_TREE_BONE))
+    {
+        return 0u;
+    }
+    SlotParentRead read = {.bone = editor->tree[args->at].bone, .slot = editor->slot_picked};
+    unsigned int count = 0u;
+    unsigned int *const nodes = tree_nodes_taken(&count);
+    unsigned int line = 0u;
+    if ((nodes != NULL) && slot_parent_picked(nodes, count, read.picks))
+    {
+        read.run.drag = VIEW_DRAG_BEGUN;
+        skeleton_editor_text_used(args->key, slot_parent_moved, &read, &read.run);
+        line = skeleton_editor_run_put(args->key, &read.run);
+    }
+    if (line != 0u)
+    {
+        read.run = (R2dSkeletonRun){.drag = VIEW_DRAG_MOVED};
+        skeleton_editor_text_used(args->key, slot_parent_placed, &read, &read.run);
+        const unsigned int placed = skeleton_editor_run_put(args->key, &read.run);
+        line = (placed != 0u) ? placed : line;
+        editor->parenting = 0;
+        skeleton_editor_cursor_placed(args->key, line);
+        skeleton_editor_tree_read();
+        EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg,
+                   .at = tree_row_lined(R2D_SKELETON_TREE_KIND(REDDO2D_TREE_SLOT), line));
+        if (count > 1u)
+        {
+            // the slots keep their places in the table, and thus their nodes
+            const unsigned long long none[R2D_SKELETON_PICK_WORDS] = {0ULL};
+            skeleton_editor_picks_put(none, line);
+            skeleton_editor_nodes_put(nodes, count, 1);
+        }
+    }
+    if (nodes != NULL)
+    {
+        g_platform_guard->buf_release(nodes, g_skeleton_owner);
+    }
+    return line;
 }
 
 // the run of a new bone at the tip of the bone on show, in `skeleton`
@@ -7139,8 +7269,6 @@ static unsigned int folder_nodes(unsigned int *nodes)
     return count;
 }
 
-// The selected nodes of the tree in the order of their kinds and their places, in a cell of the temporary tier, with
-// their count. A folder gives each of its records. NULL where the pool has no cell
 static unsigned int *tree_nodes_taken(unsigned int *count_out)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -12365,9 +12493,10 @@ static int skeleton_editor_parenting(void)
 void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
-    const int on = skeleton_editor_parenting() || skeleton_editor_bone_parenting() || skeleton_editor_image_parenting();
-    s_skeleton_editor.parenting =
-        !on && (skeleton_editor_parent_shown() || skeleton_editor_bone_parents() || skeleton_editor_image_parents());
+    const int on = skeleton_editor_parenting() || skeleton_editor_slot_parenting() ||
+                   skeleton_editor_bone_parenting() || skeleton_editor_image_parenting();
+    s_skeleton_editor.parenting = !on && (skeleton_editor_parent_shown() || skeleton_editor_slot_parents() ||
+                                          skeleton_editor_bone_parents() || skeleton_editor_image_parents());
 }
 
 // the run of the move in `skeleton`. A press on the old attachment copies its transform, and one on the placeholder
@@ -12416,6 +12545,10 @@ unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
     if (skeleton_editor_image_parenting())
     {
         return r2d_skeleton_files_dropped(args);
+    }
+    if (skeleton_editor_slot_parenting())
+    {
+        return r2d_skeleton_parent_slots_put(args);
     }
     if (skeleton_editor_bone_parenting())
     {
@@ -19254,26 +19387,62 @@ static int slot_changes_shown(int keys, unsigned int drag)
     return 0;
 }
 
-// The change of the picked `slot` on show, or keyed where Auto Key is on or `keys` is 1. `parts`, `color` and `dark`
-// are those of `slot_change_put`. `drag` is the step of undo. 1 where the text changed
-static int slot_changed(unsigned int parts, unsigned int color, unsigned int dark, int keys, unsigned int drag)
+// The bits of the selected slots into `picks`, with the `slot` of each selected attachment. The answer is the first
+// `slot`, or REDDO2D_NONE
+static unsigned int tint_picked(unsigned long long *picks);
+// The parts `parts` of the color `color`, 0xRRGGBBAA, put on each selected `slot`. `drag` is the step of undo. 1 where
+// the text changed
+static int tint_put(unsigned int parts, unsigned int color, unsigned int drag);
+
+// 1 where the `slot` `slot` has a bit in `picks`
+static int slot_among(const unsigned long long *picks, unsigned int slot)
 {
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    const int keyed = keys || (editor->auto_key != 0);
-    if ((editor->slot_picked >= REDDO2D_SLOTS) || !skeleton_editor_inherit_animates())
+    return ((picks[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL;
+}
+
+// The parts `parts` of each selected `slot` changed on show, or keyed where Auto Key is on or `keys` is 1. Each one has
+// its color. With `dark_read` it takes that dark color where it has Tint Black, and with NULL it keeps its own. `drag`
+// is the step of undo. 1 where the text changed
+static int slots_changed(unsigned int parts, const unsigned int *dark_read, int keys, unsigned int drag)
+{
+    const int keyed = keys || (s_skeleton_editor.auto_key != 0);
+    unsigned long long picks[R2D_SKELETON_SLOT_WORDS] = {0ULL};
+    if (!skeleton_editor_inherit_animates() || (tint_picked(picks) == REDDO2D_NONE))
     {
         return 0;
     }
-    slot_change_put(editor->slot_picked, parts, color, dark, keyed);
+    for (unsigned int slot = 0u; slot < s_slot.count; slot += 1u)
+    {
+        if (!slot_among(picks, slot) || ((dark_read != NULL) && (s_slot.tinted[slot] == 0u)))
+        {
+            continue;
+        }
+        const unsigned int color = EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg,
+                                              .channels = s_slot.now[slot], .count = SLOT_LIGHTS);
+        const unsigned int dark =
+            EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = &s_slot.now[slot][SLOT_LIGHTS],
+                       .count = R2D_SKELETON_SLOT_CHANNELS - SLOT_LIGHTS);
+        slot_change_put(slot, parts, color, (dark_read != NULL) ? *dark_read : dark, keyed);
+    }
     return slot_changes_shown(keyed, drag);
 }
 
-// the word `word` for the key `key_word` in the statement of the picked `slot`, NULL to take the key out
-static int slot_written(const char *key_word, const char *word, unsigned int drag)
+// The word `word` for the key `key_word` in the statement of each selected `slot`, NULL to take the key out. With
+// `tinted` at 1 a `slot` without Tint Black keeps its statement
+static int slots_written(const char *key_word, const char *word, int tinted, unsigned int drag)
 {
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && (editor->slot_picked != REDDO2D_NONE) &&
-           skeleton_editor_slot_word_put(editor->key, editor->slot_picked, key_word, word, drag);
+    R2dSkeletonChangeKeys write = {.run = {.drag = drag}, .count = s_slot.count, .key_word = key_word};
+    if ((s_skeleton_editor.mode != R2D_SKELETON_EDITOR_SETUP) || (tint_picked(write.picks) == REDDO2D_NONE))
+    {
+        return 0;
+    }
+    for (unsigned int slot = 0u; slot < s_slot.count; slot += 1u)
+    {
+        const int stays = tinted && (s_slot.tinted[slot] == 0u);
+        write.picks[slot / 64u] &= ~((stays ? 1ULL : 0ULL) << (slot % 64u));
+        write.words[slot] = word;
+    }
+    return skeleton_editor_run_stayed(s_skeleton_editor.key, &write.run, r2d_skeleton_change.slotted, &write);
 }
 
 static int skeleton_editor_slot_colored(unsigned int color, int dark, unsigned int drag)
@@ -19284,19 +19453,19 @@ static int skeleton_editor_slot_colored(unsigned int color, int dark, unsigned i
     {
         return 0;
     }
-    if (!shown.locked)
+    if (dark && !shown.locked)
     {
+        // a dark color says that Tint Black is on, and thus the default stays in the statement
         char word[R2D_SKELETON_FIELD_BYTES];
-        EMBED_CALL(r2d_skeleton_color.digits, R2dSkeletonColorCfg, .color = color,
-                   .count = dark ? COLOR_DIGITS : COLOR_DIGITS_ALPHA, .text_out = word);
-        // white with a whole alpha is the default, and has no key. A dark color says that Tint Black is on, and stays
-        return slot_written(dark ? "dark" : "color", (!dark && (color == 0xffffffffu)) ? NULL : word, drag);
+        EMBED_CALL(r2d_skeleton_color.digits, R2dSkeletonColorCfg, .color = color, .count = COLOR_DIGITS,
+                   .text_out = word);
+        return slots_written("dark", word, 1, drag);
     }
+    // each selected `slot` keeps its own alpha where the color alone changes, and its own color with the alpha
     const unsigned int turned = color ^ shown.color;
     const unsigned int light =
         (((turned >> 8u) != 0u) ? SLOT_COLOR_BIT : 0u) | (((turned & 0xffu) != 0u) ? SLOT_ALPHA_BIT : 0u);
-    return dark ? slot_changed(SLOT_COLOR_BIT, shown.color, color, 0, drag)
-                : slot_changed(light, color, shown.dark, 0, drag);
+    return dark ? slots_changed(SLOT_COLOR_BIT, &color, 0, drag) : tint_put(light, color, drag);
 }
 
 int r2d_skeleton_slot_keyed(const R2dSkeletonEditorCfg *args)
@@ -19308,7 +19477,7 @@ int r2d_skeleton_slot_keyed(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     const unsigned int parts = shown.separate ? (1u << args->at) : (SLOT_COLOR_BIT | SLOT_ALPHA_BIT);
-    return slot_changed(parts, shown.color, shown.dark, 1, VIEW_DRAG_NONE);
+    return slots_changed(parts, NULL, 1, VIEW_DRAG_NONE);
 }
 
 int r2d_skeleton_slot_blended(const R2dSkeletonEditorCfg *args)
@@ -19317,7 +19486,8 @@ int r2d_skeleton_slot_blended(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    return slot_written("blend", (args->at != REDDO2D_BLEND_NORMAL) ? s_slot_blends[args->at] : NULL, VIEW_DRAG_NONE);
+    return slots_written("blend", (args->at != REDDO2D_BLEND_NORMAL) ? s_slot_blends[args->at] : NULL, 0,
+                         VIEW_DRAG_NONE);
 }
 
 // The Slot Color view of Spine. It has a color picker for the selected slots, and an attachment of the selection stands
@@ -19340,8 +19510,6 @@ static SkeletonTint s_tint = {.picker = {.held = REDDO2D_NONE}, .channel = R2D_S
 
 static char s_tint_words[REDDO2D_SLOTS][R2D_SKELETON_FIELD_BYTES];
 
-// The bits of the selected slots into `picks`, with the `slot` of each selected attachment. The answer is the first
-// `slot`, or REDDO2D_NONE
 static unsigned int tint_picked(unsigned long long *picks)
 {
     unsigned int count = 0u;
@@ -19390,8 +19558,6 @@ static R2dSkeletonTintShown skeleton_editor_tint_shown(void)
     return shown;
 }
 
-// The parts `parts` of the color `color`, 0xRRGGBBAA, put on each selected `slot`. `drag` is the step of undo. 1 where
-// the text changed
 static int tint_put(unsigned int parts, unsigned int color, unsigned int drag)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -19406,7 +19572,7 @@ static int tint_put(unsigned int parts, unsigned int color, unsigned int drag)
     const int keys = editor->auto_key != 0;
     for (unsigned int slot = 0u; slot < s_slot.count; slot += 1u)
     {
-        if (((write.picks[slot / 64u] >> (slot % 64u)) & 1ULL) == 0ULL)
+        if (!slot_among(write.picks, slot))
         {
             continue;
         }
@@ -19563,16 +19729,22 @@ int r2d_skeleton_slot_tinted(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    R2dSkeletonChangeTint turn = {.slot = s_skeleton_editor.slot_picked, .tint = shown.tinted ? 0u : 1u};
-    skeleton_editor_text_used(key, r2d_skeleton_change.tint, &turn, &turn.run);
-    const unsigned int line = skeleton_editor_run_put(key, &turn.run);
-    if (line == 0u)
+    // each selected `slot` takes the state that the `slot` on show goes to, and the change keeps the place of each one
+    unsigned long long picks[R2D_SKELETON_SLOT_WORDS] = {0ULL};
+    (void)tint_picked(picks);
+    const unsigned int tint = shown.tinted ? 0u : 1u;
+    int turned = 0;
+    for (unsigned int slot = 0u; slot < s_slot.count; slot += 1u)
     {
-        return 0;
+        if (!slot_among(picks, slot) || (s_slot.tinted[slot] == tint))
+        {
+            continue;
+        }
+        R2dSkeletonChangeTint turn = {
+            .run = {.drag = turned ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN}, .slot = slot, .tint = tint};
+        turned = skeleton_editor_run_stayed(key, &turn.run, r2d_skeleton_change.tint, &turn) || turned;
     }
-    skeleton_editor_cursor_placed(key, line);
-    skeleton_editor_tree_read();
-    return 1;
+    return turned;
 }
 
 // The snaps of a drag of keys in the plot of the Graph, as Spine does them. With key
@@ -21601,14 +21773,6 @@ static int skeleton_editor_run_stayed(const char *key, R2dSkeletonRun *run,
 static int visible_written(const char *key, R2dSkeletonChangeWord *read)
 {
     return skeleton_editor_run_stayed(key, &read->run, r2d_skeleton_change.word, read);
-}
-
-static int skeleton_editor_slot_word_put(const char *key, unsigned int slot, const char *key_word, const char *word,
-                                         unsigned int drag)
-{
-    R2dSkeletonChangeWord read = {
-        .run = {.drag = drag}, .slot = slot, .attachment = REDDO2D_NONE, .key_word = key_word, .word = word};
-    return visible_written(key, &read);
 }
 
 static int skeleton_editor_line_word_put(const char *key, unsigned int line, const char *key_word, const char *word,

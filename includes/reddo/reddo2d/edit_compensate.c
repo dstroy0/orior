@@ -278,6 +278,17 @@ static unsigned int compensate_bone_next(const Reddo2dEditCfg *args, unsigned in
     return next;
 }
 
+// 1 where a bone of the write carries the attachment `at`. With slots that go to another bone, a bone with no change
+// carries those slots alone
+static int compensate_carries(const Reddo2dEditCfg *args, unsigned int at)
+{
+    const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
+    const unsigned int slot = skeleton->attachments[at].slot;
+    const unsigned int bone = skeleton->slots[slot].bone;
+    const int stays = (args->bones != NULL) && (args->bones[slot] == bone) && (args->changed_read[bone] == 0u);
+    return edit_bone_picked(args->vertex_picks, bone) && !stays;
+}
+
 // the first attachment from `at` on that has its own change or that a changed bone carries, or the count of the
 // attachments
 static unsigned int compensate_attachment_next(const Reddo2dEditCfg *args, unsigned int at)
@@ -285,8 +296,7 @@ static unsigned int compensate_attachment_next(const Reddo2dEditCfg *args, unsig
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
     const unsigned int count = skeleton->count.attachments;
     unsigned int next = ((args->options & REDDO2D_COMPENSATE_IMAGES) != 0u) ? at : count;
-    while ((next < count) &&
-           !edit_bone_picked(args->vertex_picks, skeleton->slots[skeleton->attachments[next].slot].bone))
+    while ((next < count) && !compensate_carries(args, next))
     {
         next += 1u;
     }

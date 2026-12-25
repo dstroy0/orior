@@ -549,6 +549,9 @@ Tint Black gives the `slot` a `dark` color with a button of its own. It changes 
 animation too, `rgba` to `rgba2` and `rgb` to `rgb2`, and back (`dopesheet_tint.c`). Blending opens the four blends. Tint
 Black and Blending belong to the setup pose, and animate mode locks them.
 
+With several slots selected, the Inspector shows the first of them, and each change goes to all of them. A change of the
+alpha leaves the color of each `slot`, and a change of the color leaves its alpha.
+
 In animate mode a new color is a change that no key holds. The key button next to the color keys it, and so do `K` and
 Auto Key (`dopesheet_color.c`). With Alpha of Separate on, the color and the alpha take keys apart, `rgb` and `alpha`. Two
 color buttons then show, each with its key button: the left for the alpha and the right for the color.
@@ -1011,6 +1014,10 @@ onto another in the tree does the same (`edit_bone_parent.c`).
 Each bone keeps its place in the world, and its keys stay as they are. The chain is the hierarchy, and thus the bone
 takes a new chain. Its child bones, its slots, its constraints and each statement that names one of them follow. A bone
 that stands before its new parent in the text goes after it. One undo takes all of it back.
+
+Set Parent of a `slot` takes the next press on a bone too, and so does a drag of the `slot` onto a bone. Each selected
+`slot` goes to the bone, and its attachments keep their places in the world. A `slot` takes a number after its name
+where the bone has that name already (`edit_slots.c`).
 
 New Bone puts a bone at the tip of the bone on show, as Spine does.
 

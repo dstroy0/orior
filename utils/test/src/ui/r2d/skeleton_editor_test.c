@@ -7035,6 +7035,18 @@ static void tint_checked(Work *work, const WindowFrame *frame)
     view_input(key, &undo);
     cli_check(view_holds(key, "slot root.hat color ff0000ff attachment brim\nslot root.coat\n"),
               "one undo takes back the drag from each `slot`");
+    cli_check(EMBED_CALL(r2d_skeleton_slot.blended, R2dSkeletonEditorCfg, .at = REDDO2D_BLEND_SCREEN) &&
+                  view_holds(key, "slot root.hat color ff0000ff attachment brim blend screen\n"
+                                  "slot root.coat blend screen\nslot root.belt color 00ff00ff\n"),
+              "Blending goes to each selected `slot`");
+    view_input(key, &undo);
+    cli_check(EMBED_CALL(r2d_skeleton_slot.tinted, R2dSkeletonEditorCfg, .key = NULL) &&
+                  view_holds(key, "slot root.hat color ff0000ff attachment brim dark 000000\n"
+                                  "slot root.coat dark 000000\nslot root.belt color 00ff00ff\n"),
+              "Tint Black goes to each selected `slot`");
+    view_input(key, &undo);
+    cli_check(view_holds(key, "slot root.hat color ff0000ff attachment brim\nslot root.coat\n"),
+              "one undo takes Tint Black from each of them");
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "belt"));
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     tint_dragged(work, frame, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_BAR, 0, 4000);
@@ -8682,6 +8694,62 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
                   (cursor.line == 12ULL),
               "a press on the row of an animation makes it active, and puts the cursor on its statement");
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
+}
+
+// Set Parent of Spine for slots, with the word and with a drag. The attachments keep their places in the world
+static void slot_parent_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_pegs[] = "skeleton pegs\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "bone root\n"
+                                 "bone root.left x -4\n"
+                                 "bone root.right x 4 y 2\n"
+                                 "slot root.left.coat attachment coat\n"
+                                 "slot root.left.hat\n"
+                                 "slot root.right.cane attachment cane\n"
+                                 "skin default\n"
+                                 "attachment root.left.coat.coat region width 2 height 2 x 1\n"
+                                 "attachment root.right.cane.cane region width 2 height 2 x 0.123456\n"
+                                 "end\n";
+    file_written("skel/pegs.skeleton", s_pegs);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/pegs.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/pegs.skeleton", s_pegs, 1ULL);
+    (void)editor_stepped(key, "skel/pegs.skeleton");
+    static const char s_moved[] = "slot root.right.coat attachment coat\n"
+                                  "slot root.right.hat\n"
+                                  "slot root.right.cane attachment cane\n"
+                                  "skin default\n"
+                                  "attachment root.right.coat.coat region width 2 height 2 x -7 y -2\n"
+                                  "attachment root.right.cane.cane region width 2 height 2 x 0.123456\n";
+    (void)loom_pressed(work, frame, REDDO2D_TREE_SLOT, "coat", 1u);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame,
+                     .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "hat"), .mods = MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES + 5u) == (int)WORK_TAKEN) &&
+                  (shown_read().parenting == R2D_SKELETON_PARENTING_SLOT),
+              "a `slot` has Set Parent");
+    cli_check((pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "right")) ==
+               (int)WORK_EDITED) &&
+                  view_holds(key, s_moved) && (shown_read().parenting == 0u),
+              "a press on a bone gives it the selected slots, and their attachments keep their places");
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_SLOT) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_SLOT, "coat")].selected != 0u) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_SLOT, "hat")].selected != 0u),
+              "the slots stay the selection");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, s_pegs), "one undo takes back Set Parent of the slots");
+    baked("skel/pegs.skeleton", s_pegs, 3ULL);
+    (void)editor_stepped(key, "skel/pegs.skeleton");
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_SLOT, "hat"), tree_row_found(REDDO2D_TREE_BONE, "right"));
+    cli_check(view_holds(key, "slot root.left.coat attachment coat\nslot root.right.hat\n"),
+              "a drag of a `slot` onto a bone does the same");
+    arm_undone(work, frame, key);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
 }
 
 // Set Parent and New Bone of Spine for a bone. New Bone puts a bone at the tip. Set Parent takes a press in the tree
@@ -11390,6 +11458,7 @@ int program_main(int word_count, char **words)
     sequences_checked(&raster, &work, &frame, palette);
     mesh_deform_checked(&raster, &work, &frame, palette);
     bone_parent_checked(&work, &frame);
+    slot_parent_checked(&work, &frame);
     bone_split_checked(&work, &frame);
     bone_checked(&raster, &work, &frame, palette);
     outlines_checked(&raster, &work, &frame, palette);
