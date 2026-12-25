@@ -343,7 +343,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
         args->window->glide[hand].active = 0;
     }
     EMBED_CALL(gui_hover.init, GuiHoverCfg);
-    EMBED_CALL(gui_signature.init, GuiSignatureCfg, .signature = &args->window->signature);
+    EMBED_CALL(gui_signature.init, GuiSignatureCfg);
     EMBED_CALL(window_tip.init, TipCfg, .tip = &args->window->tip);
     EMBED_CALL(gui_suggest.init, GuiSuggestCfg);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->rename);
@@ -415,7 +415,7 @@ void gui_window_end(const GuiWindowCfg *args)
     window->terminal.frame[1] = NULL;
     EMBED_CALL(gui_hover.end, GuiHoverCfg);
     EMBED_CALL(gui_suggest.end, GuiSuggestCfg);
-    window->signature.panel = NULL;
+    EMBED_CALL(gui_signature.end, GuiSignatureCfg);
     s_window = NULL;
     // no paint draws into a ground as the window lets its rasters go
     EMBED_CALL(gui_chrome.end, GuiChromeCfg, .chrome = &window->chrome, .time_ms = clock_milliseconds());
@@ -6846,16 +6846,15 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_suggest_raster.draw, GuiSuggestRasterCfg, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
-    args->window->signature.rect = (Rect){0, 0, 0, 0};
-    if ((args->window->signature.panel != NULL) && (args->window->editor.frame != NULL) &&
+    EMBED_CALL(gui_signature.box_clear, GuiSignatureCfg);
+    if ((EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != NULL) && (args->window->editor.frame != NULL) &&
         EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
                    .editor_read = &args->window->editor, .place = frame->editor, .cell = cell, .scale = frame->scale,
                    .line = args->window->editor.frame->cursor.line, .col = args->window->editor.frame->cursor.col,
                    .rect = &anchor))
     {
-        EMBED_CALL(gui_signature_raster.draw, GuiSignatureRasterCfg, .signature = &args->window->signature,
-                   .raster = args->window->raster, .palette = args->window->palette, .anchor = anchor,
-                   .bounds = frame->inside, .scale = frame->scale);
+        EMBED_CALL(gui_signature_raster.draw, GuiSignatureRasterCfg, .raster = args->window->raster,
+                   .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     // the rename box over the name's cell, where the name's line is among the rows
     if (args->window->rename.open &&
@@ -7228,12 +7227,12 @@ static void window_panels_take(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const int hovered = EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL;
     const int suggested = EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) != NULL;
-    const int signature_displayed = window->signature.panel != NULL;
+    const int signature_displayed = EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != NULL;
     const int hover_displayed = EMBED_CALL(gui_hover.take, GuiHoverCfg);
     const int suggest_displayed = EMBED_CALL(gui_suggest.take, GuiSuggestCfg);
-    window->signature.panel = servers_panels_signature();
+    const int signature_shown = EMBED_CALL(gui_signature.take, GuiSignatureCfg);
     window->pending = (hover_displayed != hovered) || (suggest_displayed != suggested) ||
-                      ((window->signature.panel != NULL) != signature_displayed) || window->pending;
+                      (signature_shown != signature_displayed) || window->pending;
 }
 
 // Every panel over the editor hidden. Where no panel shows, nothing changes and the window owes no frame
@@ -7241,7 +7240,7 @@ static void window_panels_hide(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window;
     if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) == NULL) &&
-        (window->signature.panel == NULL))
+        (EMBED_CALL(gui_signature.shown, GuiSignatureCfg) == NULL))
     {
         servers_panels_hide();
         return;

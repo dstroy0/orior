@@ -145,7 +145,7 @@ void window_hit_read(const GuiWindowCtx *args)
         input->hit = CLI_HIT_HOVER_BOX;
         return;
     }
-    if (EMBED_CALL(gui_signature_x.holds, GuiSignatureXCfg, .signature_read = &window->signature, .x = x, .y = y))
+    if (EMBED_CALL(gui_signature.holds, GuiSignatureCfg, .x = x, .y = y))
     {
         input->hit = CLI_HIT_SIGNATURE_BOX;
         return;

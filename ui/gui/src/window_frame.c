@@ -154,10 +154,7 @@ int window_caret_cover(const GuiWindowCtx *args)
     {
         return 1;
     }
-    if ((args->window_read->signature.panel != NULL) &&
-        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                       .one = args->window_read->signature.rect, .other = args->caret)))
+    if (EMBED_CALL(gui_signature.meets, GuiSignatureCfg, .rect = args->caret))
     {
         return 1;
     }

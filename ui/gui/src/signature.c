@@ -6,12 +6,56 @@
 #include "signature.h"
 
 #include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/servers/servers.h"
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/frame.h"
 
+// The signature of the program. It keeps the panel shown (NULL for none), which the panels own. It also keeps the
+// rectangle of the box that the call drew last
+typedef struct
+{
+    const SignaturePanel *panel;
+    Rect rect;
+} GuiSignature;
+
+static GuiSignature s_signature;
+
 void gui_signature_init(const GuiSignatureCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->signature, .val = 0, .bytes = sizeof(*args->signature)});
+    (void)args;
+    memor.set(&(MemoriaCfg){.dst = &s_signature, .val = 0, .bytes = sizeof(s_signature)});
+}
+
+int gui_signature_take(const GuiSignatureCfg *args)
+{
+    (void)args;
+    s_signature.panel = servers_panels_signature();
+    return s_signature.panel != NULL;
+}
+
+void gui_signature_end(const GuiSignatureCfg *args)
+{
+    (void)args;
+    s_signature.panel = NULL;
+}
+
+const SignaturePanel *gui_signature_shown(const GuiSignatureCfg *args)
+{
+    (void)args;
+    return s_signature.panel;
+}
+
+void gui_signature_box_clear(const GuiSignatureCfg *args)
+{
+    (void)args;
+    s_signature.rect = (Rect){0, 0, 0, 0};
+}
+
+int gui_signature_meets(const GuiSignatureCfg *args)
+{
+    return (s_signature.panel != NULL) && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                                                      .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                                                         .one = s_signature.rect, .other = args->rect));
 }
 
 typedef struct
@@ -28,11 +72,10 @@ typedef struct
     Rect clip;
 } SignatureCtx;
 
-int gui_signature_holds(const GuiSignatureXCfg *args)
+int gui_signature_holds(const GuiSignatureCfg *args)
 {
-    return (args->signature_read->panel != NULL) &&
-           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->signature_read->rect, .x = args->x,
-                      .y = args->y);
+    return (s_signature.panel != NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                                                     .rect = s_signature.rect, .x = args->x, .y = args->y);
 }
 
 // whether the parameter `param` is among those the arguments differ from
@@ -143,7 +186,7 @@ void gui_signature_draw(const GuiSignatureRasterCfg *args)
     Rect anchor = args->anchor;
     Rect bounds = args->bounds;
     int scale = args->scale;
-    const SignaturePanel *const panel = args->signature->panel;
+    const SignaturePanel *const panel = s_signature.panel;
     if (panel == NULL)
     {
         return;
@@ -169,24 +212,24 @@ void gui_signature_draw(const GuiSignatureRasterCfg *args)
     const int max =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_SIGNATURE_HEIGHT, .scale = scale);
     pixel_height = (pixel_height > max) ? max : pixel_height;
-    args->signature->rect =
+    s_signature.rect =
         EMBED_CALL(panel_width.place, PanelWidthCfg, .anchor = anchor, .pixel_width = pixel_width,
                    .pixel_height = pixel_height, .back = 0, .bounds = bounds, .above = 1, .scale = scale);
-    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = raster, .palette = palette, .rect = args->signature->rect,
+    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = raster, .palette = palette, .rect = s_signature.rect,
                .scale = scale);
-    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                 .one = (Rect){args->signature->rect.x + pad_x, args->signature->rect.y + pad_y, inner,
-                                               pixel_height - (2 * pad_y)},
-                                 .other = bounds);
+    const Rect clip = EMBED_CALL(
+        raster_one.rect_intersect, RasterOneCfg,
+        .one = (Rect){s_signature.rect.x + pad_x, s_signature.rect.y + pad_y, inner, pixel_height - (2 * pad_y)},
+        .other = bounds);
     const int positioned =
         EMBED_CALL(signature_label_layout, SignatureCtx, .panel = panel, .raster = raster, .palette = palette,
-                   .x = args->signature->rect.x + pad_x, .y = args->signature->rect.y + pad_y, .pixel_width = inner,
+                   .x = s_signature.rect.x + pad_x, .y = s_signature.rect.y + pad_y, .pixel_width = inner,
                    .scale = scale, .clip = clip);
     if (panel->doc_length != 0ULL)
     {
         (void)EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = raster, .palette = palette,
-                         .text = panel->doc, .length = panel->doc_length, .x = args->signature->rect.x + pad_x,
-                         .y = args->signature->rect.y + pad_y + positioned + gap, .pixel_width = inner, .scale = scale,
+                         .text = panel->doc, .length = panel->doc_length, .x = s_signature.rect.x + pad_x,
+                         .y = s_signature.rect.y + pad_y + positioned + gap, .pixel_width = inner, .scale = scale,
                          .clip = clip);
     }
 }
