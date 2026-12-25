@@ -32,7 +32,7 @@ typedef struct BusySinceCfg BusySinceCfg;
 #define BUSY_REACH 7
 #define BUSY_EDGE 8
 
-// The circle:
+// The circle, static state of busy.c:
 //   - when the window last found a request in place, one past the millisecond, and 0 where none is.
 //   - whether the circle shows, since when, and whether it stays at one stage for less motion.
 //   - the one cell of its pictures, their side and stages, and the three lanes of a blit of each stage, side by side
@@ -60,6 +60,10 @@ typedef struct
 
 // a circle with nothing asked; and its cell given back
 void busy_init(const BusyStillCfg *args);
+// the circle gone, with no cell and no kept pixels
+void busy_end(const BusyStillCfg *args);
+// the circle, to read
+const Busy *busy_state(const BusyCfg *args);
 // whether an ask is; and when it began to, in `*since`: 1, or 0 where none is
 void busy_work(const BusyRunningCfg *args);
 int busy_waiting(const BusySinceCfg *args);
@@ -81,7 +85,6 @@ Rect busy_redrawn(const BusyFrameCfg *args);
 struct BusyFrameCfg
 {
     unsigned long long now_ms;
-    Busy *busy;
     const WindowFrame *frame;
     Raster *raster;
     const Palette *palette;
@@ -90,25 +93,21 @@ struct BusyFrameCfg
 struct BusyRunningCfg
 {
     unsigned long long now_ms;
-    Busy *busy;
     int running;
 };
 
 struct BusyCfg
 {
     unsigned long long now_ms;
-    const Busy *busy_read;
 };
 
 struct BusyStillCfg
 {
-    Busy *busy;
     int still;
 };
 
 struct BusySinceCfg
 {
-    const Busy *busy_read;
     unsigned long long *since;
 };
 
@@ -116,11 +115,13 @@ typedef struct
 {
     void (*init)(const BusyStillCfg *args);
     void (*still)(const BusyStillCfg *args);
+    void (*end)(const BusyStillCfg *args);
 } BusyStillNs;
-EMBED_TABLE_LAYOUT(BusyStillNs, init, still);
+EMBED_TABLE_LAYOUT(BusyStillNs, init, still, end);
 EMBED_TABLE_STORAGE BusyStillNs busy_still_table EMBED_UNUSED = {
     .init = busy_init,
     .still = busy_still,
+    .end = busy_end,
 };
 
 typedef struct
@@ -147,11 +148,13 @@ typedef struct
 {
     unsigned long long (*next_deadline_ms)(const BusyCfg *args);
     unsigned int (*stage_at)(const BusyCfg *args);
+    const Busy *(*state)(const BusyCfg *args);
 } BusyNs;
-EMBED_TABLE_LAYOUT(BusyNs, next_deadline_ms, stage_at);
+EMBED_TABLE_LAYOUT(BusyNs, next_deadline_ms, stage_at, state);
 EMBED_TABLE_STORAGE BusyNs window_busy EMBED_UNUSED = {
     .next_deadline_ms = busy_next_deadline_ms,
     .stage_at = busy_stage_at,
+    .state = busy_state,
 };
 
 typedef struct

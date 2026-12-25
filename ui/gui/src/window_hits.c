@@ -434,5 +434,5 @@ unsigned int window_pointer_shape(const GuiWindowCtx *args)
         [CLI_HIT_REFERENCE_PEEK] = POINTER_HAND,
     };
     const unsigned int shape = (hit.hit <= CLI_HIT_REFERENCE_PEEK) ? s_hit_shapes[hit.hit] : POINTER_ARROW;
-    return ((shape == POINTER_ARROW) && window->busy.displayed) ? POINTER_BUSY : shape;
+    return ((shape == POINTER_ARROW) && EMBED_CALL(window_busy.state, BusyCfg)->displayed) ? POINTER_BUSY : shape;
 }

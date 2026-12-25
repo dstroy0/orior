@@ -29,8 +29,8 @@ typedef struct
 #define BUSY_SHARE_TRAIL 92u
 
 // the sine of each of a quarter's stages of the turn with sixteen bits of fraction
-static const int s_quarter[(BUSY_STAGES / 4u) + 1u] = {
-    0, 6424, 12785, 19024, 25080, 30894, 36410, 41575, 46341, 50660, 54491, 57798, 60547, 62714, 64277, 65220, 65536};
+static const int s_quarter[(BUSY_STAGES / 4u) + 1u] = {0,     6424,  12785, 19024, 25080, 30894, 36410, 41575, 46341,
+                                                       50660, 54491, 57798, 60547, 62714, 64277, 65220, 65536};
 
 _Static_assert((BUSY_STAGES & (BUSY_STAGES - 1u)) == 0u, "BUSY_STAGES is a power of two");
 _Static_assert(BUSY_SHARE_ASH + BUSY_SHARE_TRAIL < 255u, "the trail's share stays under the burn's whole share");
@@ -39,8 +39,6 @@ typedef struct
 {
     unsigned int turn;
     unsigned int phase;
-    Busy *busy;
-    const Busy *busy_read;
     int scale;
     Color from;
     Color to;
@@ -67,13 +65,15 @@ typedef struct
     unsigned int level;
     unsigned long long now_ms;
 } BusyCtx;
+
+// the busy circle of the program
+static Busy s_busy;
 // the sine of the stage `turn` round the ring, read from the quarter's table
 EMBED_INLINE int busy_sine(const BusyCtx *args)
 {
     const unsigned int on = args->turn & (BUSY_STAGES - 1u);
     const unsigned int within = on & ((BUSY_STAGES / 2u) - 1u);
-    const int size =
-        (within <= (BUSY_STAGES / 4u)) ? s_quarter[within] : s_quarter[(BUSY_STAGES / 2u) - within];
+    const int size = (within <= (BUSY_STAGES / 4u)) ? s_quarter[within] : s_quarter[(BUSY_STAGES / 2u) - within];
     return (on < (BUSY_STAGES / 2u)) ? size : -size;
 }
 
@@ -88,7 +88,23 @@ EMBED_INLINE int busy_wave(const BusyCtx *args)
 
 void busy_init(const BusyStillCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->busy, .val = 0, .bytes = sizeof(*args->busy)});
+    (void)args;
+    memor.set(&(MemoriaCfg){.dst = &s_busy, .val = 0, .bytes = sizeof(s_busy)});
+}
+
+void busy_end(const BusyStillCfg *args)
+{
+    (void)args;
+    s_busy.displayed = 0;
+    s_busy.cell = NULL;
+    s_busy.cell_bytes = 0ULL;
+    s_busy.under_saved = 0;
+}
+
+const Busy *busy_state(const BusyCfg *args)
+{
+    (void)args;
+    return &s_busy;
 }
 
 void busy_work(const BusyRunningCfg *args)
@@ -96,21 +112,21 @@ void busy_work(const BusyRunningCfg *args)
     const unsigned long long now_ms = args->now_ms;
     if (!args->running)
     {
-        args->busy->work_start_ms = 0ULL;
+        s_busy.work_start_ms = 0ULL;
     }
-    else if (args->busy->work_start_ms == 0ULL)
+    else if (s_busy.work_start_ms == 0ULL)
     {
-        args->busy->work_start_ms = now_ms + 1ULL;
+        s_busy.work_start_ms = now_ms + 1ULL;
     }
 }
 
 int busy_waiting(const BusySinceCfg *args)
 {
-    if (args->busy_read->work_start_ms == 0ULL)
+    if (s_busy.work_start_ms == 0ULL)
     {
         return 0;
     }
-    *args->since = args->busy_read->work_start_ms - 1ULL;
+    *args->since = s_busy.work_start_ms - 1ULL;
     return 1;
 }
 
@@ -118,34 +134,32 @@ int busy_waiting(const BusySinceCfg *args)
 EMBED_INLINE int busy_wait_over(const BusyCtx *args)
 {
     const unsigned long long now_ms = args->now_ms;
-    const Busy *busy = args->busy_read;
     unsigned long long since = 0ULL;
-    return EMBED_CALL(busy_since.waiting, BusySinceCfg, .busy_read = busy, .since = &since) &&
-           (now_ms >= since + BUSY_SHOW_DELAY_MS);
+    return EMBED_CALL(busy_since.waiting, BusySinceCfg, .since = &since) && (now_ms >= since + BUSY_SHOW_DELAY_MS);
 }
 
 int busy_tick(const BusyRunningCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
-    if (!args->busy->displayed)
+    if (!s_busy.displayed)
     {
-        if (!EMBED_CALL(busy_wait_over, BusyCtx, .busy_read = args->busy, .now_ms = args->now_ms))
+        if (!EMBED_CALL(busy_wait_over, BusyCtx, .now_ms = args->now_ms))
         {
             return 0;
         }
-        args->busy->displayed = 1;
-        args->busy->visible_start_ms = now_ms;
+        s_busy.displayed = 1;
+        s_busy.visible_start_ms = now_ms;
         return 1;
     }
-    if (EMBED_CALL(busy_wait_over, BusyCtx, .busy_read = args->busy, .now_ms = args->now_ms) ||
-        (now_ms < args->busy->visible_start_ms + BUSY_MIN_VISIBLE_MS))
+    if (EMBED_CALL(busy_wait_over, BusyCtx, .now_ms = args->now_ms) ||
+        (now_ms < s_busy.visible_start_ms + BUSY_MIN_VISIBLE_MS))
     {
         return 0;
     }
-    args->busy->displayed = 0;
-    args->busy->cell = NULL;
-    args->busy->cell_bytes = 0ULL;
-    args->busy->under_saved = 0;
+    s_busy.displayed = 0;
+    s_busy.cell = NULL;
+    s_busy.cell_bytes = 0ULL;
+    s_busy.under_saved = 0;
     return 1;
 }
 
@@ -153,20 +167,19 @@ unsigned long long busy_next_deadline_ms(const BusyCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
     unsigned long long since = 0ULL;
-    const int waiting =
-        EMBED_CALL(busy_since.waiting, BusySinceCfg, .busy_read = args->busy_read, .since = &since);
+    const int waiting = EMBED_CALL(busy_since.waiting, BusySinceCfg, .since = &since);
     const unsigned long long show_deadline_ms = since + BUSY_SHOW_DELAY_MS;
-    if (!args->busy_read->displayed)
+    if (!s_busy.displayed)
     {
         return waiting ? show_deadline_ms : 0ULL;
     }
-    if (!args->busy_read->still)
+    if (!s_busy.still)
     {
-        return now_ms + BUSY_STAGE_MS - ((now_ms - args->busy_read->visible_start_ms) & (BUSY_STAGE_MS - 1ULL));
+        return now_ms + BUSY_STAGE_MS - ((now_ms - s_busy.visible_start_ms) & (BUSY_STAGE_MS - 1ULL));
     }
     // when it does not move, it wants a tick only to go. That is at its minimum visible time, and then as soon as no
     // request is past the show delay. While one is, the answer wakes the window
-    const unsigned long long min_visible_end_ms = args->busy_read->visible_start_ms + BUSY_MIN_VISIBLE_MS;
+    const unsigned long long min_visible_end_ms = s_busy.visible_start_ms + BUSY_MIN_VISIBLE_MS;
     if (now_ms < min_visible_end_ms)
     {
         return min_visible_end_ms;
@@ -181,25 +194,24 @@ unsigned long long busy_next_deadline_ms(const BusyCfg *args)
 unsigned int busy_stage_at(const BusyCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
-    if (args->busy_read->still)
+    if (s_busy.still)
     {
         return 0u;
     }
     // a stage's index within a swirl is far inside what an unsigned int represents
-    return (unsigned int)((now_ms - args->busy_read->visible_start_ms) >> BUSY_STAGE_SHIFT) &
-           (BUSY_STAGES - 1u);
+    return (unsigned int)((now_ms - s_busy.visible_start_ms) >> BUSY_STAGE_SHIFT) & (BUSY_STAGES - 1u);
 }
 
 void busy_still(const BusyStillCfg *args)
 {
     int still = args->still;
-    if (args->busy->still != still)
+    if (s_busy.still != still)
     {
-        args->busy->cell = NULL;
-        args->busy->cell_bytes = 0ULL;
-        args->busy->under_saved = 0;
+        s_busy.cell = NULL;
+        s_busy.cell_bytes = 0ULL;
+        s_busy.under_saved = 0;
     }
-    args->busy->still = still;
+    s_busy.still = still;
 }
 
 // the circle's side at `scale`, an even count of pixels, its center between four of them
@@ -207,8 +219,7 @@ EMBED_INLINE unsigned int busy_side(const BusyCtx *args)
 {
     int scale = args->scale;
     // a size in pixels is not negative
-    return (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BUSY_SIDE,
-                                    .scale = scale) &
+    return (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BUSY_SIDE, .scale = scale) &
            ~1u;
 }
 
@@ -227,8 +238,8 @@ EMBED_INLINE Color busy_between(const BusyCtx *args)
 {
     const unsigned int left = 255u - args->share;
     return FORMATS_RGB(((RED_OF(args->from) * left) + (RED_OF(args->to) * args->share) + 127u) / 255u,
-                   ((GREEN_OF(args->from) * left) + (GREEN_OF(args->to) * args->share) + 127u) / 255u,
-                   ((BLUE_OF(args->from) * left) + (BLUE_OF(args->to) * args->share) + 127u) / 255u);
+                       ((GREEN_OF(args->from) * left) + (GREEN_OF(args->to) * args->share) + 127u) / 255u,
+                       ((BLUE_OF(args->from) * left) + (BLUE_OF(args->to) * args->share) + 127u) / 255u);
 }
 
 // `color` positioned over what the pixel gathered by `share` of 255
@@ -277,9 +288,9 @@ EMBED_INLINE void busy_trail_layout(const BusyCtx *args)
     if (args->ring[at] != 0u)
     {
         const Color color = (heat < 128u) ? EMBED_CALL(busy_between, BusyCtx, .from = args->palette->fuse_ash,
-                                                          .to = args->palette->fuse_burn, .share = heat * 2u)
-                                             : EMBED_CALL(busy_between, BusyCtx, .from = args->palette->fuse_burn,
-                                                          .to = args->palette->fuse_fire, .share = (heat - 128u) * 2u);
+                                                       .to = args->palette->fuse_burn, .share = heat * 2u)
+                                          : EMBED_CALL(busy_between, BusyCtx, .from = args->palette->fuse_burn,
+                                                       .to = args->palette->fuse_fire, .share = (heat - 128u) * 2u);
         EMBED_CALL(busy_layout_over, BusyCtx, .pixel = args->pixel, .color = color,
                    .share = (args->ring[at] * (BUSY_SHARE_ASH + ((BUSY_SHARE_TRAIL * heat) / 255u))) / 255u);
     }
@@ -326,12 +337,12 @@ EMBED_INLINE void busy_burn_layout(const BusyCtx *args)
 // The reaches of the ring and the stage of the turn of each pixel come from what the cell holds for the picture
 EMBED_INLINE void busy_stage_init(const BusyCtx *args)
 {
-    const unsigned int side = args->busy->side;
+    const unsigned int side = s_busy.side;
     const unsigned int half = side / 2u;
     const unsigned int pixels = side * side;
-    unsigned int *const red_blue = args->busy->red_blue + (args->stage * pixels);
-    unsigned int *const green = args->busy->green + (args->stage * pixels);
-    unsigned int *const rest = args->busy->rest + (args->stage * pixels);
+    unsigned int *const red_blue = s_busy.red_blue + (args->stage * pixels);
+    unsigned int *const green = s_busy.green + (args->stage * pixels);
+    unsigned int *const rest = s_busy.rest + (args->stage * pixels);
     // the level of the burn through the pulses, and where its middle cell lies with its twitch. The twitch is a pixel
     // off the ring, where two waves that never line up are together at their heights
     const unsigned int level_wave =
@@ -383,12 +394,12 @@ EMBED_INLINE void busy_stage_init(const BusyCtx *args)
 EMBED_INLINE int busy_pictures_init(const BusyCtx *args)
 {
     int scale = args->scale;
-    args->busy->cell = NULL;
-    args->busy->cell_bytes = 0ULL;
-    args->busy->under_saved = 0;
+    s_busy.cell = NULL;
+    s_busy.cell_bytes = 0ULL;
+    s_busy.under_saved = 0;
     const unsigned int side = EMBED_CALL(busy_side, BusyCtx, .scale = scale);
     const unsigned int pixels = side * side;
-    const unsigned int stages = args->busy->still ? 1u : BUSY_STAGES;
+    const unsigned int stages = s_busy.still ? 1u : BUSY_STAGES;
     const unsigned long long under_bytes = (unsigned long long)pixels * sizeof(Color);
     const unsigned long long lane_bytes = (unsigned long long)stages * pixels * sizeof(unsigned int);
     const unsigned long long bytes = under_bytes + (3ULL * lane_bytes) + (3ULL * pixels);
@@ -400,14 +411,14 @@ EMBED_INLINE int busy_pictures_init(const BusyCtx *args)
     {
         return 0;
     }
-    args->busy->cell = cell;
-    args->busy->cell_bytes = bytes;
-    args->busy->side = side;
-    args->busy->stages = stages;
-    args->busy->under = (Color *)cell;
-    args->busy->red_blue = (unsigned int *)(cell + under_bytes);
-    args->busy->green = args->busy->red_blue + ((unsigned long long)stages * pixels);
-    args->busy->rest = args->busy->green + ((unsigned long long)stages * pixels);
+    s_busy.cell = cell;
+    s_busy.cell_bytes = bytes;
+    s_busy.side = side;
+    s_busy.stages = stages;
+    s_busy.under = (Color *)cell;
+    s_busy.red_blue = (unsigned int *)(cell + under_bytes);
+    s_busy.green = s_busy.red_blue + ((unsigned long long)stages * pixels);
+    s_busy.rest = s_busy.green + ((unsigned long long)stages * pixels);
     unsigned char *const ring = cell + under_bytes + (3ULL * lane_bytes);
     unsigned char *const glow = ring + pixels;
     unsigned char *const sector = glow + pixels;
@@ -453,8 +464,8 @@ EMBED_INLINE int busy_pictures_init(const BusyCtx *args)
     }
     for (unsigned int stage = 0u; stage < stages; stage += 1u)
     {
-        EMBED_CALL(busy_stage_init, BusyCtx, .busy = args->busy, .palette = args->palette, .stage = stage,
-                   .reach = reach, .cell = burn_cell, .ring = ring, .glow = glow, .sector = sector);
+        EMBED_CALL(busy_stage_init, BusyCtx, .palette = args->palette, .stage = stage, .reach = reach,
+                   .cell = burn_cell, .ring = ring, .glow = glow, .sector = sector);
     }
     return 1;
 }
@@ -462,9 +473,9 @@ EMBED_INLINE int busy_pictures_init(const BusyCtx *args)
 // the picture of the stage, positioned in the rectangle of the circle, no further than the kept pixels
 EMBED_INLINE void busy_stage_layout(const BusyCtx *args)
 {
-    Busy *busy = args->busy;
+    Busy *const busy = &s_busy;
     Raster *raster = args->raster;
-    const unsigned int stage = EMBED_CALL(window_busy.stage_at, BusyCfg, .busy_read = busy, .now_ms = args->now_ms);
+    const unsigned int stage = EMBED_CALL(window_busy.stage_at, BusyCfg, .now_ms = args->now_ms);
     const unsigned int pixels = busy->side * busy->side;
     busy->stage_drawn = stage;
     EMBED_CALL(raster_width_x.lanes_layout, RasterWidthXCfg, .raster = raster,
@@ -475,22 +486,20 @@ EMBED_INLINE void busy_stage_layout(const BusyCtx *args)
 
 void window_busy_draw(const BusyFrameCfg *args)
 {
-    args->busy->under_saved = 0;
-    if (!args->busy->displayed)
+    s_busy.under_saved = 0;
+    if (!s_busy.displayed)
     {
         return;
     }
-    if (((args->busy->cell == NULL) ||
-         (args->busy->side != EMBED_CALL(busy_side, BusyCtx, .scale = args->frame->scale))) &&
-        !EMBED_CALL(busy_pictures_init, BusyCtx, .busy = args->busy, .palette = args->palette,
-                    .scale = args->frame->scale))
+    if (((s_busy.cell == NULL) || (s_busy.side != EMBED_CALL(busy_side, BusyCtx, .scale = args->frame->scale))) &&
+        !EMBED_CALL(busy_pictures_init, BusyCtx, .palette = args->palette, .scale = args->frame->scale))
     {
         return;
     }
-    args->busy->positioned_rect = busy_frame.rect(args);
+    s_busy.positioned_rect = busy_frame.rect(args);
     // the raster's sides are far inside what an int represents
-    const Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->busy->positioned_rect,
-                                  .other = (Rect){0, 0, (int)args->raster->width, (int)args->raster->height});
+    const Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = s_busy.positioned_rect,
+                               .other = (Rect){0, 0, (int)args->raster->width, (int)args->raster->height});
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = on))
     {
         return;
@@ -499,30 +508,30 @@ void window_busy_draw(const BusyFrameCfg *args)
     for (unsigned int row = 0u; row < (unsigned int)on.height; row += 1u)
     {
         memor.cpy(&(MemoriaCfg){
-            .dst = &args->busy->under[row * (unsigned int)on.width],
+            .dst = &s_busy.under[row * (unsigned int)on.width],
             .src = &args->raster->pixels[(((unsigned int)on.y + row) * args->raster->width) + (unsigned int)on.x],
             .bytes = (unsigned long long)on.width * sizeof(Color)});
     }
-    args->busy->under_rect = on;
-    args->busy->under_saved = 1;
-    EMBED_CALL(busy_stage_layout, BusyCtx, .busy = args->busy, .raster = args->raster, .now_ms = args->now_ms);
+    s_busy.under_rect = on;
+    s_busy.under_saved = 1;
+    EMBED_CALL(busy_stage_layout, BusyCtx, .raster = args->raster, .now_ms = args->now_ms);
 }
 
 Rect busy_redrawn(const BusyFrameCfg *args)
 {
-    if (!args->busy->under_saved)
+    if (!s_busy.under_saved)
     {
         return (Rect){0, 0, 0, 0};
     }
-    const Rect on = args->busy->under_rect;
+    const Rect on = s_busy.under_rect;
     // the sides and place of the rectangle are not negative, because the code kept it from the raster
     for (unsigned int row = 0u; row < (unsigned int)on.height; row += 1u)
     {
         memor.cpy(&(MemoriaCfg){
             .dst = &args->raster->pixels[(((unsigned int)on.y + row) * args->raster->width) + (unsigned int)on.x],
-            .src = &args->busy->under[row * (unsigned int)on.width],
+            .src = &s_busy.under[row * (unsigned int)on.width],
             .bytes = (unsigned long long)on.width * sizeof(Color)});
     }
-    EMBED_CALL(busy_stage_layout, BusyCtx, .busy = args->busy, .raster = args->raster, .now_ms = args->now_ms);
+    EMBED_CALL(busy_stage_layout, BusyCtx, .raster = args->raster, .now_ms = args->now_ms);
     return on;
 }

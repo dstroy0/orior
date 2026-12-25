@@ -327,7 +327,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
         EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &args->window->panes[at]);
     }
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &args->window->definitions_pane);
-    EMBED_CALL(busy_still_table.init, BusyStillCfg, .busy = &args->window->busy);
+    EMBED_CALL(busy_still_table.init, BusyStillCfg);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->floated_pointer);
     for (unsigned int hand = 0u; hand < WINDOW_HANDS; hand += 1u)
@@ -422,10 +422,7 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(gui_dialog_window.free, DialogWindowCfg);
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_icons.end, IconsCfg);
-    args->window->busy.cell = NULL;
-    args->window->busy.cell_bytes = 0ULL;
-    args->window->busy.under_saved = 0;
-    args->window->busy.displayed = 0;
+    EMBED_CALL(busy_still_table.end, BusyStillCfg);
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &args->window->tab_buttons);
     EMBED_CALL(gui_theme_image.reset, ThemeImageCfg);
     EMBED_CALL(gui_floated_raster.reset, FloatedRasterCfg);
@@ -1499,7 +1496,7 @@ static void window_motion_layout(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
                .palette = window->palette, .menubar = &window->menubar, .time_ms = clock_milliseconds());
-    EMBED_CALL(busy_still_table.still, BusyStillCfg, .busy = &window->busy, .still = window->chrome.motion_still);
+    EMBED_CALL(busy_still_table.still, BusyStillCfg, .still = window->chrome.motion_still);
     EMBED_CALL(gui_preferences_view.paused, GuiPreferencesViewCfg,
                .on = !window->preferences_view.preferences.displayed || window->chrome.lattice_frozen);
     window->pending = 1;
@@ -1599,8 +1596,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     EMBED_CALL(gui_dialog_window.tick, DialogWindowCfg, .palette = args->window->palette);
     // the busy circle as it comes or goes owes a frame whole, and so does the tip as its rest ends
     args->window->pending =
-        EMBED_CALL(busy_running.tick, BusyRunningCfg, .busy = &args->window->busy, .now_ms = clock_milliseconds()) ||
-        args->window->pending;
+        EMBED_CALL(busy_running.tick, BusyRunningCfg, .now_ms = clock_milliseconds()) || args->window->pending;
     args->window->pending = EMBED_CALL(tip_time.tick, TipCfg, .time_ms = now_ms) || args->window->pending;
     // The caret where its ink changed, and the circle where its stage changed. Where nothing else owes a frame, each
     // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
@@ -1608,14 +1604,14 @@ static void window_tick_called(const GuiWindowCfg *args)
     const int caret_changed =
         !EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists &&
         (EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window) != args->window->caret_color);
-    const int busy_stepped = args->window->busy.under_saved && !args->window->chrome.off_screen &&
-                             (EMBED_CALL(window_busy.stage_at, BusyCfg, .busy_read = &args->window->busy,
-                                         .now_ms = clock_milliseconds()) != args->window->busy.stage_drawn);
-    const int crossed =
-        args->window->busy.under_saved && args->window->editor.caret_saved &&
-        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window->busy.under_rect,
-                                       .other = args->window->editor.caret_rect));
+    const Busy *const busy = EMBED_CALL(window_busy.state, BusyCfg);
+    const int busy_stepped =
+        busy->under_saved && !args->window->chrome.off_screen &&
+        (EMBED_CALL(window_busy.stage_at, BusyCfg, .now_ms = clock_milliseconds()) != busy->stage_drawn);
+    const int crossed = busy->under_saved && args->window->editor.caret_saved &&
+                        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = busy->under_rect,
+                                                       .other = args->window->editor.caret_rect));
     const int alone = !args->window->pending && !moving && !crossed;
     // the carets of the other cursors blink with the view's own, and the frame draws them whole
     const int others = (args->window->editor.frame != NULL) && (args->window->editor.frame->others != 0u);
@@ -1668,7 +1664,7 @@ static Rect window_busy_draw_called(const GuiWindowCfg *args)
 {
     WindowWindow *const window = args->window;
     window->busy_alone = 0;
-    return EMBED_CALL(busy_frame.redrawn, BusyFrameCfg, .now_ms = clock_milliseconds(), .busy = &window->busy,
+    return EMBED_CALL(busy_frame.redrawn, BusyFrameCfg, .now_ms = clock_milliseconds(),
                       .raster = (window->displayed != NULL) ? window->displayed : window->raster);
 }
 
@@ -1712,8 +1708,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         // the circle's clock stops while the window is off screen, and a wake from a module's thread starts it as any
         // wake does
         window->chrome.off_screen ? 0ULL
-                                  : EMBED_CALL(window_busy.next_deadline_ms, BusyCfg, .busy_read = &window->busy,
-                                               .now_ms = clock_milliseconds()),
+                                  : EMBED_CALL(window_busy.next_deadline_ms, BusyCfg, .now_ms = clock_milliseconds()),
         servers_panels_due_ms(),
         terminal_tabs_next_ms(),
         notices_due_ms(),
@@ -6805,7 +6800,7 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         window->memory_due_ms = now_ms + MEMORY_MS;
     }
-    EMBED_CALL(busy_running.work, BusyRunningCfg, .busy = &window->busy, .running = servers_problems_checking(),
+    EMBED_CALL(busy_running.work, BusyRunningCfg, .running = servers_problems_checking(),
                .now_ms = clock_milliseconds());
 }
 
@@ -7150,12 +7145,13 @@ static void window_draw_called(const GuiWindowCfg *args)
     }
     // The busy circle over all of it, the pixels under it saved for its stages' steps. A clipped frame draws it only
     // where the clip holds it
-    if (!clipped || !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                                   .one = args->window->busy.under_rect, .other = clip)))
+    if (!clipped ||
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                       .one = EMBED_CALL(window_busy.state, BusyCfg)->under_rect, .other = clip)))
     {
-        EMBED_CALL(busy_frame.draw, BusyFrameCfg, .now_ms = clock_milliseconds(), .busy = &args->window->busy,
-                   .raster = raster, .palette = palette, .frame = frame);
+        EMBED_CALL(busy_frame.draw, BusyFrameCfg, .now_ms = clock_milliseconds(), .raster = raster, .palette = palette,
+                   .frame = frame);
     }
 }
 

@@ -173,7 +173,6 @@ typedef struct WindowWindow
     unsigned long long caret_blink_start_ms;
     unsigned int caret_color;
     int caret_alone;
-    Busy busy;
     int busy_alone;
     Pointer pointer;
     // the moves to the next monitor that commands asked for, each ordered of the system once by the view's thread. Then
