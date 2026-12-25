@@ -1,0 +1,146 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_export_test.c: the check of the rows of the Export dialog, with no editor. Each check finds a row by its
+// label, changes it, and reads the settings and the text of the row
+#include "../../../../../includes/platform/platform.h"
+#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_export.h"
+#include "../cli/cli_check.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+
+void r2d_said(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+}
+
+int r2d_refused(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+    return 1;
+}
+
+static Reddo2dExportSettings s_settings;
+
+static void begun(unsigned int format)
+{
+    EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = &s_settings, .format = format);
+}
+
+// the place in the table of the row `label` that the settings show, R2D_SKELETON_EXPORT_ROWS for none
+static unsigned int row_of(const char *label)
+{
+    unsigned int rows[R2D_SKELETON_EXPORT_ROWS];
+    const unsigned int count =
+        EMBED_CALL(r2d_skeleton_export.rows, R2dSkeletonExportCfg, .settings_read = &s_settings, .rows_out = rows);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const char *const own = EMBED_CALL(r2d_skeleton_export.label, R2dSkeletonExportCfg, .at = rows[at]);
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = label, .cap = 64u))
+        {
+            return rows[at];
+        }
+    }
+    return R2D_SKELETON_EXPORT_ROWS;
+}
+
+static int text_is(const char *label, const char *text)
+{
+    char own[64];
+    EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = &s_settings, .at = row_of(label),
+               .text_out = own, .room = sizeof(own));
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = text, .cap = sizeof(own)) != 0;
+}
+
+static int typed(const char *label, const char *text)
+{
+    // a text of this check is a few bytes
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 64u);
+    return EMBED_CALL(r2d_skeleton_export.typed, R2dSkeletonExportCfg, .settings = &s_settings, .at = row_of(label),
+                      .text = text, .length = length);
+}
+
+static void pressed(const char *label)
+{
+    EMBED_CALL(r2d_skeleton_export.pressed, R2dSkeletonExportCfg, .settings = &s_settings, .at = row_of(label));
+}
+
+static void rows_checked(void)
+{
+    begun(REDDO2D_FORMAT_JSON);
+    cli_check((row_of("Extension") != R2D_SKELETON_EXPORT_ROWS) &&
+                  (row_of("Pretty print") != R2D_SKELETON_EXPORT_ROWS) &&
+                  (row_of("Pack") != R2D_SKELETON_EXPORT_ROWS) && (row_of("FPS") == R2D_SKELETON_EXPORT_ROWS),
+              "the JSON format shows its own rows");
+    begun(REDDO2D_FORMAT_BINARY);
+    cli_check((row_of("Pretty print") == R2D_SKELETON_EXPORT_ROWS) && text_is("Extension", ".skel"),
+              "a binary has no Pretty print");
+    begun(REDDO2D_FORMAT_MOV);
+    cli_check(row_of("Quality") == R2D_SKELETON_EXPORT_ROWS, "a video of PNG frames has no Quality");
+    pressed("Encoding");
+    cli_check(text_is("Encoding", "JPEG") && text_is("Quality", "90"), "a video of JPEG frames has Quality");
+    pressed("Export type");
+    cli_check(text_is("Export type", "Current pose") && (row_of("FPS") == R2D_SKELETON_EXPORT_ROWS) &&
+                  (row_of("Bones") != R2D_SKELETON_EXPORT_ROWS),
+              "the current pose has no rows of an animation");
+}
+
+static void values_checked(void)
+{
+    begun(REDDO2D_FORMAT_GIF);
+    cli_check(text_is("Animations", "Current") && (row_of("Animation") == R2D_SKELETON_EXPORT_ROWS),
+              "the current animation needs no name");
+    pressed("Animations");
+    cli_check(text_is("Animations", "All"), "a choice goes from its last word to its first word");
+    pressed("Animations");
+    cli_check(text_is("Animations", "Single") && typed("Animation", "walk") && text_is("Animation", "walk"),
+              "a choice leaves out a word that the dialog does not have, and one animation has its name");
+
+    const int was = s_settings.bones != 0u;
+    pressed("Bones");
+    cli_check((was == 0) && (s_settings.bones == 1u) &&
+                  EMBED_CALL(r2d_skeleton_export.checked, R2dSkeletonExportCfg, .settings_read = &s_settings,
+                             .at = row_of("Bones")),
+              "a press turns a check");
+
+    cli_check(typed("FPS", "29.97") && text_is("FPS", "29.97"), "a number keeps each digit");
+    cli_check(typed("Colors", "900") && text_is("Colors", "256") && typed("Colors", "31.6") && text_is("Colors", "32"),
+              "a number stays in its range, and a whole number rounds");
+    cli_check(typed("Scale", "200") && typed("Scale", "/4") && text_is("Scale", "50"), "a number takes an act");
+    cli_check(!typed("Scale", "wide") && text_is("Scale", "50"), "a word is no number");
+    cli_check(typed("Range end", "-1") && text_is("Range end", "-1"), "a range with no end is -1");
+}
+
+static void colors_checked(void)
+{
+    begun(REDDO2D_FORMAT_PNG);
+    cli_check(text_is("Background", ""), "an export starts with no background");
+    cli_check(typed("Background", "ff8000") && (s_settings.has_background == 1u) &&
+                  (s_settings.background == 0xffff8000u) && text_is("Background", "ff8000ff"),
+              "six digits are a color with no clear part");
+    cli_check(typed("Background", "ff800040") && (s_settings.background == 0x40ff8000u) &&
+                  text_is("Background", "ff800040"),
+              "eight digits have the alpha last");
+    cli_check(!typed("Background", "ff80") && (s_settings.background == 0x40ff8000u), "four digits are no color");
+    cli_check(typed("Background", "") && (s_settings.has_background == 0u), "an empty text takes the background off");
+}
+
+static void formats_checked(void)
+{
+    const char *const gif = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = REDDO2D_FORMAT_GIF);
+    cli_check((gif != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = gif, .other = "GIF", .cap = 8u),
+              "a format has its name");
+    cli_check(EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = REDDO2D_FORMAT_PSD) == NULL,
+              "a format with no writer has no name");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    formats_checked();
+    rows_checked();
+    values_checked();
+    colors_checked();
+    return cli_on_check();
+}

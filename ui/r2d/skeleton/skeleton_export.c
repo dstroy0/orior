@@ -1,0 +1,418 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_export.c: the table of the rows of the Export dialog, and the calls that read and change the settings
+// through it. A row has a bit for each format that shows it. A row can also need a word of another setting. The FPS
+// shows for an export of animations alone. Quality of a video shows for the JPEG encoding alone
+#include "skeleton_export.h"
+
+#include "../../../includes/arith/arith.h"
+#include "../../../includes/reddo/reddo2d/png_write.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "skeleton_number.h"
+#include "verba_scribo/verba_linea.h"
+
+// the bit of a format, and the sets of formats that share their rows
+#define EXPORT_BIT(format_) (1u << (format_))
+#define EXPORT_DATA (EXPORT_BIT(REDDO2D_FORMAT_JSON) | EXPORT_BIT(REDDO2D_FORMAT_BINARY))
+#define EXPORT_VIDEO (EXPORT_BIT(REDDO2D_FORMAT_AVI) | EXPORT_BIT(REDDO2D_FORMAT_MOV))
+#define EXPORT_LOOPED (EXPORT_BIT(REDDO2D_FORMAT_GIF) | EXPORT_BIT(REDDO2D_FORMAT_APNG))
+#define EXPORT_WHOLE (EXPORT_VIDEO | EXPORT_LOOPED)
+#define EXPORT_IMAGES (EXPORT_WHOLE | EXPORT_BIT(REDDO2D_FORMAT_PNG) | EXPORT_BIT(REDDO2D_FORMAT_JPEG))
+// the most digits of a number, and the most bytes of its text
+#define EXPORT_DIGITS 15u
+#define EXPORT_NUMBER_BYTES 32u
+// the words of a choice at most
+#define EXPORT_WORDS 5u
+
+// A row: its label, its form, the bits of its formats, and the place of its setting in the record. `moves` is 1 for a
+// row of an export of animations. `when` is the place of the setting that the row needs, and `when_is` its value. With
+// a `when` of 0 the row needs none. Then come the words of a choice, NULL for a value that the dialog does not offer.
+//
+// A number has its least and its most, and `whole` is 1 for a whole number. Last is the room of a text
+typedef struct
+{
+    const char *label;
+    unsigned int form;
+    unsigned int formats;
+    size_t place;
+    unsigned int moves;
+    size_t when;
+    unsigned int when_is;
+    const char *words[EXPORT_WORDS];
+    double least;
+    double most;
+    unsigned int whole;
+    size_t room;
+} ExportRow;
+
+#define EXPORT_AT(member_) offsetof(Reddo2dExportSettings, member_)
+#define EXPORT_ALL_IN(member_) sizeof(((Reddo2dExportSettings *)0)->member_)
+_Static_assert(EXPORT_AT(format) == 0u, "skeleton_export.c: a `when` of 0 is the format, which no row needs");
+
+static const ExportRow s_rows[] = {
+    {.label = "Extension",
+     .form = R2D_SKELETON_EXPORT_TEXT,
+     .formats = EXPORT_DATA,
+     .place = EXPORT_AT(extension),
+     .room = EXPORT_ALL_IN(extension)},
+    {.label = "Pretty print", .formats = EXPORT_BIT(REDDO2D_FORMAT_JSON), .place = EXPORT_AT(pretty)},
+    {.label = "Animation clean up", .formats = EXPORT_DATA, .place = EXPORT_AT(clean)},
+    {.label = "Pack", .formats = EXPORT_DATA, .place = EXPORT_AT(pack)},
+    {.label = "Export type",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(export_type),
+     .words = {"Animation", "Current pose"}},
+    {.label = "Animations",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(animation_type),
+     .moves = 1u,
+     .words = {"All", NULL, "Single", "Current"}},
+    {.label = "Animation",
+     .form = R2D_SKELETON_EXPORT_TEXT,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(animation),
+     .moves = 1u,
+     .when = EXPORT_AT(animation_type),
+     .when_is = REDDO2D_EXPORT_SINGLE,
+     .room = EXPORT_ALL_IN(animation)},
+    {.label = "Skins",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(skin_type),
+     .words = {"All", NULL, "Single", "Current"}},
+    {.label = "Skin",
+     .form = R2D_SKELETON_EXPORT_TEXT,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(skin),
+     .when = EXPORT_AT(skin_type),
+     .when_is = REDDO2D_EXPORT_SINGLE,
+     .room = EXPORT_ALL_IN(skin)},
+    {.label = "Output type",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_WHOLE,
+     .place = EXPORT_AT(output_type),
+     .moves = 1u,
+     .words = {"Single file", "File per animation", "File per frame"}},
+    {.label = "Encoding",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_VIDEO,
+     .place = EXPORT_AT(encoding),
+     .words = {"RAW", "PNG", "JPEG"}},
+    {.label = "Quality",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_JPEG),
+     .place = EXPORT_AT(quality),
+     .least = 1.0,
+     .most = 100.0,
+     .whole = 1u},
+    {.label = "Quality",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_VIDEO,
+     .place = EXPORT_AT(quality),
+     .when = EXPORT_AT(encoding),
+     .when_is = REDDO2D_ENCODING_JPEG,
+     .least = 1.0,
+     .most = 100.0,
+     .whole = 1u},
+    {.label = "Colors",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(colors),
+     .least = 2.0,
+     .most = 256.0,
+     .whole = 1u},
+    {.label = "Color dither",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(color_dither),
+     .most = 1.0},
+    {.label = "Alpha threshold",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(alpha_threshold),
+     .most = 255.0,
+     .whole = 1u},
+    {.label = "Alpha dither",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(alpha_dither),
+     .most = 1.0},
+    {.label = "Background",
+     .form = R2D_SKELETON_EXPORT_COLOR,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(background)},
+    {.label = "Transparent", .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF), .place = EXPORT_AT(transparent)},
+    {.label = "FPS",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(fps),
+     .moves = 1u,
+     .least = 1.0,
+     .most = 1000.0},
+    {.label = "Include last frame", .formats = EXPORT_IMAGES, .place = EXPORT_AT(last_frame), .moves = 1u},
+    {.label = "Forever", .formats = EXPORT_LOOPED, .place = EXPORT_AT(forever), .moves = 1u},
+    {.label = "Animation repeat",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_WHOLE,
+     .place = EXPORT_AT(repeat),
+     .moves = 1u,
+     .least = 1.0,
+     .most = 1000.0,
+     .whole = 1u},
+    {.label = "Pause after",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_WHOLE,
+     .place = EXPORT_AT(pause),
+     .moves = 1u,
+     .most = 3600.0},
+    {.label = "Maximum bounds", .formats = EXPORT_IMAGES, .place = EXPORT_AT(max_bounds), .moves = 1u},
+    {.label = "Bones", .formats = EXPORT_IMAGES, .place = EXPORT_AT(bones)},
+    {.label = "Images", .formats = EXPORT_IMAGES, .place = EXPORT_AT(images)},
+    {.label = "Others", .formats = EXPORT_IMAGES, .place = EXPORT_AT(others)},
+    {.label = "Scale",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(scale),
+     .least = 1.0,
+     .most = 10000.0},
+    {.label = "Fit width",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(fit[0]),
+     .most = REDDO2D_PNG_SIDE,
+     .whole = 1u},
+    {.label = "Fit height",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(fit[1]),
+     .most = REDDO2D_PNG_SIDE,
+     .whole = 1u},
+    {.label = "Enlarge", .formats = EXPORT_IMAGES, .place = EXPORT_AT(enlarge)},
+    {.label = "Pad", .formats = EXPORT_IMAGES, .place = EXPORT_AT(pad)},
+    {.label = "Crop X",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(crop_place[0]),
+     .least = -1000000.0,
+     .most = 1000000.0},
+    {.label = "Crop Y",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(crop_place[1]),
+     .least = -1000000.0,
+     .most = 1000000.0},
+    {.label = "Crop width",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(crop_size[0]),
+     .most = REDDO2D_PNG_SIDE,
+     .whole = 1u},
+    {.label = "Crop height",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(crop_size[1]),
+     .most = REDDO2D_PNG_SIDE,
+     .whole = 1u},
+    {.label = "Range start",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(range[0]),
+     .moves = 1u,
+     .least = -1.0,
+     .most = 1000000.0,
+     .whole = 1u},
+    {.label = "Range end",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(range[1]),
+     .moves = 1u,
+     .least = -1.0,
+     .most = 1000000.0,
+     .whole = 1u},
+    {.label = "Warm Up",
+     .form = R2D_SKELETON_EXPORT_NUMBER,
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(warm_up),
+     .moves = 1u,
+     .most = 1000.0,
+     .whole = 1u},
+};
+#define EXPORT_TABLE_ROWS ((unsigned int)(sizeof(s_rows) / sizeof(s_rows[0])))
+_Static_assert(EXPORT_TABLE_ROWS <= R2D_SKELETON_EXPORT_ROWS,
+               "skeleton_export.c: the rows pass R2D_SKELETON_EXPORT_ROWS");
+
+static const char *const s_formats[REDDO2D_FORMATS] = {"JSON", "Binary", "GIF", "PNG", "APNG",
+                                                       NULL,   "JPEG",   "AVI", "MOV"};
+
+// the row `at` of the table, and its first row for a place past the table
+static const ExportRow *export_row(unsigned int at)
+{
+    return &s_rows[(at < EXPORT_TABLE_ROWS) ? at : 0u];
+}
+
+// the setting at the place `place` of the record, a whole number
+static unsigned int export_whole(const Reddo2dExportSettings *settings, size_t place)
+{
+    return *(const unsigned int *)(const void *)((const unsigned char *)settings + place);
+}
+
+// the setting of `row` in the record `settings`, which the caller can write
+static void *export_place(Reddo2dExportSettings *settings, const ExportRow *row)
+{
+    return (unsigned char *)settings + row->place;
+}
+
+const char *r2d_skeleton_export_format(const R2dSkeletonExportCfg *args)
+{
+    return (args->format < REDDO2D_FORMATS) ? s_formats[args->format] : NULL;
+}
+
+unsigned int r2d_skeleton_export_rows(const R2dSkeletonExportCfg *args)
+{
+    const Reddo2dExportSettings *const settings = args->settings_read;
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < EXPORT_TABLE_ROWS; at += 1u)
+    {
+        const ExportRow *const row = &s_rows[at];
+        const int own = (row->formats & EXPORT_BIT(settings->format)) != 0u;
+        const int moves = (row->moves == 0u) || (settings->export_type == REDDO2D_EXPORT_ANIMATION);
+        const int needed = (row->when == 0u) || (export_whole(settings, row->when) == row->when_is);
+        args->rows_out[count] = at;
+        count += (own && moves && needed) ? 1u : 0u;
+    }
+    return count;
+}
+
+const char *r2d_skeleton_export_label(const R2dSkeletonExportCfg *args)
+{
+    return export_row(args->at)->label;
+}
+
+unsigned int r2d_skeleton_export_form(const R2dSkeletonExportCfg *args)
+{
+    return export_row(args->at)->form;
+}
+
+int r2d_skeleton_export_checked(const R2dSkeletonExportCfg *args)
+{
+    const ExportRow *const row = export_row(args->at);
+    return (row->form == R2D_SKELETON_EXPORT_CHECK) && (export_whole(args->settings_read, row->place) != 0u);
+}
+
+void r2d_skeleton_export_text(const R2dSkeletonExportCfg *args)
+{
+    const Reddo2dExportSettings *const settings = args->settings_read;
+    const ExportRow *const row = export_row(args->at);
+    const unsigned char *const place = (const unsigned char *)settings + row->place;
+    VerbaLinea line = mmgr_line_over(args->text_out, args->room);
+    args->text_out[0] = '\0';
+    if (row->form == R2D_SKELETON_EXPORT_CHOICE)
+    {
+        const unsigned int word = export_whole(settings, row->place);
+        const char *const text = (word < EXPORT_WORDS) ? row->words[word] : NULL;
+        mmgr_line_put(&line, (text != NULL) ? text : "");
+    }
+    else if (row->form == R2D_SKELETON_EXPORT_NUMBER)
+    {
+        mmgr_line_general(&line, *(const double *)(const void *)place, EXPORT_DIGITS, 0u, EMBED_FALSE);
+    }
+    else if (row->form == R2D_SKELETON_EXPORT_TEXT)
+    {
+        mmgr_line_put(&line, (const char *)place);
+    }
+    else if ((row->form == R2D_SKELETON_EXPORT_COLOR) && (settings->has_background != 0u))
+    {
+        // a color of the raster has its alpha first, and the text of a color has it last
+        mmgr_line_hex(&line, (settings->background << 8u) | (settings->background >> 24u), 8u);
+    }
+    (void)mmgr_line_finish(&line);
+}
+
+void r2d_skeleton_export_pressed(const R2dSkeletonExportCfg *args)
+{
+    const ExportRow *const row = export_row(args->at);
+    unsigned int *const place = (unsigned int *)export_place(args->settings, row);
+    if (row->form == R2D_SKELETON_EXPORT_CHECK)
+    {
+        *place ^= 1u;
+    }
+    else if (row->form == R2D_SKELETON_EXPORT_CHOICE)
+    {
+        // each choice of the table has a word, and the turn thus ends
+        unsigned int word = (*place + 1u) % EXPORT_WORDS;
+        while (row->words[word] == NULL)
+        {
+            word = (word + 1u) % EXPORT_WORDS;
+        }
+        *place = word;
+    }
+}
+
+// the `length` digits in base 16 at `text` as the background of `settings`
+static int export_color_typed(Reddo2dExportSettings *settings, const char *text, unsigned int length)
+{
+    if (length == 0u)
+    {
+        settings->has_background = 0u;
+        return 1;
+    }
+    const unsigned long long digits =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = "0123456789abcdefABCDEF");
+    if ((digits != length) || ((length != 6u) && (length != 8u)))
+    {
+        return 0;
+    }
+    char word[EXPORT_NUMBER_BYTES];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = text, .bytes = length);
+    word[length] = '\0';
+    // eight digits in base 16 fit an unsigned int
+    const unsigned int color = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word, .base = 16u);
+    settings->background = (length == 6u) ? (0xff000000u | color) : ((color >> 8u) | (color << 24u));
+    settings->has_background = 1u;
+    return 1;
+}
+
+int r2d_skeleton_export_typed(const R2dSkeletonExportCfg *args)
+{
+    const ExportRow *const row = export_row(args->at);
+    void *const place = export_place(args->settings, row);
+    if (row->form == R2D_SKELETON_EXPORT_COLOR)
+    {
+        return export_color_typed(args->settings, args->text, args->length);
+    }
+    if (row->form == R2D_SKELETON_EXPORT_TEXT)
+    {
+        if (args->length >= row->room)
+        {
+            return 0;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = place, .src = args->text, .bytes = args->length);
+        ((char *)place)[args->length] = '\0';
+        return 1;
+    }
+    char act = '=';
+    float number = 0.0f;
+    if ((row->form != R2D_SKELETON_EXPORT_NUMBER) || (args->length >= EXPORT_NUMBER_BYTES) ||
+        !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
+                    .act_out = &act, .number_out = &number))
+    {
+        return 0;
+    }
+    // the read above takes a text of a number alone, and a double keeps each digit of it
+    char word[EXPORT_NUMBER_BYTES];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = args->text, .bytes = args->length);
+    word[args->length] = '\0';
+    double *const setting = (double *)place;
+    const double typed = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = word + ((act == '=') ? 0u : 1u));
+    const double divided = (typed != 0.0) ? (*setting / typed) : *setting;
+    const double acted = (act == '+')   ? (*setting + typed)
+                         : (act == '*') ? (*setting * typed)
+                         : (act == '/') ? divided
+                                        : typed;
+    const double whole = (row->whole != 0u) ? arith_round(acted) : acted;
+    *setting = (whole < row->least) ? row->least : ((whole > row->most) ? row->most : whole);
+    return 1;
+}
