@@ -83,8 +83,9 @@ const ToolbarButton *r2d_toolbar_entry(unsigned int at)
 
 // the command of each floating pane in the menu Window, in the order of R2D_SKELETON_PANE_*
 static const char *const s_pane_commands[R2D_SKELETON_PANES] = {
-    "r2d-preview",    "r2d-weights",  "r2d-mesh-tools", "r2d-animations", "r2d-skins",    "r2d-playback",
-    "r2d-slot-color", "r2d-ghosting", "r2d-metrics",    "r2d-outline",    "r2d-timeline", "r2d-export"};
+    "r2d-preview",  "r2d-weights",    "r2d-mesh-tools",   "r2d-animations", "r2d-skins",
+    "r2d-playback", "r2d-slot-color", "r2d-ghosting",     "r2d-metrics",    "r2d-outline",
+    "r2d-timeline", "r2d-export",     "r2d-pack-settings"};
 
 // The tools of the strip at their places. Each opens no menu and has no side pane. The label of a tool is the label of
 // its command in the menus, and a press runs that command

@@ -3,7 +3,7 @@
 // skeleton_export.c: the table of the rows of the Export dialog, and the calls that read and change the settings
 // through it. A row has a bit for each format that shows it. A row can also need a word of another setting. The FPS
 // shows for an export of animations alone. Quality of a video shows for the JPEG encoding alone
-#include "skeleton_export.h"
+#include "skeleton_export_internal.h"
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/png_write.h"
@@ -23,32 +23,7 @@
 // the most digits of a number, and the most bytes of its text
 #define EXPORT_DIGITS 15u
 #define EXPORT_NUMBER_BYTES 32u
-// the words of a choice at most
-#define EXPORT_WORDS REDDO2D_EXPORT_VERSIONS
 
-// A row: its label, its form, the bits of its formats, and the place of its setting in the record. `moves` is 1 for a
-// row of an export of animations. `when` is the place of the setting that the row needs, and `when_is` its value. With
-// a `when` of 0 the row needs none. Then come the words of a choice, NULL for a value that the dialog does not offer.
-//
-// A number has its least and its most, and `whole` is 1 for a whole number. Last is the room of a text
-typedef struct
-{
-    const char *label;
-    unsigned int form;
-    unsigned int formats;
-    size_t place;
-    unsigned int moves;
-    size_t when;
-    unsigned int when_is;
-    const char *words[EXPORT_WORDS];
-    double least;
-    double most;
-    unsigned int whole;
-    size_t room;
-} ExportRow;
-
-#define EXPORT_AT(member_) offsetof(Reddo2dExportSettings, member_)
-#define EXPORT_ALL_IN(member_) sizeof(((Reddo2dExportSettings *)0)->member_)
 _Static_assert(EXPORT_AT(format) == 0u, "skeleton_export.c: a `when` of 0 is the format, which no row needs");
 
 static const ExportRow s_rows[] = {
@@ -71,6 +46,12 @@ static const ExportRow s_rows[] = {
     {.label = "Pretty print", .formats = EXPORT_BIT(REDDO2D_FORMAT_JSON), .place = EXPORT_AT(pretty)},
     {.label = "Animation clean up", .formats = EXPORT_DATA, .place = EXPORT_AT(clean)},
     {.label = "Pack", .formats = EXPORT_DATA, .place = EXPORT_AT(pack)},
+    {.label = "Pack Settings",
+     .form = R2D_SKELETON_EXPORT_BUTTON,
+     .formats = EXPORT_DATA,
+     .place = EXPORT_AT(pack),
+     .when = EXPORT_AT(pack),
+     .when_is = 1u},
     {.label = "Warnings", .formats = EXPORT_DATA, .place = EXPORT_AT(warnings)},
     {.label = "Export type",
      .form = R2D_SKELETON_EXPORT_CHOICE,
@@ -293,15 +274,19 @@ static const ExportRow s_rows[] = {
      .whole = 1u},
 };
 #define EXPORT_TABLE_ROWS ((unsigned int)(sizeof(s_rows) / sizeof(s_rows[0])))
-_Static_assert(EXPORT_TABLE_ROWS <= R2D_SKELETON_EXPORT_ROWS,
-               "skeleton_export.c: the rows pass R2D_SKELETON_EXPORT_ROWS");
+_Static_assert(EXPORT_TABLE_ROWS <= R2D_SKELETON_EXPORT_SHOWN,
+               "skeleton_export.c: the rows pass R2D_SKELETON_EXPORT_SHOWN");
 
 static const char *const s_formats[REDDO2D_FORMATS] = {"JSON", "Binary", "GIF", "PNG", "APNG",
                                                        "PSD",  "JPEG",   "AVI", "MOV"};
 
-// the row `at` of the table, and its first row for a place past the table
+// the row `at` of the table or of the texture packer, and the first row for a place past the table
 static const ExportRow *export_row(unsigned int at)
 {
+    if (at >= R2D_SKELETON_EXPORT_SHOWN)
+    {
+        return skeleton_export_pack_row(at - R2D_SKELETON_EXPORT_SHOWN);
+    }
     return &s_rows[(at < EXPORT_TABLE_ROWS) ? at : 0u];
 }
 
@@ -325,11 +310,13 @@ const char *r2d_skeleton_export_format(const R2dSkeletonExportCfg *args)
 unsigned int r2d_skeleton_export_rows(const R2dSkeletonExportCfg *args)
 {
     const Reddo2dExportSettings *const settings = args->settings_read;
+    const unsigned int first = args->packer ? R2D_SKELETON_EXPORT_SHOWN : 0u;
+    const unsigned int rows = args->packer ? skeleton_export_pack_rows() : EXPORT_TABLE_ROWS;
     unsigned int count = 0u;
-    for (unsigned int at = 0u; at < EXPORT_TABLE_ROWS; at += 1u)
+    for (unsigned int at = first; at < (first + rows); at += 1u)
     {
-        const ExportRow *const row = &s_rows[at];
-        const int own = (row->formats & EXPORT_BIT(settings->format)) != 0u;
+        const ExportRow *const row = export_row(at);
+        const int own = args->packer || ((row->formats & EXPORT_BIT(settings->format)) != 0u);
         const int moves = (row->moves == 0u) || (settings->export_type == REDDO2D_EXPORT_ANIMATION);
         const int needed = (row->when == 0u) || (export_whole(settings, row->when) == row->when_is);
         args->rows_out[count] = at;
@@ -354,6 +341,25 @@ int r2d_skeleton_export_checked(const R2dSkeletonExportCfg *args)
     return (row->form == R2D_SKELETON_EXPORT_CHECK) && (export_whole(args->settings_read, row->place) != 0u);
 }
 
+// The list of `row` in the settings put on `line`, with a `,` between two members. A list with one empty text is empty
+static void export_list_put(VerbaLinea *line, const Reddo2dExportSettings *settings, const ExportRow *row)
+{
+    const unsigned char *const place = (const unsigned char *)settings + row->place;
+    const unsigned int count = export_whole(settings, row->count_place);
+    for (unsigned int at = 0u; (at < count) && (at < REDDO2D_PACK_SCALES); at += 1u)
+    {
+        mmgr_line_put(line, (at == 0u) ? "" : ", ");
+        if (row->form == R2D_SKELETON_EXPORT_NUMBERS)
+        {
+            mmgr_line_general(line, ((const double *)(const void *)place)[at], EXPORT_DIGITS, 0u, EMBED_FALSE);
+        }
+        else
+        {
+            mmgr_line_put(line, (const char *)place + ((size_t)at * REDDO2D_SETTING_BYTES));
+        }
+    }
+}
+
 void r2d_skeleton_export_text(const R2dSkeletonExportCfg *args)
 {
     const Reddo2dExportSettings *const settings = args->settings_read;
@@ -374,6 +380,10 @@ void r2d_skeleton_export_text(const R2dSkeletonExportCfg *args)
     else if (row->form == R2D_SKELETON_EXPORT_TEXT)
     {
         mmgr_line_put(&line, (const char *)place);
+    }
+    else if ((row->form == R2D_SKELETON_EXPORT_NUMBERS) || (row->form == R2D_SKELETON_EXPORT_TEXTS))
+    {
+        export_list_put(&line, settings, row);
     }
     else if ((row->form == R2D_SKELETON_EXPORT_COLOR) && (settings->has_background != 0u))
     {
@@ -427,6 +437,80 @@ static int export_color_typed(Reddo2dExportSettings *settings, const char *text,
     return 1;
 }
 
+// The number of the `length` bytes at `word` into `number_out`: 1, or 0 where they are no number alone
+static int export_number_read(const char *word, size_t length, double *number_out)
+{
+    char act = '=';
+    float number = 0.0f;
+    char text[EXPORT_NUMBER_BYTES];
+    // a word is below EXPORT_NUMBER_BYTES, which an unsigned int holds
+    if ((length >= EXPORT_NUMBER_BYTES) ||
+        !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = word, .length = (unsigned int)length,
+                    .act_out = &act, .number_out = &number) ||
+        (act != '='))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = word, .bytes = length);
+    text[length] = '\0';
+    *number_out = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = text);
+    return 1;
+}
+
+// The members of the text of `args` put into the list of `row`, each without the blanks round it. 1, or 0 for a member
+// that the list does not take, and the list then stays
+static int export_list_typed(const R2dSkeletonExportCfg *args, const ExportRow *row)
+{
+    double numbers[REDDO2D_PACK_SCALES] = {0.0};
+    char texts[REDDO2D_PACK_SCALES][REDDO2D_SETTING_BYTES] = {{0}};
+    unsigned int count = 0u;
+    size_t at = 0u;
+    int more = 1;
+    while (more && (count < REDDO2D_PACK_SCALES))
+    {
+        const size_t left = args->length - at;
+        const size_t blanks =
+            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = args->text + at, .cap = left, .other = " ");
+        const char *const member = args->text + at + blanks;
+        const size_t whole =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = member, .cap = left - blanks, .other = ",");
+        // a member ends at its last blank, and a name of a file has none in it
+        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = member, .cap = whole, .other = " ");
+        if (row->form == R2D_SKELETON_EXPORT_NUMBERS)
+        {
+            if (!export_number_read(member, length, &numbers[count]) || (numbers[count] < row->least) ||
+                (numbers[count] > row->most))
+            {
+                return 0;
+            }
+        }
+        else if (length >= REDDO2D_SETTING_BYTES)
+        {
+            return 0;
+        }
+        else
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = texts[count], .src = member, .bytes = length);
+        }
+        count += 1u;
+        at += blanks + whole;
+        more = at < args->length;
+        // the step past the `,` is at the end of the text at most
+        at += more ? 1u : 0u;
+    }
+    void *const place = export_place(args->settings, row);
+    if (row->form == R2D_SKELETON_EXPORT_NUMBERS)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = place, .src = numbers, .bytes = sizeof(numbers));
+    }
+    else
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = place, .src = texts, .bytes = sizeof(texts));
+    }
+    *(unsigned int *)(void *)((unsigned char *)args->settings + row->count_place) = count;
+    return 1;
+}
+
 int r2d_skeleton_export_typed(const R2dSkeletonExportCfg *args)
 {
     const ExportRow *const row = export_row(args->at);
@@ -434,6 +518,10 @@ int r2d_skeleton_export_typed(const R2dSkeletonExportCfg *args)
     if (row->form == R2D_SKELETON_EXPORT_COLOR)
     {
         return export_color_typed(args->settings, args->text, args->length);
+    }
+    if ((row->form == R2D_SKELETON_EXPORT_NUMBERS) || (row->form == R2D_SKELETON_EXPORT_TEXTS))
+    {
+        return export_list_typed(args, row);
     }
     if (row->form == R2D_SKELETON_EXPORT_TEXT)
     {

@@ -42,7 +42,8 @@ void r2d_skeleton_exporter_pressed(const R2dSkeletonExporterCfg *args);
 const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args);
 // the `length` bytes at `text` put into the row `at`, or into the output folder
 void r2d_skeleton_exporter_typed(const R2dSkeletonExporterCfg *args);
-// Defaults: the settings of the format on show put back, with their output folder kept
+// Defaults: the settings of the format on show put back, with their output folder kept. With an `at` of
+// R2D_SKELETON_EXPORT_SHOWN, only the settings of its texture packer go back
 void r2d_skeleton_exporter_defaulted(const R2dSkeletonExporterCfg *args);
 // The picker of the system opened for the task `at`: the output folder, Load or Save. 1, or 0 while a task runs and
 // where no worker starts

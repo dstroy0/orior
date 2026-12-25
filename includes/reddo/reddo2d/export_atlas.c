@@ -295,7 +295,9 @@ static unsigned int export_scale_packed(ExportPack *pack, unsigned int at, Reddo
     }
     // a scale is in its range, which a float holds to a millionth
     pack->scale = (float)scale;
-    pack->way = (at < settings->resamplings_count) ? settings->resamplings[at] : REDDO2D_RESAMPLING_AUTO;
+    // a scale past the last way takes that way
+    const unsigned int ways = settings->resamplings_count;
+    pack->way = (ways != 0u) ? settings->resamplings[(at < ways) ? at : (ways - 1u)] : REDDO2D_RESAMPLING_AUTO;
     unsigned int answer = export_pack_named(pack, at);
     if (answer != REDDO2D_READ)
     {

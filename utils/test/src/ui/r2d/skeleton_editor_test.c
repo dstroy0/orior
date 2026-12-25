@@ -7534,6 +7534,25 @@ static void export_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)pressed(work, frame, glyphs, run);
     cli_check(export_ended() && (export_bytes("moved.json") != 0ULL) && (export_bytes("moved.atlas") != 0ULL),
               "Export writes the JSON into the output folder");
+    (void)pressed(work, frame, glyphs, export_row("Pack Settings"));
+    const unsigned int packer = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_PACK);
+    const unsigned int strip = shown_read().exporter.settings->packer.strip_x;
+    (void)pressed(work, frame, glyphs, packer + R2D_SKELETONVIEW_PACK_ROW);
+    cli_check(shown_read().panes.pane[R2D_SKELETON_PANE_PACK].open &&
+                  (shown_read().exporter.settings->packer.strip_x != strip),
+              "Pack Settings opens its pane, and a press there turns a setting of the packer");
+    (void)pressed(work, frame, glyphs, packer + R2D_SKELETONVIEW_PACK_ROW + 5u);
+    (void)field_typed(work, frame, glyphs, "9");
+    // a press on another row takes the text of the open field
+    (void)pressed(work, frame, glyphs, packer + R2D_SKELETONVIEW_PACK_ROW + 2u);
+    cli_check(shown_read().exporter.settings->packer.alpha_threshold == 9.0,
+              "a number of the packer takes a typed text");
+    (void)pressed(work, frame, glyphs, packer + R2D_SKELETONVIEW_PACK_DEFAULTS);
+    cli_check((shown_read().exporter.settings->packer.strip_x == strip) &&
+                  (shown_read().exporter.settings->packer.alpha_threshold == 3.0) &&
+                  (shown_read().exporter.settings->pack == 1u),
+              "Defaults of the packer puts back its settings alone");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PACK);
     cli_check(shown_read().exporter.warnings_count == 0u, "the newest version holds each thing of the skeleton");
     // the version 3.8 stands three words after the newest one
     (void)pressed(work, frame, glyphs, export_row("Version"));

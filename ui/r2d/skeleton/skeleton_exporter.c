@@ -163,7 +163,8 @@ const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args)
         return settings->output;
     }
     const unsigned int form = EMBED_CALL(r2d_skeleton_export.form, R2dSkeletonExportCfg, .at = args->at);
-    if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_CHOICE))
+    if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_CHOICE) ||
+        (form == R2D_SKELETON_EXPORT_BUTTON))
     {
         return NULL;
     }
@@ -191,8 +192,16 @@ void r2d_skeleton_exporter_typed(const R2dSkeletonExporterCfg *args)
 
 void r2d_skeleton_exporter_defaulted(const R2dSkeletonExporterCfg *args)
 {
-    (void)args;
-    exporter_defaults_put(s_exporter.format, s_exporter.settings[s_exporter.format].output);
+    Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
+    if (args->at == R2D_SKELETON_EXPORT_SHOWN)
+    {
+        Reddo2dExportSettings defaults;
+        EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = &defaults,
+                   .format = s_exporter.format);
+        settings->packer = defaults.packer;
+        return;
+    }
+    exporter_defaults_put(s_exporter.format, settings->output);
 }
 
 // The first lines of the warnings `notes` kept for the dialog, EXPORTER_WARNINGS of them at most, each of them whole

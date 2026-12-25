@@ -85,6 +85,64 @@ static void rows_checked(void)
               "the current pose has no rows of an animation");
 }
 
+// the place in the table of the row `label` of the texture packer, R2D_SKELETON_EXPORT_ROWS for none
+static unsigned int pack_row_of(const char *label)
+{
+    unsigned int rows[R2D_SKELETON_EXPORT_SHOWN];
+    const unsigned int count = EMBED_CALL(r2d_skeleton_export.rows, R2dSkeletonExportCfg, .settings_read = &s_settings,
+                                          .packer = 1, .rows_out = rows);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const char *const own = EMBED_CALL(r2d_skeleton_export.label, R2dSkeletonExportCfg, .at = rows[at]);
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = label, .cap = NAME_MAX_LEN))
+        {
+            return rows[at];
+        }
+    }
+    return R2D_SKELETON_EXPORT_ROWS;
+}
+
+// the text `text` typed into the row `label` of the texture packer, and 1 where the row then shows `after`
+static int pack_typed(const char *label, const char *text, const char *after)
+{
+    const unsigned int at = pack_row_of(label);
+    char shown[NAME_MAX_LEN];
+    // a text of the check is a few bytes
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = NAME_MAX_LEN);
+    (void)EMBED_CALL(r2d_skeleton_export.typed, R2dSkeletonExportCfg, .settings = &s_settings, .at = at, .text = text,
+                     .length = length);
+    EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = &s_settings, .at = at,
+               .text_out = shown, .room = sizeof(shown));
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown, .other = after, .cap = NAME_MAX_LEN) != 0;
+}
+
+static void packer_checked(void)
+{
+    begun(REDDO2D_FORMAT_JSON);
+    cli_check(row_of("Pack Settings") == R2D_SKELETON_EXPORT_ROWS, "with no Pack, the dialog has no Pack Settings");
+    pressed("Pack");
+    cli_check(row_of("Pack Settings") != R2D_SKELETON_EXPORT_ROWS, "with Pack, the dialog has Pack Settings");
+    cli_check((pack_row_of("Rotation") != R2D_SKELETON_EXPORT_ROWS) &&
+                  (pack_row_of("JPG quality") == R2D_SKELETON_EXPORT_ROWS) &&
+                  (pack_row_of("Bleed") == R2D_SKELETON_EXPORT_ROWS),
+              "the packer shows the rows that its other settings need");
+    s_settings.packer.output_format = REDDO2D_PACK_JPG;
+    s_settings.packer.premultiply = 0u;
+    cli_check((pack_row_of("JPG quality") != R2D_SKELETON_EXPORT_ROWS) &&
+                  (pack_row_of("Bleed") != R2D_SKELETON_EXPORT_ROWS),
+              "a JPG has its quality, and straight colors have Bleed");
+    cli_check(pack_typed("Max width", "99999", "16384") && pack_typed("Padding X", "4", "4") &&
+                  (s_settings.packer.most[0] == 16384.0) && (s_settings.packer.padding[0] == 4.0),
+              "a number of the packer stays in its range");
+    cli_check(pack_typed("Scale", "1, 0.5 ,0.25", "1, 0.5, 0.25") && (s_settings.packer.scales_count == 3u) &&
+                  pack_typed("Scale", "1, wide", "1, 0.5, 0.25") && pack_typed("Scale", "", "1, 0.5, 0.25") &&
+                  pack_typed("Scale", "2", "2") && (s_settings.packer.scales_count == 1u),
+              "a list of numbers takes each number, and a word changes nothing");
+    cli_check(pack_typed("Suffix", ",-half", ", -half") && (s_settings.packer.suffixes_count == 2u) &&
+                  (s_settings.packer.suffixes[0][0] == '\0') && pack_typed("Suffix", "", ""),
+              "a list of texts can have an empty text");
+}
+
 static void values_checked(void)
 {
     begun(REDDO2D_FORMAT_GIF);
@@ -141,6 +199,7 @@ int program_main(int word_count, char **words)
     formats_checked();
     rows_checked();
     values_checked();
+    packer_checked();
     colors_checked();
     return cli_on_check();
 }
