@@ -87,6 +87,7 @@ typedef struct
     char folder[PATH_MAX_LEN];
     char key[NAME_MAX_LEN];
     void (*woken)(void);
+    int (*opened)(const char *path, VerbaLinea *said);
     unsigned int task;
     Reddo2dExportSettings run;
     unsigned int animation;
@@ -184,6 +185,7 @@ static void exporter_defaults_put(unsigned int format, const char *output)
 void r2d_skeleton_exporter_begun(const R2dSkeletonExporterCfg *args)
 {
     s_exporter.woken = args->woken;
+    s_exporter.opened = args->opened;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_exporter.path, .src = args->path, .cap = PATH_MAX_LEN);
     if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = s_exporter.folder))
     {
@@ -475,12 +477,21 @@ static void exporter_refused(const char *path, unsigned int answer, unsigned int
     (void)mmgr_line_finish(&said);
 }
 
-// the answer of the export that ended, as the refusal on show or as none
+// The answer of the export that ended, as the refusal on show or as none. With Open after export, the output folder of
+// an export with no refusal opens
 static void exporter_export_taken(void)
 {
     if (s_exporter.answer != REDDO2D_READ)
     {
         exporter_refused(s_exporter.path, s_exporter.answer, s_exporter.line, s_exporter.step);
+        return;
+    }
+    if ((s_exporter.run.opens != 0u) && (s_exporter.opened != NULL))
+    {
+        VerbaLinea said = mmgr_line_over(s_exporter.refusal, sizeof(s_exporter.refusal));
+        const int opened = s_exporter.opened(s_exporter.run.output, &said);
+        (void)mmgr_line_finish(&said);
+        s_exporter.refusal[0] = opened ? '\0' : s_exporter.refusal[0];
     }
 }
 

@@ -38,6 +38,9 @@ int r2d_skeleton_export_checked(const R2dSkeletonExportCfg *args);
 // The value of the row `at` in `settings_read` as text into `text_out` of `room` bytes. A background that is not there
 // is an empty text. A text past the room ends at the room
 void r2d_skeleton_export_text(const R2dSkeletonExportCfg *args);
+// the note beside the value of the row `at` in `settings_read`, as `Bicubic` beside a Smoothing of 11, into `text_out`
+// of `room` bytes. A value with no note gives an empty text
+void r2d_skeleton_export_note(const R2dSkeletonExportCfg *args);
 // the check of the row `at` turned in `settings`, or its choice put to the next word. Another form changes nothing
 void r2d_skeleton_export_pressed(const R2dSkeletonExportCfg *args);
 // The `length` bytes at `text` put into the row `at` of `settings`. A number outside its range takes the end near it. A
@@ -68,10 +71,11 @@ typedef struct
     unsigned int (*form)(const R2dSkeletonExportCfg *args);
     int (*checked)(const R2dSkeletonExportCfg *args);
     void (*text)(const R2dSkeletonExportCfg *args);
+    void (*note)(const R2dSkeletonExportCfg *args);
     void (*pressed)(const R2dSkeletonExportCfg *args);
     int (*typed)(const R2dSkeletonExportCfg *args);
 } R2dSkeletonExportNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonExportNs, format, rows, label, form, checked, text, pressed, typed);
+EMBED_TABLE_LAYOUT(R2dSkeletonExportNs, format, rows, label, form, checked, text, note, pressed, typed);
 EMBED_TABLE_STORAGE R2dSkeletonExportNs r2d_skeleton_export EMBED_UNUSED = {
     .format = r2d_skeleton_export_format,
     .rows = r2d_skeleton_export_rows,
@@ -79,6 +83,7 @@ EMBED_TABLE_STORAGE R2dSkeletonExportNs r2d_skeleton_export EMBED_UNUSED = {
     .form = r2d_skeleton_export_form,
     .checked = r2d_skeleton_export_checked,
     .text = r2d_skeleton_export_text,
+    .note = r2d_skeleton_export_note,
     .pressed = r2d_skeleton_export_pressed,
     .typed = r2d_skeleton_export_typed,
 };

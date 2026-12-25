@@ -7351,6 +7351,16 @@ static void ghosts_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the calls of the check that opens a folder, and what the last one answers. A refusal has the reason `closed`
+static unsigned int s_opened = 0u;
+static int s_opens = 1;
+static int export_opened(const char *path, VerbaLinea *said)
+{
+    s_opened += (path[0] != '\0') ? 1u : 0u;
+    mmgr_line_put(said, s_opens ? "" : "closed");
+    return s_opens;
+}
+
 // 1 where the task of the Export pane ends inside ten seconds, and the pane then has no refusal
 static int export_ended(void)
 {
@@ -7587,13 +7597,13 @@ static void export_checked(Work *work, const WindowFrame *frame)
     (void)editor_stepped(key, "skel/moved.skeleton");
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/moved.skeleton", .joined = path);
-    EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = path);
+    EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = path, .opened = export_opened);
     cli_check(!EMBED_CALL(r2d_skeleton_exports.ran, R2dSkeletonEditorCfg, .key = key, .on = 1),
               "with no last export, nothing runs again");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_EXPORT);
 
     const unsigned int pane = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_EXPORT);
-    const unsigned int run = pane + R2D_SKELETONVIEW_EXPORT_BUTTON + R2D_SKELETONVIEW_EXPORT_BUTTONS - 1u;
+    const unsigned int run = pane + R2D_SKELETONVIEW_EXPORT_BUTTON + 4u;
     // an inline shape goes out as an image with Pack alone
     (void)pressed(work, frame, export_row("Pack"));
     (void)pressed(work, frame, run);
@@ -7654,7 +7664,17 @@ static void export_checked(Work *work, const WindowFrame *frame)
     cli_check((shown_read().exporter.settings->scale == 100.0) && (shown_read().exporter.settings->output[0] != '\0'),
               "Defaults puts the settings back and keeps the output folder");
     export_preview_checked(work, frame);
-    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_EXPORT);
+    const unsigned int none = s_opened;
+    (void)pressed(work, frame, export_row("Open after export"));
+    (void)pressed(work, frame, run);
+    cli_check((none == 0u) && export_ended() && (s_opened == 1u),
+              "with Open after export, the output folder opens at the end of the export");
+    s_opens = 0;
+    (void)pressed(work, frame, run);
+    cli_check(!export_ended() && (shown_read().exporter.refusal[0] == 'c'),
+              "a folder that does not open is a refusal of the dialog");
+    (void)pressed(work, frame, run + 1u);
+    cli_check(!shown_read().panes.pane[R2D_SKELETON_PANE_EXPORT].open, "Cancel closes the pane");
     textures_checked(work, frame);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }

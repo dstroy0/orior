@@ -73,7 +73,7 @@ typedef struct Reddo2dExportSettingsCfg Reddo2dExportSettingsCfg;
 // those of Spine: a scale in percent, a range in frames with -1 for none, and a pause in seconds.
 //
 // `background` is a straight color where `has_background` is 1, and the export is transparent where it is 0. `packer`
-// has the settings of the packer where `pack` is 1
+// has the settings of the packer where `pack` is 1. With `opens` at 1, the output opens after the export
 typedef struct
 {
     unsigned int format;
@@ -128,6 +128,7 @@ typedef struct
     double quality;
     unsigned int transparent;
     unsigned int encoding;
+    unsigned int opens;
     Reddo2dPackSettings packer;
 } Reddo2dExportSettings;
 

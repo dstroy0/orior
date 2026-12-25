@@ -119,6 +119,8 @@ static void r2d_import_ticked(const R2dCfg *args);
 static void r2d_baker(void *context);
 // the end of a task of the Export pane, which wakes the window
 static void r2d_export_woken(void);
+// The folder at `path` opened in the file manager of the system. 1, or 0 with the reason on `said`
+static int r2d_export_opened(const char *path, VerbaLinea *said);
 // The call of the watch of the folder of the skeleton at a change, on the thread of the watch. The next frame asks the
 // baker, which bakes where the art changed
 static void r2d_art_changed(void);
@@ -395,7 +397,8 @@ static int r2d_run(R2d *r2d)
         EMBED_CALL(folder_watch_internal.start, FolderWatchCtx, .folder = folder, .changed = r2d_art_changed);
     if (!r2d->game)
     {
-        EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = r2d->path, .woken = r2d_export_woken);
+        EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = r2d->path, .woken = r2d_export_woken,
+                   .opened = r2d_export_opened);
     }
     const int paced = platform_worker_started(&r2d->pacer, r2d_paced, r2d);
     // The first frame, as tab draws it before its run (ui/gui/src/main.c). The size of the window came before the view
@@ -503,6 +506,20 @@ static void r2d_export_woken(void)
     {
         EMBED_CALL(system_table.wake, SystemCfg, .system = s_r2d.system);
     }
+}
+
+static int r2d_export_opened(const char *path, VerbaLinea *said)
+{
+    // the file manager reads the separator of the system alone
+    char own[PATH_MAX_LEN];
+    const char separator = system_facts()->path_separator;
+    const size_t length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = own, .src = path, .cap = sizeof(own));
+    for (size_t at = 0u; at < length; at += 1u)
+    {
+        at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = own + at, .cap = length - at, .other = "/");
+        own[at] = (at < length) ? separator : '\0';
+    }
+    return EMBED_CALL(path_err_msg_name_internal.home_reveal, PathErrMsgNameCtx, .path = own, .err_msg = said);
 }
 
 // The end of a task of the Export pane taken, and its refusal said. The end of a draw of its preview goes first

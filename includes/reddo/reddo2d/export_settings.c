@@ -190,6 +190,7 @@ static const SettingRow s_rows[] = {
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "cropX", crop_place[0]),
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "cropY", crop_place[1]),
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "warmUp", warm_up),
+    SETTING_AT(SETTING_TRUTH, SETTING_EVERY, "open", opens),
     SETTING_TEXT_AT(SETTING_EVERY, "output", output, REDDO2D_ART_PATH),
 };
 static const SettingTable s_table = {s_rows, SPINE_ROWS(s_rows)};

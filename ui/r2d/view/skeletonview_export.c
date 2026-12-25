@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_export.c: the floating Export pane of the skeleton view (skeletonview_panes.c), as the Export dialog of
-// Spine. Its first row has the formats, and its last rows have the output folder, then Defaults, Load, Save and Export.
+// Spine. Its first row has the formats, and its last rows have the output folder, then the buttons. Export and Cancel
+// stand at the right, and Cancel closes the pane.
 //
 // The settings of the format stand between them in two columns. A press on a check turns it, and a press on a choice
-// goes to its next word. A press on another setting opens its field. Export is lit while an export runs. A refusal of
-// the last export shows under the buttons.
+// goes to its next word. A press on another setting opens its field. Some values have a note beside them. Export is lit
+// while an export runs. A refusal of the last export shows under the buttons.
 //
 // Preview opens the preview panel at the right of the settings (skeletonview_export_preview.c), for a format of images.
 //
@@ -14,8 +15,10 @@
 
 #include "../skeleton/skeleton_export.h"
 
-// the width of the pane, of the label of a setting and of a button, in pixels of the page
-#define EXPORT_WIDTH 520
+// The width of the pane, of the label of a setting, of a value with a note beside it, and of a button. They are in
+// pixels of the page
+#define EXPORT_WIDTH 640
+#define EXPORT_NOTED 56
 #define EXPORT_LABEL 120
 #define EXPORT_BUTTON 84
 #define EXPORT_COLUMNS 2u
@@ -24,10 +27,13 @@
 // the bytes of the value of a setting on show
 #define EXPORT_BYTES 256u
 
-static const char *const s_export_buttons[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {"Defaults", "Preview", "Load", "Save",
-                                                                              "Export"};
-// the place of Preview among the buttons
+static const char *const s_export_buttons[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {"Defaults", "Preview", "Load",
+                                                                              "Save",     "Export",  "Cancel"};
+// the places of Preview, of Load, of Export and of Cancel among the buttons
 #define EXPORT_PREVIEW 1u
+#define EXPORT_LOAD 2u
+#define EXPORT_RUN 4u
+#define EXPORT_CANCEL 5u
 static const char s_export_output[] = "Output folder";
 static const char *const s_pack_buttons[R2D_SKELETONVIEW_PACK_BUTTONS] = {"Defaults", "Load", "Save"};
 
@@ -120,16 +126,18 @@ void skeletonview_export_laid(const SkeletonviewCtx *args)
     const int foot = top + ((int)height * step);
     parts[R2D_SKELETONVIEW_EXPORT_OUTPUT] = (Rect){content.x + label, foot, content.width - label - high - gap, high};
     parts[R2D_SKELETONVIEW_EXPORT_BROWSE] = (Rect){content.x + content.width - high, foot, high, high};
-    // Export stands at the right, and the other buttons at the left. A data format has no preview
+    // Export and Cancel stand at the right, and the other buttons at the left. A data format has no preview
     const int images = args->shown->exporter.settings->format >= REDDO2D_FORMAT_GIF;
     int next = content.x;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_EXPORT_BUTTONS; at += 1u)
     {
-        const int last = at == (R2D_SKELETONVIEW_EXPORT_BUTTONS - 1u);
+        const int last = at >= EXPORT_RUN;
         const int shows = (at != EXPORT_PREVIEW) || images;
+        // the buttons from this one to the end are two at most
+        const int right =
+            content.x + content.width + gap - ((int)(R2D_SKELETONVIEW_EXPORT_BUTTONS - at) * (button + gap));
         parts[R2D_SKELETONVIEW_EXPORT_BUTTON + at] =
-            shows ? (Rect){last ? (content.x + content.width - button) : next, foot + step, button, high}
-                  : (Rect){0, 0, 0, 0};
+            shows ? (Rect){last ? right : next, foot + step, button, high} : (Rect){0, 0, 0, 0};
         next += shows ? (button + gap) : 0;
     }
 }
@@ -145,14 +153,18 @@ static void export_buttoned(const SkeletonviewCtx *args, unsigned int at)
     {
         EMBED_CALL(r2d_skeleton_export_preview.turned, R2dSkeletonExportPreviewCfg, .at = 0u);
     }
-    else if (at == (R2D_SKELETONVIEW_EXPORT_BUTTONS - 1u))
+    else if (at == EXPORT_CANCEL)
+    {
+        EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_EXPORT);
+    }
+    else if (at == EXPORT_RUN)
     {
         (void)EMBED_CALL(r2d_skeleton_exports.ran, R2dSkeletonEditorCfg, .key = args->shown->key);
     }
     else
     {
         (void)EMBED_CALL(r2d_skeleton_exporter.asked, R2dSkeletonExporterCfg,
-                         .at = (at == (EXPORT_PREVIEW + 1u)) ? R2D_SKELETON_EXPORTER_LOAD : R2D_SKELETON_EXPORTER_SAVE);
+                         .at = (at == EXPORT_LOAD) ? R2D_SKELETON_EXPORTER_LOAD : R2D_SKELETON_EXPORTER_SAVE);
     }
 }
 
@@ -252,7 +264,7 @@ void skeletonview_refusal_draw(const SkeletonviewCtx *args)
     }
 }
 
-// the setting `row` of the table in `rect`: its label, and its value beside it
+// the setting `row` of the table in `rect`: its label, its value beside it, and the note of the value where it has one
 static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int row)
 {
     const WorkCfg *const work = args->work;
@@ -276,8 +288,21 @@ static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int
     char text[EXPORT_BYTES];
     EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = settings, .at = row, .text_out = text,
                .room = sizeof(text));
+    char note[EXPORT_BYTES];
+    EMBED_CALL(r2d_skeleton_export.note, R2dSkeletonExportCfg, .settings_read = settings, .at = row, .text_out = note,
+               .room = sizeof(note));
+    const int noted = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = EXPORT_NOTED);
+    const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const Rect name = {rect.x, rect.y, across, rect.height};
-    const Rect value = {rect.x + across, rect.y, rect.width - across, rect.height};
+    const Rect value = {rect.x + across, rect.y, (note[0] != '\0') ? noted : (rect.width - across), rect.height};
+    if (note[0] != '\0')
+    {
+        const int left = value.x + value.width + gap;
+        const Rect beside = {left, rect.y, rect.x + rect.width - left, rect.height};
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = beside, .x = left, .text = note,
+                   .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = note, .cap = sizeof(note)),
+                   .color = work->palette->text_2);
+    }
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = name, .text = label, .lit = 0ULL);
     if (form == R2D_SKELETON_EXPORT_CHOICE)
     {
@@ -344,16 +369,17 @@ void skeletonview_export_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = parts[R2D_SKELETONVIEW_EXPORT_BROWSE],
                .text = "folder", .lit = (exporter->task == R2D_SKELETON_EXPORTER_FOLDER) ? 1ULL : 0ULL);
     static const unsigned int s_tasks[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {
-        R2D_SKELETON_EXPORTER_NONE, R2D_SKELETON_EXPORTER_NONE, R2D_SKELETON_EXPORTER_LOAD, R2D_SKELETON_EXPORTER_SAVE,
-        R2D_SKELETON_EXPORTER_EXPORT};
+        R2D_SKELETON_EXPORTER_NONE, R2D_SKELETON_EXPORTER_NONE,   R2D_SKELETON_EXPORTER_LOAD,
+        R2D_SKELETON_EXPORTER_SAVE, R2D_SKELETON_EXPORTER_EXPORT, R2D_SKELETON_EXPORTER_NONE};
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_EXPORT_BUTTONS; at += 1u)
     {
         if (parts[R2D_SKELETONVIEW_EXPORT_BUTTON + at].width == 0)
         {
             continue;
         }
-        const int runs = (at > EXPORT_PREVIEW) ? (exporter->task == s_tasks[at])
-                                               : ((at == EXPORT_PREVIEW) && (exporter->preview.open != 0u));
+        const int runs = (at == EXPORT_PREVIEW)
+                             ? (exporter->preview.open != 0u)
+                             : ((s_tasks[at] != R2D_SKELETON_EXPORTER_NONE) && (exporter->task == s_tasks[at]));
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
                    .rect = parts[R2D_SKELETONVIEW_EXPORT_BUTTON + at], .text = s_export_buttons[at],
                    .lit = runs ? 1ULL : 0ULL);

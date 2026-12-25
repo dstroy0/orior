@@ -192,11 +192,23 @@ static const ExportRow s_rows[] = {
      .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
      .place = EXPORT_AT(alpha_dither_option),
      .words = {"Normal", "Compress", "Expand"}},
+    {.label = "Transparent", .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF), .place = EXPORT_AT(transparent)},
+    // the color of a transparent GIF is under its translucent pixels alone
+    {.label = "Matte",
+     .form = R2D_SKELETON_EXPORT_COLOR,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(background),
+     .when = EXPORT_AT(transparent),
+     .when_is = 1u},
     {.label = "Background",
      .form = R2D_SKELETON_EXPORT_COLOR,
-     .formats = EXPORT_IMAGES,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
+     .place = EXPORT_AT(background),
+     .when = EXPORT_AT(transparent)},
+    {.label = "Background",
+     .form = R2D_SKELETON_EXPORT_COLOR,
+     .formats = EXPORT_IMAGES & ~EXPORT_BIT(REDDO2D_FORMAT_GIF),
      .place = EXPORT_AT(background)},
-    {.label = "Transparent", .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF), .place = EXPORT_AT(transparent)},
     {.label = "Quality",
      .form = R2D_SKELETON_EXPORT_NUMBER,
      .formats = EXPORT_BIT(REDDO2D_FORMAT_GIF),
@@ -310,10 +322,40 @@ static const ExportRow s_rows[] = {
      .moves = 1u,
      .most = 1000.0,
      .whole = 1u},
+    {.label = "Open after export", .formats = EXPORT_DATA | EXPORT_IMAGES, .place = EXPORT_AT(opens)},
 };
 #define EXPORT_TABLE_ROWS ((unsigned int)(sizeof(s_rows) / sizeof(s_rows[0])))
 _Static_assert(EXPORT_TABLE_ROWS <= R2D_SKELETON_EXPORT_SHOWN,
                "skeleton_export.c: the rows pass R2D_SKELETON_EXPORT_SHOWN");
+
+// A note beside a setting, as the dialog of Spine has it. First are its formats and the place of the setting. Then come
+// the least and the most value that it stands for, and its text
+typedef struct
+{
+    unsigned int formats;
+    size_t place;
+    double least;
+    double most;
+    const char *text;
+} ExportNote;
+
+static const ExportNote s_notes[] = {
+    {EXPORT_IMAGES, EXPORT_AT(smoothing), 11.0, 11.0, "Bicubic"},
+    {EXPORT_IMAGES, EXPORT_AT(pause), 0.0, 3600.0, "seconds"},
+    {EXPORT_IMAGES, EXPORT_AT(compression), 6.0, 6.0, "Medium (default)"},
+    {EXPORT_IMAGES, EXPORT_AT(compression), 9.0, 9.0, "Maximum (slowest)"},
+    {EXPORT_BIT(REDDO2D_FORMAT_GIF), EXPORT_AT(quality), 8.0, 8.0, "High (default)"},
+    {EXPORT_IMAGES & ~EXPORT_BIT(REDDO2D_FORMAT_GIF), EXPORT_AT(quality), 65.0, 70.0, "Medium"},
+    {EXPORT_BIT(REDDO2D_FORMAT_PSD), EXPORT_AT(encoding), REDDO2D_ENCODING_RLE, REDDO2D_ENCODING_RLE,
+     "Fast, small (default)"},
+};
+#define EXPORT_NOTES ((unsigned int)(sizeof(s_notes) / sizeof(s_notes[0])))
+// the least Smoothing and the most one that have a linear filter, and the percent of each step
+#define EXPORT_LINEAR_LEAST 1.0
+#define EXPORT_LINEAR_MOST 10.0
+#define EXPORT_LINEAR_STEP 10.0
+// the digits of the seconds of a frame
+#define EXPORT_SECONDS_DIGITS 3u
 
 static const char *const s_formats[REDDO2D_FORMATS] = {"JSON", "Binary", "GIF", "PNG", "APNG",
                                                        "PSD",  "JPEG",   "AVI", "MOV"};
@@ -453,6 +495,43 @@ void r2d_skeleton_export_text(const R2dSkeletonExportCfg *args)
     {
         // a color of the raster has its alpha first, and the text of a color has it last
         mmgr_line_hex(&line, (settings->background << 8u) | (settings->background >> 24u), 8u);
+    }
+    (void)mmgr_line_finish(&line);
+}
+
+void r2d_skeleton_export_note(const R2dSkeletonExportCfg *args)
+{
+    const Reddo2dExportSettings *const settings = args->settings_read;
+    const ExportRow *const row = export_row(args->at);
+    const int number = row->form == R2D_SKELETON_EXPORT_NUMBER;
+    VerbaLinea line = mmgr_line_over(args->text_out, args->room);
+    args->text_out[0] = '\0';
+    if (!number && (row->form != R2D_SKELETON_EXPORT_CHOICE))
+    {
+        return;
+    }
+    const double value =
+        number ? *(const double *)(const void *)((const unsigned char *)settings + row->place) * export_factor(row)
+               : (double)export_word(settings, row);
+    const char *text = "";
+    for (unsigned int at = 0u; at < EXPORT_NOTES; at += 1u)
+    {
+        const ExportNote *const note = &s_notes[at];
+        const int own = (note->place == row->place) && ((note->formats & EXPORT_BIT(settings->format)) != 0u) &&
+                        (value >= note->least) && (value <= note->most);
+        text = own ? note->text : text;
+    }
+    mmgr_line_put(&line, text);
+    if ((row->place == EXPORT_AT(smoothing)) && (value >= EXPORT_LINEAR_LEAST) && (value <= EXPORT_LINEAR_MOST))
+    {
+        mmgr_line_put(&line, "Bilinear ");
+        mmgr_line_general(&line, value * EXPORT_LINEAR_STEP, EXPORT_DIGITS, 0u, EMBED_FALSE);
+        mmgr_line_ch(&line, '%');
+    }
+    if ((row->place == EXPORT_AT(fps)) && (value > 0.0))
+    {
+        mmgr_line_general(&line, 1.0 / value, EXPORT_SECONDS_DIGITS, 0u, EMBED_FALSE);
+        mmgr_line_put(&line, " seconds/frame");
     }
     (void)mmgr_line_finish(&line);
 }

@@ -10,6 +10,7 @@
 #include "../../../includes/reddo/reddo2d/export_settings.h"
 #include "skeleton_export.h"
 #include "skeleton_export_preview.h"
+#include "verba_scribo/verba_linea.h"
 
 // the tasks of the worker, and none. The pickers of the packer give its two folders, and Load and Save of its settings.
 // Those of the unpacker give its atlas and its folder
@@ -69,7 +70,10 @@ typedef struct R2dSkeletonExporterCfg R2dSkeletonExporterCfg;
 
 // The skeleton at `path` as the one that the dialog exports. An output that has no folder takes the folder `export`
 // beside the skeleton. The atlas of the packer takes the name of the skeleton file. `woken` runs on the worker at the
-// end of a task, and wakes the window
+// end of a task, and wakes the window.
+//
+// `opened` opens the folder at a path in the program of the system. It answers 1, or 0 with the reason on `said`. It
+// runs on the window thread at the end of an export with Open after export. With no such call, no folder opens
 void r2d_skeleton_exporter_begun(const R2dSkeletonExporterCfg *args);
 // the dialog put into `shown_out`
 void r2d_skeleton_exporter_shown(const R2dSkeletonExporterCfg *args);
@@ -113,6 +117,7 @@ struct R2dSkeletonExporterCfg
     const char *key;
     const char *path;
     void (*woken)(void);
+    int (*opened)(const char *path, VerbaLinea *said);
     unsigned int at;
     int again;
     int preview;

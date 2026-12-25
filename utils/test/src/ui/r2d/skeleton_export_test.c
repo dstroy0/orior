@@ -188,8 +188,43 @@ static void values_checked(void)
               "the alpha dither has a type and an option");
 }
 
+// 1 where the row `label` has the note `note`
+static int note_is(const char *label, const char *note)
+{
+    char own[64];
+    EMBED_CALL(r2d_skeleton_export.note, R2dSkeletonExportCfg, .settings_read = &s_settings, .at = row_of(label),
+               .text_out = own, .room = sizeof(own));
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = note, .cap = sizeof(own)) != 0;
+}
+
+static void notes_checked(void)
+{
+    begun(REDDO2D_FORMAT_GIF);
+    cli_check(note_is("Smoothing", "Bilinear 80%") && typed("Smoothing", "11") && note_is("Smoothing", "Bicubic") &&
+                  typed("Smoothing", "0") && note_is("Smoothing", ""),
+              "Smoothing has the name of its filter beside it");
+    cli_check(typed("FPS", "20") && note_is("FPS", "0.05 seconds/frame") && note_is("Pause after", "seconds"),
+              "FPS has the seconds of a frame beside it");
+    cli_check(note_is("Quality", "High (default)") && note_is("Colors", "") && note_is("Bones", ""),
+              "a setting with no note has an empty text");
+    begun(REDDO2D_FORMAT_PNG);
+    cli_check(note_is("Compression", "Medium (default)") && typed("Compression", "9") &&
+                  note_is("Compression", "Maximum (slowest)"),
+              "Compression has its note");
+    begun(REDDO2D_FORMAT_PSD);
+    cli_check(note_is("Encoding", "Fast, small (default)"), "a choice has its note");
+    begun(REDDO2D_FORMAT_JPEG);
+    cli_check(typed("Quality", "70") && note_is("Quality", "Medium"), "the quality of a JPEG has notes of its own");
+}
+
 static void colors_checked(void)
 {
+    begun(REDDO2D_FORMAT_GIF);
+    const int matted = typed("Matte", "102030") && (s_settings.background == 0xff102030u) &&
+                       (row_of("Background") == R2D_SKELETON_EXPORT_ROWS);
+    pressed("Transparent");
+    cli_check(matted && text_is("Background", "102030ff") && (row_of("Matte") == R2D_SKELETON_EXPORT_ROWS),
+              "the color of a transparent GIF is its Matte, and that of another GIF is its Background");
     begun(REDDO2D_FORMAT_PNG);
     cli_check(text_is("Background", ""), "an export starts with no background");
     cli_check(typed("Background", "ff8000") && (s_settings.has_background == 1u) &&
@@ -219,6 +254,7 @@ int program_main(int word_count, char **words)
     rows_checked();
     values_checked();
     packer_checked();
+    notes_checked();
     colors_checked();
     return cli_on_check();
 }
