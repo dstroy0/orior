@@ -103,7 +103,7 @@ static int psd_whole(const PsdCfg *args)
 static int psd_sized(const PsdCfg *args)
 {
     return (args->width != 0u) && (args->height != 0u) && (args->width <= PSD_SIDE_MAX) &&
-           (args->height <= PSD_SIDE_MAX) && (args->encoding <= PSD_ZLIB);
+           (args->height <= PSD_SIDE_MAX) && (args->encoding <= PSD_ZLIB) && (args->level <= DEFLATE_LEVEL_STORED);
 }
 
 unsigned long long psd_start(const PsdCfg *args)
@@ -221,8 +221,9 @@ static void psd_rows_packed(PsdLine *line, const PsdPlane *plane, unsigned long 
     }
 }
 
-// The zlib stream of the channel `plane` at the line, of `bound` bytes at most. 1, or 0 where the pool has no cell
-static int psd_plane_deflated(PsdLine *line, PsdPlane *plane, unsigned long long bound)
+// The zlib stream of the channel `plane` at the line, of `bound` bytes at most, by the work of `level`. 1, or 0 where
+// the pool has no cell
+static int psd_plane_deflated(PsdLine *line, PsdPlane *plane, unsigned long long bound, unsigned int level)
 {
     unsigned int adler = 0u;
     const unsigned long long bytes = (unsigned long long)plane->raster->width * plane->raster->height;
@@ -232,7 +233,8 @@ static int psd_plane_deflated(PsdLine *line, PsdPlane *plane, unsigned long long
                                                                   .in_bytes = bytes,
                                                                   .out = line->out + line->at,
                                                                   .out_capacity = bound,
-                                                                  .adler_out = &adler});
+                                                                  .adler_out = &adler,
+                                                                  .level = level});
     if (packed == ENGINE_BYTES_ERROR)
     {
         return 0;
@@ -266,8 +268,8 @@ unsigned int psd_layer(const PsdCfg *args)
         }
         else if (args->encoding == PSD_ZLIB)
         {
-            whole =
-                psd_plane_deflated(&line, &plane, psd_channel_bound(args, PSD_ZLIB) - PSD_CODE_BYTES - PSD_ZLIB_AROUND);
+            whole = psd_plane_deflated(
+                &line, &plane, psd_channel_bound(args, PSD_ZLIB) - PSD_CODE_BYTES - PSD_ZLIB_AROUND, args->level);
         }
         else
         {

@@ -22,7 +22,8 @@ typedef struct Reddo2dPngCfg Reddo2dPngCfg;
 // REDDO2D_PNG_SIDE
 unsigned long long reddo2d_png_bound(const Reddo2dPngCfg *args);
 // The raster `raster` written as a PNG file into `out`, which holds `room` bytes, with the bytes of the file into
-// `size_out`. The call takes its cell from `owner` and gives it back before it returns. The answer is REDDO2D_READ, or
+// `size_out`. `level` is the level of the deflate, 0 for its default (deflate.h). The call takes its cell from `owner`
+// and gives it back before it returns. The answer is REDDO2D_READ, or
 // one of these refusals:
 // - REDDO2D_RANGE for a side that is 0 or past REDDO2D_PNG_SIDE.
 // - REDDO2D_TOO_LARGE where the file does not fit in `room`.
@@ -38,6 +39,7 @@ struct Reddo2dPngCfg
     unsigned long long room;
     unsigned long long *size_out;
     const CellOwner *owner;
+    unsigned int level;
 };
 
 typedef struct

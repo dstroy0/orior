@@ -12,9 +12,15 @@ extern "C"
 
     unsigned long long deflate_raw_bound(unsigned long long in_bytes);
 
+    // The levels of deflate_raw_encode. A level from 1 to 9 is the work of the matcher, as in zlib. A higher one gives
+    // fewer bytes and takes longer. A level of 0 is the work of level 6, and the last one puts the input with no code
+#define DEFLATE_LEVEL_NONE 0u
+#define DEFLATE_LEVEL_MOST 9u
+#define DEFLATE_LEVEL_STORED 10u
+
     // An input that the caller makes a span at a time. `filled` puts the `bytes` bytes of the input from `from` on into
-    // `to`. It runs on the threads of the encoder, many at once. `room` is `room_bytes` bytes that it alone uses for the
-    // length of the call [BORROWS]. A span can start a window before its part, and `filled` gives those bytes again
+    // `to`. It runs on the threads of the encoder, many at once. `room` is `room_bytes` bytes that it alone uses for
+    // the length of the call [BORROWS]. A span can start a window before its part, and `filled` gives those bytes again
     typedef struct
     {
         void (*filled)(void *context, void *room, unsigned long long from, unsigned long long bytes, unsigned char *to);
@@ -24,6 +30,7 @@ extern "C"
         unsigned char *out;
         unsigned long long out_capacity;
         unsigned int *adler_out;
+        unsigned int level;
     } DeflateRequest;
 
     // The raw deflate stream of the input, and the Adler-32 of the input into `adler_out`. The output has room for

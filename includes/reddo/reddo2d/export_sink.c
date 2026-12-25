@@ -5,6 +5,7 @@
 #include "export_sink.h"
 
 #include "../../arith/arith.h"
+#include "../../codecs/deflate/deflate.h"
 #include "../../formats/avi/avi.h"
 #include "../../formats/gif/gif.h"
 #include "../../formats/jpeg/jpeg_write.h"
@@ -54,6 +55,13 @@ static unsigned int sink_whole(double value, unsigned int least, unsigned int mo
     const double kept = (value < (double)least) ? (double)least : ((value > (double)most) ? (double)most : value);
     // a number between two unsigned ints fits one
     return (unsigned int)(kept + 0.5);
+}
+
+// The level of the deflate of the settings. A Compression of 0 puts the pixels with no code
+static unsigned int sink_level(const Reddo2dExportSettings *settings)
+{
+    const unsigned int level = sink_whole(settings->compression, 0u, DEFLATE_LEVEL_MOST);
+    return (level == 0u) ? DEFLATE_LEVEL_STORED : level;
 }
 
 // The strength of a dither of the settings, from 0 to 1, in the steps of the GIF
@@ -225,7 +233,8 @@ static unsigned int sink_encoded(const Reddo2dExportSinkCfg *args, unsigned int 
     if (!sink_raw(settings))
     {
         return EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = raster->width, .height = raster->height,
-                          .raster = raster, .out = out, .room = room, .size_out = size, .owner = args->owner);
+                          .raster = raster, .out = out, .room = room, .size_out = size, .owner = args->owner,
+                          .level = sink_level(settings));
     }
     const unsigned int answer =
         (settings->format == REDDO2D_FORMAT_AVI)
@@ -302,6 +311,7 @@ static unsigned int sink_psd_put(const Reddo2dExportSinkCfg *args)
                   .layers = sink->frames,
                   .names = sink->names,
                   .encoding = sink_layered(sink->settings),
+                  .level = sink_level(sink->settings),
                   .layer = sink->put,
                   .name = args->name,
                   .blend = args->blend,

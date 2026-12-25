@@ -240,7 +240,7 @@ unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long lon
     while ((at < matcher->in_bytes) && (count < room))
     {
         unsigned long long distance = 0ULL;
-        const unsigned long long length = deflate_find(matcher, at, DEFLATE_CHAIN_CEILING, 0ULL, &distance);
+        const unsigned long long length = deflate_find(matcher, at, matcher->places, 0ULL, &distance);
         if (length == 0ULL)
         {
             deflate_token(tokens, &count, 0ULL, matcher->in[at]);
@@ -248,10 +248,10 @@ unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long lon
             continue;
         }
         const int asks = (length < DEFLATE_MATCH_LAZY) && ((at + 1ULL) < matcher->in_bytes);
-        const unsigned int places =
-            (length < DEFLATE_MATCH_GOOD) ? DEFLATE_CHAIN_CEILING : (DEFLATE_CHAIN_CEILING / 4u);
+        const unsigned int places = (length < DEFLATE_MATCH_GOOD) ? matcher->places : (matcher->places / 4u);
         unsigned long long later_distance = 0ULL;
-        const unsigned long long later = asks ? deflate_find(matcher, at + 1ULL, places, length, &later_distance) : 0ULL;
+        const unsigned long long later =
+            asks ? deflate_find(matcher, at + 1ULL, places, length, &later_distance) : 0ULL;
         if (later != 0ULL)
         {
             deflate_token(tokens, &count, 0ULL, matcher->in[at]);

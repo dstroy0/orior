@@ -22,6 +22,10 @@ typedef struct
     embed_u32 adlers[DEFLATE_PARTS_CEILING];
 } DeflateParts;
 
+// the places of a chain that a find reads at each level. A quarter of them is one place at least
+static const unsigned int s_level_places[DEFLATE_LEVEL_MOST + 1u] = {64u, 4u,  8u,   16u,  24u,
+                                                                     32u, 64u, 128u, 512u, 2048u};
+
 // The blocks of the input of the matcher from `from` to its end, into the writer. A part that is not the last ends with
 // an empty stored block, which ends on a whole byte
 static void deflate_part_blocks(DeflateWriter *writer, DeflateMatcher *matcher, unsigned long long from,
@@ -47,7 +51,8 @@ static void deflate_part_blocks(DeflateWriter *writer, DeflateMatcher *matcher, 
 }
 
 // The part `item` of the input, at the bound of the parts before it in the output. The window before the part comes
-// first in the room, and then the part. A part whose blocks pass its own bound goes in stored
+// first in the room, and then the part. A part whose blocks pass its own bound goes in stored, and so does each part
+// of the level DEFLATE_LEVEL_STORED
 static void deflate_part_written(DeflateParts *parts, unsigned long long item, DeflateRoom *room)
 {
     const DeflateRequest *const request = parts->request;
@@ -59,6 +64,7 @@ static void deflate_part_written(DeflateParts *parts, unsigned long long item, D
     const unsigned int last = (bytes == rest) ? 1u : 0u;
     unsigned char *const out = request->out + ((item == 0ULL) ? 0ULL : deflate_raw_bound(from));
     const unsigned long long bound = deflate_raw_bound(bytes);
+    const int stored = request->level == DEFLATE_LEVEL_STORED;
     unsigned int key_bits = 1u;
     while (((1ULL << key_bits) < request->in_bytes) && ((1ULL << key_bits) < DEFLATE_KEYS))
     {
@@ -75,10 +81,14 @@ static void deflate_part_written(DeflateParts *parts, unsigned long long item, D
                               .heads = room->heads,
                               .chain = room->chain,
                               .shorts = room->shorts,
-                              .key_bits = key_bits};
+                              .key_bits = key_bits,
+                              .places = s_level_places[stored ? 0u : request->level]};
     DeflateWriter writer = {out, bound, 0ULL, 0ULL, 0u, 0};
-    deflate_part_blocks(&writer, &matcher, held, parts->codes, room, last);
-    if (writer.overflow != 0)
+    if (!stored)
+    {
+        deflate_part_blocks(&writer, &matcher, held, parts->codes, room, last);
+    }
+    if (stored || (writer.overflow != 0))
     {
         writer = (DeflateWriter){out, bound, 0ULL, 0ULL, 0u, 0};
         deflate_write_stored(&writer, room->in + held, bytes, last);
@@ -121,7 +131,8 @@ static int deflate_worker_ran(void *context, unsigned long long worker)
 
 long long deflate_raw_encode(const DeflateRequest *request)
 {
-    if ((request->in_bytes > DEFLATE_INPUT_CEILING) || (request->out_capacity < deflate_raw_bound(request->in_bytes)))
+    if ((request->in_bytes > DEFLATE_INPUT_CEILING) || (request->level > DEFLATE_LEVEL_STORED) ||
+        (request->out_capacity < deflate_raw_bound(request->in_bytes)))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -148,7 +159,8 @@ long long deflate_raw_encode(const DeflateRequest *request)
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = request->out + written,
                    .src = request->out + deflate_raw_bound(from), .bytes = parts.sizes[item]);
         written += parts.sizes[item];
-        adler = zip_adler32_combined(adler, parts.adlers[item], (rest < DEFLATE_PART_BYTES) ? rest : DEFLATE_PART_BYTES);
+        adler =
+            zip_adler32_combined(adler, parts.adlers[item], (rest < DEFLATE_PART_BYTES) ? rest : DEFLATE_PART_BYTES);
     }
     // an Adler-32 is 32 bits
     *request->adler_out = (unsigned int)adler;

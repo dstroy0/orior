@@ -42,8 +42,8 @@ static void png_write_crc(unsigned char *chunk, unsigned int length)
                      .val = (unsigned int)zip_crc32(chunk + 4u, 4ULL + length), .width = MMGR_ENDIAN_32);
 }
 
-// The prediction of the filter `filter` from the byte to the left, the byte above, and the byte above the left one. Each
-// caller gives a constant filter, and the compiler thus keeps the work of that filter alone
+// The prediction of the filter `filter` from the byte to the left, the byte above, and the byte above the left one.
+// Each caller gives a constant filter, and the compiler thus keeps the work of that filter alone
 EMBED_INLINE int png_write_predicted(unsigned int filter, int left, int above, int corner)
 {
     if (filter < 3u)
@@ -285,12 +285,13 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     // the filler reads the call through its context
     PngWriteRows rows = {.args = args};
     const long long packed = deflate_raw_encode(&(DeflateRequest){.filled = png_write_filled,
-                                                                 .context = &rows,
-                                                                 .room_bytes = PNG_WRITE_ROOM_ROWS * stride,
-                                                                 .in_bytes = rows_bytes,
-                                                                 .out = data + 10u,
-                                                                 .out_capacity = deflate_room,
-                                                                 .adler_out = &adler});
+                                                                  .context = &rows,
+                                                                  .room_bytes = PNG_WRITE_ROOM_ROWS * stride,
+                                                                  .in_bytes = rows_bytes,
+                                                                  .out = data + 10u,
+                                                                  .out_capacity = deflate_room,
+                                                                  .adler_out = &adler,
+                                                                  .level = args->level});
     // the room of the file and the bytes of the rows are inside the bounds of deflate, and a cell alone can fail
     if (packed == ENGINE_BYTES_ERROR)
     {

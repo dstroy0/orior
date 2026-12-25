@@ -303,6 +303,26 @@ static void layers_checked(void)
               "a PSD of one frame has one layer");
 }
 
+// The bytes of a PNG go down as Compression goes up, and each one reads back to the same pixels
+static void compression_checked(void)
+{
+    unsigned long long bytes[3] = {0ULL, 0ULL, 0ULL};
+    static const double s_levels[3] = {0.0, 1.0, 9.0};
+    int whole = 1;
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        settings_begun(REDDO2D_FORMAT_PNG);
+        s_settings.export_type = REDDO2D_EXPORT_POSE;
+        s_settings.scale = 400.0;
+        s_settings.compression = s_levels[at];
+        whole = whole && (drawn("level.png", REDDO2D_NONE) == REDDO2D_READ) && png_is("level.png", 40u, 40u) &&
+                (pixel(20u, 20u) == CHECK_RED);
+        bytes[at] = s_size;
+    }
+    cli_check(whole && (bytes[0] > (40ULL * 40ULL * 4ULL)) && (bytes[1] < bytes[0]) && (bytes[2] <= bytes[1]),
+              "Compression 0 packs nothing, and a higher one gives fewer bytes");
+}
+
 static void refused_checked(void)
 {
     settings_begun(REDDO2D_FORMAT_PNG);
@@ -340,6 +360,7 @@ int program_main(int word_count, char **words)
     overlay_checked();
     moving_checked();
     layers_checked();
+    compression_checked();
     refused_checked();
     return cli_on_check();
 }

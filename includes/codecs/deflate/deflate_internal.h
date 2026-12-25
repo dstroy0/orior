@@ -23,15 +23,15 @@
 #define DEFLATE_LEAST_LONG 5u
 // A token whose match gave way to its bytes. The mark joins its length, and the bytes come from the input
 #define DEFLATE_PLAIN 0x8000u
-// The bounds of a find. It reads DEFLATE_CHAIN_CEILING places of a chain at most. After a match of DEFLATE_MATCH_GOOD
-// bytes, the next find reads a quarter of the places. A match of DEFLATE_MATCH_LAZY bytes needs no next find
-#define DEFLATE_CHAIN_CEILING 64u
+// The bounds of a find. It reads the places of a chain that its level gives at most. After a match of
+// DEFLATE_MATCH_GOOD bytes, the next find reads a quarter of them. A match of DEFLATE_MATCH_LAZY bytes needs no next
+// find
 #define DEFLATE_MATCH_GOOD 8ULL
 #define DEFLATE_MATCH_LAZY 64ULL
 // the tokens of a block at most
 #define DEFLATE_BLOCK_TOKENS 65536ULL
-// The bytes of a part of an input, a whole count of stored blocks. The sum of the bounds of the parts is thus the bound of
-// the input. Then come the parts of an input at most, and the threads that take them at most
+// The bytes of a part of an input, a whole count of stored blocks. The sum of the bounds of the parts is thus the bound
+// of the input. Then come the parts of an input at most, and the threads that take them at most
 #define DEFLATE_PART_BYTES (32ULL * DEFLATE_STORED_CEILING)
 #define DEFLATE_PARTS_CEILING 2049u
 #define DEFLATE_WORKERS 8u
@@ -68,10 +68,12 @@ typedef struct
     unsigned int right;
 } DeflateNode;
 
-// The matcher of one input. `heads` holds the nearest place of each key, plus 1, and 0 for none. `chain` holds a ring of
-// DEFLATE_WINDOW links, each the place before with the same key, plus 1. `shorts` holds the nearest place of each key of
-// three bytes, plus 1. `ahead` is the place plus 1 of the last find, and `ahead_length` and `ahead_distance` are its
-// answer. The caller sets `ahead` to 0
+// The matcher of one input. `heads` holds the nearest place of each key, plus 1, and 0 for none. `chain` holds a ring
+// of DEFLATE_WINDOW links, each the place before with the same key, plus 1. `shorts` holds the nearest place of each
+// key of three bytes, plus 1.
+//
+// A find reads `places` places of a chain at most. `ahead` is the place plus 1 of the last find, and `ahead_length` and
+// `ahead_distance` are its answer. The caller sets `ahead` to 0
 typedef struct
 {
     const unsigned char *in;
@@ -80,6 +82,7 @@ typedef struct
     embed_u32 *chain;
     embed_u32 *shorts;
     unsigned int key_bits;
+    unsigned int places;
     unsigned long long ahead;
     unsigned long long ahead_length;
     unsigned long long ahead_distance;
@@ -197,7 +200,8 @@ DeflateTokens deflate_rejoined(const DeflateMatcher *matcher, unsigned long long
 // the fixed codes of the format
 void deflate_fixed_trees(DeflateTrees *fixed);
 
-// The block of the bytes of `part`, from the one of its two parses that takes fewer bits. `last` is 1 for the last block
+// The block of the bytes of `part`, from the one of its two parses that takes fewer bits. `last` is 1 for the last
+// block
 void deflate_block_written(DeflateWriter *writer, const DeflateTokens *parses, const EngineBytesRequest *part,
                            const DeflateCodes *codes, DeflateRoom *room, unsigned int last);
 

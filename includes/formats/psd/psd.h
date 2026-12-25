@@ -53,7 +53,7 @@ unsigned long long psd_place(const PsdCfg *args);
 unsigned long long psd_layer_bound(const PsdCfg *args);
 unsigned long long psd_merged_bound(const PsdCfg *args);
 // The channels of `raster`, whose colors do not carry their alpha, put into `out`. The bytes of each channel go into
-// `sizes`, and the bytes of them all into `size_out`
+// `sizes`, and the bytes of them all into `size_out`. `level` is the level of the deflate, for PSD_ZLIB (deflate.h)
 unsigned int psd_layer(const PsdCfg *args);
 // The record of a layer put into `out`. `name` is its name, UTF-8, and `blend` how it mixes. `shown` is 1 for a layer
 // that shows, and `sizes` has the bytes of its channels
@@ -74,6 +74,7 @@ struct PsdCfg
     unsigned int layers;
     unsigned int names;
     unsigned int encoding;
+    unsigned int level;
     unsigned int layer;
     const char *name;
     unsigned int blend;
