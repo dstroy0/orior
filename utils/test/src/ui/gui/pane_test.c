@@ -289,7 +289,7 @@ int program_main(int word_count, char **words)
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
-    EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = &raster, .x = 100, .y = 100, .side = 10, .open = 1,
+    EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = &raster, .x = 100, .y = 100, .side = 10, .open = 1,
                .color = palette->text, .clip = (Rect){0, 0, 1440, 920});
     int lit = 0;
     for (unsigned int y = 100u; y < 110u; y += 1u)
@@ -303,7 +303,7 @@ int program_main(int word_count, char **words)
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
-    EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = &raster, .x = 100, .y = 100, .side = 10, .open = 0,
+    EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = &raster, .x = 100, .y = 100, .side = 10, .open = 0,
                .color = palette->text, .clip = (Rect){0, 0, 105, 920});
     lit = 0;
     for (unsigned int y = 100u; y < 110u; y += 1u)

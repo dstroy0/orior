@@ -56,7 +56,7 @@ static Color dot_read(const Raster *raster, const WindowFrame *frame, unsigned i
     const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_plugin_panels_pane_table(), .frame = frame,
                                  .pane_number = pane_number, .row = row);
     // the dot is inside the raster
-    const unsigned int x = (unsigned int)(rect.x + GUI_PANE_PAD_LEFT + (GUI_PLUGIN_PANELS_DOT / 2));
+    const unsigned int x = (unsigned int)(rect.x + TREE_ROW_PAD + (GUI_PLUGIN_PANELS_DOT / 2));
     // the dot is inside the raster
     const unsigned int y = (unsigned int)(rect.y + (rect.height / 2));
     return raster->pixels[(y * raster->width) + x];

@@ -6,7 +6,7 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
-#include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/r2d_icons.h"

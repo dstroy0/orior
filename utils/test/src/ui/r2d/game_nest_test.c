@@ -8,7 +8,7 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/input_event.h"
-#include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/r2d_icons.h"
@@ -79,8 +79,8 @@ static const char s_more[] = "game more\n"
 
 // the place in the height of a row where a drag ends: near its top, in its middle, and near its foot
 #define ROW_TOP 2
-#define ROW_MIDDLE (GUI_PANE_ROW / 2)
-#define ROW_FOOT (GUI_PANE_ROW - 2)
+#define ROW_MIDDLE (TREE_ROW_HEIGHT / 2)
+#define ROW_FOOT (TREE_ROW_HEIGHT - 2)
 
 // a red square of eight units round its root, and an animation that holds it still
 static const char s_skeleton[] = "skeleton dot\n"
@@ -226,7 +226,7 @@ static WorkCfg row_event(unsigned int at, int down)
                      .frame = &s_check.frame,
                      .x = body.x + body.width - 10,
                      // the rows of the check are few
-                     .y = body.y + ((int)at * GUI_PANE_ROW) + down,
+                     .y = body.y + ((int)at * TREE_ROW_HEIGHT) + down,
                      .clicks = 1u};
     event.index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
                              .x = event.x, .y = event.y);
@@ -461,14 +461,14 @@ static unsigned int name_pixels(unsigned int at)
                .raster = &s_check.raster, .palette = s_check.palette);
     const Rect body = tree_body();
     unsigned int count = 0u;
-    for (int y = 0; y < GUI_PANE_ROW; y += 1)
+    for (int y = 0; y < TREE_ROW_HEIGHT; y += 1)
     {
         // the eye and the hand stand at the left of the row
-        for (int x = body.x + (2 * GUI_PANE_ROW); x < (body.x + body.width); x += 1)
+        for (int x = body.x + (2 * TREE_ROW_HEIGHT); x < (body.x + body.width); x += 1)
         {
             // the rows of the check are few, and each place is inside the raster and thus not negative
             const unsigned int place =
-                ((unsigned int)(body.y + ((int)at * GUI_PANE_ROW) + y) * s_check.raster.width) + (unsigned int)x;
+                ((unsigned int)(body.y + ((int)at * TREE_ROW_HEIGHT) + y) * s_check.raster.width) + (unsigned int)x;
             count += (s_check.raster.pixels[place] == s_check.palette->text) ? 1u : 0u;
         }
     }
@@ -618,7 +618,7 @@ static unsigned int placed_pixels(unsigned int at, int down)
         for (int x = body.x; x < (body.x + body.width); x += 1)
         {
             // the rows of the check are few, and each place is inside the raster and thus not negative
-            const unsigned int line = (unsigned int)(body.y + ((int)at * GUI_PANE_ROW) + down + y);
+            const unsigned int line = (unsigned int)(body.y + ((int)at * TREE_ROW_HEIGHT) + down + y);
             const unsigned int place = (line * s_check.raster.width) + (unsigned int)x;
             count += (s_check.raster.pixels[place] == s_check.palette->signal) ? 1u : 0u;
         }
@@ -637,7 +637,7 @@ static int place_shows(unsigned int at, int down, int top, int foot)
     // the width of the body is not negative, and the mark is two lines high
     const unsigned int wide = 2u * (unsigned int)tree_body().width;
     return ((placed_pixels(at, 0) == wide) == (top != 0)) &&
-           ((placed_pixels(at, GUI_PANE_ROW - 2) == wide) == (foot != 0));
+           ((placed_pixels(at, TREE_ROW_HEIGHT - 2) == wide) == (foot != 0));
 }
 
 // A press that goes a few pixels is no drag. A drag shows its place, and it shows none past the Hierarchy

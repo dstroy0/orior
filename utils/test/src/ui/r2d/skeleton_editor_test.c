@@ -32,7 +32,7 @@
 #include "../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
-#include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
@@ -3899,8 +3899,7 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     const int left = tree.x;
     const int inset = R2D_SKELETONVIEW_ROW / 6;
     const int side = R2D_SKELETONVIEW_ROW - (2 * inset);
-    const int head_x =
-        left + GUI_PANE_PAD_LEFT + ((int)first.tree[head].depth * GUI_PANE_GUIDE) + R2D_SKELETONVIEW_TWISTY;
+    const int head_x = left + TREE_ROW_PAD + ((int)first.tree[head].depth * TREE_ROW_STEP) + R2D_SKELETONVIEW_TWISTY;
     const int hat_x = left + tree.width - side - (2 * inset);
     const int head_y = tree.y + ((int)head * R2D_SKELETONVIEW_ROW) + inset;
     const int hat_y = tree.y + ((int)hat * R2D_SKELETONVIEW_ROW) + inset;
@@ -3984,7 +3983,7 @@ static void folds_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     drawn(raster, work, frame, palette);
     // the line of the arrow of the root goes down through the rows under it, and not through the row of the tail
     const Rect tree = tree_body(frame);
-    const int line_x = tree.x + GUI_PANE_PAD_LEFT + ((R2D_SKELETONVIEW_TWISTY - 1) / 2);
+    const int line_x = tree.x + TREE_ROW_PAD + ((R2D_SKELETONVIEW_TWISTY - 1) / 2);
     // a row of the tree is a few rows down
     const int top = tree.y;
     // each row of the line has the color of its first row, which is not the ground of the tree

@@ -153,7 +153,7 @@ static int git_row_height(const GuiPaneCfg *args)
     CliGitLogRow row;
     const int branch =
         EMBED_CALL(cli_git_log.row, CliGitLogCfg, .at = args->row, .row = &row) && (row.type == CLI_GIT_LOG_ROW_BRANCH);
-    return branch ? GUI_GIT_BRANCH_ROW : GUI_PANE_ROW;
+    return branch ? GUI_GIT_BRANCH_ROW : TREE_ROW_HEIGHT;
 }
 
 // a segment of a stroke from x0, y0 to x1, y1 in `color`, the stroke's width in unscaled pixels. That is the line, and
@@ -246,7 +246,7 @@ static void git_row_draw(const GuiPaneCfg *args)
         const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_BRANCH_PAD);
         const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_BRANCH_GAP);
         const float after = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD_BOLD,
-                                       .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad), .text = row.text,
+                                       .size = TREE_ROW_TEXT, .x_f32 = (float)(rect.x + pad), .text = row.text,
                                        .length = row.text_length, .color = palette->text);
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_GIT_SMALL_SIZE, .x_f32 = after + (float)gap, .text = row.second,
@@ -347,7 +347,7 @@ static void git_row_draw(const GuiPaneCfg *args)
     if (x < limit)
     {
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
-                         .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)x, .text = row.text, .length = row.text_length,
+                         .size = TREE_ROW_TEXT, .x_f32 = (float)x, .text = row.text, .length = row.text_length,
                          .color = text_color, .clip = (Rect){x, rect.y, limit - x, rect.height});
     }
 }

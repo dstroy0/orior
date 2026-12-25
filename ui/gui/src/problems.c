@@ -158,11 +158,11 @@ static void problems_row_draw(const GuiPaneCfg *args)
     const int guide =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PROBLEMS_GUIDE, .scale = scale);
     const int mark = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PROBLEMS_MARK, .scale = scale);
-    const int arrow = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PANE_ARROW, .scale = scale);
+    const int arrow = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TREE_ROW_ARROW, .scale = scale);
     const ProblemRow *const file = &read;
     if (file->is_file)
     {
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster, .x = rect.x + pad,
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = raster, .x = rect.x + pad,
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = !file->closed,
                    .color = FRAME_FADED(args->palette->text, frame->side_share), .clip = on);
         const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = name_size,

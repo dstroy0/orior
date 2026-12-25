@@ -15,7 +15,7 @@
 #include "../../../includes/raster/raster_smooth.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/image.h"
-#include "../../gui/src/pane.h"
+#include "../../../includes/window/tree_rows.h"
 #include "../skeleton/skeleton_editor.h"
 #include "../skeleton/skeleton_size.h"
 
@@ -311,7 +311,7 @@ EMBED_INLINE int skeletonview_indent(const SkeletonviewCtx *args)
 // (ui/gui/src/explorer.c). The name of the row starts at its right
 EMBED_INLINE Rect skeletonview_row_arrow(const SkeletonviewCtx *args)
 {
-    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = TREE_ROW_PAD);
     const int guide = EMBED_CALL(skeletonview_indent, SkeletonviewCtx, .work = args->work);
     const int twisty =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_TWISTY);

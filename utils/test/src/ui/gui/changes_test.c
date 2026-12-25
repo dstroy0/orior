@@ -496,8 +496,7 @@ int program_main(int word_count, char **words)
     const Rect fresh_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u,
-                          .root = s_root,
-                          .x = fresh_rect.x + GUI_PANE_PAD_LEFT + GUI_CHANGES_BOX + GUI_CHANGES_BOX_GAP + 4,
+                          .root = s_root, .x = fresh_rect.x + TREE_ROW_PAD + GUI_CHANGES_BOX + GUI_CHANGES_BOX_GAP + 4,
                           .open_out = &open) &&
                   (EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 1u),
               "the arrow pressed closes the file's changes");
@@ -512,8 +511,8 @@ int program_main(int word_count, char **words)
     EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = 0u);
 
     const int top_menu_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_PANE_CHOICE / 2);
-    const int left = frame.side.x + GUI_PANE_PAD_LEFT;
-    const int right = frame.side.x + frame.side.width - GUI_PANE_PAD_LEFT;
+    const int left = frame.side.x + TREE_ROW_PAD;
+    const int right = frame.side.x + frame.side.width - TREE_ROW_PAD;
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
                          .x = left + (GUI_CHANGES_TOOL / 2), .y = top_menu_y) == CLI_CHANGES_READ,
               "a press on the bar's first tool reads the tree again");

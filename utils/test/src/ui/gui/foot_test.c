@@ -31,10 +31,9 @@ static void foot_row_draw(const GuiPaneCfg *args)
     char digits[12];
     VerbaLinea line = {digits, sizeof(digits), 0ULL};
     mmgr_line_decimal(&line, args->row, 1u);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
-                     .size = GUI_PANE_ROW_SIZE,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = TREE_ROW_TEXT,
                      .x_f32 = (float)(args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
-                                                                .x = GUI_PANE_PAD_LEFT)),
+                                                                .x = TREE_ROW_PAD)),
                      .text = digits, .length = line.at, .color = args->palette->text);
 }
 

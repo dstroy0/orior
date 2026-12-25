@@ -274,7 +274,7 @@ int program_main(int word_count, char **words)
               "the rows are under the pane's head and the field, no repository choice for one repository");
     const int field_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_PANE_BOX / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
-                         .x = frame.side.x + GUI_PANE_PAD_LEFT + 20, .y = field_y) == CLI_GIT_LOG_FIELD,
+                         .x = frame.side.x + TREE_ROW_PAD + 20, .y = field_y) == CLI_GIT_LOG_FIELD,
               "a press in the field lands on it");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = CLI_GIT_LOG_FIELD,
                .root = s_root);
@@ -362,7 +362,7 @@ int program_main(int word_count, char **words)
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
     const Rect second =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u);
-    cli_check((first.height == GUI_GIT_BRANCH_ROW) && (second.height == GUI_PANE_ROW) &&
+    cli_check((first.height == GUI_GIT_BRANCH_ROW) && (second.height == TREE_ROW_HEIGHT) &&
                   (second.y == first.y + first.height),
               "the branch's row is taller than a commit's, which is under it");
     cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,

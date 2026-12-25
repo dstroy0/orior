@@ -18,9 +18,9 @@
 #include "../../includes/reddo/reddo2d/art.h"
 #include "../../includes/reddo/reddo2d/import_record.h"
 #include "../../includes/reddo/reddo2d/spine.h"
-#include "../cli/src/editor/files.h"
 #include "console.h"
 #include "r2d.h"
+#include "r2d_project.h"
 
 // The ends of the names of a binary, of a JSON, of a skeleton and of a record, and the bytes of the first two
 static const char s_binary_end[] = ".skel";
@@ -501,6 +501,6 @@ int r2d_import_files(const R2dCfg *args)
                        .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = opened, .cap = PATH_MAX_LEN) + 1u);
         }
     }
-    cli_files_explorer_refresh();
+    EMBED_CALL(r2d_project.stale, R2dProjectCfg, .open = 0);
     return ((first[0] == '\0') || r2d_file_opened(&(R2dCfg){.text = first})) && whole;
 }

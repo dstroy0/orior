@@ -86,7 +86,7 @@ int program_main(int word_count, char **words)
 
     const int head_y = frame.terminal.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PANE_CHOICE / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
-                         .x = frame.terminal.x + frame.terminal.width - GUI_PANE_PAD_LEFT - 20, .y = head_y) == 0u,
+                         .x = frame.terminal.x + frame.terminal.width - TREE_ROW_PAD - 20, .y = head_y) == 0u,
               "with no profile that runs the head has no Stop");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT, .open_out = &open),

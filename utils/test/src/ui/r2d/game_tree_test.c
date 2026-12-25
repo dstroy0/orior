@@ -14,7 +14,7 @@
 // is off. Shift and H isolate the selection until they end that
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
@@ -178,7 +178,7 @@ static void row_pressed(unsigned int at)
 {
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // a row of the check is far inside an int
-    const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
+    const int y = body.y + ((int)at * TREE_ROW_HEIGHT) + (TREE_ROW_HEIGHT / 2);
     cli_check(pressed(body.x + body.width - 8, y, 0u) == R2D_GAMEVIEW_TREE_ROWS + at, "a row takes a press");
 }
 
@@ -187,8 +187,8 @@ static void arrow_pressed(unsigned int at, unsigned int depth, unsigned int mods
 {
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // a row and a depth of the check are far inside an int
-    const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
-    const int x = body.x + (2 * R2D_GAMEVIEW_TREE_HAND) + GUI_PANE_PAD_LEFT + ((int)depth * GUI_PANE_GUIDE) + 8;
+    const int y = body.y + ((int)at * TREE_ROW_HEIGHT) + (TREE_ROW_HEIGHT / 2);
+    const int x = body.x + (2 * R2D_GAMEVIEW_TREE_HAND) + TREE_ROW_PAD + ((int)depth * TREE_ROW_STEP) + 8;
     cli_check(pressed(x, y, mods) == R2D_GAMEVIEW_TREE_ARROWS + at, "an arrow takes a press");
 }
 
@@ -197,7 +197,7 @@ static void hand_pressed(unsigned int at, unsigned int mods)
 {
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // a row of the check is far inside an int
-    const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
+    const int y = body.y + ((int)at * TREE_ROW_HEIGHT) + (TREE_ROW_HEIGHT / 2);
     cli_check(pressed(body.x + ((3 * R2D_GAMEVIEW_TREE_HAND) / 2), y, mods) == R2D_GAMEVIEW_TREE_HANDS + at,
               "a hand takes a press");
 }
@@ -216,7 +216,7 @@ static void eye_pressed(unsigned int at, unsigned int mods)
 {
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // a row of the check is far inside an int
-    const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
+    const int y = body.y + ((int)at * TREE_ROW_HEIGHT) + (TREE_ROW_HEIGHT / 2);
     cli_check(pressed(body.x + (R2D_GAMEVIEW_TREE_HAND / 2), y, mods) == R2D_GAMEVIEW_TREE_EYES + at,
               "an eye takes a press");
     (void)editor_stepped();
@@ -548,7 +548,7 @@ static void scroll_checked(void)
                .scale = 100);
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // the height of a body is not negative
-    const unsigned int held = (unsigned int)(body.height / GUI_PANE_ROW);
+    const unsigned int held = (unsigned int)(body.height / TREE_ROW_HEIGHT);
     cli_check((held > 0u) && (held < TREE_ROWS), "the low view holds a part of the rows");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = body.x + 4,
                      .y = body.y + 4, .rows = 100);

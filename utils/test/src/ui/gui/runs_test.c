@@ -186,7 +186,7 @@ int program_main(int word_count, char **words)
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 0u);
     unsigned int hit_row = 0u;
     cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
-                         .x = first.x + 20, .y = first.y + GUI_PANE_ROW + 3, .row_pointer = &hit_row) &&
+                         .x = first.x + 20, .y = first.y + TREE_ROW_HEIGHT + 3, .row_pointer = &hit_row) &&
                   (hit_row == 1u),
               "a press on the second row lands on the run");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,

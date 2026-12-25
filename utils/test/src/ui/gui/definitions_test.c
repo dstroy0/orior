@@ -149,7 +149,7 @@ int program_main(int word_count, char **words)
     const unsigned int pair_row = row_of_kind(CLI_DEFINITIONS_PAIR, &row);
     cli_check((pair_row < rows) &&
                   (EMBED_CALL(table->row_height, GuiPaneCfg, .row = pair_row) ==
-                   ((row.aside[0] != '\0') ? (GUI_PANE_ROW + GUI_DEFINITIONS_ASIDE_LINE) : GUI_PANE_ROW)),
+                   ((row.aside[0] != '\0') ? (TREE_ROW_HEIGHT + GUI_DEFINITIONS_ASIDE_LINE) : TREE_ROW_HEIGHT)),
               "a pair with a verdict is two lines tall");
 
     unsigned int hit_row = 0u;

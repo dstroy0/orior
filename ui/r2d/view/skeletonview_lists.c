@@ -257,12 +257,12 @@ static Rect lists_name_box(const SkeletonviewCtx *args)
         return args->rect;
     }
     const int step = EMBED_CALL(skeletonview_indent, SkeletonviewCtx, .work = work);
-    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_PANE_ARROW);
+    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = TREE_ROW_ARROW);
     // a record stands one deep under its group, and a depth is a few steps, far inside an int
     const int in = (row->depth > 1u) ? ((int)(row->depth - 1u) * step) : 0;
     if (row->kind == REDDO2D_TREE_FOLDER)
     {
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = work->raster,
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = work->raster,
                    .x = args->rect.x + in + ((step - side) / 2), .y = args->rect.y + ((args->rect.height - side) / 2),
                    .side = side, .open = row->closed == 0u, .color = work->palette->text_2, .clip = work->rect);
     }

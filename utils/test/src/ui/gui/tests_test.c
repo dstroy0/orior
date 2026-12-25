@@ -180,7 +180,7 @@ int program_main(int word_count, char **words)
                .palette = palette, .title = "Tests", .tree = "");
     const Rect message =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 4u);
-    cli_check(message.y == first.y + (4 * GUI_PANE_ROW), "the message's row is four rows under the first");
+    cli_check(message.y == first.y + (4 * TREE_ROW_HEIGHT), "the message's row is four rows under the first");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 3u, .open_out = &open) &&
                   cellul.eq(&(CatenaFinitaCfg){

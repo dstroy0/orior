@@ -185,7 +185,7 @@ int program_main(int word_count, char **words)
     const int top_menu_y = head_y + (GUI_PANE_CHOICE / 2);
     const int views_y = head_y + GUI_PANE_CHOICE + (GUI_PANE_CHOICE / 2);
     const int field_y = head_y + GUI_PANE_CHOICE + GUI_PANE_CHOICE + (GUI_PANE_BOX / 2);
-    const int step_x = frame.terminal.x + GUI_PANE_PAD_LEFT + (GUI_DEBUG_STEP / 2);
+    const int step_x = frame.terminal.x + TREE_ROW_PAD + (GUI_DEBUG_STEP / 2);
     const int pitch = GUI_DEBUG_STEP + GUI_DEBUG_STEP_GAP;
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .x = step_x,
                          .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_CONTINUE,
@@ -227,7 +227,7 @@ int program_main(int word_count, char **words)
                      .x = items.x + items.width - 20, .root = CHECK_ROOT, .open_out = &open);
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "a press beside a variable's arrow opens nothing");
     (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u,
-                     .x = items.x + GUI_PANE_PAD_LEFT + GUI_PANE_GUIDE + 4, .root = CHECK_ROOT, .open_out = &open);
+                     .x = items.x + TREE_ROW_PAD + TREE_ROW_STEP + 4, .root = CHECK_ROOT, .open_out = &open);
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 4u, "a press on a variable's arrow opens its children");
 
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,

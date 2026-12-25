@@ -131,7 +131,7 @@ EMBED_INLINE Rect database_button(const DatabaseCtx *args)
     const GuiPaneCfg *const pane = args->pane;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_DATABASE_BUTTON_PAD);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_DATABASE_BUTTON_GAP);
-    int left = args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    int left = args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     for (unsigned int at = 0u; at < args->row->prompt.choices; at += 1u)
     {
         const float text = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = FACE_HEAD,
@@ -151,11 +151,10 @@ EMBED_INLINE Rect database_button(const DatabaseCtx *args)
 EMBED_INLINE int database_label_draw(const DatabaseCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const int left =
-        args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int left = args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     const int column = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_DATABASE_LABEL);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_HEAD,
-                     .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)left, .text = args->row->text,
+                     .size = TREE_ROW_TEXT, .x_f32 = (float)left, .text = args->row->text,
                      .length = args->row->text_length, .color = pane->palette->text_2,
                      .clip = (Rect){left, args->rect.y, column, args->rect.height});
     return left + column;
@@ -174,7 +173,7 @@ static void database_row_draw(const GuiPaneCfg *args)
     }
     const Palette *const palette = args->palette;
     const Rect rect = args->rect;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_DATABASE_GAP);
     const CliPromptRow *const prompt = &row.prompt;
     const int buttons = (row.type == CLI_DB_PANE_ROW_BUTTONS) ||
@@ -218,14 +217,14 @@ static void database_row_draw(const GuiPaneCfg *args)
         }
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args,
                          .face = (prompt->type == CLI_PROMPT_ROW_STATEMENT) ? FACE_CODE : FACE_HEAD,
-                         .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad), .text = prompt->text,
+                         .size = TREE_ROW_TEXT, .x_f32 = (float)(rect.x + pad), .text = prompt->text,
                          .length = prompt->length, .color = palette->text);
         return;
     }
     if (row.type == CLI_DB_PANE_ROW_NOTE)
     {
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
-                         .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad), .text = row.text,
+                         .size = TREE_ROW_TEXT, .x_f32 = (float)(rect.x + pad), .text = row.text,
                          .length = row.text_length, .color = row.failed ? palette->error : palette->text_2);
         return;
     }
@@ -234,20 +233,20 @@ static void database_row_draw(const GuiPaneCfg *args)
         GuiPaneCfg guided = *args;
         guided.depth = row.depth;
         int x = gui_pane.guides(&guided);
-        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_ARROW);
-        const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_GUIDE);
+        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_ARROW);
+        const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_STEP);
         if (row.opens)
         {
-            EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = args->raster, .x = x + ((twisty - arrow) / 2),
+            EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = args->raster, .x = x + ((twisty - arrow) / 2),
                        .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = row.open,
                        .color = palette->text_2, .clip = args->clip);
         }
         x += twisty;
         const float after = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
-                                       .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)x, .text = row.text,
+                                       .size = TREE_ROW_TEXT, .x_f32 = (float)x, .text = row.text,
                                        .length = row.text_length, .color = row.failed ? palette->error : palette->text);
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
-                         .size = GUI_PANE_ROW_SIZE, .x_f32 = after + (float)gap, .text = row.detail,
+                         .size = TREE_ROW_TEXT, .x_f32 = after + (float)gap, .text = row.detail,
                          .length = row.detail_length, .color = palette->text_3);
         return;
     }
@@ -259,7 +258,7 @@ static void database_row_draw(const GuiPaneCfg *args)
                    .rect = (Rect){rect.x + pad, rect.y + ((rect.height - side) / 2), side, side}, .radius = 2,
                    .color = palette->line, .inside = row.on ? palette->signal : palette->editor_background);
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
-                         .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad + side + gap), .text = row.text,
+                         .size = TREE_ROW_TEXT, .x_f32 = (float)(rect.x + pad + side + gap), .text = row.text,
                          .length = row.text_length, .color = palette->text_2);
         return;
     }

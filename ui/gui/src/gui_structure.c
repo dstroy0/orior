@@ -118,7 +118,7 @@ static void structure_row_draw(const GuiPaneCfg *args)
         return;
     }
     const unsigned int row_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                           .pixels = (int)GUI_PANE_ROW_SIZE, .scale = scale);
+                                                           .pixels = (int)TREE_ROW_TEXT, .scale = scale);
     const unsigned int mark_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                             .pixels = (int)GUI_STRUCTURE_MARK_SIZE, .scale = scale);
     const int mark_box =

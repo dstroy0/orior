@@ -211,11 +211,11 @@ static void plugin_panels_action(const GuiPaneCfg *args)
 static void plugin_panels_field_draw(const GuiPaneCfg *args, const CliScriptsPanelRow *row)
 {
     const Rect rect = args->rect;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int left = rect.x + pad;
     const int column = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_LABEL);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
-                     .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)left, .text = row->status,
+                     .size = TREE_ROW_TEXT, .x_f32 = (float)left, .text = row->status,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = row->status, .cap = sizeof(row->status)}),
                      .color = args->palette->text_2, .clip = (Rect){left, rect.y, column, rect.height});
     const int value = left + column;
@@ -257,7 +257,7 @@ static void plugin_panels_row_draw(const GuiPaneCfg *args)
     const Palette *const palette = args->palette;
     const Rect rect = args->rect;
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_GAP);
-    int x = rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    int x = rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     Color name_color = palette->text_2;
     Color status_color = palette->text_3;
     if (row.type == CLI_SCRIPTS_ROW_ITEM)
@@ -272,18 +272,18 @@ static void plugin_panels_row_draw(const GuiPaneCfg *args)
         status_color = palette->text_2;
     }
     const float after_name = EMBED_CALL(
-        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_PANE_ROW_SIZE,
+        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = TREE_ROW_TEXT,
         .x_f32 = (float)x, .text = row.name,
         .length = cellul.len(&(CatenaFinitaCfg){.src = row.name, .cap = sizeof(row.name)}), .color = name_color);
     const float after_status = EMBED_CALL(
-        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_PANE_ROW_SIZE,
+        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = TREE_ROW_TEXT,
         .x_f32 = after_name + (float)gap, .text = row.status,
         .length = cellul.len(&(CatenaFinitaCfg){.src = row.status, .cap = sizeof(row.status)}), .color = status_color);
     const unsigned long long detail = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = sizeof(row.detail)});
     if (detail != 0ULL)
     {
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
-                         .size = GUI_PANE_ROW_SIZE, .x_f32 = after_status + (float)gap, .text = row.detail,
+                         .size = TREE_ROW_TEXT, .x_f32 = after_status + (float)gap, .text = row.detail,
                          .length = detail, .color = palette->text_3);
     }
 }

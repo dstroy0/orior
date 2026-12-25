@@ -81,7 +81,7 @@ static void definitions_head_draw(const GuiPaneCfg *args)
 {
     const Palette *const palette = args->palette;
     const Rect row = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 1);
     const Rect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
     const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL);
@@ -207,10 +207,10 @@ static int definitions_row_height(const GuiPaneCfg *args)
     CliDefinitionsRow read;
     if (!EMBED_CALL(cli_definitions.row, CliDefinitionsCfg, .at = args->row, .row = &read))
     {
-        return GUI_PANE_ROW;
+        return TREE_ROW_HEIGHT;
     }
-    return EMBED_CALL(definitions_tall, DefinitionsCtx, .row = &read) ? (GUI_PANE_ROW + GUI_DEFINITIONS_ASIDE_LINE)
-                                                                      : GUI_PANE_ROW;
+    return EMBED_CALL(definitions_tall, DefinitionsCtx, .row = &read) ? (TREE_ROW_HEIGHT + GUI_DEFINITIONS_ASIDE_LINE)
+                                                                      : TREE_ROW_HEIGHT;
 }
 
 // a guide down each level the row is under, then its text. Its second text goes on the line under it, or at a column
@@ -232,7 +232,7 @@ static void definitions_row_draw(const GuiPaneCfg *args)
         tall ? EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_DEFINITIONS_ASIDE_LINE) : 0;
     const Rect first = {rect.x, rect.y, rect.width, rect.height - aside_line};
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = look->face,
-                     .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)x, .text = read.text,
+                     .size = TREE_ROW_TEXT, .x_f32 = (float)x, .text = read.text,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = read.text, .cap = CLI_DEFINITIONS_TEXT}),
                      .color = EMBED_CALL(definitions_color, DefinitionsCtx, .palette = args->palette,
                                          .signal = look->signal, .quiet = look->quiet),
@@ -245,7 +245,7 @@ static void definitions_row_draw(const GuiPaneCfg *args)
     const int aside_x =
         tall ? x : (x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_DEFINITIONS_ASIDE));
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = look->aside_face,
-                     .size = tall ? GUI_DEFINITIONS_ASIDE_SIZE : GUI_PANE_ROW_SIZE, .x_f32 = (float)aside_x,
+                     .size = tall ? GUI_DEFINITIONS_ASIDE_SIZE : TREE_ROW_TEXT, .x_f32 = (float)aside_x,
                      .text = read.aside,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = read.aside, .cap = CLI_DEFINITIONS_TEXT}),
                      .color = EMBED_CALL(definitions_color, DefinitionsCtx, .palette = args->palette,

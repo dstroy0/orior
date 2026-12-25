@@ -120,7 +120,7 @@ int program_main(int word_count, char **words)
         raster.pixels[((unsigned int)(other_rect.y + 2) * raster.width) + (unsigned int)other_rect.x + 2u];
     cli_check(on_main != on_other, "the cursor's row is drawn on a ground of its own");
     cli_check(main_rect.y == EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame) +
-                                 ((int)main_row * GUI_PANE_ROW),
+                                 ((int)main_row * TREE_ROW_HEIGHT),
               "a row is its number of rows under the pane's head");
 
     unsigned int hit_row = 0u;

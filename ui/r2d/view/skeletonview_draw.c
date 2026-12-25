@@ -450,16 +450,16 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
                .color = palette->text_2);
 }
 
-// The lines and the arrow of the row `at` of the tree, as the tree of tabvla has them (gui_pane_guides and
-// explorer_row_draw in ui/gui/src). A line comes down from the arrow of each parent. A row with rows under it has an
-// arrow, which points down for an open row and to the right for a closed one
+// The lines and the arrow of the row `at` of the tree, with the arrow of tree_rows.h. A line comes down from the arrow
+// of each parent. A row with rows under it has an arrow, which points down for an open row and to the right for a
+// closed one
 EMBED_INLINE void skeletonview_row_guides_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const Rect rect = args->rect;
     const R2dSkeletonTreeRow *const row = &args->shown->tree[args->at];
     const int one = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = 1);
-    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_PANE_ARROW);
+    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = TREE_ROW_ARROW);
     for (unsigned int level = 0u; level < row->indent; level += 1u)
     {
         const Rect over = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = level);
@@ -472,7 +472,7 @@ EMBED_INLINE void skeletonview_row_guides_draw(const SkeletonviewCtx *args)
         return;
     }
     const Rect box = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->indent);
-    EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = work->raster, .x = box.x + ((box.width - side) / 2),
+    EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = work->raster, .x = box.x + ((box.width - side) / 2),
                .y = box.y + ((box.height - side) / 2), .side = side, .open = row->closed == 0u,
                .color = work->palette->text_2, .clip = work->rect);
 }

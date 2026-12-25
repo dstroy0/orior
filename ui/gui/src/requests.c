@@ -135,7 +135,7 @@ EMBED_INLINE Color requests_tone_color(const RequestsPartCtx *args)
 EMBED_INLINE int requests_box_end(const RequestsPartCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    return EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT) +
+    return EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD) +
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_REQUESTS_BOX) +
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_REQUESTS_BOX_GAP);
 }
@@ -152,7 +152,7 @@ static void requests_row_draw(const GuiPaneCfg *args)
     }
     const Palette *const palette = args->palette;
     const Rect rect = args->rect;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int share = EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = args);
     int x = rect.x + pad;
     unsigned int face = FACE_HEAD;
@@ -160,8 +160,8 @@ static void requests_row_draw(const GuiPaneCfg *args)
     switch (row.type)
     {
     case CLI_REQUESTS_ROW_GROUP: {
-        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_ARROW);
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = args->raster, .x = x,
+        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_ARROW);
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = args->raster, .x = x,
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = row.open,
                    .color = FRAME_FADED(palette->text_2, share), .clip = args->clip);
         x += arrow + pad;

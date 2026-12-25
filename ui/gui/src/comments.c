@@ -146,7 +146,7 @@ static int comments_head(const GuiPaneCfg *args)
 static void comments_head_draw(const GuiPaneCfg *args)
 {
     const char *const said = command_line_message("review-comments.no-comments");
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_COMMENTS_HEAD_SIZE, .x_f32 = (float)(args->rect.x + pad), .text = said,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = said, .cap = ERR_MSG_MAX_LEN}),
@@ -184,7 +184,7 @@ EMBED_INLINE void comments_comment_draw(const CommentsDrawCtx *args)
     const GuiPaneCfg *const pane = args->pane;
     const Palette *const palette = pane->palette;
     const Rect rect = pane->rect;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     // the rows are fewer than an int counts
     const int pointed =
         EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = pane->pane_number)->pointed == (int)pane->row;
@@ -245,7 +245,7 @@ static void comments_row_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     // the rows are fewer than an int counts
     const int pointed =
         EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row;
@@ -253,7 +253,7 @@ static void comments_row_draw(const GuiPaneCfg *args)
     if (row.file)
     {
         const int pill_x =
-            EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT, .clip = rect,
+            EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD, .clip = rect,
                        .count = comments_open_of(comment.path), .color = pointed ? palette->hover : palette->line);
         // the file's name is the last part of its path, and its folder the rest
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = comment.path, .cap = PATH_MAX_LEN});

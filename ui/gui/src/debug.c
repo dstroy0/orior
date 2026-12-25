@@ -43,7 +43,7 @@ EMBED_INLINE Rect debug_step_rect(const DebugCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const Rect bar = EMBED_CALL(debug_bar_rect, DebugCtx, .pane = pane);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     const int step = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_DEBUG_STEP);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_DEBUG_STEP_GAP);
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = 1);
@@ -135,7 +135,7 @@ static void debug_head_draw(const GuiPaneCfg *args)
     DebugPaneStatus status;
     EMBED_CALL(debug_pane_bar.status, DebugPaneBarCfg, .status_out = &status);
     const Rect bar = EMBED_CALL(debug_bar_rect, DebugCtx, .pane = args);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int status_x = last.x + last.width + pad;
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_DEBUG_STATUS_SIZE, .x_f32 = (float)status_x, .text = status.text,
@@ -256,7 +256,7 @@ EMBED_INLINE void debug_right_draw(const DebugCtx *args)
     const float width =
         EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = FACE_CODE,
                    .size = GUI_DEBUG_ROW_SIZE, .text = (args->at == 1u) ? row->second : row->third, .length = length);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     // the text's width is far inside what an int represents
     const int x = pane->rect.x + pane->rect.width - pad - (int)width;
     (void)EMBED_CALL(debug_text_draw, DebugCtx, .pane = pane, .row = row, .at = args->at, .x = x,
@@ -267,9 +267,9 @@ EMBED_INLINE void debug_right_draw(const DebugCtx *args)
 EMBED_INLINE void debug_arrow_draw(const DebugCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_GUIDE);
-    const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_ARROW);
-    EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = pane->raster, .x = args->x + ((twisty - arrow) / 2),
+    const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_STEP);
+    const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_ARROW);
+    EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = pane->raster, .x = args->x + ((twisty - arrow) / 2),
                .y = pane->rect.y + ((pane->rect.height - arrow) / 2), .side = arrow, .open = args->row->open,
                .color =
                    FRAME_FADED(pane->palette->text_2, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)),
@@ -286,8 +286,8 @@ static void debug_row_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
-    const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_GUIDE);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
+    const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_STEP);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_DEBUG_GAP);
     const int left = args->rect.x + pad;
     switch (row.type)
@@ -391,8 +391,8 @@ static int debug_press(const GuiPaneCfg *args)
     }
     const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
                                  .pane_number = args->pane_number, .row = args->row);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
-    const int guide = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_GUIDE);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
+    const int guide = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_STEP);
     // the depth is at max DEBUG_DEPTH guides, far inside an int; the arrow and a watch's box are in the guide
     // after the row's own
     const int reach = rect.x + pad + (((int)row.depth + 1) * guide);

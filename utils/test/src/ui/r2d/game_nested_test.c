@@ -8,7 +8,7 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/input_event.h"
-#include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
@@ -416,9 +416,9 @@ static unsigned int row_colored(unsigned int index, Color color)
     EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid, .shows = R2D_GAMEVIEW_PANELS);
     const Rect body = laid.body[R2D_PANEL_HIERARCHY];
     // the rows of the check are few
-    const int top = body.y + ((int)row_of(index) * GUI_PANE_ROW);
+    const int top = body.y + ((int)row_of(index) * TREE_ROW_HEIGHT);
     unsigned int count = 0u;
-    for (int y = top; y < (top + GUI_PANE_ROW); y += 1)
+    for (int y = top; y < (top + TREE_ROW_HEIGHT); y += 1)
     {
         for (int x = body.x; x < (body.x + body.width); x += 1)
         {

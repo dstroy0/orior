@@ -43,13 +43,13 @@
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
-#include "../cli/src/editor/files.h"
 #include "../gui/src/preferences_view.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d_bar.h"
 #include "r2d_icons.h"
 #include "r2d_pace.h"
+#include "r2d_project.h"
 #include "r2d_settings.h"
 #include "r2d_started.h"
 #include "sheets/sheets.h"
@@ -964,7 +964,7 @@ static void r2d_input(const EachInputCfg *args)
         // the focus is on the main window, and not on Preferences
         r2d->preferences_view.preferences.focused = 0;
         // another program can change the files, and so the Project lists its folders again, as the Unity editor does
-        cli_files_explorer_refresh();
+        EMBED_CALL(r2d_project.stale, R2dProjectCfg, .open = 0);
         r2d->preferences_view.pending = 1;
     }
     else if (!r2d->game || (menus_levels() != 0u) || !EMBED_CALL(gameview_play.given, GameviewPlayCfg, .input = input))

@@ -72,7 +72,7 @@ static Color ground_at(unsigned int at)
     const Rect body = tree_body();
     // a row of the check is far inside an int, and each place of the body is inside the raster
     const unsigned int x = (unsigned int)(body.x + body.width - 8);
-    const unsigned int y = (unsigned int)(body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2));
+    const unsigned int y = (unsigned int)(body.y + ((int)at * TREE_ROW_HEIGHT) + (TREE_ROW_HEIGHT / 2));
     return s_check.raster.pixels[(y * s_check.raster.width) + x];
 }
 

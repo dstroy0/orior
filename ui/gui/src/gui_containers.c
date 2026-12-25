@@ -29,7 +29,7 @@ EMBED_INLINE Rect containers_read_rect(const ContainersCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const Rect head = EMBED_CALL(containers_head_rect, ContainersCtx, .pane = pane);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     const int width = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CONTAINERS_READ_WIDTH);
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = 1);
     return (Rect){head.x + head.width - pad - width, head.y + one, width, head.height - (2 * one)};
@@ -49,7 +49,7 @@ static void containers_head_draw(const GuiPaneCfg *args)
     EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &status);
     const Rect head = EMBED_CALL(containers_head_rect, ContainersCtx, .pane = args);
     const Rect read = EMBED_CALL(containers_read_rect, ContainersCtx, .pane = args);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int right = status.running ? head.x + head.width - pad : read.x - pad;
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_CONTAINERS_STATUS_SIZE, .x_f32 = (float)(head.x + pad), .text = status.text,
@@ -139,7 +139,7 @@ static void containers_row_draw(const GuiPaneCfg *args)
                      .color = palette->text_3);
     const float width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                                    .size = GUI_CONTAINERS_ROW_SIZE, .text = row.third, .length = row.third_length);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     // the text's width is far inside what an int represents
     (void)EMBED_CALL(containers_text_draw, ContainersCtx, .pane = args, .row = &row, .at = 2u,
                      .x = args->rect.x + args->rect.width - pad - (int)width,

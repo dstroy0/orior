@@ -169,7 +169,7 @@ static void pane_checked(Raster *raster, const Palette *palette, const WindowFra
     const Rect file_row =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = frame, .pane_number = 1u, .row = 0u);
     // the pill's right end is the pane's padding in from the row's right, and its middle is the row's
-    const int pill_x = file_row.x + file_row.width - GUI_PANE_PAD_LEFT - 2;
+    const int pill_x = file_row.x + file_row.width - TREE_ROW_PAD - 2;
     const int pill_y = file_row.y + (file_row.height / 2);
     cli_check(raster->pixels[((unsigned int)pill_y * raster->width) + (unsigned int)pill_x] != ground,
               "the file's row draws its count in a pill at its right end");

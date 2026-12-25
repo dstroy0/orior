@@ -70,7 +70,7 @@ EMBED_INLINE void runs_bar_draw(const RunsCtx *args)
 EMBED_INLINE float runs_text_draw_right(const RunsCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     const float width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = args->face,
                                    .size = args->size, .text = args->text, .length = args->length);
     const float x = (float)(pane->rect.x + pane->rect.width - pad) - width;
@@ -92,7 +92,7 @@ static void runs_row_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_RUNS_GAP);
     // a folder's, a run's and the empty row's left, and the detail's left, where its bars, counts, records and lessons
     // start. Also a text's left past a bar

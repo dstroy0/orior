@@ -109,12 +109,12 @@ static void comms_head_draw(const GuiPaneCfg *args)
     const Rect under = EMBED_CALL(comms_under_rect, CommsPartCtx, .pane = args);
     unsigned long long length = 0ULL;
     const char *const summary = EMBED_CALL(comms_pane.summary, CommsPaneCfg, .length_out = &length);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
-                     .size = GUI_PANE_HEAD_SIZE,
-                     .x_f32 = (float)(under.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
-                                                           .x = GUI_PANE_PAD_LEFT)),
-                     .text = summary, .length = length, .color = args->palette->text_2,
-                     .clip = (Rect){under.x, again.y, again.x - under.x, again.height});
+    (void)EMBED_CALL(
+        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
+        .size = GUI_PANE_HEAD_SIZE,
+        .x_f32 = (float)(under.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD)),
+        .text = summary, .length = length, .color = args->palette->text_2,
+        .clip = (Rect){under.x, again.y, again.x - under.x, again.height});
     const char *const read_again = EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = COMMS_READ, .length_out = &length);
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args, .rect = again, .text = read_again,
                .length = length, .pointed = action == COMMS_READ);
@@ -196,7 +196,7 @@ static void comms_row_draw(const GuiPaneCfg *args)
     }
     const Palette *const palette = args->palette;
     const Rect rect = args->rect;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_COMMS_GAP);
     int x = rect.x + pad;
     Color name_color = palette->text;
@@ -223,16 +223,16 @@ static void comms_row_draw(const GuiPaneCfg *args)
         x += dot + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_COMMS_DOT_GAP);
     }
     const float after_name =
-        EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_PANE_ROW_SIZE,
+        EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = TREE_ROW_TEXT,
                    .x_f32 = (float)x, .text = row.name, .length = row.name_length, .color = name_color);
     const float after_status = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args,
                                           .face = (row.type == COMMS_ROW_MESSAGE) ? FACE_CODE : FACE_HEAD,
-                                          .size = GUI_PANE_ROW_SIZE, .x_f32 = after_name + (float)gap,
-                                          .text = row.status, .length = row.status_length, .color = status_color);
+                                          .size = TREE_ROW_TEXT, .x_f32 = after_name + (float)gap, .text = row.status,
+                                          .length = row.status_length, .color = status_color);
     if (row.detail_length != 0ULL)
     {
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
-                         .size = GUI_PANE_ROW_SIZE, .x_f32 = after_status + (float)gap, .text = row.detail,
+                         .size = TREE_ROW_TEXT, .x_f32 = after_status + (float)gap, .text = row.detail,
                          .length = row.detail_length, .color = palette->text_3);
     }
 }

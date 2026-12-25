@@ -6,7 +6,7 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
-#include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/r2d_icons.h"
@@ -254,13 +254,13 @@ static unsigned int caret_pixels(unsigned int at)
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
                .raster = &s_check.raster, .palette = s_check.palette);
     unsigned int count = 0u;
-    for (int y = 0; y < GUI_PANE_ROW; y += 1)
+    for (int y = 0; y < TREE_ROW_HEIGHT; y += 1)
     {
         for (int x = body.x; x < (body.x + body.width); x += 1)
         {
             // the rows of the check are few, and each place is inside the raster and thus not negative
             const unsigned int place =
-                ((unsigned int)(body.y + ((int)at * GUI_PANE_ROW) + y) * s_check.raster.width) + (unsigned int)x;
+                ((unsigned int)(body.y + ((int)at * TREE_ROW_HEIGHT) + y) * s_check.raster.width) + (unsigned int)x;
             count += (s_check.raster.pixels[place] == s_check.palette->caret) ? 1u : 0u;
         }
     }

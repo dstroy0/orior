@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_inspector.c: the inspector of the game view (gameview_inspector.h). The rows copy the fields of the print
-// form (printform.c), and the arrow of a head is that of the panes of tabvla (ui/gui/src/pane.h)
+// form (printform.c), and the arrow of a head is that of the rows of a tree (tree_rows.h)
 #include "gameview_inspector.h"
-#include "../../gui/src/pane.h"
+#include "../../../includes/window/tree_rows.h"
 #include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "gameview.h"
@@ -100,12 +100,12 @@ static int inspector_line(const R2dGameEditorShown *shown, unsigned int at, R2dG
 // The head of a section at `line`, on the ground of the header row of a table: its arrow, then its text
 static void inspector_head_draw(const WorkCfg *args, Rect line, const R2dGameSectionLine *head)
 {
-    const int side = gameview_scaled(args, GUI_PANE_ARROW);
+    const int side = gameview_scaled(args, TREE_ROW_ARROW);
     const int twisty = gameview_scaled(args, GAMEVIEW_INSPECTOR_TWISTY);
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = args->rect),
                .color = args->palette->table_head);
-    EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = args->raster, .x = line.x + ((twisty - side) / 2),
+    EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = args->raster, .x = line.x + ((twisty - side) / 2),
                .y = line.y + ((line.height - side) / 2), .side = side, .open = head->closed == 0u,
                .color = args->palette->text_2, .clip = args->rect);
     const Rect text = {line.x + twisty, line.y, line.width - twisty, line.height};

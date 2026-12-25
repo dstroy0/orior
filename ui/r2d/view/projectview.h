@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // projectview.h: the Project of r2d at the foot, inside the views alone (consoleview.c). It shows the folders and the
-// files of the tree through the explorer of tabvla (ui/gui/src/explorer.h). A press on a folder opens or closes it, and
+// files of the tree as r2d_project.h lists them. A press on a folder opens or closes it, and
 // a press on a file selects it. A double press opens the file (projectview.c)
 #ifndef R2D_PROJECTVIEW_H
 #define R2D_PROJECTVIEW_H

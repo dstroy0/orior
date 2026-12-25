@@ -294,7 +294,7 @@ static void replace_row_draw(const WorkCfg *work, Rect rect, const R2dSkeletonRe
     // two lines side by side show the color of the arrow
     for (int line = 0; line < 2; line += 1)
     {
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = work->raster, .x = arrow.x + line, .y = arrow.y,
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = work->raster, .x = arrow.x + line, .y = arrow.y,
                    .side = arrow.width, .open = 0, .color = row->fits ? palette->dot_up : palette->dot_failed,
                    .clip = work->rect);
     }

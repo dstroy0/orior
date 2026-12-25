@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_tree.c: the Hierarchy of the game view (gameview_tree.h). The rows, the lines and the arrows copy those of
-// the skeleton view (skeletonview_draw.c), with the sizes of the panes of tabvla (ui/gui/src/pane.h). The scroll of the
+// the skeleton view (skeletonview_draw.c), with the sizes of the rows of a tree (tree_rows.h). The scroll of the
 // host moves the rows, as it moves those of the skeleton view. The columns of the eyes and the hands stand at the left,
 // as in the Unity editor. Its icons copy those of a record of the Dopesheet (skeletonview_sheet.c)
 #include "gameview_tree.h"
 #include "../../../includes/window/icons.h"
-#include "../../gui/src/pane.h"
+#include "../../../includes/window/tree_rows.h"
 #include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "gameview_inspector.h"
@@ -47,7 +47,7 @@ static GameviewTreeDrag s_drag;
 // the height of a row, 1 at least
 static int tree_row_height(const WorkCfg *args)
 {
-    const int height = gameview_scaled(args, GUI_PANE_ROW);
+    const int height = gameview_scaled(args, TREE_ROW_HEIGHT);
     return (height > 0) ? height : 1;
 }
 
@@ -78,8 +78,8 @@ static unsigned int tree_first(const WorkCfg *args, Rect body)
 static Rect tree_arrow(const WorkCfg *args, Rect line, unsigned int depth)
 {
     // the depth of a row is below the count of the instances, and its steps are far inside an int
-    return (Rect){line.x + (2 * gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND)) +
-                      gameview_scaled(args, GUI_PANE_PAD_LEFT) + ((int)depth * gameview_scaled(args, GUI_PANE_GUIDE)),
+    return (Rect){line.x + (2 * gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND)) + gameview_scaled(args, TREE_ROW_PAD) +
+                      ((int)depth * gameview_scaled(args, TREE_ROW_STEP)),
                   line.y, gameview_scaled(args, GAMEVIEW_TREE_TWISTY), line.height};
 }
 
@@ -122,7 +122,7 @@ static void tree_icon_draw(const WorkCfg *args, Rect line, int left, const char 
 static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *row, int pointed)
 {
     const int one = gameview_scaled(args, 1);
-    const int side = gameview_scaled(args, GUI_PANE_ARROW);
+    const int side = gameview_scaled(args, TREE_ROW_ARROW);
     if ((row->lit != 0u) || (row->chosen != 0u))
     {
         tree_fill(args, line, args->palette->selection_idle);
@@ -140,7 +140,7 @@ static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *
     const Rect box = tree_arrow(args, line, row->depth);
     if (row->parent != 0u)
     {
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = args->raster, .x = box.x + ((box.width - side) / 2),
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = args->raster, .x = box.x + ((box.width - side) / 2),
                    .y = box.y + ((box.height - side) / 2), .side = side, .open = row->closed == 0u,
                    .color = args->palette->text_2, .clip = args->rect);
     }

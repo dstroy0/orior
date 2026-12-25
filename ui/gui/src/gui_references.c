@@ -37,7 +37,7 @@ static void references_head_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_REFERENCES_REPORT_SIZE, .x_f32 = (float)(args->rect.x + pad), .text = report,
                      .length = reported, .color = args->palette->text_3, .clip = args->rect);
@@ -56,7 +56,7 @@ static void references_row_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     // the rows are fewer than an int counts
     const int pointed =
         EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row;
@@ -64,14 +64,14 @@ static void references_row_draw(const GuiPaneCfg *args)
     if (row.type == CLI_REFERENCES_ROW_FILE)
     {
         int x = rect.x + pad;
-        const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_EXPLORER_TWISTY);
-        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_ARROW);
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster, .x = x + ((twisty - arrow) / 2),
+        const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_TWISTY);
+        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_ARROW);
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = raster, .x = x + ((twisty - arrow) / 2),
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = row.open,
                    .color = FRAME_FADED(palette->text_2, frame->side_share), .clip = args->clip);
         x += twisty;
         const int pill_x =
-            EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT, .clip = rect,
+            EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD, .clip = rect,
                        .count = row.count, .color = pointed ? palette->hover : palette->line);
         const Rect text_clip =
             EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,

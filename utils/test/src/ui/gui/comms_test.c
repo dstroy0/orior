@@ -146,7 +146,7 @@ int program_main(int word_count, char **words)
     const Rect zeta_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 2u);
     // the dots are inside the raster
-    const unsigned int dot_x = (unsigned int)(alpha_rect.x + GUI_PANE_PAD_LEFT + (GUI_COMMS_DOT / 2));
+    const unsigned int dot_x = (unsigned int)(alpha_rect.x + TREE_ROW_PAD + (GUI_COMMS_DOT / 2));
     const Color alpha_dot =
         raster.pixels[((unsigned int)(alpha_rect.y + (alpha_rect.height / 2)) * raster.width) + dot_x];
     const Color zeta_dot = raster.pixels[((unsigned int)(zeta_rect.y + (zeta_rect.height / 2)) * raster.width) + dot_x];

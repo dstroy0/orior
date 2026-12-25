@@ -193,11 +193,10 @@ int program_main(int word_count, char **words)
               "the rows are under the pane's head, the field and the report, no set listed");
     const int field_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_PANE_BOX / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
-                         .x = frame.side.x + GUI_PANE_PAD_LEFT + 20, .y = field_y) == CLI_SEARCH_FIELD,
+                         .x = frame.side.x + TREE_ROW_PAD + 20, .y = field_y) == CLI_SEARCH_FIELD,
               "a press in the field lands on it");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
-                         .x = frame.side.x + frame.side.width - GUI_PANE_PAD_LEFT - 8,
-                         .y = field_y) == CLI_SEARCH_SHAPE,
+                         .x = frame.side.x + frame.side.width - TREE_ROW_PAD - 8, .y = field_y) == CLI_SEARCH_SHAPE,
               "a press at the field's right end lands on the structural search choice");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u, .which = CLI_SEARCH_FIELD,
                .root = s_root);

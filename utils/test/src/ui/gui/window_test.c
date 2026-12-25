@@ -2510,12 +2510,11 @@ static void themes_checked(void)
     const char *const icon_words[3] = {"*.txt", "Tx", "accent"};
     cli_check(asked_words("theme-icon", icon_words, 3u) && (theme_at(0u)->icons == 1u),
               "theme-icon gives the theme an icon");
-    char mark[GUI_EXPLORER_MARK_MAX];
+    char mark[FILE_MARK_MAX];
     Color own = 0u;
-    const unsigned int marked =
-        EMBED_CALL(gui_explorer_mark_table.mark, GuiExplorerMarkCfg, .name = "first.txt", .length = 9ULL, .text = mark,
-                   .palette = s_window.palette, .color_out = &own);
-    cli_check((marked == GUI_EXPLORER_MARK_OWN) && (own == accent) && same(mark, "Tx"),
+    const unsigned int marked = EMBED_CALL(window_file_rows.mark, FileMarkCfg, .name = "first.txt", .length = 9ULL,
+                                           .text = mark, .palette = s_window.palette, .color_out = &own);
+    cli_check((marked == FILE_MARK_OWN) && (own == accent) && same(mark, "Tx"),
               "the explorer marks a file the pattern covers with the icon in the palette's color");
     const char *const color_words[2] = {"accent", "#102030"};
     Color set = 0u;

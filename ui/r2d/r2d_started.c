@@ -35,7 +35,6 @@
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
-#include "../cli/src/editor/files.h"
 #include "../gui/src/preferences_view.h"
 #include "console.h"
 #include "game/game_editor.h"

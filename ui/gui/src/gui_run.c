@@ -110,7 +110,7 @@ static void run_head_draw(const GuiPaneCfg *args)
     else
     {
         // the box a choice is in, its text in the quietest color
-        const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+        const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
         const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 1);
         const Rect box = {stop.x + pad, stop.y + one, stop.width - (2 * pad), stop.height - (2 * one)};
         EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = box, .radius = GUI_PANE_RADIUS,
@@ -126,7 +126,7 @@ static void run_head_draw(const GuiPaneCfg *args)
     const char *const refusal = EMBED_CALL(job_runs_run.refusal, JobRunsRunCfg, .length_out = &refused);
     if (refused != 0ULL)
     {
-        const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+        const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                          .size = GUI_RUN_REFUSAL_SIZE, .x_f32 = (float)(args->rect.x + pad), .text = refusal,
                          .length = refused, .color = palette->error,
@@ -193,7 +193,7 @@ static void run_action(const GuiPaneCfg *args)
 EMBED_INLINE float run_text_draw(const RunCtx *args)
 {
     return EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args->pane, .face = args->face,
-                      .size = (args->face == FACE_HEAD) ? GUI_PANE_ROW_SIZE : GUI_RUN_LINE_SIZE, .x_f32 = args->x_f32,
+                      .size = (args->face == FACE_HEAD) ? TREE_ROW_TEXT : GUI_RUN_LINE_SIZE, .x_f32 = args->x_f32,
                       .text = args->text, .length = args->length, .color = args->color);
 }
 
@@ -291,8 +291,8 @@ static void run_row_draw(const GuiPaneCfg *args)
     switch (row.type)
     {
     case JOB_RUN_GROUP: {
-        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_ARROW);
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = args->raster, .x = x,
+        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_ARROW);
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = args->raster, .x = x,
                    .y = args->rect.y + ((args->rect.height - arrow) / 2), .side = arrow,
                    .open = (row.flags & JOB_RUN_OPEN) != 0u, .color = FRAME_FADED(palette->text_2, share),
                    .clip = args->clip);

@@ -382,7 +382,7 @@ static WorkCfg row_kept(unsigned int at, unsigned int mods)
                      .work = &s_check.work,
                      .frame = &s_check.frame,
                      .x = body.x + body.width - 8,
-                     .y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2),
+                     .y = body.y + ((int)at * TREE_ROW_HEIGHT) + (TREE_ROW_HEIGHT / 2),
                      .mods = mods};
     event.index = window_work.hit(&event);
     (void)window_work.press(&event);
@@ -399,18 +399,18 @@ static void press_checked(void)
     cli_check(picks_are(BIT(ONE), ONE), "its release selects the row alone");
     picked(BIT(ONE) | BIT(LEFT), LEFT);
     event = row_kept(ROW_OF(ONE), 0u);
-    event.y += 3 * GUI_PANE_ROW;
+    event.y += 3 * TREE_ROW_HEIGHT;
     (void)window_work.moved(&event);
-    event.y += GUI_PANE_ROW;
+    event.y += TREE_ROW_HEIGHT;
     (void)window_work.moved(&event);
     window_work.released(&event);
     cli_check(editor_stepped() && wide_are(BIT(3u) | BIT(4u), 4u), "a drag from that press takes the whole selection");
     undo_checked();
     picked(BIT(ONE) | BIT(LEFT), LEFT);
     event = row_kept(ROW_OF(ONE), 0u);
-    event.y += 3 * GUI_PANE_ROW;
+    event.y += 3 * TREE_ROW_HEIGHT;
     (void)window_work.moved(&event);
-    event.y -= 3 * GUI_PANE_ROW;
+    event.y -= 3 * TREE_ROW_HEIGHT;
     (void)window_work.moved(&event);
     window_work.released(&event);
     cli_check(picks_are(BIT(ONE) | BIT(LEFT), LEFT), "a drag back to its row keeps the selection");

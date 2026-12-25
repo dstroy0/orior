@@ -9,12 +9,12 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
-#include "../../../../../ui/cli/src/editor/files.h"
-#include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
+#include "../../../../../ui/r2d/r2d_project.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_camera.h"
@@ -220,7 +220,7 @@ static void frame_checked(Raster *raster, const Work *work, const WindowFrame *f
     const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
     const int edge = tree.x + tree.width - 2;
     cli_check((pixel_at(raster, edge, tree.y + 2) == palette->selection_idle) &&
-                  (pixel_at(raster, edge, tree.y + GUI_PANE_ROW + 2) == palette->surface),
+                  (pixel_at(raster, edge, tree.y + TREE_ROW_HEIGHT + 2) == palette->surface),
               "the row of the room is lit in the Hierarchy, and the next row is not");
 }
 
@@ -601,33 +601,55 @@ static void project_checked(Raster *raster, Work *work, const WindowFrame *frame
     EMBED_CALL(r2d_projectview_begun, WorkCfg, .root = s_root, .text = "room/lit.game");
     EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_PROJECT);
     drawn(raster, work, frame, palette);
-    CliExplorerRow row = {0};
+    R2dProjectRow row = {.depth = 0u};
     unsigned int chosen = 0u;
-    while (cli_files_explorer_row(&(CliFilesExplorerCfg){.at = chosen, .row = &row}) &&
+    while (EMBED_CALL(r2d_project.row, R2dProjectCfg, .at = chosen, .row_out = &row) &&
            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row.path, .other = "room/lit.game", .cap = PATH_MAX_LEN))
     {
         chosen += 1u;
     }
-    const unsigned int rows = cli_files_explorer_rows();
+    const unsigned int rows = EMBED_CALL(r2d_project.rows, R2dProjectCfg, .at = 0u);
     cli_check((rows == 6u) && (chosen < rows), "the Project shows the folder of the open file open");
     // a rectangle of three rows shows the open file last, with two rows over it
-    const Rect three = {0, 0, 200, 3 * GUI_PANE_ROW};
+    const Rect three = {0, 0, 200, 3 * TREE_ROW_HEIGHT};
     unsigned int last = 0u;
     const int found = EMBED_CALL(r2d_projectview_hit, WorkCfg, .frame = frame, .rect = three, .x = 8,
-                                 .y = (2 * GUI_PANE_ROW) + 2, .index_out = &last);
+                                 .y = (2 * TREE_ROW_HEIGHT) + 2, .index_out = &last);
     cli_check(found && (last == R2D_PROJECTVIEW_ROWS + chosen), "the Project begins at the open file");
     const Rect foot = panel_body(frame, R2D_PANEL_FOOT);
     // the row stands in the foot, inside an int
-    const int y = foot.y + ((int)chosen * GUI_PANE_ROW) + 2;
+    const int y = foot.y + ((int)chosen * TREE_ROW_HEIGHT) + 2;
     cli_check(pixel_at(raster, foot.x + foot.width - 4, y) == palette->selection_idle,
               "the open file is the selected row of the Project");
     const unsigned int hit =
         EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = foot.x + 40, .y = y);
     cli_check(hit == R2D_PROJECTVIEW_ROWS + chosen, "a place on the row gives its number");
     project_pressed(work, frame, 0u);
-    cli_check(cli_files_explorer_rows() == 1u, "a press on the folder closes it");
+    cli_check(EMBED_CALL(r2d_project.rows, R2dProjectCfg, .at = 0u) == 1u, "a press on the folder closes it");
     project_pressed(work, frame, 0u);
-    cli_check(cli_files_explorer_rows() == rows, "a second press on the folder opens it");
+    cli_check(EMBED_CALL(r2d_project.rows, R2dProjectCfg, .at = 0u) == rows, "a second press on the folder opens it");
+    // the first row is the folder, and the files of it are one step deeper, in the order of their names
+    R2dProjectRow first = {.depth = 0u};
+    R2dProjectRow second = {.depth = 0u};
+    const int read = EMBED_CALL(r2d_project.row, R2dProjectCfg, .at = 0u, .row_out = &first) &&
+                     EMBED_CALL(r2d_project.row, R2dProjectCfg, .at = 1u, .row_out = &second);
+    cli_check(read && first.dir && first.open && (first.depth == 0u) && !second.dir && (second.depth == 1u),
+              "a file stands one step under its open folder");
+    cli_check(read &&
+                  EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = second.path, .other = "room/", .cap = PATH_MAX_LEN,
+                             .other_len = 5u) &&
+                  (second.name_at == 5u),
+              "the name of a file is the end of its path");
+    unsigned int opened = 0u;
+    char folder[16];
+    for (unsigned int at = 0u; at < R2D_PROJECT_OPEN; at += 1u)
+    {
+        VerbaLinea line = mmgr_line_over(folder, sizeof(folder));
+        mmgr_line_decimal(&line, at, 1u);
+        (void)mmgr_line_finish(&line);
+        opened += EMBED_CALL(r2d_project.opened, R2dProjectCfg, .path = folder, .open = 1) ? 1u : 0u;
+    }
+    cli_check(opened == R2D_PROJECT_OPEN - 1u, "the project refuses a folder past the most that are open");
     r2d_projectview_ended();
 }
 

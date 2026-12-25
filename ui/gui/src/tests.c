@@ -196,8 +196,8 @@ static void tests_head_draw(const GuiPaneCfg *args)
         const int bar = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_TESTS_BAR);
         (void)EMBED_CALL(
             gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_TESTS_ACTION_SIZE,
-            .x_f32 = (float)(args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
-                                                       .x = GUI_PANE_PAD_LEFT + 2)),
+            .x_f32 = (float)(args->rect.x +
+                             EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD + 2)),
             .text = summary, .length = summed, .color = failed ? args->palette->error : args->palette->text_2,
             .clipped = 1, .clip = (Rect){args->clip.x, args->rect.y + bar, args->clip.width, args->rect.height - bar});
     }
@@ -317,16 +317,16 @@ static void tests_row_draw(const GuiPaneCfg *args)
         return;
     }
     const unsigned int row_size =
-        (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = (int)GUI_PANE_ROW_SIZE);
+        (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = (int)TREE_ROW_TEXT);
     const unsigned int where_size =
         (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = (int)GUI_TESTS_WHERE_SIZE);
     const unsigned int count_size =
         (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = (int)GUI_TESTS_COUNT_SIZE);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_TESTS_GAP);
     const int mark = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_TESTS_MARK);
-    const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_ARROW);
-    const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_EXPLORER_TWISTY);
+    const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_ARROW);
+    const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_TWISTY);
     // the rows are fewer than an int counts
     const Color ground = FRAME_FADED(
         (EMBED_CALL(gui_pane_record.state, GuiPaneCfg, .pane_number = args->pane_number)->pointed == (int)args->row)
@@ -341,7 +341,7 @@ static void tests_row_draw(const GuiPaneCfg *args)
     {
     case CLI_TESTS_ROW_FILE: {
         int x = rect.x + pad;
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster, .x = x + ((twisty - arrow) / 2),
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = raster, .x = x + ((twisty - arrow) / 2),
                    .y = middle - (arrow / 2), .side = arrow, .open = row.open,
                    .color = FRAME_FADED(palette->text_2, frame->side_share), .clip = on);
         x += twisty;

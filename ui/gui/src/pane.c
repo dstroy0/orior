@@ -236,7 +236,7 @@ int gui_pane_rows_top(const GuiPaneCfg *args)
 int gui_pane_row_height(const GuiPaneCfg *args)
 {
     return EMBED_CALL(pane_scaled, PaneCtx, .frame = args->frame,
-                      .pixels = (args->table->row_height != NULL) ? args->table->row_height(args) : GUI_PANE_ROW);
+                      .pixels = (args->table->row_height != NULL) ? args->table->row_height(args) : TREE_ROW_HEIGHT);
 }
 
 Rect gui_pane_row_rect(const GuiPaneCfg *args)
@@ -392,7 +392,7 @@ int gui_pane_move(const GuiPaneCfg *args)
 
 int gui_pane_wheel(const GuiPaneCfg *args)
 {
-    const int pixel_height = EMBED_CALL(pane_scaled, PaneCtx, .frame = args->frame, .pixels = GUI_PANE_ROW);
+    const int pixel_height = EMBED_CALL(pane_scaled, PaneCtx, .frame = args->frame, .pixels = TREE_ROW_HEIGHT);
     const Rect region = EMBED_CALL(pane_region, PaneCtx, .table = args->table, .frame = args->frame);
     const int capacity = region.y + region.height - gui_pane.rows_top(args);
     const int displayed = (pixel_height > 0) ? capacity / pixel_height : 0;
@@ -423,50 +423,11 @@ int gui_pane_wheel(const GuiPaneCfg *args)
     return 1;
 }
 
-void gui_pane_arrow_draw(const GuiPaneCfg *args)
-{
-    Raster *raster = args->raster;
-    Color color = args->color;
-    const int half = args->side / 2;
-    const Rect box = {args->x, args->y, args->side, args->side};
-    const Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = box, .other = args->clip);
-    if ((met.width != box.width) || (met.height != box.height))
-    {
-        return;
-    }
-    if (args->open)
-    {
-        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = args->x, .y0 = args->y + 1,
-                   .x1 = args->x + half, .y1 = args->y + half + 1, .color = color);
-        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = args->x + half,
-                   .y0 = args->y + half + 1, .x1 = args->x + args->side - 1, .y1 = args->y + 1, .color = color);
-    }
-    else
-    {
-        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = args->x + 1, .y0 = args->y,
-                   .x1 = args->x + half + 1, .y1 = args->y + half, .color = color);
-        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = args->x + half + 1,
-                   .y0 = args->y + half, .x1 = args->x + 1, .y1 = args->y + args->side - 1, .color = color);
-    }
-}
-
 int gui_pane_guides(const GuiPaneCfg *args)
 {
-    const WindowFrame *const frame = args->frame;
-    const int one = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 1);
-    const int guide = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_GUIDE);
-    const int in = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 7);
-    int x = args->rect.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_PAD_LEFT);
-    for (unsigned int level = 0u; level < args->depth; level += 1u)
-    {
-        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
-                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                      .one = (Rect){x + in, args->rect.y, one, args->rect.height}, .other = args->clip),
-                   .color = FRAME_FADED(args->palette->line,
-                                        EMBED_CALL(pane_share, PaneCtx, .table = args->table, .frame = frame)));
-        x += guide;
-    }
-    return x;
+    return EMBED_CALL(window_tree_rows.guides, TreeRowsCfg, .raster = args->raster, .palette = args->palette,
+                      .rect = args->rect, .clip = args->clip, .depth = args->depth, .scale = args->frame->scale,
+                      .share = EMBED_CALL(pane_share, PaneCtx, .table = args->table, .frame = args->frame));
 }
 
 void gui_pane_draw(const GuiPaneCfg *args)
@@ -520,7 +481,7 @@ void gui_pane_draw(const GuiPaneCfg *args)
         // each script plugin's host goes left of them. The remote link's dot goes after the title where the pane shows
         // one
         const unsigned long long now_ms = clock_milliseconds();
-        const int pad = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_PAD_LEFT);
+        const int pad = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = TREE_ROW_PAD);
         const int servers_left =
             EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = raster, .palette = args->palette, .clip = inside,
                        .right = inside.x + inside.width - pad, .top = side.y, .height = side_head,
@@ -554,12 +515,12 @@ void gui_pane_draw(const GuiPaneCfg *args)
     {
         const int pane_y = EMBED_CALL(pane_head_top, PaneCtx, .table = table, .frame = frame);
         const int pane_height = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_HEAD);
-        const int arrow = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_ARROW);
+        const int arrow = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = TREE_ROW_ARROW);
         const unsigned int head_size =
             (unsigned int)EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = (int)GUI_PANE_HEAD_SIZE);
         const Color head_color =
             FRAME_FADED(args->palette->text, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame));
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster,
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = raster,
                    .x = side.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 7),
                    .y = pane_y + ((pane_height - arrow) / 2), .side = arrow, .open = 1, .color = head_color,
                    .clip = inside);
@@ -741,7 +702,7 @@ void gui_pane_button_draw(const GuiPaneFieldCfg *args)
 Rect gui_pane_field_rect(const GuiPaneFieldCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     const int box_pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_BOX_PAD);
     return (Rect){pane->rect.x + pad, args->y + box_pad, pane->rect.width - (2 * pad),
                   EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_BOX) - (2 * box_pad)};
@@ -786,7 +747,7 @@ void gui_pane_choice_draw(const GuiPaneFieldCfg *args)
     const GuiPaneCfg *const pane = args->pane;
     const Palette *const palette = pane->palette;
     const Rect row = args->rect;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = 1);
     const Rect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
     EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = pane, .rect = box, .radius = GUI_PANE_RADIUS,

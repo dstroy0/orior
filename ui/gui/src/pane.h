@@ -19,6 +19,7 @@
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/palette.h"
 #include "../../../includes/window/side_menu.h"
+#include "../../../includes/window/tree_rows.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiPaneCfg GuiPaneCfg;
@@ -27,20 +28,15 @@ typedef struct GuiPanePartCfg GuiPanePartCfg;
 typedef struct GuiPaneFieldCfg GuiPaneFieldCfg;
 
 // no row, and the max tools that the side has a pane for. Also the sizes in the page's pixels: the side's head with the
-// group's title, the line under it, the pane's head, and a row. Also a row's padding at the left, a guide's width, and
-// the arrow's side. Also the text sizes of the group title, the pane head and a row
+// group's title, the line under it, and the pane's head. Also the text sizes of the group title and the pane head. The
+// sizes of a row are in tree_rows.h
 #define GUI_PANE_NONE (-1)
 #define GUI_PANE_TOOLS SIDE_MENU_TOOLS_MAX
 #define GUI_PANE_SIDE_HEAD 30
 #define GUI_PANE_LINE 1
 #define GUI_PANE_HEAD 22
-#define GUI_PANE_ROW 22
-#define GUI_PANE_PAD_LEFT 8
-#define GUI_PANE_GUIDE 12
-#define GUI_PANE_ARROW 5
 #define GUI_PANE_SIDE_HEAD_SIZE 12u
 #define GUI_PANE_HEAD_SIZE 12u
-#define GUI_PANE_ROW_SIZE 13u
 // a count pill's padding each side of its number, and the gap above and below it in its row. Then its number's text
 // size
 #define GUI_PANE_COUNT_PAD 6
@@ -95,7 +91,7 @@ typedef struct
 
 // A pane's table, the one of the tool `tool`. It is in the panel at the work's foot where `foot`, in the definitions'
 // column at the right where `right`, and else in the side. It holds the pane head's title, NULL where the table draws
-// no pane head of its own, and how many rows the CLI lists. Also a row's height in the page's pixels, GUI_PANE_ROW
+// no pane head of its own, and how many rows the CLI lists. Also a row's height in the page's pixels, TREE_ROW_HEIGHT
 // where NULL.
 //
 // Then the page pixels under the head before the rows, none where NULL. The call `head_draw` draws them in `rect`, cut
@@ -186,9 +182,6 @@ int gui_pane_wheel(const GuiPaneCfg *args);
 void gui_pane_draw(const GuiPaneCfg *args);
 // a guide down each of `depth` levels from the row `rect`'s left padding, cut to `clip`: the x past them
 int gui_pane_guides(const GuiPaneCfg *args);
-// an arrow `side` pixels across at x, y, down where `open` and right where not, drawn whole inside `clip` or not at
-// all, in `color`
-void gui_pane_arrow_draw(const GuiPaneCfg *args);
 // the row `row` pressed: 1 with what it opens into `open_out`
 int gui_pane_press(const GuiPaneCfg *args);
 // the head's action `which` run for the tree at `root`
@@ -355,7 +348,6 @@ typedef struct
     int (*wheel)(const GuiPaneCfg *args);
     void (*draw)(const GuiPaneCfg *args);
     int (*guides)(const GuiPaneCfg *args);
-    void (*arrow_draw)(const GuiPaneCfg *args);
     int (*press)(const GuiPaneCfg *args);
     void (*action)(const GuiPaneCfg *args);
     void (*read)(const GuiPaneCfg *args);
@@ -366,8 +358,7 @@ typedef struct
     void (*side_menu_set)(const GuiPaneCfg *args);
 } GuiPaneNs;
 EMBED_TABLE_LAYOUT(GuiPaneNs, init, table_of, rows_top, row_height, row_rect, hit, head_hit, row_text, action_named,
-                   action_rect, move, wheel, draw, guides, arrow_draw, press, action, read, text, key, menu, region,
-                   side_menu_set);
+                   action_rect, move, wheel, draw, guides, press, action, read, text, key, menu, region, side_menu_set);
 EMBED_TABLE_STORAGE GuiPaneNs gui_pane EMBED_UNUSED = {
     .init = gui_pane_init,
     .table_of = gui_pane_table_of,
@@ -383,7 +374,6 @@ EMBED_TABLE_STORAGE GuiPaneNs gui_pane EMBED_UNUSED = {
     .wheel = gui_pane_wheel,
     .draw = gui_pane_draw,
     .guides = gui_pane_guides,
-    .arrow_draw = gui_pane_arrow_draw,
     .press = gui_pane_press,
     .action = gui_pane_action,
     .read = gui_pane_read,

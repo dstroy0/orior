@@ -91,7 +91,7 @@ int program_main(int word_count, char **words)
 
     const int head_y = frame.terminal.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PANE_CHOICE / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
-                         .x = frame.terminal.x + frame.terminal.width - GUI_PANE_PAD_LEFT - 20,
+                         .x = frame.terminal.x + frame.terminal.width - TREE_ROW_PAD - 20,
                          .y = head_y) == GUI_CONTAINERS_READ,
               "with no read that runs Read Again is at the head's right");
     cli_check(table->action_named(&(GuiPaneCfg){.table = table, .name = "Refresh"}) == GUI_CONTAINERS_READ,

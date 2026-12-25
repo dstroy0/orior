@@ -107,7 +107,7 @@ EMBED_INLINE Rect changes_tool_rect(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const Rect bar = EMBED_CALL(changes_bar_rect, ChangesCtx, .pane = pane);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     const int side = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_TOOL);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_TOOL_GAP);
     const int count = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_COUNT);
@@ -206,7 +206,7 @@ static void changes_head_draw(const GuiPaneCfg *args)
     EMBED_CALL(changes_count_draw, ChangesCtx, .pane = &counted, .which = CLI_CHANGES_PUSH);
 
     const Rect taken_row = EMBED_CALL(changes_taken_rect, ChangesCtx, .pane = args);
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_PAD);
     const int side = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_CHANGES_BOX);
     const int all = (count != 0u) && (taken == count);
     EMBED_CALL(gui_pane_field.box_draw, GuiPaneFieldCfg, .pane = args,
@@ -370,7 +370,7 @@ float gui_changes_file_draw(const GuiChangesFileCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const Rect rect = pane->rect;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_GAP);
     const char state_text[2] = {args->state, '\0'};
     const float state_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = FACE_CODE_BOLD,
@@ -393,7 +393,7 @@ float gui_changes_file_draw(const GuiChangesFileCfg *args)
 EMBED_INLINE int changes_file_x(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    return EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT) +
+    return EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD) +
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_BOX) +
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_BOX_GAP);
 }
@@ -419,14 +419,14 @@ EMBED_INLINE void changes_file_row_draw(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const CliChangedRow *const read = args->row;
-    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD);
     EMBED_CALL(changes_box_draw, ChangesCtx, .pane = pane, .row = read, .x = pane->rect.x + pad);
     int x = pane->rect.x + EMBED_CALL(changes_file_x, ChangesCtx, .pane = pane);
     if (read->opens)
     {
-        const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_EXPLORER_TWISTY);
-        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_ARROW);
-        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = pane->raster, .x = x + ((twisty - arrow) / 2),
+        const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_TWISTY);
+        const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_ARROW);
+        EMBED_CALL(window_tree_rows.arrow, TreeRowsCfg, .raster = pane->raster, .x = x + ((twisty - arrow) / 2),
                    .y = pane->rect.y + ((pane->rect.height - arrow) / 2), .side = arrow, .open = read->open,
                    .color = FRAME_FADED(pane->palette->text_2, pane->frame->side_share), .clip = pane->clip);
         x += twisty;
@@ -518,8 +518,8 @@ EMBED_INLINE int changes_box_end(const ChangesCtx *args)
     const unsigned int below_file = (args->row->type == CLI_CHANGES_ROW_HUNK) ? 1u : 2u;
     const unsigned int depth = (args->row->type == CLI_CHANGES_ROW_FILE) ? 0u : below_file;
     // the depth is at max two guides, far inside an int
-    return EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT) +
-           ((int)depth * EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_GUIDE)) +
+    return EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_PAD) +
+           ((int)depth * EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = TREE_ROW_STEP)) +
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_BOX) +
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_BOX_GAP);
 }
@@ -545,8 +545,7 @@ static int changes_press(const GuiPaneCfg *args)
             return 0;
         }
         if ((changed.type == CLI_CHANGES_ROW_FILE) && changed.opens &&
-            (args->x <
-             box_end + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_EXPLORER_TWISTY)))
+            (args->x < box_end + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = TREE_ROW_TWISTY)))
         {
             (void)EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = args->root, .at = args->row);
             return 0;

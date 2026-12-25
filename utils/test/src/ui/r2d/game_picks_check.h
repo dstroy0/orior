@@ -8,7 +8,7 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
-#include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
@@ -144,7 +144,7 @@ static inline void row_pressed(unsigned int at, unsigned int mods)
     const Rect body = tree_body();
     const int x = body.x + body.width - 8;
     // a row of the check is far inside an int
-    const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
+    const int y = body.y + ((int)at * TREE_ROW_HEIGHT) + (TREE_ROW_HEIGHT / 2);
     const unsigned int index =
         EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .index = index, .x = x,
