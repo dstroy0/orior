@@ -70,6 +70,40 @@ int edit_chain_vacant(const Reddo2dSkeleton *skeleton, const char *name, const c
 // the stem alone. 1, or 0 where the name is too long (edit_skin.c)
 int edit_name_free(const Reddo2dSkeleton *skeleton, const char *stem, unsigned int first, char *name);
 
+// The name `stem` into `name`, with the number `number` after it from 2 on. 1, or 0 where the name is too long
+// (edit_skin.c)
+int edit_name_numbered(char *name, const char *stem, unsigned int number);
+// 1 where no skin and no `placeholder` statement gives the `slot` `slot` an attachment named `name`, else 0
+// (edit_skin.c)
+int edit_attachment_vacant(const Reddo2dSkeleton *skeleton, unsigned int slot, const char *name);
+
+// A part of a change of one `slot` and one attachment. First comes the line of the text that it goes before, from 1,
+// and 0 for the end of the text. Then come the bytes of the text that it takes the place of, and the line at its first
+// byte. The next four calls are those of edit_attachment.c
+typedef struct
+{
+    unsigned int line;
+    unsigned int at;
+    unsigned int end;
+    unsigned int number;
+} EditPart;
+// The first byte of the line of `part` found, and the line that a statement there has. With `takes` at 1, the part
+// takes the place of that line
+void edit_part_found(const Reddo2dEditCfg *args, EditPart *part, int takes);
+// The text of `args` before the part `part` of the two in `parts` onto `out`, from the end of the part before it. The
+// parts stand in the order of the text
+void edit_part_led(const Reddo2dEditCfg *args, const EditPart *const parts[2], unsigned int part);
+// the first line of the two parts and the line after the last into `places_out`, each 0 for the end of the text
+void edit_parts_ended(const Reddo2dEditCfg *args, const EditPart *const parts[2]);
+// the statement of the `slot` of `args` at `part` onto `out`, with the attachment `name` on show: 1, or 0
+int edit_slot_shown_put(const Reddo2dEditCfg *args, const EditPart *part, const char *name);
+// the line after the last bone and the last `slot` of the skeleton, where a new `slot` is the last in the draw order
+unsigned int edit_slot_line(const Reddo2dSkeleton *skeleton);
+// The line that a new attachment of the skin `default` goes before, with whether the file has that skin into `held`.
+// That is the line after the statement of the skin. With no such skin, it is the line of the first skin, or the line
+// where a new skin goes
+unsigned int edit_default_line(const Reddo2dSkeleton *skeleton, int *held);
+
 // The name `stem`, or `stem` with the first number from 2, that no attachment of the `slot` `slot` has, into `name`. 1,
 // or 0 where none is free. A stem is a short word (edit_skin.c)
 int edit_attachment_free(const Reddo2dSkeleton *skeleton, unsigned int slot, const char *stem, char *name);

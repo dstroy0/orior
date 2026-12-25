@@ -1108,6 +1108,11 @@ static void skeleton_editor_picks_put(const unsigned long long *picks, unsigned 
 static int skeleton_editor_parent_shown(void);
 // 1 where the last press picked an attachment, and the cursor is still on its statement (skeleton_editor.c)
 static int skeleton_editor_attachment_held(void);
+// 1 where Set Parent shows for the selected image files, and 1 while it takes the next press (skeleton_editor.c)
+static int skeleton_editor_image_parents(void);
+static int skeleton_editor_image_parenting(void);
+// the file of the row `row` alone in the selection of files, or none for a row of another thing (skeleton_editor.c)
+static void skeleton_editor_files_alone(unsigned int row);
 // Mesh of the picked attachment, one of R2D_SKELETON_MESH_* (skeleton_editor.c)
 static unsigned int skeleton_editor_mesh_offered(void);
 // The size of the image of `attachment` from the last bake of the file into `size_out`, 0 by 0 where the store has none
@@ -1993,9 +1998,11 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .choosing_kind = skeleton_editor_choose_kind(),
         .choosing_path = skeleton_editor_constraint_path(),
         .constraint_kinds = skeleton_editor_choose_offered(),
-        .parenting = skeleton_editor_parenting()
-                         ? R2D_SKELETON_PARENTING_ATTACHMENT
-                         : (skeleton_editor_bone_parenting() ? R2D_SKELETON_PARENTING_BONE : 0u),
+        .parenting =
+            skeleton_editor_image_parenting()
+                ? R2D_SKELETON_PARENTING_IMAGE
+                : (skeleton_editor_parenting() ? R2D_SKELETON_PARENTING_ATTACHMENT
+                                               : (skeleton_editor_bone_parenting() ? R2D_SKELETON_PARENTING_BONE : 0u)),
         .bone_parents = skeleton_editor_bone_parents() ? 1u : 0u};
     args->shown_out->tag_count = skeleton_editor_tags_read(&args->shown_out->tags);
     skeleton_editor_bone_keys_shown(&args->shown_out->bone);
@@ -11611,8 +11618,9 @@ static int skeleton_editor_parenting(void)
 void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
-    const int on = skeleton_editor_parenting() || skeleton_editor_bone_parenting();
-    s_skeleton_editor.parenting = !on && (skeleton_editor_parent_shown() || skeleton_editor_bone_parents());
+    const int on = skeleton_editor_parenting() || skeleton_editor_bone_parenting() || skeleton_editor_image_parenting();
+    s_skeleton_editor.parenting =
+        !on && (skeleton_editor_parent_shown() || skeleton_editor_bone_parents() || skeleton_editor_image_parents());
 }
 
 // the run of the move in `skeleton`. A press on the old attachment copies its transform, and one on the placeholder
@@ -11658,6 +11666,10 @@ unsigned int r2d_skeleton_parent_made(const R2dSkeletonEditorCfg *args)
 unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
+    if (skeleton_editor_image_parenting())
+    {
+        return r2d_skeleton_files_dropped(args);
+    }
     if (skeleton_editor_bone_parenting())
     {
         return r2d_skeleton_parent_bone_put(args);
@@ -11680,6 +11692,284 @@ unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
         return 0u;
     }
     return parent_moved(args->key, args->at);
+}
+
+static int skeleton_editor_image_parents(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && (editor->file_row < editor->rows) &&
+           (editor->tree[editor->file_row].kind == REDDO2D_TREE_IMAGE);
+}
+
+static int skeleton_editor_image_parenting(void)
+{
+    return s_skeleton_editor.parenting && skeleton_editor_image_parents();
+}
+
+// the kind of the files of the row `row`, REDDO2D_MEDIA_KINDS for a row of another thing
+static unsigned int files_row_kind(unsigned int row)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((row >= editor->rows) || (editor->tree[row].media == 0u))
+    {
+        return REDDO2D_MEDIA_KINDS;
+    }
+    return (editor->tree[row].kind == REDDO2D_TREE_IMAGE) ? REDDO2D_MEDIA_IMAGES : REDDO2D_MEDIA_AUDIO;
+}
+
+// the file of the row `row` into the selection with `on`, or out of it, in the lists and in the row
+static void files_row_lit(unsigned int row, int on)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    EMBED_CALL(r2d_skeleton_media.lit, R2dSkeletonMediaCfg, .kind = files_row_kind(row),
+               .place = editor->tree_places[row], .on = on);
+    editor->tree[row].media_lit = on ? 1u : 0u;
+}
+
+static void skeleton_editor_files_alone(unsigned int row)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    EMBED_CALL(r2d_skeleton_media.unlit, R2dSkeletonMediaCfg, .kind = 0u);
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        editor->tree[at].media_lit = 0u;
+    }
+    if (files_row_kind(row) != REDDO2D_MEDIA_KINDS)
+    {
+        files_row_lit(row, 1);
+    }
+}
+
+void r2d_skeleton_files_lit(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int kind = files_row_kind(args->at);
+    if ((kind == REDDO2D_MEDIA_KINDS) || (files_row_kind(editor->file_row) != kind))
+    {
+        // a file of the other node, or the first file, is the selection alone
+        r2d_skeleton_editor_tree_picked(&(R2dSkeletonEditorCfg){.at = args->at});
+        return;
+    }
+    if (!args->every)
+    {
+        const int goes = editor->tree[args->at].media_lit != 0u;
+        files_row_lit(args->at, !goes);
+        unsigned int lead = goes ? 0u : args->at;
+        while ((lead < editor->rows) && (editor->tree[lead].media_lit == 0u))
+        {
+            lead += 1u;
+        }
+        editor->file_row = tree_row_kept(lead);
+        editor->parenting = 0;
+        return;
+    }
+    if (!args->adds)
+    {
+        skeleton_editor_files_alone(editor->file_row);
+    }
+    // the range goes over the rows as they stand on show
+    const unsigned int from = fold_place(editor->file_row);
+    const unsigned int to = fold_place(args->at);
+    const unsigned int last = (from < to) ? to : from;
+    for (unsigned int at = (from < to) ? from : to; (at <= last) && (at < editor->seen); at += 1u)
+    {
+        if (files_row_kind(editor->tree_seen[at]) == kind)
+        {
+            files_row_lit(editor->tree_seen[at], 1);
+        }
+    }
+    editor->parenting = 0;
+}
+
+// The drop of the selected images: the change of the text, and the row that takes them. That row is REDDO2D_NONE for
+// the viewport, with the place `x`, `y` in the world
+typedef struct
+{
+    R2dSkeletonChangeImages change;
+    unsigned int row;
+    float x;
+    float y;
+} FilesDrop;
+
+// the run of the images in `skeleton`. A text that changed since the last read of the tree takes no image
+static void files_images_made(const Reddo2dSkeleton *skeleton, void *context)
+{
+    FilesDrop *const drop = (FilesDrop *)context;
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    R2dSkeletonChangeImages *const change = &drop->change;
+    if (drop->row == REDDO2D_NONE)
+    {
+        Reddo2dPose *const pose = (skeleton->count.bones != 0u) ? skeleton_editor_pose_made(skeleton) : NULL;
+        if (pose != NULL)
+        {
+            change->bone = 0u;
+            change->pose_read = pose;
+            change->x = drop->x;
+            change->y = drop->y;
+            r2d_skeleton_change.images(skeleton, change);
+            g_platform_guard->buf_release(pose, g_skeleton_owner);
+        }
+        return;
+    }
+    const unsigned int place = editor->tree_places[drop->row];
+    const unsigned int kind = editor->tree[drop->row].kind;
+    const int bone = kind == REDDO2D_TREE_BONE;
+    const int slot = (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN);
+    const unsigned int count =
+        bone ? skeleton->count.bones : (slot ? skeleton->count.slots : skeleton->count.attachments);
+    if (place >= count)
+    {
+        return;
+    }
+    const unsigned int line =
+        bone ? skeleton->bones[place].line : (slot ? skeleton->slots[place].line : skeleton->attachments[place].line);
+    if (line != editor->tree[drop->row].line)
+    {
+        return;
+    }
+    change->bone = bone ? place : REDDO2D_NONE;
+    change->slot = slot ? place : (bone ? REDDO2D_NONE : skeleton->attachments[place].slot);
+    change->attachment = (kind == REDDO2D_TREE_ATTACHMENT) ? place : REDDO2D_NONE;
+    r2d_skeleton_change.images(skeleton, change);
+}
+
+// The new attachments from the line `line` on, `count` lines, as the selection of the tree and of the viewport
+static void files_selected(const char *key, unsigned int line, unsigned int count)
+{
+    skeleton_editor_tree_read();
+    r2d_skeleton_editor_tree_picked(
+        &(R2dSkeletonEditorCfg){.at = tree_row_lined(R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ATTACHMENT), line)});
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg,
+                         .line = (unsigned long long)line + count - at - 1u);
+    }
+    skeleton_editor_cursor_placed(key, line);
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = key, .line = line);
+}
+
+// The new attachment at the line `line` of the view `key` into the active skin, for the skin placeholder of the row
+// with the identity `target`. The write joins the step of undo of the one before. Its new line, or `line` where it
+// stays
+static unsigned int files_skinned(const char *key, unsigned int line, unsigned long long target)
+{
+    skeleton_editor_tree_read();
+    ParentRead read = {.run = {.drag = VIEW_DRAG_MOVED},
+                       .line = line,
+                       .row = TREE_FOUND(r2d_skeleton_tree_find.identified, .id = target)};
+    if (read.row >= s_skeleton_editor.rows)
+    {
+        return line;
+    }
+    skeleton_editor_text_used(key, parent_made, &read, &read.run);
+    const unsigned int moved = skeleton_editor_run_put(key, &read.run);
+    return (moved != 0u) ? moved : line;
+}
+
+// 1 where the row `row` is a skin placeholder, or an attachment under one
+static int files_row_skinned(unsigned int row)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int kind = editor->tree[row].kind;
+    unsigned int above = row;
+    while ((above > 0u) &&
+           ((editor->tree[above].kind == REDDO2D_TREE_ATTACHMENT) || (editor->tree[above].kind == REDDO2D_TREE_VACANT)))
+    {
+        above -= 1u;
+    }
+    return (kind == REDDO2D_TREE_PLACEHOLDER) || (kind == REDDO2D_TREE_VACANT) ||
+           ((kind == REDDO2D_TREE_ATTACHMENT) && (editor->tree[above].kind == REDDO2D_TREE_PLACEHOLDER));
+}
+
+// The selected images dropped on the row `row`, or on the viewport at the place `x`, `y` for REDDO2D_NONE. The line of
+// the first new attachment, or 0
+static unsigned int files_images_dropped(const char *key, unsigned int row, float x, float y)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        count += editor->tree[at].media_lit;
+    }
+    const int skinned = (row != REDDO2D_NONE) && files_row_skinned(row);
+    // a placeholder has one attachment for each skin, and it takes the first image
+    count = skinned ? 1u : count;
+    if (!skeleton_editor_image_parents() || (count == 0u) || (skinned && !skeleton_editor_skinned()))
+    {
+        return 0u;
+    }
+    const char **const words = g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(char *), g_skeleton_owner);
+    if (words == NULL)
+    {
+        return 0u;
+    }
+    unsigned int put = 0u;
+    for (unsigned int at = 0u; put < count; at += 1u)
+    {
+        words[put] = editor->tree[at].name;
+        put += editor->tree[at].media_lit;
+    }
+    FilesDrop drop = {.change = {.run = {.drag = skinned ? VIEW_DRAG_BEGUN : VIEW_DRAG_NONE},
+                                 .words = words,
+                                 .count = count,
+                                 .slot = REDDO2D_NONE,
+                                 .bone = REDDO2D_NONE,
+                                 .attachment = REDDO2D_NONE},
+                      .row = row,
+                      .x = x,
+                      .y = y};
+    const unsigned long long target = skinned ? editor->tree[row].id : 0ULL;
+    skeleton_editor_text_used(key, files_images_made, &drop, &drop.change.run);
+    unsigned int line = skeleton_editor_run_put(key, &drop.change.run);
+    g_platform_guard->buf_release(words, g_skeleton_owner);
+    if (line == 0u)
+    {
+        return 0u;
+    }
+    line = skinned ? files_skinned(key, line, target) : line;
+    files_selected(key, line, count);
+    return line;
+}
+
+// the picked audio file as the audio path of the event of the row `row`. The line of the event, or 0
+static unsigned int files_sound_dropped(const char *key, unsigned int row)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if (editor->tree[row].kind != REDDO2D_TREE_EVENT)
+    {
+        return 0u;
+    }
+    // a name with a blank stands in quotes
+    char word[REDDO2D_CHAIN_BYTES + 3u];
+    VerbaLinea named = mmgr_line_over(word, sizeof(word));
+    statement_name_put(&named, editor->tree[editor->file_row].name);
+    (void)mmgr_line_finish(&named);
+    const unsigned int line = editor->tree[row].line;
+    return skeleton_editor_line_word_put(key, line, "audio", word, VIEW_DRAG_NONE) ? line : 0u;
+}
+
+unsigned int r2d_skeleton_files_dropped(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((args->at >= editor->rows) || (editor->file_row >= editor->rows) || (editor->mode != R2D_SKELETON_EDITOR_SETUP))
+    {
+        return 0u;
+    }
+    if (editor->tree[editor->file_row].kind == REDDO2D_TREE_SOUND)
+    {
+        return files_sound_dropped(args->key, args->at);
+    }
+    const unsigned int kind = editor->tree[args->at].kind;
+    const int takes = (kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN) ||
+                      (kind == REDDO2D_TREE_ATTACHMENT) || (kind == REDDO2D_TREE_PLACEHOLDER) ||
+                      (kind == REDDO2D_TREE_VACANT);
+    return takes ? files_images_dropped(args->key, args->at, 0.0f, 0.0f) : 0u;
+}
+
+unsigned int r2d_skeleton_files_placed(const R2dSkeletonEditorCfg *args)
+{
+    return files_images_dropped(args->key, REDDO2D_NONE, args->x, args->y);
 }
 
 // Edit Path of Spine in the skeleton editor, with `Edit Bounding Box` and `Edit Clipping`. It
@@ -17318,7 +17608,9 @@ static unsigned int skeleton_editor_properties(void)
     if (editor->file_row < editor->rows)
     {
         const int sound = editor->tree[editor->file_row].kind == REDDO2D_TREE_SOUND;
-        return sound ? R2D_SKELETON_PROPERTIES_SOUND : R2D_SKELETON_PROPERTIES_NONE;
+        const unsigned int image =
+            skeleton_editor_image_parents() ? R2D_SKELETON_PROPERTIES_IMAGE : R2D_SKELETON_PROPERTIES_NONE;
+        return sound ? R2D_SKELETON_PROPERTIES_SOUND : image;
     }
     if (editor->event_picked != REDDO2D_NONE)
     {
@@ -17710,6 +18002,7 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
     editor->event_row = event ? args->at : REDDO2D_NONE;
     const int file = inside && (editor->tree[args->at].media != 0u);
     editor->file_row = file ? args->at : REDDO2D_NONE;
+    skeleton_editor_files_alone(args->at);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->event_name, .src = event ? editor->tree[args->at].name : "",
                .cap = REDDO2D_CHAIN_BYTES);
     const int constrains = inside && (editor->tree[args->at].kind == REDDO2D_TREE_CONSTRAINT);
@@ -18939,6 +19232,11 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int picked = TREE_FOUND(r2d_skeleton_tree_find.identified, .id = attachment);
     editor->attachment_row = (picked < editor->rows) ? picked : editor->attachment_row;
     editor->file_row = tree_row_kept(TREE_FOUND(r2d_skeleton_tree_find.identified, .id = file));
+    if ((editor->file_row != REDDO2D_NONE) && (editor->tree[editor->file_row].media_lit == 0u))
+    {
+        // a new list has no selection, and the pick is then alone in it
+        skeleton_editor_files_alone(editor->file_row);
+    }
     EMBED_CALL(r2d_skeleton_tree_fold.ended, R2dSkeletonTreeFoldCfg, .folds = &folds, .owner = g_skeleton_owner);
     skeleton_editor_drawn_rows();
     skeleton_editor_hidden_read();

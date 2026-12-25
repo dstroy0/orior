@@ -370,6 +370,25 @@ int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args);
 // past its table, no name is free, a chain is too long or `out` is full (edit_attachment.c)
 int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args);
 
+// A region attachment for each of the `count` images whose names are in `words_read`, as Spine makes them from the
+// images of the tree. The `slot` `slot` of `skeleton_read` takes them and shows the first one. Where `slot` is
+// REDDO2D_NONE, the bone `bone` takes a new `slot` for each. A region at `attachment` gives its transform to the new
+// ones. With `pose_read`, an image of a bone takes the place `x`, `y` in the world, and else the origin of the bone.
+//
+// The `length` bytes at `text` are the text of the read. The change goes onto `out` as one run of the text, with its
+// lines into `places_out` as skin_duplicated gives them. The line of the first attachment in the new text goes into
+// `lines_out`. 1, or 0 where a place is past its table, the tables are at their bounds, a name is too long or `out` is
+// full (edit_image.c)
+int reddo2d_edit_image_made(const Reddo2dEditCfg *args);
+typedef struct
+{
+    int (*made)(const Reddo2dEditCfg *args);
+} Reddo2dEditImageNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditImageNs, made);
+EMBED_TABLE_STORAGE Reddo2dEditImageNs reddo2d_edit_image EMBED_UNUSED = {
+    .made = reddo2d_edit_image_made,
+};
+
 // Compensation of Spine for the bones whose bits are in `vertex_picks`, by the bits `options`. Each has its new values
 // at its place in `values_read`, which has room for REDDO2D_BONES. `poses` has two poses, and the first holds the
 // skeleton with its old values. The second takes the new values, and those of each child bone with Bones.

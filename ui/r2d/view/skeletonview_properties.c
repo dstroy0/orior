@@ -7,8 +7,9 @@
 // With a skin active, a bone or a constraint has Add to Skin, and one under the skin has Remove. A region of an image
 // and a mesh have Mesh, which is lit for a mesh. A mesh has Wireframe, Edit Mesh, Freeze and Reset too.
 //
-// The groups Images and Audio have Refresh and Browse, and a file under Audio has New Event. An animation has Clean Up
-// and `Layered`. A skin, an attachment and an animation have `Export` as their last word
+// The groups Images and Audio have Refresh and Browse. A file under Audio has New Event. A file under Images has the
+// word Set Parent. An animation has Clean Up and `Layered`. A skin, an attachment and an animation have `Export` as
+// their last word
 #include "skeletonview_internal.h"
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
@@ -18,7 +19,7 @@
 // A `boundingbox` and a clip have their own edit, then the words of an attachment while Set Parent can take them. A
 // bone and a `slot` have the new attachments of PROPERTIES_NEW_WORDS in setup mode. Mesh stands alone, or after
 // the words of an attachment
-#define PROPERTIES_SETS 18u
+#define PROPERTIES_SETS 19u
 // the most words of a set, with `Export` after them
 #define PROPERTIES_SET_WORDS (R2D_SKELETONVIEW_PROPERTY_WORDS - 1u)
 // The words of a path, and the most words of a polygon. Then come the words of an attachment before those of a mesh,
@@ -61,15 +62,17 @@ static const char *const s_property_words[PROPERTIES_SETS][PROPERTIES_SET_WORDS]
     {"Clean Up", "Layered", "", "", "", "", "", ""},
     {"New Animation", "", "", "", "", "", "", ""},
     {"Refresh", "Browse", "", "", "", "", "", ""},
-    {"New Event", "", "", "", "", "", "", ""}};
+    {"New Event", "", "", "", "", "", "", ""},
+    {"Set Parent", "", "", "", "", "", "", ""}};
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
-    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u, 1u, PROPERTIES_ANIMATION_WORDS, 1u, 2u, 1u};
+    0u, PROPERTIES_PATH_WORDS,      1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u,
+    1u, PROPERTIES_ANIMATION_WORDS, 1u, 2u, 1u, 1u};
 // the types of the new attachments, in the order of their words
 static const unsigned int s_new_types[PROPERTIES_NEW_WORDS] = {
     REDDO2D_ATTACHMENT_BOUNDINGBOX, REDDO2D_ATTACHMENT_CLIPPING, REDDO2D_ATTACHMENT_PATH, REDDO2D_ATTACHMENT_POINT};
 _Static_assert(
-    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_SOUND < PROPERTIES_SETS),
+    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_IMAGE < PROPERTIES_SETS),
     "skeletonview_properties.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
@@ -260,7 +263,7 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
         on[0] = shown->path_editing;
         on[1] = shown->parenting;
     }
-    if (set == R2D_SKELETON_PROPERTIES_ATTACHMENT)
+    if ((set == R2D_SKELETON_PROPERTIES_ATTACHMENT) || (set == R2D_SKELETON_PROPERTIES_IMAGE))
     {
         on[0] = shown->parenting;
     }
@@ -406,6 +409,11 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     {
         return EMBED_CALL(r2d_skeleton_constraint.settled, R2dSkeletonEditorCfg, .key = args->shown->key) ? WORK_EDITED
                                                                                                           : WORK_TAKEN;
+    }
+    if (set == R2D_SKELETON_PROPERTIES_IMAGE)
+    {
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
     }
     if (set == R2D_SKELETON_PROPERTIES_FILES)
     {

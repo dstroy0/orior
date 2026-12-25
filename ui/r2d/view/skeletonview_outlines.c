@@ -333,9 +333,24 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         return (moved != 0u) ? WORK_EDITED : WORK_TAKEN;
     }
     // Ctrl puts the row into the selection or out of it, and Shift selects each row up to it. The mode of Add to Skin
-    // takes each press, and a group has no node
+    // takes each press, and a group has no node. The files have a selection of their own
     const unsigned int kind = (row < shown->rows) ? shown->tree[row].kind : REDDO2D_TREE_GROUP;
     const int file = (row < shown->rows) && (shown->tree[row].media != 0u);
+    if (file && (shown->skin_adding == 0u) && ((args->work->mods & (MOD_CONTROL | MOD_SHIFT)) != 0u))
+    {
+        const unsigned int ended = (shown->picked_row < shown->rows) && (shown->tree[shown->picked_row].media != 0u)
+                                       ? WORK_TAKEN
+                                       : EMBED_CALL(skeletonview_selection_ended, SkeletonviewCtx, .shown = shown);
+        EMBED_CALL(r2d_skeleton_files.lit, R2dSkeletonEditorCfg, .at = row,
+                   .adds = (args->work->mods & MOD_CONTROL) != 0u, .every = (args->work->mods & MOD_SHIFT) != 0u);
+        return ended;
+    }
+    if (file && (shown->skin_adding == 0u) && (shown->tree[row].media_lit != 0u))
+    {
+        // a press on a selected file holds each of them for a drag, and the release selects it alone
+        EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
+        return WORK_TAKEN;
+    }
     const int noded =
         !file && (kind != REDDO2D_TREE_GROUP) && (kind != REDDO2D_TREE_VACANT) && (shown->skin_adding == 0u);
     if (noded && ((args->work->mods & (MOD_CONTROL | MOD_SHIFT)) != 0u))
@@ -379,6 +394,10 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
     if (lineless)
     {
+        if (file)
+        {
+            EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
+        }
         return ended;
     }
     if ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_PLACEHOLDER))

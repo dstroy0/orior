@@ -693,6 +693,8 @@ typedef struct
 // Refresh and Browse of the groups Images and Audio, and New Event of a file under Audio
 #define R2D_SKELETON_PROPERTIES_FILES 16u
 #define R2D_SKELETON_PROPERTIES_SOUND 17u
+// Set Parent of a file under Images, in setup mode
+#define R2D_SKELETON_PROPERTIES_IMAGE 18u
 
 // The words of Edit Mesh of Spine in their order. Modify, Create and Delete are its tools. New, Reset, Generate and
 // Trace follow, and then the options. Each option is a bit in the order of its word
@@ -2041,17 +2043,37 @@ int r2d_skeleton_files_browsed(const R2dSkeletonEditorCfg *args);
 // beside the skeleton does this too
 void r2d_skeleton_files_refreshed(const R2dSkeletonEditorCfg *args);
 
+// The file of the row `at` put into the selection of files, or taken out of it, as a press with Ctrl does. With `every`
+// each file on show from the pick to that row goes in, as a press with Shift does, and with `adds` the others stay
+void r2d_skeleton_files_lit(const R2dSkeletonEditorCfg *args);
+// The selected files dropped on the row `at` of the tree, in setup mode, as one step of undo. An audio file on an event
+// gives the event its audio path.
+//
+// An image on a bone makes a `slot` there with a region of the image, and one on a `slot` makes the region in it. An
+// image on an attachment takes the transform of that attachment. For a skin placeholder, the active skin takes the
+// image there. The first new attachment is the selection. Its line from 1, or that of the event, and 0 where the text
+// does not change
+unsigned int r2d_skeleton_files_dropped(const R2dSkeletonEditorCfg *args);
+// the selected images dropped on the viewport at the place `x`, `y` of the world, each in a new `slot` of the root bone
+unsigned int r2d_skeleton_files_placed(const R2dSkeletonEditorCfg *args);
+
 typedef struct
 {
     int (*browsing)(const R2dSkeletonEditorCfg *args);
     int (*browsed)(const R2dSkeletonEditorCfg *args);
     void (*refreshed)(const R2dSkeletonEditorCfg *args);
+    void (*lit)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*dropped)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*placed)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonFilesNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonFilesNs, browsing, browsed, refreshed);
+EMBED_TABLE_LAYOUT(R2dSkeletonFilesNs, browsing, browsed, refreshed, lit, dropped, placed);
 EMBED_TABLE_STORAGE R2dSkeletonFilesNs r2d_skeleton_files EMBED_UNUSED = {
     .browsing = r2d_skeleton_files_browsing,
     .browsed = r2d_skeleton_files_browsed,
     .refreshed = r2d_skeleton_files_refreshed,
+    .lit = r2d_skeleton_files_lit,
+    .dropped = r2d_skeleton_files_dropped,
+    .placed = r2d_skeleton_files_placed,
 };
 
 // A press on the row `at` of the properties of the picked constraint: a check, the word `to` of a choice, Match, or
@@ -2260,9 +2282,10 @@ EMBED_TABLE_STORAGE R2dSkeletonTransformNs r2d_skeleton_transform EMBED_UNUSED =
     .closed = r2d_skeleton_transform_closed,
 };
 
-// what Set Parent takes while it is on: an attachment, or the selected bones
+// what Set Parent takes while it is on: an attachment, the selected bones, or the selected image files
 #define R2D_SKELETON_PARENTING_ATTACHMENT 1u
 #define R2D_SKELETON_PARENTING_BONE 2u
+#define R2D_SKELETON_PARENTING_IMAGE 3u
 // Set Parent of Spine turned on or off for the picked attachment, or for the selected bones in setup mode. It turns on
 // for an attachment only while a skin is active (skeleton_editor.c)
 void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args);

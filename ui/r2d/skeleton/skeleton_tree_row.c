@@ -73,17 +73,31 @@ static const char *tree_name_shown(const R2dSkeletonTreeRowCfg *args)
                             .audio_read = args->media_read->files[REDDO2D_MEDIA_AUDIO]);
 }
 
+// 1 for the row `from` of a file under Images or Audio, else 0
+static int tree_filed(const Reddo2dTreeRow *from)
+{
+    return ((from->kind == REDDO2D_TREE_IMAGE) || (from->kind == REDDO2D_TREE_SOUND)) &&
+           (from->place < REDDO2D_MEDIA_MOST);
+}
+
+// the bit of the file of the row `from` in the words `bits` of the two nodes, 0 or 1
+static unsigned int tree_file_bit(const unsigned long long *const bits[REDDO2D_MEDIA_KINDS], const Reddo2dTreeRow *from)
+{
+    const unsigned int kind = (from->kind == REDDO2D_TREE_IMAGE) ? REDDO2D_MEDIA_IMAGES : REDDO2D_MEDIA_AUDIO;
+    // one bit of a word fits an unsigned int
+    return (unsigned int)((bits[kind][from->place / 64u] >> (from->place % 64u)) & 1ULL);
+}
+
 // for the row `from` of a file under Images or Audio, 1 where the skeleton does not use it and 2 where it does, else 0
 static unsigned int tree_media(const R2dSkeletonMediaShown *media, const Reddo2dTreeRow *from)
 {
-    const unsigned int kind = (from->kind == REDDO2D_TREE_IMAGE) ? REDDO2D_MEDIA_IMAGES : REDDO2D_MEDIA_AUDIO;
-    const int file = (from->kind == REDDO2D_TREE_IMAGE) || (from->kind == REDDO2D_TREE_SOUND);
-    if (!file || (from->place >= REDDO2D_MEDIA_MOST))
-    {
-        return 0u;
-    }
-    // one bit of a word, 0 or 1
-    return 1u + (unsigned int)((media->used[kind][from->place / 64u] >> (from->place % 64u)) & 1ULL);
+    return tree_filed(from) ? (1u + tree_file_bit(media->used, from)) : 0u;
+}
+
+// 1 for the row `from` of a file in the selection, else 0
+static unsigned int tree_media_lit(const R2dSkeletonMediaShown *media, const Reddo2dTreeRow *from)
+{
+    return tree_filed(from) ? tree_file_bit(media->lit, from) : 0u;
 }
 
 // Mesh of the attachment, one of R2D_SKELETON_MESH_*. A region of shapes has no image, and so no Mesh
@@ -228,6 +242,7 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     tree_noted(skeleton, from, args->in_skin, &row);
     tree_warned(skeleton, args->warnings_read, from, &row);
     row.media = tree_media(args->media_read, from);
+    row.media_lit = tree_media_lit(args->media_read, from);
     return row;
 }
 

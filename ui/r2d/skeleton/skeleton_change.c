@@ -29,6 +29,9 @@
 // The bytes of the longest block: the word `placeholder` and a blank, a chain, two line breaks and the end of the text.
 // An event has the key `audio` with a second name, and each name can have its quotes
 #define CHANGE_BLOCK_BYTES ((2u * REDDO2D_CHAIN_BYTES) + 32u)
+// The bytes that an image adds at most. They are the chains of its `slot` and of its attachment, its name, and its
+// `path`. The words and the numbers of both statements come with them
+#define CHANGE_IMAGE_ADDS ((4u * REDDO2D_CHAIN_BYTES) + 256u)
 // the bytes of a statement of the head past those of the text: its word, a name in quotes, and the line breaks
 #define CHANGE_HEAD_ADDS (REDDO2D_CHAIN_BYTES + 16u)
 // the bytes that Tint Black adds at most, for the `slot` and for each key
@@ -352,6 +355,29 @@ void r2d_skeleton_change_block(const Reddo2dSkeleton *skeleton, void *context)
     // the count of the lines of a text under REDDO2D_FILE_BYTES fits an unsigned int
     const unsigned int line = (before != 0u) ? before : (unsigned int)(breaks + (open ? 2ULL : 1ULL));
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
+}
+
+void r2d_skeleton_change_images(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonChangeImages *const change = (R2dSkeletonChangeImages *)context;
+    VerbaLinea out;
+    // the bounds of the tables keep the count under 1024 images
+    if ((change->count > REDDO2D_ATTACHMENTS) ||
+        !change_begun(&change->run,
+                      (size_t)change->run.length + CHANGE_ATTACHMENT_ADDS + (change->count * CHANGE_IMAGE_ADDS), &out))
+    {
+        return;
+    }
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    const int made =
+        EMBED_CALL(reddo2d_edit_image.made, Reddo2dEditCfg, .skeleton_read = skeleton, .text = change->run.text,
+                   .length = change_length(&change->run), .words_read = change->words, .count = change->count,
+                   .slot = change->slot, .bone = change->bone, .attachment = change->attachment,
+                   .pose_read = change->pose_read, .x = change->x, .y = change->y, .out = &out, .places_out = places,
+                   .lines_out = &line, .owner = change->run.owner);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places, .bytes = out.at,
                .line = made ? line : 0u);
 }
 

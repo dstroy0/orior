@@ -59,8 +59,7 @@ unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton)
     return (next != 0xffffffffu) ? next : 0u;
 }
 
-// The name `stem` into `name`, with the number `number` after it from 2 on. 1, or 0 where the name is too long
-static int edit_name_numbered(char *name, const char *stem, unsigned int number)
+int edit_name_numbered(char *name, const char *stem, unsigned int number)
 {
     VerbaLinea line = mmgr_line_over(name, REDDO2D_CHAIN_BYTES);
     (void)mmgr_line_put(&line, stem);
@@ -104,8 +103,7 @@ int reddo2d_edit_skin_made(const Reddo2dEditCfg *args)
     return put == (length + 10u);
 }
 
-// 1 where no skin and no `placeholder` statement gives the `slot` `slot` an attachment named `name`, else 0
-static int placeholder_vacant(const Reddo2dSkeleton *skeleton, unsigned int slot, const char *name)
+int edit_attachment_vacant(const Reddo2dSkeleton *skeleton, unsigned int slot, const char *name)
 {
     int vacant = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
                             .skin = REDDO2D_NONE, .slot = slot, .name = name) == REDDO2D_NONE;
@@ -126,7 +124,7 @@ int edit_attachment_free(const Reddo2dSkeleton *skeleton, unsigned int slot, con
     {
         // the stem and a number of the table of attachments are far inside REDDO2D_CHAIN_BYTES
         (void)edit_name_numbered(name, stem, number);
-        vacant = placeholder_vacant(skeleton, slot, name);
+        vacant = edit_attachment_vacant(skeleton, slot, name);
     }
     return vacant;
 }

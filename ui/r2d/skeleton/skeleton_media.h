@@ -9,12 +9,14 @@
 
 typedef struct R2dSkeletonMediaCfg R2dSkeletonMediaCfg;
 
-// What the two nodes show, in the order of REDDO2D_MEDIA_*. First come the files, and a bit for each file that the
-// skeleton uses. Then come the path of the node as the text has it, and 1 for each node with Limit scanning on
+// What the two nodes show, in the order of REDDO2D_MEDIA_*. First come the files, a bit for each file that the
+// skeleton uses, and a bit for each file in the selection. Then come the path of the node as the text has it, and 1 for
+// each node with Limit scanning on
 typedef struct
 {
     const Reddo2dMediaFiles *files[REDDO2D_MEDIA_KINDS];
     const unsigned long long *used[REDDO2D_MEDIA_KINDS];
+    const unsigned long long *lit[REDDO2D_MEDIA_KINDS];
     const char *paths[REDDO2D_MEDIA_KINDS];
     unsigned int limited[REDDO2D_MEDIA_KINDS];
 } R2dSkeletonMediaShown;
@@ -26,6 +28,10 @@ void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args);
 void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args);
 // Limit scanning of the node `kind` turned. Its list reads again at the next call of `followed`
 void r2d_skeleton_media_limited(const R2dSkeletonMediaCfg *args);
+// The file `place` of the node `kind` put into the selection with `on`, or taken out of it. A new list has no selection
+void r2d_skeleton_media_lit(const R2dSkeletonMediaCfg *args);
+// each file of the two nodes out of the selection
+void r2d_skeleton_media_unlit(const R2dSkeletonMediaCfg *args);
 // each list read again at the next call of `followed`
 void r2d_skeleton_media_refreshed(const R2dSkeletonMediaCfg *args);
 // the lists given back, for a file that closes
@@ -39,6 +45,8 @@ struct R2dSkeletonMediaCfg
     const Reddo2dSkeleton *skeleton_read;
     const char *folder;
     unsigned int kind;
+    unsigned int place;
+    int on;
     const char *path;
     char *path_out;
     R2dSkeletonMediaShown *shown_out;
@@ -50,15 +58,19 @@ typedef struct
     void (*followed)(const R2dSkeletonMediaCfg *args);
     void (*shown)(const R2dSkeletonMediaCfg *args);
     void (*limited)(const R2dSkeletonMediaCfg *args);
+    void (*lit)(const R2dSkeletonMediaCfg *args);
+    void (*unlit)(const R2dSkeletonMediaCfg *args);
     void (*refreshed)(const R2dSkeletonMediaCfg *args);
     void (*ended)(const R2dSkeletonMediaCfg *args);
     int (*relative)(const R2dSkeletonMediaCfg *args);
 } R2dSkeletonMediaNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonMediaNs, followed, shown, limited, refreshed, ended, relative);
+EMBED_TABLE_LAYOUT(R2dSkeletonMediaNs, followed, shown, limited, lit, unlit, refreshed, ended, relative);
 EMBED_TABLE_STORAGE R2dSkeletonMediaNs r2d_skeleton_media EMBED_UNUSED = {
     .followed = r2d_skeleton_media_followed,
     .shown = r2d_skeleton_media_shown,
     .limited = r2d_skeleton_media_limited,
+    .lit = r2d_skeleton_media_lit,
+    .unlit = r2d_skeleton_media_unlit,
     .refreshed = r2d_skeleton_media_refreshed,
     .ended = r2d_skeleton_media_ended,
     .relative = r2d_skeleton_media_relative,

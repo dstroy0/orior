@@ -5,15 +5,19 @@
 // transforms do that, and the paste asks for World or Local (skeletonview_paste.c). The row under the pointer has a
 // frame until the release.
 //
-// While Set Parent is on for a bone, a press on a bone in the viewport takes it as the new parent. A press on no bone
-// does nothing (skeleton_editor.c)
+// An audio file drops on an event. An image drops on a bone, a `slot`, an attachment or a skin placeholder, and on the
+// viewport, which then has the frame. The selected files go together (skeleton_editor.c).
+//
+// While Set Parent is on for a bone or an image, a press on a bone in the viewport gives the new parent. A
+// press on no bone does nothing (skeleton_editor.c)
 #include "skeletonview_internal.h"
 
 // how far the pointer goes from the press before a drag begins
 #define PARENT_GRIP 4
 
 // The drag. It holds whether a press on a row is down, the place of the press, and whether the drag began. Then comes
-// the row of the press, and last the row under the pointer that takes the drop, REDDO2D_NONE for none
+// the row of the press, and the row under the pointer that takes the drop, REDDO2D_NONE for none. Last are whether the
+// viewport under the pointer takes it, and that place in the world
 typedef struct
 {
     int held;
@@ -22,6 +26,8 @@ typedef struct
     int moved;
     unsigned int from;
     unsigned int over;
+    int viewed;
+    SkeletonviewPlace place;
 } SkeletonviewParent;
 
 static SkeletonviewParent s_parent = {.over = REDDO2D_NONE};
@@ -39,8 +45,17 @@ void skeletonview_parent_dropped(void)
     skeletonview_tree_drag_ended();
 }
 
+// 1 where a row of the kind `kind` takes the drop of a file, an image with `image`
+static int parent_file_taken(unsigned int kind, int image)
+{
+    const int taken = (kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN) ||
+                      (kind == REDDO2D_TREE_ATTACHMENT) || (kind == REDDO2D_TREE_PLACEHOLDER) ||
+                      (kind == REDDO2D_TREE_VACANT);
+    return image ? taken : (kind == REDDO2D_TREE_EVENT);
+}
+
 // The row under the pointer that takes the drop, or REDDO2D_NONE. A bone takes a bone, and an attachment that its
-// `slot` shows takes another one
+// `slot` shows takes another one. A file goes to the rows of parent_file_taken
 static unsigned int parent_row_found(const SkeletonviewCtx *args)
 {
     const SkeletonviewLaid *const laid = args->laid;
@@ -53,8 +68,18 @@ static unsigned int parent_row_found(const SkeletonviewCtx *args)
     // the pointer is inside the tree, and thus its row is not below 0
     const unsigned int place = laid->first + (unsigned int)((args->work->y - laid->tree.y) / laid->row);
     const unsigned int row = (place < shown->seen) ? shown->tree_seen[place] : shown->rows;
-    if ((row >= shown->rows) || (s_parent.from >= shown->rows) ||
-        (shown->tree[row].kind != shown->tree[s_parent.from].kind))
+    if ((row >= shown->rows) || (s_parent.from >= shown->rows))
+    {
+        return REDDO2D_NONE;
+    }
+    const R2dSkeletonTreeRow *const from = &shown->tree[s_parent.from];
+    if (from->media != 0u)
+    {
+        const int takes = parent_file_taken(shown->tree[row].kind, from->kind == REDDO2D_TREE_IMAGE) &&
+                          (shown->mode == R2D_SKELETON_EDITOR_SETUP);
+        return takes ? row : REDDO2D_NONE;
+    }
+    if (shown->tree[row].kind != from->kind)
     {
         return REDDO2D_NONE;
     }
@@ -95,13 +120,44 @@ int skeletonview_parent_moved(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_tree_drag_followed, SkeletonviewCtx, .work = args->work, .shown = args->shown,
                .laid = args->laid, .at = (s_parent.moved != 0) ? 1u : 0u, .start = far);
     s_parent.over = s_parent.moved ? parent_row_found(args) : REDDO2D_NONE;
+    const int image = (s_parent.from < args->shown->rows) &&
+                      (args->shown->tree[s_parent.from].kind == REDDO2D_TREE_IMAGE) &&
+                      (args->shown->mode == R2D_SKELETON_EDITOR_SETUP);
+    s_parent.viewed = s_parent.moved && image &&
+                      EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->laid->viewport,
+                                 .x = args->work->x, .y = args->work->y);
+    s_parent.place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args->work, .laid = args->laid);
     return 1;
+}
+
+// The drop of the files of the drag `drag`. A press with no drag on a selected file selects it alone
+static void parent_files_dropped(const SkeletonviewCtx *args, const SkeletonviewParent *drag)
+{
+    const char *const key = args->shown->key;
+    if (!drag->moved)
+    {
+        EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = drag->from);
+    }
+    else if (drag->viewed)
+    {
+        (void)EMBED_CALL(r2d_skeleton_files.placed, R2dSkeletonEditorCfg, .key = key, .x = drag->place.x,
+                         .y = drag->place.y);
+    }
+    else if (drag->over != REDDO2D_NONE)
+    {
+        (void)EMBED_CALL(r2d_skeleton_files.dropped, R2dSkeletonEditorCfg, .key = key, .at = drag->over);
+    }
 }
 
 int skeletonview_parent_released(const SkeletonviewCtx *args)
 {
     const SkeletonviewParent drag = s_parent;
     skeletonview_parent_dropped();
+    if (drag.held && (drag.from < args->shown->rows) && (args->shown->tree[drag.from].media != 0u))
+    {
+        parent_files_dropped(args, &drag);
+        return drag.held;
+    }
     if ((drag.over < args->shown->rows) && (args->shown->tree[drag.over].kind == REDDO2D_TREE_ATTACHMENT))
     {
         EMBED_CALL(parent_transform_dropped, SkeletonviewCtx, .shown = args->shown, .at = drag.over);
@@ -116,7 +172,7 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
 unsigned int skeletonview_parent_viewport_press(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
-    if (shown->parenting != R2D_SKELETON_PARENTING_BONE)
+    if ((shown->parenting != R2D_SKELETON_PARENTING_BONE) && (shown->parenting != R2D_SKELETON_PARENTING_IMAGE))
     {
         return WORK_PASSED;
     }
@@ -130,16 +186,36 @@ unsigned int skeletonview_parent_viewport_press(const SkeletonviewCtx *args)
     {
         row += 1u;
     }
-    return (EMBED_CALL(r2d_skeleton_parent.bone_put, R2dSkeletonEditorCfg, .key = shown->key, .at = row) != 0u)
-               ? WORK_EDITED
-               : WORK_TAKEN;
+    return (EMBED_CALL(r2d_skeleton_parent.put, R2dSkeletonEditorCfg, .key = shown->key, .at = row) != 0u) ? WORK_EDITED
+                                                                                                           : WORK_TAKEN;
+}
+
+// the frame of `args->rect`, inside `inside`
+static void parent_frame_draw(const SkeletonviewCtx *args, Rect inside)
+{
+    const Rect row = args->rect;
+    const Rect sides[4] = {{row.x, row.y, row.width, 1},
+                           {row.x, row.y + row.height - 1, row.width, 1},
+                           {row.x, row.y, 1, row.height},
+                           {row.x + row.width - 1, row.y, 1, row.height}};
+    for (unsigned int side = 0u; side < 4u; side += 1u)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = args->work,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = sides[side], .other = inside),
+                   .color = args->work->palette->signal);
+    }
 }
 
 void skeletonview_parent_draw(const SkeletonviewCtx *args)
 {
-    const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     const R2dSkeletonEditorShown *const shown = args->shown;
+    if (s_parent.viewed)
+    {
+        const SkeletonviewCtx viewport = {.work = args->work, .rect = laid->viewport};
+        parent_frame_draw(&viewport, laid->viewport);
+        return;
+    }
     unsigned int place = laid->first;
     while ((s_parent.over != REDDO2D_NONE) && (place < shown->seen) && (shown->tree_seen[place] != s_parent.over))
     {
@@ -149,15 +225,10 @@ void skeletonview_parent_draw(const SkeletonviewCtx *args)
     {
         return;
     }
-    const Rect row = EMBED_CALL(skeletonview_row_rect, SkeletonviewCtx, .laid = laid, .at = place);
-    const Rect sides[4] = {{row.x, row.y, row.width, 1},
-                           {row.x, row.y + row.height - 1, row.width, 1},
-                           {row.x, row.y, 1, row.height},
-                           {row.x + row.width - 1, row.y, 1, row.height}};
-    for (unsigned int side = 0u; side < 4u; side += 1u)
-    {
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = sides[side], .other = laid->tree),
-                   .color = work->palette->signal);
-    }
+    // a row that the foot of the Hierarchy cuts stays inside it
+    WorkCfg hierarchy = *args->work;
+    hierarchy.rect = laid->tree;
+    const SkeletonviewCtx row = {.work = &hierarchy,
+                                 .rect = EMBED_CALL(skeletonview_row_rect, SkeletonviewCtx, .laid = laid, .at = place)};
+    parent_frame_draw(&row, laid->tree);
 }

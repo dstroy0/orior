@@ -22,19 +22,7 @@ static const char *new_stem(unsigned int type)
     return (type < REDDO2D_ATTACHMENT_PLACEHOLDER) ? s_stems[type] : NULL;
 }
 
-// A part of the change. First comes the line of the text that it goes before, from 1, and 0 for the end of the text.
-// Then come the bytes of the text that it takes the place of, and the line at its first byte
-typedef struct
-{
-    unsigned int line;
-    unsigned int at;
-    unsigned int end;
-    unsigned int number;
-} BoxPart;
-
-// The first byte of the line of `part` found, and the line that a statement there has. With `takes` at 1, the part
-// takes the place of that line
-static void box_part_found(const Reddo2dEditCfg *args, BoxPart *part, int takes)
+void edit_part_found(const Reddo2dEditCfg *args, EditPart *part, int takes)
 {
     unsigned int at = 0u;
     unsigned int number = 1u;
@@ -54,8 +42,26 @@ static void box_part_found(const Reddo2dEditCfg *args, BoxPart *part, int takes)
     }
 }
 
-// the line after the last bone and the last `slot` of the skeleton, where a new `slot` is the last in the draw order
-static unsigned int box_slot_line(const Reddo2dSkeleton *skeleton)
+void edit_part_led(const Reddo2dEditCfg *args, const EditPart *const parts[2], unsigned int part)
+{
+    const EditPart *const one = parts[part];
+    const unsigned int from = (part != 0u) ? parts[0]->end : one->at;
+    // a statement after an open last line begins a line of its own, and the first part there ends that line
+    const int open = (args->length != 0u) && (args->text[args->length - 1u] != '\n') && (one->at == args->length) &&
+                     ((part == 0u) || (parts[0]->end != args->length));
+    (void)mmgr_line_put_n(args->out, args->text + from, (size_t)one->at - from);
+    (void)mmgr_line_put_n(args->out, "\n", open ? 1u : 0u);
+}
+
+void edit_parts_ended(const Reddo2dEditCfg *args, const EditPart *const parts[2])
+{
+    const EditPart *const last = parts[1];
+    // a part at the end of the text has no line there
+    args->places_out[0] = (parts[0]->at < args->length) ? parts[0]->number : 0u;
+    args->places_out[1] = (last->end < args->length) ? (last->number + ((last->end != last->at) ? 1u : 0u)) : 0u;
+}
+
+unsigned int edit_slot_line(const Reddo2dSkeleton *skeleton)
 {
     unsigned int last = 0u;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
@@ -69,10 +75,7 @@ static unsigned int box_slot_line(const Reddo2dSkeleton *skeleton)
     return last + 1u;
 }
 
-// The line that the statement of the attachment goes before, with whether the file has the skin `default` into `held`.
-// That is the line after the statement of the skin. With no such skin, it is the line of the first skin, or the line
-// where a new skin goes
-static unsigned int box_skin_line(const Reddo2dSkeleton *skeleton, int *held)
+unsigned int edit_default_line(const Reddo2dSkeleton *skeleton, int *held)
 {
     const unsigned int plain =
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
@@ -89,20 +92,9 @@ static unsigned int box_skin_line(const Reddo2dSkeleton *skeleton, int *held)
     return first;
 }
 
-// The statement of the `slot` onto `out`. The `slot` of `args` shows the attachment `name`, or a new `slot` named
-// `chain` does. 1, or 0 where the statement does not go
-static int box_slot_put(const Reddo2dEditCfg *args, const BoxPart *part, const char *chain, const char *name)
+int edit_slot_shown_put(const Reddo2dEditCfg *args, const EditPart *part, const char *name)
 {
     VerbaLinea *const out = args->out;
-    if (args->slot == REDDO2D_NONE)
-    {
-        mmgr_line_put(out, "slot ");
-        statement_name_put(out, chain);
-        mmgr_line_put(out, " attachment ");
-        mmgr_line_put(out, name);
-        mmgr_line_ch(out, '\n');
-        return 1;
-    }
     const StatementLine line = statement_line(args->text, args->length, part->at);
     const char *const front = args->text + part->at;
     (void)mmgr_line_put_n(out, front, (size_t)(line.text - front));
@@ -115,6 +107,22 @@ static int box_slot_put(const Reddo2dEditCfg *args, const BoxPart *part, const c
                                .key_word = "attachment", .value_word = quoted, .out = out);
     mmgr_line_ch(out, '\n');
     return put;
+}
+
+// The statement of the `slot` onto `out`. The `slot` of `args` shows the attachment `name`, or a new `slot` named
+// `chain` does. 1, or 0 where the statement does not go
+static int box_slot_put(const Reddo2dEditCfg *args, const EditPart *part, const char *chain, const char *name)
+{
+    if (args->slot != REDDO2D_NONE)
+    {
+        return edit_slot_shown_put(args, part, name);
+    }
+    mmgr_line_put(args->out, "slot ");
+    statement_name_put(args->out, chain);
+    mmgr_line_put(args->out, " attachment ");
+    mmgr_line_put(args->out, name);
+    mmgr_line_ch(args->out, '\n');
+    return 1;
 }
 
 // The mesh that a new linked mesh of `args` takes its vertices from, NULL for another type of attachment. The linked
@@ -167,9 +175,9 @@ static void new_link_put(const Reddo2dEditCfg *args, const Reddo2dAttachment *so
 // the line after the block of `source`, where its new linked mesh goes
 static unsigned int new_link_line(const Reddo2dEditCfg *args, const Reddo2dAttachment *source)
 {
-    BoxPart block = {.line = source->line};
+    EditPart block = {.line = source->line};
     unsigned int lines = 0u;
-    box_part_found(args, &block, 0);
+    edit_part_found(args, &block, 0);
     (void)edit_attachment_end(args, block.at, &lines);
     return source->line + lines;
 }
@@ -248,42 +256,33 @@ int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args)
     }
     const int renewed = args->slot == REDDO2D_NONE;
     int held = 0;
-    BoxPart slot = {.line = renewed ? box_slot_line(skeleton) : skeleton->slots[args->slot].line};
+    EditPart slot = {.line = renewed ? edit_slot_line(skeleton) : skeleton->slots[args->slot].line};
     const Reddo2dAttachment *const source = new_source(args);
-    BoxPart skin = {.line = box_skin_line(skeleton, &held)};
+    EditPart skin = {.line = edit_default_line(skeleton, &held)};
     if (source != NULL)
     {
         held = 1;
         skin.line = new_link_line(args, source);
     }
-    box_part_found(args, &slot, !renewed);
-    box_part_found(args, &skin, 0);
+    edit_part_found(args, &slot, !renewed);
+    edit_part_found(args, &skin, 0);
     // two parts at one line put the `slot` first
     const int skin_first = skin.at < slot.at;
-    const BoxPart *const parts[2] = {skin_first ? &skin : &slot, skin_first ? &slot : &skin};
-    int open = (args->length != 0u) && (args->text[args->length - 1u] != '\n');
+    const EditPart *const parts[2] = {skin_first ? &skin : &slot, skin_first ? &slot : &skin};
     int put = 1;
     for (unsigned int part = 0u; part < 2u; part += 1u)
     {
-        const BoxPart *const one = parts[part];
-        const unsigned int from = (part != 0u) ? parts[0]->end : one->at;
-        (void)mmgr_line_put_n(args->out, args->text + from, (size_t)one->at - from);
-        // a statement after an open last line begins a line of its own
-        (void)mmgr_line_put_n(args->out, "\n", (open && (one->at == args->length)) ? 1u : 0u);
-        open = open && (one->end != args->length);
-        if (one == &slot)
+        edit_part_led(args, parts, part);
+        if (parts[part] == &slot)
         {
-            put = box_slot_put(args, one, chain, name) && put;
+            put = box_slot_put(args, &slot, chain, name) && put;
         }
         else
         {
             box_attachment_put(args, whole, held);
         }
     }
-    const BoxPart *const last = parts[1];
-    // a part at the end of the text has no line there
-    args->places_out[0] = (parts[0]->at < args->length) ? parts[0]->number : 0u;
-    args->places_out[1] = (last->end < args->length) ? (last->number + ((last->end != last->at) ? 1u : 0u)) : 0u;
+    edit_parts_ended(args, parts);
     *args->lines_out = skin.number + ((renewed && !skin_first) ? 1u : 0u) + (held ? 0u : 1u);
     return put && (mmgr_line_ok(args->out) != EMBED_FALSE);
 }

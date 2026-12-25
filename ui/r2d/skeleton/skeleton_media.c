@@ -13,7 +13,7 @@
 _Static_assert((REDDO2D_MEDIA_MOST % 64u) == 0u, "skeleton_media.c: the bits of the files fill whole words");
 
 // A node: its files, and the path that they come from. `read` is 1 while the files are those of the path. `every` is 1
-// with Limit scanning off. Last are the bits of the files that the skeleton uses
+// with Limit scanning off. Last are the bits of the files that the skeleton uses, and those of the selected files
 typedef struct
 {
     Reddo2dMediaFiles files;
@@ -21,6 +21,7 @@ typedef struct
     int read;
     int every;
     unsigned long long used[MEDIA_WORDS];
+    unsigned long long lit[MEDIA_WORDS];
 } SkeletonMediaNode;
 
 // the nodes, the folder of the skeleton file at their last read, and the owner of their cells
@@ -42,6 +43,7 @@ static void media_node_ended(SkeletonMediaNode *node)
     }
     node->files = (Reddo2dMediaFiles){0};
     node->read = 0;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = node->lit, .val = 0, .bytes = sizeof(node->lit));
 }
 
 void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args)
@@ -84,6 +86,7 @@ void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args)
         const SkeletonMediaNode *const node = &s_media.nodes[kind];
         args->shown_out->files[kind] = &node->files;
         args->shown_out->used[kind] = node->used;
+        args->shown_out->lit[kind] = node->lit;
         args->shown_out->paths[kind] = node->path;
         args->shown_out->limited[kind] = node->every ? 0u : 1u;
     }
@@ -94,6 +97,28 @@ void r2d_skeleton_media_limited(const R2dSkeletonMediaCfg *args)
     SkeletonMediaNode *const node = &s_media.nodes[args->kind % REDDO2D_MEDIA_KINDS];
     node->every = !node->every;
     node->read = 0;
+}
+
+void r2d_skeleton_media_lit(const R2dSkeletonMediaCfg *args)
+{
+    SkeletonMediaNode *const node = &s_media.nodes[args->kind % REDDO2D_MEDIA_KINDS];
+    if (args->place >= node->files.count)
+    {
+        return;
+    }
+    const unsigned long long bit = 1ULL << (args->place % 64u);
+    unsigned long long *const word = &node->lit[args->place / 64u];
+    *word = args->on ? (*word | bit) : (*word & ~bit);
+}
+
+void r2d_skeleton_media_unlit(const R2dSkeletonMediaCfg *args)
+{
+    (void)args;
+    for (unsigned int kind = 0u; kind < REDDO2D_MEDIA_KINDS; kind += 1u)
+    {
+        SkeletonMediaNode *const node = &s_media.nodes[kind];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = node->lit, .val = 0, .bytes = sizeof(node->lit));
+    }
 }
 
 void r2d_skeleton_media_refreshed(const R2dSkeletonMediaCfg *args)

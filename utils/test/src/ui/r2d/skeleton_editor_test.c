@@ -145,6 +145,19 @@ static const char *view_opened(const char *relative, char *key)
     return ((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key})) ? key : NULL;
 }
 
+// the view `key` closed, which gives its place back
+static void view_ended(const char *key)
+{
+    char own[NAME_MAX_LEN];
+    unsigned int at = 0u;
+    while (editor_view_key(&(ViewAtCfg){.at = at, .key_out = own}) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = key, .cap = NAME_MAX_LEN))
+    {
+        at += 1u;
+    }
+    view_file_close(&(ViewAtCfg){.at = at});
+}
+
 // the view `key`'s input `input` taken
 static void view_input(const char *key, const ViewInput *input)
 {
@@ -7896,6 +7909,137 @@ static void audio_pane_checked(Raster *raster, Work *work, const WindowFrame *fr
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the row `from` of the tree dragged to the place `x`, `y` of the view and dropped there
+static void file_dragged(Work *work, const WindowFrame *frame, unsigned int from, int x, int y)
+{
+    int from_x = 0;
+    int from_y = 0;
+    cli_check(part_found(work, frame, R2D_SKELETONVIEW_ROWS + from, &from_x, &from_y), "the row of the drag shows");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = R2D_SKELETONVIEW_ROWS + from,
+                     .x = from_x, .y = from_y);
+    (void)moved_to(work, frame, x, y, 0u);
+    platform_paused(DRAG_WAIT_MS);
+    (void)moved_to(work, frame, x, y, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+}
+
+// the row `from` of the tree dropped on its row `to`
+static void file_dropped(Work *work, const WindowFrame *frame, unsigned int from, unsigned int to)
+{
+    int x = 0;
+    int y = 0;
+    cli_check(part_found(work, frame, R2D_SKELETONVIEW_ROWS + to, &x, &y), "the row of the drop shows");
+    file_dragged(work, frame, from, x, y);
+}
+
+// The image files that go into the skeleton. Set Parent and a press on a bone put one there. A drag goes onto an
+// attachment, into the viewport, and onto a skin placeholder. An audio file drops on an event. One undo takes back each
+// of them
+static void files_dropped_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_rest[] = "/pics\n"
+                                 "size 16 16\n"
+                                 "fps 10\n"
+                                 "bone root length 4\n"
+                                 "bone root.arm x 6 length 4\n"
+                                 "slot root.old attachment old\n"
+                                 "skin default\n"
+                                 "attachment root.old.old region x 2 rotation 30\n"
+                                 "rect -3 -3 6 6 color ff0000ff\n"
+                                 "end\n"
+                                 "end\n"
+                                 "skin red\n"
+                                 "attachment root.old.hat region\n"
+                                 "rect -1 -1 2 2 color ff0000ff\n"
+                                 "end\n"
+                                 "end\n"
+                                 "event step\n";
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "pics/red", .joined = folder);
+    cli_check(platform_folders_made(folder, 0755u), "pics/red");
+    file_written("pics/arm.png", "x");
+    file_written("pics/head.png", "x");
+    file_written("pics/red/hand.png", "x");
+    file_written("pics/clap.wav", "x");
+    char text[(2u * PATH_MAX_LEN) + sizeof(s_rest) + 32u];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "skeleton drops\naudio ");
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/pics\nimages ");
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, s_rest);
+    cli_check(mmgr_line_finish(&line) != 0u, "the skeleton of the drops is whole");
+    file_written("skel/drops.skeleton", text);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/drops.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/drops.skeleton", text, 1ULL);
+    (void)editor_stepped(key, "skel/drops.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_IMAGE, "head"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(shown_read().properties == R2D_SKELETON_PROPERTIES_IMAGE, "a file under Images has Set Parent");
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES, 1u);
+    const unsigned int parenting = shown_read().parenting;
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    cli_check((parenting == R2D_SKELETON_PARENTING_IMAGE) && (shown_read().parenting == 0u) &&
+                  view_holds(key, "slot root.old attachment old\nslot root.arm.head attachment head\n") &&
+                  view_holds(key, "attachment root.arm.head.head region\n"),
+              "Set Parent and a press on a bone make a slot with the image");
+    cli_check((shown_read().tree[tree_row_found(REDDO2D_TREE_IMAGE, "head")].media == 2u) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_IMAGE, "head")].media_lit == 0u) &&
+                  (tidy_led(REDDO2D_TREE_ATTACHMENT, "head") != 0),
+              "the file then has a use, and the new attachment is the selection");
+    arm_undone(work, frame, key);
+    cli_check(!view_holds(key, "root.arm.head"), "one undo takes back Set Parent of an image");
+    baked("skel/drops.skeleton", text, 2ULL);
+    (void)editor_stepped(key, "skel/drops.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_IMAGE, "arm"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    (void)pressed_with(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_IMAGE, "red/hand"), MOD_SHIFT);
+    const unsigned int ranged = shown_read().tree[tree_row_found(REDDO2D_TREE_IMAGE, "head")].media_lit;
+    (void)pressed_with(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_IMAGE, "head"), MOD_CONTROL);
+    const R2dSkeletonEditorShown two = shown_read();
+    cli_check((ranged == 1u) && (two.tree[tree_row_found(REDDO2D_TREE_IMAGE, "head")].media_lit == 0u) &&
+                  (two.tree[tree_row_found(REDDO2D_TREE_IMAGE, "red/hand")].media_lit == 1u) &&
+                  (two.tree[tree_row_found(REDDO2D_TREE_IMAGE, "arm")].media_lit == 1u),
+              "Shift selects each file up to the press, and Ctrl takes one out");
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_IMAGE, "red/hand"),
+                 tree_row_found(REDDO2D_TREE_ATTACHMENT, "old"));
+    cli_check(view_holds(key, "slot root.old attachment arm\n") &&
+                  view_holds(key, "attachment root.old.arm region x 2 rotation 30\n"
+                                  "attachment root.old.red/hand region x 2 rotation 30\n"),
+              "the selected files drop on an attachment together, and take its transform");
+    arm_undone(work, frame, key);
+    baked("skel/drops.skeleton", text, 3ULL);
+    (void)editor_stepped(key, "skel/drops.skeleton");
+    int x = 0;
+    int y = 0;
+    (void)part_found(work, frame, R2D_SKELETONVIEW_VIEWPORT, &x, &y);
+    file_dragged(work, frame, tree_row_found(REDDO2D_TREE_IMAGE, "head"), x + 60, y + 60);
+    cli_check(view_holds(key, "slot root.head attachment head\n") &&
+                  view_holds(key, "attachment root.head.head region x "),
+              "an image in the viewport goes under the root bone, at the place of the drop");
+    arm_undone(work, frame, key);
+    baked("skel/drops.skeleton", text, 4ULL);
+    (void)editor_stepped(key, "skel/drops.skeleton");
+    (void)EMBED_CALL(r2d_skeleton_editor.skinned, R2dSkeletonEditorCfg, .at = tree_row_found(REDDO2D_TREE_SKIN, "red"));
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_IMAGE, "red/hand"),
+                 tree_row_found(REDDO2D_TREE_PLACEHOLDER, "hat"));
+    cli_check(view_holds(key, "skin red\nattachment root.old.hat region path red/hand\nend\n") &&
+                  !view_holds(key, "root.old.red/hand"),
+              "a skin placeholder takes the image into the active skin, in place of the attachment there");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, "attachment root.old.hat region\nrect") && !view_holds(key, "red/hand"),
+              "one undo takes back a drop on a placeholder");
+    baked("skel/drops.skeleton", text, 5ULL);
+    (void)editor_stepped(key, "skel/drops.skeleton");
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_SOUND, "clap.wav"),
+                 tree_row_found(REDDO2D_TREE_EVENT, "step"));
+    cli_check(view_holds(key, "event step audio clap.wav\n"), "an audio file on an event gives its audio path");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // The groups Images and Audio of the tree. Audio has a row for each file of its folder, and the icon of a file that an
 // event plays is green. The Inspector has the path and Limit scanning. A typed path goes into the text, and New Event
 // of a file makes an event of its name
@@ -7963,6 +8107,7 @@ static void files_node_checked(Raster *raster, Work *work, const WindowFrame *fr
                   (shown_read().properties == R2D_SKELETON_PROPERTIES_FILES),
               "a typed path goes into the text of the skeleton, and Images stays the pick");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
 }
 
 static void timeline_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
@@ -10706,6 +10851,7 @@ int program_main(int word_count, char **words)
     timeline_checked(&raster, &work, &frame, palette);
     audio_pane_checked(&raster, &work, &frame, palette);
     files_node_checked(&raster, &work, &frame, palette);
+    files_dropped_checked(&work, &frame);
     folds_checked(&raster, &work, &frame, palette);
     parent_checked(&work, &frame);
     duplicate_checked(&work, &frame);

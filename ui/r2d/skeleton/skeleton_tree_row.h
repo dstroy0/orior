@@ -125,8 +125,10 @@ typedef struct
     // color, REDDO2D_NONE for none
     unsigned int constraint;
     unsigned int constraint_bone;
-    // for a file under Images or Audio, 1 where the skeleton does not use it and 2 where it does, else 0
+    // for a file under Images or Audio, 1 where the skeleton does not use it and 2 where it does, else 0. Then 1 for a
+    // file in the selection
     unsigned int media;
+    unsigned int media_lit;
 } R2dSkeletonTreeRow;
 
 // The row `row_read` with what the row `from` of the tree of `skeleton_read` shows. That is its kind, its place in the
