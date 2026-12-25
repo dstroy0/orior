@@ -10,6 +10,7 @@
 // - `row <member> <key> <kind>` with `negate true`, `default <value>`, `from <member>`, `or <member>`, `always true`
 //   and `given true`.
 // - `list <member> <key>` with `negate odd` and `scale <number>`.
+// - A row, a list and a field take `nonessential true` for a value that only the editor of the other program reads.
 // - `timeline <member> <verb>` with `curves <count>`. The rows after it are the rows of its keys.
 // - `curve <member> <form>` for the curve of a key, of the form `absolute` or `share`.
 // - `nop <key>` for a thing that changes no picture, and `err <key>` for a thing that the file cannot hold.
@@ -79,6 +80,7 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 #define REDDO2D_FIELD_HANDLES 26u
 #define REDDO2D_FIELD_STRINGS 27u
 #define REDDO2D_FIELD_TIMELINES 28u
+#define REDDO2D_FIELD_NONESSENTIAL 29u
 
 // the tests of a flag, which are the kinds of its rule, in the order of their words
 #define REDDO2D_TEST_TRUE 0u
@@ -119,6 +121,7 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 // `scale` is the number of the file over the number of reddo2d. `curves` is the count of the curves of a timeline.
 //
 // `always` is 1 for a row that goes out each time. `given` is 1 for a row whose default the import puts into the text.
+// `nonessential` is 1 for a value that only the editor of the other program reads.
 //
 // `other` is the second name of the member, empty for none. A `skip` and a `refuse` have no key, and a `curve` has the
 // key `curve`.
@@ -135,6 +138,7 @@ typedef struct
     unsigned int curves;
     unsigned int always;
     unsigned int given;
+    unsigned int nonessential;
     unsigned int bits;
     unsigned int first;
     unsigned int apart;

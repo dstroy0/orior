@@ -450,6 +450,8 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
         return REDDO2D_NO_CELL;
     }
     SpineWrite write = {.skeleton = skeleton,
+                        .data_format = args->data_format,
+                        .essential = args->essential,
                         .pretty = args->pretty,
                         .rules = args->rules_read,
                         .out = &args->text_out->line,

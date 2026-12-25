@@ -29,6 +29,10 @@ static const char *const s_parts[] = {
     "\"drawOrder\":[{\"offsets\":[{\"slot\":",
     "\"events\":[{\"name\":\"step\",\"float\":0.5}]"};
 
+// the format of the exports of the check, and whether they leave out the nonessential values
+static unsigned int s_data_format;
+static int s_essential;
+
 // The skeleton of the `size` bytes at `text` exported onto `json`. The answer is the first refusal of the read and the
 // export, with its line into `line`
 static unsigned int exported(const char *text, unsigned int size, PlatformText *json, unsigned int *line)
@@ -38,13 +42,85 @@ static unsigned int exported(const char *text, unsigned int size, PlatformText *
     unsigned int answer = skeleton_read_back(text, size, &skeleton, &cell, line);
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_spine_write.written, Reddo2dSpineWriteCfg, .skeleton_read = &skeleton,
-                              .rules_read = &s_rules, .text_out = json, .owner = g_view_owner, .line_out = line)
+                              .rules_read = &s_rules, .text_out = json, .owner = g_view_owner, .line_out = line,
+                              .data_format = s_data_format, .essential = s_essential)
                  : answer;
     if (cell != NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
     }
     return answer;
+}
+
+// A skeleton whose names and values need their quotes in some formats and not in others
+static const char s_quoted[] =
+    "skeleton q\nfps 24\nimages ./images/\nbone root color ff0000ff\nbone root.a-b\n"
+    "slot root.c attachment d\nskin default\nattachment root.c.d mesh hull 3 width 4 height 5\n"
+    "uvs 0 0 1 0 1 1\ntriangles 0 1 2\nedges 0 1\nvertices 0 0 1 0 1 1\nend\nend\n"
+    "event true string \"x, y\"\n";
+
+// A format of the JSON with the setting of the nonessential values: what it holds, and what it does not hold
+typedef struct
+{
+    unsigned int data_format;
+    int essential;
+    const char *held[5];
+    const char *left_out[4];
+    const char *what;
+} CheckFormat;
+
+static void formats_checked(void)
+{
+    static const CheckFormat s_formats[] = {
+        {REDDO2D_DATA_JSON,
+         0,
+         {"{\"skeleton\":{\"spine\":\"4.2\"", "\"images\":\"./images/\"", "\"color\":\"ff0000ff\"", "\"edges\":[",
+          "\"width\":4"},
+         {NULL},
+         "the standard JSON has each name and each text in quotes"},
+        {REDDO2D_DATA_JSON,
+         1,
+         {"{\"skeleton\":{\"spine\":\"4.2\"", "\"hull\":3"},
+         {"\"images\"", "\"fps\"", "\"color\"", "\"edges\""},
+         "the nonessential values stay out"},
+        {REDDO2D_DATA_JAVASCRIPT,
+         0,
+         {"{skeleton:{spine:\"4.2\"", "images:\"./images/\"", "{name:\"a-b\",parent:\"root\"", "true:{string:\"x, y\"}",
+          "color:\"ff0000ff\""},
+         {"\"name\""},
+         "JavaScript has quotes round the texts alone"},
+        {REDDO2D_DATA_MINIMAL,
+         0,
+         {"{skeleton:{spine:4.2", "images:./images/", "{name:a-b,parent:root", "true:{string:\"x, y\"}",
+          "color:ff0000ff"},
+         {"\"name\"", "\"root\""},
+         "Minimal has quotes round the texts that need them"}};
+    for (unsigned int at = 0u; at < (sizeof(s_formats) / sizeof(s_formats[0])); at += 1u)
+    {
+        const CheckFormat *const format = &s_formats[at];
+        PlatformText json;
+        platform_text_begun(&json, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        s_data_format = format->data_format;
+        s_essential = format->essential;
+        unsigned int line = 0u;
+        const unsigned int answer = exported(s_quoted, sizeof(s_quoted) - 1u, &json, &line);
+        s_data_format = REDDO2D_DATA_JSON;
+        s_essential = 0;
+        const char *const bytes = platform_text_bytes(&json);
+        const size_t size = (size_t)platform_text_size(&json);
+        int whole = (answer == REDDO2D_READ) && (size != 0u);
+        for (unsigned int part = 0u; whole && (part < 9u); part += 1u)
+        {
+            const char *const text = (part < 5u) ? format->held[part] : format->left_out[part - 5u];
+            const size_t length =
+                (text != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 512u) : 0u;
+            const int has = (text != NULL) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = bytes, .cap = size,
+                                                         .other = text, .other_len = length);
+            whole = (text == NULL) || (has == (part < 5u));
+        }
+        cli_check(whole, format->what);
+        platform_text_ended(&json);
+    }
 }
 
 // The step of the two trips that refused, 0 for none, with its answer and its line
@@ -243,6 +319,7 @@ int program_main(int word_count, char **words)
     cli_check_folder("spine_write", s_root);
     rules_begun();
     whole_checked();
+    formats_checked();
     samples_checked();
     refusals_checked();
     return cli_on_check();

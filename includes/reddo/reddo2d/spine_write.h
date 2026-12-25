@@ -18,10 +18,20 @@
 
 typedef struct Reddo2dSpineWriteCfg Reddo2dSpineWriteCfg;
 
+// The formats of the JSON, as the setting Format of Spine gives them:
+// - JSON is the standard, with each name and each text in quotes.
+// - JavaScript has quotes round a name only where JavaScript needs them.
+// - Minimal has no quotes round most names and texts. Only a lenient parser reads it, such as the one of libGDX
+#define REDDO2D_DATA_JSON 0u
+#define REDDO2D_DATA_JAVASCRIPT 1u
+#define REDDO2D_DATA_MINIMAL 2u
+
 // The skeleton `skeleton_read` written onto `text_out` as the JSON of the version of `rules_read`. Where `pretty` is 1,
-// each member has a line of its own, as Pretty print of Spine gives it. The names and the
-// order of the keys take cells of the temporary tier from `owner`, and give them back before the call returns. The
-// answer is REDDO2D_READ, or one of these refusals:
+// each member has a line of its own, as Pretty print of Spine gives it. `data_format` is one of the formats
+// above. Where `essential` is 1, the values that the ruleset marks as `nonessential` stay out.
+//
+// The names and the order of the keys take cells of the temporary tier from `owner`, and give them back before the call
+// returns. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_UNKNOWN for a thing that the version does not hold, and for a key that the ruleset leaves open.
 // - REDDO2D_TWICE for two bones or two `slot` records whose whole chains give one name.
 // - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES.
@@ -32,8 +42,8 @@ typedef struct Reddo2dSpineWriteCfg Reddo2dSpineWriteCfg;
 // refusal cuts `text_out` back to its size at the call
 unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args);
 // The skeleton `skeleton_read` written onto `text_out` as the binary `.skel` of the version of `rules_read`. The JSON
-// of the call above lies on a text of its own up to the return. The answer is one of the call above, or one of these
-// refusals, which name no line:
+// of the call above lies on a text of its own up to the return, in the standard format. The answer is one of the call
+// above, or one of these refusals, which name no line:
 // - REDDO2D_UNKNOWN for a ruleset with no bytes, a word with no code, and a default skin that names bones.
 // - REDDO2D_RANGE for a number that its form does not hold. It is also for a mesh whose triangles do not agree with its
 //   hull, as the binary gives no count of them.
@@ -48,6 +58,8 @@ struct Reddo2dSpineWriteCfg
     const CellOwner *owner;
     unsigned int *line_out;
     int pretty;
+    unsigned int data_format;
+    int essential;
 };
 
 typedef struct

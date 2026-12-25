@@ -20,8 +20,11 @@ typedef struct Reddo2dExportCfg Reddo2dExportCfg;
 
 // The skeleton of the `length` bytes at `text` exported into the folder `out`, which is there. The file is
 // `<skeleton>.json` for REDDO2D_EXPORT_JSON, and `<skeleton>.skel` for REDDO2D_EXPORT_BINARY. An `extension` that is
-// not NULL takes the place of that end. With `pretty` at 1, each member of the JSON has its line. The art comes from
-// the folder `folder`. Where `clean` is 1, Clean Up goes over the animations of the export first (dopesheet.h).
+// not NULL takes the place of that end. The art comes from the folder `folder`. Where `clean` is 1, Clean Up goes over
+// the animations of the export first (dopesheet.h).
+//
+// With `pretty` at 1, each member of the JSON has its line. `data_format` is the format of the JSON. `essential` at 1
+// leaves out the values that only the editor of Spine reads (spine_write.h).
 //
 // A region with no `width` or no `height` takes that of its image, as Spine needs both. A group of the art has the size
 // of its covered pixels. Where `pack` is 1, the images of the attachments go on the pages `<skeleton>.png`,
@@ -69,6 +72,8 @@ struct Reddo2dExportCfg
     unsigned int clean;
     unsigned int pack;
     int pretty;
+    unsigned int data_format;
+    int essential;
     const char *extension;
     Reddo2dSheet *sheet;
     const CellOwner *owner;

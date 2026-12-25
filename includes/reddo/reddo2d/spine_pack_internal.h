@@ -26,8 +26,8 @@ typedef struct
 } SpinePackName;
 
 // An export: the JSON with its ruleset, and the line of the binary. Then come the names of the records, sorted, and the
-// table of texts, sorted from the last pass on, each with its count. `flags` is the last byte of flags, and `answer` is
-// the first refusal
+// table of texts, sorted from the last pass on, each with its count. `flags` is the last byte of flags. `essential` is
+// whether the fields that the ruleset marks as `nonessential` stay out, and `answer` is the first refusal
 typedef struct
 {
     SpineImport json;
@@ -38,6 +38,7 @@ typedef struct
     unsigned int strings_count;
     unsigned int pass;
     unsigned int flags;
+    embed_bool essential;
     unsigned int answer;
 } SpinePack;
 

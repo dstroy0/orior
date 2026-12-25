@@ -19,6 +19,9 @@ rrs 1
 # `negate true` changes the sign of a number, or turns a truth round. Spine puts y up and turns counterclockwise, and
 # reddo2d puts y down and turns clockwise.
 #
+# `nonessential true` marks a value that only the editor of Spine reads. The export leaves it out where the setting
+# Nonessential data is off.
+#
 # `list <member> <key>` is a list of numbers. `negate odd` changes the sign of the numbers at the odd places. `scale` is
 # the number of Spine over the number of reddo2d.
 #
@@ -44,9 +47,9 @@ row x x number default 0
 row y bottom number negate true default 0
 row width width number default 0
 row height height number default 0
-row fps fps number default 30
-row images images text
-row audio audio text
+row fps fps number default 30 nonessential true
+row images images text nonessential true
+row audio audio text nonessential true
 row referenceScale referenceScale number default 100
 skip hash
 nop placeholder
@@ -66,9 +69,9 @@ row shearY shearY number negate true default 0
 row length length number default 0
 row inherit inherit word default normal
 row skin skin truth default false
-row color color color default 9b9b9bff
-row icon icon word
-row visible visible truth default true
+row color color color default 9b9b9bff nonessential true
+row icon icon word nonessential true
+row visible visible truth default true nonessential true
 nop name
 nop select
 
@@ -79,7 +82,7 @@ row attachment attachment word
 row color color color default ffffffff
 row dark dark dark
 row blend blend word default normal
-row visible visible truth default true
+row visible visible truth default true nonessential true
 
 record ik at ik
 row name chain word
@@ -181,7 +184,7 @@ err shape
 
 record attachment at attachments type boundingbox
 row type type word default region
-row color color color default 60f000ff
+row color color color default 60f000ff nonessential true
 skip name
 row vertexCount count number always true
 list vertices vertices negate odd
@@ -190,13 +193,13 @@ nop bind
 record attachment at attachments type mesh
 row type type word default region
 row path path word or name
-row width width number default 0
-row height height number default 0
+row width width number default 0 nonessential true
+row height height number default 0 nonessential true
 row color color color default ffffffff
 row hull hull number default 0
 list uvs uvs
 list triangles triangles
-list edges edges scale 2
+list edges edges scale 2 nonessential true
 list vertices vertices negate odd
 nop bind
 nop wireframe
@@ -210,15 +213,15 @@ row path path word or name
 row parent parent word
 row skin skin word default default
 row timelines timelines truth default true
-row width width number default 0
-row height height number default 0
+row width width number default 0 nonessential true
+row height height number default 0 nonessential true
 row color color color default ffffffff
 
 record attachment at attachments type path
 row type type word default region
 row closed closed truth default false
 row constantSpeed constantSpeed truth default true
-row color color color default ff7f00ff
+row color color color default ff7f00ff nonessential true
 skip name
 list lengths lengths
 row vertexCount count number always true
@@ -230,13 +233,13 @@ row type type word default region
 row x x number default 0
 row y y number negate true default 0
 row rotation rotation number negate true default 0
-row color color color default f1f100ff
+row color color color default f1f100ff nonessential true
 skip name
 
 record attachment at attachments type clipping
 row type type word default region
 row end end slot
-row color color color default ce3a3aff
+row color color color default ce3a3aff nonessential true
 skip name
 row vertexCount count number always true
 list vertices vertices negate odd
@@ -407,6 +410,7 @@ row balance balance number
 # - `curve` is the type of the curve that ends at the key, and then its numbers. `handles` is the numbers alone. The
 #   first key has none of the two.
 # - `strings` is the table of the texts of each `ref`, and `timelines` is the count of the timelines of an animation.
+# - `nonessential` is one byte, 1 where the file has the fields with `nonessential true` and 0 where it has none.
 #
 # `when` gives the bits of the last byte of flags that a field needs. `with` gives a member that it needs. A field with
 # `first false` is not in the first record. `more` is a number that goes onto the value. With `apart true`, each
@@ -429,10 +433,10 @@ field y float
 field width float
 field height float
 field referenceScale float
-field "" byte default 1
-field fps float
-field images text
-field audio text
+field "" nonessential
+field fps float nonessential true
+field images text nonessential true
+field audio text nonessential true
 field "" strings
 
 record bytes at bone
@@ -453,9 +457,9 @@ code noRotationOrReflection 2
 code noScale 3
 code noScaleOrReflection 4
 field skin truth
-field color color
-field icon text
-field visible truth
+field color color nonessential true
+field icon text nonessential true
+field visible truth nonessential true
 
 record bytes at slot
 field name text
@@ -468,7 +472,7 @@ code normal 0
 code additive 1
 code multiply 2
 code screen 3
-field visible truth
+field visible truth nonessential true
 
 record bytes at ik
 field name text
@@ -584,7 +588,7 @@ field mix float when 128
 # Spine shows, and reddo2d has none
 record bytes at skin
 field name text
-field "" color default fe9e4fff
+field "" color default fe9e4fff nonessential true
 field bones places in bone
 field ik places in ik
 field transform places in transform
@@ -623,7 +627,7 @@ flag name 8 given
 flag vertices 16 weighted
 field name ref when 8
 field vertices vertices
-field color color
+field color color nonessential true
 
 record bytes at attachment type mesh
 flag type 1 code
@@ -641,9 +645,9 @@ field hull count
 field vertices vertices
 field uvs floats vertices 2
 field triangles counts vertices 6 hull -3 more -6
-field edges counted
-field width float
-field height float
+field edges counted nonessential true
+field width float nonessential true
+field height float nonessential true
 
 record bytes at attachment type linkedmesh
 flag type 1 code
@@ -659,8 +663,8 @@ field color color when 32
 field sequence record in sequence when 64
 field skin place in skin
 field parent ref
-field width float
-field height float
+field width float nonessential true
+field height float nonessential true
 
 record bytes at attachment type path
 flag type 1 code
@@ -672,7 +676,7 @@ flag vertices 64 weighted
 field name ref when 8
 field vertices vertices
 field lengths floats vertices 1 part 3
-field color color
+field color color nonessential true
 
 record bytes at attachment type point
 flag type 1 code
@@ -682,7 +686,7 @@ field name ref when 8
 field rotation float
 field x float
 field y float
-field color color
+field color color nonessential true
 
 record bytes at attachment type clipping
 flag type 1 code
@@ -692,7 +696,7 @@ flag vertices 16 weighted
 field name ref when 8
 field end place in slot
 field vertices vertices
-field color color
+field color color nonessential true
 
 record bytes at sequence
 field count count

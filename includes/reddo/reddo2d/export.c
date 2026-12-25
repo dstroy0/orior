@@ -98,6 +98,8 @@ static unsigned int export_data_made(const Reddo2dExportCfg *args, PlatformText 
                                         .rules_read = &rules,
                                         .text_out = data,
                                         .pretty = args->pretty,
+                                        .data_format = args->data_format,
+                                        .essential = args->essential,
                                         .owner = args->owner,
                                         .line_out = args->line_out};
     answer = (args->form == REDDO2D_EXPORT_BINARY) ? reddo2d_spine_write.packed(&write)
@@ -186,6 +188,8 @@ unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args)
         each.clean = settings->clean;
         each.pack = settings->pack;
         each.pretty = settings->pretty != 0u;
+        each.data_format = settings->data_format;
+        each.essential = settings->nonessential == 0u;
         each.extension = settings->extension;
         return reddo2d_export_data(&each);
     }

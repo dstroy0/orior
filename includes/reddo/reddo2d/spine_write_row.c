@@ -19,11 +19,61 @@ void spine_write_refused(SpineWrite *write, int refused, unsigned int answer)
     write->answer = (refused && (write->answer == REDDO2D_READ)) ? answer : write->answer;
 }
 
-void spine_write_quoted(SpineWrite *write, const char *text, unsigned int length)
+// the bytes that a JSON text does not hold as they are, but the zero, which ends each run
+static const char s_escaped[] = "\"\\\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13"
+                                "\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+
+// whether none of the `length` bytes at `text` is a byte of the terminated `others`
+static int spine_write_free(const char *text, unsigned int length, const char *others)
 {
-    // the bytes that a JSON text does not hold as they are, but the zero, which ends each run
-    static const char s_escaped[] = "\"\\\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13"
-                                    "\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+    return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = others) == length;
+}
+
+// whether the `length` bytes at `text` hold the two bytes at `mark`, which begin a comment
+static int spine_write_noted(const char *text, unsigned int length, const char *mark)
+{
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = length, .other = mark, .other_len = 2u) ? 1 : 0;
+}
+
+// Whether the `length` bytes at `text` go out with no quotes in the format of `write`. `named` is 1 for the name of a
+// member. JavaScript takes a name of letters, digits, `_` and `$` that no digit begins. Minimal takes each text that
+// its parser reads up to the end of the name or of the value. A text that needs an escape has its quotes, and so has a
+// value that reads as a truth or as `null`
+static int spine_write_bare(const SpineWrite *write, const char *text, unsigned int length, int named)
+{
+    static const char s_named[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$0123456789";
+    static const char *const s_words[] = {"true", "false", "null"};
+    if ((write->data_format == REDDO2D_DATA_JSON) || (length == 0u))
+    {
+        return 0;
+    }
+    const int script =
+        named && ((text[0] < '0') || (text[0] > '9')) &&
+        (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = s_named) == length);
+    if (script || (write->data_format == REDDO2D_DATA_JAVASCRIPT))
+    {
+        return script;
+    }
+    int bare = spine_write_free(text, 1u, named ? ":,}/ " : ":,{}[]/ ") &&
+               spine_write_free(text, length, named ? ":" : "}],") && spine_write_free(text, length, s_escaped) &&
+               (text[length - 1u] != ' ') && !spine_write_noted(text, length, "//") &&
+               !spine_write_noted(text, length, "/*");
+    const StatementWord word = {text, length};
+    for (unsigned int at = 0u; !named && (at < (sizeof(s_words) / sizeof(s_words[0]))); at += 1u)
+    {
+        bare = bare && !statement_word_is(word, s_words[at]);
+    }
+    return bare;
+}
+
+// The `length` bytes at `text` as a name where `named` is 1, or as a value
+static void spine_write_put(SpineWrite *write, const char *text, unsigned int length, int named)
+{
+    if (spine_write_bare(write, text, length, named))
+    {
+        (void)mmgr_line_put_n(write->out, text, length);
+        return;
+    }
     mmgr_line_ch(write->out, '"');
     unsigned int at = 0u;
     while (at < length)
@@ -42,6 +92,11 @@ void spine_write_quoted(SpineWrite *write, const char *text, unsigned int length
         }
     }
     mmgr_line_ch(write->out, '"');
+}
+
+void spine_write_string(SpineWrite *write, const char *text, unsigned int length)
+{
+    spine_write_put(write, text, length, 0);
 }
 
 // a new line with a tab for each open bracket, where the write is pretty
@@ -64,7 +119,7 @@ void spine_write_member(SpineWrite *write, const char *name, unsigned int length
     if (name != NULL)
     {
         spine_write_broken(write);
-        spine_write_quoted(write, name, length);
+        spine_write_put(write, name, length, 1);
         mmgr_line_put(write->out, write->pretty ? ": " : ":");
     }
 }
@@ -217,7 +272,7 @@ static void spine_write_word_put(SpineWrite *write, const Reddo2dRule *rule, con
         return;
     }
     spine_write_member(write, rule->member, spine_write_length(rule->member));
-    spine_write_quoted(write, word, length);
+    spine_write_string(write, word, length);
 }
 
 // The row `rule` whose value is a number, a truth or a color. `first` and `count` are the rules of its record, for the
@@ -260,10 +315,13 @@ static void spine_write_number_put(SpineWrite *write, const Reddo2dRule *rule, u
     }
     if (colored)
     {
-        mmgr_line_ch(write->out, '"');
+        char digits[SPINE_WRITE_DIGITS_BYTES];
+        const unsigned int length = (rule->kind == REDDO2D_RULE_COLOR) ? 8u : 6u;
+        VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
         // a color is 32 bits, which the read of the skeleton holds
-        mmgr_line_hex(write->out, (unsigned int)value, (rule->kind == REDDO2D_RULE_COLOR) ? 8u : 6u);
-        mmgr_line_ch(write->out, '"');
+        mmgr_line_hex(&line, (unsigned int)value, length);
+        (void)mmgr_line_finish(&line);
+        spine_write_string(write, digits, length);
         return;
     }
     spine_write_number(write, turned);
@@ -301,7 +359,7 @@ static void spine_write_links_put(SpineWrite *write, const Reddo2dRule *rule, co
             }
             const char *const name = bone ? write->bones[index].name : skeleton->constraints[index].name;
             spine_write_member(write, NULL, 0u);
-            spine_write_quoted(write, name, spine_write_length(name));
+            spine_write_string(write, name, spine_write_length(name));
         }
         if (open)
         {
@@ -374,6 +432,10 @@ void spine_write_rows(SpineWrite *write, unsigned int first, unsigned int count,
     for (unsigned int at = first; (write->answer == REDDO2D_READ) && (at < (first + count)); at += 1u)
     {
         const Reddo2dRule *const rule = &write->rules->rules[at];
+        if (write->essential && (rule->nonessential != 0u))
+        {
+            continue;
+        }
         if (rule->statement == REDDO2D_RULE_LIST)
         {
             spine_write_list_put(write, rule, source);

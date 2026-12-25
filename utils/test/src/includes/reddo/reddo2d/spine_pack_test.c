@@ -19,6 +19,9 @@
 #include "../../../../../../includes/reddo/reddo2d/statement.h"
 #include "spine_write_check.h"
 
+// whether the exports of the check leave out the values that only the editor of Spine reads
+static int s_essential;
+
 // The skeleton of the `size` bytes at `text` exported onto `out`, as the binary where `binary` is not 0 and else as the
 // JSON. The answer is the first refusal of the read and the export, with its line into `line`
 static unsigned int exported(const char *text, unsigned int size, int binary, PlatformText *out, unsigned int *line)
@@ -31,6 +34,7 @@ static unsigned int exported(const char *text, unsigned int size, int binary, Pl
         const Reddo2dSpineWriteCfg write = {.skeleton_read = &skeleton,
                                             .rules_read = &s_rules,
                                             .text_out = out,
+                                            .essential = s_essential,
                                             .owner = g_view_owner,
                                             .line_out = line};
         answer = binary ? reddo2d_spine_write.packed(&write) : reddo2d_spine_write.written(&write);
@@ -411,6 +415,32 @@ static void sequence_checked(void)
               "a key of a sequence holds its mode, its place and its seconds");
 }
 
+// The export with Nonessential data off: the binary gives the text of the JSON back, and its bytes are fewer
+static void essential_checked(void)
+{
+    static const char s_colored[] =
+        "skeleton a\nfps 24\nimages ./images/\nbone root color ff0000ff icon ik\n"
+        "slot root.a visible false\nskin default\nattachment root.a.b boundingbox color 10203040\n"
+        "vertices 0 0 1 0 1 1\nend\nend\n";
+    static const char s_images[] = "./images/";
+    static const char s_color[] = {0x10, 0x20, 0x30, 0x40};
+    size_t whole = 0u;
+    const int full = (packed(s_colored, &whole) == REDDO2D_READ) && file_has(whole, s_images, sizeof(s_images) - 1u) &&
+                     file_has(whole, s_color, sizeof(s_color));
+    cli_check(full, "a binary with the nonessential values has the path of the images and the color of a box");
+    s_essential = 1;
+    size_t size = 0u;
+    const int fewer = (packed(s_colored, &size) == REDDO2D_READ) && (size != 0u) && (size < whole);
+    cli_check(fewer && !file_has(size, s_images, sizeof(s_images) - 1u) && !file_has(size, s_color, sizeof(s_color)),
+              "a binary with no nonessential values has neither");
+    PlatformText from;
+    platform_text_begun(&from, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    mmgr_line_put(&from.line, s_skeleton);
+    trips_checked(&from, "essential");
+    platform_text_ended(&from);
+    s_essential = 0;
+}
+
 static void refusals_checked(void)
 {
     static const char s_mesh[] = "skeleton a\nbone root\nslot root.a\nskin default\nattachment root.a.b mesh hull 4\n"
@@ -436,6 +466,7 @@ int program_main(int word_count, char **words)
     whole_checked();
     sequence_checked();
     refusals_checked();
+    essential_checked();
     samples_checked();
     binaries_checked();
     return cli_on_check();

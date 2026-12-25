@@ -353,6 +353,7 @@ static unsigned int pack_json(const Reddo2dSpineWriteCfg *args, const char *text
     pack.json.rules = args->rules_read;
     pack.json.owner = args->owner;
     pack.out = &args->text_out->line;
+    pack.essential = args->essential != 0;
     pack.answer = REDDO2D_READ;
     answer = (answer == REDDO2D_READ) ? pack_names_laid(&pack, &cells) : answer;
     answer = (answer == REDDO2D_READ) ? pack_passed(&pack, args->text_out, &cells) : answer;
@@ -376,6 +377,7 @@ unsigned int reddo2d_spine_packed(const Reddo2dSpineWriteCfg *args)
     platform_text_begun(&json, REDDO2D_FILE_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
     Reddo2dSpineWriteCfg write = *args;
     write.text_out = &json;
+    write.data_format = REDDO2D_DATA_JSON;
     unsigned int answer = reddo2d_spine_written(&write);
     const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;
     answer = ((answer == REDDO2D_READ) && (bytes == NULL)) ? REDDO2D_NO_CELL : answer;

@@ -25,6 +25,8 @@ typedef struct
 // An export: the skeleton, the ruleset, and the line of the JSON. `first` is 1 where the next member is the first of
 // its bracket. Then come the names of the bones and of the `slot` records. Last are the line of the record that it
 // writes, and the first refusal.
+// `data_format` is one of the formats REDDO2D_DATA_JSON to REDDO2D_DATA_MINIMAL. `essential` is 1 where the values that
+// the ruleset marks as `nonessential` stay out.
 //
 // Where `pretty` is 1, each member has a line of its own, with a tab for each bracket round it. `depth` is the count of
 // the open brackets. `nested` is 1 where the last element of the open bracket is a bracket. A list of numbers stays on
@@ -39,6 +41,8 @@ typedef struct
     const SpineName *slots;
     unsigned int line;
     unsigned int answer;
+    unsigned int data_format;
+    int essential;
     int pretty;
     unsigned int depth;
     int nested;
@@ -97,8 +101,9 @@ void spine_write_member(SpineWrite *write, const char *name, unsigned int length
 void spine_write_opened(SpineWrite *write, const char *name, char bracket);
 // the bracket `bracket` closed
 void spine_write_closed(SpineWrite *write, char bracket);
-// the `length` bytes at `text` in double quotes, each byte that a JSON text does not hold as an escape
-void spine_write_quoted(SpineWrite *write, const char *text, unsigned int length);
+// The `length` bytes at `text` as a text of the JSON. It is in double quotes, but where the format needs none. Each
+// byte that a JSON text does not hold goes out as an escape
+void spine_write_string(SpineWrite *write, const char *text, unsigned int length);
 // the number `number` in the fewest digits that a float reads back whole
 void spine_write_number(SpineWrite *write, double number);
 // The place of the record `name` of the ruleset at the member `at` with the type `type`. A ruleset with none is a

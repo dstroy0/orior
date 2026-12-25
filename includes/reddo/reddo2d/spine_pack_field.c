@@ -601,6 +601,9 @@ static void pack_field(SpinePack *pack, SpineRules fields, unsigned int at, Spin
         pack_bytes(pack, code | (joined << 4u), 4u);
         break;
     }
+    case REDDO2D_FIELD_NONESSENTIAL:
+        spine_pack_byte(pack, pack->essential ? 0u : 1u);
+        break;
     case REDDO2D_FIELD_COLOR:
         pack_bytes(pack, pack_color(pack, item, field->member, field, 8u), 4u);
         break;
@@ -683,7 +686,8 @@ void spine_pack_fields(SpinePack *pack, SpineRules fields, SpinePackItem *item)
             spine_pack_byte(pack, pack->flags);
             continue;
         }
-        const embed_bool field = rule->statement == REDDO2D_RULE_FIELD;
+        const embed_bool left_out = pack->essential && (rule->nonessential != 0u);
+        const embed_bool field = (rule->statement == REDDO2D_RULE_FIELD) && !left_out;
         const embed_bool flagged = (pack->flags & rule->bits) == rule->bits;
         const embed_bool with = (rule->from[0] == '\0') || pack_held(pack, item, rule->from);
         if (field && flagged && with && ((rule->first != 0u) || !item->first))

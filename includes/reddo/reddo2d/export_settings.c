@@ -539,7 +539,7 @@ unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args)
 static void setting_quoted(SpineWrite *write, const char *text, unsigned int room)
 {
     // the length is below the room
-    spine_write_quoted(write, text, (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = room));
+    spine_write_string(write, text, (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = room));
 }
 
 // the member `name` of a table begun

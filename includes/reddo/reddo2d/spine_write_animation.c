@@ -168,7 +168,7 @@ static void spine_curve_put(SpineWrite *write, const Reddo2dKey *key, const Redd
         const SpineWriteText name = spine_key_named("", member);
         const SpineWriteText stepped = spine_key_named("", skeleton_words()[SKELETON_WORDS_CURVE].words[curve]);
         spine_write_member(write, name.text, name.length);
-        spine_write_quoted(write, stepped.text, stepped.length);
+        spine_write_string(write, stepped.text, stepped.length);
         return;
     }
     (void)EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = write->skeleton, .key_read = next,
