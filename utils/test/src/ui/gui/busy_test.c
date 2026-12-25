@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// busy_test.c: the busy circle's check: an ask is located from when it begins, the circle comes once the ask is past
-// the wait and not before, its stage steps with the clock and stands at the first while it is stationary, it sits at
-// the editor's foot on its right, it is drawn again only once drawn and then at its own rectangle, and it goes once
-// no ask is and it has been displayed its least
+// busy_test.c: the check of the busy circle. It finds an ask from the time it begins, and the circle comes after
+// the wait of the ask, and not before. Its stage steps with the clock, and it stays at the first stage while it is
+// stationary. It sits at the foot of the editor on its right. The window draws it again only after a first draw, and
+// then at its own rectangle. It goes when no ask stays and its least time is past
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/busy.h"
 #include "../../../../../includes/window/frame.h"
