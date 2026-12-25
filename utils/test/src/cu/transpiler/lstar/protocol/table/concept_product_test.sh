@@ -12,6 +12,7 @@ CODEGEN="$TOP/src/cu/engine/rmc"
 CODEGEN_CU="$TOP/src/cu/engine/rmc"
 CODEGEN_CU_2="$TOP/includes/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 build_stamp concept_product_test

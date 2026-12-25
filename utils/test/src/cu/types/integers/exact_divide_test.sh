@@ -6,6 +6,7 @@ set -u
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../.." && pwd)"
 source "$TOP/utils/maint/engine/build_stamp.sh"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 build_stamp exact_divide_test
 

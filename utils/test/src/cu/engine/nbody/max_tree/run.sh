@@ -8,6 +8,7 @@ MODULE="$(cd "$TEST/../../../../../../../src/cu/engine/nbody/max_tree" && pwd)"
 MODULE_CU="$(cd "$TEST/../../../../../../../src/cu/engine/nbody/max_tree" && pwd)"
 TOP="$(cd "$MODULE/../../../../.." && pwd)"
 source "$TOP/utils/maint/engine/build_stamp.sh"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 build_stamp max_tree_test
 

@@ -10,6 +10,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/tiff_bridge_check"
 mkdir -p "$OUT/files"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/tiff_bridge_check" "$HERE/tiff_bridge_check.c" \

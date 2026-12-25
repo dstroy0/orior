@@ -31,6 +31,7 @@ case "$(uname -s)" in
 esac
 
 # each checker is a program of the platform, and links MMgr's line with the platform (exact_types_platform_link)
+source "$TOP/../ui/cli/toolchain_where.sh"
 source "$TOP/../includes/exact_types/exact_types.sh"
 exact_types_platform_link || exit 1
 for source in "$TEST/check_test.c" "$CHECK/points_check.c" "$CHECK/output_check.c"; do

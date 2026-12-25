@@ -21,6 +21,7 @@ rm -rf "$OUT/vectors"
 mkdir -p "$OUT/vectors"
 python3 -I "$HERE/blosc_replay_vectors.py" "$OUT/vectors" "$1" ||
     { echo "  vectors failed: blosc_replay_vectors.py wrote no chunks"; exit 2; }
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/blosc_replay_check" "$HERE/blosc_replay_check.c" \

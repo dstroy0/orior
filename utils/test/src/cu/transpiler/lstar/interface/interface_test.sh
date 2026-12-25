@@ -32,6 +32,7 @@ case "$(uname -s)" in
 esac
 
 # the interface compares and copies through MMgr, whose sources the test compiles beside it
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$INTERFACE" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY" "$PROBE"

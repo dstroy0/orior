@@ -11,6 +11,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../.." && pwd)"
 OUT="$TOP/build/entry_names_check"
 mkdir -p "$OUT"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 failed=0
 for windows in 0 1; do

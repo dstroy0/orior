@@ -13,6 +13,7 @@ VECTORS="$TOP/utils/test/src/cu/transpiler/qasm/vectors"
 OUT="$TOP/build/sha256"
 mkdir -p "$OUT"
 # the codec copies and fills through MMgr, whose sources the check compiles beside it
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
 
 source "$TOP/includes/exact_types/exact_types.sh"

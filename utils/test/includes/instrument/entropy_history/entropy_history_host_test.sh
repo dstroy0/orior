@@ -7,6 +7,7 @@ set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../.." && pwd)"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 OUT="$TOP/build/entropy_history"
 mkdir -p "$OUT"

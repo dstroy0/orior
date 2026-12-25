@@ -242,7 +242,9 @@ def main():
     # needs neither the toolkits nor that build
     cuda, architecture, host = ("", "sm_86", []) if options.no_toolchain else toolchain()
     folders = {scope: ["-I" + directory for directory in sorted(found)] for scope, found in header_folders.items()}
-    includes = library_flags() + folders[""] + ["-I" + slashed(ROOT)]
+    # the owners of the programs, which each build of a program includes ahead of every source (platform_places.h)
+    owners = [word for name in ("ui/cli/src/cli_owners.h", "ui/r2d/r2d_owners.h") for word in ("-include", slashed(os.path.join(ROOT, name)))]
+    includes = library_flags() + owners + folders[""] + ["-I" + slashed(ROOT)]
     cuda_flags = ["clang++", "-xcuda", "--cuda-gpu-arch=" + architecture, "-Wno-unknown-cuda-version", "-std=c++17"]
     if cuda:
         cuda_flags.insert(2, "--cuda-path=" + cuda)

@@ -92,6 +92,7 @@ INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs
 MODULES+=("${INGEST[@]}")
 MODULE_INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources built with the C ones
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 # every device compile of the program, the device line among them, compiles with no fused multiply-add

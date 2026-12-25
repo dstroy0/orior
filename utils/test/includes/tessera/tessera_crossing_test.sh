@@ -39,6 +39,7 @@ done
 rm -f "$BINARY"
 # the test is a program of the platform. Its kernels take their cells from the pool of the device, which the device
 # line of the platform holds (exact_types_device_platform_link)
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 exact_types_device_platform_link || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}")

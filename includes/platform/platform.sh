@@ -7,8 +7,16 @@
 #
 #     source includes/platform/platform.sh
 PLATFORM_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# The toolchains that a build runs, as this tree's imp finds them: the CUDA toolkit's programs, off the PATH too
-source "$PLATFORM_TOP/../../ui/cli/toolchain_where.sh"
+# `toolchain_folder <tool> <program>` prints the folder of a program of a toolchain. A build that finds its toolchains
+# off the PATH defines the call. Elsewhere this one takes the program from the PATH
+if ! declare -F toolchain_folder > /dev/null; then
+    toolchain_folder()
+    {
+        local found
+        found="$(command -v "${2:-$1}")" || return 1
+        dirname "$found"
+    }
+fi
 
 # `platform_device_choice "$@"` reads where a script's run goes from its words: --host, or --device, which is also
 # the choice of no word. PLATFORM_RUN_HOST is 1 for the host. A host run leaves out each program that measures the

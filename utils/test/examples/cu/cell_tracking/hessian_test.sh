@@ -12,6 +12,7 @@ SCAN="$TOP/cell_tracking/src/scan"
 SHIFT="$ENGINE/analysis/shift_agreement"
 SHIFT_CU="$ENGINE/../../cu/engine/analysis/shift_agreement"
 NO_ROUNDING="$ENGINE/../../../includes/exact_types/integers"
+source "$ENGINE/../../../ui/cli/toolchain_where.sh"
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
 source "$ENGINE/../../../includes/exact_types/exact_types.sh"
 build_stamp hessian_test

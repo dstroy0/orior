@@ -7,6 +7,7 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODULE="$(cd "$TEST/../../../../../includes/codecs/obsignatio" && pwd)"
 MODULE_CU="$MODULE"
 TOP="$(cd "$MODULE/../../../src" && pwd)"
+source "$TOP/../ui/cli/toolchain_where.sh"
 source "$TOP/../includes/file_defs/file_defs.sh"
 source "$TOP/../includes/exact_types/exact_types.sh"
 # utils/maint/ is at the repository's root, one above src/

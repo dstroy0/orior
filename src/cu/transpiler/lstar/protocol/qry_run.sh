@@ -19,6 +19,7 @@ QRY_TOP="$(cd "$QRY_SOURCE/../../../../.." && pwd)"
 export QRY_TOP
 # the writer and the reader copy and compare through MMgr, whose sources the writer compiles beside them. The writer
 # is a program of the platform
+source "$QRY_TOP/ui/cli/toolchain_where.sh"
 source "$QRY_TOP/includes/file_defs/file_defs.sh"
 source "$QRY_TOP/includes/exact_types/exact_types.sh"
 

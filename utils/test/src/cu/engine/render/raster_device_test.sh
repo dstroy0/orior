@@ -39,6 +39,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 # the host arm, its device stubs left out as the device arm is present
 EXACT_TYPES_EXTRA=(-I "$RENDER" -DORIOR_RASTER_HAVE_CUDA=1)

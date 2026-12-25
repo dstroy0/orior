@@ -38,6 +38,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 # the program is a program of the platform, and links what exact_types_platform_link compiles
 exact_types_device_platform_link || exit 1

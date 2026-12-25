@@ -12,6 +12,7 @@
 set -u
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
 # the program is a program of the platform: it links the process stage, the pool, the system calls and the carcer
 source "$TOP/includes/exact_types/exact_types.sh"

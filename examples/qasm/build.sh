@@ -8,6 +8,7 @@
 QASM="$TOP/examples/qasm/src"
 
 QASM_CU="$TOP/examples/qasm/src"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 NO_ROUNDING="$TOP/includes/exact_types/integers"

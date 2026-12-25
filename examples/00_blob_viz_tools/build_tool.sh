@@ -12,6 +12,7 @@ NAME="${1:-}"
 [ -n "$NAME" ] && [ -f "$HERE/$NAME.cu" ] || { echo "  usage: build_tool.sh <name>, <name>.cu a tool of $HERE"; exit 2; }
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp "$NAME"
+source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 
 case "$(uname -s)" in
