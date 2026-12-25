@@ -9,12 +9,12 @@
 // runs its call at once. The files and the folders of a case are in a tree of its own under build/
 #include "includes/command_line/command_line.h"
 #include "includes/command_line/command_line_base.h"
+#include "includes/command_line/saved_setting.h"
 #include "includes/messages/messages.h"
 #include "includes/system_calls/system_calls.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/command_line/project_commands.h"
 #include "ui/cli/src/command_line/view_opens.h"
-#include "ui/cli/src/command_line/view_settings.h"
 #include "ui/cli/src/editor/files.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -65,7 +65,7 @@ static void woken_given(void)
 }
 
 // a setting saved, as `key=value`
-static void save_given(const CliViewSettingsCfg *args)
+static void save_given(const SavedSettingCfg *args)
 {
     char word[128];
     VerbaLinea line = {word, sizeof(word), 0ULL};
@@ -217,7 +217,7 @@ static const CliGitErrMsgNs s_test_git = {.clone = clone_given};
 static const CliGitErrMsgFolderNs s_test_git_folder = {.opened_parent = opened_parent_given,
                                                        .clone_folder = clone_folder_given};
 static const ThreadNs s_test_thread = {.thread_start = thread_start_given};
-static const CliViewSettingsNs s_test_settings = {.save = save_given};
+static const SavedSettingNs s_test_settings = {.save = save_given};
 
 #define notice_post notice_given
 #define command_line_root root_given
@@ -229,7 +229,7 @@ static const CliViewSettingsNs s_test_settings = {.save = save_given};
 #define cli_git_err_msg s_test_git
 #define cli_git_err_msg_folder s_test_git_folder
 #define thread_internal s_test_thread
-#define cli_view_settings s_test_settings
+#define saved_setting s_test_settings
 #include "ui/cli/src/command_line/project_commands.c"
 #undef notice_post
 #undef command_line_root
@@ -241,7 +241,7 @@ static const CliViewSettingsNs s_test_settings = {.save = save_given};
 #undef cli_git_err_msg
 #undef cli_git_err_msg_folder
 #undef thread_internal
-#undef cli_view_settings
+#undef saved_setting
 
 // ---- the fixture ----
 

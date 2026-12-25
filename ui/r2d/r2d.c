@@ -38,12 +38,12 @@
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
+#include "../../includes/window/preferences_view.h"
 #include "../../includes/window/statusbar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
-#include "../gui/src/preferences_view.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d_bar.h"
@@ -1171,8 +1171,8 @@ static int r2d_chrome_sized(const R2dCfg *args)
     R2d *const r2d = args->r2d;
     const int system_scale = (args->scale > 0) ? args->scale : SCALE_ONE;
     // the frame takes the scale of the system times the zoom of Preferences
-    const int scale = EMBED_CALL(gui_preferences_view.scale, GuiPreferencesViewCfg, .view_read = &r2d->preferences_view,
-                                 .system_scale = system_scale);
+    const int scale = EMBED_CALL(window_preferences_view.scale, WindowPreferencesViewCfg,
+                                 .view_read = &r2d->preferences_view, .system_scale = system_scale);
     // Every take of the size comes first, and nothing of the window changes before them. A size past the capacity of
     // the rasters, or a take that the block refuses, keeps the size that the window has
     if (!EMBED_CALL(frame_buffer_framebuffer.ready, FramebufferCfg) &&
@@ -1938,13 +1938,13 @@ static const char s_about[] = "r2d " VERSION;
 // Preferences on show at its shortcuts. Where it is open already, it stays open and shows them
 static void help_keys_shown(const R2dCfg *args)
 {
-    GuiPreferences *const preferences = &args->r2d->preferences_view.preferences;
+    WindowPreferences *const preferences = &args->r2d->preferences_view.preferences;
     if (!preferences->displayed)
     {
         r2d_preferences_toggled(args);
     }
-    preferences->section = GUI_PREFERENCES_SHORTCUTS;
-    gui_preferences_shown(&(GuiPreferencesSizeCfg){.preferences = preferences});
+    preferences->section = WINDOW_PREFERENCES_SHORTCUTS;
+    window_preferences_shown(&(WindowPreferencesSizeCfg){.preferences = preferences});
     args->r2d->owed = 1;
 }
 
@@ -2245,7 +2245,8 @@ static void r2d_preferences_panels_saved(void)
         mmgr_line_decimal(&value, (unsigned long long)size, 1u);
         (void)mmgr_line_finish(&value);
         s_panel_sizes[at] = size;
-        EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = s_panel_keys[at], .value = text);
+        EMBED_CALL(window_preferences_view.setting_save, WindowPreferencesViewCfg, .key = s_panel_keys[at],
+                   .value = text);
     }
 }
 
@@ -2335,7 +2336,7 @@ static void r2d_preferences_play_saved(void)
         if (number != s_play_states[at])
         {
             s_play_states[at] = number;
-            EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = s_play_keys[at],
+            EMBED_CALL(window_preferences_view.setting_save, WindowPreferencesViewCfg, .key = s_play_keys[at],
                        .value = s_play_values[at][number]);
         }
     }
@@ -2345,7 +2346,7 @@ static void r2d_preferences_play_saved(void)
     {
         if ((((on ^ s_spine_on) >> at) & 1u) != 0u)
         {
-            EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = r2d_spine_key(at),
+            EMBED_CALL(window_preferences_view.setting_save, WindowPreferencesViewCfg, .key = r2d_spine_key(at),
                        .value = (((on >> at) & 1u) != 0u) ? "true" : "false");
         }
     }
@@ -2353,7 +2354,7 @@ static void r2d_preferences_play_saved(void)
 }
 
 // the r2d of a call of Preferences
-EMBED_INLINE R2d *r2d_of_preferences(const GuiPreferencesViewCfg *args)
+EMBED_INLINE R2d *r2d_of_preferences(const WindowPreferencesViewCfg *args)
 {
     // Explicit cast reads the context as the state that r2d_preferences_begun gave
     return (R2d *)args->view->context;
@@ -2361,35 +2362,35 @@ EMBED_INLINE R2d *r2d_of_preferences(const GuiPreferencesViewCfg *args)
 
 // The opacities, less motion and the lattice taken from the settings. Where `on` is 1, a zoom or a color changed, and
 // the frame lays out again. The shape copies window_settings_layout of tab (ui/gui/src/window.c)
-static void r2d_preferences_layout(const GuiPreferencesViewCfg *args)
+static void r2d_preferences_layout(const WindowPreferencesViewCfg *args)
 {
     R2d *const r2d = r2d_of_preferences(args);
-    GuiPreferencesView *const view = args->view;
+    WindowPreferencesView *const view = args->view;
     EMBED_CALL(palette_own_bar_percent.opacity_layout, PaletteOwnBarPercentCfg, .own = &r2d->palette_own,
                .bar_percent = view->values.bar_percent, .editor_percent = view->values.editor_percent);
     EMBED_CALL(window_chrome.motion, WindowChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
                .palette = r2d->palette, .menubar = &r2d->menubar, .time_ms = clock_milliseconds());
-    EMBED_CALL(gui_preferences_view.paused, GuiPreferencesViewCfg,
+    EMBED_CALL(window_preferences_view.paused, WindowPreferencesViewCfg,
                .on = !view->preferences.displayed || r2d->chrome.lattice_frozen);
     view->pending = 1;
     if ((r2d->frame.width != 0u) && args->on)
     {
         (void)EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = r2d, .width = r2d->frame.width, .height = r2d->frame.height,
                          .scale = r2d->system_scale);
-        EMBED_CALL(gui_preferences_view.layout, GuiPreferencesViewCfg, .view = view);
+        EMBED_CALL(window_preferences_view.layout, WindowPreferencesViewCfg, .view = view);
     }
     r2d->owed = 1;
 }
 
 // The setting `key` taken: one that each program takes, or a view setting of the skeleton editor. A game shows no
 // skeleton, and the setting then waits in orior's folder for the next skeleton
-static void r2d_preferences_applied(const GuiPreferencesViewCfg *args)
+static void r2d_preferences_applied(const WindowPreferencesViewCfg *args)
 {
     R2d *const r2d = r2d_of_preferences(args);
-    if (EMBED_CALL(gui_preferences_view.setting_apply, GuiPreferencesViewCfg, .view = args->view, .key = args->key,
-                   .value = args->value))
+    if (EMBED_CALL(window_preferences_view.setting_apply, WindowPreferencesViewCfg, .view = args->view,
+                   .key = args->key, .value = args->value))
     {
-        EMBED_CALL(r2d_preferences_layout, GuiPreferencesViewCfg, .view = args->view, .on = 0);
+        EMBED_CALL(r2d_preferences_layout, WindowPreferencesViewCfg, .view = args->view, .on = 0);
         return;
     }
     if (r2d_panel_applied(args->key, args->value) || r2d_play_applied(args->key, args->value) ||
@@ -2409,13 +2410,13 @@ static void r2d_preferences_applied(const GuiPreferencesViewCfg *args)
     }
 }
 
-static int r2d_preferences_run(const GuiPreferencesViewCfg *args)
+static int r2d_preferences_run(const WindowPreferencesViewCfg *args)
 {
     return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d_of_preferences(args), .text = args->name,
                       .words = args->words, .count = args->count) == 1;
 }
 
-static const GuiPreferencesProgram s_r2d_program = {
+static const WindowPreferencesProgram s_r2d_program = {
     .applied = r2d_preferences_applied,
     .run = r2d_preferences_run,
     .layout = r2d_preferences_layout,
@@ -2427,29 +2428,29 @@ static const GuiPreferencesProgram s_r2d_program = {
 static int r2d_preferences_begun(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    GuiPreferencesView *const view = &r2d->preferences_view;
+    WindowPreferencesView *const view = &r2d->preferences_view;
     view->palette_own = &r2d->palette_own;
     view->chrome = &r2d->chrome;
     view->program = &s_r2d_program;
     view->context = r2d;
-    return EMBED_CALL(gui_preferences_view.begin, GuiPreferencesViewCfg, .view = view);
+    return EMBED_CALL(window_preferences_view.begin, WindowPreferencesViewCfg, .view = view);
 }
 
 static void r2d_preferences_read(const R2dCfg *args)
 {
-    GuiPreferencesView *const view = &args->r2d->preferences_view;
+    WindowPreferencesView *const view = &args->r2d->preferences_view;
     char folder[PATH_MAX_LEN];
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-        EMBED_CALL(gui_preferences_view.settings_read, GuiPreferencesViewCfg, .view = view, .entries = &entries);
+        EMBED_CALL(window_preferences_view.settings_read, WindowPreferencesViewCfg, .view = view, .entries = &entries);
         state_entries_release(&(StateEntriesCfg){.entries = &entries});
     }
     else
     {
-        EMBED_CALL(gui_preferences_view.settings_read, GuiPreferencesViewCfg, .view = view);
+        EMBED_CALL(window_preferences_view.settings_read, WindowPreferencesViewCfg, .view = view);
     }
-    EMBED_CALL(r2d_preferences_layout, GuiPreferencesViewCfg, .view = view, .on = 1);
+    EMBED_CALL(r2d_preferences_layout, WindowPreferencesViewCfg, .view = view, .on = 1);
 }
 
 // the main window woken, whose frame draws Preferences or closes it
@@ -2462,8 +2463,8 @@ static void r2d_preferences_sized(const EachWidthHeightScaleCfg *args)
 {
     // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)args->context;
-    EMBED_CALL(gui_preferences_view.resize, GuiPreferencesViewCfg, .view = &r2d->preferences_view, .width = args->width,
-               .height = args->height, .system_scale = args->scale);
+    EMBED_CALL(window_preferences_view.resize, WindowPreferencesViewCfg, .view = &r2d->preferences_view,
+               .width = args->width, .height = args->height, .system_scale = args->scale);
     r2d_preferences_told(r2d);
 }
 
@@ -2471,7 +2472,8 @@ static void r2d_preferences_input(const EachInputCfg *args)
 {
     // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)args->context;
-    EMBED_CALL(gui_preferences_view.input, GuiPreferencesViewCfg, .view = &r2d->preferences_view, .input = args->input);
+    EMBED_CALL(window_preferences_view.input, WindowPreferencesViewCfg, .view = &r2d->preferences_view,
+               .input = args->input);
     // the outline of the main window follows the focus
     r2d->owed = (args->input->type == INPUT_FOCUS) || r2d->owed;
     EMBED_CALL(r2d_pointer_sent, R2dCfg, .r2d = r2d);
@@ -2484,7 +2486,7 @@ static void r2d_preferences_closing(void *context)
     R2d *const r2d = (R2d *)context;
     if (r2d->preferences_view.preferences.displayed)
     {
-        EMBED_CALL(gui_preferences_view.toggle, GuiPreferencesViewCfg, .view = &r2d->preferences_view);
+        EMBED_CALL(window_preferences_view.toggle, WindowPreferencesViewCfg, .view = &r2d->preferences_view);
     }
     r2d_preferences_told(r2d);
 }
@@ -2493,7 +2495,7 @@ static unsigned int r2d_preferences_hit(const EachInputCfg *args)
 {
     // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)args->context;
-    return EMBED_CALL(gui_preferences_view.hit, GuiPreferencesViewCfg, .view = &r2d->preferences_view,
+    return EMBED_CALL(window_preferences_view.hit, WindowPreferencesViewCfg, .view = &r2d->preferences_view,
                       .input = args->input);
 }
 
@@ -2517,12 +2519,12 @@ static void r2d_preferences_opened(R2d *r2d)
                                           .hit = r2d_preferences_hit,
                                           .displayed = r2d_preferences_displayed,
                                           .motion = r2d_preferences_nothing};
-    GuiPreferencesView *const view = &r2d->preferences_view;
+    WindowPreferencesView *const view = &r2d->preferences_view;
     WindowPosition over;
     EMBED_CALL(window_system_position.place, SystemPositionCfg, .system_read = r2d->system, .position_out = &over);
     unsigned int width = 0u;
     unsigned int wanted = 0u;
-    EMBED_CALL(gui_preferences_view.want, GuiPreferencesViewCfg, .view = view, .system_scale = r2d->system_scale,
+    EMBED_CALL(window_preferences_view.want, WindowPreferencesViewCfg, .view = view, .system_scale = r2d->system_scale,
                .width_out = &width, .height_out = &wanted);
     const unsigned int height = (wanted < over.height) ? wanted : over.height;
     const WindowPosition place = {r2d_middle_of(over.x, over.width, width), r2d_middle_of(over.y, over.height, height),
@@ -2538,10 +2540,10 @@ static void r2d_preferences_opened(R2d *r2d)
     {
         (void)mmgr_line_finish(&why);
         (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason);
-        EMBED_CALL(gui_preferences_view.toggle, GuiPreferencesViewCfg, .view = view);
+        EMBED_CALL(window_preferences_view.toggle, WindowPreferencesViewCfg, .view = view);
         return;
     }
-    EMBED_CALL(gui_preferences_view.resize, GuiPreferencesViewCfg, .view = view, .width = width, .height = height,
+    EMBED_CALL(window_preferences_view.resize, WindowPreferencesViewCfg, .view = view, .width = width, .height = height,
                .system_scale =
                    EMBED_CALL(window_system_position.scale, SystemPositionCfg, .system_read = r2d->preferences_system));
 }
@@ -2556,7 +2558,7 @@ static void r2d_preferences_closed(R2d *r2d)
         EMBED_CALL(system_table.free, SystemCfg, .system = r2d->preferences_system);
         r2d->preferences_system = NULL;
         r2d->preferences_turning = 0;
-        EMBED_CALL(gui_preferences_view.given, GuiPreferencesViewCfg, .view = &r2d->preferences_view);
+        EMBED_CALL(window_preferences_view.given, WindowPreferencesViewCfg, .view = &r2d->preferences_view);
         // the main window has the focus again, and its outline is lit
         r2d->owed = 1;
     }
@@ -2564,14 +2566,14 @@ static void r2d_preferences_closed(R2d *r2d)
 
 static void r2d_preferences_toggled(const R2dCfg *args)
 {
-    GuiPreferencesView *const view = &args->r2d->preferences_view;
-    EMBED_CALL(gui_preferences_view.toggle, GuiPreferencesViewCfg, .view = view);
+    WindowPreferencesView *const view = &args->r2d->preferences_view;
+    EMBED_CALL(window_preferences_view.toggle, WindowPreferencesViewCfg, .view = view);
     // Preferences opened lists its rows from the settings as they are, which another program can write
     char folder[PATH_MAX_LEN];
     if (view->preferences.displayed && EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         StateEntries fresh = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-        EMBED_CALL(gui_preferences_view.rows_read, GuiPreferencesViewCfg, .view = view, .entries = &fresh);
+        EMBED_CALL(window_preferences_view.rows_read, WindowPreferencesViewCfg, .view = view, .entries = &fresh);
         state_entries_release(&(StateEntriesCfg){.entries = &fresh});
     }
     args->r2d->owed = 1;
@@ -2580,7 +2582,7 @@ static void r2d_preferences_toggled(const R2dCfg *args)
 static void r2d_preferences_framed(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    GuiPreferencesView *const view = &r2d->preferences_view;
+    WindowPreferencesView *const view = &r2d->preferences_view;
     if (r2d->preferences_turning)
     {
         return;
@@ -2598,12 +2600,12 @@ static void r2d_preferences_framed(const R2dCfg *args)
     {
         return;
     }
-    EMBED_CALL(gui_preferences_view.shown, GuiPreferencesViewCfg, .view = view);
-    EMBED_CALL(gui_preferences_view.tick, GuiPreferencesViewCfg, .view = view);
-    const Raster *const raster = EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg);
+    EMBED_CALL(window_preferences_view.shown, WindowPreferencesViewCfg, .view = view);
+    EMBED_CALL(window_preferences_view.tick, WindowPreferencesViewCfg, .view = view);
+    const Raster *const raster = EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg);
     if (view->pending && (raster->pixels != NULL))
     {
-        EMBED_CALL(gui_preferences_view.draw, GuiPreferencesViewCfg, .view = view);
+        EMBED_CALL(window_preferences_view.draw, WindowPreferencesViewCfg, .view = view);
         EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->preferences_system, .raster = raster,
                    .border_active = r2d->palette->signal, .border_inactive = r2d->palette->line);
     }
@@ -2612,7 +2614,7 @@ static void r2d_preferences_framed(const R2dCfg *args)
 static void r2d_preferences_ended(const R2dCfg *args)
 {
     r2d_preferences_closed(args->r2d);
-    EMBED_CALL(gui_preferences_view.end, GuiPreferencesViewCfg, .view = &args->r2d->preferences_view);
+    EMBED_CALL(window_preferences_view.end, WindowPreferencesViewCfg, .view = &args->r2d->preferences_view);
 }
 
 // The state of the Scene of each game in orior's folder (game/game_editor.h). It has a key for each file of

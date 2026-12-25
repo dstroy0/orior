@@ -9,6 +9,7 @@
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/reader_menus.h"
+#include "../../../includes/command_line/saved_setting.h"
 #include "../../../includes/comms/comms.h"
 #include "../../../includes/debug/debug_pane.h"
 #include "../../../includes/editor/document.h"
@@ -63,7 +64,6 @@
 #include "../../cli/src/command_line/tool_commands.h"
 #include "../../cli/src/command_line/view_commands.h"
 #include "../../cli/src/command_line/view_opens.h"
-#include "../../cli/src/command_line/view_settings.h"
 #include "../../cli/src/command_line/view_switches.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
@@ -174,7 +174,7 @@ typedef struct
     const char *key;
     const char *value;
     unsigned int percent;
-    const GuiPreferenceChange *change;
+    const WindowPreferenceChange *change;
     Rect caret;
     Rect other;
     GuiWindowHit *hit;

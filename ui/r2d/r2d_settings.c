@@ -30,12 +30,12 @@
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
+#include "../../includes/window/preferences_view.h"
 #include "../../includes/window/statusbar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
-#include "../gui/src/preferences_view.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d.h"
@@ -150,7 +150,7 @@ unsigned int r2d_spine_ground(const char *key)
     return at;
 }
 
-int r2d_preferences_ranged(const GuiPreferencesViewCfg *args)
+int r2d_preferences_ranged(const WindowPreferencesViewCfg *args)
 {
     const unsigned int at = r2d_spine_number(args->key);
     const R2dSkeletonSizeRange range = EMBED_CALL(r2d_skeleton_size.range, R2dSkeletonSizeCfg, .at = at);
@@ -173,7 +173,7 @@ unsigned int r2d_play_state(unsigned int at)
 }
 
 // whether the switch `key` is on where orior's folder keeps no value of it: a view setting that the editor starts on
-int r2d_preferences_switched(const GuiPreferencesViewCfg *args)
+int r2d_preferences_switched(const WindowPreferencesViewCfg *args)
 {
     const unsigned int at = r2d_spine_setting(args->key);
     return (at < R2D_SKELETON_SETTINGS) && (((R2D_SKELETON_SETTINGS_FIRST >> at) & 1u) != 0u);

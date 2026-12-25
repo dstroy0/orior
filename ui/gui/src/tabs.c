@@ -187,14 +187,14 @@ EMBED_INLINE int tabs_width(const TabsCtx *args)
     const char *const close_text = EMBED_CALL(tabs_close_text, TabsCtx, .tab = tab, .length = &close_length);
     const float close = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE, .size = size,
                                    .text = close_text, .length = close_length);
-    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_PAD_LEFT, .scale = scale) +
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_PAD_LEFT, .scale = scale) +
            EMBED_CALL(tabs_changed_width, TabsCtx, .tab = tab, .size = size, .scale = scale) +
            EMBED_CALL(tabs_mark_width, TabsCtx, .tab = tab, .size = size, .scale = scale) + (int)arith_round_f32(text) +
            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_GAP, .scale = scale) +
            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_CLOSE_PAD, .scale = scale) +
            (int)arith_round_f32(close) +
            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_CLOSE_PAD, .scale = scale) +
-           EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_PAD_RIGHT, .scale = scale);
+           EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_PAD_RIGHT, .scale = scale);
 }
 
 // A group's first tab has a group, and the tab before it has another group or none. Whether the tab `tab` is one,
@@ -223,7 +223,7 @@ EMBED_INLINE int tabs_group_width(const TabsCtx *args)
     return (2 *
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_GROUP_PAD, .scale = args->scale)) +
            (int)arith_round_f32(text) +
-           EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = args->scale);
+           EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_SPACE, .scale = args->scale);
 }
 
 // the width of the label before the tab `tab`, 0 where the tab is not its group's first
@@ -302,7 +302,7 @@ EMBED_INLINE TabsPlace tabs_column_place(const TabsCtx *args)
 {
     const unsigned int count = editor_view_count();
     const int row = EMBED_CALL(tabs_column_row, TabsCtx, .frame = args->frame);
-    const int step = row + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE,
+    const int step = row + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_SPACE,
                                       .scale = args->frame->scale);
     unsigned int mark[TABS_MARKS_READ];
     unsigned int marked = 0u;
@@ -410,7 +410,7 @@ Rect gui_tab_rect(const GuiTabsGlyphsCfg *args)
         return (args->at < editor_view_count()) ? rect : (Rect){rect.x, rect.y, 0, 0};
     }
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                       .pixels = (int)GUI_TAB_SIZE, .scale = args->frame->scale);
+                                                       .pixels = (int)WINDOW_TAB_SIZE, .scale = args->frame->scale);
     const int scale = args->frame->scale;
     const int x = EMBED_CALL(tabs_left, TabsCtx, .tab = args->at, .size = size, .frame = args->frame) +
                   EMBED_CALL(tabs_label_width, TabsCtx, .tab = args->at, .size = size, .scale = scale);
@@ -431,7 +431,7 @@ Rect gui_tab_group_rect(const GuiTabsGlyphsCfg *args)
         return place.headed ? rect : (Rect){rect.x, rect.y, 0, 0};
     }
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                       .pixels = (int)GUI_TAB_SIZE, .scale = args->frame->scale);
+                                                       .pixels = (int)WINDOW_TAB_SIZE, .scale = args->frame->scale);
     const int x = EMBED_CALL(tabs_left, TabsCtx, .tab = args->at, .size = size, .frame = args->frame);
     const int pixel_width =
         EMBED_CALL(tabs_label_width, TabsCtx, .tab = args->at, .size = size, .scale = args->frame->scale);
@@ -456,7 +456,7 @@ Rect gui_tab_close_rect(const GuiTabsGlyphsCfg *args)
         return (Rect){rect.x + rect.width, rect.y, 0, rect.height};
     }
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                       .pixels = (int)GUI_TAB_SIZE, .scale = args->frame->scale);
+                                                       .pixels = (int)WINDOW_TAB_SIZE, .scale = args->frame->scale);
     unsigned long long close_length = 0ULL;
     const char *const close_text = EMBED_CALL(tabs_close_text, TabsCtx, .tab = args->at, .length = &close_length);
     const float close = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE, .size = size,
@@ -465,7 +465,7 @@ Rect gui_tab_close_rect(const GuiTabsGlyphsCfg *args)
                                             .scale = args->frame->scale)) +
                             (int)arith_round_f32(close);
     return (Rect){rect.x + rect.width -
-                      EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_PAD_RIGHT,
+                      EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_PAD_RIGHT,
                                  .scale = args->frame->scale) -
                       pixel_width,
                   rect.y, pixel_width, rect.height};
@@ -524,8 +524,9 @@ EMBED_INLINE unsigned int tabs_beads_draw(const TabsCtx *args)
     }
     const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_PAD, .scale = scale);
     const int reach = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_REACH, .scale = scale);
-    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
-    const int radius = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_RADIUS, .scale = scale);
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_SPACE, .scale = scale);
+    const int radius =
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_RADIUS, .scale = scale);
     // a tab at the row's rest: the tab clear of the row's top and its line, at its own offset along the row
     const int clear = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_CLEAR, .scale = scale);
     const int rest_top = frame->tabs_rest.y + clear;
@@ -615,9 +616,9 @@ EMBED_INLINE void tabs_label_draw(const TabsCtx *args)
     }
     char group[VIEW_GROUP];
     (void)view_group_at(&(ViewAtCfg){.at = args->tab, .group_out = group});
-    const unsigned int radius =
-        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_RADIUS, .scale = scale);
-    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
+    const unsigned int radius = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                         .pixels = WINDOW_TAB_RADIUS, .scale = scale);
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_SPACE, .scale = scale);
     // the column's gap lies between its rows, and a box there takes its whole row
     const Rect box = {met.x, met.y, drawn->frame->tabs_down ? met.width : (met.width - gap), met.height};
     const unsigned int top = EMBED_CALL(tabs_corners, TabsCtx, .frame = drawn->frame, .box = args->box, .clip = met);
@@ -703,13 +704,13 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = edge, .color = line_color);
     const int narrow = EMBED_CALL(tabs_narrow, TabsCtx, .frame = args->frame);
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                       .pixels = (int)GUI_TAB_SIZE, .scale = scale);
+                                                       .pixels = (int)WINDOW_TAB_SIZE, .scale = scale);
     const unsigned int count = editor_view_count();
     const int displayed = editor_view_displayed();
     const Color group_colors[GUI_TAB_GROUP_COLORS] = {args->palette->signal, args->palette->link,
                                                       args->palette->note,   args->palette->warning,
                                                       args->palette->number, args->palette->hover};
-    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_TAB_SPACE, .scale = scale);
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_LINE, .scale = scale);
     // the groups met along the row, the color of the last, and the right end of its line so far
@@ -746,7 +747,7 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
         // through under its bead. The shown tab carries its tint along its edges, down to nothing at its center, in the
         // tab's line. The others are in the widget's line
         const unsigned int radius = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                             .pixels = GUI_TAB_RADIUS, .scale = scale);
+                                                             .pixels = WINDOW_TAB_RADIUS, .scale = scale);
         // the column's gap lies between its rows, and a box there takes its whole row
         const Rect box = {met.x, met.y, args->frame->tabs_down ? met.width : (met.width - gap), met.height};
         // a corner is round only where the tabs' edge does not cut the tab
@@ -766,8 +767,9 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
         const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size,
                                         .top = rect.y, .pixel_height = rect.height);
         // the narrow column's tab has no padding of the row's, and its dot sits at its left edge
-        const int left = rect.x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                             .pixels = narrow ? GUI_TAB_CLOSE_PAD : GUI_TAB_PAD_LEFT, .scale = scale);
+        const int left =
+            rect.x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                .pixels = narrow ? GUI_TAB_CLOSE_PAD : WINDOW_TAB_PAD_LEFT, .scale = scale);
         const int dot = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_DOT, .scale = scale);
         // the dot of changes not saved before the name, in the hover's color, drawn as a disc at the tab's middle
         if (EMBED_CALL(tabs_changed, TabsCtx, .tab = at))

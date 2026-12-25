@@ -7,8 +7,8 @@
 // Each switch takes its word, turns with no word, and saves its setting. A setting gives a switch its state, and a
 // start gives each switch its first state
 #include "includes/command_line/command_line.h"
+#include "includes/command_line/saved_setting.h"
 #include "includes/system_calls/query_internal.h"
-#include "ui/cli/src/command_line/view_settings.h"
 #include "ui/cli/src/command_line/view_switches.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -103,15 +103,13 @@ void test_each_switch_saves_its_setting_and_the_view_takes_it_once(void)
         char key[NAME_MAX_LEN];
         char value[PATH_MAX_LEN];
         TEST_ASSERT_TRUE(commanded(s_rows[at].name, "on"));
-        TEST_ASSERT_TRUE(
-            EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
+        TEST_ASSERT_TRUE(EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = value));
         TEST_ASSERT_EQUAL_STRING(s_rows[at].key, key);
         TEST_ASSERT_EQUAL_STRING("true", value);
-        TEST_ASSERT_FALSE(
-            EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
-        TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = s_rows[at].key));
+        TEST_ASSERT_FALSE(EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = value));
+        TEST_ASSERT_TRUE(EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = s_rows[at].key));
         TEST_ASSERT_TRUE(commanded(s_rows[at].name, "off"));
-        TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = s_rows[at].key));
+        TEST_ASSERT_FALSE(EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = s_rows[at].key));
     }
 }
 
@@ -145,7 +143,7 @@ static const char *worded(const char *name, const char *const *words, unsigned i
     const int known = EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = words,
                                  .count = count, .root = s_home, .now_ms = 1000ULL, .ran_out = &ran);
     const int saved =
-        known && ran && EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = s_value);
+        known && ran && EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = s_value);
     return (saved && cellul.eq(&(CatenaFinitaCfg){.src = key, .other = name, .cap = NAME_MAX_LEN})) ? s_value : NULL;
 }
 

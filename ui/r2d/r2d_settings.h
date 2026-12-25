@@ -32,12 +32,12 @@
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
+#include "../../includes/window/preferences_view.h"
 #include "../../includes/window/statusbar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
-#include "../gui/src/preferences_view.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d.h"
@@ -78,13 +78,13 @@ unsigned int r2d_spine_number(const char *key);
 unsigned int r2d_spine_ground(const char *key);
 
 // The range of the count `key`, where it is a setting of the skeleton editor. 1 where it is
-int r2d_preferences_ranged(const GuiPreferencesViewCfg *args);
+int r2d_preferences_ranged(const WindowPreferencesViewCfg *args);
 
 // the number of the state `at` of the play now
 unsigned int r2d_play_state(unsigned int at);
 
 // whether the switch `key` is on where orior's folder keeps no value of it: a view setting that the editor starts on
-int r2d_preferences_switched(const GuiPreferencesViewCfg *args);
+int r2d_preferences_switched(const WindowPreferencesViewCfg *args);
 
 // a wake and a change of the wish for less motion go to the main window
 void r2d_preferences_nothing(void *context);

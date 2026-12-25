@@ -4,9 +4,9 @@
 // setting names it. A command turns its switch by its word, or to the other state with no word, and saves the setting
 #include "view_switches.h"
 
+#include "../../../../includes/command_line/saved_setting.h"
 #include "item_commands.h"
 #include "pane_commands.h"
-#include "view_settings.h"
 
 #include "../../../../includes/command_line/command_line.h"
 
@@ -131,7 +131,7 @@ static int switch_words_saved(const CliViewCommandsCfg *args, unsigned int most)
     {
         return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
     }
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = value);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = args->name, .value = value);
     return 1;
 }
 
@@ -153,7 +153,7 @@ int cli_view_switches_command(const CliViewCommandsCfg *args)
     const int on = EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words,
                               .count = args->count, .on = switch_on(at));
     s_turned[at] = on != s_switches[at].first;
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = s_switches[at].key, .value = on ? "true" : "false");
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = s_switches[at].key, .value = on ? "true" : "false");
     *args->ran_out = 1;
     return 1;
 }

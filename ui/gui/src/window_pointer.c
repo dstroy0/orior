@@ -8,6 +8,7 @@
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/command_line_base_calls.h"
 #include "../../../includes/command_line/reader_menus.h"
+#include "../../../includes/command_line/saved_setting.h"
 #include "../../../includes/comms/comms.h"
 #include "../../../includes/debug/debug_pane.h"
 #include "../../../includes/editor/document.h"
@@ -48,7 +49,6 @@
 #include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/command_line/view_commands.h"
 #include "../../cli/src/command_line/view_opens.h"
-#include "../../cli/src/command_line/view_settings.h"
 #include "../../cli/src/command_line/view_switches.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
@@ -227,7 +227,7 @@ int window_shift(const GuiWindowCtx *args)
 
 void window_preferences_hits_called(const GuiWindowHitsCfg *args)
 {
-    EMBED_CALL(gui_preferences_view.hits, GuiPreferencesViewCfg, .view_read = &args->window->preferences_view,
+    EMBED_CALL(window_preferences_view.hits, WindowPreferencesViewCfg, .view_read = &args->window->preferences_view,
                .hits = args->hits);
 }
 

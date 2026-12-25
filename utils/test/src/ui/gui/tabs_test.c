@@ -75,7 +75,7 @@ int program_main(int word_count, char **words)
     cli_check(waiting_close.width > plain_close.width, "the close mark waiting on a second, ×?, is wider than ×");
     cli_check((waiting.width - changed.width) == (waiting_close.width - plain_close.width),
               "the tab grows by what its close mark grows");
-    cli_check(waiting_close.x + waiting_close.width + GUI_TAB_PAD_RIGHT == waiting.x + waiting.width,
+    cli_check(waiting_close.x + waiting_close.width + WINDOW_TAB_PAD_RIGHT == waiting.x + waiting.width,
               "the close mark is at the tab's right, its padding after it");
 
     Raster raster;
@@ -83,7 +83,7 @@ int program_main(int word_count, char **words)
               "the raster is taken");
     (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .frame = &frame, .raster = &raster,
                      .palette = palette);
-    const int left = GUI_TAB_PAD_LEFT;
+    const int left = WINDOW_TAB_PAD_LEFT;
     const Rect plain_mark = {plain.x + left, plain.y, GUI_TAB_DOT, plain.height};
     const Rect changed_mark = {changed.x + left, changed.y, GUI_TAB_DOT, changed.height};
     cli_check(colored(&raster, changed_mark, palette->hover),
@@ -125,10 +125,11 @@ int program_main(int word_count, char **words)
               "a press on the label finds the group's first tab");
     (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .frame = &frame, .raster = &raster,
                      .palette = palette);
-    cli_check(colored(&raster,
-                      (Rect){first.x, first.y + first.height - GUI_TAB_LINE, first.width - GUI_TAB_SPACE, GUI_TAB_LINE},
-                      palette->signal),
-              "the first group's line is under its tabs in the signal's color");
+    cli_check(
+        colored(&raster,
+                (Rect){first.x, first.y + first.height - GUI_TAB_LINE, first.width - WINDOW_TAB_SPACE, GUI_TAB_LINE},
+                palette->signal),
+        "the first group's line is under its tabs in the signal's color");
     view_group_set(&(ViewAtCfg){.at = 1u, .group = "pair", .on = 1});
     view_group_set(&(ViewAtCfg){.at = 2u, .group = "pair", .on = 1});
     cli_check((EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 1u).width == 0) &&

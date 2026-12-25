@@ -30,12 +30,12 @@
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
+#include "../../includes/window/preferences_view.h"
 #include "../../includes/window/statusbar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
-#include "../gui/src/preferences_view.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d.h"
@@ -62,7 +62,7 @@ int r2d_tips_rest(void)
 
 static unsigned long long r2d_preferences_deadline_ms(const R2dReadCfg *args)
 {
-    const GuiPreferencesView *const view = &args->r2d->preferences_view;
+    const WindowPreferencesView *const view = &args->r2d->preferences_view;
     if (!view->preferences.displayed)
     {
         return 0ULL;
@@ -70,7 +70,7 @@ static unsigned long long r2d_preferences_deadline_ms(const R2dReadCfg *args)
     const unsigned long long now_ms = clock_milliseconds();
     return (view->preferences.buttons_moving || view->pending)
                ? (now_ms + 1ULL)
-               : EMBED_CALL(gui_preferences_view.deadline_ms, GuiPreferencesViewCfg);
+               : EMBED_CALL(window_preferences_view.deadline_ms, WindowPreferencesViewCfg);
 }
 
 embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)

@@ -5,8 +5,8 @@
 // and draws it
 #include "view_commands.h"
 
+#include "../../../../includes/command_line/saved_setting.h"
 #include "view_layout.h"
-#include "view_settings.h"
 
 #include "../code/diff_view.h"
 #include "../code/git.h"
@@ -163,7 +163,7 @@ static int view_checkers(const CliViewCommandsCfg *args)
         notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-save-setting"), .failed = 1});
         return 0;
     }
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = names);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = args->name, .value = names);
     if (!servers_problems_checking())
     {
         servers_problems_check(&(ServersProblemsCfg){.root = args->root});
@@ -227,7 +227,7 @@ static int view_fuzzy(const CliViewCommandsCfg *args)
     const int on = EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words,
                               .count = args->count, .on = cli_quick_fuzzy());
     cli_quick_fuzzy_set(&(CliQuickCfg){.on = on});
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = on ? "true" : "false");
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = args->name, .value = on ? "true" : "false");
     return 1;
 }
 
@@ -302,10 +302,10 @@ static int view_zoom(const CliViewCommandsCfg *args)
 // Less motion on or off by its word. With no word it turns from what shows, the saved setting or the system's wish
 static int view_motion(const CliViewCommandsCfg *args)
 {
-    const int still = s_view.motion_still || EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = args->name);
+    const int still = s_view.motion_still || EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = args->name);
     const int on = EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words,
                               .count = args->count, .on = still);
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = on ? "true" : "false");
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = args->name, .value = on ? "true" : "false");
     return 1;
 }
 
@@ -360,7 +360,7 @@ static int view_preferences(const CliViewCommandsCfg *args)
 {
     if (args->count >= 2u)
     {
-        EMBED_CALL(cli_view_settings.given, CliViewSettingsCfg, .key = args->words[0], .value = args->words[1]);
+        EMBED_CALL(saved_setting.given, SavedSettingCfg, .key = args->words[0], .value = args->words[1]);
         s_view.wish.layout = 1;
         return 1;
     }
@@ -371,7 +371,7 @@ static int view_preferences(const CliViewCommandsCfg *args)
 int cli_view_commands_command(const CliViewCommandsCfg *args)
 {
     // after this command, only a setting that the command saves is new
-    cli_view_settings_passed();
+    saved_setting_passed();
     static const struct
     {
         const char *name;

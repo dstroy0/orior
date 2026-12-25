@@ -5,11 +5,11 @@
 // own commands. Each of them gets a name that the table does not have
 #include "tool_commands.h"
 
+#include "../../../../includes/command_line/saved_setting.h"
 #include "project_commands.h"
 #include "view_layout.h"
 #include "view_opens.h"
 #include "view_panes.h"
-#include "view_settings.h"
 
 #include "../databases/db_pane.h"
 #include "../debug/profile_pane.h"
@@ -223,7 +223,7 @@ static int profile_zoomed(const CliViewCommandsCfg *args)
 // the place of this machine for the sync of the settings, which an export or an import with no file or folder takes
 static int program_sync_place(const CliViewCommandsCfg *args)
 {
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = CLI_SYNC_PLACE_KEY, .value = args->words[0]);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = CLI_SYNC_PLACE_KEY, .value = args->words[0]);
     return 1;
 }
 
@@ -269,7 +269,7 @@ static int program_budget(const CliViewCommandsCfg *args)
     VerbaLinea number = {value, sizeof(value), 0ULL};
     mmgr_line_decimal(&number, mib, 1u);
     (void)mmgr_line_finish(&number);
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = POOL_BUDGET_KEY, .value = value);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = POOL_BUDGET_KEY, .value = value);
     command_line_message_put(&(MessageCfg){.id = "view.memory-budget-set",
                                            .out = &said,
                                            .number_names = (const char *const[]){"u"},

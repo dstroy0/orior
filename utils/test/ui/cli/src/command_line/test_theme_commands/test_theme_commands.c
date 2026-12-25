@@ -8,6 +8,7 @@
 // test, and no case writes the settings of the reader
 #include "includes/command_line/command_line.h"
 #include "includes/command_line/command_line_base.h"
+#include "includes/command_line/saved_setting.h"
 #include "includes/formats/png/png.h"
 #include "includes/machine/settings.h"
 #include "includes/messages/messages.h"
@@ -15,7 +16,6 @@
 #include "includes/text/reply.h"
 #include "includes/window/palette.h"
 #include "ui/cli/src/command_line/theme_commands.h"
-#include "ui/cli/src/command_line/view_settings.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -46,7 +46,7 @@ static int ask_given(const CliViewCommandsCfg *args)
     return 0;
 }
 
-static void setting_given(const CliViewSettingsCfg *args)
+static void setting_given(const SavedSettingCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -97,7 +97,7 @@ static const struct
 } s_test_view = {ask_given};
 static const struct
 {
-    void (*save)(const CliViewSettingsCfg *args);
+    void (*save)(const SavedSettingCfg *args);
 } s_test_settings = {setting_given};
 static const struct
 {
@@ -112,7 +112,7 @@ static const PngNs s_test_png = {.read = png_given};
 
 #define notice_post notice_given
 #define cli_view_commands s_test_view
-#define cli_view_settings s_test_settings
+#define saved_setting s_test_settings
 #define folder_internal s_test_folder
 #define command_line_clipboard_text_write clipboard_written
 #define command_line_clipboard_text_read clipboard_read
@@ -121,7 +121,7 @@ static const PngNs s_test_png = {.read = png_given};
 #include "ui/cli/src/command_line/theme_commands.c"
 #undef notice_post
 #undef cli_view_commands
-#undef cli_view_settings
+#undef saved_setting
 #undef folder_internal
 #undef command_line_clipboard_text_write
 #undef command_line_clipboard_text_read

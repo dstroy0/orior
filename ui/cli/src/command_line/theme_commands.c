@@ -4,7 +4,7 @@
 // Each change goes into the settings here, and the window then makes its palette again
 #include "theme_commands.h"
 
-#include "view_settings.h"
+#include "../../../../includes/command_line/saved_setting.h"
 #include "view_switches.h"
 
 #include "../../../../includes/command_line/command_line.h"
@@ -222,7 +222,7 @@ static void theme_saved(void)
         EMBED_CALL(cli_themes_out.text, CliThemesOutCfg, .themes_read = &s_themes.themes, .out = &out.line);
         if (mmgr_line_finish(&out.line) != 0ULL)
         {
-            EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = THEME_LIST_KEY, .value = out.cell);
+            EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = THEME_LIST_KEY, .value = out.cell);
         }
         platform_text_ended(&out);
     }
@@ -235,7 +235,7 @@ static void theme_shown(unsigned int at)
     s_themes.chosen = (at < s_themes.themes.count) ? at : s_themes.themes.count;
     theme_changed();
     const CliTheme *const theme = cli_theme_commands_displayed();
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = cli_theme_commands_key(),
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = cli_theme_commands_key(),
                .value = (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME);
 }
 
@@ -493,7 +493,7 @@ static int theme_color(const CliViewCommandsCfg *args)
             EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = color, .text = text,
                        .size = sizeof(text));
         }
-        EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = key, .value = text);
+        EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = key, .value = text);
         s_wish.palette = 1;
     }
     if (value[0] == '\0')
@@ -636,11 +636,10 @@ static int theme_scheme(const CliViewCommandsCfg *args)
     }
     s_themes.scheme = light ? SCHEME_LIGHT : SCHEME_DARK;
     s_themes.follows = 0;
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = CLI_THEME_SCHEME_SYSTEM_KEY, .value = "false");
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = CLI_THEME_SCHEME_SYSTEM_KEY, .value = "false");
     (void)EMBED_CALL(cli_view_switches.setting, CliViewSwitchesCfg, .key = CLI_THEME_SCHEME_SYSTEM_KEY,
                      .value = "false");
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = CLI_THEME_SCHEME_KEY,
-               .value = light ? "light" : "dark");
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = CLI_THEME_SCHEME_KEY, .value = light ? "light" : "dark");
     cli_theme_commands_followed();
     return 1;
 }

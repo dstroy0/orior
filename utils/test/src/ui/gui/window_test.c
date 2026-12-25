@@ -1934,20 +1934,21 @@ static void preferences_window_checked(void)
                .height = 700u, .system_scale = SCALE_ONE);
     cli_check((s_window.preferences_view.preferences.width == 900u) &&
                   (s_window.preferences_view.preferences.height == 700u) && s_window.preferences_view.pending &&
-                  (EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg)->pixels != NULL),
+                  (EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg)->pixels != NULL),
               "Preferences sized by the system owes a frame and has its raster");
     EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = &s_window);
     unsigned int drawn = 0u;
     for (unsigned int at = 0u; at < (900u * 700u); at += 97u)
     {
-        drawn |= EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg)
-                     ->pixels[((at / 900u) * EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg)->width) +
-                              (at % 900u)];
+        drawn |=
+            EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg)
+                ->pixels[((at / 900u) * EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg)->width) +
+                         (at % 900u)];
     }
     cli_check(!s_window.preferences_view.pending && (drawn != 0u), "Preferences drawn into its raster owes no frame");
-    const Rect close = EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg,
+    const Rect close = EMBED_CALL(window_preferences_row.close_rect, WindowPreferencesRowCfg,
                                   .preferences_read = &s_window.preferences_view.preferences);
-    const Rect second = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect second = EMBED_CALL(window_preferences_palette_values.section_rect, WindowPreferencesPaletteValuesCfg,
                                    .preferences_read = &s_window.preferences_view.preferences, .at = 1u);
     cli_check((EMBED_CALL(cli_window_input.preferences_hit, GuiWindowInputCfg, .window_read = &s_window,
                           .input = &(Input){.x = 450, .y = 1}) == HIT_TOP) &&
@@ -4182,7 +4183,7 @@ static void zoom_checked(void)
     key_pressed("Ctrl+-");
     cli_check(s_window.preferences_view.values.zoom_step == start - 1u, "Ctrl+- zooms out a step");
     cli_check(asked("zoom-reset", NULL) &&
-                  (s_window.preferences_view.values.zoom_step == GUI_PREFERENCE_ZOOM_DEFAULT_STEP),
+                  (s_window.preferences_view.values.zoom_step == WINDOW_PREFERENCE_ZOOM_DEFAULT_STEP),
               "zoom-reset sets the zoom back to its default");
 }
 

@@ -8,10 +8,10 @@
 // command saves is new once. A command that opens a view over the editor leaves that view once, and none where it
 // refuses
 #include "includes/command_line/command_line.h"
+#include "includes/command_line/saved_setting.h"
 #include "includes/system_calls/query_internal.h"
 #include "ui/cli/src/command_line/view_commands.h"
 #include "ui/cli/src/command_line/view_layout.h"
-#include "ui/cli/src/command_line/view_settings.h"
 #include "ui/cli/src/editor/quick.h"
 #include "ui/cli/src/preview/preview.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -31,7 +31,7 @@ void setUp(void)
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = s_home));
     char key[NAME_MAX_LEN];
     char value[PATH_MAX_LEN];
-    (void)EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value);
+    (void)EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = value);
     (void)cli_view_commands_question_taken();
     (void)cli_view_commands_over_taken();
     EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
@@ -99,11 +99,10 @@ void test_a_setting_that_a_command_saves_is_new_once(void)
     TEST_ASSERT_TRUE(commanded("fuzzy-files", "off", &ran));
     TEST_ASSERT_EQUAL_INT(1, ran);
     TEST_ASSERT_FALSE(cli_quick_fuzzy());
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
+    TEST_ASSERT_TRUE(EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = value));
     TEST_ASSERT_EQUAL_STRING("fuzzy-files", key);
     TEST_ASSERT_EQUAL_STRING("false", value);
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
+    TEST_ASSERT_FALSE(EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = value));
     TEST_ASSERT_TRUE(commanded("fuzzy-files", NULL, &ran));
     TEST_ASSERT_TRUE(cli_quick_fuzzy());
 }
@@ -152,17 +151,17 @@ void test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system(voi
 {
     int ran = 0;
     EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = 0);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    TEST_ASSERT_FALSE(EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = "reduce-motion"));
     TEST_ASSERT_TRUE(commanded("reduce-motion", NULL, &ran));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    TEST_ASSERT_TRUE(EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = "reduce-motion"));
     TEST_ASSERT_TRUE(commanded("reduce-motion", NULL, &ran));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    TEST_ASSERT_FALSE(EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = "reduce-motion"));
     // where the system asks for less motion, the command with no word turns it off
     EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = 1);
     TEST_ASSERT_TRUE(commanded("reduce-motion", NULL, &ran));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    TEST_ASSERT_FALSE(EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = "reduce-motion"));
     TEST_ASSERT_TRUE(commanded("reduce-motion", "on", &ran));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    TEST_ASSERT_TRUE(EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = "reduce-motion"));
     EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = 0);
 }
 
@@ -180,9 +179,9 @@ void test_preferences_turns_with_no_words_and_takes_a_setting_that_another_progr
     TEST_ASSERT_TRUE(wish.layout);
     char key[NAME_MAX_LEN];
     char value[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
+    TEST_ASSERT_TRUE(EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = value));
     TEST_ASSERT_EQUAL_STRING("trim", key);
     TEST_ASSERT_EQUAL_STRING("true", value);
     // the other program saved it, and this one does not
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "trim"));
+    TEST_ASSERT_FALSE(EMBED_CALL(saved_setting.on, SavedSettingCfg, .key = "trim"));
 }

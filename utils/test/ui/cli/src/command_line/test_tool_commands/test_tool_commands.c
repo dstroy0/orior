@@ -9,6 +9,7 @@
 #include "includes/command_line/command_line.h"
 #include "includes/command_line/command_line_base.h"
 #include "includes/command_line/reader_menus.h"
+#include "includes/command_line/saved_setting.h"
 #include "includes/editor/view.h"
 #include "includes/messages/messages.h"
 #include "includes/plugins/plugins.h"
@@ -18,7 +19,6 @@
 #include "ui/cli/src/command_line/tool_commands.h"
 #include "ui/cli/src/command_line/view_opens.h"
 #include "ui/cli/src/command_line/view_panes.h"
-#include "ui/cli/src/command_line/view_settings.h"
 #include "ui/cli/src/databases/db_pane.h"
 #include "ui/cli/src/debug/profile_pane.h"
 #include "ui/cli/src/deploy/containers_pane.h"
@@ -193,7 +193,7 @@ static int remote_given(const CliProjectCfg *args)
     return 1;
 }
 
-static void setting_given(const CliViewSettingsCfg *args)
+static void setting_given(const SavedSettingCfg *args)
 {
     called_with(args->key, args->value);
 }
@@ -255,7 +255,7 @@ static const struct
 } s_test_view = {ask_given};
 static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 static const CliProjectCommandsNs s_test_project = {.remote = remote_given};
-static const CliViewSettingsNs s_test_settings = {.save = setting_given};
+static const SavedSettingNs s_test_settings = {.save = setting_given};
 static const ReaderMenusNs s_test_menus = {.file = menus_file_given};
 static const PathErrMsgNameNs s_test_reveal = {.home_reveal = reveal_given};
 // the count of the plugins that took time
@@ -290,7 +290,7 @@ static const CliDbPaneTreeNs s_test_database = {.command = database_given};
 #define terminal_tabs_run terminal_run_given
 #define terminal_tabs_command terminal_command_given
 #define cli_project_commands s_test_project
-#define cli_view_settings s_test_settings
+#define saved_setting s_test_settings
 #define reader_menus s_test_menus
 #define path_err_msg_name_internal s_test_reveal
 #define servers_stop_idle stop_idle_given
@@ -307,7 +307,7 @@ static const CliDbPaneTreeNs s_test_database = {.command = database_given};
 #undef terminal_tabs_run
 #undef terminal_tabs_command
 #undef cli_project_commands
-#undef cli_view_settings
+#undef saved_setting
 #undef reader_menus
 #undef path_err_msg_name_internal
 #undef servers_stop_idle

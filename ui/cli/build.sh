@@ -177,8 +177,6 @@ done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -n
 SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
           "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c"
           "$TOP/includes/platform/platform_process.c")
-# the one input's dispatch, which the window and the view's thread share
-SOURCES+=("$TOP/ui/gui/src/input_event.c")
 for source in "$TOP/includes/file_defs/qry/writer"/*.c; do
     [[ -f "$source" ]] && SOURCES+=("$source")
 done
@@ -483,7 +481,6 @@ if [[ "$WINDOW" = 1 ]]; then
     # the archive leaves out the window's entry, since a suite that links it has an entry of its own
     while IFS= read -r source; do
         case "$source" in
-            */input_event.c) ;;
             */ui/gui/src/main.c) [[ "$WINDOW_LIBRARY" = 1 ]] || GUI_SOURCES+=("$source") ;;
             *) GUI_SOURCES+=("$source") ;;
         esac

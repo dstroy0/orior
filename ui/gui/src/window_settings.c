@@ -8,6 +8,7 @@
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/command_line_base_calls.h"
 #include "../../../includes/command_line/reader_menus.h"
+#include "../../../includes/command_line/saved_setting.h"
 #include "../../../includes/comms/comms.h"
 #include "../../../includes/debug/debug_pane.h"
 #include "../../../includes/editor/document.h"
@@ -48,7 +49,6 @@
 #include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/command_line/view_commands.h"
 #include "../../cli/src/command_line/view_opens.h"
-#include "../../cli/src/command_line/view_settings.h"
 #include "../../cli/src/command_line/view_switches.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
@@ -117,7 +117,7 @@
 // the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
 void window_setting_save(const GuiWindowCtx *args)
 {
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->key, .value = args->value);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = args->key, .value = args->value);
 }
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is

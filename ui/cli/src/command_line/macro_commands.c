@@ -5,8 +5,8 @@
 // its keys are a second one
 #include "macro_commands.h"
 
+#include "../../../../includes/command_line/saved_setting.h"
 #include "column_input.h"
-#include "view_settings.h"
 
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/command_line/command_line_base.h"
@@ -323,7 +323,7 @@ static int macro_retain(const CliViewCommandsCfg *args)
     {
         return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
     }
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = key, .value = s_text);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = key, .value = s_text);
     return 1;
 }
 
@@ -336,8 +336,8 @@ static int macro_forget(const CliViewCommandsCfg *args)
     {
         return macro_refused("window-notice.no-macro-named");
     }
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = key, .value = NULL);
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = keys, .value = NULL);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = key, .value = NULL);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = keys, .value = NULL);
     (void)macro_bound(args->words[0], NULL);
     return 1;
 }
@@ -351,7 +351,7 @@ static int macro_keys(const CliViewCommandsCfg *args)
     {
         return macro_refused("macro.keys-full");
     }
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = key, .value = keys);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = key, .value = keys);
     return 1;
 }
 

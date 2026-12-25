@@ -4,9 +4,9 @@
 // state below and saves it as a setting. The settings read back into the same state as the view starts
 #include "view_layout.h"
 
+#include "../../../../includes/command_line/saved_setting.h"
 #include "view_opens.h"
 #include "view_panes.h"
-#include "view_settings.h"
 
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/messages/messages.h"
@@ -68,7 +68,7 @@ static void layout_saved(const char *start, unsigned int at, const char *value)
     mmgr_line_put(&line, cli_view_tools[at].name);
     // the start and a tool's name fit in a name
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = key, .value = value);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = key, .value = value);
 }
 
 void cli_view_layout_begin(void)
@@ -218,8 +218,8 @@ static void layout_status_saved(void)
     }
     (void)mmgr_line_finish(&order_line);
     (void)mmgr_line_finish(&hidden_line);
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = LAYOUT_ORDER_KEY, .value = first ? NULL : order);
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = LAYOUT_HIDDEN_KEY,
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = LAYOUT_ORDER_KEY, .value = first ? NULL : order);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = LAYOUT_HIDDEN_KEY,
                .value = (s_layout.status.hidden != 0u) ? hidden : NULL);
 }
 

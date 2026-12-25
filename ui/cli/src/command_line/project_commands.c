@@ -5,8 +5,8 @@
 // tree. The clone and the picker each push a record on a ring as they end, and the step of the view takes it
 #include "project_commands.h"
 
+#include "../../../../includes/command_line/saved_setting.h"
 #include "view_opens.h"
-#include "view_settings.h"
 
 #include "../code/git.h"
 #include "../comms/link.h"
@@ -726,7 +726,7 @@ static int project_setting(const CliViewCommandsCfg *args)
     {
         return project_ask(args);
     }
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = args->words[0]);
+    EMBED_CALL(saved_setting.save, SavedSettingCfg, .key = args->name, .value = args->words[0]);
     return 1;
 }
 

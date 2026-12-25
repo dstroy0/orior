@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// view_settings.c: a setting saved in orior's folder, with a notice where the save fails. The key and the value saved
+// saved_setting.c: a setting saved in orior's folder, with a notice where the save fails. The key and the value saved
 // last stay here until a view takes them
-#include "view_settings.h"
+#include "saved_setting.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/system_calls/system_calls.h"
+#include "../machine/state.h"
+#include "../messages/messages.h"
+#include "../system_calls/system_calls.h"
+#include "command_line.h"
 
 // the setting saved last, new while `saved` is 1
 static struct
@@ -28,7 +28,7 @@ static void setting_text(const char *from, char *to, unsigned long long capacity
     }
 }
 
-void cli_view_settings_save(const CliViewSettingsCfg *args)
+void saved_setting_save(const SavedSettingCfg *args)
 {
     char folder[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
@@ -46,17 +46,17 @@ void cli_view_settings_save(const CliViewSettingsCfg *args)
                                   .failed = 1});
         return;
     }
-    cli_view_settings_given(args);
+    saved_setting_given(args);
 }
 
-void cli_view_settings_given(const CliViewSettingsCfg *args)
+void saved_setting_given(const SavedSettingCfg *args)
 {
     setting_text(args->key, s_setting.key, sizeof(s_setting.key));
     setting_text(args->value, s_setting.value, sizeof(s_setting.value));
     s_setting.saved = 1;
 }
 
-int cli_view_settings_taken(const CliViewSettingsCfg *args)
+int saved_setting_taken(const SavedSettingCfg *args)
 {
     if (!s_setting.saved)
     {
@@ -68,12 +68,12 @@ int cli_view_settings_taken(const CliViewSettingsCfg *args)
     return 1;
 }
 
-void cli_view_settings_passed(void)
+void saved_setting_passed(void)
 {
     s_setting.saved = 0;
 }
 
-int cli_view_settings_on(const CliViewSettingsCfg *args)
+int saved_setting_on(const SavedSettingCfg *args)
 {
     char folder[PATH_MAX_LEN];
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))

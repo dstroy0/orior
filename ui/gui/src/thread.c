@@ -768,7 +768,7 @@ static void view_preferences_follow(void)
     if (window->preferences_view.preferences.displayed && !s_view.preferences_opened)
     {
         CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_OPEN, .surface = VIEW_PREFERENCES};
-        EMBED_CALL(gui_preferences_view.want, GuiPreferencesViewCfg, .view = &window->preferences_view,
+        EMBED_CALL(window_preferences_view.want, WindowPreferencesViewCfg, .view = &window->preferences_view,
                    .system_scale = window->system_scale, .width_out = &order.width, .height_out = &order.height);
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
@@ -787,7 +787,7 @@ static void view_preferences_follow(void)
     if (s_view.preferences_opened && window->preferences_view.pending && !s_view.presenting_preferences)
     {
         EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = window);
-        const Raster *const preferences_raster = EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg);
+        const Raster *const preferences_raster = EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg);
         if (preferences_raster->pixels != NULL)
         {
             ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_PREFERENCES);

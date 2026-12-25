@@ -39,11 +39,11 @@
 #include "../../includes/window/menubar.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
+#include "../../includes/window/preferences_view.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
-#include "../gui/src/preferences_view.h"
 #include "game/game_editor.h"
 #include "r2d_backup.h"
 #include "sheets/sheets.h"
@@ -149,7 +149,7 @@ typedef struct
     unsigned int toolbar_pointed;
     int paused_way;
     int owed;
-    GuiPreferencesView preferences_view;
+    WindowPreferencesView preferences_view;
     System *preferences_system;
     int preferences_turning;
     Pointer pointer;

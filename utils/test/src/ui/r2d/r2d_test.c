@@ -344,9 +344,9 @@ static void r2d_help_checked(R2d *r2d)
                   (row->type == R2D_CONSOLE_LOG) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = row->text, .other = "r2d " VERSION, .cap = R2D_CONSOLE_BYTES}),
               "About puts the version of r2d into the Console");
-    const GuiPreferences *const preferences = &r2d->preferences_view.preferences;
+    const WindowPreferences *const preferences = &r2d->preferences_view.preferences;
     const int first = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = "r2d-keys");
-    cli_check((first == 1) && preferences->displayed && (preferences->section == GUI_PREFERENCES_SHORTCUTS),
+    cli_check((first == 1) && preferences->displayed && (preferences->section == WINDOW_PREFERENCES_SHORTCUTS),
               "Keyboard Shortcuts opens Preferences at its shortcuts");
     const int second = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = "r2d-keys");
     cli_check((second == 1) && preferences->displayed, "a second Keyboard Shortcuts keeps Preferences open");
@@ -701,10 +701,10 @@ static void r2d_toolbar_checked(R2d *r2d)
 // the row of Preferences whose key is `key`, and the count of the rows where none is
 static unsigned int r2d_row_of(const R2d *r2d, const char *key)
 {
-    const GuiPreferenceValues *const values = &r2d->preferences_view.values;
+    const WindowPreferenceValues *const values = &r2d->preferences_view.values;
     unsigned int at = 0u;
     while ((at < values->rows) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = values->row[at].key, .other = key,
-                                              .cap = GUI_PREFERENCES_TEXT))
+                                              .cap = WINDOW_PREFERENCES_TEXT))
     {
         at += 1u;
     }
@@ -717,7 +717,7 @@ static int r2d_row_at(const R2d *r2d, const char *key, const char *value)
     const unsigned int at = r2d_row_of(r2d, key);
     return (at < r2d->preferences_view.values.rows) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->preferences_view.values.row[at].value, .other = value,
-                      .cap = GUI_PREFERENCES_TEXT);
+                      .cap = WINDOW_PREFERENCES_TEXT);
 }
 
 // the setting `at` that is a number, as the editor has it
@@ -803,7 +803,7 @@ static void r2d_preferences_checked(R2d *r2d)
     cli_check_folder("r2d_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     r2d_backup_checked(r2d);
-    GuiPreferencesView *const view = &r2d->preferences_view;
+    WindowPreferencesView *const view = &r2d->preferences_view;
     EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
     r2d_viewed(r2d);
     cli_check(r2d_row_at(r2d, "spine.toolbar", "on") && r2d_row_at(r2d, "spine.sync", "off") &&
@@ -814,19 +814,19 @@ static void r2d_preferences_checked(R2d *r2d)
                   r2d->shown.view_settings[R2D_SKELETON_SETTING_TOOLBAR] &&
                   !r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
               "with no setting saved, the rows of Preferences show the state that the editor starts with");
-    const GuiPreferenceChange sync = {
-        .type = GUI_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.sync"), .by = 1, .round = 1};
-    EMBED_CALL(gui_preferences_view_change, GuiPreferencesViewCfg, .view = view, .change = &sync);
+    const WindowPreferenceChange sync = {
+        .type = WINDOW_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.sync"), .by = 1, .round = 1};
+    EMBED_CALL(window_preferences_view_change, WindowPreferencesViewCfg, .view = view, .change = &sync);
     r2d_viewed(r2d);
     cli_check(r2d_row_at(r2d, "spine.sync", "on") && r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
               "a step of the row Sync turns Sync on in the editor");
-    const GuiPreferenceChange whole = {
-        .type = GUI_PREFERENCE_SLID, .at = r2d_row_of(r2d, "spine.row-height"), .share = 1000u};
+    const WindowPreferenceChange whole = {
+        .type = WINDOW_PREFERENCE_SLID, .at = r2d_row_of(r2d, "spine.row-height"), .share = 1000u};
     const int first = r2d_row_at(r2d, "spine.row-height", "22") && r2d_row_at(r2d, "spine.tree-indentation", "12");
-    EMBED_CALL(gui_preferences_view_change, GuiPreferencesViewCfg, .view = view, .change = &whole);
-    const GuiPreferenceChange less = {
-        .type = GUI_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.tree-indentation"), .by = -1};
-    EMBED_CALL(gui_preferences_view_change, GuiPreferencesViewCfg, .view = view, .change = &less);
+    EMBED_CALL(window_preferences_view_change, WindowPreferencesViewCfg, .view = view, .change = &whole);
+    const WindowPreferenceChange less = {
+        .type = WINDOW_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.tree-indentation"), .by = -1};
+    EMBED_CALL(window_preferences_view_change, WindowPreferencesViewCfg, .view = view, .change = &less);
     cli_check(first && r2d_row_at(r2d, "spine.row-height", "32") && r2d_row_at(r2d, "spine.tree-indentation", "11") &&
                   (r2d_number_now(R2D_SKELETON_SIZE_ROW) == 32u) && (r2d_number_now(R2D_SKELETON_SIZE_INDENT) == 11u),
               "the sliders of Row height and Tree indentation set the numbers of the editor");
@@ -837,7 +837,7 @@ static void r2d_preferences_checked(R2d *r2d)
     EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_ROW, .value = 22u);
     EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_INDENT, .value = 12u);
     const int scale = r2d->frame.scale;
-    EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .by = 1);
+    EMBED_CALL(window_preferences_view.zoom_stepped, WindowPreferencesViewCfg, .view = view, .by = 1);
     const int zoomed = r2d->frame.scale;
     cli_check(zoomed > scale, "a step of the zoom makes the scale of the frame greater");
     EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SYNC, .on = 0);
@@ -870,7 +870,7 @@ static void r2d_preferences_checked(R2d *r2d)
               "for a game, Preferences opens with the same rows, and the strip lights its gear");
     r2d_preferences_toggled(&(R2dCfg){.r2d = r2d});
     r2d->game = 0;
-    EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .by = 0);
+    EMBED_CALL(window_preferences_view.zoom_stepped, WindowPreferencesViewCfg, .view = view, .by = 0);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
 }
 

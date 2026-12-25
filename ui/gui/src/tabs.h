@@ -14,6 +14,7 @@
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
+#include "../../../includes/window/tab_sizes.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiTabsGlyphsFrameCountCfg GuiTabsGlyphsFrameCountCfg;
@@ -21,21 +22,15 @@ typedef struct GuiTabsGlyphsFrameCfg GuiTabsGlyphsFrameCfg;
 typedef struct GuiTabsGlyphsCfg GuiTabsGlyphsCfg;
 typedef struct GuiTabsCfg GuiTabsCfg;
 
-// The sizes in unscaled pixels: a tab's text size, and its padding at its left and its right. Also the gap between its
-// name and its close mark. Then its top corners' radius, and the dot of unsaved changes. Also the line along the shown
+// The sizes in unscaled pixels beside those of tab_sizes.h: the gap between the name of a tab and its close mark. Then
+// the dot of unsaved changes. Also the line along the shown
 // tab's top and left, and the close mark's padding each side. Last, the room that the row keeps clear of the work's
 // lines above the tabs and before the first
-#define GUI_TAB_SIZE 12u
-#define GUI_TAB_PAD_LEFT 14
-#define GUI_TAB_PAD_RIGHT 6
 #define GUI_TAB_GAP 7
-#define GUI_TAB_RADIUS 6
 #define GUI_TAB_DOT 6
 #define GUI_TAB_LINE 2
 #define GUI_TAB_CLOSE_PAD 5
 #define GUI_TAB_CLEAR 3
-// the space between one tab's box and the next
-#define GUI_TAB_SPACE 2
 // the pixels the tabs row moves for an arrow of its scrollbar and for one step of the wheel
 #define GUI_TABS_STEP 40
 // the max tabs under beads, the first of the row's. The call bakes a bead a tab from the row's head

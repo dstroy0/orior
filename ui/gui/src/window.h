@@ -13,6 +13,8 @@
 #include "../../../includes/window/ground.h"
 #include "../../../includes/window/menubar.h"
 #include "../../../includes/window/pointer.h"
+#include "../../../includes/window/preferences.h"
+#include "../../../includes/window/preferences_view.h"
 #include "../../../includes/window/scroll_ease.h"
 #include "../../../includes/window/side_menu.h"
 #include "../../../includes/window/statusbar.h"
@@ -30,8 +32,6 @@
 #include "hover.h"
 #include "minimap.h"
 #include "pane.h"
-#include "preferences.h"
-#include "preferences_view.h"
 #include "problems.h"
 #include "rename.h"
 #include "signature.h"
@@ -168,7 +168,7 @@ typedef struct WindowWindow
     unsigned int displays_moved;
     unsigned int minimized_asked;
     // Preferences, with its window's rasters and pointer
-    GuiPreferencesView preferences_view;
+    WindowPreferencesView preferences_view;
     unsigned int display_width;
     unsigned int display_height;
     // The editor's scrollbar down and across, and the tabs row's scrollbar. Then the scrollbar the pointer drags: 0 for
