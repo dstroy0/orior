@@ -342,6 +342,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     {
         args->window->glide[hand].active = 0;
     }
+    EMBED_CALL(gui_minimap.init, GuiMinimapCfg);
     EMBED_CALL(gui_hover.init, GuiHoverCfg);
     EMBED_CALL(gui_signature.init, GuiSignatureCfg);
     EMBED_CALL(window_tip.init, TipCfg);
@@ -410,7 +411,7 @@ void gui_window_end(const GuiWindowCfg *args)
     // the window reads nothing of the views from here on: the map goes back, and the frames stay the views'
     view_map_release(&(ViewMapCfg){.key = NULL});
     window->editor.frame = NULL;
-    window->minimap.lines = 0;
+    EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = 0);
     window->terminal.frame[0] = NULL;
     window->terminal.frame[1] = NULL;
     EMBED_CALL(gui_hover.end, GuiHoverCfg);
@@ -943,7 +944,7 @@ static void window_view_take(const GuiWindowCtx *args)
         window->map_known = 0;
         // the scroll takes the place the other file's view is at
         window->scroll_top_sent = ~0ULL;
-        EMBED_CALL(gui_minimap.clear, GuiMinimapCfg, .map = &window->minimap);
+        EMBED_CALL(gui_minimap.clear, GuiMinimapCfg);
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const ViewInput sized = {.type = VIEW_SIZE, .rows = window->rows, .columns = window->columns};
@@ -977,7 +978,7 @@ static void window_view_take(const GuiWindowCtx *args)
                                                                 .serial = &window->editor.names_serial)
                                                    : 0u;
     }
-    if (args->edited || recolored || !window->minimap.lines || (key == NULL))
+    if (args->edited || recolored || !EMBED_CALL(gui_minimap.state, GuiMinimapCfg)->lines || (key == NULL))
     {
         // the map goes again into the cell the view keeps, and the cell goes back only where no text shows
         const int placed =
@@ -987,7 +988,7 @@ static void window_view_take(const GuiWindowCtx *args)
         {
             view_map_release(&(ViewMapCfg){.key = NULL});
         }
-        window->minimap.lines = placed;
+        EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = placed);
     }
     window->colors_serial = colors;
     window->colors_key[0] = '\0';
@@ -1257,14 +1258,12 @@ EMBED_INLINE void window_map_span(const GuiWindowCtx *args)
     {
         return;
     }
-    EMBED_CALL(gui_minimap_position.place, GuiMinimapPositionCfg, .map = &window->minimap,
-               .place = window->frame.map_whole, .clip = window->frame.map, .scale = window->frame.scale,
-               .editor = &window->editor,
+    EMBED_CALL(gui_minimap_position.place, GuiMinimapPositionCfg, .place = window->frame.map_whole,
+               .clip = window->frame.map, .scale = window->frame.scale, .editor = &window->editor,
                .on_screen = EMBED_CALL(window_on_screen, GuiWindowCtx, .window_read = window));
     unsigned long long first = 0ULL;
     unsigned long long last = 0ULL;
-    if (!EMBED_CALL(gui_minimap_first.span, GuiMinimapFirstCfg, .map_read = &window->minimap, .first = &first,
-                    .last = &last) ||
+    if (!EMBED_CALL(gui_minimap_first.span, GuiMinimapFirstCfg, .first = &first, .last = &last) ||
         (window->map_known && (window->map_first == first) && (window->map_last == last)))
     {
         return;
@@ -1278,7 +1277,7 @@ EMBED_INLINE void window_map_span(const GuiWindowCtx *args)
     {
         view_map_release(&(ViewMapCfg){.key = NULL});
     }
-    window->minimap.lines = placed;
+    EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = placed);
     // the map's column alone draws again, as a change of the frame, and not a whole frame
     EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.map);
 }
@@ -3855,9 +3854,8 @@ static void window_press(const InputHandlerCfg *args)
     // map shows
     unsigned long long top = 0ULL;
     if ((pressed.hit == CLI_HIT_NONE) &&
-        EMBED_CALL(gui_minimap_position_scale.press, GuiMinimapPositionScaleCfg, .map = &window->minimap,
-                   .place = window->frame.map_whole, .clip = window->frame.map, .scale = window->frame.scale,
-                   .editor = &window->editor,
+        EMBED_CALL(gui_minimap_position_scale.press, GuiMinimapPositionScaleCfg, .place = window->frame.map_whole,
+                   .clip = window->frame.map, .scale = window->frame.scale, .editor = &window->editor,
                    .on_screen = EMBED_CALL(window_on_screen, GuiWindowCtx, .window_read = window), .x = input->x,
                    .y = input->y, .top = &top))
     {
@@ -4090,8 +4088,7 @@ static void window_move(const InputHandlerCfg *args)
     window->pending = pane_moved || foot_moved || definitions_moved || right_moved || window->pending;
     // the slider dragged goes to the part of the text it is over, as a press on the map does
     unsigned long long top = 0ULL;
-    if (EMBED_CALL(gui_minimap_position_scale.drag, GuiMinimapPositionScaleCfg, .map = &window->minimap,
-                   .y = args->input->y, .top = &top))
+    if (EMBED_CALL(gui_minimap_position_scale.drag, GuiMinimapPositionScaleCfg, .y = args->input->y, .top = &top))
     {
         if ((window->editor.frame != NULL) && (top != window->editor.frame->top))
         {
@@ -4256,9 +4253,8 @@ static void window_release(const InputHandlerCfg *args)
             EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
         }
     }
-    if (window->minimap.dragging)
+    if (EMBED_CALL(gui_minimap.drag_end, GuiMinimapCfg))
     {
-        window->minimap.dragging = 0;
         window->pending = 1;
     }
     if (window->column_drag != 0u)
@@ -6931,8 +6927,8 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .raster = raster, .palette = palette, .place = frame->editor,
                    .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = code_size),
                    .scale = frame->scale);
-        EMBED_CALL(gui_minimap_position.draw, GuiMinimapPositionCfg, .map = &args->window->minimap, .raster = raster,
-                   .palette = palette, .editor = &args->window->editor, .place = frame->map_whole, .clip = frame->map,
+        EMBED_CALL(gui_minimap_position.draw, GuiMinimapPositionCfg, .raster = raster, .palette = palette,
+                   .editor = &args->window->editor, .place = frame->map_whole, .clip = frame->map,
                    .scale = frame->scale,
                    .on_screen = EMBED_CALL(window_on_screen, GuiWindowCtx, .window_read = args->window));
         // the editor's scrollbars, down its right side and across its foot, each where the view is on the grid

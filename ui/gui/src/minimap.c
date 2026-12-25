@@ -10,10 +10,41 @@
 // the share of a bar's color positioned over the ground, 80%
 #define MAP_BAR_ALPHA 0xccu
 
+static GuiMinimap s_map;
+
+void gui_minimap_init(const GuiMinimapCfg *args)
+{
+    (void)args;
+    memor.set(&(MemoriaCfg){.dst = &s_map, .val = 0, .bytes = sizeof(s_map)});
+}
+
+const GuiMinimap *gui_minimap_state(const GuiMinimapCfg *args)
+{
+    (void)args;
+    return &s_map;
+}
+
 void gui_minimap_clear(const GuiMinimapCfg *args)
 {
-    args->map->anchored = 0;
-    args->map->dragging = 0;
+    (void)args;
+    s_map.anchored = 0;
+    s_map.dragging = 0;
+}
+
+void gui_minimap_lines_set(const GuiMinimapCfg *args)
+{
+    s_map.lines = args->lines;
+}
+
+int gui_minimap_drag_end(const GuiMinimapCfg *args)
+{
+    (void)args;
+    if (!s_map.dragging)
+    {
+        return 0;
+    }
+    s_map.dragging = 0;
+    return 1;
 }
 
 typedef struct
@@ -63,7 +94,7 @@ void gui_minimap_on_position(const GuiMinimapPositionCfg *args)
 {
     int scale = args->scale;
     float on_screen = args->on_screen;
-    GuiMapPosition *const at = &args->map->place;
+    GuiMapPosition *const at = &s_map.place;
     const int row_height = EMBED_CALL(map_row_height, MinimapCtx, .scale = scale);
     const int rows = args->place.height / row_height;
     const ViewFrame *const frame = args->editor->frame;
@@ -79,10 +110,10 @@ void gui_minimap_on_position(const GuiMinimapPositionCfg *args)
     if (lines > (unsigned long long)at->fit)
     {
         const unsigned long long max = lines - (unsigned long long)at->fit;
-        if (args->map->anchored && (args->map->anchor_top == top))
+        if (s_map.anchored && (s_map.anchor_top == top))
         {
             // the view has not moved since the map last was: the map is where it did beside it
-            const long long saved = (long long)top - args->map->anchor_offset;
+            const long long saved = (long long)top - s_map.anchor_offset;
             start = (saved > 0LL) ? (unsigned long long)saved : 0ULL;
         }
         else
@@ -93,9 +124,9 @@ void gui_minimap_on_position(const GuiMinimapPositionCfg *args)
         start = (start > max) ? max : start;
     }
     at->start = start;
-    args->map->anchored = 1;
-    args->map->anchor_top = top;
-    args->map->anchor_offset = (long long)top - (long long)start;
+    s_map.anchored = 1;
+    s_map.anchor_top = top;
+    s_map.anchor_offset = (long long)top - (long long)start;
     // the slider's top is at or below the map's top, as the view's top is at or below the map's first line
     at->slider_top = (int)(top - start) * row_height;
     const int min = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_SLIDER_MIN, .scale = scale);
@@ -107,7 +138,7 @@ int gui_minimap_span(const GuiMinimapFirstCfg *args)
 {
     unsigned long long *first = args->first;
     unsigned long long *last = args->last;
-    const GuiMapPosition *const at = &args->map_read->place;
+    const GuiMapPosition *const at = &s_map.place;
     if (at->lines == 0ULL)
     {
         return 0;
@@ -192,9 +223,9 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
     {
         return;
     }
-    EMBED_CALL(gui_minimap_position.place, GuiMinimapPositionCfg, .map = args->map, .place = args->place,
-               .scale = scale, .editor = painter, .on_screen = args->on_screen);
-    const GuiMapPosition *const at = &args->map->place;
+    EMBED_CALL(gui_minimap_position.place, GuiMinimapPositionCfg, .place = args->place, .scale = scale,
+               .editor = painter, .on_screen = args->on_screen);
+    const GuiMapPosition *const at = &s_map.place;
     const int row_height = EMBED_CALL(map_row_height, MinimapCtx, .scale = scale);
     const int side_menu_width =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
@@ -240,7 +271,7 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
     // Each line's bars, a line the map does not hold left as ground. A bar starts a cell past the bar before it at the
     // least. Thus a bar past the first GUI_MAP_WIDEST starts past the map's width
     DocumentMapBar read[GUI_MAP_WIDEST];
-    for (unsigned long long line = first; args->map->lines && (line < end); line += 1ULL)
+    for (unsigned long long line = first; s_map.lines && (line < end); line += 1ULL)
     {
         const unsigned int bars =
             view_map_line_bars(&(ViewMapCfg){.line = line, .capacity = GUI_MAP_WIDEST, .bars_out = read});
@@ -267,7 +298,7 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
     }
     EMBED_CALL(map_fill, MinimapCtx, .raster = args->raster, .clip = displayed,
                .place = (Rect){args->place.x, args->place.y + at->slider_top, args->place.width, at->slider_height},
-               .color = args->map->dragging ? palette->map_slider_on : palette->map_slider);
+               .color = s_map.dragging ? palette->map_slider_on : palette->map_slider);
     EMBED_CALL(map_strip_draw, MinimapCtx, .raster = args->raster, .palette = palette, .editor = editor,
                .place = args->place, .clip = displayed, .scale = scale);
 }
@@ -282,9 +313,9 @@ int gui_minimap_press(const GuiMinimapPositionScaleCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(gui_minimap_position.place, GuiMinimapPositionCfg, .map = args->map, .place = args->place,
-               .scale = scale, .editor = args->editor, .on_screen = args->on_screen);
-    const GuiMapPosition *const at = &args->map->place;
+    EMBED_CALL(gui_minimap_position.place, GuiMinimapPositionCfg, .place = args->place, .scale = scale,
+               .editor = args->editor, .on_screen = args->on_screen);
+    const GuiMapPosition *const at = &s_map.place;
     const int local_y = args->y - args->place.y;
     const int side_menu_width =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
@@ -306,25 +337,25 @@ int gui_minimap_press(const GuiMinimapPositionScaleCfg *args)
                               .lines = args->editor->frame->lines);
     }
     *top = top_line;
-    args->map->dragging = 1;
-    args->map->drag_y = args->y;
-    args->map->drag_top = top_line;
+    s_map.dragging = 1;
+    s_map.drag_y = args->y;
+    s_map.drag_top = top_line;
     return 1;
 }
 
 int gui_minimap_drag(const GuiMinimapPositionScaleCfg *args)
 {
     unsigned long long *top = args->top;
-    if (!args->map->dragging)
+    if (!s_map.dragging)
     {
         return 0;
     }
-    const GuiMapPosition *const at = &args->map->place;
+    const GuiMapPosition *const at = &s_map.place;
     // the slider's run down the map: the rows the map shows less the view's, in pixels
     const float displayed = ((unsigned long long)at->fit < at->lines) ? (float)at->fit : (float)at->lines;
     const float run = (displayed - at->on_screen) * (float)GUI_MAP_ROW;
     const float span = (run > 1.0f) ? run : 1.0f;
-    const float moved = ((float)(args->y - args->map->drag_y) * at->range) / span;
-    *top = EMBED_CALL(map_line_get, MinimapCtx, .value = (float)args->map->drag_top + moved, .lines = at->lines);
+    const float moved = ((float)(args->y - s_map.drag_y) * at->range) / span;
+    *top = EMBED_CALL(map_line_get, MinimapCtx, .value = (float)s_map.drag_top + moved, .lines = at->lines);
     return 1;
 }

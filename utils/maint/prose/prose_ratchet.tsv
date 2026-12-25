@@ -894,7 +894,6 @@ utils/test/src/ui/gui/dialog_test.c	2
 utils/test/src/ui/gui/docks_test.c	2
 utils/test/src/ui/gui/foot_test.c	4
 utils/test/src/ui/gui/glass_test.c	5
-utils/test/src/ui/gui/minimap_test.c	3
 utils/test/src/ui/gui/pane_test.c	6
 utils/test/src/ui/gui/panel_test.c	1
 utils/test/src/ui/gui/pointer_test.c	4

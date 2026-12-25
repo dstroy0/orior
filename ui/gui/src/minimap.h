@@ -42,7 +42,8 @@ typedef struct
 
 // The minimap. It holds whether the views hold its lines, which it reads from them a line at a time. It holds the
 // view's top it last was beside and the rows above the slider where it began. These keep it still as the view moves.
-// It also holds the place it last was at, and the drag: whether one runs, where it began and the view's top then
+// It also holds the place it last was at, and the drag: whether one runs, where it began and the view's top then.
+// The minimap is static state of minimap.c
 typedef struct
 {
     int lines;
@@ -55,8 +56,16 @@ typedef struct
     unsigned long long drag_top;
 } GuiMinimap;
 
+// the minimap at zero, as the window starts
+void gui_minimap_init(const GuiMinimapCfg *args);
+// the minimap, to read
+const GuiMinimap *gui_minimap_state(const GuiMinimapCfg *args);
 // the view's top that it was beside, forgotten, and any drag ended, as a tab shows
 void gui_minimap_clear(const GuiMinimapCfg *args);
+// whether the views hold the map's lines, set to `lines`
+void gui_minimap_lines_set(const GuiMinimapCfg *args);
+// the drag ended. 1, or 0 where no drag runs
+int gui_minimap_drag_end(const GuiMinimapCfg *args);
 // the map placed in `place` at `scale` beside the view of `editor`, which shows `on_screen` lines: its rows, the line
 // at its first row and the slider
 void gui_minimap_on_position(const GuiMinimapPositionCfg *args);
@@ -75,7 +84,6 @@ int gui_minimap_press(const GuiMinimapPositionScaleCfg *args);
 int gui_minimap_drag(const GuiMinimapPositionScaleCfg *args);
 struct GuiMinimapPositionScaleCfg
 {
-    GuiMinimap *map;
     Rect place;
     Rect clip;
     int scale;
@@ -88,7 +96,6 @@ struct GuiMinimapPositionScaleCfg
 
 struct GuiMinimapPositionCfg
 {
-    GuiMinimap *map;
     Rect place;
     Rect clip;
     int scale;
@@ -100,23 +107,30 @@ struct GuiMinimapPositionCfg
 
 struct GuiMinimapCfg
 {
-    GuiMinimap *map;
+    int lines;
 };
 
 struct GuiMinimapFirstCfg
 {
-    const GuiMinimap *map_read;
     unsigned long long *first;
     unsigned long long *last;
 };
 
 typedef struct
 {
+    void (*init)(const GuiMinimapCfg *args);
+    const GuiMinimap *(*state)(const GuiMinimapCfg *args);
     void (*clear)(const GuiMinimapCfg *args);
+    void (*lines_set)(const GuiMinimapCfg *args);
+    int (*drag_end)(const GuiMinimapCfg *args);
 } GuiMinimapNs;
-EMBED_TABLE_LAYOUT(GuiMinimapNs, clear);
+EMBED_TABLE_LAYOUT(GuiMinimapNs, init, state, clear, lines_set, drag_end);
 EMBED_TABLE_STORAGE GuiMinimapNs gui_minimap EMBED_UNUSED = {
+    .init = gui_minimap_init,
+    .state = gui_minimap_state,
     .clear = gui_minimap_clear,
+    .lines_set = gui_minimap_lines_set,
+    .drag_end = gui_minimap_drag_end,
 };
 
 typedef struct

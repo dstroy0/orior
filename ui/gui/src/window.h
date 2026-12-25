@@ -146,7 +146,6 @@ typedef struct WindowWindow
     GuiChrome chrome;
     const Palette *palette;
     GuiEditor editor;
-    GuiMinimap minimap;
     GuiMenubar menubar;
     // the button of the reader's toolbar that the pointer is on, -1 for none
     int reader_bar_pointed;

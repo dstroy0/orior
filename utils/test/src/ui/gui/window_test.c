@@ -1439,7 +1439,7 @@ static void minimap_lines_checked(void)
     (void)mmgr_line_finish(&tall);
     tabs_closed("tall.c", s_tall, NULL, NULL);
     cli_check(tab_opened("tall.c"), "a tall file opens for the map");
-    const GuiMinimap *const map = &s_window.minimap;
+    const GuiMinimap *const map = EMBED_CALL(gui_minimap.state, GuiMinimapCfg);
     unsigned long long held_from = 0ULL;
     unsigned int held_count = 0u;
     cli_check(map->lines && view_map_lines(&(ViewMapCfg){.from_out = &held_from, .count_out = &held_count}) &&
@@ -1450,8 +1450,7 @@ static void minimap_lines_checked(void)
     cli_check(asked("file", path), "the view is placed deep in the file");
     unsigned long long first = 0ULL;
     unsigned long long last = 0ULL;
-    cli_check(EMBED_CALL(gui_minimap_first.span, GuiMinimapFirstCfg, .map_read = map, .first = &first, .last = &last) &&
-                  (first > 0ULL),
+    cli_check(EMBED_CALL(gui_minimap_first.span, GuiMinimapFirstCfg, .first = &first, .last = &last) && (first > 0ULL),
               "the map's first row follows the view down the file");
     cli_check(map->lines && view_map_lines(&(ViewMapCfg){.from_out = &held_from, .count_out = &held_count}) &&
                   (held_from == first) && (held_from + (unsigned long long)held_count == last + 1ULL),
