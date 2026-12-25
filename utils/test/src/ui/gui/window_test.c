@@ -4461,7 +4461,9 @@ static void file_checked(void)
                                         ? ", terminal keys"
                                         : ", editor keys");
         mmgr_line_put(&edited_line, s_window.editing ? ", editing" : ", not editing");
-        mmgr_line_put(&edited_line, s_window.chrome.wordmark.exists ? ", name's pane up" : ", name's pane down");
+        mmgr_line_put(&edited_line, EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists
+                                        ? ", name's pane up"
+                                        : ", name's pane down");
         char notice[PATH_MAX_LEN] = "";
         if (notice_displayed(&(NoticesCfg){.text_out = notice}))
         {
@@ -5436,12 +5438,13 @@ int program_main(int word_count, char **words)
     // Leave the name's pane, which takes every key and all text while it is, after the tree's read.
     Wake pause = WAKE_INIT;
     const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
-    while (s_window.chrome.wordmark.exists && (clock_milliseconds() < last_ms))
+    while (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists && (clock_milliseconds() < last_ms))
     {
         stepped();
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
     }
-    cli_check(!s_window.chrome.wordmark.exists, "the name's pane leaves once the tree is read");
+    cli_check(!EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists,
+              "the name's pane leaves once the tree is read");
     // the place past the folder's last slash of either type, 0 where it has none
     const unsigned long long past_slash =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = s_root,

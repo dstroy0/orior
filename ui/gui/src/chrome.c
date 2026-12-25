@@ -11,12 +11,14 @@
 
 // The lattice's ground under the base. Then the base that the last whole frame put down, and whether it holds that
 // base. A frame of changes alone copies its part of the base from there, because the lattice and the grounds change
-// only with a whole frame. A program has one chrome. Each call of this file reads and writes them
+// only with a whole frame. Last, the wordmark and the raster under its name. A program has one chrome. Each call of
+// this file reads and writes them
 typedef struct
 {
     Background ground;
     Raster base_kept;
     int base_whole;
+    Wordmark wordmark;
 } ChromeState;
 
 static ChromeState s_chrome;
@@ -123,7 +125,7 @@ int gui_chrome_begin(const GuiChromeCfg *args)
     EMBED_CALL(window_sides.init, SidesCfg, .sides = &chrome->sides);
     EMBED_CALL(window_docks.init, DocksCfg, .docks = &chrome->docks);
     EMBED_CALL(autohide_still_table.init, AutohideStillCfg, .claim = &chrome->claim, .now_ms = args->time_ms);
-    EMBED_CALL(wordmark_still_table.init, WordmarkStillCfg, .wordmark = &chrome->wordmark);
+    EMBED_CALL(wordmark_still_table.init, WordmarkStillCfg, .wordmark = &s_chrome.wordmark);
     chrome->pressed = HIT_CLIENT;
     return EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &s_chrome.ground,
                       .now_ms = args->time_ms);
@@ -134,18 +136,18 @@ void gui_chrome_end(const GuiChromeCfg *args)
     GuiChrome *const chrome = args->chrome;
     // no paint draws into the ground as the chrome lets its rasters go
     EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_chrome.ground);
-    chrome->wordmark.flight_first = NULL;
-    chrome->wordmark.flight_span = NULL;
-    chrome->wordmark.flight_cover = NULL;
-    chrome->wordmark.row_sum = NULL;
-    chrome->wordmark.text_color = NULL;
-    chrome->wordmark.row = NULL;
-    chrome->wordmark.name.cover = NULL;
-    chrome->wordmark.under.pixels = NULL;
-    chrome->wordmark.under.width = 0u;
-    chrome->wordmark.under.height = 0u;
-    chrome->wordmark.created_em = 0u;
-    chrome->wordmark.positioned_width = 0u;
+    s_chrome.wordmark.flight_first = NULL;
+    s_chrome.wordmark.flight_span = NULL;
+    s_chrome.wordmark.flight_cover = NULL;
+    s_chrome.wordmark.row_sum = NULL;
+    s_chrome.wordmark.text_color = NULL;
+    s_chrome.wordmark.row = NULL;
+    s_chrome.wordmark.name.cover = NULL;
+    s_chrome.wordmark.under.pixels = NULL;
+    s_chrome.wordmark.under.width = 0u;
+    s_chrome.wordmark.under.height = 0u;
+    s_chrome.wordmark.created_em = 0u;
+    s_chrome.wordmark.positioned_width = 0u;
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &chrome->top_menu_buttons);
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &chrome->controls_buttons);
     EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &s_chrome.ground, .now_ms = args->time_ms);
@@ -332,7 +334,7 @@ void gui_chrome_motion(const GuiChromeCfg *args)
     chrome->motion_still = chrome->motion_system || chrome->motion_saved;
     EMBED_CALL(autohide_still_table.still, AutohideStillCfg, .claim = &chrome->claim, .still = chrome->motion_still,
                .now_ms = args->time_ms);
-    EMBED_CALL(wordmark_still_table.still, WordmarkStillCfg, .wordmark = &chrome->wordmark,
+    EMBED_CALL(wordmark_still_table.still, WordmarkStillCfg, .wordmark = &s_chrome.wordmark,
                .still = chrome->motion_still);
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &s_chrome.ground,
                .paused = chrome->motion_still || chrome->off_screen || chrome->lattice_frozen, .now_ms = args->time_ms);
@@ -385,7 +387,7 @@ unsigned int gui_chrome_tick(const GuiChromeCfg *args)
     {
         bits |= GUI_CHROME_SIDES;
     }
-    if (EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .wordmark = &chrome->wordmark, .icons = args->icons,
+    if (EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .icons = args->icons,
                    .palette = args->palette, .frame = args->frame, .now_ms = args->time_ms))
     {
         bits |= GUI_CHROME_OWED;
@@ -422,7 +424,7 @@ void gui_chrome_deadlines(const GuiChromeCfg *args)
     deadline[GUI_CHROME_WAKE_GROUND] = EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
                                                   .background_fill = &s_chrome.ground, .now_ms = args->time_ms);
     deadline[GUI_CHROME_WAKE_WORDMARK] = EMBED_CALL(wordmark_reads.next_deadline_ms, WordmarkReadCfg,
-                                                    .wordmark_read = &chrome->wordmark, .now_ms = args->time_ms);
+                                                    .wordmark_read = &s_chrome.wordmark, .now_ms = args->time_ms);
     deadline[GUI_CHROME_WAKE_SIDES] = EMBED_CALL(window_sides.next_deadline_ms, SidesCfg, .sides_read = &chrome->sides);
     // the beads read their next stage a stage on while a press or a release runs
     deadline[GUI_CHROME_WAKE_BEAD] = EMBED_CALL(chrome_beads_moving, GuiChromeCfg, .chrome_read = chrome,
@@ -445,7 +447,7 @@ int gui_chrome_ground(const GuiChromeCfg *args)
     // does not draw and the lattice shows through the work
     const Raster *const background_fill =
         EMBED_CALL(chrome_ground_read, ChromeCtx, .chrome_read = chrome, .raster = raster);
-    const int view_displayed = !chrome->wordmark.exists;
+    const int view_displayed = !s_chrome.wordmark.exists;
     // a stage of the movement brings its map; only a frame at rest lays its base out
     const GuiStage *const stage = view_displayed ? chrome->stage : NULL;
     if (clipped && EMBED_CALL(chrome_retained_fits, ChromeCtx, .chrome_read = chrome, .raster = raster))
@@ -518,7 +520,7 @@ void gui_chrome_parts(const GuiChromeCfg *args)
     const int clipped = (clip.width > 0) && (clip.height > 0);
     const Raster *const background_fill =
         EMBED_CALL(chrome_ground_read, ChromeCtx, .chrome_read = chrome, .raster = raster);
-    const int view_displayed = !chrome->wordmark.exists;
+    const int view_displayed = !s_chrome.wordmark.exists;
     const GuiStage *const stage = view_displayed ? chrome->stage : NULL;
     const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = background_fill,
                                    .color = palette->deep, .glass = palette->glass, .grain = palette->grain);
@@ -580,11 +582,10 @@ void gui_chrome_parts(const GuiChromeCfg *args)
 
 void gui_chrome_wordmark(const GuiChromeCfg *args)
 {
-    EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .wordmark = &args->chrome->wordmark, .raster = args->raster,
+    EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .raster = args->raster,
                .icons = args->icons, .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
-    EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .wordmark_read = &args->chrome->wordmark,
-               .raster = args->raster, .icons = args->icons, .palette = args->palette, .frame = args->frame_read,
-               .now_ms = args->time_ms);
+    EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .wordmark_read = &s_chrome.wordmark, .raster = args->raster,
+               .icons = args->icons, .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
 }
 
 void gui_chrome_hits(const GuiChromeCfg *args)
@@ -600,7 +601,7 @@ void gui_chrome_hits(const GuiChromeCfg *args)
     hits->close = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = frame, .which = CONTROL_CLOSE);
     // the eye in the bar is the client's, not the caption's
     unsigned int clients = hits->clients;
-    if (chrome->wordmark.home)
+    if (s_chrome.wordmark.home)
     {
         hits->client[clients] =
             EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = frame, .now_ms = args->time_ms);
@@ -810,4 +811,27 @@ void gui_chrome_release(const GuiChromeCfg *args)
         EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = args->buttons_more, .time_ms = args->time_ms);
     }
     chrome->buttons_moving = 1;
+}
+
+const Wordmark *gui_chrome_wordmark_read(const GuiChromeCfg *args)
+{
+    (void)args;
+    return &s_chrome.wordmark;
+}
+
+void gui_chrome_wordmark_land(const GuiChromeCfg *args)
+{
+    (void)args;
+    EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &s_chrome.wordmark);
+}
+
+void gui_chrome_wordmark_are(const GuiChromeCfg *args)
+{
+    EMBED_CALL(wordmark_frame.are, WordmarkFrameCfg, .wordmark = &s_chrome.wordmark, .now_ms = args->time_ms);
+}
+
+void gui_chrome_wordmark_tree_read(const GuiChromeCfg *args)
+{
+    (void)args;
+    EMBED_CALL(wordmark_still_table.tree_read, WordmarkStillCfg, .wordmark = &s_chrome.wordmark);
 }

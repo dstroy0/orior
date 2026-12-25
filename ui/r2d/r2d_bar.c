@@ -359,8 +359,9 @@ R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y, unsigned long long now_m
         place.label = command_line_message(s_control_labels[control]);
         place.anchor = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = control);
     }
-    else if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg, .wordmark_read = &r2d->chrome.wordmark,
-                        .frame = &r2d->frame, .x = x, .y = y, .now_ms = now_ms))
+    else if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg,
+                        .wordmark_read = EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg), .frame = &r2d->frame,
+                        .x = x, .y = y, .now_ms = now_ms))
     {
         place.label = "orior";
         place.anchor = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = now_ms);

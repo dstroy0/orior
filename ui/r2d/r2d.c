@@ -624,7 +624,7 @@ static void r2d_drawn(R2d *r2d)
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
     }
     EMBED_CALL(r2d_chrome_ground, R2dCfg, .r2d = r2d);
-    if (!r2d->chrome.wordmark.exists)
+    if (!EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists)
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = r2d->raster,
                    .icons = &r2d->icons, .palette = r2d->palette);
@@ -1105,7 +1105,7 @@ static int r2d_chrome_begun(const R2dCfg *args)
     // the claim takes no edge: the bar, the strip and the status bar stay, as in the Unity editor
     r2d->chrome.autohide_wanted = 0;
     r2d->chrome.strip_edge = 0;
-    EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &r2d->chrome.wordmark);
+    EMBED_CALL(gui_chrome_wordmark_table.land, GuiChromeCfg);
     r2d->frame.single_view = 1;
     // the row of the toolbar stands under the titles from the first size on
     r2d->frame.reader_bar_shown = 1;

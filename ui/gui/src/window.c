@@ -1615,7 +1615,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
     // view does not draw. A caret under the circle owes the frame whole, as neither knows where the other lies
     const int caret_changed =
-        !args->window->chrome.wordmark.exists &&
+        !EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists &&
         (EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window) != args->window->caret_color);
     const int busy_stepped = args->window->busy.under_saved && !args->window->chrome.off_screen &&
                              (EMBED_CALL(window_busy.stage_at, BusyCfg, .busy_read = &args->window->busy,
@@ -3174,7 +3174,7 @@ static void window_wheel(const InputHandlerCfg *args)
 {
     WindowWindow *window = args->window;
     // while the name's pane is no view takes the wheel
-    if (window->chrome.wordmark.exists)
+    if (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists)
     {
         return;
     }
@@ -4369,13 +4369,13 @@ static void window_key(const InputHandlerCfg *args)
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
     notices_key(&(NoticesCfg){.name = args->input->name, .editing = window->editing});
     // the input of the fonts takes its keys while it composes, before any part of the window
-    if (!window->chrome.wordmark.exists &&
+    if (!EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists &&
         EMBED_CALL(window_input_keyed, GuiWindowCtx, .window = window, .name = args->input->name))
     {
         return;
     }
     EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = args->input->name,
-               .on = window->chrome.wordmark.exists);
+               .on = EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists);
 }
 
 // The keys gone to another window: the menus open close, and the caret stands still until the keys come back.
@@ -4500,7 +4500,7 @@ void window_text(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     notices_input();
     // while the name's pane is no view takes the text. The text of the key that ended a chord goes nowhere
-    if (window->chrome.wordmark.exists || window->chord_ended)
+    if (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists || window->chord_ended)
     {
         window->chord_ended = 0;
         return;
@@ -5139,14 +5139,15 @@ static void window_hit_read(const GuiWindowCtx *args)
         return;
     }
     input->index = 0u;
-    if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg, .wordmark_read = &window->chrome.wordmark,
-                   .frame = &window->frame, .x = x, .y = y, .now_ms = clock_milliseconds()))
+    if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg,
+                   .wordmark_read = EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg), .frame = &window->frame,
+                   .x = x, .y = y, .now_ms = clock_milliseconds()))
     {
         input->hit = CLI_HIT_WORDMARK;
         return;
     }
     // the rest of the name's pane takes a press to no view
-    if (window->chrome.wordmark.exists &&
+    if (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.work, .x = x, .y = y))
     {
         return;
@@ -6711,12 +6712,11 @@ EMBED_INLINE void window_wordmark_read(const GuiWindowCtx *args)
     }
     if (same)
     {
-        EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &args->window->chrome.wordmark);
+        EMBED_CALL(gui_chrome_wordmark_table.land, GuiChromeCfg);
     }
     else
     {
-        EMBED_CALL(wordmark_frame.are, WordmarkFrameCfg, .wordmark = &args->window->chrome.wordmark,
-                   .now_ms = clock_milliseconds());
+        EMBED_CALL(gui_chrome_wordmark_table.are, GuiChromeCfg, .time_ms = clock_milliseconds());
     }
     char text[GUI_WINDOW_LOGON_MAX_LEN + 32u];
     VerbaLinea now = {text, sizeof(text), 0ULL};
@@ -6846,9 +6846,10 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
     // the pane in sight collapses a rest after the window begins, where the pointer never comes to it
     EMBED_CALL(window_sides.settle, SidesCfg, .sides = &window->chrome.sides, .time_ms = clock_milliseconds());
-    if (window->chrome.wordmark.exists && !window->chrome.wordmark.tree_read)
+    if (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists &&
+        !EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->tree_read)
     {
-        EMBED_CALL(wordmark_still_table.tree_read, WordmarkStillCfg, .wordmark = &window->chrome.wordmark);
+        EMBED_CALL(gui_chrome_wordmark_table.tree_read, GuiChromeCfg);
     }
     window->pending = 1;
 }
@@ -7417,7 +7418,7 @@ static void window_draw_called(const GuiWindowCfg *args)
     }
     // The base: the lattice, the glass sheet about the work, the grounds of the work's parts and the panes that slid
     // in. While the large name is there, the view does not draw and the lattice shows through the work
-    const int view_displayed = !args->window->chrome.wordmark.exists;
+    const int view_displayed = !EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists;
     const unsigned long long now_ms = clock_milliseconds();
     const int based_anew = EMBED_CALL(gui_chrome.ground, GuiChromeCfg, .chrome = &args->window->chrome,
                                       .frame_read = frame, .palette = palette, .raster = raster, .time_ms = now_ms);

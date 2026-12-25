@@ -23,13 +23,12 @@
 
 typedef struct GuiChromeCfg GuiChromeCfg;
 
-// The chrome. It holds the base every frame starts from. chrome.c keeps the lattice's ground under it and the base
-// that the last whole frame put down.
+// The chrome. It holds the base every frame starts from. chrome.c keeps the lattice's ground under it and the wordmark.
+// It also keeps the base that the last whole frame put down.
 //
 // Then the claim, and whether its slides or the beads ran at the last tick. Then the stages of the movement, the stage
 // on show, NULL at rest, and whether the next layout sets out the stages again. Then the strip, the side pane and the
-// terminal panel's arrival. Then the bar's beads, the bar's tool under the pointer, and the controls' beads. Then the
-// wordmark.
+// terminal panel's arrival. Then the bar's beads, the bar's tool under the pointer, and the controls' beads.
 //
 // Then less motion as the system and the settings ask it, with the two together. Then whether the window is off the
 // screen, and whether the lattice stands still at the reader's wish. Then whether the claim takes the edges while the
@@ -53,7 +52,6 @@ typedef struct
     Buttons top_menu_buttons;
     unsigned int top_menu_tool_pointed;
     Buttons controls_buttons;
-    Wordmark wordmark;
     int motion_system;
     int motion_saved;
     int motion_still;
@@ -108,6 +106,14 @@ int gui_chrome_over(const GuiChromeCfg *args);
 void gui_chrome_motion(const GuiChromeCfg *args);
 // the window on the screen where `on` is 1, and off it where 0: the lattice's clock stands still while it is off
 void gui_chrome_shown(const GuiChromeCfg *args);
+// The wordmark of the chrome, to read
+const Wordmark *gui_chrome_wordmark_read(const GuiChromeCfg *args);
+// The eye home at once
+void gui_chrome_wordmark_land(const GuiChromeCfg *args);
+// The pane displayed, with the name on it from `time_ms`
+void gui_chrome_wordmark_are(const GuiChromeCfg *args);
+// The tree read: the pane leaves once its least time is past
+void gui_chrome_wordmark_tree_read(const GuiChromeCfg *args);
 // The paint of the lattice's ground shown where it ended. 1 where it showed, and the window then owes a frame
 int gui_chrome_ground_shown(const GuiChromeCfg *args);
 // One tick at the menu's state `menu_open`: the claim, the side's waits, the wordmark, the ground and the beads. The
@@ -250,6 +256,21 @@ typedef struct
 EMBED_TABLE_LAYOUT(GuiChromeGroundNs, shown);
 EMBED_TABLE_STORAGE GuiChromeGroundNs gui_chrome_ground_table EMBED_UNUSED = {
     .shown = gui_chrome_ground_shown,
+};
+
+typedef struct
+{
+    const Wordmark *(*read)(const GuiChromeCfg *args);
+    void (*land)(const GuiChromeCfg *args);
+    void (*are)(const GuiChromeCfg *args);
+    void (*tree_read)(const GuiChromeCfg *args);
+} GuiChromeWordmarkNs;
+EMBED_TABLE_LAYOUT(GuiChromeWordmarkNs, read, land, are, tree_read);
+EMBED_TABLE_STORAGE GuiChromeWordmarkNs gui_chrome_wordmark_table EMBED_UNUSED = {
+    .read = gui_chrome_wordmark_read,
+    .land = gui_chrome_wordmark_land,
+    .are = gui_chrome_wordmark_are,
+    .tree_read = gui_chrome_wordmark_tree_read,
 };
 
 #endif
