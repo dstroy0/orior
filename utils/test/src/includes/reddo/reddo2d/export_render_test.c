@@ -270,6 +270,39 @@ static void moving_checked(void)
               "the data format goes out by its settings, with its extension and with Pretty print");
 }
 
+// The PSD of the animation, then those of the current pose with a layer for each attachment and with one layer
+static void layers_checked(void)
+{
+    settings_begun(REDDO2D_FORMAT_PSD);
+    cli_check((drawn("move.psd", REDDO2D_NONE) == REDDO2D_READ) && (file_read("move.psd") != 0ULL) &&
+                  (s_file[42] == 0xffu) && (s_file[43] == 0xf6u) && (s_file[17] == 10u) && (s_file[21] == 28u) &&
+                  (counted("8BIMnorm", 8u) == 10u) && (counted("\x06move_0", 7u) == 1u) &&
+                  (counted("\x06move_9", 7u) == 1u),
+              "a PSD has a layer for each frame, with the name of the frame");
+    settings_begun(REDDO2D_FORMAT_PSD);
+    s_settings.export_type = REDDO2D_EXPORT_POSE;
+    s_settings.encoding = REDDO2D_ENCODING_RAW;
+    s_settings.bones = 1u;
+    s_settings.has_background = 1u;
+    s_settings.background = 0xff00ff00u;
+    cli_check((drawn("pose.psd", REDDO2D_NONE) == REDDO2D_READ) && (file_read("pose.psd") != 0ULL) &&
+                  (s_file[42] == 0xffu) && (s_file[43] == 0xfdu) &&
+                  (counted("\x0a"
+                           "background",
+                           11u) == 1u) &&
+                  (counted("\x0a"
+                           "root.box.a",
+                           11u) == 1u) &&
+                  (counted("\x05"
+                           "bones",
+                           6u) == 1u),
+              "a PSD of the pose has a layer for each attachment, over the background and under the bones");
+    s_settings.output_type = REDDO2D_OUTPUT_FRAME;
+    cli_check((drawn("flat.psd", REDDO2D_NONE) == REDDO2D_READ) && (file_read("flat.psd") != 0ULL) &&
+                  (s_file[43] == 0xffu) && (counted("8BIMnorm", 8u) == 1u),
+              "a PSD of one frame has one layer");
+}
+
 static void refused_checked(void)
 {
     settings_begun(REDDO2D_FORMAT_PNG);
@@ -306,6 +339,7 @@ int program_main(int word_count, char **words)
     colors_checked();
     overlay_checked();
     moving_checked();
+    layers_checked();
     refused_checked();
     return cli_on_check();
 }

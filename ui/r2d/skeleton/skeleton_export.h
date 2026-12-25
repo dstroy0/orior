@@ -7,7 +7,7 @@
 #include "../../../includes/reddo/reddo2d/export_settings.h"
 
 // the rows of the table at most
-#define R2D_SKELETON_EXPORT_ROWS 40u
+#define R2D_SKELETON_EXPORT_ROWS 44u
 
 // The forms of a row. A check turns at a press, and a choice goes to its next word. A number, a text and a color take
 // typed text

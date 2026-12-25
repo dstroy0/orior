@@ -130,8 +130,8 @@ static void formats_checked(void)
     const char *const gif = EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = REDDO2D_FORMAT_GIF);
     cli_check((gif != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = gif, .other = "GIF", .cap = 8u),
               "a format has its name");
-    cli_check(EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = REDDO2D_FORMAT_PSD) == NULL,
-              "a format with no writer has no name");
+    cli_check(EMBED_CALL(r2d_skeleton_export.format, R2dSkeletonExportCfg, .format = REDDO2D_FORMATS) == NULL,
+              "a number past the formats has no name");
 }
 
 int program_main(int word_count, char **words)

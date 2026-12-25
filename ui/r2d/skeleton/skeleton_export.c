@@ -18,7 +18,8 @@
 #define EXPORT_VIDEO (EXPORT_BIT(REDDO2D_FORMAT_AVI) | EXPORT_BIT(REDDO2D_FORMAT_MOV))
 #define EXPORT_LOOPED (EXPORT_BIT(REDDO2D_FORMAT_GIF) | EXPORT_BIT(REDDO2D_FORMAT_APNG))
 #define EXPORT_WHOLE (EXPORT_VIDEO | EXPORT_LOOPED)
-#define EXPORT_IMAGES (EXPORT_WHOLE | EXPORT_BIT(REDDO2D_FORMAT_PNG) | EXPORT_BIT(REDDO2D_FORMAT_JPEG))
+#define EXPORT_IMAGES                                                                                                  \
+    (EXPORT_WHOLE | EXPORT_BIT(REDDO2D_FORMAT_PNG) | EXPORT_BIT(REDDO2D_FORMAT_JPEG) | EXPORT_BIT(REDDO2D_FORMAT_PSD))
 // the most digits of a number, and the most bytes of its text
 #define EXPORT_DIGITS 15u
 #define EXPORT_NUMBER_BYTES 32u
@@ -92,10 +93,15 @@ static const ExportRow s_rows[] = {
      .room = EXPORT_ALL_IN(skin)},
     {.label = "Output type",
      .form = R2D_SKELETON_EXPORT_CHOICE,
-     .formats = EXPORT_WHOLE,
+     .formats = EXPORT_WHOLE | EXPORT_BIT(REDDO2D_FORMAT_PSD),
      .place = EXPORT_AT(output_type),
      .moves = 1u,
      .words = {"Single file", "File per animation", "File per frame"}},
+    {.label = "Encoding",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_PSD),
+     .place = EXPORT_AT(encoding),
+     .words = {"RAW", NULL, NULL, "RLE", "ZLIB"}},
     {.label = "Encoding",
      .form = R2D_SKELETON_EXPORT_CHOICE,
      .formats = EXPORT_VIDEO,
@@ -245,7 +251,7 @@ _Static_assert(EXPORT_TABLE_ROWS <= R2D_SKELETON_EXPORT_ROWS,
                "skeleton_export.c: the rows pass R2D_SKELETON_EXPORT_ROWS");
 
 static const char *const s_formats[REDDO2D_FORMATS] = {"JSON", "Binary", "GIF", "PNG", "APNG",
-                                                       NULL,   "JPEG",   "AVI", "MOV"};
+                                                       "PSD",  "JPEG",   "AVI", "MOV"};
 
 // the row `at` of the table, and its first row for a place past the table
 static const ExportRow *export_row(unsigned int at)

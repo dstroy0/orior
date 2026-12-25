@@ -28,6 +28,11 @@
 // the passes of the walk
 #define RENDER_BOUNDS 0u
 #define RENDER_DRAW 1u
+// The parts of a picture: its background, its images, and the bones with the other attachments
+#define RENDER_GROUND 1u
+#define RENDER_IMAGES 2u
+#define RENDER_OVERLAY 4u
+#define RENDER_EACH (RENDER_GROUND | RENDER_IMAGES | RENDER_OVERLAY)
 
 // A file of the export. It holds its box in the units of the world as left, top, right and bottom, and 1 where the box
 // is there. Then come its frames, the frames with those of the pauses, and the skin, the animation and the frame that
@@ -105,6 +110,13 @@ static int render_alone(const Reddo2dExportSettings *settings)
     const int apart = (settings->format == REDDO2D_FORMAT_PNG) || (settings->format == REDDO2D_FORMAT_JPEG);
     return (settings->export_type == REDDO2D_EXPORT_POSE) ||
            (!apart && (settings->output_type == REDDO2D_OUTPUT_FRAME));
+}
+
+// 1 where a layer of a PSD is one attachment of the current pose, as in Spine. Else it is one frame
+static int render_layered(const Reddo2dExportSettings *settings)
+{
+    return (settings->format == REDDO2D_FORMAT_PSD) && (settings->export_type == REDDO2D_EXPORT_POSE) &&
+           (settings->output_type != REDDO2D_OUTPUT_FRAME);
 }
 
 // the most plays of an animation that the settings ask for, 1 at least
@@ -303,6 +315,29 @@ static void render_name_put(VerbaLinea *line, const char *name)
     }
 }
 
+// The name of the frame of `file` on `line`: its skin where the export has more than one, then its animation. The
+// number of the frame goes last where `numbered` is 1
+static void render_frame_put(const ExportRender *render, const RenderFile *file, int numbered, VerbaLinea *line)
+{
+    if (render->skins_count > 1u)
+    {
+        render_name_put(line, (file->skin == REDDO2D_NONE) ? "none" : render->skeleton->skins[file->skin].name);
+        mmgr_line_ch(line, '-');
+    }
+    const int alone = render_alone(render->settings);
+    render_name_put(line, alone ? render->skeleton->name : render->skeleton->animations[file->animation].name);
+    if (numbered && !alone)
+    {
+        unsigned int digits = 1u;
+        for (unsigned int rest = render_run(render, file->animation).count - 1u; rest >= 10u; rest /= 10u)
+        {
+            digits += 1u;
+        }
+        mmgr_line_ch(line, '_');
+        mmgr_line_decimal(line, file->index, digits);
+    }
+}
+
 // The path of `file` into `path`. An `out` that ends with a `/` is a folder, and else it begins each name. One file has
 // the name of the skeleton there. More files have the name of the animation, after that of the skin where the export
 // has more than one skin. A file of one frame has the number of the frame last. 1, or 0 where the path does not fit
@@ -324,23 +359,7 @@ static int render_path(const ExportRender *render, const RenderFile *file, char 
         mmgr_line_put(&line, ended ? "" : end);
         return mmgr_line_finish(&line) != 0u;
     }
-    if (render->skins_count > 1u)
-    {
-        render_name_put(&line, (file->skin == REDDO2D_NONE) ? "none" : render->skeleton->skins[file->skin].name);
-        mmgr_line_ch(&line, '-');
-    }
-    const int alone = render_alone(render->settings);
-    render_name_put(&line, alone ? render->skeleton->name : render->skeleton->animations[file->animation].name);
-    if (render_apart(render->settings) && !alone)
-    {
-        unsigned int digits = 1u;
-        for (unsigned int rest = render_run(render, file->animation).count - 1u; rest >= 10u; rest /= 10u)
-        {
-            digits += 1u;
-        }
-        mmgr_line_ch(&line, '_');
-        mmgr_line_decimal(&line, file->index, digits);
-    }
+    render_frame_put(render, file, render_apart(render->settings), &line);
     mmgr_line_put(&line, end);
     return mmgr_line_finish(&line) != 0u;
 }
@@ -433,56 +452,65 @@ static unsigned int render_closed(ExportRender *render)
                       .room = render->room_bytes, .owner = render->args->owner);
 }
 
-// The pose of the render drawn as the next frame of the file `at`, for `times` frames. The background goes under it but
-// for a GIF, whose encoder takes the ground itself
-static unsigned int render_drawn(ExportRender *render, unsigned int at, unsigned int times)
+// The file `at` open for `frames` frames, or for as many layers whose names have `names` bytes at most. The file that
+// was open before it closes
+static unsigned int render_opened(ExportRender *render, unsigned int at, unsigned int frames, unsigned int names)
+{
+    const RenderFile *const file = &render->files[at];
+    if (render->open == at)
+    {
+        return REDDO2D_READ;
+    }
+    char path[REDDO2D_ART_PATH];
+    unsigned int answer = render_closed(render);
+    answer = ((answer == REDDO2D_READ) && !render_path(render, file, path)) ? REDDO2D_TEXT_LONG : answer;
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_export_sink.opened, Reddo2dExportSinkCfg, .sink = &render->sink,
+                              .settings_read = render->settings, .path = path, .width = file->width,
+                              .height = file->height, .frames = frames, .sizes = render->sizes, .names = names)
+                 : answer;
+    render->open = (answer == REDDO2D_READ) ? at : render->open;
+    return answer;
+}
+
+// The parts `parts` of the pose of the render drawn into `raster` at the size of `file`, by the bits RENDER_*. The
+// background goes under them but for a GIF, whose encoder takes the ground itself
+static unsigned int render_painted(ExportRender *render, const RenderFile *file, unsigned int parts, Raster *raster)
 {
     const Reddo2dExportCfg *const args = render->args;
     const Reddo2dExportSettings *const settings = render->settings;
-    const RenderFile *const file = &render->files[at];
-    unsigned int answer = REDDO2D_READ;
-    if (render->open != at)
-    {
-        char path[REDDO2D_ART_PATH];
-        answer = render_closed(render);
-        answer = ((answer == REDDO2D_READ) && !render_path(render, file, path)) ? REDDO2D_TEXT_LONG : answer;
-        answer = (answer == REDDO2D_READ)
-                     ? EMBED_CALL(reddo2d_export_sink.opened, Reddo2dExportSinkCfg, .sink = &render->sink,
-                                  .settings_read = settings, .path = path, .width = file->width, .height = file->height,
-                                  .frames = file->frames, .sizes = render->sizes)
-                     : answer;
-        render->open = (answer == REDDO2D_READ) ? at : render->open;
-    }
     Reddo2dPoseBake *const bake = &args->sheet->pose_bake;
-    answer = ((answer == REDDO2D_READ) && (settings->images != 0u))
-                 ? EMBED_CALL(reddo2d_bake.posed, Reddo2dBakeCfg, .pose_bake = bake, .view_read = &file->view,
-                              .pose_read = &render->pose, .refused_out = args->line_out)
-                 : answer;
+    const int images = ((parts & RENDER_IMAGES) != 0u) && (settings->images != 0u);
+    unsigned int answer =
+        images ? EMBED_CALL(reddo2d_bake.posed, Reddo2dBakeCfg, .pose_bake = bake, .view_read = &file->view,
+                            .pose_read = &render->pose, .refused_out = args->line_out)
+               : REDDO2D_READ;
     if (answer != REDDO2D_READ)
     {
         return answer;
     }
-    Raster raster = {.width = file->width, .height = file->height, .pixels = render->raster.pixels};
-    const int grounded = (settings->has_background != 0u) && (settings->format != REDDO2D_FORMAT_GIF);
+    *raster = (Raster){.width = file->width, .height = file->height, .pixels = render->raster.pixels};
+    const int grounded =
+        ((parts & RENDER_GROUND) != 0u) && (settings->has_background != 0u) && (settings->format != REDDO2D_FORMAT_GIF);
     const Color ground = grounded ? raster_premultiplied(settings->background) : 0u;
     // both sides of a raster widen to a size
-    const size_t pixels = (size_t)raster.width * raster.height;
+    const size_t pixels = (size_t)raster->width * raster->height;
     for (size_t place = 0u; place < pixels; place += 1u)
     {
-        raster.pixels[place] = ground;
+        raster->pixels[place] = ground;
     }
     // the box of the pixels with cover, inside the view of the file
     const unsigned int *const box = bake->box;
     const unsigned int right = ((box[0] + box[2]) < file->view.width) ? (box[0] + box[2]) : file->view.width;
     const unsigned int foot = ((box[1] + box[3]) < file->view.height) ? (box[1] + box[3]) : file->view.height;
-    for (unsigned int row = box[1]; (row < foot) && (box[0] < right); row += 1u)
+    for (unsigned int row = box[1]; images && (row < foot) && (box[0] < right); row += 1u)
     {
-        Color *const target = raster.pixels + ((size_t)(file->top + row) * raster.width) + file->left + box[0];
+        Color *const target = raster->pixels + ((size_t)(file->top + row) * raster->width) + file->left + box[0];
         const Color *const source = bake->frame.pixels + ((size_t)row * bake->frame.width) + box[0];
         EMBED_CALL(compositor_blend.over, CompositorOverCfg, .target = target, .source = source,
                    .count = right - box[0]);
     }
-    if ((settings->bones != 0u) || (settings->others != 0u))
+    if (((parts & RENDER_OVERLAY) != 0u) && ((settings->bones != 0u) || (settings->others != 0u)))
     {
         Reddo2dBakeView view = file->view;
         // the room beside an image is inside the most of a side, which a float holds whole
@@ -498,14 +526,134 @@ static unsigned int render_drawn(ExportRender *render, unsigned int at, unsigned
         answer = EMBED_CALL(reddo2d_export_overlay.drawn, Reddo2dExportOverlayCfg, .pose_read = &render->pose,
                             .bones = settings->bones, .others = settings->others, .outlines_read = render->outlines,
                             .outlines = render->outlines_count, .places_read = render->places, .view_read = &view,
-                            .raster = &raster, .owner = args->owner);
-        if (answer != REDDO2D_READ)
+                            .raster = raster, .owner = args->owner);
+    }
+    return answer;
+}
+
+// the most bytes of the name of a frame, for the layers of a PSD
+static unsigned int render_names_most(const ExportRender *render)
+{
+    size_t most = 0u;
+    for (unsigned int skin = 0u; skin < render->skins_count; skin += 1u)
+    {
+        for (unsigned int at = 0u; at < render->animations; at += 1u)
         {
-            return answer;
+            char name[REDDO2D_ART_PATH];
+            VerbaLinea line = mmgr_line_over(name, sizeof(name));
+            const RenderFile file = {.skin = render->skins[skin], .animation = render->first_animation + at};
+            render_frame_put(render, &file, 1, &line);
+            const size_t length = mmgr_line_finish(&line);
+            most = (length > most) ? length : most;
         }
     }
-    return EMBED_CALL(reddo2d_export_sink.put, Reddo2dExportSinkCfg, .sink = &render->sink, .raster = &raster,
-                      .times = times, .out = render->room, .room = render->room_bytes, .owner = args->owner);
+    // a name is under REDDO2D_ART_PATH bytes
+    return (unsigned int)most;
+}
+
+// The pose of the render drawn as the next frame of the file `at`, for `times` frames. `named` has its name. In a PSD
+// the first frame alone shows, as in its merged image
+static unsigned int render_frame_drawn(ExportRender *render, const RenderFile *named, unsigned int at,
+                                       unsigned int times)
+{
+    const int psd = render->settings->format == REDDO2D_FORMAT_PSD;
+    char name[REDDO2D_ART_PATH];
+    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    render_frame_put(render, named, 1, &line);
+    (void)mmgr_line_finish(&line);
+    Raster raster;
+    unsigned int answer = render_opened(render, at, render->files[at].frames, psd ? render_names_most(render) : 0u);
+    answer = (answer == REDDO2D_READ) ? render_painted(render, &render->files[at], RENDER_EACH, &raster) : answer;
+    return (answer == REDDO2D_READ)
+               ? EMBED_CALL(reddo2d_export_sink.put, Reddo2dExportSinkCfg, .sink = &render->sink, .raster = &raster,
+                            .times = times, .name = name, .hidden = (render->sink.put != 0u) ? 1u : 0u,
+                            .out = render->room, .room = render->room_bytes, .owner = render->args->owner)
+               : answer;
+}
+
+// The parts `parts` of the pose put as the layer `name` of the open PSD, or as its merged image where `merged` is 1
+static unsigned int render_layer_put(ExportRender *render, unsigned int at, unsigned int parts, const char *name,
+                                     unsigned int blend, unsigned int merged)
+{
+    Raster raster;
+    const unsigned int answer = render_painted(render, &render->files[at], parts, &raster);
+    return (answer == REDDO2D_READ)
+               ? EMBED_CALL(reddo2d_export_sink.put, Reddo2dExportSinkCfg, .sink = &render->sink, .raster = &raster,
+                            .name = name, .blend = blend, .merged = merged, .out = render->room,
+                            .room = render->room_bytes, .owner = render->args->owner)
+               : answer;
+}
+
+// 1 where the `slot` at `slot` of the pose shows an image
+static int render_slot_shown(const ExportRender *render, unsigned int slot)
+{
+    const unsigned int at = render->pose.slots[slot].attachment;
+    const unsigned int type =
+        (at != REDDO2D_NONE) ? render->skeleton->attachments[at].type : REDDO2D_ATTACHMENT_PLACEHOLDER;
+    return (type == REDDO2D_ATTACHMENT_REGION) || (type == REDDO2D_ATTACHMENT_MESH) ||
+           (type == REDDO2D_ATTACHMENT_LINKEDMESH);
+}
+
+// The pose of the render drawn as the layers of the PSD `at`. The background goes first, then each attachment in the
+// draw order. The bones and the other attachments are the last layer. The clips stay in each layer. The blend mode of a
+// `slot` goes to its layer, and so the attachment draws with none. The pose comes back as it was
+static unsigned int render_layers_drawn(ExportRender *render, unsigned int at)
+{
+    const Reddo2dExportSettings *const settings = render->settings;
+    Reddo2dSkeleton *const skeleton = &render->args->sheet->skeleton;
+    unsigned int shown[REDDO2D_SLOTS];
+    const unsigned int slots = (settings->images != 0u) ? skeleton->count.slots : 0u;
+    const unsigned int ground = (settings->has_background != 0u) ? 1u : 0u;
+    const unsigned int over = ((settings->bones != 0u) || (settings->others != 0u)) ? 1u : 0u;
+    unsigned int layers = ground + over;
+    // the names of the layers that are not an attachment have 10 bytes at most
+    size_t names = 10u;
+    for (unsigned int slot = 0u; slot < slots; slot += 1u)
+    {
+        const size_t length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = skeleton->slots[slot].name, .cap = REDDO2D_CHAIN_BYTES);
+        names = (length > names) ? length : names;
+        shown[slot] = render_slot_shown(render, slot) ? render->pose.slots[slot].attachment : REDDO2D_NONE;
+        layers += (shown[slot] != REDDO2D_NONE) ? 1u : 0u;
+    }
+    // a pose that shows nothing is one empty layer
+    const int empty = layers == 0u;
+    // a chain is under REDDO2D_CHAIN_BYTES bytes
+    unsigned int answer = render_opened(render, at, empty ? 1u : layers, (unsigned int)names);
+    answer =
+        (answer == REDDO2D_READ) ? render_layer_put(render, at, RENDER_EACH, "", REDDO2D_BLEND_NORMAL, 1u) : answer;
+    answer = ((answer == REDDO2D_READ) && ((ground != 0u) || empty))
+                 ? render_layer_put(render, at, RENDER_GROUND, "background", REDDO2D_BLEND_NORMAL, 0u)
+                 : answer;
+    for (unsigned int slot = 0u; slot < slots; slot += 1u)
+    {
+        unsigned int *const attachment = &render->pose.slots[slot].attachment;
+        *attachment = (shown[slot] != REDDO2D_NONE) ? REDDO2D_NONE : *attachment;
+    }
+    for (unsigned int place = 0u; (answer == REDDO2D_READ) && (place < slots); place += 1u)
+    {
+        const unsigned int slot = render->pose.order[place];
+        if (shown[slot] == REDDO2D_NONE)
+        {
+            continue;
+        }
+        double *const blend = &skeleton->slots[slot].value[REDDO2D_SLOT_BLEND];
+        const double mode = *blend;
+        *blend = (double)REDDO2D_BLEND_NORMAL;
+        render->pose.slots[slot].attachment = shown[slot];
+        // the blend code of a `slot` is a whole number from 0 to 3
+        answer = render_layer_put(render, at, RENDER_IMAGES, skeleton->slots[slot].name, (unsigned int)mode, 0u);
+        render->pose.slots[slot].attachment = REDDO2D_NONE;
+        *blend = mode;
+    }
+    for (unsigned int slot = 0u; slot < slots; slot += 1u)
+    {
+        unsigned int *const attachment = &render->pose.slots[slot].attachment;
+        *attachment = (shown[slot] != REDDO2D_NONE) ? shown[slot] : *attachment;
+    }
+    return ((answer == REDDO2D_READ) && (over != 0u))
+               ? render_layer_put(render, at, RENDER_OVERLAY, "bones", REDDO2D_BLEND_NORMAL, 0u)
+               : answer;
 }
 
 // The pose of the render at the frame `index` of the animation `animation` in the skin `skin`, for the file `at`. The
@@ -514,7 +662,8 @@ static unsigned int render_visited(ExportRender *render, const RenderFile *named
 {
     if (render->pass == RENDER_DRAW)
     {
-        return render_drawn(render, at, times);
+        return render_layered(render->settings) ? render_layers_drawn(render, at)
+                                                : render_frame_drawn(render, named, at, times);
     }
     RenderFile *const file = &render->files[at];
     if (file->frames == 0u)
@@ -690,7 +839,7 @@ unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args)
                             .art = &sheet->art, .owner = args->owner, .line_out = args->line_out);
     }
     *args->step_out = (answer == REDDO2D_READ) ? REDDO2D_SHEET_BAKE : *args->step_out;
-    const int data = (settings->format < REDDO2D_FORMAT_GIF) || (settings->format == REDDO2D_FORMAT_PSD);
+    const int data = settings->format < REDDO2D_FORMAT_GIF;
     answer = ((answer == REDDO2D_READ) && data) ? REDDO2D_UNKNOWN : answer;
     answer = ((answer == REDDO2D_READ) && !(settings->fps > 0.0)) ? REDDO2D_RANGE : answer;
     ExportRender *const render =

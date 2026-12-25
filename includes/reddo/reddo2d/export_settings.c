@@ -307,7 +307,7 @@ void reddo2d_export_settings_begun(const Reddo2dExportSettingsCfg *args)
     settings->nonessential = binary ? 0u : 1u;
     settings->fps = (args->format == REDDO2D_FORMAT_GIF) ? 50.0 : settings->fps;
     settings->encoding = (args->format == REDDO2D_FORMAT_PSD) ? REDDO2D_ENCODING_RLE : REDDO2D_ENCODING_PNG;
-    settings->output_type = (args->format == REDDO2D_FORMAT_PSD) ? REDDO2D_OUTPUT_LAYERS : REDDO2D_OUTPUT_FILE;
+    settings->output_type = REDDO2D_OUTPUT_FILE;
 }
 
 const char *reddo2d_export_settings_class(const Reddo2dExportSettingsCfg *args)

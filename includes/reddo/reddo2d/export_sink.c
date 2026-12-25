@@ -10,6 +10,7 @@
 #include "../../formats/jpeg/jpeg_write.h"
 #include "../../formats/mov/mov.h"
 #include "../../formats/png/apng.h"
+#include "../../formats/psd/psd.h"
 #include "../../platform/platform_pool.h"
 #include "../../raster/raster_straight.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -27,6 +28,11 @@ _Static_assert((AVI_HEAD_BYTES <= 256u) && (MOV_HEAD_BYTES <= 256u) && (APNG_HEA
                    (GIF_HEAD_BYTES <= 256u),
                "export_sink.c: the room of a head must hold the head of each format");
 #define SINK_HEAD_BYTES 256u
+
+_Static_assert((PSD_NORMAL == REDDO2D_BLEND_NORMAL) && (PSD_ADDITIVE == REDDO2D_BLEND_ADDITIVE) &&
+                   (PSD_MULTIPLY == REDDO2D_BLEND_MULTIPLY) && (PSD_SCREEN == REDDO2D_BLEND_SCREEN) &&
+                   (PSD_HEAD_BYTES <= SINK_HEAD_BYTES),
+               "export_sink.c: the blend codes of a slot must be those of a layer, and the head must fit its room");
 
 // 1 where the format or the encoding of `settings` writes each frame as JPEG
 static int sink_jpeg(const Reddo2dExportSettings *settings)
@@ -56,6 +62,21 @@ static unsigned int sink_dither(double share)
     return sink_whole(share * (double)GIF_DITHER_FULL, 0u, GIF_DITHER_FULL);
 }
 
+// the encoding of the layers of a PSD. A setting that a PSD does not have gives RLE, the default of Spine
+static unsigned int sink_layered(const Reddo2dExportSettings *settings)
+{
+    return (settings->encoding == REDDO2D_ENCODING_RAW)    ? PSD_RAW
+           : (settings->encoding == REDDO2D_ENCODING_ZLIB) ? PSD_ZLIB
+                                                           : PSD_RLE;
+}
+
+// the answer of the encoder of a PSD as an answer of this grammar
+static unsigned int sink_psd_answer(unsigned int answer)
+{
+    static const unsigned int s_answers[4] = {REDDO2D_READ, REDDO2D_RANGE, REDDO2D_TOO_LARGE, REDDO2D_NO_CELL};
+    return s_answers[answer & 3u];
+}
+
 unsigned long long reddo2d_export_sink_room(const Reddo2dExportSinkCfg *args)
 {
     const Reddo2dExportSettings *const settings = args->settings_read;
@@ -63,6 +84,13 @@ unsigned long long reddo2d_export_sink_room(const Reddo2dExportSinkCfg *args)
     if (settings->format == REDDO2D_FORMAT_GIF)
     {
         bound = EMBED_CALL(formats_gif.frame_bound, GifCfg, .width = args->width, .height = args->height);
+    }
+    else if (settings->format == REDDO2D_FORMAT_PSD)
+    {
+        // the merged image, then the record of a layer, then its channels
+        const PsdCfg psd = {.width = args->width, .height = args->height, .encoding = sink_layered(settings)};
+        const unsigned long long layer = formats_psd.layer_bound(&psd);
+        bound = (layer == 0ULL) ? 0ULL : (formats_psd.merged_bound(&psd) + PSD_RECORD_BYTES + layer);
     }
     else if (sink_jpeg(settings))
     {
@@ -106,7 +134,8 @@ unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args)
                                 .width = args->width,
                                 .height = args->height,
                                 .frames = args->frames,
-                                .sizes = args->sizes};
+                                .sizes = args->sizes,
+                                .names = args->names};
     if (!EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = sink->path, .src = args->path, .cap = REDDO2D_ART_PATH))
     {
         return REDDO2D_TEXT_LONG;
@@ -123,6 +152,15 @@ unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args)
     {
         // the head of a video goes over these bytes at the close
         size = (settings->format == REDDO2D_FORMAT_AVI) ? AVI_HEAD_BYTES : MOV_HEAD_BYTES;
+    }
+    if (settings->format == REDDO2D_FORMAT_PSD)
+    {
+        // the head goes over these bytes at the close, and each record goes to its place with its layer
+        const unsigned long long start =
+            EMBED_CALL(formats_psd.start, PsdCfg, .layers = args->frames, .names = args->names);
+        const unsigned int written = (start != 0ULL) ? sink_grown(sink, head, PSD_HEAD_BYTES) : REDDO2D_TOO_LARGE;
+        sink->at = start;
+        return written;
     }
     if (answer != GIF_WRITTEN)
     {
@@ -253,6 +291,81 @@ static unsigned int sink_apng_put(const Reddo2dExportSinkCfg *args)
     return answer;
 }
 
+// The layer of a PSD put, or its merged image
+static unsigned int sink_psd_put(const Reddo2dExportSinkCfg *args)
+{
+    Reddo2dExportSink *const sink = args->sink;
+    unsigned int sizes[PSD_CHANNELS] = {0u, 0u, 0u, 0u};
+    unsigned long long size = 0ULL;
+    PsdCfg psd = {.width = sink->width,
+                  .height = sink->height,
+                  .layers = sink->frames,
+                  .names = sink->names,
+                  .encoding = sink_layered(sink->settings),
+                  .layer = sink->put,
+                  .name = args->name,
+                  .blend = args->blend,
+                  .shown = (args->hidden == 0u) ? 1u : 0u,
+                  .sizes = sizes,
+                  .raster = args->raster,
+                  .out = args->out,
+                  .room = args->room,
+                  .size_out = &size};
+    const unsigned long long merged = formats_psd.merged_bound(&psd);
+    const size_t pixels = (size_t)args->raster->width * args->raster->height;
+    for (size_t at = 0u; at < pixels; at += 1u)
+    {
+        args->raster->pixels[at] = raster_straight(args->raster->pixels[at]);
+    }
+    unsigned int answer = REDDO2D_READ;
+    if (sink->merged == 0ULL)
+    {
+        answer = sink_psd_answer(formats_psd.merged(&psd));
+        sink->merged = size;
+    }
+    if ((answer != REDDO2D_READ) || (args->merged != 0u))
+    {
+        return answer;
+    }
+    // the channels go first, as the record holds their bytes
+    unsigned char *const record = args->out + merged;
+    psd.out = record + PSD_RECORD_BYTES;
+    psd.room = args->room - merged - PSD_RECORD_BYTES;
+    answer = (sink->put < sink->frames) ? sink_psd_answer(formats_psd.layer(&psd)) : REDDO2D_RANGE;
+    answer = (answer == REDDO2D_READ) ? sink_grown(sink, psd.out, size) : answer;
+    sink->channels += size;
+    psd.out = record;
+    psd.room = PSD_RECORD_BYTES;
+    answer = (answer == REDDO2D_READ) ? sink_psd_answer(formats_psd.record(&psd)) : answer;
+    answer = ((answer == REDDO2D_READ) && !platform_file_written_at(sink->path, formats_psd.place(&psd), record, size))
+                 ? REDDO2D_UNWRITTEN
+                 : answer;
+    sink->put += 1u;
+    return answer;
+}
+
+// the end of a PSD, its merged image and its head
+static unsigned int sink_psd_closed(const Reddo2dExportSinkCfg *args)
+{
+    Reddo2dExportSink *const sink = args->sink;
+    unsigned char end[SINK_HEAD_BYTES];
+    unsigned long long size = 0ULL;
+    PsdCfg psd = {.width = sink->width,
+                  .height = sink->height,
+                  .layers = sink->frames,
+                  .names = sink->names,
+                  .bytes = sink->channels,
+                  .out = end,
+                  .room = sizeof(end),
+                  .size_out = &size};
+    unsigned int answer = sink_psd_answer(formats_psd.end(&psd));
+    answer = (answer == REDDO2D_READ) ? sink_grown(sink, end, size) : answer;
+    answer = (answer == REDDO2D_READ) ? sink_grown(sink, args->out, sink->merged) : answer;
+    answer = (answer == REDDO2D_READ) ? sink_psd_answer(formats_psd.head(&psd)) : answer;
+    return ((answer == REDDO2D_READ) && !platform_file_written_at(sink->path, 0ULL, end, size)) ? REDDO2D_UNWRITTEN
+                                                                                                : answer;
+}
+
 unsigned int reddo2d_export_sink_put(const Reddo2dExportSinkCfg *args)
 {
     Reddo2dExportSink *const sink = args->sink;
@@ -281,6 +394,10 @@ unsigned int reddo2d_export_sink_put(const Reddo2dExportSinkCfg *args)
         answer = sink_video_put(args);
         sink->put += args->times;
         return answer;
+    }
+    if (format == REDDO2D_FORMAT_PSD)
+    {
+        return sink_psd_put(args);
     }
     answer = sink_encoded(args, 0u, &size);
     sink->put += 1u;
@@ -362,6 +479,10 @@ unsigned int reddo2d_export_sink_closed(const Reddo2dExportSinkCfg *args)
     if ((format == REDDO2D_FORMAT_AVI) || (format == REDDO2D_FORMAT_MOV))
     {
         return sink_video_closed(args);
+    }
+    if (format == REDDO2D_FORMAT_PSD)
+    {
+        return sink_psd_closed(args);
     }
     if (format == REDDO2D_FORMAT_GIF)
     {

@@ -11,8 +11,11 @@ typedef struct Reddo2dExportSinkCfg Reddo2dExportSinkCfg;
 
 // An open file. It holds its settings, its path and its size. Then come the frames that it takes, the frames that it
 // has, and the times of those frames. A frame of a video counts once for each of its times. Then come the bytes of each
-// frame of a video, and the bytes of the file. Last is the time of the next frame in the parts of a second of the
-// format
+// frame of a video, and the bytes of the file. Then comes the time of the next frame in the parts of a second of the
+// format.
+//
+// The last ones are for a PSD. First is the most bytes of the name of a layer. Then come the bytes of the channels of
+// all layers, and the bytes of the merged image. That image waits at the start of `out` from its put to the close
 typedef struct
 {
     const Reddo2dExportSettings *settings;
@@ -25,6 +28,9 @@ typedef struct
     unsigned int *sizes;
     unsigned long long at;
     unsigned long long shown;
+    unsigned int names;
+    unsigned long long channels;
+    unsigned long long merged;
 } Reddo2dExportSink;
 
 // The room of one frame of `width` by `height` of the format of `settings_read`. It is 0 for a size or a setting that
@@ -33,11 +39,16 @@ unsigned long long reddo2d_export_sink_room(const Reddo2dExportSinkCfg *args);
 // The end of the name of a file of `settings_read`, such as `.gif`
 const char *reddo2d_export_sink_extension(const Reddo2dExportSinkCfg *args);
 // The file `path` begun as `sink` for `frames` frames of `width` by `height`. A video keeps the bytes of each frame at
-// `sizes`, which has room for them. The answer is REDDO2D_READ, or a refusal
+// `sizes`, which has room for them. A PSD takes each frame as a layer, whose name has `names` bytes at most. The answer
+// is REDDO2D_READ, or a refusal
 unsigned int reddo2d_export_sink_opened(const Reddo2dExportSinkCfg *args);
 // The raster `raster` put as the next frame of `sink`. The colors of its pixels carry their alpha, and the call can
 // change them. The frame stays for `times` frames, 1 at least. `out` has the `room` bytes of reddo2d_export_sink_room.
-// The answer is REDDO2D_READ, REDDO2D_UNWRITTEN, or a refusal of the encoder
+// The answer is REDDO2D_READ, REDDO2D_UNWRITTEN, or a refusal of the encoder.
+//
+// For a PSD, `name` is the name of the layer, and `blend` is the REDDO2D_BLEND_* of its `slot`. The layer shows where
+// `hidden` is 0. A raster with `merged` is the merged image and no layer, and it goes first. Without one, the first
+// layer is the merged image too. Each call and the close take the same `out`
 unsigned int reddo2d_export_sink_put(const Reddo2dExportSinkCfg *args);
 // the file of `sink` closed after its last frame, with `out` as for the call above
 unsigned int reddo2d_export_sink_closed(const Reddo2dExportSinkCfg *args);
@@ -53,6 +64,11 @@ struct Reddo2dExportSinkCfg
     unsigned int *sizes;
     Raster *raster;
     unsigned int times;
+    unsigned int names;
+    const char *name;
+    unsigned int blend;
+    unsigned int hidden;
+    unsigned int merged;
     unsigned char *out;
     unsigned long long room;
     const CellOwner *owner;
