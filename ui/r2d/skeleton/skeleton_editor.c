@@ -41,6 +41,7 @@
 #include "skeleton_frame_outline.h"
 #include "skeleton_graph_store.h"
 #include "skeleton_key_mark.h"
+#include "skeleton_key_type.h"
 #include "skeleton_media.h"
 #include "skeleton_physics.h"
 #include "skeleton_plot.h"
@@ -18356,6 +18357,8 @@ static void sheet_rows_put(const Reddo2dSkeleton *skeleton, unsigned int animati
     EMBED_CALL(r2d_skeleton_sheet_row.keyed, R2dSkeletonSheetRowCfg, .skeleton_read = skeleton, .keys_read = keys,
                .count = keys_count, .lines_read = editor->selection, .lines = editor->selections,
                .keys_out = editor->keys);
+    EMBED_CALL(r2d_skeleton_key_type.mixed, R2dSkeletonKeyTypeCfg, .rows_read = editor->sheet, .rows = rows_count,
+               .keys_out = editor->keys, .keys = keys_count, .owner = g_skeleton_owner);
     editor->sheet_rows = rows_count;
     editor->key_count = keys_count;
 }

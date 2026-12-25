@@ -1150,6 +1150,11 @@ of Spine, as in `Rotate` and `Attach: mouth`, with the item after the colon. A d
 `slot` and the attachment there. A collapsed bone shows each key under it. An expanded bone shows only the keys that
 several of its rows have at one frame.
 
+Each type of key has a color of its own, as in Spine. Rotate is green, Translate blue, Scale red and Shear yellow. Keys
+of several types at one frame of the overview or of a bone are white. A selected key has a ring round it, and the line
+to its next key takes the color of the ring. A curve of the Graph has the color of its keys. The curves of a color key
+take the red, the green and the blue that they key.
+
 A line joins two keys of a timeline. The line is straight for linear, dotted for stepped, and bent for bezier. An
 expanded row stays expanded at each new bake.
 

@@ -265,12 +265,13 @@ unsigned int skeletonview_sheet_swept(const SkeletonviewCtx *args)
 }
 
 // The line from the key `at` to the next key of its row, in the middle of the row `rect`. It is straight for linear,
-// dotted for stepped, and bent up for bezier
+// dotted for stepped, and bent up for bezier. The line of a selected key has the signal color
 EMBED_INLINE void sheet_curve_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const Palette *const palette = work->palette;
     const R2dSkeletonSheetKey *const keys = args->shown->keys;
+    const Color color = (keys[args->at].selected != 0u) ? palette->signal : palette->text_2;
     const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_KEY) / 2;
     const int from = EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = args->laid,
                                 .place = r2d_skeleton_key_frames(&keys[args->at])) +
@@ -291,15 +292,14 @@ EMBED_INLINE void sheet_curve_draw(const SkeletonviewCtx *args)
     {
         for (int x = from + ((left > from) ? (((left - from) + 2) / 3 * 3) : 0); x < right; x += 3)
         {
-            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){x, y, 1, 1},
-                       .color = palette->text_2);
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){x, y, 1, 1}, .color = color);
         }
         return;
     }
     if (keys[args->at].curve != REDDO2D_CURVE_BEZIER)
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){left, y, right - left, 1},
-                   .color = palette->text_2);
+                   .color = color);
         return;
     }
     // the bend is a parabola over eight lines, as high as a third of the row
@@ -313,7 +313,7 @@ EMBED_INLINE void sheet_curve_draw(const SkeletonviewCtx *args)
         const int x1 = from + (int)arith_round_f32(share * (float)(to - from));
         const int y1 = y - (int)arith_round_f32(4.0f * rise * share * (1.0f - share));
         EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = work->raster, .x0 = x0, .y0 = y0, .x1 = x1,
-                   .y1 = y1, .color = palette->text_2, .clip = clip);
+                   .y1 = y1, .color = color, .clip = clip);
         x0 = x1;
         y0 = y1;
     }
@@ -353,8 +353,18 @@ EMBED_INLINE void sheet_name_draw(const SkeletonviewCtx *args)
                .color = timeline ? palette->text_2 : palette->text);
 }
 
+// The square of `pixels` a side round the place `x` of the keys, in the middle of `rect`, in the color `color`
+EMBED_INLINE void sheet_square_draw(const SkeletonviewCtx *args)
+{
+    const int side = args->pixels;
+    const Rect square = {args->x - (side / 2), args->rect.y + ((args->rect.height - side) / 2), side, side};
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = args->work,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = square, .other = args->laid->keys),
+               .color = args->color);
+}
+
 // The keys of the row `at` in `rect`, each a square in the column of its frame, after the lines of a timeline's curves.
-// Each selected key stands in the signal color, and each other in the link color
+// The type of a key gives its color, and a selected key has a ring of the signal color round it
 EMBED_INLINE void sheet_keys_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -373,11 +383,17 @@ EMBED_INLINE void sheet_keys_draw(const SkeletonviewCtx *args)
         const R2dSkeletonSheetKey *const key = &shown->keys[at];
         const int x = EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = args->laid,
                                  .place = r2d_skeleton_key_frames(key));
-        const Rect square = {x - (side / 2), args->rect.y + ((args->rect.height - side) / 2), side, side};
-        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
-                   .rect =
-                       EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = square, .other = args->laid->keys),
-                   .color = (key->selected != 0u) ? palette->signal : palette->link);
+        const Color color = skeletonview_key_color(palette, key->type);
+        if (key->selected != 0u)
+        {
+            // the ground between the ring and the key keeps the two apart, as the ring can have the color of the key
+            EMBED_CALL(sheet_square_draw, SkeletonviewCtx, .work = work, .laid = args->laid, .rect = args->rect, .x = x,
+                       .pixels = side + 6, .color = palette->signal);
+            EMBED_CALL(sheet_square_draw, SkeletonviewCtx, .work = work, .laid = args->laid, .rect = args->rect, .x = x,
+                       .pixels = side + 2, .color = palette->well);
+        }
+        EMBED_CALL(sheet_square_draw, SkeletonviewCtx, .work = work, .laid = args->laid, .rect = args->rect, .x = x,
+                   .pixels = side, .color = color);
     }
 }
 

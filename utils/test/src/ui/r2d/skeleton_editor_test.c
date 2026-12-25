@@ -498,9 +498,12 @@ static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   (cursor.line == 16ULL),
               "a press on a key selects it, shows its frame, and puts the cursor on its statement");
     drawn(raster, work, frame, palette);
-    cli_check((pixel_at(raster, sheet_frame_x(frame, 2u), row_y) == palette->signal) &&
-                  (pixel_at(raster, sheet_frame_x(frame, 0u), row_y) == palette->link),
-              "the selected key stands in the signal color, and another key in the link color");
+    const int ring_x = (R2D_SKELETONVIEW_KEY / 2) + 2;
+    cli_check((pixel_at(raster, sheet_frame_x(frame, 2u), row_y) == palette->mark[1]) &&
+                  (pixel_at(raster, sheet_frame_x(frame, 2u) - ring_x, row_y) == palette->signal) &&
+                  (pixel_at(raster, sheet_frame_x(frame, 0u), row_y) == palette->mark[1]) &&
+                  (pixel_at(raster, sheet_frame_x(frame, 0u) + ring_x, row_y) == palette->well),
+              "a key of rotate is green, and the selected key has a ring of the signal color");
     const int mark_x = rect.x + 2;
     cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = mark_x, .y = row_y) ==
                   R2D_SKELETONVIEW_MARKS + 1u,
@@ -1388,17 +1391,17 @@ static void repeat_checked(Raster *raster, Work *work, const WindowFrame *frame,
     plot_point(plot, after, &place[0], &place[1]);
     plot_point(plot, before, &place[2], &place[3]);
     drawn(raster, work, frame, palette);
-    cli_check((shown_read().span->frames == 2u) && column_holds(raster, place[0], place[1], palette->link) &&
-                  column_holds(raster, place[2], place[3], palette->link),
+    cli_check((shown_read().span->frames == 2u) && column_holds(raster, place[0], place[1], palette->mark[1]) &&
+                  column_holds(raster, place[2], place[3], palette->mark[1]),
               "with the loop off, the setup pose holds before the first key and the last value after the last key");
     static Color kept[2][PLOT_ROWS];
     plot_column_kept(raster, plot, place[0], kept[0]);
     plot_column_kept(raster, plot, place[2], kept[1]);
     (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_LOOP);
     drawn(raster, work, frame, palette);
-    cli_check(shown_read().loop && (plot_column_changed(raster, plot, place[0], kept[0], palette->link) > 0) &&
-                  (plot_column_changed(raster, plot, place[2], kept[1], palette->link) > 0) &&
-                  !column_holds(raster, place[0], place[1], palette->link),
+    cli_check(shown_read().loop && (plot_column_changed(raster, plot, place[0], kept[0], palette->mark[1]) > 0) &&
+                  (plot_column_changed(raster, plot, place[2], kept[1], palette->mark[1]) > 0) &&
+                  !column_holds(raster, place[0], place[1], palette->mark[1]),
               "with the loop on, the curve stands dim before and after the animation");
     if (!looped)
     {
@@ -2220,11 +2223,11 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     plot_point(plot, last, &last_x, &last_y);
     plot_point(plot, start, &start_x, &start_y);
     drawn(raster, work, frame, palette);
-    cli_check(column_holds(raster, middle_x, middle_y, palette->link) &&
+    cli_check(column_holds(raster, middle_x, middle_y, palette->mark[1]) &&
                   (pixel_at(raster, last_x, last_y) == palette->signal) &&
                   (pixel_at(raster, start_x + 2, start_y + 2) == palette->text) &&
                   (pixel_at(raster, start_x, plot.y + 2) == palette->signal),
-              "the curve is a line in the link color, the selected key is in the signal color, and the frame on show "
+              "the curve of rotate is a green line, the selected key is in the signal color, and the frame on show "
               "is a line");
     repeat_checked(raster, work, frame, palette);
     cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = middle_x, .y = middle_y) ==
@@ -2237,7 +2240,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     (void)pressed(work, frame, R2D_SKELETONVIEW_DOTS + 2u);
     drawn(raster, work, frame, palette);
     cli_check((shown_read().graph[2].shown == 0u) && (shown_read().graph[1].shown == 0u) &&
-                  !column_holds(raster, middle_x, middle_y, palette->link),
+                  !column_holds(raster, middle_x, middle_y, palette->mark[1]),
               "a press on the dot of the curve hides it");
     (void)pressed(work, frame, R2D_SKELETONVIEW_DOTS + 1u);
     cli_check(shown_read().graph[2].shown == 1u, "a press on the dot of the bone shows its curves");

@@ -4,6 +4,7 @@
 #include "skeleton_sheet_row.h"
 
 #include "../../../includes/reddo/reddo2d/dopesheet_row.h"
+#include "skeleton_key_type.h"
 #include "skeleton_sorted.h"
 
 void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args)
@@ -54,9 +55,15 @@ void r2d_skeleton_sheet_row_keyed(const R2dSkeletonSheetRowCfg *args)
         const Reddo2dDopesheetKey *const from = &args->keys_read[at];
         const int selected = EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->lines_read,
                                         .count = args->lines, .bytes = sizeof(unsigned int), .name = from->line);
+        const Reddo2dKey *const key = &args->skeleton_read->keys[from->key];
         args->keys_out[at] = (R2dSkeletonSheetKey){
-            from->frame, from->curve,
-            from->line,  (unsigned int)selected,
-            from->part,  row_key_item(args->skeleton_read, &args->skeleton_read->keys[from->key])};
+            .frame = from->frame,
+            .curve = from->curve,
+            .line = from->line,
+            .selected = (unsigned int)selected,
+            .part = from->part,
+            .item = row_key_item(args->skeleton_read, key),
+            .type = EMBED_CALL(r2d_skeleton_key_type.of, R2dSkeletonKeyTypeCfg, .skeleton_read = args->skeleton_read,
+                               .timeline = key->timeline, .target = key->target)};
     }
 }

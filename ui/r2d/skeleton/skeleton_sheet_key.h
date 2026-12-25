@@ -6,8 +6,9 @@
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 
 // A key of the Dopesheet: its frame, its curve to the next key of its timeline, and the line of its statement from 1.
-// Then 1 where the selection holds it, else 0, and the parts that it stands after its frame (dopesheet.h). Last, the
-// line of the statement of its item, 0 for the draw order (dopesheet_row.h)
+// Then 1 where the selection holds it, else 0, and the parts that it stands after its frame (dopesheet.h). Next,
+// the line of the statement of its item, 0 for the draw order (dopesheet_row.h). Last, its type, which gives its color
+// (skeleton_key_type.h)
 typedef struct
 {
     unsigned int frame;
@@ -16,6 +17,7 @@ typedef struct
     unsigned int selected;
     unsigned int part;
     unsigned int item;
+    unsigned int type;
 } R2dSkeletonSheetKey;
 
 // the place of the key `key` as a count of frames

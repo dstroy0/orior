@@ -7,6 +7,7 @@
 // color of its value. Each key is a square on its curve, and the selected key stands in the signal color. A key of a
 // bezier joins its handles by lines. A line of the signal color marks the frame on show. The wheel zooms the plot round
 // the pointer, and scrolls the names
+#include "../skeleton/skeleton_key_type.h"
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -20,14 +21,13 @@ static const unsigned int s_steps[GRAPH_STEPS] = {1u, 2u, 5u, 10u, 20u, 50u, 100
 #define GRAPH_LINES 64u
 #define GRAPH_PLACES 4u
 
-// The color of the curve `at` of a key of `length` curves. One curve takes the link color. Else x and red take the
-// red of a failed dot, and y and green the green of a dot that is up. Blue takes the link color, and alpha the second
-// text color
-EMBED_INLINE Color graph_color(const SkeletonviewCtx *args)
+// The color of the curve of the row `row`. The type of its keys gives it, as in Spine. The curves of a color key take
+// the red, the green and the blue that they key, and alpha takes the second text color
+static Color graph_color(const Palette *palette, const R2dSkeletonGraphRow *row)
 {
-    const Palette *const palette = args->work->palette;
     const Color colors[4] = {palette->dot_failed, palette->dot_up, palette->link, palette->text_2};
-    return (args->length <= 1ULL) ? palette->link : colors[args->at % 4u];
+    const int colored = (row->type == R2D_SKELETON_KEY_RGBA) || (row->type == R2D_SKELETON_KEY_RGB);
+    return colored ? colors[row->value % 4u] : skeletonview_key_color(palette, row->type);
 }
 
 // the row of the Graph at the place `y` of the names, from the first row on show, and the count of rows past the last
@@ -286,7 +286,7 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
     const Palette *const palette = work->palette;
     const R2dSkeletonEditorShown *const shown = args->shown;
     const R2dSkeletonGraphRow *const row = &shown->graph[args->at];
-    const Color color = EMBED_CALL(graph_color, SkeletonviewCtx, .work = work, .at = row->value, .length = row->curves);
+    const Color color = graph_color(palette, row);
     // the curve in the store stands dim behind the curve on show
     const SkeletonviewCtx dim = {.work = work, .shown = shown, .laid = args->laid, .color = palette->text_3};
     for (unsigned int at = 1u; shown->graph_storing && (at < row->stored_points); at += 1u)
@@ -346,9 +346,7 @@ EMBED_INLINE void graph_name_draw(const SkeletonviewCtx *args)
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_KEY);
     const Rect dot = {rect.x + ((rect.height - side) / 2), rect.y + ((rect.height - side) / 2), side, side};
     const int curve = row->kind == REDDO2D_DOPESHEET_TIMELINE;
-    const Color color =
-        curve ? EMBED_CALL(graph_color, SkeletonviewCtx, .work = work, .at = row->value, .length = row->curves)
-              : palette->text;
+    const Color color = curve ? graph_color(palette, row) : palette->text;
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = dot, .color = palette->line);
     if (row->shown != 0u)
     {

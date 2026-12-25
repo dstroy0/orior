@@ -26,7 +26,8 @@ typedef struct R2dSkeletonCurvesCfg R2dSkeletonCurvesCfg;
 // values of the curve at rest, in the units of its keys: the default of Spine, then the setup pose (skeleton.h).
 //
 // Last come its item, a place of the table of names, and the place of the attachment that it keys. Each is
-// REDDO2D_NONE where the row has none. The line of the statement of the item ends the record (dopesheet_row.h)
+// REDDO2D_NONE where the row has none. The line of the statement of the item follows (dopesheet_row.h). The type of its
+// keys ends the record (skeleton_key_type.h)
 typedef struct
 {
     unsigned int kind;
@@ -47,6 +48,7 @@ typedef struct
     unsigned int target;
     unsigned int attachment;
     unsigned int item;
+    unsigned int type;
 } R2dSkeletonGraphRow;
 
 // a point of a curve of the Graph: its frame and its value
