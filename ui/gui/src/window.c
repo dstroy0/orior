@@ -109,6 +109,7 @@
 #include "runs.h"
 #include "search.h"
 #include "structure.h"
+#include "theme_image.h"
 #include "window_frame.h"
 #include "window_ground.h"
 #include "window_internal.h"
@@ -438,8 +439,7 @@ void gui_window_end(const GuiWindowCfg *args)
     args->window->busy.under_saved = 0;
     args->window->busy.displayed = 0;
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &args->window->tab_buttons);
-    args->window->theme_image = (Raster){0};
-    args->window->theme_image_path[0] = '\0';
+    EMBED_CALL(gui_theme_image.reset, ThemeImageCfg);
     EMBED_CALL(gui_preferences_view.end, GuiPreferencesViewCfg, .view = &args->window->preferences_view);
     args->window->dialog_raster.pixels = NULL;
     args->window->dialog_raster.width = 0u;
@@ -8402,77 +8402,6 @@ static int window_item_checked(const CommandLineItem *item)
 // The themes. The CLI holds them and runs their commands (command_line/theme_commands.h). The window draws the theme
 // that shows over the colors of the scheme and of the settings, with its image behind the editor
 
-// The PNG file at `name` read into the raster of the theme's image. The raster sits in its part of the window's block,
-// at most the largest monitor's size. 1, or 0 with a notice of why and the raster's pixels as they were
-EMBED_INLINE int window_theme_image_read(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    // the largest monitor, or the window where the system tells no monitor
-    const unsigned int width_max = (window->display_width != 0u) ? window->display_width : window->raster->width;
-    const unsigned int height_max = (window->display_height != 0u) ? window->display_height : window->raster->height;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    int read = 1;
-    if (window->theme_image.pixels == NULL)
-    {
-        read = EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &window->theme_image, .width = width_max,
-                          .height = height_max, .part = BLOCK_THEME_IMAGE) &&
-               (window->theme_image.pixels != NULL);
-        window->theme_image.width = 0u;
-        window->theme_image.height = 0u;
-        if (!read)
-        {
-            window->theme_image.pixels = NULL;
-            command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
-                                                   .out = &err_msg,
-                                                   .names = (const char *const[]){"what"},
-                                                   .values = (const char *const[]){args->name},
-                                                   .count = 1u});
-        }
-    }
-    if (!read)
-    {
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->name, .failed = 1});
-        return 0;
-    }
-    if (!cli_theme_image_read(&(CliThemeImageCfg){
-            .path = args->name, .raster = &window->theme_image, .width_max = width_max, .height_max = height_max}))
-    {
-        return 0;
-    }
-    VerbaLinea path = {window->theme_image_path, sizeof(window->theme_image_path), 0ULL};
-    mmgr_line_put(&path, args->name);
-    (void)mmgr_line_finish(&path);
-    return 1;
-}
-
-// The raster of the theme's image made to follow the chosen theme. The call reads the theme's image where its path is
-// not the path of the raster's pixels. Where the theme has no image, the raster's pages go back to the system. A read
-// that fails keeps the path, and the raster then shows nothing until the theme's image changes
-EMBED_INLINE void window_theme_image_follow(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const CliTheme *const theme = cli_theme_commands_displayed();
-    const char *const image = (theme != NULL) ? theme->image : "";
-    if (cellul.eq(&(CatenaFinitaCfg){.src = image, .other = window->theme_image_path, .cap = CLI_THEME_IMAGE}))
-    {
-        return;
-    }
-    if ((image[0] == '\0') || !EMBED_CALL(window_theme_image_read, GuiWindowCtx, .window = window, .name = image))
-    {
-        if (image[0] == '\0')
-        {
-            EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_THEME_IMAGE, .segment = 0u);
-            window->theme_image.pixels = NULL;
-        }
-        window->theme_image.width = 0u;
-        window->theme_image.height = 0u;
-        VerbaLinea path = {window->theme_image_path, sizeof(window->theme_image_path), 0ULL};
-        mmgr_line_put(&path, image);
-        (void)mmgr_line_finish(&path);
-    }
-}
-
 // the row of Preferences whose key is `key` given the value `value`, where one is
 static void window_preference_row_value(const GuiWindowCtx *args)
 {
@@ -8552,7 +8481,10 @@ static void window_palette_rebuild(const GuiWindowCtx *args)
                    .color = accent);
     }
     EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = theme);
-    EMBED_CALL(window_theme_image_follow, GuiWindowCtx, .window = window);
+    // the largest monitor, or the window where the system tells no monitor
+    EMBED_CALL(gui_theme_image.follow, ThemeImageCfg,
+               .width_max = (window->display_width != 0u) ? window->display_width : window->raster->width,
+               .height_max = (window->display_height != 0u) ? window->display_height : window->raster->height);
     // The palette is the same object with new colors. Thus each half of the split reads the colors of its names again
     window->editor.colored_palette = NULL;
     window->beside.colored_palette = NULL;

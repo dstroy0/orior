@@ -51,6 +51,7 @@
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
 #include "../../../../../ui/gui/src/run.h"
+#include "../../../../../ui/gui/src/theme_image.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
 #include "embed_types.h"
@@ -2601,7 +2602,8 @@ static void theme_image_checked(void)
                   (cli_theme_commands_state()->chosen == before) &&
                   cellul.has(&(CatenaFinitaCfg){
                       .src = theme_at(before)->image, .other = "red.png", .cap = CLI_THEME_IMAGE, .other_cap = 8u}) &&
-                  (theme_at(before)->image_share == CLI_THEME_IMAGE_SHARE) && (s_window.theme_image.width == 2u),
+                  (theme_at(before)->image_share == CLI_THEME_IMAGE_SHARE) &&
+                  (EMBED_CALL(gui_theme_image.raster, ThemeImageCfg)->width == 2u),
               "theme-image reads the tree's PNG into a new theme from the scheme's colors");
     const Color tenth = editor_corner();
     cli_check((RED_OF(tenth) > RED_OF(ground)) && (GREEN_OF(tenth) <= GREEN_OF(ground)) &&
@@ -2617,10 +2619,10 @@ static void theme_image_checked(void)
     cli_check(!asked("theme-image", "not.png") && !asked("theme-image", "gone.png") &&
                   cellul.has(&(CatenaFinitaCfg){
                       .src = theme_at(before)->image, .other = "red.png", .cap = CLI_THEME_IMAGE, .other_cap = 8u}) &&
-                  (s_window.theme_image.width == 2u),
+                  (EMBED_CALL(gui_theme_image.raster, ThemeImageCfg)->width == 2u),
               "a file that is no PNG, or is not there, is refused and the theme keeps its image");
     cli_check(asked("theme-image-remove", NULL) && (theme_at(before)->image[0] == '\0') &&
-                  (s_window.theme_image.pixels == NULL),
+                  (EMBED_CALL(gui_theme_image.raster, ThemeImageCfg)->pixels == NULL),
               "theme-image-remove takes the image off and gives its pages back");
     cli_check(editor_corner() == ground, "the frame draws the ground alone again");
     cli_check(asked("theme-delete", NULL) && (themes_now()->count == before), "the theme of the check goes");

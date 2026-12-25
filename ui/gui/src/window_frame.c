@@ -103,6 +103,7 @@
 #include "runs.h"
 #include "search.h"
 #include "structure.h"
+#include "theme_image.h"
 #include "window.h"
 #include "window_ground.h"
 #include "window_internal.h"
@@ -256,14 +257,16 @@ void window_theme_image_draw(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const CliTheme *const theme = cli_theme_commands_displayed();
     if ((theme == NULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = theme->image, .other = window->theme_image_path, .cap = CLI_THEME_IMAGE}))
+        !cellul.eq(&(CatenaFinitaCfg){
+            .src = theme->image, .other = EMBED_CALL(gui_theme_image.path, ThemeImageCfg), .cap = CLI_THEME_IMAGE}))
     {
         return;
     }
     const Rect places[2] = {window->frame.editor, window->frame.split};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        EMBED_CALL(window_backdrop.draw, BackdropCfg, .raster = window->raster, .image = &window->theme_image,
-                   .place = places[at], .percent = theme->image_share);
+        EMBED_CALL(window_backdrop.draw, BackdropCfg, .raster = window->raster,
+                   .image = EMBED_CALL(gui_theme_image.raster, ThemeImageCfg), .place = places[at],
+                   .percent = theme->image_share);
     }
 }

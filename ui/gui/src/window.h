@@ -276,8 +276,6 @@ typedef struct WindowWindow
     char plugin_accent[CLI_SCRIPTS_ACCENT];
     // The chosen theme's image as a raster in the window's block, at most the largest monitor's size. Then the path
     // that its pixels come from, empty where the raster holds none
-    Raster theme_image;
-    char theme_image_path[CLI_THEME_IMAGE];
     int system_scale;
     Buttons tab_buttons;
     const char *title;
