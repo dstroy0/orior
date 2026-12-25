@@ -76,6 +76,10 @@ static const unsigned int s_loop_counts[] = {2u, 1u, 3u, 5u, 0x40u};
 // that the cost of a turn is well above the launch that each run pays
 #define SASS_LOOP_TIMED 0x100000u
 
+// the threads of the one block that interface_ptx_probe launches, PROBE_THREADS of its header
+// (interface_ptx_probe_internal.h)
+#define SASS_RELATION_THREADS 256u
+
 // the max forms that the program keeps as ones that come back
 #define SASS_LOOPS_MAX 64u
 

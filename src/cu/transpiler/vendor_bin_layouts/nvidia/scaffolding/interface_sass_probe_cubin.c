@@ -98,8 +98,8 @@ unsigned int sass_cubin_text(const char *folder, const char *name, char *text, u
     return text_size;
 }
 
-int sass_cubin_kernel(const SassMachine *machine, const char *folder, const char *pattern, const char *text,
-                      const char *into, const char *kernel)
+int sass_cubin_code(const SassMachine *machine, const char *folder, const char *pattern, const unsigned char *code,
+                    unsigned long long code_size, const char *into, const char *kernel)
 {
     char path[1024];
     {
@@ -115,29 +115,15 @@ int sass_cubin_kernel(const SassMachine *machine, const char *folder, const char
     {
         return 0;
     }
-    const unsigned int instructions = sass_assemble_lines(machine, text, SASS_CONTROL_SAFE, s_code, sizeof(s_code));
-    if (instructions == 0u)
-    {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  cubin: ");
-            mmgr_line_put(output_line, into);
-            mmgr_line_put(output_line, " assembled nothing");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        return 0;
-    }
-    const unsigned long long code_size = 16ULL * instructions;
     CubinWrite written;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
     written.pattern = s_pattern;
     written.pattern_size = pattern_size;
     written.kernel = kernel;
-    written.code = s_code;
+    written.code = code;
     written.code_size = code_size;
     written.registers = cubin_registers_read(s_pattern, pattern_size, kernel);
-    written.exit_count = cubin_exits_find(s_code, code_size, sass_exit_encoding(machine), s_exits, SASS_EXITS);
+    written.exit_count = cubin_exits_find(code, code_size, sass_exit_encoding(machine), s_exits, SASS_EXITS);
     written.exits = s_exits;
     unsigned long long size = 0ULL;
     if (!cubin_write(&written, s_cubin, sizeof(s_cubin), &size))
@@ -153,6 +139,23 @@ int sass_cubin_kernel(const SassMachine *machine, const char *folder, const char
         (void)mmgr_line_finish(&buffer_line);
     }
     return sass_file_write(path, s_cubin, size);
+}
+
+int sass_cubin_kernel(const SassMachine *machine, const char *folder, const char *pattern, const char *text,
+                      const char *into, const char *kernel)
+{
+    const unsigned int instructions = sass_assemble_lines(machine, text, SASS_CONTROL_SAFE, s_code, sizeof(s_code));
+    if (instructions == 0u)
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  cubin: ");
+        mmgr_line_put(output_line, into);
+        mmgr_line_put(output_line, " assembled nothing");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+        return 0;
+    }
+    return sass_cubin_code(machine, folder, pattern, s_code, 16ULL * instructions, into, kernel);
 }
 
 int sass_cubin_from_text(const SassMachine *machine, const char *folder, const char *pattern, const char *text,

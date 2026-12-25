@@ -26,7 +26,7 @@ static int sass_list(const SassProbe *probe, const char *name, SassListing *list
 static void sass_operations_take(SassProbe *probe, const SassListing *listing);
 static void sass_form_print(const char *name, const SassListing *form, const SassListing *kernel_listing);
 static int sass_fields(const SassProbe *probe, const SassOperation *operation);
-static int sass_cubin_same(const SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same);
+static int sass_cubin_same(const SassProbe *probe, const char *name, unsigned int *same);
 static int sass_lane_written(const SassProbe *probe);
 static int sass_loop_main(const SassProbe *probe, const char *path);
 static int sass_questions_compile(SassProbe *probe);
@@ -236,7 +236,10 @@ int program_main(int count, char **arguments)
     unsigned int cubins = 0u;
     unsigned int same = 0u;
     unsigned int same_count = 0u;
-    same += sass_cubin_same(probe, &s_sass_machine, "kernel", &same_count) ? 1u : 0u;
+    same += (sass_cubin_round(&s_sass_machine, probe->folder, "kernel") &&
+             sass_cubin_same(probe, "kernel", &same_count))
+                ? 1u
+                : 0u;
     cubins += 1u;
     for (unsigned int number = 0u; number < probe->questions; number += 1u)
     {
@@ -247,7 +250,9 @@ int program_main(int count, char **arguments)
             mmgr_line_decimal(&buffer_line, number, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
-        same += sass_cubin_same(probe, &s_sass_machine, name, &same_count) ? 1u : 0u;
+        same +=
+            (sass_cubin_round(&s_sass_machine, probe->folder, name) && sass_cubin_same(probe, name, &same_count)) ? 1u
+                                                                                                                  : 0u;
         cubins += 1u;
     }
     {
@@ -740,15 +745,11 @@ static int sass_fields(const SassProbe *probe, const SassOperation *operation)
 // The queries: two containers the same, the lane written, the compiles counted,
 // the questions read and compiled, the loop and the queries run
 
-// the kernel `name`, written again from its own listing. The call then runs both cubins and compares their answers.
-// The return is 1 where the two answer the same. A written kernel that cubin_safe blocks from the part runs on
-// nothing, and adds one to `same`
-static int sass_cubin_same(const SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same)
+// The kernel `name` and the one written again from it, <name>_written.cubin. The call runs both cubins and compares
+// their answers. The return is 1 where the two answer the same. A written kernel that cubin_safe blocks from the part
+// runs on nothing, and adds one to `same`
+static int sass_cubin_same(const SassProbe *probe, const char *name, unsigned int *same)
 {
-    if (!sass_cubin_round(machine, probe->folder, name))
-    {
-        return 0;
-    }
     char path[1024];
     char was[256];
     char now[256];
@@ -1009,10 +1010,12 @@ static int sass_questions_compile(SassProbe *probe)
     return 1;
 }
 
-// The queries alone, against the machine file at `path`. The call compiles every question. Our assembler writes each
-// kernel again, and the call runs it beside the kernel of the toolchain. The own questions of the interface run in
-// code that no toolchain wrote, and the call weighs the codings. The machine comes from the tree, and the call does
-// not learn it again. It writes the classification of the system into the folder of the probe.
+// The queries alone, against the machine file at `path`. The call compiles every question.
+//
+// Our assembler writes again each place of a kernel that the machine file names. The call runs that kernel beside the
+// kernel of the toolchain. The questions of the relations then run in every form that the part answered for
+// (sass_cubin_relations). The machine comes from the tree, and the call does not learn it again. It writes the
+// classification of the system into the folder of the probe.
 //
 // Exit 0 where every kernel and every question answered as it specifies, and 1 where one did not. Exit 2 where the
 // machine file did not read, or nothing compiled
@@ -1042,8 +1045,31 @@ static int sass_queries_main(SassProbe *probe, const char *path)
             (void)mmgr_line_finish(&buffer_line);
         }
         const unsigned int was_same = same_count;
+        char into[40];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(into, sizeof(into));
+            mmgr_line_put(&buffer_line, name);
+            mmgr_line_put(&buffer_line, "_written");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        const int listed = sass_list(probe, name, &s_sass_form);
+        const unsigned int stored = listed ? sass_places_stored(&s_sass_machine, &s_sass_form) : 0u;
+        unsigned int named = 0u;
         const int same =
-            sass_list(probe, name, &s_sass_form) && sass_cubin_same(probe, &s_sass_machine, name, &same_count);
+            listed && sass_cubin_related(probe, &s_sass_machine, &s_sass_form, name, NULL, into, &named) &&
+            sass_cubin_same(probe, name, &same_count);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  cubin ");
+            mmgr_line_put(output_line, name);
+            mmgr_line_put(output_line, ": ");
+            mmgr_line_decimal(output_line, named, 1u);
+            mmgr_line_put(output_line, " places written from their names, ");
+            mmgr_line_decimal(output_line, stored, 1u);
+            mmgr_line_put(output_line, " more kept as the toolchain wrote them");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         checks += (same_count == was_same) ? 1u : 0u;
         failed += (same || (same_count != was_same)) ? 0u : 1u;
     }
@@ -1059,8 +1085,11 @@ static int sass_queries_main(SassProbe *probe, const char *path)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
+    // the kernel of form_0 carries each question. A file that did not list leaves no question put, which is a failure
+    const int carried = sass_list(probe, "form_0", &s_sass_form);
     unsigned int queried = 0u;
-    const unsigned int answered = sass_cubin_queries(probe, &s_sass_machine, &queried);
+    const unsigned int answered =
+        carried ? sass_cubin_relations(probe, &s_sass_machine, &s_sass_form, &queried) : 0u;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "interface sass query: ");
@@ -1071,20 +1100,8 @@ static int sass_queries_main(SassProbe *probe, const char *path)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    checks += queried;
-    failed += queried - answered;
-    unsigned int weighed = 0u;
-    const unsigned int read = sass_cubin_prefers(probe, &s_sass_machine, &weighed);
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "interface sass prefer: ");
-        mmgr_line_decimal(output_line, weighed, 1u);
-        mmgr_line_put(output_line, " codings weighed against each other, ");
-        mmgr_line_decimal(output_line, read, 1u);
-        mmgr_line_put(output_line, " read in the part's own clock");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
+    checks += (queried != 0u) ? queried : 1u;
+    failed += (queried != 0u) ? (queried - answered) : 1u;
     failed += sass_class_write(probe->folder, s_sass_machine.part) ? 0u : 1u;
     checks += 1u;
     {

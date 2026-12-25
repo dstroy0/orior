@@ -304,10 +304,16 @@ reads changes.
    The C build of order writes a 12293-step program as 17 MB of C source in one function. The compiler of the host
    does not finish it inside the 1800 s of the harness.
 
-   interface_sass puts its asks against the machine file in the tree: 63 checks, 0 failed. 36 questions in the own
-   code of the part answer as each says. 26 of the 27 kernels written again answer as the toolchain's did. The 27th,
-   wide_div, calls the division of the toolchain, and the suite keeps it from the part. The three codings weighed
-   run in a loop, and the suite keeps them from the part. The clock reads nothing.
+   interface_sass puts its asks against the machine file in the tree: 116 checks, 1 failed. Each question names the
+   relations of the machine file, and goes to the part in each form that writes it. 47 of the 49 forms go, and the two
+   others hold no place for the words. 88 of the 89 questions answer as each says.
+
+   The assembler writes again each
+   place of a kernel that the machine file names. 26 of the 27 kernels then answer as the toolchain's did. The 27th,
+   wide_div, calls the division of the toolchain, and the suite keeps it from the part.
+
+   The question that fails is `ladder.at_max` in the form `0x0800000700067210 0x000fc8000791e106`. The form is an add,
+   and its answer is the carry. It reads R6 as its third source and writes R6, and its text names no R6.
 
    With `SASS_LEARN` set, it learns the machine again through the disassembler, bit by bit. It then prints nothing
    that the harness sees for more than 1800 s, and the harness ends it.

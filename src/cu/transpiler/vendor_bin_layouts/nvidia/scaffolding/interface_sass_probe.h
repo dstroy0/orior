@@ -213,8 +213,28 @@ int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *
 int sass_cubin_safe(const SassProbe *probe, const char *path);
 
 // every question of the interface's own put to the part in code that no toolchain wrote, with `queried` as their count.
-// The return is how many the part answered as the question specifies
+// The questions are in the names of the vendor, and the probe learns `machine` through the disassembler
+// (SASS_LEARN). The return is how many the part answered as the question specifies
 unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machine, unsigned int *queried);
+
+// Each place of `listing` that no form of `machine` names, stored in it as a form that carries its encoding whole. The
+// gate then reads a kernel against what the part ran before, as the gate of the learner does (khw_machine_write.c). A
+// place whose listed operation transfers control or waits stays out, and the gate blocks its kernel from the part. The
+// return is the count stored
+unsigned int sass_places_stored(SassMachine *machine, const SassListing *listing);
+
+// The kernel of `listing`, the listing of `name`, written as `into`.cubin in the folder of the probe. Where `question`
+// is NULL, the assembler writes each place that `machine` names from the text of its name, `named` of them. Else
+// `question` goes in the place of the add, assembled. Every other place keeps its encoding, with the safety word of
+// cubin_safe. The return is 1, or 0 with the reason printed
+int sass_cubin_related(const SassProbe *probe, const SassMachine *machine, const SassListing *listing, const char *name,
+                       const char *question, const char *into, unsigned int *named);
+
+// The questions of the relations that the part answered, each put in every form of `machine` that writes it, in the
+// kernel of `listing`, form_0. `queried` counts them. The return is how many the part answered as the question
+// specifies (interface_sass_probe_query/relations.c)
+unsigned int sass_cubin_relations(const SassProbe *probe, const SassMachine *machine, const SassListing *listing,
+                                  unsigned int *queried);
 
 // every pair of codings weighed against each other in the part's own clock, with `queried` as the count of pairs. The
 // return is how many gave a reading above the noise
@@ -340,7 +360,11 @@ unsigned int sass_cubin_text(const char *folder, const char *name, char *text, u
 int sass_cubin_kernel(const SassMachine *machine, const char *folder, const char *pattern, const char *text,
                       const char *into, const char *kernel);
 
-// the same, into the probe's own question kernel
+// the same, of the `code_size` bytes of machine code at `code`
+int sass_cubin_code(const SassMachine *machine, const char *folder, const char *pattern, const unsigned char *code,
+                    unsigned long long code_size, const char *into, const char *kernel);
+
+// the same as sass_cubin_kernel, into the probe's own question kernel
 int sass_cubin_from_text(const SassMachine *machine, const char *folder, const char *pattern, const char *text,
                          const char *into);
 
