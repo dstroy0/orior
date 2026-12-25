@@ -40,7 +40,7 @@
 // a file under Images, and a file under Audio, with its place in the list of its node
 #define REDDO2D_TREE_IMAGE 11u
 #define REDDO2D_TREE_SOUND 12u
-// a folder of slots under Draw Order, of constraints, skins, events or animations, with the place of its first record
+// a folder of slots, of constraints, skins, events or animations, with the place of its first record
 #define REDDO2D_TREE_FOLDER 13u
 #define REDDO2D_TREE_KINDS 14u
 
@@ -86,7 +86,9 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args);
 //
 // `order_read` has the `slot` at each place of the draw order, 0 for the back, and lays the rows of Draw Order. A NULL
 // gives the order of the file. Its folders are of the kind REDDO2D_TREE_DRAWN, and a folder shows once for each run of
-// its slots.
+// its slots. With `slot_folders` at 1 the slots under a bone stand in their folders too, of the kind
+// REDDO2D_TREE_SLOT. A folder then shows under each bone that has a `slot` in it.
+//
 //
 //
 // `images_read` and `audio_read` are the files under Images and under Audio, NULL for none. The name of a row of a file
@@ -115,6 +117,7 @@ struct Reddo2dTreeCfg
     const Reddo2dMediaFiles *images_read;
     const Reddo2dMediaFiles *audio_read;
     const unsigned int *order_read;
+    unsigned int slot_folders;
 };
 
 _Static_assert(REDDO2D_SKINS <= 64u, "a word holds a bit for each skin that the tree opens");

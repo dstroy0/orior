@@ -909,7 +909,11 @@ The constraints keep the order in which they apply. A constraint between two oth
 then shows twice. A drag of a folder of constraints takes each of them to the gap, in their order.
 
 The folders of the slots stand under Draw Order: `slot root.hair/long/strand` is the `slot` `strand` in `hair` and
-`long`. The folder of a `slot` does not depend on its bone. A drag of a folder, and + and - with a folder selected, move
+`long`. The folder of a `slot` does not depend on its bone. Under its bone a `slot` shows its own name. The view setting
+Show slot folders under bones puts the folders there too, and a folder then shows under each bone that has a `slot` in
+it. The view setting Show slot paths shows the folder there as a part of the name, in a dimmer color. Both start off.
+
+A drag of a folder, and + and - with a folder selected, move
 each `slot` in it in the draw order. In animate mode a drag changes the order alone, and a key can part a folder too.
 
 A name of the tree can start with the name of the skeleton and a slash. With Hide skeleton names on, an ellipsis shows

@@ -493,9 +493,13 @@ int skeletonview_row_skin_draw(const SkeletonviewCtx *args)
     }
     const R2dSkeletonTreeRow *const holder = &args->shown->tree[over];
     const int held = (holder->kind == REDDO2D_TREE_PLACEHOLDER) && (holder->out != 0u);
-    const char *const texts[5] = {holder->name, ":", row->skin, "/", "..."};
-    const int shown[5] = {held, held, skinned, skinned, row->elided != 0u};
-    for (unsigned int at = 0u; at < 5u; at += 1u)
+    // the path of the folder of a `slot` with its last slash
+    char path[REDDO2D_CHAIN_BYTES];
+    const int pathed = row->pathed != 0u;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = pathed ? row->name : "", .cap = row->hidden + 1u);
+    const char *const texts[6] = {holder->name, ":", row->skin, "/", "...", path};
+    const int shown[6] = {held, held, skinned, skinned, row->elided != 0u, pathed};
+    for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         if (!shown[at])
         {

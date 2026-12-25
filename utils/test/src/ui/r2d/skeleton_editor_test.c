@@ -10020,6 +10020,33 @@ static void wardrobe_checked(Raster *raster, Work *work, const WindowFrame *fram
     (void)key_typed(work, frame, "Escape");
     arm_undone(work, frame, key);
 
+    const unsigned int one = tree_row_found(REDDO2D_TREE_SLOT, "hair/one");
+    cli_check((shown_read().tree[one].hidden == 5u) && (shown_read().tree[one].pathed == 0u),
+              "a slot under its bone shows its own name");
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SLOT_PATHS);
+    cli_check(shown_read().tree[one].pathed == 1u, "Show slot paths shows the folder with the name");
+    drawn(raster, work, frame, palette);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SLOT_FOLDERS);
+    const R2dSkeletonTreeRow *const under = &shown_read().tree[tree_row_found(REDDO2D_TREE_SLOT, "hair/one")];
+    cli_check((under->depth == 2u) && (under->pathed == 0u) && (under[-1].kind == REDDO2D_TREE_FOLDER) &&
+                  (under[-1].records == REDDO2D_TREE_SLOT),
+              "Show slot folders under bones puts the slots of the bone into their folder");
+    (void)key_pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_FOLDER, "hair"), 0, 0, 0u, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((key_typed(work, frame, "+") == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.back\nslot root.face\nslot root.hair/one\n"),
+              "the folder under a bone moves in the draw order too");
+    arm_undone(work, frame, key);
+    (void)key_typed(work, frame, "F2");
+    (void)field_typed(work, frame, "wig");
+    cli_check((key_typed(work, frame, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.wig/one\nslot root.wig/two\n") &&
+                  (shown_read().tree[shown_read().picked_row].records == REDDO2D_TREE_SLOT),
+              "Rename of the folder under a bone gives each of its slots the new path");
+    arm_undone(work, frame, key);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SLOT_FOLDERS);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SLOT_PATHS);
+
     (void)loom_pressed(work, frame, REDDO2D_TREE_ANIMATION, "swap", 1u);
     cli_check(wardrobe_shows(2u, REDDO2D_TREE_FOLDER, "hair") && wardrobe_shows(3u, REDDO2D_TREE_DRAWN, "hair/two") &&
                   wardrobe_shows(4u, REDDO2D_TREE_DRAWN, "back") && wardrobe_shows(5u, REDDO2D_TREE_FOLDER, "hair") &&

@@ -62,7 +62,9 @@ static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
                                                                 "spine.delete-confirmation",
                                                                 "spine.double-click-shortcuts",
                                                                 "spine.auto-scroll",
-                                                                "spine.tooltips"};
+                                                                "spine.tooltips",
+                                                                "spine.show-slot-folders-under-bones",
+                                                                "spine.show-slot-paths"};
 
 const char *r2d_spine_key(unsigned int at)
 {

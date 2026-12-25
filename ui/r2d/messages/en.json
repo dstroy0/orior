@@ -70,6 +70,8 @@
     "menu.preferences.spine.hide-viewport-skin-bones": "Hide viewport skin bones",
     "menu.preferences.spine.rows": "Rows",
     "menu.preferences.spine.show-all-skin-attachments": "Show all skin attachments",
+    "menu.preferences.spine.show-slot-folders-under-bones": "Show slot folders under bones",
+    "menu.preferences.spine.show-slot-paths": "Show slot paths",
     "menu.preferences.spine.sync": "Sync",
     "menu.preferences.spine.toolbar": "Toolbar",
     "menu.preferences.spine.tooltips": "Tooltips",

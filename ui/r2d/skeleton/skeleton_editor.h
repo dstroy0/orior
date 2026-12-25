@@ -87,7 +87,7 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
     (REDDO2D_TREE_GROUPS + REDDO2D_BONES + (2u * REDDO2D_SLOTS) + (3u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +         \
      REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)) +              \
      (R2D_SKELETON_FOLDERS *                                                                                           \
-      (REDDO2D_SLOTS + REDDO2D_SKINS + REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS)) +                   \
+      ((2u * REDDO2D_SLOTS) + REDDO2D_SKINS + REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS)) +            \
      (REDDO2D_MEDIA_KINDS * REDDO2D_MEDIA_MOST))
 
 // the modes of the editor
@@ -128,8 +128,8 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 
 // The view settings, as Spine names them. Those of the Dopesheet are Toolbar, Rows and Sync. Those of the tree are Show
 // all skin attachments, Hide skin names, Hide skin bones and constraints, Hide viewport skin bones, and Hide skeleton
-// names. Delete confirmation and Double click shortcuts are those of the whole editor. Last comes Auto scroll of the
-// tree.
+// names. Delete confirmation and Double click shortcuts are those of the whole editor. Then come Auto scroll of the
+// tree and Tooltips. Last come Show slot folders under bones and Show slot paths of the tree.
 //
 // Then come their count, and their first state with a bit for each that is on. Toolbar, Rows, Hide viewport skin bones,
 // Delete confirmation, Double click shortcuts and Auto scroll start on
@@ -145,7 +145,9 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_SETTING_DOUBLE 9u
 #define R2D_SKELETON_SETTING_SCROLL 10u
 #define R2D_SKELETON_SETTING_TOOLTIPS 11u
-#define R2D_SKELETON_SETTINGS 12u
+#define R2D_SKELETON_SETTING_SLOT_FOLDERS 12u
+#define R2D_SKELETON_SETTING_SLOT_PATHS 13u
+#define R2D_SKELETON_SETTINGS 14u
 #define R2D_SKELETON_SETTINGS_FIRST 0xF43u
 
 // the kept boxes of the Dopesheet at most

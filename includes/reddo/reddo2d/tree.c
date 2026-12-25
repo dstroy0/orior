@@ -38,6 +38,7 @@ typedef struct
     const unsigned long long *bones_shown;
     const unsigned long long *constraints_shown;
     const unsigned int *order;
+    int slot_folders;
     unsigned int child_first[REDDO2D_BONES + 1u];
     unsigned int child[REDDO2D_BONES];
     unsigned int slot_first[REDDO2D_BONES + 1u];
@@ -65,12 +66,12 @@ static const char *tree_link_last(const char *chain)
     return (dot != NULL) ? (dot + 1) : chain;
 }
 
-// the name of the record `place` of the kind `kind`: a skin, a constraint, an event, an animation, or a `slot` under
-// Draw Order
+// the name of the record `place` of the kind `kind`: a skin, a constraint, an event, an animation, or a `slot`
 static const char *tree_record_name(const Reddo2dSkeleton *skeleton, unsigned int kind, unsigned int place)
 {
     switch (kind)
     {
+    case REDDO2D_TREE_SLOT:
     case REDDO2D_TREE_DRAWN:
         return tree_link_last(skeleton->slots[place].name);
     case REDDO2D_TREE_SKIN:
@@ -109,7 +110,8 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args)
     }
     const unsigned int each = (args->every_skin != 0u) ? 3u : 2u;
     const unsigned int folders =
-        tree_folders_counted(args->skeleton_read, REDDO2D_TREE_DRAWN, count->slots) +
+        (((args->slot_folders != 0u) ? 2u : 1u) *
+         tree_folders_counted(args->skeleton_read, REDDO2D_TREE_DRAWN, count->slots)) +
         tree_folders_counted(args->skeleton_read, REDDO2D_TREE_SKIN, count->skins) +
         tree_folders_counted(args->skeleton_read, REDDO2D_TREE_CONSTRAINT, count->constraints) +
         tree_folders_counted(args->skeleton_read, REDDO2D_TREE_EVENT, count->events) +
@@ -268,16 +270,34 @@ static void tree_slot_put(TreeWalk *walk, unsigned int slot, unsigned int depth)
 }
 
 // The bone `bone` at `depth`, then each of its slots one deeper, and the attachments and the placeholders of each
-// `slot` under it
+// `slot` under it. In their folders, a folder stands at its first `slot` with all of its slots of the bone
 static void tree_bone_put(TreeWalk *walk, unsigned int bone, unsigned int depth)
 {
     const Reddo2dSkeleton *const skeleton = walk->skeleton;
     tree_put(walk, REDDO2D_TREE_BONE, bone, depth, skeleton->bones[bone].line);
-    for (unsigned int at = walk->slot_first[bone]; at < walk->slot_first[bone + 1u]; at += 1u)
+    const unsigned int first = walk->slot_first[bone];
+    const unsigned int count = walk->slot_first[bone + 1u] - first;
+    unsigned int order[REDDO2D_SLOTS];
+    const char *names[REDDO2D_SLOTS];
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const unsigned int slot = walk->slot[at]; // NOSONAR
-        tree_put(walk, REDDO2D_TREE_SLOT, slot, depth + 1u, skeleton->slots[slot].line);
-        tree_slot_put(walk, slot, depth + 2u);
+        order[at] = at;
+        names[at] = tree_record_name(skeleton, REDDO2D_TREE_SLOT, walk->slot[first + at]);
+    }
+    if (walk->slot_folders && (count != 0u))
+    {
+        EMBED_CALL(reddo2d_tree_folder.grouped, Reddo2dTreeFolderCfg, .names_read = names, .count = count,
+                   .order_out = order);
+    }
+    const char *before = "";
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int slot = walk->slot[first + order[at]]; // NOSONAR
+        const unsigned int deeper =
+            walk->slot_folders ? tree_folders_put(walk, REDDO2D_TREE_SLOT, slot, before, depth + 1u) : (depth + 1u);
+        before = names[order[at]];
+        tree_put(walk, REDDO2D_TREE_SLOT, slot, deeper, skeleton->slots[slot].line);
+        tree_slot_put(walk, slot, deeper + 1u);
     }
 }
 
@@ -519,6 +539,7 @@ unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
     walk.bones_shown = args->bones_shown;
     walk.constraints_shown = args->constraints_shown;
     walk.order = args->order_read;
+    walk.slot_folders = args->slot_folders != 0u;
     tree_lists_laid(&walk);
     tree_bones_put(&walk);
     tree_group_put(&walk, REDDO2D_TREE_CONSTRAINTS, REDDO2D_TREE_CONSTRAINT, skeleton->count.constraints);

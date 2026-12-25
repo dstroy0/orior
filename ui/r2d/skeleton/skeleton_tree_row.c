@@ -30,7 +30,9 @@ static unsigned int tree_filter_of(const Reddo2dSkeleton *skeleton, const Reddo2
     }
     const int placeholder = (row->kind == REDDO2D_TREE_PLACEHOLDER) || (row->kind == REDDO2D_TREE_VACANT);
     const unsigned int other = placeholder ? R2D_SKELETON_TREE_FILTER_PLACEHOLDERS : R2D_SKELETON_TREE_FILTERS;
-    const unsigned int slot = (row->kind == REDDO2D_TREE_SLOT) ? R2D_SKELETON_TREE_FILTER_SLOTS : other;
+    const int slotted =
+        (row->kind == REDDO2D_TREE_SLOT) || ((row->kind == REDDO2D_TREE_FOLDER) && (row->records == REDDO2D_TREE_SLOT));
+    const unsigned int slot = slotted ? R2D_SKELETON_TREE_FILTER_SLOTS : other;
     return (row->kind == REDDO2D_TREE_BONE) ? R2D_SKELETON_TREE_FILTER_BONES : slot;
 }
 
@@ -264,6 +266,7 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     const unsigned int foldered = tree_foldered(from, args->in_skin, row.name);
     row.elided = (row.hidden > foldered) ? 1u : 0u;
     row.hidden = (row.elided != 0u) ? row.hidden : foldered;
+    row.pathed = (args->pathed && (from->kind == REDDO2D_TREE_SLOT) && (foldered != 0u)) ? 1u : 0u;
     tree_noted(skeleton, from, args->in_skin, &row);
     tree_warned(skeleton, args->warnings_read, from, &row);
     row.media = tree_media(args->media_read, from);

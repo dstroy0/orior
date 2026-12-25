@@ -183,6 +183,8 @@
             { "label": "menu.preferences.spine.toolbar", "command": "toolbar", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.rows", "command": "rows", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.sync", "command": "sync", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.show-slot-folders-under-bones", "command": "show-slot-folders-under-bones", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.show-slot-paths", "command": "show-slot-paths", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.show-all-skin-attachments", "command": "show-all-skin-attachments", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.hide-skin-names", "command": "hide-skin-names", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.hide-skin-bones", "command": "hide-skin-bones", "args": "[on|off]", "setting": true },

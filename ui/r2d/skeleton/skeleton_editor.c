@@ -1967,7 +1967,9 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_CONFIRM),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_DOUBLE),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SCROLL),
-                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_TOOLTIPS)},
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_TOOLTIPS),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SLOT_FOLDERS),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SLOT_PATHS)},
         .bones_shown = s_skeleton_editor.bones_viewed,
         .field_open = s_skeleton_editor.field_open,
         .field = s_skeleton_editor.field,
@@ -6889,19 +6891,31 @@ static unsigned int drawn_slot_picked(void)
                       .at = skeleton_editor_attachment_held() ? editor->attachment_row : editor->rows);
 }
 
+// the row of the picked folder of slots under Draw Order, or the count of the rows for none
+static unsigned int drawn_folder_picked(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int row = editor->folder_row;
+    if (drawn_foldered(row) || (row >= editor->rows) || (editor->tree[row].records != REDDO2D_TREE_SLOT))
+    {
+        return drawn_foldered(row) ? row : editor->rows;
+    }
+    return TREE_FOUND(r2d_skeleton_tree_find.foldered, .kind = REDDO2D_TREE_DRAWN, .name = editor->tree[row].name);
+}
+
 int r2d_skeleton_draw_order_offered(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
-    return drawn_foldered(s_skeleton_editor.folder_row) || (drawn_slot_picked() != REDDO2D_NONE);
+    return (drawn_folder_picked() < s_skeleton_editor.rows) || (drawn_slot_picked() != REDDO2D_NONE);
 }
 
 int r2d_skeleton_draw_order_stepped(const R2dSkeletonEditorCfg *args)
 {
     // a folder moves with each `slot` in it
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int row = drawn_foldered(editor->folder_row)
-                                 ? editor->folder_row
-                                 : tree_row_placed(REDDO2D_TREE_DRAWN, drawn_slot_picked());
+    const unsigned int folder = drawn_folder_picked();
+    const unsigned int row =
+        (folder < editor->rows) ? folder : tree_row_placed(REDDO2D_TREE_DRAWN, drawn_slot_picked());
     unsigned int from = 0u;
     const unsigned int count = (row < editor->rows) ? drawn_run_read(row, &from) : 0u;
     if (count == 0u)
@@ -7084,17 +7098,31 @@ static int folder_picked(void)
     return s_skeleton_editor.folder_row < s_skeleton_editor.rows;
 }
 
-// The nodes of the records of the picked folder into `nodes`, with their count as the answer
+// The nodes of the records of the picked folder into `nodes`, with their count as the answer. A folder can show several
+// times, under several bones or parted by the order. It is one folder, and its path finds each record
 static unsigned int folder_nodes(unsigned int *nodes)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int count = 0u;
-    for (unsigned int row = editor->folder_row + 1u;
-         folder_picked() && (row < editor->rows) && (editor->tree[row].depth > editor->tree[editor->folder_row].depth);
-         row += 1u)
+    if (!folder_picked())
     {
-        nodes[count] = tree_row_node(row);
-        count += (editor->tree[row].kind == editor->tree[editor->folder_row].records) ? 1u : 0u;
+        return 0u;
+    }
+    char path[REDDO2D_CHAIN_BYTES];
+    folder_path(editor->folder_row, path);
+    // Draw Order has a row for each `slot`, also where the row of its bone is not on show
+    const unsigned int own = editor->tree[editor->folder_row].records;
+    const unsigned int records = (own == REDDO2D_TREE_SLOT) ? REDDO2D_TREE_DRAWN : own;
+    unsigned int count = 0u;
+    for (unsigned int row = 0u; row < editor->rows; row += 1u)
+    {
+        const int inside = (editor->tree[row].kind == records) &&
+                           EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = editor->tree[row].name, .other = path,
+                                      .cap = REDDO2D_CHAIN_BYTES);
+        if (inside)
+        {
+            nodes[count] = tree_row_node(row);
+            count += 1u;
+        }
     }
     return count;
 }
@@ -7603,8 +7631,9 @@ int r2d_skeleton_tree_foldered(const R2dSkeletonEditorCfg *args)
     }
     const unsigned int row = tree_row_one();
     const unsigned int kind = s_skeleton_editor.tree[row].kind;
-    // the folders of the slots stand under Draw Order
-    const unsigned int records = (kind == REDDO2D_TREE_SLOT) ? REDDO2D_TREE_DRAWN : kind;
+    // the folders of the slots stand under Draw Order, and with the setting on under the bones too
+    const int slotted = (kind == REDDO2D_TREE_SLOT) && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_SLOT_FOLDERS);
+    const unsigned int records = slotted ? REDDO2D_TREE_DRAWN : kind;
     R2dSkeletonFolderRead read = {.lead = tree_row_node(row), .grows = 1, .to = ""};
     if (!folder_written(args->key, &read))
     {
@@ -19890,6 +19919,9 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     editor->skin_plain = defaulted ? REDDO2D_SKELETON_INDEX(plain) : REDDO2D_NONE;
     skeleton_editor_skins_foreign(skeleton);
     const int every_skin = skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
+    const int slot_folders = skeleton_editor_setting_on(R2D_SKELETON_SETTING_SLOT_FOLDERS);
+    // with their folders over them, the slots show no path
+    const int pathed = !slot_folders && skeleton_editor_setting_on(R2D_SKELETON_SETTING_SLOT_PATHS);
     char folder[PATH_MAX_LEN];
     skeleton_editor_folder(folder);
     EMBED_CALL(r2d_skeleton_media.followed, R2dSkeletonMediaCfg, .skeleton_read = skeleton, .folder = folder,
@@ -19899,7 +19931,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int count =
         EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton, .active = active,
                    .opened = editor->skins_opened, .every_skin = (unsigned int)(every_skin != 0),
-                   .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO]);
+                   .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO],
+                   .slot_folders = (unsigned int)(slot_folders != 0));
     // the rows of the last read have the state of each arrow, and the room can take their cell away. The picked
     // attachment keeps its pick by its identity, as a new order of the slots moves its row
     const unsigned long long attachment =
@@ -19928,7 +19961,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         .bones_shown = hidden ? editor->bones_shown : NULL,
         .constraints_shown = hidden ? editor->constraints_shown : NULL, .every_skin = (unsigned int)(every_skin != 0),
         .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO],
-        .order_read = skeleton_editor_drawn_order(skeleton->count.slots));
+        .order_read = skeleton_editor_drawn_order(skeleton->count.slots),
+        .slot_folders = (unsigned int)(slot_folders != 0));
     skeleton_editor_drawn_followed(skeleton);
     skeleton_editor_constraint_picks_followed(skeleton);
     editor->link_row = REDDO2D_NONE;
@@ -19955,6 +19989,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                                             .row_read = row,
                                             .in_skin = in_skin,
                                             .every_skin = every_skin,
+                                            .pathed = pathed,
                                             .plain = editor->skin_plain,
                                             .active = skin,
                                             .hidden_skin = hidden_skin,
