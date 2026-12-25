@@ -80,7 +80,8 @@ static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
                                                                 "spine.missing-images",
                                                                 "spine.backface-culling",
                                                                 "spine.highlight-attachments",
-                                                                "spine.highlight-smoothing"};
+                                                                "spine.highlight-smoothing",
+                                                                "spine.pan-momentum"};
 
 const char *r2d_spine_key(unsigned int at)
 {

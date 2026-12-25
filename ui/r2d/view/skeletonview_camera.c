@@ -341,6 +341,8 @@ static void camera_held(const SkeletonviewCtx *args, int does)
     const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     const CameraMiddle middle = camera_middle(laid);
+    // a new press ends the momentum of the pan before
+    EMBED_CALL(r2d_skeleton_camera.released, R2dSkeletonEditorCfg, .now_ms = 0ULL);
     s_hold.does = does;
     s_hold.at = args->at;
     s_hold.pressed_x = work->x;
@@ -443,7 +445,8 @@ int skeletonview_camera_moved(const SkeletonviewCtx *args)
     {
         s_hold.does = CAMERA_PANS;
         EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .at = args->at, .zoom = laid->units,
-                   .x = s_hold.x - (across / laid->units), .y = s_hold.y - (down / laid->units));
+                   .x = s_hold.x - (across / laid->units), .y = s_hold.y - (down / laid->units),
+                   .now_ms = clock_milliseconds());
     }
     return 1;
 }
@@ -452,6 +455,10 @@ int skeletonview_camera_released(void)
 {
     // a click on the frame of a pane picks no tool
     const int clicks = (s_hold.does == CAMERA_CLICKS) && (s_hold.at == R2D_SKELETON_CAMERA_VIEWPORT);
+    if (s_hold.does == CAMERA_PANS)
+    {
+        EMBED_CALL(r2d_skeleton_camera.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
+    }
     s_hold.does = CAMERA_FREE;
     return clicks;
 }

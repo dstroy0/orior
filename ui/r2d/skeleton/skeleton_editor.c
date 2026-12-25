@@ -39,6 +39,7 @@
 #include "skeleton_deform.h"
 #include "skeleton_folder.h"
 #include "skeleton_frame_outline.h"
+#include "skeleton_glide.h"
 #include "skeleton_graph_row.h"
 #include "skeleton_graph_store.h"
 #include "skeleton_highlight.h"
@@ -800,6 +801,8 @@ static void skeleton_editor_picture_ended(void);
 // 1 where the view setting `at` of the Dopesheet is on, R2D_SKELETON_SETTING_*. The editor keeps the settings that
 // differ from their first state (skeleton_editor.c)
 static int skeleton_editor_setting_on(unsigned int at);
+// the momentum of a pan at the time `now_ms`, 1 where the camera moved (skeleton_editor.c)
+static int skeleton_editor_camera_glided(unsigned long long now_ms);
 // 1 where the bone `bone` is active and so shows in the viewport, the Dopesheet and the Graph. The read of the tree
 // finds the active bones (skeleton_editor.c)
 static int skeleton_editor_bone_shown(unsigned int bone);
@@ -1896,7 +1899,7 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
     const int faded =
         skeleton_editor_event_faded(args->now_ms) | skeleton_editor_outline_faded(args->now_ms) |
         EMBED_CALL(r2d_skeleton_toast.faded, R2dSkeletonToastCfg, .shown = &s_toast, .now_ms = args->now_ms);
-    const int advanced = skeleton_editor_advanced(args->now_ms) | faded;
+    const int advanced = skeleton_editor_advanced(args->now_ms) | faded | skeleton_editor_camera_glided(args->now_ms);
     const int followed = skeleton_editor_sheet_followed();
     const int tracked = skeleton_editor_rows_tracked();
     const int previewed = skeleton_editor_previewed(args->now_ms);
@@ -2041,7 +2044,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_MISSING),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_BACKFACE),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_HIGHLIGHT),
-                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_HIGHLIGHT_SMOOTH)},
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_HIGHLIGHT_SMOOTH),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_MOMENTUM)},
         .bones_shown = s_skeleton_editor.bones_viewed,
         .field_open = s_skeleton_editor.field_open,
         .field = s_skeleton_editor.field,
@@ -4227,6 +4231,8 @@ int r2d_skeleton_graph_swapped(const R2dSkeletonEditorCfg *args)
 #define CAMERA_PAST 1.0f
 
 static R2dSkeletonCamera s_camera;
+// the pan of the viewport or of the Outline, and its momentum (skeleton_glide.c)
+static R2dSkeletonGlide s_glide;
 
 static R2dSkeletonCamera skeleton_editor_camera(void)
 {
@@ -4279,6 +4285,7 @@ static void skeleton_editor_camera_cleared(void)
 {
     s_camera.zoom = 0.0f;
     s_outline.camera.zoom = 0.0f;
+    EMBED_CALL(r2d_skeleton_glide.ended, R2dSkeletonGlideCfg, .glide = &s_glide);
 }
 
 static void skeleton_editor_camera_followed(const Reddo2dSkeleton *skeleton)
@@ -4286,6 +4293,19 @@ static void skeleton_editor_camera_followed(const Reddo2dSkeleton *skeleton)
     // the place of the box of a skeleton is far inside the range of a float
     s_camera.left = (float)skeleton->x;
     s_camera.top = (float)skeleton->y;
+}
+
+// the camera `at` of the viewport or of the Outline put at the zoom `zoom` with the place `x`, `y` in its middle
+static void camera_put(unsigned int at, float zoom, float x, float y)
+{
+    const R2dSheetHead *const head = &s_skeleton_editor.head;
+    // a frame is a few thousand pixels a side, far inside a float
+    const float width = (float)head->width;
+    const float height = (float)head->height;
+    R2dSkeletonCamera *const camera = (at == R2D_SKELETON_CAMERA_OUTLINE) ? &s_outline.camera : &s_camera;
+    camera->zoom = arith_max_f32(zoom, 0.0f);
+    camera->x = arith_clamp_f32(x, -CAMERA_PAST * width, (1.0f + CAMERA_PAST) * width);
+    camera->y = arith_clamp_f32(y, -CAMERA_PAST * height, (1.0f + CAMERA_PAST) * height);
 }
 
 void r2d_skeleton_camera_placed(const R2dSkeletonEditorCfg *args)
@@ -4296,14 +4316,41 @@ void r2d_skeleton_camera_placed(const R2dSkeletonEditorCfg *args)
                    .y = args->y);
         return;
     }
-    const R2dSheetHead *const head = &s_skeleton_editor.head;
-    // a frame is a few thousand pixels a side, far inside a float
-    const float width = (float)head->width;
-    const float height = (float)head->height;
-    R2dSkeletonCamera *const camera = (args->at == R2D_SKELETON_CAMERA_OUTLINE) ? &s_outline.camera : &s_camera;
-    camera->zoom = arith_max_f32(args->zoom, 0.0f);
-    camera->x = arith_clamp_f32(args->x, -CAMERA_PAST * width, (1.0f + CAMERA_PAST) * width);
-    camera->y = arith_clamp_f32(args->y, -CAMERA_PAST * height, (1.0f + CAMERA_PAST) * height);
+    if (args->now_ms != 0ULL)
+    {
+        EMBED_CALL(r2d_skeleton_glide.moved, R2dSkeletonGlideCfg, .glide = &s_glide, .at = args->at, .zoom = args->zoom,
+                   .x = args->x, .y = args->y, .now_ms = args->now_ms);
+    }
+    else
+    {
+        EMBED_CALL(r2d_skeleton_glide.ended, R2dSkeletonGlideCfg, .glide = &s_glide);
+    }
+    camera_put(args->at, args->zoom, args->x, args->y);
+}
+
+void r2d_skeleton_camera_released(const R2dSkeletonEditorCfg *args)
+{
+    if ((args->now_ms == 0ULL) || !skeleton_editor_setting_on(R2D_SKELETON_SETTING_MOMENTUM))
+    {
+        EMBED_CALL(r2d_skeleton_glide.ended, R2dSkeletonGlideCfg, .glide = &s_glide);
+        return;
+    }
+    (void)EMBED_CALL(r2d_skeleton_glide.begun, R2dSkeletonGlideCfg, .glide = &s_glide, .now_ms = args->now_ms);
+}
+
+static int skeleton_editor_camera_glided(unsigned long long now_ms)
+{
+    // the last step ends the glide, and so its camera and its zoom come first
+    const unsigned int at = s_glide.at;
+    const float zoom = s_glide.zoom;
+    float place[2];
+    if (!EMBED_CALL(r2d_skeleton_glide.stepped, R2dSkeletonGlideCfg, .glide = &s_glide, .now_ms = now_ms,
+                    .place_out = place))
+    {
+        return 0;
+    }
+    camera_put(at, zoom, place[0], place[1]);
+    return 1;
 }
 
 void r2d_skeleton_camera_ruled(const R2dSkeletonEditorCfg *args)
@@ -15067,8 +15114,9 @@ unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *a
     // the soonest of the times, where each is not 0
     // the sounds of a play that stopped end at once, and the time 1 is long past
     const int sounds = !plays && EMBED_CALL(r2d_skeleton_audio.sounding, R2dSkeletonAudioCfg, .event = 0u);
-    const unsigned long long times[7] = {
+    const unsigned long long times[8] = {
         previewed,
+        EMBED_CALL(r2d_skeleton_glide.deadline, R2dSkeletonGlideCfg, .glide_read = &s_glide),
         skeleton_editor_event_deadline(),
         skeleton_editor_picture_deadline(),
         skeleton_editor_outline_deadline(),
@@ -15076,7 +15124,7 @@ unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *a
         EMBED_CALL(r2d_skeleton_toast.deadline, R2dSkeletonToastCfg, .shown_read = &s_toast),
         plays ? 0ULL : physics_deadline()};
     unsigned long long soonest = played;
-    for (unsigned int at = 0u; at < 7u; at += 1u)
+    for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         const int sooner = (times[at] != 0ULL) && ((soonest == 0ULL) || (times[at] < soonest));
         soonest = sooner ? times[at] : soonest;

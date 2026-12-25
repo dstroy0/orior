@@ -166,7 +166,8 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_SETTING_BACKFACE 25u
 #define R2D_SKELETON_SETTING_HIGHLIGHT 26u
 #define R2D_SKELETON_SETTING_HIGHLIGHT_SMOOTH 27u
-#define R2D_SKELETON_SETTINGS 28u
+#define R2D_SKELETON_SETTING_MOMENTUM 28u
+#define R2D_SKELETON_SETTINGS 29u
 #define R2D_SKELETON_SETTINGS_FIRST 0xD6BCF43u
 
 // the kept boxes of the Dopesheet at most
@@ -1935,19 +1936,25 @@ EMBED_TABLE_STORAGE R2dSkeletonResizeNs r2d_skeleton_resize EMBED_UNUSED = {
 };
 
 // The camera `at`, R2D_SKELETON_CAMERA_*, at the zoom `zoom`, with the place `x`, `y` of the frame at its middle. A
-// zoom of 0 fits the whole frame (skeleton_editor.c)
+// zoom of 0 fits the whole frame. A move of a pan gives its time `now_ms`, and each other call ends the momentum of the
+// pan before (skeleton_editor.c)
 void r2d_skeleton_camera_placed(const R2dSkeletonEditorCfg *args);
+// The pan released at the time `now_ms`. With Pan momentum on, a fast pan goes on for a moment. The time 0 is that of a
+// new press, which ends the momentum (skeleton_editor.c)
+void r2d_skeleton_camera_released(const R2dSkeletonEditorCfg *args);
 // the rulers of the viewport turned on or off (skeleton_editor.c)
 void r2d_skeleton_camera_ruled(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
     void (*placed)(const R2dSkeletonEditorCfg *args);
+    void (*released)(const R2dSkeletonEditorCfg *args);
     void (*ruled)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonCameraNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonCameraNs, placed, ruled);
+EMBED_TABLE_LAYOUT(R2dSkeletonCameraNs, placed, released, ruled);
 EMBED_TABLE_STORAGE R2dSkeletonCameraNs r2d_skeleton_camera EMBED_UNUSED = {
     .placed = r2d_skeleton_camera_placed,
+    .released = r2d_skeleton_camera_released,
     .ruled = r2d_skeleton_camera_ruled,
 };
 

@@ -1402,6 +1402,8 @@ picture is black. A bake to files, a game and an export refuse such a skeleton.
 With Backface culling, the viewport does not draw a region or a triangle of a mesh that shows its back. A scale below 0
 turns an image to its back.
 
+With Pan momentum, a fast pan of the viewport or of the Outline goes on for a moment after its release.
+
 With Highlight attachments, the edge of each selected image and of the image under the pointer shows over the frame.
 With Highlight smoothing off, that edge shows its pixels where the viewport is larger than the frame.
 

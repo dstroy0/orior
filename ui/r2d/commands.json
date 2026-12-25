@@ -209,6 +209,7 @@
             { "label": "menu.preferences.spine.highlight-smoothing", "command": "highlight-smoothing", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.missing-images", "command": "missing-images", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.middle-mouse-pans", "command": "middle-mouse-pans", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.pan-momentum", "command": "pan-momentum", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.zoom-to-mouse", "command": "zoom-to-mouse", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.dopesheet-box-select-pause", "command": "dopesheet-box-select-pause", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.dopesheet-jump-to-frame", "command": "dopesheet-jump-to-frame", "args": "[on|off]", "setting": true },

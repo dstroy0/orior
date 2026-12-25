@@ -5772,6 +5772,23 @@ static void camera_drags_checked(Work *work, const WindowFrame *frame, int x, in
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     r2d_skeletonview_camera_given(KEY_RELEASED_INPUT("J", 0u));
     cli_check(camera_at(8.0f, 6.0f, 9.0f), "a drag with J down pans the viewport");
+    // Pan momentum: the pan of 4 units in 20 milliseconds goes on after its release
+    const unsigned long long begun = clock_milliseconds() + 1000ULL;
+    setting_put(R2D_SKELETON_SETTING_MOMENTUM, 1);
+    for (unsigned int move = 0u; move < 3u; move += 1u)
+    {
+        // a move is a small whole number, which a float holds
+        EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 8.0f, .x = 6.0f - (2.0f * (float)move),
+                   .y = 9.0f, .now_ms = begun + (10ULL * move));
+    }
+    EMBED_CALL(r2d_skeleton_camera.released, R2dSkeletonEditorCfg, .now_ms = begun + 20ULL);
+    const unsigned long long due = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = shown_read().key,
+                     .path = "skel/lens.skeleton", .now_ms = begun + 500ULL);
+    cli_check((due > begun) && (due < (begun + 100ULL)) && (shown_read().camera.x < 1.0f) &&
+                  near(shown_read().camera.y, 9.0f),
+              "with Pan momentum on, a fast pan goes on after its release");
+    setting_put(R2D_SKELETON_SETTING_MOMENTUM, 0);
     EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 8.0f, .x = 8.0f, .y = 8.0f);
     r2d_skeletonview_camera_given(KEY_PRESSED_INPUT("U", 0u, 0u));
     (void)key_pressed(work, frame, R2D_SKELETONVIEW_VIEWPORT, x + 32, y, 0u, 1u);

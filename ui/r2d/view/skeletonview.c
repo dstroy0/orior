@@ -537,6 +537,8 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     }
     if (args->index == R2D_SKELETONVIEW_VIEWPORT)
     {
+        // a press takes the place where the viewport stands, and so the momentum of a pan ends
+        EMBED_CALL(r2d_skeleton_camera.released, R2dSkeletonEditorCfg, .now_ms = 0ULL);
         const unsigned int parented = EMBED_CALL(skeletonview_parent_viewport_press, SkeletonviewCtx, .work = args,
                                                  .shown = &shown, .laid = &laid);
         if (parented != WORK_PASSED)
