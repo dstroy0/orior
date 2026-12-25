@@ -5,6 +5,7 @@
 // writes of the export (spine_write_row.c)
 #include "export_settings.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "json_minimal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_internal.h"
 #include "spine_write_internal.h"
@@ -540,13 +541,10 @@ static unsigned int setting_file_read(const Reddo2dExportSettingsCfg *args, Spin
     return answer;
 }
 
-unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args)
+// The JSON of the call `args` read into its settings. The answer is REDDO2D_READ, or a refusal
+static unsigned int setting_json_read(const Reddo2dExportSettingsCfg *args)
 {
     *args->line_out = 0u;
-    if (args->length > SETTING_FILE_BYTES)
-    {
-        return REDDO2D_TOO_LARGE;
-    }
     const unsigned int bound = cfg_json_tokens_counted(args->text, args->length);
     // the tokens are no more than the bytes of the file, and so their bytes fit a size
     CfgJsonToken *const tokens =
@@ -572,6 +570,39 @@ unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args)
         *args->line_out = (unsigned int)parsed.line;
     }
     g_platform_guard->buf_release(tokens, args->owner);
+    return answer;
+}
+
+unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args)
+{
+    if (args->length > SETTING_FILE_BYTES)
+    {
+        *args->line_out = 0u;
+        return REDDO2D_TOO_LARGE;
+    }
+    unsigned int answer = setting_json_read(args);
+    if (answer != REDDO2D_MARKUP)
+    {
+        return answer;
+    }
+    // A file of Spine can have the JavaScript form or the Minimal form. Its JSON grows across many writes, and so it
+    // takes the movable tier, as the JSON of an import does
+    PlatformText json;
+    // the place of an owner is a row of the list of owners, which an unsigned int holds
+    platform_text_begun(&json, 2ULL * SETTING_FILE_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    answer = EMBED_CALL(reddo2d_json_minimal.put, Reddo2dJsonMinimalCfg, .text = args->text, .length = args->length,
+                        .text_out = &json, .line_out = args->line_out);
+    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;
+    answer = ((answer == REDDO2D_READ) && (bytes == NULL)) ? REDDO2D_NO_CELL : answer;
+    if (answer == REDDO2D_READ)
+    {
+        Reddo2dExportSettingsCfg read = *args;
+        read.text = bytes;
+        // the text is two times SETTING_FILE_BYTES at most, which an unsigned int holds
+        read.length = (unsigned int)platform_text_size(&json);
+        answer = setting_json_read(&read);
+    }
+    platform_text_ended(&json);
     return answer;
 }
 

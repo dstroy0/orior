@@ -97,11 +97,15 @@ unsigned int spine_text(SpineImport *import, unsigned int node, const char *name
         return REDDO2D_READ;
     }
     import->node = found;
-    if (import->tokens[found].type != CFG_JSON_STRING)
+    // The Minimal form has no quotes round a text that reads as a number, such as a version or a color. The bytes of
+    // the number are then the text
+    CfgJsonToken token = import->tokens[found];
+    token.type = (token.type == CFG_JSON_NUMBER) ? CFG_JSON_STRING : token.type;
+    if (token.type != CFG_JSON_STRING)
     {
         return REDDO2D_UNKNOWN;
     }
-    if (!cfg_json_string(import->text, &import->tokens[found], out, room))
+    if (!cfg_json_string(import->text, &token, out, room))
     {
         out[0] = '\0';
         return REDDO2D_TEXT_LONG;

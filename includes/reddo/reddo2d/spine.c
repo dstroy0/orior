@@ -9,6 +9,7 @@
 // The import keeps no data that only the editor of Spine reads. That data is the edges of a mesh, the hash, and the
 // turn and the size of the icon of a bone
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "json_minimal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_binary_internal.h"
 
@@ -418,6 +419,30 @@ static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool 
     return answer;
 }
 
+// The JavaScript or Minimal text of the call `args` imported through its JSON, which has the same lines. The answer is
+// that of the import, or a refusal of the text
+static unsigned int spine_minimal_imported(const Reddo2dSpineCfg *args)
+{
+    // the JSON grows across many writes, and so it takes the movable tier, as the JSON of a binary does
+    PlatformText json;
+    // the place of an owner is a row of the list of owners, which an unsigned int holds
+    platform_text_begun(&json, REDDO2D_FILE_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    unsigned int answer = EMBED_CALL(reddo2d_json_minimal.put, Reddo2dJsonMinimalCfg, .text = args->text,
+                                     .length = args->length, .text_out = &json, .line_out = args->line_out);
+    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;
+    answer = ((answer == REDDO2D_READ) && (bytes == NULL)) ? REDDO2D_NO_CELL : answer;
+    if (answer == REDDO2D_READ)
+    {
+        Reddo2dSpineCfg import = *args;
+        import.text = bytes;
+        // the text is REDDO2D_FILE_BYTES at most, which an unsigned int holds
+        import.length = (unsigned int)platform_text_size(&json);
+        answer = spine_json_imported(&import, EMBED_FALSE);
+    }
+    platform_text_ended(&json);
+    return answer;
+}
+
 unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
 {
     if (args->late_out != NULL)
@@ -440,7 +465,8 @@ unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
     const unsigned int version = spine_binary_version((const unsigned char *)(const void *)args->text, args->length);
     if (version == 0u)
     {
-        return spine_json_imported(args, EMBED_FALSE);
+        const unsigned int read = spine_json_imported(args, EMBED_FALSE);
+        return (read == REDDO2D_MARKUP) ? spine_minimal_imported(args) : read;
     }
     *args->line_out = 0u;
     if (args->late_out != NULL)

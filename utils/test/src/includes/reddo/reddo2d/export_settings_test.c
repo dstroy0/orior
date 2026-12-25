@@ -124,6 +124,11 @@ static void words_checked(void)
               "a value that is not a number refuses at its line");
     cli_check(settings_read("{\"fps\": 30}", &s_settings) == REDDO2D_NO_HEAD, "a file with no class refuses");
     cli_check(settings_read("[ 1 ]", &s_settings) == REDDO2D_MARKUP, "a file that is no object refuses");
+    cli_check((settings_read("{ // data\nclass: export-json\nextension: .js\nwarnings: false,\n}", &s_settings) ==
+               REDDO2D_READ) &&
+                  (s_settings.format == REDDO2D_FORMAT_JSON) && (s_settings.warnings == 0u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_settings.extension, .other = ".js", .cap = 8u),
+              "a file with no quotes and with a comment reads");
 }
 
 int program_main(int word_count, char **words)

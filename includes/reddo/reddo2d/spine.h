@@ -22,7 +22,8 @@ typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
 // the skeleton `name`. The version at the start of a binary tells it from a JSON. The tables of the import take cells
 // of the temporary tier from `owner`, and give them back before the call returns. Each member but the six below is
 // necessary. The answer is REDDO2D_READ, or one of these refusals:
-// - REDDO2D_MARKUP for a file that does not read as JSON, and REDDO2D_UNREAD for a binary that ends too early.
+// - REDDO2D_MARKUP for a file that does not read as JSON, JavaScript or Minimal (json_minimal.h), and REDDO2D_UNREAD
+// for a binary that ends too early.
 // - REDDO2D_UNKNOWN for a version before 3.5, and for a key or a word that the format does not hold.
 // - REDDO2D_NUMBER for a value that is not a number or a truth, and REDDO2D_NAME_UNKNOWN for a name that names nothing.
 // - REDDO2D_TEXT_LONG for a name or a chain past REDDO2D_CHAIN_BYTES, and REDDO2D_TOO_LARGE for a table past its bound.

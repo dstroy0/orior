@@ -158,6 +158,45 @@ static CheckTrip tripped(PlatformText *from, PlatformText *json, PlatformText *t
     return trip;
 }
 
+// The skeleton of the check exported in the format `data_format` and imported again onto `text`. 1 where both read
+static int form_tripped(unsigned int data_format, PlatformText *text)
+{
+    PlatformText json;
+    platform_text_begun(&json, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    unsigned int line = 0u;
+    s_data_format = data_format;
+    unsigned int answer = exported(s_skeleton, sizeof(s_skeleton) - 1u, &json, &line);
+    s_data_format = REDDO2D_DATA_JSON;
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = platform_text_bytes(&json),
+                              .length = (unsigned int)platform_text_size(&json), .name = "form", .text_out = text,
+                              .owner = g_view_owner, .line_out = &line)
+                 : answer;
+    platform_text_ended(&json);
+    return answer == REDDO2D_READ;
+}
+
+// the import reads the JavaScript form and the Minimal form as it reads the JSON
+static void forms_checked(void)
+{
+    PlatformText texts[3];
+    int same = 1;
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        platform_text_begun(&texts[at], CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        const int read = form_tripped(at, &texts[at]);
+        const unsigned long long size = platform_text_size(&texts[at]);
+        same = same && read && (size != 0ULL) && (size == platform_text_size(&texts[0])) &&
+               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = platform_text_bytes(&texts[at]),
+                           .other = platform_text_bytes(&texts[0]), .bytes = (size_t)size) == 0);
+    }
+    cli_check(same, "the import reads JavaScript and Minimal as it reads JSON");
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        platform_text_ended(&texts[at]);
+    }
+}
+
 // the lines of the text `text`, each line end found by a jump to it
 static unsigned int lines_counted(PlatformText *text)
 {
@@ -320,6 +359,7 @@ int program_main(int word_count, char **words)
     rules_begun();
     whole_checked();
     formats_checked();
+    forms_checked();
     samples_checked();
     refusals_checked();
     return cli_on_check();
