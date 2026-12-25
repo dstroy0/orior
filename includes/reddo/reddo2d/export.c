@@ -97,6 +97,7 @@ static unsigned int export_data_made(const Reddo2dExportCfg *args, PlatformText 
     const Reddo2dSpineWriteCfg write = {.skeleton_read = &args->sheet->skeleton,
                                         .rules_read = &rules,
                                         .text_out = data,
+                                        .pretty = args->pretty,
                                         .owner = args->owner,
                                         .line_out = args->line_out};
     answer = (args->form == REDDO2D_EXPORT_BINARY) ? reddo2d_spine_write.packed(&write)
@@ -128,8 +129,9 @@ static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText
     if ((answer == REDDO2D_READ) && files)
     {
         const char *const bytes = platform_text_bytes(data);
+        const char *const end = (args->form == REDDO2D_EXPORT_BINARY) ? ".skel" : ".json";
         answer = (bytes != NULL) ? export_file_written(args, sheet->skeleton.name,
-                                                       (args->form == REDDO2D_EXPORT_BINARY) ? ".skel" : ".json", bytes,
+                                                       (args->extension != NULL) ? args->extension : end, bytes,
                                                        platform_text_size(data))
                                  : REDDO2D_NO_CELL;
     }
@@ -172,4 +174,25 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args)
     }
     platform_text_ended(&data);
     return answer;
+}
+
+unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args)
+{
+    const Reddo2dExportSettings *const settings = args->settings_read;
+    Reddo2dExportCfg each = *args;
+    if (settings->format <= REDDO2D_FORMAT_BINARY)
+    {
+        each.form = (settings->format == REDDO2D_FORMAT_BINARY) ? REDDO2D_EXPORT_BINARY : REDDO2D_EXPORT_JSON;
+        each.clean = settings->clean;
+        each.pack = settings->pack;
+        each.pretty = settings->pretty != 0u;
+        each.extension = settings->extension;
+        return reddo2d_export_data(&each);
+    }
+    char out[REDDO2D_ART_PATH];
+    VerbaLinea line = mmgr_line_over(out, sizeof(out));
+    mmgr_line_put(&line, args->out);
+    mmgr_line_ch(&line, '/');
+    each.out = out;
+    return (mmgr_line_finish(&line) != 0u) ? reddo2d_export_rendered(&each) : REDDO2D_TEXT_LONG;
 }

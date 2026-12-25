@@ -217,6 +217,19 @@ static void moving_checked(void)
     cli_check((drawn("jpeg/", REDDO2D_NONE) == REDDO2D_READ) && (file_read("jpeg/box.jpg") != 0ULL) &&
                   (s_file[0] == 0xffu) && (s_file[1] == 0xd8u),
               "one file in a folder has the name of the skeleton");
+    char path[PATH_MAX_LEN];
+    path_of("jpeg", path);
+    settings_begun(REDDO2D_FORMAT_JSON);
+    s_settings.pretty = 1u;
+    s_settings.pack = 1u;
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_settings.extension, .src = ".txt",
+                     .cap = REDDO2D_SETTING_BYTES);
+    cli_check((EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+                          .folder = s_root, .out = path, .settings_read = &s_settings, .skin = REDDO2D_NONE,
+                          .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line,
+                          .step_out = &s_step) == REDDO2D_READ) &&
+                  (file_read("jpeg/box.txt") != 0ULL) && (counted("\n\t\"bones\": [\n\t\t{\n", 14u) == 1u),
+              "the data format goes out by its settings, with its extension and with Pretty print");
 }
 
 static void refused_checked(void)

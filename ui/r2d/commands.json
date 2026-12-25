@@ -1,7 +1,7 @@
 {
   "line": [
     { "label": "r2d.help.bake", "command": "bake", "args": "<skeleton|game> <folder>" },
-    { "label": "r2d.help.export", "command": "export", "args": "<skeleton> <folder> json[+pack]|binary[+pack] [--clean]" }
+    { "label": "r2d.help.export", "command": "export", "args": "<skeleton> <folder> json[+pack]|binary[+pack]|<settings> [--clean]" }
   ],
   "menus": [
     {

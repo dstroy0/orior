@@ -19,8 +19,9 @@ typedef struct Reddo2dExportCfg Reddo2dExportCfg;
 #define REDDO2D_EXPORT_BINARY 1u
 
 // The skeleton of the `length` bytes at `text` exported into the folder `out`, which is there. The file is
-// `<skeleton>.json` for REDDO2D_EXPORT_JSON, and `<skeleton>.skel` for REDDO2D_EXPORT_BINARY. The art comes from the
-// folder `folder`. Where `clean` is 1, Clean Up goes over the animations of the export first (dopesheet.h).
+// `<skeleton>.json` for REDDO2D_EXPORT_JSON, and `<skeleton>.skel` for REDDO2D_EXPORT_BINARY. An `extension` that is
+// not NULL takes the place of that end. With `pretty` at 1, each member of the JSON has its line. The art comes from
+// the folder `folder`. Where `clean` is 1, Clean Up goes over the animations of the export first (dopesheet.h).
 //
 // A region with no `width` or no `height` takes that of its image, as Spine needs both. A group of the art has the size
 // of its covered pixels. Where `pack` is 1, the images of the attachments go on the pages `<skeleton>.png`,
@@ -53,6 +54,10 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args);
 // - REDDO2D_TABLE_FULL for more than 1048576 frames, and REDDO2D_TOO_LARGE for a side past REDDO2D_PNG_SIDE.
 // - REDDO2D_UNWRITTEN for a file that does not write, and REDDO2D_NO_CELL.
 unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args);
+// The export that the format of `settings_read` asks for, into the folder `out`, which has no `/` at its end. A data
+// format goes through reddo2d_export_data, with the settings in place of the arguments. A format of images goes through
+// reddo2d_export_rendered. The answer is that of the call
+unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args);
 
 struct Reddo2dExportCfg
 {
@@ -63,6 +68,8 @@ struct Reddo2dExportCfg
     unsigned int form;
     unsigned int clean;
     unsigned int pack;
+    int pretty;
+    const char *extension;
     Reddo2dSheet *sheet;
     const CellOwner *owner;
     unsigned int *line_out;
@@ -79,11 +86,13 @@ typedef struct
 {
     unsigned int (*data)(const Reddo2dExportCfg *args);
     unsigned int (*rendered)(const Reddo2dExportCfg *args);
+    unsigned int (*ran)(const Reddo2dExportCfg *args);
 } Reddo2dExportNs;
-EMBED_TABLE_LAYOUT(Reddo2dExportNs, data, rendered);
+EMBED_TABLE_LAYOUT(Reddo2dExportNs, data, rendered, ran);
 EMBED_TABLE_STORAGE Reddo2dExportNs reddo2d_export EMBED_UNUSED = {
     .data = reddo2d_export_data,
     .rendered = reddo2d_export_rendered,
+    .ran = reddo2d_export_ran,
 };
 
 #endif
