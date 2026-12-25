@@ -117,6 +117,7 @@
 #include "search.h"
 #include "structure.h"
 #include "theme_image.h"
+#include "window_bars.h"
 #include "window_frame.h"
 #include "window_hits.h"
 #include "window_internal.h"
@@ -3434,7 +3435,7 @@ static void window_editor_bar_layout(const GuiWindowCtx *args)
             down.height -= box_foot - down.y;
             down.y = box_foot;
         }
-        EMBED_CALL(window_scrollbar.layout, ScrollbarCfg, .bar = &window->editor_down, .rect = down, .across = 0,
+        EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_DOWN, .rect = down, .across = 0,
                    .scale = window->frame.scale);
         return;
     }
@@ -3445,7 +3446,7 @@ static void window_editor_bar_layout(const GuiWindowCtx *args)
                                   .editor_read = &window->editor, .cell = cell, .scale = window->frame.scale);
     const Rect bar = window->frame.editor_bar_across;
     const int from = (gutter < bar.width) ? gutter : bar.width;
-    EMBED_CALL(window_scrollbar.layout, ScrollbarCfg, .bar = &window->editor_across,
+    EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_ACROSS,
                .rect = (Rect){bar.x + from, bar.y, bar.width - from, bar.height}, .across = 1,
                .scale = window->frame.scale);
 }
@@ -3487,24 +3488,20 @@ EMBED_INLINE void window_editor_bar_send(const GuiWindowCtx *args)
 EMBED_INLINE int window_editor_bar_press(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const Scrollbar *const bar = args->on ? &window->editor_across : &window->editor_down;
     unsigned long long total = 0ULL;
     unsigned long long displayed = 0ULL;
     unsigned long long first = 0ULL;
     EMBED_CALL(window_editor_bar_numbers, GuiWindowCtx, .window_read = window, .on = args->on, .total_out = &total,
                .displayed_out = &displayed, .first_out = &first);
-    const unsigned int hit = EMBED_CALL(window_scrollbar.hit, ScrollbarCfg, .bar_read = bar, .total = total,
-                                        .displayed = displayed, .first = first, .x = args->x, .y = args->y);
+    const unsigned int hit =
+        EMBED_CALL(window_bars.press, WindowBarsCfg, .bar = args->on ? WINDOW_BARS_ACROSS : WINDOW_BARS_DOWN,
+                   .total = total, .displayed = displayed, .first = first, .x = args->x, .y = args->y);
     if (hit == SCROLLBAR_NONE)
     {
         return 0;
     }
     if (hit == SCROLLBAR_THUMB)
     {
-        const Rect thumb = EMBED_CALL(window_scrollbar.thumb, ScrollbarCfg, .bar_read = bar, .total = total,
-                                      .displayed = displayed, .first = first);
-        window->editor_bar_dragged = args->on ? 2u : 1u;
-        window->editor_bar_grab = args->on ? (args->x - thumb.x) : (args->y - thumb.y);
         window->pending = 1;
         return 1;
     }
@@ -3534,17 +3531,15 @@ EMBED_INLINE int window_editor_bar_press(const GuiWindowCtx *args)
 EMBED_INLINE void window_editor_bar_drag(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const int across = window->editor_bar_dragged == 2u;
-    const Scrollbar *const bar = across ? &window->editor_across : &window->editor_down;
+    const int across = window_bars.dragged() == WINDOW_BARS_ACROSS;
     unsigned long long total = 0ULL;
     unsigned long long displayed = 0ULL;
     unsigned long long first = 0ULL;
     EMBED_CALL(window_editor_bar_numbers, GuiWindowCtx, .window_read = window, .on = across, .total_out = &total,
                .displayed_out = &displayed, .first_out = &first);
     unsigned long long wanted = first;
-    EMBED_CALL(window_scrollbar.first_at, ScrollbarCfg, .bar_read = bar, .total = total, .displayed = displayed,
-               .x = args->x - (across ? window->editor_bar_grab : 0),
-               .y = args->y - (across ? 0 : window->editor_bar_grab), .first_out = &wanted);
+    EMBED_CALL(window_bars.drag, WindowBarsCfg, .total = total, .displayed = displayed, .x = args->x, .y = args->y,
+               .first_out = &wanted);
     if (wanted != first)
     {
         EMBED_CALL(window_editor_bar_send, GuiWindowCtx, .window = window, .on = across, .row = wanted, .edited = 1);
@@ -3574,7 +3569,7 @@ static void window_tabs_bar_layout(const GuiWindowCtx *args)
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_WIDTH, .scale = window->frame.scale);
     const Rect row = window->frame.tabs_row;
     const Rect tabs = window->frame.tabs;
-    EMBED_CALL(window_scrollbar.layout, ScrollbarCfg, .bar = &window->tabs_bar,
+    EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_TABS,
                .rect = window->frame.tabs_down ? (Rect){tabs.x + tabs.width - bar, tabs.y, bar, tabs.height}
                                                : (Rect){tabs.x, row.y + row.height, tabs.width, bar},
                .across = !window->frame.tabs_down, .scale = window->frame.scale);
@@ -3650,18 +3645,14 @@ EMBED_INLINE int window_tabs_bar_press(const GuiWindowCtx *args)
     {
         return 0;
     }
-    const unsigned int hit = EMBED_CALL(window_scrollbar.hit, ScrollbarCfg, .bar_read = &window->tabs_bar,
-                                        .total = whole, .displayed = width, .first = left, .x = args->x, .y = args->y);
+    const unsigned int hit = EMBED_CALL(window_bars.press, WindowBarsCfg, .bar = WINDOW_BARS_TABS, .total = whole,
+                                        .displayed = width, .first = left, .x = args->x, .y = args->y);
     if (hit == SCROLLBAR_NONE)
     {
         return 0;
     }
     if (hit == SCROLLBAR_THUMB)
     {
-        const Rect thumb = EMBED_CALL(window_scrollbar.thumb, ScrollbarCfg, .bar_read = &window->tabs_bar,
-                                      .total = whole, .displayed = width, .first = left);
-        window->editor_bar_dragged = 3u;
-        window->editor_bar_grab = window->frame.tabs_down ? (args->y - thumb.y) : (args->x - thumb.x);
         window->pending = 1;
         return 1;
     }
@@ -3688,11 +3679,8 @@ EMBED_INLINE void window_tabs_bar_drag(const GuiWindowCtx *args)
     EMBED_CALL(window_tabs_bar_numbers, GuiWindowCtx, .window_read = window, .total_out = &whole,
                .displayed_out = &width, .first_out = &left);
     unsigned long long wanted = left;
-    // the grab holds along the bar's own way, across the row or down the column
-    const int down = window->frame.tabs_down;
-    EMBED_CALL(window_scrollbar.first_at, ScrollbarCfg, .bar_read = &window->tabs_bar, .total = whole,
-               .displayed = width, .x = down ? args->x : (args->x - window->editor_bar_grab),
-               .y = down ? (args->y - window->editor_bar_grab) : args->y, .first_out = &wanted);
+    EMBED_CALL(window_bars.drag, WindowBarsCfg, .total = whole, .displayed = width, .x = args->x, .y = args->y,
+               .first_out = &wanted);
     // the side_menu is pixels on the screen, and the place fits in a long long
     EMBED_CALL(window_tabs_slide, GuiWindowCtx, .window = window, .pixels = (long long)wanted);
 }
@@ -3988,12 +3976,12 @@ static void window_move(const InputHandlerCfg *args)
         }
         return;
     }
-    if (window->editor_bar_dragged == 3u)
+    if (window_bars.dragged() == WINDOW_BARS_TABS)
     {
         EMBED_CALL(window_tabs_bar_drag, GuiWindowCtx, .window = window, .x = args->input->x, .y = args->input->y);
         return;
     }
-    if (window->editor_bar_dragged != 0u)
+    if (window_bars.dragged() != WINDOW_BARS_NONE)
     {
         EMBED_CALL(window_editor_bar_drag, GuiWindowCtx, .window = window, .x = args->input->x, .y = args->input->y);
         return;
@@ -4215,11 +4203,7 @@ static void window_release(const InputHandlerCfg *args)
         }
         return;
     }
-    if (window->editor_bar_dragged != 0u)
-    {
-        window->editor_bar_dragged = 0u;
-        window->pending = 1;
-    }
+    window->pending = window_bars.release() || window->pending;
     // a bead let go springs back where a press flattened it, on the side_menu, on the bar or on the tabs
     EMBED_CALL(window_chrome.release, WindowChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
                .buttons_more = &s_tab_buttons, .time_ms = clock_milliseconds());
@@ -6950,10 +6934,8 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
             unsigned long long first = 0ULL;
             EMBED_CALL(window_editor_bar_numbers, GuiWindowCtx, .window_read = args->window, .on = across,
                        .total_out = &total, .displayed_out = &displayed, .first_out = &first);
-            EMBED_CALL(window_scrollbar.draw, ScrollbarCfg,
-                       .bar_read = across ? &args->window->editor_across : &args->window->editor_down, .raster = raster,
-                       .palette = palette, .total = total, .displayed = displayed, .first = first,
-                       .pointed = args->window->editor_bar_dragged == (across ? 2u : 1u));
+            EMBED_CALL(window_bars.draw, WindowBarsCfg, .bar = across ? WINDOW_BARS_ACROSS : WINDOW_BARS_DOWN,
+                       .raster = raster, .palette = palette, .total = total, .displayed = displayed, .first = first);
         }
     }
     // the preview beside the text or over the editor's rectangle, as its mode positions the frame
@@ -6972,11 +6954,11 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         if (EMBED_CALL(window_scrollbar.needed, ScrollbarCfg, .total = whole, .displayed = width))
         {
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
-                       .rect = args->window->tabs_bar.rect, .color = palette->surface);
+                       .rect = EMBED_CALL(window_bars.rect, WindowBarsCfg, .bar = WINDOW_BARS_TABS),
+                       .color = palette->surface);
         }
-        EMBED_CALL(window_scrollbar.draw, ScrollbarCfg, .bar_read = &args->window->tabs_bar, .raster = raster,
-                   .palette = palette, .total = whole, .displayed = width, .first = left,
-                   .pointed = args->window->editor_bar_dragged == 3u);
+        EMBED_CALL(window_bars.draw, WindowBarsCfg, .bar = WINDOW_BARS_TABS, .raster = raster, .palette = palette,
+                   .total = whole, .displayed = width, .first = left);
     }
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->side) &&
         (args->window->chrome.side_menu.panes->displayed >= 0))

@@ -171,14 +171,7 @@ typedef struct WindowWindow
     WindowPreferencesView preferences_view;
     unsigned int display_width;
     unsigned int display_height;
-    // The editor's scrollbar down and across, and the tabs row's scrollbar. Then the scrollbar the pointer drags: 0 for
-    // none, 1 down, 2 across and 3 the tabs row's. Then the pixels from the thumb's start to the press, and the tab
-    // displayed when the tabs row last moved to show it
-    Scrollbar editor_down;
-    Scrollbar editor_across;
-    Scrollbar tabs_bar;
-    unsigned int editor_bar_dragged;
-    int editor_bar_grab;
+    // the tab displayed when the tabs row last moved to show it
     int tabs_displayed_seen;
     // The editor's scroll in pixels down and across the file's grid: where it is and where it goes. Each frame moves it
     // a share of the way to where it goes. Then the top line and the first cell column the window last sent the view.
