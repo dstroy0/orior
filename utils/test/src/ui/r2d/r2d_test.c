@@ -724,6 +724,71 @@ static unsigned int r2d_number_now(unsigned int at)
     return EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = at);
 }
 
+// the count of the backups heard, and the name of the last one
+typedef struct
+{
+    unsigned int count;
+    char name[PATH_MAX_LEN];
+} TestBackups;
+
+static void r2d_backup_heard(void *context, const char *name, int folder)
+{
+    // Explicit cast reads the context as the backups that the check gave
+    TestBackups *const backups = (TestBackups *)context;
+    if (!folder)
+    {
+        backups->count += 1u;
+        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = backups->name, .src = name, .cap = PATH_MAX_LEN);
+    }
+}
+
+// 1 where the folder of the backups holds one copy of the file of r2d with the text of the check. That copy then goes
+static int r2d_backup_alone(void)
+{
+    static char s_text[sizeof(s_square) + 8u];
+    TestBackups backups = {0};
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    unsigned long long got = 0ULL;
+    if (!EMBED_CALL(r2d_backup.folder, R2dBackupCfg, .folder_out = folder) ||
+        !platform_folder_listed(folder, r2d_backup_heard, &backups) || (backups.count != 1u))
+    {
+        return 0;
+    }
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = backups.name, .joined = path);
+    return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = backups.name, .other = "dot-20", .cap = PATH_MAX_LEN) &&
+           EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = backups.name, .cap = PATH_MAX_LEN, .other = ".skeleton",
+                      .other_len = 9u) &&
+           platform_file_read(path, s_text, sizeof(s_text), &got) && (got == (sizeof(s_square) - 1u)) &&
+           (memor.cmp(&(MemoriaCfg){.src = s_text, .other = s_square, .bytes = sizeof(s_square) - 1u}) == 0) &&
+           platform_file_removed(path);
+}
+
+static int r2d_backup_at(R2d *r2d, unsigned long long now_ms, unsigned int minutes)
+{
+    return EMBED_CALL(r2d_backup.ticked, R2dBackupCfg, .backup = &r2d->backup, .key = r2d->view_key, .path = r2d->path,
+                      .now_ms = now_ms, .minutes = minutes);
+}
+
+// The backups in the folder of the check: one before a save, and one after the minutes of Automatic backup
+static void r2d_backup_checked(R2d *r2d)
+{
+    cli_check(r2d_number_now(R2D_SKELETON_SIZE_BACKUP) == 15u, "Automatic backup starts at 15 minutes");
+    cli_check(EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path) && r2d_backup_alone(),
+              "a copy of the file goes into the folder of the backups before a save");
+    cli_check(r2d_backup_at(r2d, 1000ULL, 15u) && (r2d->backup.due_ms == 0ULL), "a text with no change has no backup");
+    EMBED_CALL(view_table.unsaved, ViewCfg, .key = r2d->view_key);
+    cli_check(r2d_backup_at(r2d, 1000ULL, 0u) && (r2d->backup.due_ms == 0ULL), "0 minutes turn Automatic backup off");
+    cli_check(r2d_backup_at(r2d, 1000ULL, 15u) && (r2d->backup.due_ms == 901000ULL) &&
+                  r2d_backup_at(r2d, 900999ULL, 15u) && !r2d_backup_alone(),
+              "a text with a change waits the minutes of Automatic backup");
+    cli_check(r2d_backup_at(r2d, 901000ULL, 15u) && (r2d->backup.due_ms == 0ULL) && r2d_backup_alone(),
+              "after those minutes the text goes into the folder of the backups");
+    cli_check(r2d_backup_at(r2d, 901001ULL, 15u) && (r2d->backup.due_ms == 0ULL),
+              "a text that has its backup waits for its next change");
+    EMBED_CALL(view_table.saved, ViewCfg, .key = r2d->view_key);
+}
+
 // The settings read from a folder of the check. Each view setting shows the state that the editor starts with, and a
 // step of its row changes the editor and the folder. A zoom changes the scale of the frame. A second read of the
 // folder gives the same settings, for a game too
@@ -735,6 +800,7 @@ static void r2d_preferences_checked(R2d *r2d)
     char home[PATH_MAX_LEN];
     cli_check_folder("r2d_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
+    r2d_backup_checked(r2d);
     GuiPreferencesView *const view = &r2d->preferences_view;
     EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
     r2d_viewed(r2d);

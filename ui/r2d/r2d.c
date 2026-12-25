@@ -195,6 +195,8 @@ static void r2d_preferences_panels_saved(void);
 static void r2d_preferences_play_saved(void);
 // The state of the Scene of the game put back from orior's folder, once the editor shows the game. Each frame calls it
 static void r2d_scene_begun(const R2dCfg *args);
+// the backup of the text of the view, where its time came
+static void r2d_backup_framed(R2d *r2d);
 // the state of the Scene saved in orior's folder, before the editor closes the game
 static void r2d_scene_ended(const R2dCfg *args);
 // the window of Preferences closed, and its lattice and rasters let go
@@ -674,6 +676,7 @@ static void r2d_framed(const R2dCfg *args)
     }
     (void)reach_take(&(ReachCfg){.run = r2d_door_run});
     r2d_import_ticked(args);
+    r2d_backup_framed(r2d);
     if (r2d->game)
     {
         // the game editor reads the game again where its texts changed, and bakes no sheet
@@ -1070,6 +1073,8 @@ static const SystemEvents s_r2d_events = {
 #define R2D_COMMAND_UNDO "undo"
 #define R2D_COMMAND_REDO "redo"
 #define R2D_COMMAND_SAVE "save"
+// the command that opens the folder of the backups
+#define R2D_COMMAND_BACKUPS "r2d-backups"
 
 static const GuiStatusItem s_r2d_items[R2D_ITEMS] = {
     {"r2d.frame", GUI_STATUS_ITEM_HOST},
@@ -1351,9 +1356,48 @@ static int r2d_view_stepped(R2d *r2d, const char *name)
     return 1;
 }
 
-// The view written to its file, as tab saves a tab (window.c). 1, or 0 with the reason said
+// the refusal of a backup said, where `written` is 0
+static void r2d_backup_told(R2d *r2d, int written)
+{
+    if (!written)
+    {
+        (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.backup-not-written"));
+    }
+}
+
+static void r2d_backup_framed(R2d *r2d)
+{
+    r2d_backup_told(r2d, EMBED_CALL(r2d_backup.ticked, R2dBackupCfg, .backup = &r2d->backup, .key = r2d->view_key,
+                                    .path = r2d->path, .now_ms = clock_milliseconds(),
+                                    .minutes = EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg,
+                                                          .at = R2D_SKELETON_SIZE_BACKUP)));
+}
+
+// The folder of the backups opened in the file manager of the system, made where it is not there. 1, or 0 with the
+// reason said
+static int r2d_backups_opened(R2d *r2d)
+{
+    char folder[PATH_MAX_LEN];
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    if (!EMBED_CALL(r2d_backup.folder, R2dBackupCfg, .folder_out = folder) || !platform_folders_made(folder, 0755u))
+    {
+        r2d_backup_told(r2d, 0);
+        return 0;
+    }
+    if (!r2d_export_opened(folder, &why))
+    {
+        (void)mmgr_line_finish(&why);
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
+    }
+    return 1;
+}
+
+// The view written to its file, as tab saves a tab (window.c). A backup of the file goes first, and the save goes on
+// where that backup fails. 1, or 0 with the reason said
 static int r2d_view_saved(R2d *r2d)
 {
+    r2d_backup_told(r2d, EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path));
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     if (!EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = r2d->view_key, .full = r2d->path, .err_msg = &why))
@@ -1382,6 +1426,10 @@ static int r2d_command_run(const R2dCfg *args)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_SAVE, .cap = LABEL_MAX_LEN))
     {
         return r2d_view_saved(r2d);
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_BACKUPS, .cap = LABEL_MAX_LEN))
+    {
+        return r2d_backups_opened(r2d);
     }
     // the skeleton view frames its selection with its key F (ui/r2d/view/skeletonview_keys.c)
     if ((r2d->work.open == r2d_skeletonview_work_table()) &&

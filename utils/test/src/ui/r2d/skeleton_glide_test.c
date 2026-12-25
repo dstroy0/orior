@@ -77,6 +77,14 @@ int program_main(int word_count, char **words)
     cli_check(slows && (steps > 5u) && (steps < 100u), "each step of a glide is shorter than the one before");
     // a speed of nearly 1 unit each millisecond goes 72 units in all
     cli_check((last > 150.0f) && (last < 175.0f), "the glide goes on by the speed of the pan");
+    const unsigned long long twice = panned(10.0f);
+    EMBED_CALL(r2d_skeleton_glide.moved, R2dSkeletonGlideCfg, .glide = &s_glide, .zoom = 2.0f, .x = 180.0f, .y = 5.0f,
+               .now_ms = twice);
+    cli_check(begun(twice) &&
+                  EMBED_CALL(r2d_skeleton_glide.stepped, R2dSkeletonGlideCfg, .glide = &s_glide, .now_ms = deadline(),
+                             .place_out = place) &&
+                  (place[0] > 180.0f),
+              "a glide goes on from the last move, also where two moves came in one millisecond");
     (void)begun(panned(10.0f));
     EMBED_CALL(r2d_skeleton_glide.ended, R2dSkeletonGlideCfg, .glide = &s_glide);
     cli_check(deadline() == 0ULL, "a new press ends the glide");

@@ -5765,6 +5765,9 @@ static void background_checked(Raster *raster, Work *work, const WindowFrame *fr
 // with J and with U, and that of the right button with Ctrl. A release of the key and a blur each end its hold
 static void camera_drags_checked(Work *work, const WindowFrame *frame, int x, int y)
 {
+    cli_check(EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_MOMENTUM),
+              "Pan momentum starts on");
+    setting_put(R2D_SKELETON_SETTING_MOMENTUM, 0);
     EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 8.0f, .x = 8.0f, .y = 8.0f);
     r2d_skeletonview_camera_given(KEY_PRESSED_INPUT("J", 0u, 0u));
     (void)key_pressed(work, frame, R2D_SKELETONVIEW_VIEWPORT, x, y, 0u, 1u);

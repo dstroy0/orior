@@ -45,6 +45,7 @@
 #include "../gui/src/preferences_view.h"
 #include "../gui/src/window_ground.h"
 #include "game/game_editor.h"
+#include "r2d_backup.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
 #include "view/gameview.h"
@@ -126,6 +127,8 @@ typedef struct
     char path[PATH_MAX_LEN];
     char view_key[NAME_MAX_LEN];
     int view_place;
+    // the backups of the view (r2d_backup.h)
+    R2dBackup backup;
     // 1 where the file is a .game: the game editor and the game view take it, in place of the skeleton editor
     int game;
     // 1 from the frame that put the state of the Scene of the game back (r2d.c)

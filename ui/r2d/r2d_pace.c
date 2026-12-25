@@ -91,6 +91,9 @@ embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
                .deadlines_out = deadlines, .time_ms = now_ms);
     // the end of the rest of a tip is a deadline beside those of the chrome
     unsigned long long next_ms = r2d_tips_rest() ? EMBED_CALL(window_tip_read.deadline_ms, TipCfg) : 0ULL;
+    // the next backup of the text
+    const unsigned long long backup_ms = r2d->backup.due_ms;
+    next_ms = ((backup_ms != 0ULL) && ((next_ms == 0ULL) || (backup_ms < next_ms))) ? backup_ms : next_ms;
     // the next frame of Preferences, while its window is open
     const unsigned long long preferences_ms = r2d_preferences_deadline_ms(args);
     next_ms =

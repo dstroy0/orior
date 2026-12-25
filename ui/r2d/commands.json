@@ -10,6 +10,7 @@
       "title": "menu.file",
       "items": [
         { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
+        { "label": "menu.file.r2d-backups", "command": "r2d-backups" },
         "-",
         { "label": "menu.file.r2d-export", "command": "r2d-export", "keys": "Ctrl+E" },
         { "label": "menu.file.r2d-export-again", "command": "r2d-export-again", "keys": "Ctrl+Shift+E" },
@@ -208,6 +209,7 @@
             { "label": "menu.preferences.spine.highlight-attachments", "command": "highlight-attachments", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.highlight-smoothing", "command": "highlight-smoothing", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.missing-images", "command": "missing-images", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.automatic-backup", "command": "automatic-backup", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.middle-mouse-pans", "command": "middle-mouse-pans", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.pan-momentum", "command": "pan-momentum", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.zoom-to-mouse", "command": "zoom-to-mouse", "args": "[on|off]", "setting": true },

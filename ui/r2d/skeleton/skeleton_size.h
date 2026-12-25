@@ -10,14 +10,15 @@
 // The second is the way that a depth of the tree steps in. The third is the size of the bones in the viewport, in
 // percent.
 //
-// The fourth is the size of the checkers of the viewport. The fifth is Smoothing, a step of raster_smooth.h. Then their
-// count
+// The fourth is the size of the checkers of the viewport. The fifth is Smoothing, a step of raster_smooth.h. The sixth
+// is Automatic backup, the minutes between two backups (r2d_backup.h), 0 for off. Then their count
 #define R2D_SKELETON_SIZE_ROW 0u
 #define R2D_SKELETON_SIZE_INDENT 1u
 #define R2D_SKELETON_SIZE_BONE 2u
 #define R2D_SKELETON_SIZE_CHECKERS 3u
 #define R2D_SKELETON_SIZE_SMOOTHING 4u
-#define R2D_SKELETON_SIZES 5u
+#define R2D_SKELETON_SIZE_BACKUP 5u
+#define R2D_SKELETON_SIZES 6u
 
 // the least and the greatest value of a setting, and the value that it starts with
 typedef struct

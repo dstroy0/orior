@@ -24,11 +24,16 @@ void r2d_skeleton_glide_moved(const R2dSkeletonGlideCfg *args)
                         (glide->zoom == args->zoom) && (args->now_ms >= glide->last_ms);
     if (!goes_on)
     {
-        *glide = (R2dSkeletonGlide){
-            .at = args->at, .zoom = args->zoom, .place = {args->x, args->y}, .last_ms = args->now_ms};
+        *glide = (R2dSkeletonGlide){.at = args->at,
+                                    .zoom = args->zoom,
+                                    .place = {args->x, args->y},
+                                    .last_ms = args->now_ms,
+                                    .stands = {args->x, args->y}};
         return;
     }
-    // the moves inside one millisecond count with the next one
+    glide->stands[0] = args->x;
+    glide->stands[1] = args->y;
+    // the speed of a move inside the same millisecond comes with the next one
     if (args->now_ms == glide->last_ms)
     {
         return;
@@ -74,8 +79,8 @@ int r2d_skeleton_glide_stepped(const R2dSkeletonGlideCfg *args)
     // a step past the end of the glide takes the place of its end, and the time is then short
     const float passed = (float)((since < R2D_SKELETON_GLIDE_MS) ? since : R2D_SKELETON_GLIDE_MS);
     const float reach = GLIDE_REACH * (1.0f - arith_pow_f32(2.0f, -passed / GLIDE_HALF));
-    args->place_out[0] = glide->place[0] + (glide->speed[0] * reach);
-    args->place_out[1] = glide->place[1] + (glide->speed[1] * reach);
+    args->place_out[0] = glide->stands[0] + (glide->speed[0] * reach);
+    args->place_out[1] = glide->stands[1] + (glide->speed[1] * reach);
     glide->due_ms = args->now_ms + GLIDE_STEP_MS;
     if (since >= R2D_SKELETON_GLIDE_MS)
     {

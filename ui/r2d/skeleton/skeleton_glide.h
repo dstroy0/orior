@@ -12,8 +12,8 @@ typedef struct R2dSkeletonGlideCfg R2dSkeletonGlideCfg;
 #define R2D_SKELETON_GLIDE_MS 300ULL
 
 // A pan and its glide. First come its camera, the zoom, and the last place at the middle of the view with its time.
-// Then comes the speed in units of the frame each millisecond. Last are the time that the glide began, 0 for none, and
-// the time of its next step
+// Then comes the speed in units of the frame each millisecond, and the place where the pan stands, which the glide goes
+// on from. Last are the time that the glide began, 0 for none, and the time of its next step
 typedef struct
 {
     unsigned int at;
@@ -21,6 +21,7 @@ typedef struct
     float place[2];
     unsigned long long last_ms;
     float speed[2];
+    float stands[2];
     unsigned long long begun_ms;
     unsigned long long due_ms;
 } R2dSkeletonGlide;

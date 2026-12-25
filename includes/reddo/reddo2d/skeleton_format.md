@@ -1387,7 +1387,7 @@ The gear at the foot of the strip of r2d opens and closes Preferences, and the g
 window is that of tabvla. Settings holds the view settings of the Dopesheet, and then those of the tree. A press on a view
 setting turns it on or off, and orior's folder keeps it for the next start of r2d.
 
-Five settings are numbers, each on a slider. Row height is the height of a row of the Dopesheet and the Graph, 16 to 32
+Six settings are numbers, each on a slider. Row height is the height of a row of the Dopesheet and the Graph, 16 to 32
 pixels. Tree indentation is the way that a depth of the tree steps in, 4 to 24 pixels. Bone scale is the size of the
 bones in the viewport, 25 to 400 percent. The zooms of the wheel and the slider go down as it goes up, and thus a large
 skeleton fits. Background: Size is the size of the checkers of the viewport, 10 to 120.
@@ -1395,6 +1395,10 @@ skeleton fits. Background: Size is the size of the checkers of the viewport, 10 
 Smoothing goes from 0 to 11, and it is the Smoothing of an export. At 0, a larger image shows its nearest pixels. With
 Anisotropic filtering, a smaller image takes the mean of the pixels that each pixel covers. With Keep edges, a pixel
 that is not whole has no smoothing.
+
+Automatic backup is the minutes, 0 to 30, after which a text with changes goes into the folder of the backups. At 0, no
+such copy goes there. A copy of the file also goes there just before each save. The name of a copy ends with its date and
+its time. `Backups` in the menu File opens that folder, `r2d/backups` in orior's folder.
 
 A region or a mesh whose image is not there shows a red picture at the size of the image. With `Missing images` off, that
 picture is black. A bake to files, a game and an export refuse such a skeleton.
