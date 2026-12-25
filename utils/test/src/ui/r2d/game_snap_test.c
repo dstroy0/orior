@@ -96,7 +96,6 @@ typedef struct
     Work work;
     WindowFrame frame;
     Raster raster;
-    Glyphs glyphs;
     const Palette *palette;
     char key[NAME_MAX_LEN];
     char path[PATH_MAX_LEN];
@@ -133,15 +132,10 @@ static WorkCfg pointer_at(int x, int y, unsigned int mods)
     R2dGameEditorShown shown;
     const WorkCfg laid = {.frame = &s_check.frame, .rect = s_check.frame.editor};
     const Rect place = gameview_laid(&laid, &shown);
-    WorkCfg event = {.work = &s_check.work,
-                     .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs,
-                     .x = place.x + x,
-                     .y = place.y + y,
-                     .clicks = 1u,
-                     .mods = mods};
+    WorkCfg event = {
+        .work = &s_check.work, .frame = &s_check.frame, .x = place.x + x, .y = place.y + y, .clicks = 1u, .mods = mods};
     event.index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-                             .glyphs = &s_check.glyphs, .x = event.x, .y = event.y);
+                             .x = event.x, .y = event.y);
     return event;
 }
 
@@ -203,8 +197,8 @@ static int undone(void)
 // the key `name` to the view. 1 where the view took it
 static int key_sent(const char *name)
 {
-    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                      .glyphs = &s_check.glyphs, .name = name) == (int)WORK_TAKEN;
+    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .name = name) ==
+           (int)WORK_TAKEN;
 }
 
 // the handle of the instance `index` on the frame
@@ -248,7 +242,7 @@ static void drawn(void)
                             .val = 0,
                             .bytes = (embed_word)s_check.raster.width * s_check.raster.height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
 }
 
 // the switches and the values of Grid and Snap
@@ -262,7 +256,7 @@ static R2dSceneSnap snap_read(void)
 // the rectangle of the control `at` of Grid and Snap in the window
 static Rect control_rect(unsigned int at)
 {
-    WorkCfg laid = {.frame = &s_check.frame, .rect = s_check.frame.editor, .glyphs = &s_check.glyphs};
+    WorkCfg laid = {.frame = &s_check.frame, .rect = s_check.frame.editor};
     R2dGameEditorShown shown;
     // the Scene covers the whole body of the middle, and thus the frame begins at the corner of the body
     const Rect place = gameview_laid(&laid, &shown);
@@ -295,8 +289,7 @@ static void number_typed(unsigned int at, const char *text, const char *name)
     {
         (void)key_sent("Backspace");
     }
-    (void)EMBED_CALL(window_work.text, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .text = text,
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .text = text,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 64u}));
     (void)key_sent(name);
 }
@@ -511,8 +504,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

@@ -37,10 +37,10 @@ static void inspector_text_draw(const WorkCfg *args, Rect line, const char *text
                                 Color color, Rect clip, unsigned int face)
 {
     const unsigned int size = inspector_size(args);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                     .face = face, .size = size, .x_f32 = (float)line.x,
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = face,
-                                     .size = size, .top = line.y, .pixel_height = line.height),
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = face, .size = size,
+                     .x_f32 = (float)line.x,
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = face, .size = size, .top = line.y,
+                                     .pixel_height = line.height),
                      .text = text, .length = length, .color = color,
                      .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = clip));
 }
@@ -55,7 +55,7 @@ void gameview_bold_draw(const WorkCfg *args, Rect line, const char *text, unsign
                         Rect clip)
 {
     // the read looks for the face once. With no such face the draw takes the plain one
-    (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = args->glyphs, .face = FACE_HEAD_BOLD);
+    (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .face = FACE_HEAD_BOLD);
     inspector_text_draw(args, line, text, length, color, clip, FACE_HEAD_BOLD);
 }
 
@@ -119,9 +119,8 @@ void gameview_field_draw(const WorkCfg *args, Rect value, const R2dGameEditorSho
                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = value, .other = args->rect),
                .color = palette->selection);
     gameview_text_draw(args, value, shown->field, shown->field_length, palette->editor_text, value);
-    const float width =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
-                   .size = inspector_size(args), .text = shown->field, .length = shown->field_length);
+    const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                   .size = inspector_size(args), .text = shown->field, .length = shown->field_length);
     // the width of a field is far inside the view, and so inside an int
     const Rect caret = {value.x + (int)width, value.y + (value.height / 6), 1, (value.height * 2) / 3};
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,

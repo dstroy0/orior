@@ -31,7 +31,6 @@ typedef struct
 {
     Work work;
     WindowFrame frame;
-    Glyphs glyphs;
     char key[NAME_MAX_LEN];
     int place;
 } TreeCheck;
@@ -274,8 +273,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

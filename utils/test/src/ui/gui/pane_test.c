@@ -5,9 +5,9 @@
 // tree's name, a folder's row pressed opens it and a file's opens the file; the problems' table draws its own head in
 // place of the pane's, the whole head offering the check, its rows of two heights; and a pointer leaving the side
 // marks no row
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/text/text.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/problems.h"
 #include "../cli/cli_check.h"
@@ -87,13 +87,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -113,7 +112,7 @@ int program_main(int word_count, char **words)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = NULL, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Debug", .tree = "");
+               .icons = &icons, .palette = palette, .title = "Debug", .tree = "");
     cli_check(1, "the side draws its title alone for a tool without a pane");
 
     static char s_root[PATH_MAX_LEN];
@@ -130,7 +129,7 @@ int program_main(int word_count, char **words)
                                            .other_cap = 10u}),
               "the explorer's pane is headed by the tree's name");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = explorer, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Explorer", .tree = "pane_tree");
+               .icons = &icons, .palette = palette, .title = "Explorer", .tree = "pane_tree");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = explorer, .row = 0u, .open_out = &open) &&
                   (EMBED_CALL(explorer->rows, GuiPaneCfg, .table = explorer) == 3u),
@@ -143,11 +142,11 @@ int program_main(int word_count, char **words)
     const Rect first =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = explorer, .frame = &frame, .pane_read = &pane, .row = 0u);
     cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = explorer, .pane = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = first.x + 20, .y = first.y + 3) &&
+                         .x = first.x + 20, .y = first.y + 3) &&
                   (pane.pointed == 0),
               "the pointer on the folder's row marks it");
     cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = explorer, .pane = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + frame.side.width + 40, .y = first.y + 3) &&
+                         .x = frame.side.x + frame.side.width + 40, .y = first.y + 3) &&
                   (pane.pointed == GUI_PANE_NONE),
               "the pointer leaving the side marks no row");
     // the rows' menus are the catalog's Files and Explorer popups, each row run with the row's own path
@@ -162,19 +161,18 @@ int program_main(int word_count, char **words)
     char own_second_text[OWN_ROW_TEXT];
     char own_fourth_text[OWN_ROW_TEXT];
     char own_ninth_text[OWN_ROW_TEXT];
-    cli_check(EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = explorer, .row = 0u, .root = s_root) &&
-                  (menus_own_count() > 8u) && own_row(0u, &own_first, own_first_text) &&
-                  own_row(3u, &own_fourth, own_fourth_text) && own_row(8u, &own_ninth, own_ninth_text) &&
-                  cellul.eq(&(CatenaFinitaCfg){
-                      .src = own_first.label, .cap = POOL_BYTES, .other = "Close", .other_cap = 6u}) &&
-                  cellul.eq(&(CatenaFinitaCfg){
-                      .src = own_first.args, .cap = POOL_BYTES, .other = "src", .other_cap = 4u}) &&
-                  own_fourth.line &&
-                  cellul.eq(&(CatenaFinitaCfg){
-                      .src = own_ninth.command, .cap = POOL_BYTES, .other = "file-copy-path", .other_cap = 15u}) &&
-                  cellul.eq(&(CatenaFinitaCfg){
-                      .src = own_ninth.args, .cap = POOL_BYTES, .other = "src", .other_cap = 4u}),
-              "the open folder's menu closes it and copies its path");
+    cli_check(
+        EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = explorer, .row = 0u, .root = s_root) &&
+            (menus_own_count() > 8u) && own_row(0u, &own_first, own_first_text) &&
+            own_row(3u, &own_fourth, own_fourth_text) && own_row(8u, &own_ninth, own_ninth_text) &&
+            cellul.eq(
+                &(CatenaFinitaCfg){.src = own_first.label, .cap = POOL_BYTES, .other = "Close", .other_cap = 6u}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = own_first.args, .cap = POOL_BYTES, .other = "src", .other_cap = 4u}) &&
+            own_fourth.line &&
+            cellul.eq(&(CatenaFinitaCfg){
+                .src = own_ninth.command, .cap = POOL_BYTES, .other = "file-copy-path", .other_cap = 15u}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = own_ninth.args, .cap = POOL_BYTES, .other = "src", .other_cap = 4u}),
+        "the open folder's menu closes it and copies its path");
     cli_check(EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = explorer, .row = 1u, .root = s_root) &&
                   own_row(0u, &own_first, own_first_text) &&
                   cellul.eq(&(CatenaFinitaCfg){
@@ -184,15 +182,14 @@ int program_main(int word_count, char **words)
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = own_first.args, .cap = POOL_BYTES, .other = "src/main.c", .other_cap = 11u}),
               "the file's menu opens it");
-    cli_check(
-        EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = explorer, .row = GUI_PANE_OFF_ROWS, .root = s_root) &&
-            (menus_own_count() >= 2u) && own_row(0u, &own_first, own_first_text) &&
-            own_row(1u, &own_second, own_second_text) &&
-            cellul.eq(&(CatenaFinitaCfg){
-                .src = own_first.command, .cap = POOL_BYTES, .other = "explorer-refresh", .other_cap = 17u}) &&
-            cellul.eq(&(CatenaFinitaCfg){
-                .src = own_second.command, .cap = POOL_BYTES, .other = "explorer-collapse", .other_cap = 18u}),
-        "the pane's own menu lists again and collapses");
+    cli_check(EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = explorer, .row = GUI_PANE_OFF_ROWS, .root = s_root) &&
+                  (menus_own_count() >= 2u) && own_row(0u, &own_first, own_first_text) &&
+                  own_row(1u, &own_second, own_second_text) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = own_first.command, .cap = POOL_BYTES, .other = "explorer-refresh", .other_cap = 17u}) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = own_second.command, .cap = POOL_BYTES, .other = "explorer-collapse", .other_cap = 18u}),
+              "the pane's own menu lists again and collapses");
     cli_files_explorer_refresh();
     cli_check(EMBED_CALL(explorer->rows, GuiPaneCfg, .table = explorer) == 3u,
               "the explorer listed again is with its folder open");
@@ -217,23 +214,23 @@ int program_main(int word_count, char **words)
               "a press closes the folder and the rows close over it, and a press opens it again");
 
     const GuiPaneTable *const problems = EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "problems");
-    cli_check((problems == gui_problems_pane_table()) && (problems->title == NULL), "the problems' table draws its own head");
+    cli_check((problems == gui_problems_pane_table()) && (problems->title == NULL),
+              "the problems' table draws its own head");
     GuiPane problems_pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &problems_pane);
     cli_check(EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = problems, .frame = &frame) ==
                   frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PROBLEMS_HEAD,
               "the problems' rows are under the side's head, the line and the problems' head");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + 20,
+                         .x = frame.side.x + 20,
                          .y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PROBLEMS_HEAD / 2)) ==
                   GUI_PROBLEMS_CHECK,
               "the whole problems' head offers the check");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + 20, .y = frame.side.y + 10) == 0u,
+                         .x = frame.side.x + 20, .y = frame.side.y + 10) == 0u,
               "the group's title offers no action");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
-               .raster = &raster, .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Problems",
-               .tree = "");
+               .raster = &raster, .icons = &icons, .palette = palette, .title = "Problems", .tree = "");
     unsigned int hit_row = 0u;
     cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = problems, .pane_read = &problems_pane, .frame = &frame,
                           .x = frame.side.x + 20, .y = frame.side.y + frame.side.height - 10, .row_pointer = &hit_row),
@@ -242,8 +239,7 @@ int program_main(int word_count, char **words)
     // a field's rectangle in its row, inside the row's padding; a field drawn with the keys has its caret and a border
     // of its own; a button drawn colors its rectangle; and a choice the pointer is on is drawn apart from one it is not
     const Rect side = frame.side;
-    const GuiPaneCfg drawing = {
-        .frame = &frame, .raster = &raster, .glyphs = &glyphs, .palette = palette, .rect = side, .clip = side};
+    const GuiPaneCfg drawing = {.frame = &frame, .raster = &raster, .palette = palette, .rect = side, .clip = side};
     const Rect field = EMBED_CALL(gui_pane_field.field_rect, GuiPaneFieldCfg, .pane = &drawing, .y = side.y + 40);
     cli_check((field.x > side.x) && ((field.x + field.width) < (side.x + side.width)) && (field.y >= side.y + 40) &&
                   (field.height > 0),
@@ -272,7 +268,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = &drawing, .rect = choice, .text = "one",
                .length = 3ULL, .pointed = 0);
     const Color plain_edge = raster.pixels[((unsigned int)(choice.y + 1) * raster.width) + (unsigned int)side.x +
-                                              (unsigned int)(choice.width / 2)];
+                                           (unsigned int)(choice.width / 2)];
     raster_cleared(&raster);
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = &drawing, .rect = choice, .text = "one",
                .length = 3ULL, .pointed = 1);
@@ -331,7 +327,7 @@ int program_main(int word_count, char **words)
         }
     }
     icons.count = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

@@ -89,17 +89,15 @@ void tip_draw(const TipRasterCfg *args)
     const unsigned long long label_length = cellul.len(&(CatenaFinitaCfg){.src = tip->label, .cap = TIP_LABEL_MAX});
     const unsigned long long keys_length =
         (tip->keys != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = tip->keys, .cap = TIP_LABEL_MAX}) : 0ULL;
-    const float label_width =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
-                   .size = size, .text = tip->label, .length = label_length);
-    const float keys_width = (keys_length != 0ULL) ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg,
-                                                                .glyphs = args->glyphs, .face = FACE_HEAD,
-                                                                .size = size, .text = tip->keys, .length = keys_length)
-                                                   : 0.0f;
+    const float label_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                         .size = size, .text = tip->label, .length = label_length);
+    const float keys_width = (keys_length != 0ULL)
+                                 ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                              .size = size, .text = tip->keys, .length = keys_length)
+                                 : 0.0f;
     // the widths are pixels, a few hundred at max. The sum thus rounds up into an int
     const int text_width = (int)(label_width + ((keys_length != 0ULL) ? ((float)gap + keys_width) : 0.0f) + 0.5f);
-    const int line =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_TEXT_LINE, .scale = scale);
+    const int line = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_TEXT_LINE, .scale = scale);
     const int pixel_width = text_width + (2 * pad_x);
     const int pixel_height = line + (2 * pad_y);
     if (tip->beside)
@@ -123,27 +121,24 @@ void tip_draw(const TipRasterCfg *args)
         // the box is off the button by its own distance. The anchor that it sits under thus grows by that, less the own
         // offset of the panel. It centers on the button by a step back of half the width that the box has over it
         const Rect anchor = {tip->anchor.x, tip->anchor.y - (off - PANEL_OFF), tip->anchor.width,
-                                tip->anchor.height + (2 * (off - PANEL_OFF))};
+                             tip->anchor.height + (2 * (off - PANEL_OFF))};
         tip->rect = EMBED_CALL(panel_width.place, PanelWidthCfg, .anchor = anchor, .pixel_width = pixel_width,
                                .pixel_height = pixel_height, .back = (pixel_width - tip->anchor.width) / 2,
                                .bounds = args->bounds, .above = 0, .scale = scale);
     }
     EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = args->raster, .palette = args->palette, .rect = tip->rect,
                .scale = scale);
-    const int baseline =
-        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_HEAD,
-                   .size = size, .top = tip->rect.y + pad_y, .pixel_height = line);
-    const Rect clip =
-        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = tip->rect, .other = args->bounds);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
+                                    .top = tip->rect.y + pad_y, .pixel_height = line);
+    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = tip->rect, .other = args->bounds);
     const float after =
-        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                   .face = FACE_HEAD, .size = size, .x_f32 = (float)(tip->rect.x + pad_x), .y = baseline,
-                   .text = tip->label, .length = label_length, .color = args->palette->text, .clip = clip);
+        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_HEAD,
+                   .size = size, .x_f32 = (float)(tip->rect.x + pad_x), .y = baseline, .text = tip->label,
+                   .length = label_length, .color = args->palette->text, .clip = clip);
     if (keys_length != 0ULL)
     {
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = FACE_HEAD, .size = size, .x_f32 = after + (float)gap,
-                         .y = baseline, .text = tip->keys, .length = keys_length, .color = args->palette->text_2,
-                         .clip = clip);
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_HEAD,
+                         .size = size, .x_f32 = after + (float)gap, .y = baseline, .text = tip->keys,
+                         .length = keys_length, .color = args->palette->text_2, .clip = clip);
     }
 }

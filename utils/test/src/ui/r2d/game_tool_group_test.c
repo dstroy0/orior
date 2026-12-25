@@ -14,8 +14,7 @@
 static R2dSceneGizmo gizmo_read(void)
 {
     R2dSceneGizmo gizmo = {0};
-    const WorkCfg work = {
-        .work_read = &s_check.work, .frame = &s_check.frame, .glyphs = &s_check.glyphs, .rect = s_check.frame.editor};
+    const WorkCfg work = {.work_read = &s_check.work, .frame = &s_check.frame, .rect = s_check.frame.editor};
     cli_check(EMBED_CALL(r2d_scene_tool.gizmo, R2dSceneToolCfg,
                          .size = EMBED_CALL(gameview_tool.size, GameviewToolCfg, .work = &work), .gizmo_out = &gizmo),
               "the selection has a gizmo");
@@ -26,12 +25,8 @@ static R2dSceneGizmo gizmo_read(void)
 static WorkCfg frame_event(int x, int y)
 {
     const Rect frame = frame_laid();
-    WorkCfg event = {.work_read = &s_check.work,
-                     .work = &s_check.work,
-                     .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs,
-                     .x = frame.x + x,
-                     .y = frame.y + y};
+    WorkCfg event = {
+        .work_read = &s_check.work, .work = &s_check.work, .frame = &s_check.frame, .x = frame.x + x, .y = frame.y + y};
     event.index = window_work.hit(&event);
     return event;
 }

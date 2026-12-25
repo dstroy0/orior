@@ -48,7 +48,6 @@ static inline WorkCfg scene_event(RoomPlace at, unsigned int mods)
     WorkCfg event = {.work_read = &s_check.work,
                      .work = &s_check.work,
                      .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs,
                      .x = place.x,
                      .y = place.y,
                      .mods = mods};

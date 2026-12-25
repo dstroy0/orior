@@ -7,8 +7,8 @@
 // model. A press on the code cell's source gives the keys to the cell at the press's column, and the text typed goes
 // into the cell. Escape lets the cell go, and the view stays open. A press on an add row adds a cell after its cell.
 // The menu of a row is its cell's menu
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/command_line/commands.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/command_line/view_commands.h"
 #include "../../../../../ui/cli/src/notebooks/notebook_cells.h"
 #include "../../../../../ui/gui/src/notebook.h"
@@ -40,9 +40,9 @@ static int first_row_is(const char *text)
         return 0;
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 64ULL});
-    const int same = (frame->row[0].length == length) &&
-                     (memor.cmp(&(MemoriaCfg){.src = frame->bytes + frame->row[0].text, .other = text,
-                                              .bytes = length}) == 0);
+    const int same =
+        (frame->row[0].length == length) &&
+        (memor.cmp(&(MemoriaCfg){.src = frame->bytes + frame->row[0].text, .other = text, .bytes = length}) == 0);
     EMBED_CALL(cli_notebook_cells_frame.release, CliNotebookCellsFrameCfg, .frame_out = &frame);
     return same;
 }
@@ -62,13 +62,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -91,8 +90,7 @@ int program_main(int word_count, char **words)
               "the view shows the model's key");
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_notebook_work_table(), .frame = &frame,
-               .glyphs = &glyphs);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_notebook_work_table(), .frame = &frame);
     cli_check(EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = s_key) == 5u,
               "the model's rows: the code cell's source, its output and add row, then the markdown's two");
 
@@ -100,8 +98,8 @@ int program_main(int word_count, char **words)
     const Color ground = 0xFF102030u;
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
-               .icons = &icons, .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .icons = &icons,
+               .palette = palette);
     const int body_y = frame.editor.y + GUI_NOTEBOOK_BAR;
     const int row_x = frame.editor.x + GUI_NOTEBOOK_GUTTER + GUI_NOTEBOOK_PAD + 200;
     const int stripe_x = frame.editor.x + GUI_NOTEBOOK_GUTTER + 1;
@@ -134,41 +132,37 @@ int program_main(int word_count, char **words)
               "a pixel on a row hits that row of the model");
 
     // a press on the code cell's source past its end, then text typed into the cell
-    const unsigned int source = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame, .x = row_x,
-                                           .y = body_y + 4);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = source,
-                     .x = row_x, .y = body_y + 4);
-    cli_check(EMBED_CALL(window_work.text, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .text = "2",
-                         .length = 1ULL) &&
+    const unsigned int source =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame, .x = row_x, .y = body_y + 4);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame,
+                     .index = source, .x = row_x, .y = body_y + 4);
+    cli_check(EMBED_CALL(window_work.text, WorkCfg, .work = &work, .frame = &frame, .text = "2", .length = 1ULL) &&
                   first_row_is("x = 12"),
               "a press past a source line's end puts the keys at its end, and text typed goes into the cell");
     cli_check(EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = s_key),
               "the notebook has changes not saved");
-    cli_check(
-        EMBED_CALL(window_work.key, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Escape") &&
-            EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &work),
-        "Escape lets the cell go, and the view stays open");
-    cli_check(EMBED_CALL(window_work.text, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .text = "3",
-                         .length = 1ULL) &&
+    cli_check(EMBED_CALL(window_work.key, WorkCfg, .work = &work, .frame = &frame, .name = "Escape") &&
+                  EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &work),
+              "Escape lets the cell go, and the view stays open");
+    cli_check(EMBED_CALL(window_work.text, WorkCfg, .work = &work, .frame = &frame, .text = "3", .length = 1ULL) &&
                   first_row_is("x = 12"),
               "text with no cell in the edit is taken and goes nowhere");
 
     // the add row after the code cell adds a code cell, and a row's menu is its cell's
     const unsigned int add = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame, .x = row_x,
                                         .y = body_y + (2 * GUI_NOTEBOOK_ROW) + 4);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = add);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame,
+                     .index = add);
     cli_check(EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = s_key) == 7u,
               "a press on an add row adds a cell after its cell");
-    cli_check(EMBED_CALL(window_work.menu, WorkCfg, .work_read = &work, .frame = &frame, .glyphs = &glyphs,
-                         .index = GUI_NOTEBOOK_ROWS) &&
+    cli_check(EMBED_CALL(window_work.menu, WorkCfg, .work_read = &work, .frame = &frame, .index = GUI_NOTEBOOK_ROWS) &&
                   (menus_own_count() != 0u),
               "a row's menu is built as its cell's");
-    cli_check(!EMBED_CALL(window_work.menu, WorkCfg, .work_read = &work, .frame = &frame, .glyphs = &glyphs,
-                          .index = GUI_NOTEBOOK_KERNEL),
+    cli_check(!EMBED_CALL(window_work.menu, WorkCfg, .work_read = &work, .frame = &frame, .index = GUI_NOTEBOOK_KERNEL),
               "the bar has no menu of its own");
-    cli_check(EMBED_CALL(window_work.wheel, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .x = row_x,
-                         .y = body_y + 4, .rows = 1),
-              "the wheel over the rows is taken");
+    cli_check(
+        EMBED_CALL(window_work.wheel, WorkCfg, .work = &work, .frame = &frame, .x = row_x, .y = body_y + 4, .rows = 1),
+        "the wheel over the rows is taken");
 
     EMBED_CALL(window_work.close, WorkCfg, .work = &work, .frame = &frame);
     cli_check(EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = s_key),
@@ -181,18 +175,18 @@ int program_main(int word_count, char **words)
                          .text = s_empty, .size = sizeof(s_empty) - 1u, .err_msg = &why) &&
                   (EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = s_key) == 0u),
               "a notebook with no cells opens with no rows");
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_notebook_work_table(), .frame = &frame,
-               .glyphs = &glyphs);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = gui_notebook_work_table(), .frame = &frame);
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
-               .icons = &icons, .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .icons = &icons,
+               .palette = palette);
     cli_check(pixel(&raster, row_x, body_y + (GUI_NOTEBOOK_ROW / 2)) !=
                   pixel(&raster, row_x, body_y + (3 * GUI_NOTEBOOK_ROW) + (GUI_NOTEBOOK_ROW / 2)),
               "the add row's line is drawn across the first row");
-    const unsigned int alone = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame, .x = row_x,
-                                          .y = body_y + 4);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = alone);
+    const unsigned int alone =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame, .x = row_x, .y = body_y + 4);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .command_run = command_ran, .work = &work, .frame = &frame,
+                     .index = alone);
     cli_check((alone == GUI_NOTEBOOK_ROWS) &&
                   (EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = s_key) == 2u),
               "a press on the lone add row adds the first cell");
@@ -202,7 +196,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

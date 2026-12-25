@@ -199,7 +199,6 @@ struct GuiPaneCfg
     int y;
     unsigned int *row_pointer;
     Raster *raster;
-    Glyphs *glyphs;
     Icons *icons;
     const Palette *palette;
     const char *title;

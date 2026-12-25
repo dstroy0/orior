@@ -804,7 +804,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it: each tool of the strip runs only a command of the catalog
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &r2d->glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -861,7 +861,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);
     // the place of the view is not negative, as the open checked
     view_file_close(&(ViewAtCfg){.at = (unsigned int)r2d->view_place});
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &r2d->glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

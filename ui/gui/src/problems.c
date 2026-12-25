@@ -52,13 +52,12 @@ static void problems_head_draw(const GuiPaneCfg *args)
     const ProblemsCounts counted = servers_problems_counts();
     const ProblemsCounts *const problems = &counted;
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const int scale = args->frame->scale;
     const Rect head = args->rect;
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)GUI_PROBLEMS_HEAD_SIZE, .scale = scale);
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                    .size = size, .top = head.y, .pixel_height = head.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = head.y,
+                                    .pixel_height = head.height);
     const int pad =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PROBLEMS_PAD_LEFT, .scale = scale);
     char text[160];
@@ -104,18 +103,17 @@ static void problems_head_draw(const GuiPaneCfg *args)
         mmgr_line_put(&line, command_line_message("problems.no-problems-project"));
     }
     (void)mmgr_line_finish(&line);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = FACE_HEAD, .size = size, .x_f32 = (float)(head.x + pad), .y = baseline, .text = text,
-                     .length = line.at, .color = FRAME_FADED(args->palette->text_2, args->frame->side_share),
-                     .clip = args->clip);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD, .size = size,
+                     .x_f32 = (float)(head.x + pad), .y = baseline, .text = text, .length = line.at,
+                     .color = FRAME_FADED(args->palette->text_2, args->frame->side_share), .clip = args->clip);
     const char *const action = command_line_message(running ? "problems.stop" : "problems.check-project");
     const unsigned long long action_length = cellul.len(&(CatenaFinitaCfg){.src = action, .cap = POOL_BYTES});
-    const float action_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                          .face = FACE_HEAD, .size = size, .text = action, .length = action_length);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = FACE_HEAD, .size = size, .x_f32 = (float)(head.x + head.width - pad) - action_width,
-                     .y = baseline, .text = action, .length = action_length,
-                     .color = FRAME_FADED(args->palette->link, args->frame->side_share), .clip = args->clip);
+    const float action_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                          .size = size, .text = action, .length = action_length);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD, .size = size,
+                     .x_f32 = (float)(head.x + head.width - pad) - action_width, .y = baseline, .text = action,
+                     .length = action_length, .color = FRAME_FADED(args->palette->link, args->frame->side_share),
+                     .clip = args->clip);
 }
 
 // the whole head offers the check
@@ -139,7 +137,6 @@ static void problems_action(const GuiPaneCfg *args)
 static void problems_row_draw(const GuiPaneCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const WindowFrame *const frame = args->frame;
     const Rect rect = args->rect;
     const Rect on = args->clip;
@@ -168,8 +165,8 @@ static void problems_row_draw(const GuiPaneCfg *args)
         EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster, .x = rect.x + pad,
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = !file->closed,
                    .color = FRAME_FADED(args->palette->text, frame->side_share), .clip = on);
-        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                        .size = name_size, .top = rect.y, .pixel_height = rect.height);
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = name_size,
+                                        .top = rect.y, .pixel_height = rect.height);
         const int badge_x =
             EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = GUI_PROBLEMS_PAD_LEFT, .clip = rect,
                        .count = file->count, .color = args->palette->line);
@@ -177,16 +174,16 @@ static void problems_row_draw(const GuiPaneCfg *args)
             EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                        .one = (Rect){rect.x, rect.y, badge_x - gap - rect.x, rect.height}, .other = on);
         float x = (float)(rect.x + pad + arrow + gap);
-        x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                       .face = FACE_HEAD, .size = name_size, .x_f32 = x, .y = baseline, .text = file->name,
+        x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                       .size = name_size, .x_f32 = x, .y = baseline, .text = file->name,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = file->name, .cap = PATH_MAX_LEN}),
                        .color = FRAME_FADED(args->palette->text, frame->side_share), .clip = text_clip);
         // the folder is the front of the file's path, before its name
         if (file->folder_length != 0ULL)
         {
-            (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                             .face = FACE_HEAD, .size = where_size, .x_f32 = x + (float)gap, .y = baseline,
-                             .text = file->path, .length = file->folder_length,
+            (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                             .size = where_size, .x_f32 = x + (float)gap, .y = baseline, .text = file->path,
+                             .length = file->folder_length,
                              .color = FRAME_FADED(args->palette->text_3, frame->side_share), .clip = text_clip);
         }
         return;
@@ -213,19 +210,19 @@ static void problems_row_draw(const GuiPaneCfg *args)
     mmgr_line_decimal(&where, inner_one->line + 1ULL, 1u);
     mmgr_line_ch(&where, ':');
     mmgr_line_decimal(&where, inner_one->col + 1ULL, 1u);
-    const float where_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                         .face = FACE_CODE, .size = where_size, .text = where_text, .length = where.at);
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                    .size = message_size, .top = rect.y, .pixel_height = rect.height);
+    const float where_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,
+                                         .size = where_size, .text = where_text, .length = where.at);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = message_size,
+                                    .top = rect.y, .pixel_height = rect.height);
     const float where_x = (float)(rect.x + rect.width - pad) - where_width;
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = FACE_CODE, .size = where_size, .x_f32 = where_x, .y = baseline, .text = where_text,
-                     .length = where.at, .color = FRAME_FADED(args->palette->text_3, frame->side_share), .clip = on);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_CODE,
+                     .size = where_size, .x_f32 = where_x, .y = baseline, .text = where_text, .length = where.at,
+                     .color = FRAME_FADED(args->palette->text_3, frame->side_share), .clip = on);
     const Rect text_clip =
         EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                    .one = (Rect){rect.x, rect.y, (int)where_x - gap - rect.x, rect.height}, .other = on);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = FACE_HEAD, .size = message_size, .x_f32 = (float)(mark_x + mark + gap), .y = baseline,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                     .size = message_size, .x_f32 = (float)(mark_x + mark + gap), .y = baseline,
                      .text = inner_one->message, .length = inner_one->message_length,
                      .color = FRAME_FADED(args->palette->text, frame->side_share), .clip = text_clip);
 }

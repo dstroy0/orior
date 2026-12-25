@@ -339,7 +339,6 @@ struct GuiPreferencesPaletteValuesCfg
     const GuiPreferences *preferences_read;
     unsigned int at;
     Raster *raster;
-    Glyphs *glyphs;
     const Raster *ground;
     Buttons *buttons;
     unsigned long long time_ms;
@@ -375,7 +374,6 @@ struct GuiPreferencesPaletteNameCfg
 struct GuiPreferencesWidthCfg
 {
     GuiPreferences *preferences;
-    Glyphs *glyphs;
     unsigned int width;
     unsigned int height;
     int scale;
@@ -383,7 +381,6 @@ struct GuiPreferencesWidthCfg
 
 struct GuiPreferencesScaleCfg
 {
-    Glyphs *glyphs;
     int scale;
     const Palette *palette;
     unsigned int *width_pointer;

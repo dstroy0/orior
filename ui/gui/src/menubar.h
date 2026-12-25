@@ -82,14 +82,12 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args);
 struct GuiMenubarBarCfg
 {
     GuiMenubar *menubar;
-    Glyphs *glyphs;
     const WindowFrame *frame;
 };
 
 struct GuiMenubarGlyphsFrameXCfg
 {
     GuiMenubar *menubar;
-    Glyphs *glyphs;
     const WindowFrame *frame;
     int x;
     int y;
@@ -98,7 +96,6 @@ struct GuiMenubarGlyphsFrameXCfg
 
 struct GuiMenubarGlyphsFrameCfg
 {
-    Glyphs *glyphs;
     const WindowFrame *frame;
     const GuiMenubar *menubar_read;
     Raster *raster;
@@ -108,7 +105,6 @@ struct GuiMenubarGlyphsFrameCfg
 struct GuiMenubarFrameCfg
 {
     GuiMenubar *menubar;
-    Glyphs *glyphs;
     const WindowFrame *frame;
     const GuiTitle *title;
     unsigned int count;

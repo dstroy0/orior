@@ -51,7 +51,6 @@ struct PanelRasterCfg
     Raster *raster;
     const Palette *palette;
     int scale;
-    Glyphs *glyphs;
     const char *text;
     unsigned long long length;
     int x;

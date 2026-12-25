@@ -7,15 +7,20 @@
 // the CLI finds for the top; a press on a link passes the CLI's answer on and a press elsewhere does nothing; the
 // cursor's line draws its block's mark; and a scroll of the editor moves the preview's top with no scroll going back to
 // the editor. A picture of a LaTeX text draws its pixels, whole and cut by the rectangle
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/preview.h"
 #include "../cli/cli_check.h"
 
 static char s_root[PATH_MAX_LEN];
 
 // a PNG of 8 by 8 pixels, its left half red and its right half blue
-static const unsigned char s_picture[] = {0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au, 0x00u, 0x00u, 0x00u, 0x0du, 0x49u, 0x48u, 0x44u, 0x52u, 0x00u, 0x00u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x08u, 0x08u, 0x02u, 0x00u, 0x00u, 0x00u, 0x4bu, 0x6du, 0x29u, 0xdcu, 0x00u, 0x00u, 0x00u, 0x14u, 0x49u, 0x44u, 0x41u, 0x54u, 0x78u, 0xdau, 0x63u, 0xf8u, 0xcfu, 0xc0u, 0x00u, 0x47u, 0x48u, 0xccu, 0xffu, 0x0cu, 0x43u, 0x4bu, 0x02u, 0x00u, 0xe9u, 0x30u, 0x3fu, 0xc1u, 0xc8u, 0x38u, 0x46u, 0xb3u, 0x00u, 0x00u, 0x00u, 0x00u, 0x49u, 0x45u, 0x4eu, 0x44u, 0xaeu, 0x42u, 0x60u, 0x82u};
+static const unsigned char s_picture[] = {
+    0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au, 0x00u, 0x00u, 0x00u, 0x0du, 0x49u, 0x48u, 0x44u, 0x52u,
+    0x00u, 0x00u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x08u, 0x08u, 0x02u, 0x00u, 0x00u, 0x00u, 0x4bu, 0x6du, 0x29u,
+    0xdcu, 0x00u, 0x00u, 0x00u, 0x14u, 0x49u, 0x44u, 0x41u, 0x54u, 0x78u, 0xdau, 0x63u, 0xf8u, 0xcfu, 0xc0u, 0x00u,
+    0x47u, 0x48u, 0xccu, 0xffu, 0x0cu, 0x43u, 0x4bu, 0x02u, 0x00u, 0xe9u, 0x30u, 0x3fu, 0xc1u, 0xc8u, 0x38u, 0x46u,
+    0xb3u, 0x00u, 0x00u, 0x00u, 0x00u, 0x49u, 0x45u, 0x4eu, 0x44u, 0xaeu, 0x42u, 0x60u, 0x82u};
 
 // the file `relative` of the tree written with `text`
 static void file_written(const char *relative, const char *text)
@@ -58,12 +63,11 @@ static unsigned int colored_in(const Raster *raster, Rect rect, Color color)
 }
 
 // the raster cleared and the preview drawn on it in `frame`
-static void drawn(Raster *raster, Glyphs *glyphs, const Palette *palette, const WindowFrame *frame)
+static void drawn(Raster *raster, const Palette *palette, const WindowFrame *frame)
 {
-    memor.set(&(MemoriaCfg){.dst = raster->pixels,
-                            .val = 0,
-                            .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
-    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .glyphs = glyphs, .palette = palette, .frame = frame);
+    memor.set(&(MemoriaCfg){
+        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .palette = palette, .frame = frame);
 }
 
 // the preview stepped for the view `key` in `frame` at `now_ms`
@@ -81,10 +85,10 @@ static int sheet_stepped(const char *key, const WindowFrame *frame, unsigned lon
 }
 
 // a PDF file of two pages, each with a box of the color `ink_` on it
-#define SHEET_OF(ink_)                                                                                                \
-    "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R 3 0 R] "       \
-    "/Count 2 /MediaBox [0 0 400 600] >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n" \
-    "4 0 obj << /Length 32 >> stream\n" ink_ " rg 50 50 300 500 re f      \nendstream endobj\n"                      \
+#define SHEET_OF(ink_)                                                                                                 \
+    "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R 3 0 R] "         \
+    "/Count 2 /MediaBox [0 0 400 600] >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n"     \
+    "4 0 obj << /Length 32 >> stream\n" ink_ " rg 50 50 300 500 re f      \nendstream endobj\n"                        \
     "trailer << /Root 1 0 R >>\n%%EOF\n"
 
 // the item reading `text` whole: its row, or the count where none does
@@ -120,13 +124,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -174,7 +177,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame,
                .displayed = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms));
     (void)stepped(key, &frame, now_ms);
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.preview) &&
                   (drawn_in(&raster, whole) == 0u),
               "with the mode off the frame has no preview and nothing is drawn");
@@ -187,7 +190,7 @@ int program_main(int word_count, char **words)
     cli_check(stepped(key, &frame, now_ms), "the step positions the notes as the preview shows");
     cli_check(run_reading("Notes") < EMBED_CALL(cli_preview_item.count, CliPreviewItemCfg, .at = 0u),
               "the heading is among the items");
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     cli_check((frame.editor.width + between == shared - (shared / 2)) && (frame.preview.width == shared / 2) &&
                   (frame.preview.x == frame.editor.x + frame.editor.width + between),
               "beside, the preview is in the editor's right half, the editor's scrollbar between them");
@@ -204,7 +207,7 @@ int program_main(int word_count, char **words)
                .displayed = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms));
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)stepped(key, &frame, now_ms);
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     cli_check((frame.preview.x == whole.x) && (frame.preview.width == shared) && (frame.editor.width == 0) &&
                   (drawn_in(&raster, (Rect){whole.x, whole.y, 40, 40}) != 0u),
               "alone, the preview fills the editor's rectangle");
@@ -229,7 +232,7 @@ int program_main(int word_count, char **words)
     const CliPreviewItem started = *EMBED_CALL(cli_preview_item.item, CliPreviewItemCfg, .at = first);
     cli_check((started.type == CLI_PREVIEW_ITEM_BLOCK) && (started.y <= top) && (first > 0u),
               "the draw starts at the block located at the top, past the items above it");
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     cli_check((drawn_in(&raster, over) == 0u) && (drawn_in(&raster, under) == 0u) &&
                   (drawn_in(&raster, frame.preview) != 0u),
               "scrolled, the items still stay inside the rectangle");
@@ -268,7 +271,7 @@ int program_main(int word_count, char **words)
     const CliPreviewItem mark = (mark_row != NULL) ? *mark_row : (CliPreviewItem){0};
     cli_check((mark_row != NULL) && (mark.type == CLI_PREVIEW_ITEM_BLOCK) && (mark.line == 2u),
               "the block of the cursor's line is marked");
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     const int top_now = EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0);
     // the mark is inside the raster, at the block's left less its reach
     const unsigned int edge_x = (unsigned int)(frame.preview.x + mark.x - GUI_PREVIEW_MARK_OUT);
@@ -295,8 +298,9 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = picture_path,
                          .bytes = (const char *)(const void *)s_picture, .size = sizeof(s_picture)),
               "the picture is written");
-    file_written("notes/picture.tex", "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
-                                      "\\includegraphics[width=200pt]{halves}\n\\newpage\nSecond\n\\newpage\nThird\n\\end{document}\n");
+    file_written("notes/picture.tex",
+                 "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
+                 "\\includegraphics[width=200pt]{halves}\n\\newpage\nSecond\n\\newpage\nThird\n\\end{document}\n");
     why.at = 0ULL;
     const int tex_place = view_file_open(s_root, "notes/picture.tex", 40u, 120u, NULL, &why);
     char tex_key[NAME_MAX_LEN];
@@ -305,7 +309,7 @@ int program_main(int word_count, char **words)
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = tex_key, .root = s_root, .now_ms = now_ms,
                      .width_px = frame.preview.width, .height_px = frame.preview.height, .scale = frame.scale);
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     const Color red = FORMATS_RGB(0xffu, 0u, 0u);
     const Color blue = FORMATS_RGB(0u, 0u, 0xffu);
     const unsigned int reds = colored_in(&raster, frame.preview, red);
@@ -317,7 +321,7 @@ int program_main(int word_count, char **words)
     while ((colored_in(&raster, frame.preview, red) > ((reds / 4u) * 3u)) && (rows < 40u))
     {
         (void)EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &frame, .rows = 1);
-        drawn(&raster, &glyphs, palette, &frame);
+        drawn(&raster, palette, &frame);
         rows += 1u;
     }
     const unsigned int left = colored_in(&raster, frame.preview, red);
@@ -338,7 +342,7 @@ int program_main(int word_count, char **words)
     cli_check(sheet_stepped(pdf_key, &frame, now_ms) &&
                   (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms) == CLI_PREVIEW_ALONE),
               "and shows its pages alone where the mode is off");
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     cli_check(colored_in(&raster, frame.preview, red) > 10000u, "its page draws");
     now_ms += CLI_PREVIEW_LOOK_MS;
     cli_check(!sheet_stepped(pdf_key, &frame, now_ms), "a file that does not change draws nothing anew");
@@ -355,12 +359,12 @@ int program_main(int word_count, char **words)
     file_written("notes/sheet.pdf", "%PDF-1.4\n1 0 obj << /Type");
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)sheet_stepped(pdf_key, &frame, now_ms);
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     cli_check(colored_in(&raster, frame.preview, red) > 10000u, "a file that does not read yet keeps the pages");
     file_written("notes/sheet.pdf", s_blue_sheet);
     now_ms += CLI_PREVIEW_LOOK_MS;
     cli_check(sheet_stepped(pdf_key, &frame, now_ms), "a file written anew draws anew");
-    drawn(&raster, &glyphs, palette, &frame);
+    drawn(&raster, palette, &frame);
     cli_check((colored_in(&raster, frame.preview, blue) > 10000u) && (colored_in(&raster, frame.preview, red) == 0u),
               "with its new page");
     const int sheet_top = EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0);
@@ -372,7 +376,7 @@ int program_main(int word_count, char **words)
               "the keys move its pages");
 
     raster.pixels = NULL;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

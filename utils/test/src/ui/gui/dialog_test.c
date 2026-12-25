@@ -18,13 +18,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    static Glyphs glyphs;
-    cli_check(EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why),
+    cli_check(EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why),
               "the glyphs are read");
     static PaletteOwn own;
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &own, .scheme = SCHEME_DARK);
@@ -52,11 +51,11 @@ int program_main(int word_count, char **words)
     // the size the texts want, and the layout at it
     unsigned int width = 0u;
     unsigned int height = 0u;
-    EMBED_CALL(dialog_wanting.want, DialogWantCfg, .dialog_read = &dialog, .glyphs = &glyphs,
-               .scale = SCALE_ONE, .width_pointer = &width, .height_pointer = &height);
+    EMBED_CALL(dialog_wanting.want, DialogWantCfg, .dialog_read = &dialog, .scale = SCALE_ONE, .width_pointer = &width,
+               .height_pointer = &height);
     cli_check(width >= (unsigned int)DIALOG_MIN_WIDTH, "the dialog is no narrower than its least");
-    EMBED_CALL(dialog_width.resize, DialogWidthCfg, .dialog = &dialog, .glyphs = &glyphs, .width = width,
-               .height = height, .scale = SCALE_ONE);
+    EMBED_CALL(dialog_width.resize, DialogWidthCfg, .dialog = &dialog, .width = width, .height = height,
+               .scale = SCALE_ONE);
     const Rect head = EMBED_CALL(window_dialog_read.head_rect, DialogReadCfg, .dialog_read = &dialog);
     const Rect close = EMBED_CALL(window_dialog_read.close_rect, DialogReadCfg, .dialog_read = &dialog);
     const Rect body = EMBED_CALL(window_dialog_read.body_rect, DialogReadCfg, .dialog_read = &dialog);
@@ -71,8 +70,7 @@ int program_main(int word_count, char **words)
               "the buttons are under the body");
     cli_check((first.x + first.width < second.x) && (second.x + second.width < last.x),
               "the buttons are in their order");
-    cli_check(last.x + last.width == (int)width - (DIALOG_MAT + DIALOG_PAD),
-              "and end at the foot's right edge");
+    cli_check(last.x + last.width == (int)width - (DIALOG_MAT + DIALOG_PAD), "and end at the foot's right edge");
     cli_check(first.width >= DIALOG_BUTTON_MIN, "a button is no narrower than its least");
     cli_check(
         EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
@@ -132,8 +130,7 @@ int program_main(int word_count, char **words)
                .y = close.y + (close.height / 2), .change = &change);
     EMBED_CALL(dialog_point.release, DialogPointCfg, .dialog = &dialog, .x = close.x + (close.width / 2),
                .y = close.y + (close.height / 2), .change = &change);
-    cli_check((change.type == DIALOG_CLOSED) && !dialog.displayed,
-              "a press and a release on the close mark closes it");
+    cli_check((change.type == DIALOG_CLOSED) && !dialog.displayed, "a press and a release on the close mark closes it");
 
     // the grounds as drawn: the body on the editor's ground, the head band on the tabs row's surface, the margin on
     // the glass, and the preferred button on the displayed tab's ground
@@ -143,10 +140,10 @@ int program_main(int word_count, char **words)
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = width, .height = height),
               "a raster to draw on");
-    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &dialog, .raster = &raster, .glyphs = &glyphs,
-               .palette = palette, .ground = NULL);
+    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &dialog, .raster = &raster, .palette = palette,
+               .ground = NULL);
     const Color editor = EMBED_CALL(raster_color.over, RasterCfg, .background_color = palette->deep,
-                                       .color = palette->editor_background);
+                                    .color = palette->editor_background);
     const Color surface =
         EMBED_CALL(raster_color.over, RasterCfg, .background_color = palette->deep, .color = palette->surface);
     const Color body_pixel =
@@ -167,20 +164,20 @@ int program_main(int word_count, char **words)
     // the focus border: the signal for a question, the error color for an error, the widget's line without the focus
     const unsigned int border_at = width / 2u;
     dialog.focused = 1;
-    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &dialog, .raster = &raster, .glyphs = &glyphs,
-               .palette = palette, .ground = NULL);
+    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &dialog, .raster = &raster, .palette = palette,
+               .ground = NULL);
     cli_check(raster.pixels[border_at] == (palette->signal | 0xff000000u),
               "a question with the focus has the signal on its border");
     (void)EMBED_CALL(dialog_asking.ask, DialogAskCfg, .dialog = &dialog, .title = "Save failed",
                      .body = "engine.md could not be written.", .labels = labels + 2, .count = 1u, .error = 1);
     dialog.focused = 1;
-    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &dialog, .raster = &raster, .glyphs = &glyphs,
-               .palette = palette, .ground = NULL);
+    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &dialog, .raster = &raster, .palette = palette,
+               .ground = NULL);
     cli_check(raster.pixels[border_at] == (palette->fail | 0xff000000u),
               "an error with the focus has the error color on its border");
     dialog.focused = 0;
-    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &dialog, .raster = &raster, .glyphs = &glyphs,
-               .palette = palette, .ground = NULL);
+    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &dialog, .raster = &raster, .palette = palette,
+               .ground = NULL);
     cli_check(raster.pixels[border_at] != (palette->fail | 0xff000000u), "and without the focus it does not");
 
     EMBED_CALL(window_block_size.free, BlockSizeCfg);

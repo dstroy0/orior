@@ -302,13 +302,13 @@ EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const unsigned int size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work);
-    (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
-        .face = FACE_HEAD, .size = size, .x_f32 = (float)args->x,
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = work->glyphs, .face = FACE_HEAD,
-                        .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
-        .text = args->text, .length = args->length, .color = args->color,
-        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .face = FACE_HEAD,
+                     .size = size, .x_f32 = (float)args->x,
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
+                                     .top = args->rect.y, .pixel_height = args->rect.height),
+                     .text = args->text, .length = args->length, .color = args->color,
+                     .clip =
+                         EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
 }
 
 // The place x, y of the view in the units of the pose, and the reach of a press in those units
@@ -364,12 +364,11 @@ EMBED_INLINE void skeletonview_box_draw(const SkeletonviewCtx *args)
         return;
     }
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD) / 2;
-    const float wide =
-        ((work->glyphs != NULL) && (args->length != 0ULL))
-            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD,
-                         .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work), .text = args->text,
-                         .length = args->length)
-            : 0.0f;
+    const float wide = (EMBED_CALL(window_glyphs.ready, GlyphsCfg) && (args->length != 0ULL))
+                           ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                        .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work),
+                                        .text = args->text, .length = args->length)
+                           : 0.0f;
     // the width of a few digits is a few dozen pixels, far inside an int
     const int across = (int)arith_ceil_f32(wide);
     const Rect inside = {rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2};
@@ -399,8 +398,8 @@ EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const float wide =
-        (work->glyphs != NULL)
-            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD,
+        EMBED_CALL(window_glyphs.ready, GlyphsCfg)
+            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
                          .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work), .text = args->text,
                          .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text))
             : 0.0f;

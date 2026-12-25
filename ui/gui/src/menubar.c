@@ -29,7 +29,6 @@ typedef struct
     unsigned long long *length;
     const GuiMenubar *menubar;
     const GuiTitle *title;
-    Glyphs *glyphs;
     unsigned int size;
     int scale;
     const CommandLineItem *row;
@@ -69,14 +68,13 @@ EMBED_INLINE CommandLineItem menubar_row(const MenubarCtx *args)
 // a title's width for its text: the text and its padding each side
 EMBED_INLINE int menubar_title_width(const MenubarCtx *args)
 {
-    Glyphs *glyphs = args->glyphs;
     unsigned int size = args->size;
     int scale = args->scale;
     unsigned long long length = 0ULL;
     const char *const text =
         EMBED_CALL(menubar_title_text, MenubarCtx, .menubar = args->menubar, .title = args->title, .length = &length);
-    return (int)arith_round_f32(EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                           .face = FACE_HEAD, .size = size, .text = text, .length = length)) +
+    return (int)arith_round_f32(EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                           .size = size, .text = text, .length = length)) +
            (2 * EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TITLE_PAD, .scale = scale));
 }
 
@@ -127,7 +125,6 @@ EMBED_INLINE Rect menubar_row_rect(const MenubarCtx *args)
 static void menubar_menu_position(const MenubarCtx *args)
 {
     GuiMenubar *menubar = args->menubar_out;
-    Glyphs *glyphs = args->glyphs;
     const unsigned int level_rows = menus_level_rows(&(MenusCfg){.level = args->level});
     const int scale = args->frame->scale;
     const unsigned int size =
@@ -150,13 +147,13 @@ static void menubar_menu_position(const MenubarCtx *args)
             continue;
         }
         const float label = EMBED_CALL(
-            glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_HEAD, .size = size,
-            .text = row.label, .length = cellul.len(&(CatenaFinitaCfg){.src = row.label, .cap = LABEL_MAX_LEN}));
+            glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = size, .text = row.label,
+            .length = cellul.len(&(CatenaFinitaCfg){.src = row.label, .cap = LABEL_MAX_LEN}));
         const float right =
             (row.list != 0u)
                 ? (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 8, .scale = scale)
-                : EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
-                             .size = keys_size, .text = row.keys,
+                : EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE, .size = keys_size,
+                             .text = row.keys,
                              .length = cellul.len(&(CatenaFinitaCfg){.src = row.keys, .cap = LABEL_MAX_LEN}));
         const int needed = (int)arith_round_f32(label + (float)gap + right) + label_x + item_pad + (2 * pad);
         pixel_width = (needed > pixel_width) ? needed : pixel_width;
@@ -250,8 +247,8 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
         // a menu that the reader asked for has its top left at its point, or at the terminal's key field. That is the
         // panel's foot at its left, the one-pixel field that it gives the keys
         const int keys = menus_place() == MENU_PLACE_TERMINAL_KEYS;
-        EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .glyphs = args->glyphs,
-                   .frame = args->frame, .level = 0u, .x = keys ? args->frame->terminal.x : menus_x(),
+        EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .frame = args->frame, .level = 0u,
+                   .x = keys ? args->frame->terminal.x : menus_x(),
                    .y = keys ? (args->frame->terminal.y + args->frame->terminal.height) : menus_y(), .adjacent = NULL);
     }
     else
@@ -261,8 +258,8 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
         const unsigned int open = ((unsigned int)menus_open_title() < menubar->titles)
                                       ? (unsigned int)menus_open_title()
                                       : (menubar->titles - 1u);
-        EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .glyphs = args->glyphs,
-                   .frame = args->frame, .level = 0u, .x = menubar->title[open].rect.x,
+        EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .frame = args->frame, .level = 0u,
+                   .x = menubar->title[open].rect.x,
                    .y = args->frame->top_menu.y + args->frame->top_menu.height +
                         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = MENU_BELOW,
                                    .scale = args->frame->scale),
@@ -277,8 +274,7 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
                                   ? EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = menubar, .level = level - 1u,
                                                .index = (unsigned int)opened, .scale = args->frame->scale)
                                   : menubar->menu_rect[level - 1u];
-        EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .glyphs = args->glyphs,
-                   .frame = args->frame, .level = level,
+        EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .frame = args->frame, .level = level,
                    .x = adjacent.x + adjacent.width -
                         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = MENU_ADJACENT,
                                    .scale = args->frame->scale),
@@ -296,8 +292,7 @@ void gui_menubar_titles_alloc(const GuiMenubarFrameCfg *args)
         .dst = args->menubar->title, .src = args->title, .bytes = (unsigned long long)args->count * sizeof(GuiTitle)});
     args->menubar->titles = args->count;
     args->menubar->folded_from = args->folded_from;
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = args->menubar, .glyphs = args->glyphs,
-               .frame = args->frame);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = args->menubar, .frame = args->frame);
 }
 
 void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
@@ -349,14 +344,14 @@ void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
     const int pixel_height = args->frame->top_menu.height - (2 * margin_y);
     GuiTitle folded = {0u, 1, {0, 0, 0, 0}};
     const int folded_width = EMBED_CALL(menubar_title_width, MenubarCtx, .menubar = menubar, .title = &folded,
-                                        .glyphs = args->glyphs, .size = size, .scale = args->frame->scale);
+                                        .size = size, .scale = args->frame->scale);
     int x = start;
     menubar->folded_from = count;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         GuiTitle title = {at, 0, {0, 0, 0, 0}};
         const int pixel_width = EMBED_CALL(menubar_title_width, MenubarCtx, .menubar = menubar, .title = &title,
-                                           .glyphs = args->glyphs, .size = size, .scale = args->frame->scale);
+                                           .size = size, .scale = args->frame->scale);
         // the title fits where it and the folded title after it would, or it is the last and fits alone
         const int reach =
             x + margin_x + pixel_width + margin_x + (((at + 1u) < count) ? (margin_x + folded_width + margin_x) : 0);
@@ -378,8 +373,7 @@ void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
         menubar->title[menubar->titles] = folded;
         menubar->titles += 1u;
     }
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = menubar, .glyphs = args->glyphs,
-               .frame = args->frame);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = menubar, .frame = args->frame);
 }
 
 // the title at x, y, -1 for none
@@ -545,7 +539,6 @@ int gui_menubar_wheel(const GuiMenubarGlyphsFrameXCfg *args)
 void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)HEAD_SIZE, .scale = args->frame->scale);
     // the titles are in the bar's pane, the slat its edge shows
@@ -572,10 +565,10 @@ void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
         unsigned long long length = 0ULL;
         const char *const text = EMBED_CALL(menubar_title_text, MenubarCtx, .menubar = args->menubar_read,
                                             .title = title, .length = &length);
-        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                        .size = size, .top = title->rect.y, .pixel_height = title->rect.height);
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = FACE_HEAD, .size = size,
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
+                                        .top = title->rect.y, .pixel_height = title->rect.height);
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                         .size = size,
                          .x_f32 = (float)(title->rect.x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                      .pixels = TITLE_PAD, .scale = args->frame->scale)),
                          .y = baseline, .text = text, .length = length,
@@ -586,7 +579,6 @@ void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
 void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const int scale = args->frame->scale;
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)HEAD_SIZE, .scale = scale);
@@ -650,23 +642,21 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
                                                               .scale = scale),
                            .color = args->palette->selection_idle);
             }
-            const int baseline =
-                EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD, .size = size,
-                           .top = rect.y, .pixel_height = rect.height);
+            const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
+                                            .top = rect.y, .pixel_height = rect.height);
             // the reader can always choose a row of items, and a state shows on only as the window answers it
             const int disabled = (row->list == 0u) && !menus_selectable(&(MenusCfg){.level = level, .at = at});
             const int checked = (row->checks[0] != '\0') && menus_checked(&(MenusCfg){.rows = row});
             const Color color = disabled ? args->palette->text_3 : args->palette->text;
             if (checked)
             {
-                (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                                 .face = FACE_HEAD, .size = size, .x_f32 = (float)(rect.x + check_x), .y = baseline,
+                (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                                 .size = size, .x_f32 = (float)(rect.x + check_x), .y = baseline,
                                  .text = "\xe2\x9c\x93", .length = 3ULL, .color = args->palette->signal,
                                  .clip = displayed);
             }
-            (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                             .face = FACE_HEAD, .size = size, .x_f32 = (float)(rect.x + label_x), .y = baseline,
-                             .text = row->label,
+            (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                             .size = size, .x_f32 = (float)(rect.x + label_x), .y = baseline, .text = row->label,
                              .length = cellul.len(&(CatenaFinitaCfg){.src = row->label, .cap = LABEL_MAX_LEN}),
                              .color = color, .clip = displayed);
             const unsigned long long keys_length =
@@ -685,14 +675,12 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
             }
             else if ((row->list == 0u) && (keys_length != 0ULL))
             {
-                const float keys_width =
-                    EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
-                               .size = keys_size, .text = row->keys, .length = keys_length);
-                (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                                 .face = FACE_CODE, .size = keys_size,
-                                 .x_f32 = (float)(rect.x + rect.width - item_pad) - keys_width, .y = baseline,
-                                 .text = row->keys, .length = keys_length, .color = args->palette->text_3,
-                                 .clip = displayed);
+                const float keys_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,
+                                                    .size = keys_size, .text = row->keys, .length = keys_length);
+                (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_CODE,
+                                 .size = keys_size, .x_f32 = (float)(rect.x + rect.width - item_pad) - keys_width,
+                                 .y = baseline, .text = row->keys, .length = keys_length,
+                                 .color = args->palette->text_3, .clip = displayed);
             }
         }
     }

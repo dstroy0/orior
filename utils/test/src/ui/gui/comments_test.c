@@ -10,9 +10,9 @@
 //
 // The pane lists a row for each file and one for each comment. A press on a comment's row opens its file at the line
 // where it sits, and the file's row draws its count in a pill
+#include "../../../../../includes/messages/messages.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/review_comments.h"
-#include "../../../../../includes/messages/messages.h"
 #include "../../../../../ui/gui/src/comments.h"
 #include "../cli/cli_check.h"
 
@@ -138,7 +138,7 @@ static void table_checked(void)
 
 // The pane's half: the rows in their order, the press, the row's text and the pill. The table then holds c1 (a.txt,
 // open), c3 and c4 (b/c.txt, open), and c5 (a.txt, open)
-static void pane_checked(Raster *raster, Glyphs *glyphs, const Palette *palette, const WindowFrame *frame)
+static void pane_checked(Raster *raster, const Palette *palette, const WindowFrame *frame)
 {
     const GuiPaneTable *const table = gui_comments_pane_table();
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "review") == table, "the Review tool has the table");
@@ -166,7 +166,7 @@ static void pane_checked(Raster *raster, Glyphs *glyphs, const Palette *palette,
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = frame, .raster = raster,
-               .glyphs = glyphs, .palette = palette, .title = "Review", .tree = "");
+               .palette = palette, .title = "Review", .tree = "");
     const Rect file_row =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = frame, .pane_read = &pane, .row = 0u);
     // the pill's right end is the pane's padding in from the row's right, and its middle is the row's
@@ -254,13 +254,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -276,13 +275,13 @@ int program_main(int word_count, char **words)
     cli_check_folder("comments_tree", s_root);
 
     table_checked();
-    pane_checked(&raster, &glyphs, palette, &frame);
+    pane_checked(&raster, palette, &frame);
     draft_checked();
 
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

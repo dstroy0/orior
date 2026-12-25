@@ -63,13 +63,13 @@ EMBED_INLINE float dbgrid_text(const DbgridCtx *args)
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(dbgrid_scaled, DbgridCtx, .work = work, .pixels = (int)args->size);
-    return EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
-        .face = args->face, .size = size, .x_f32 = args->x_f32,
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = work->glyphs, .face = args->face,
-                        .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
-        .text = args->text, .length = args->length, .color = args->color,
-        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .face = args->face,
+                      .size = size, .x_f32 = args->x_f32,
+                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = args->face, .size = size,
+                                      .top = args->rect.y, .pixel_height = args->rect.height),
+                      .text = args->text, .length = args->length, .color = args->color,
+                      .clip =
+                          EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
 }
 
 // a character's width in the code face at the row's size
@@ -78,7 +78,7 @@ EMBED_INLINE float dbgrid_cell(const DbgridCtx *args)
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(dbgrid_scaled, DbgridCtx, .work = args->work, .pixels = (int)GUI_DBGRID_SIZE);
-    return EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = args->work->glyphs, .size = size);
+    return EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
 }
 
 // the bar drawn: the grid's title, its sentence quieter after it, and the line under it

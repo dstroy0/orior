@@ -140,7 +140,6 @@ typedef struct
     Raster *raster;
     WindowFrame frame;
     int system_scale;
-    Glyphs glyphs;
     Icons icons;
     PaletteOwn palette_own;
     const Palette *palette;

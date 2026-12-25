@@ -72,8 +72,7 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -105,7 +104,7 @@ int program_main(int word_count, char **words)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = &s_foot_table, .pane_read = &pane, .frame = &frame,
-               .raster = &raster, .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Foot", .tree = "");
+               .raster = &raster, .icons = &icons, .palette = palette, .title = "Foot", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the foot table draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the foot table draws nothing in the side");
     cli_check(!rect_touched(&raster, frame.editor, ground), "the foot table draws nothing in the editor");
@@ -142,7 +141,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

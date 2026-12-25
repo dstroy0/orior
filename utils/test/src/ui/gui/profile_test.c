@@ -46,13 +46,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -82,14 +81,13 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Profile", .tree = "");
+               .palette = palette, .title = "Profile", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the Profile pane draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the Profile pane draws nothing in the side");
 
     const int head_y = frame.terminal.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PANE_CHOICE / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.terminal.x + frame.terminal.width - GUI_PANE_PAD_LEFT - 20,
-                         .y = head_y) == 0u,
+                         .x = frame.terminal.x + frame.terminal.width - GUI_PANE_PAD_LEFT - 20, .y = head_y) == 0u,
               "with no profile that runs the head has no Stop");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT, .open_out = &open),
@@ -97,8 +95,8 @@ int program_main(int word_count, char **words)
 
     const CliJsonSink sink = EMBED_CALL(cli_profile_pane.sink, CliProfilePaneCfg, .now_ms = 0ULL);
     sink.emit(&(EachJsonSizeCfg){.context = sink.context,
-                                    .json = CHECK_COUNTS,
-                                    .size = cellul.len(&(CatenaFinitaCfg){.src = CHECK_COUNTS, .cap = 1ULL << 16u})});
+                                 .json = CHECK_COUNTS,
+                                 .size = cellul.len(&(CatenaFinitaCfg){.src = CHECK_COUNTS, .cap = 1ULL << 16u})});
     cli_check(EMBED_CALL(cli_profile_pane.step, CliProfilePaneCfg, .now_ms = 1ULL), "the counts change the pane");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 3u, "the counts list main, work and helper");
     unsigned long long length = 0ULL;
@@ -109,7 +107,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Profile", .tree = "");
+               .palette = palette, .title = "Profile", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the Profile pane draws its functions");
 
     cli_check(
@@ -123,7 +121,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

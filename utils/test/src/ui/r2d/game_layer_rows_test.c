@@ -145,15 +145,15 @@ static int row_holds(unsigned int index, const char *name, const char *value, un
 }
 
 // the key `name` sent to the view, and the answer of the view
-static int key_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *name)
+static int key_sent(Work *work, const WindowFrame *frame, const char *name)
 {
-    return EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = name);
+    return EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .name = name);
 }
 
 // the text `text` typed into the view, and the answer of the view
-static int text_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
+static int text_sent(Work *work, const WindowFrame *frame, const char *text)
 {
-    return EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = text,
+    return EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .text = text,
                       .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = R2D_GAME_EDITOR_VALUE_BYTES}));
 }
 
@@ -171,19 +171,17 @@ static unsigned int line_of(unsigned int row)
 }
 
 // a press on the row `row` of the inspector, which the view shows from its first row
-static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row)
+static void row_pressed(Work *work, const WindowFrame *frame, unsigned int row)
 {
     const Rect rect = panel_body(frame, R2D_PANEL_INSPECTOR);
     const int height = 2 * (int)R2D_GAMEVIEW_TEXT_SIZE;
     // a row of the check is far inside an int
     const int x = rect.x + (rect.width / 2);
     const int y = rect.y + R2D_GAMEVIEW_PAD + ((int)line_of(row) * height) + (height / 2);
-    const unsigned int index =
-        EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = x, .y = y);
     cli_check(index == (1u + row), "the row of the inspector takes a press");
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index, .x = x,
-                     .y = y);
-    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = index, .x = x, .y = y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .x = x, .y = y);
 }
 
 // The rows of the layers before an edit. Each layer shows its order first. The ground gives its offset across, and
@@ -207,13 +205,13 @@ static void layers_checked(const WindowFrame *frame)
 
 // The order of the layer at the row `row` set to `order`. The view of the map then holds the object group before the
 // tile layer, and the step shows the new order of each. One undo takes the move back
-static void order_moved(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, const char *map_key,
-                        unsigned int row, const char *order)
+static void order_moved(Work *work, const WindowFrame *frame, const char *key, const char *map_key, unsigned int row,
+                        const char *order)
 {
-    row_pressed(work, frame, glyphs, row);
-    (void)key_sent(work, frame, glyphs, "Backspace");
-    (void)text_sent(work, frame, glyphs, order);
-    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && view_holds(map_key, s_moved),
+    row_pressed(work, frame, row);
+    (void)key_sent(work, frame, "Backspace");
+    (void)text_sent(work, frame, order);
+    cli_check((key_sent(work, frame, "Enter") == (int)WORK_EDITED) && view_holds(map_key, s_moved),
               "Enter on the order of a layer moves its text to that place among its siblings");
     R2dGameEditorShown shown;
     (void)editor_stepped(key);
@@ -247,7 +245,7 @@ static void map_view_checked(int place, const char *relative, char *key_out)
 
 // The tint of the tile layer of a map in TMJ. Enter writes the member with the quotes of a string. A second write
 // takes the place of the color inside those quotes, and an empty field takes out the member
-static void json_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+static void json_checked(Work *work, const WindowFrame *frame)
 {
     file_written("room/json.game", s_json_game);
     file_written("room/two.tmj", s_json_map);
@@ -263,9 +261,9 @@ static void json_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = r2d_gameview_work_table(), .frame = frame);
     cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_TINT, "tintcolor", "", 0u),
               "the tile layer of TMJ shows an empty row for its tint");
-    row_pressed(work, frame, glyphs, LAYERS_HEAD_ROWS + LAYERS_TINT);
-    (void)text_sent(work, frame, glyphs, "#ff8040");
-    cli_check(key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED, "Enter on the tint writes it into the map");
+    row_pressed(work, frame, LAYERS_HEAD_ROWS + LAYERS_TINT);
+    (void)text_sent(work, frame, "#ff8040");
+    cli_check(key_sent(work, frame, "Enter") == (int)WORK_EDITED, "Enter on the tint writes it into the map");
     char map_key[NAME_MAX_LEN];
     map_view_checked(place, "room/two.tmj", map_key);
     cli_check(view_holds(map_key, "{\"tintcolor\":\"#ff8040\",\"type\": \"tilelayer\""),
@@ -273,12 +271,12 @@ static void json_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)file_stepped(key, "room/json.game");
     cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_TINT, "tintcolor", "#ff8040", 1u),
               "the step reads the map with its tint from its view");
-    row_pressed(work, frame, glyphs, LAYERS_HEAD_ROWS + LAYERS_TINT);
-    (void)text_sent(work, frame, glyphs, "00");
-    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
-                  view_holds(map_key, "\"#ff804000\",\"type\"") && file_stepped(key, "room/json.game"),
+    row_pressed(work, frame, LAYERS_HEAD_ROWS + LAYERS_TINT);
+    (void)text_sent(work, frame, "00");
+    cli_check((key_sent(work, frame, "Enter") == (int)WORK_EDITED) && view_holds(map_key, "\"#ff804000\",\"type\"") &&
+                  file_stepped(key, "room/json.game"),
               "a write of a tint that the map gives keeps the quotes of the file");
-    (void)key_sent(work, frame, glyphs, "Escape");
+    (void)key_sent(work, frame, "Escape");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
 }
 
@@ -292,8 +290,7 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -320,9 +317,9 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = r2d_gameview_work_table(), .frame = &frame);
     layers_checked(&frame);
-    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + 2u);
-    (void)text_sent(&work, &frame, &glyphs, "8");
-    cli_check(key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_EDITED,
+    row_pressed(&work, &frame, LAYERS_HEAD_ROWS + 2u);
+    (void)text_sent(&work, &frame, "8");
+    cli_check(key_sent(&work, &frame, "Enter") == (int)WORK_EDITED,
               "Enter on the row of a key that the map does not give writes the key");
     char map_key[NAME_MAX_LEN];
     map_view_checked(place, "room/one.tmx", map_key);
@@ -334,28 +331,28 @@ int program_main(int word_count, char **words)
     cli_check(row_holds(LAYERS_HEAD_ROWS + 2u, "offsety", "8", 1u) &&
                   row_holds(LAYERS_HEAD_ROWS + 1u, "offsetx", "4", 1u),
               "the step reads the map from its view and shows the new key");
-    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + 1u);
-    (void)key_sent(&work, &frame, &glyphs, "Backspace");
-    cli_check((key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_EDITED) &&
+    row_pressed(&work, &frame, LAYERS_HEAD_ROWS + 1u);
+    (void)key_sent(&work, &frame, "Backspace");
+    cli_check((key_sent(&work, &frame, "Enter") == (int)WORK_EDITED) &&
                   view_holds(map_key, "<layer name=\"ground\" width=\"2\" height=\"2\" offsety=\"8\">"),
               "an empty field takes out the key that the map gives");
     cli_check(undone(map_key) && undone(map_key) && view_holds(map_key, s_map) && editor_stepped(key),
               "two undos in the view of the map take both writes back");
     layers_checked(&frame);
-    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + LAYERS_EACH + 2u);
-    cli_check(key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_TAKEN,
+    row_pressed(&work, &frame, LAYERS_HEAD_ROWS + LAYERS_EACH + 2u);
+    cli_check(key_sent(&work, &frame, "Enter") == (int)WORK_TAKEN,
               "an empty field on a key that the map does not give writes nothing");
-    order_moved(&work, &frame, &glyphs, key, map_key, LAYERS_HEAD_ROWS, "1");
-    order_moved(&work, &frame, &glyphs, key, map_key, LAYERS_HEAD_ROWS + LAYERS_EACH, "0");
-    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS);
-    (void)key_sent(&work, &frame, &glyphs, "Backspace");
-    (void)text_sent(&work, &frame, &glyphs, "2");
-    cli_check((key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_TAKEN) && view_holds(map_key, s_map),
+    order_moved(&work, &frame, key, map_key, LAYERS_HEAD_ROWS, "1");
+    order_moved(&work, &frame, key, map_key, LAYERS_HEAD_ROWS + LAYERS_EACH, "0");
+    row_pressed(&work, &frame, LAYERS_HEAD_ROWS);
+    (void)key_sent(&work, &frame, "Backspace");
+    (void)text_sent(&work, &frame, "2");
+    cli_check((key_sent(&work, &frame, "Enter") == (int)WORK_TAKEN) && view_holds(map_key, s_map),
               "an order past the last sibling writes nothing");
-    (void)key_sent(&work, &frame, &glyphs, "Escape");
+    (void)key_sent(&work, &frame, "Escape");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
     shown_read(&frame, &shown);
     cli_check(shown.rows == 0u, "a close clears the rows of the layers");
-    json_checked(&work, &frame, &glyphs);
+    json_checked(&work, &frame);
     return cli_on_check();
 }

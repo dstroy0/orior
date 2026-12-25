@@ -44,7 +44,6 @@ struct GuiSignatureRasterCfg
 {
     GuiSignature *signature;
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     Rect anchor;
     Rect bounds;

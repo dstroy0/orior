@@ -207,7 +207,7 @@ void gui_chrome_layout(const GuiChromeCfg *args)
                              .claim = &chrome->claim, .sides_read = &chrome->sides,
                              .side_menu_read = &chrome->side_menu, .docks_read = &chrome->docks, .frame = frame,
                              .base = &chrome->base, .palette = args->palette, .menubar = args->menubar,
-                             .glyphs = args->glyphs, .time_ms = args->time_ms);
+                             .time_ms = args->time_ms);
         }
         const GuiStage *const stage =
             EMBED_CALL(gui_stages_read.at, GuiStagesReadCfg, .stages_read = &chrome->stages, .time_ms = args->time_ms);
@@ -218,8 +218,8 @@ void gui_chrome_layout(const GuiChromeCfg *args)
             if (args->menubar != NULL)
             {
                 EMBED_CALL(gui_menubar_frame.titles_alloc, GuiMenubarFrameCfg, .menubar = args->menubar,
-                           .glyphs = args->glyphs, .title = stage->title, .count = stage->titles,
-                           .folded_from = stage->folded_from, .frame = frame);
+                           .title = stage->title, .count = stage->titles, .folded_from = stage->folded_from,
+                           .frame = frame);
             }
             return;
         }
@@ -241,8 +241,7 @@ void gui_chrome_layout(const GuiChromeCfg *args)
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = frame, .numbers = &numbers);
     if (args->menubar != NULL)
     {
-        EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = args->menubar, .glyphs = args->glyphs,
-                   .frame = frame);
+        EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = args->menubar, .frame = frame);
     }
 }
 
@@ -370,8 +369,8 @@ unsigned int gui_chrome_tick(const GuiChromeCfg *args)
     {
         bits |= GUI_CHROME_SIDES;
     }
-    if (EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .wordmark = &chrome->wordmark, .glyphs = args->glyphs,
-                   .icons = args->icons, .palette = args->palette, .frame = args->frame, .now_ms = args->time_ms))
+    if (EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .wordmark = &chrome->wordmark, .icons = args->icons,
+                   .palette = args->palette, .frame = args->frame, .now_ms = args->time_ms))
     {
         bits |= GUI_CHROME_OWED;
     }
@@ -550,24 +549,23 @@ void gui_chrome_parts(const GuiChromeCfg *args)
     EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = raster, .icons = args->icons,
                .palette = palette, .frame = frame, .side_menu_read = &chrome->side_menu,
                .buttons = &chrome->side_menu.buttons, .time_ms = args->time_ms);
-    EMBED_CALL(top_menu_raster.draw, TopMenuRasterCfg, .raster = raster, .glyphs = args->glyphs, .icons = args->icons,
-               .palette = palette, .frame = frame, .title = (args->title != NULL) ? args->title : "",
-               .tool_list = args->top_tools, .buttons = &chrome->top_menu_buttons, .time_ms = args->time_ms,
-               .pointed = chrome->top_menu_tool_pointed, .marked = args->marked);
+    EMBED_CALL(top_menu_raster.draw, TopMenuRasterCfg, .raster = raster, .icons = args->icons, .palette = palette,
+               .frame = frame, .title = (args->title != NULL) ? args->title : "", .tool_list = args->top_tools,
+               .buttons = &chrome->top_menu_buttons, .time_ms = args->time_ms, .pointed = chrome->top_menu_tool_pointed,
+               .marked = args->marked);
     EMBED_CALL(controls_raster.draw, ControlsRasterCfg, .raster = raster, .palette = palette, .frame = frame,
                .buttons = &chrome->controls_buttons, .time_ms = args->time_ms);
     if (args->status != NULL)
     {
-        EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = raster, .glyphs = args->glyphs,
-                   .icons = args->icons, .palette = palette, .frame = frame, .status = args->status);
+        EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = raster, .icons = args->icons,
+                   .palette = palette, .frame = frame, .status = args->status);
     }
 }
 
 void gui_chrome_wordmark(const GuiChromeCfg *args)
 {
     EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .wordmark = &args->chrome->wordmark, .raster = args->raster,
-               .glyphs = args->glyphs, .icons = args->icons, .palette = args->palette, .frame = args->frame_read,
-               .now_ms = args->time_ms);
+               .icons = args->icons, .palette = args->palette, .frame = args->frame_read, .now_ms = args->time_ms);
     EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .wordmark_read = &args->chrome->wordmark,
                .raster = args->raster, .icons = args->icons, .palette = args->palette, .frame = args->frame_read,
                .now_ms = args->time_ms);

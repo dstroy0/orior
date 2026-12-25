@@ -79,8 +79,8 @@ EMBED_INLINE int mergeview_width(const MergeviewCtx *args)
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = args->work, .pixels = (int)args->size);
-    return (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->work->glyphs,
-                           .face = args->face, .size = size, .text = args->text, .length = args->length);
+    return (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = args->face, .size = size,
+                           .text = args->text, .length = args->length);
 }
 
 // `length` bytes of `text` drawn from `x_f32` in `face` at `size` page pixels, its baseline centered in `rect`, cut to
@@ -91,13 +91,13 @@ EMBED_INLINE float mergeview_text(const MergeviewCtx *args)
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = work, .pixels = (int)args->size);
-    return EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
-        .face = args->face, .size = size, .x_f32 = args->x_f32,
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = work->glyphs, .face = args->face,
-                        .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
-        .text = args->text, .length = args->length, .color = args->color,
-        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->clip, .other = work->rect));
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .face = args->face,
+                      .size = size, .x_f32 = args->x_f32,
+                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = args->face, .size = size,
+                                      .top = args->rect.y, .pixel_height = args->rect.height),
+                      .text = args->text, .length = args->length, .color = args->color,
+                      .clip =
+                          EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->clip, .other = work->rect));
 }
 
 // `rect` filled with `color`, no further than the view

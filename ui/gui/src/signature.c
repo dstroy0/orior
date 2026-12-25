@@ -20,7 +20,6 @@ typedef struct
     unsigned int param;
     unsigned long long at;
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     int x;
     int y;
@@ -68,7 +67,6 @@ EMBED_INLINE int signature_param_at(const SignatureCtx *args)
 static int signature_label_layout(const SignatureCtx *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const Palette *palette = args->palette;
     int x = args->x;
     int y = args->y;
@@ -78,8 +76,8 @@ static int signature_label_layout(const SignatureCtx *args)
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_CODE_SIZE, .scale = scale);
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_CODE_LINE, .scale = scale);
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE,
-                                    .size = size, .top = 0, .pixel_height = line_height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size, .top = 0,
+                                    .pixel_height = line_height);
     const Color type =
         EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = palette, .name_read = "type", .length = 4ULL);
     float pen = (float)x;
@@ -98,9 +96,8 @@ static int signature_label_layout(const SignatureCtx *args)
         (void)EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->panel->label, .size = args->panel->length,
                          .at = at, .length = &consumed);
         consumed = (consumed != 0ULL) ? consumed : 1ULL;
-        const float character_width =
-            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
-                       .size = size, .text = args->panel->label + at, .length = consumed);
+        const float character_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,
+                                                 .size = size, .text = args->panel->label + at, .length = consumed);
         if ((pen + character_width > (float)(x + args->pixel_width)) && (pen > (float)x))
         {
             top += line_height;
@@ -113,7 +110,7 @@ static int signature_label_layout(const SignatureCtx *args)
         {
             const Color color = active ? type : palette->editor_text;
             const float after =
-                EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster,
                            .face = active ? FACE_CODE_BOLD : FACE_CODE, .size = size, .x_f32 = pen, .y = top + baseline,
                            .text = args->panel->label + at, .length = consumed, .color = color, .clip = clip);
             if (active || differs)
@@ -142,7 +139,6 @@ static int signature_label_layout(const SignatureCtx *args)
 void gui_signature_draw(const GuiSignatureRasterCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const Palette *palette = args->palette;
     Rect anchor = args->anchor;
     Rect bounds = args->bounds;
@@ -162,14 +158,13 @@ void gui_signature_draw(const GuiSignatureRasterCfg *args)
     pixel_width = (pixel_width > bounds.width) ? bounds.width : pixel_width;
     const int inner = pixel_width - (2 * pad_x);
     const int label_height =
-        EMBED_CALL(signature_label_layout, SignatureCtx, .panel = panel, .raster = NULL, .glyphs = glyphs,
-                   .palette = palette, .x = 0, .y = 0, .pixel_width = inner, .scale = scale, .clip = bounds);
-    const int doc_height =
-        (panel->doc_length != 0ULL)
-            ? gap + EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .glyphs = glyphs,
-                               .palette = palette, .text = panel->doc, .length = panel->doc_length, .x = 0, .y = 0,
-                               .pixel_width = inner, .scale = scale, .clip = bounds)
-            : 0;
+        EMBED_CALL(signature_label_layout, SignatureCtx, .panel = panel, .raster = NULL, .palette = palette, .x = 0,
+                   .y = 0, .pixel_width = inner, .scale = scale, .clip = bounds);
+    const int doc_height = (panel->doc_length != 0ULL)
+                               ? gap + EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL,
+                                                  .palette = palette, .text = panel->doc, .length = panel->doc_length,
+                                                  .x = 0, .y = 0, .pixel_width = inner, .scale = scale, .clip = bounds)
+                               : 0;
     int pixel_height = label_height + doc_height + (2 * pad_y);
     const int max =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_SIGNATURE_HEIGHT, .scale = scale);
@@ -184,12 +179,12 @@ void gui_signature_draw(const GuiSignatureRasterCfg *args)
                                                pixel_height - (2 * pad_y)},
                                  .other = bounds);
     const int positioned =
-        EMBED_CALL(signature_label_layout, SignatureCtx, .panel = panel, .raster = raster, .glyphs = glyphs,
-                   .palette = palette, .x = args->signature->rect.x + pad_x, .y = args->signature->rect.y + pad_y,
-                   .pixel_width = inner, .scale = scale, .clip = clip);
+        EMBED_CALL(signature_label_layout, SignatureCtx, .panel = panel, .raster = raster, .palette = palette,
+                   .x = args->signature->rect.x + pad_x, .y = args->signature->rect.y + pad_y, .pixel_width = inner,
+                   .scale = scale, .clip = clip);
     if (panel->doc_length != 0ULL)
     {
-        (void)EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = raster, .glyphs = glyphs, .palette = palette,
+        (void)EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = raster, .palette = palette,
                          .text = panel->doc, .length = panel->doc_length, .x = args->signature->rect.x + pad_x,
                          .y = args->signature->rect.y + pad_y + positioned + gap, .pixel_width = inner, .scale = scale,
                          .clip = clip);

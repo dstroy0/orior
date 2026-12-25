@@ -73,7 +73,6 @@ typedef struct
 {
     Work work;
     WindowFrame frame;
-    Glyphs glyphs;
     Raster raster;
     const Palette *palette;
     char key[NAME_MAX_LEN];
@@ -215,8 +214,7 @@ static int commanded(const char *name)
 // the key `name` to the view, as a press of it, and the step after it
 static void keyed(const char *name)
 {
-    (void)EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .name = name);
+    (void)EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .name = name);
     stepped();
 }
 
@@ -228,8 +226,7 @@ static void renamed(const char *text)
     {
         keyed("Backspace");
     }
-    (void)EMBED_CALL(window_work.text, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .text = text,
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .text = text,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = REDDO2D_CHAIN_BYTES}));
     keyed("Enter");
 }
@@ -255,7 +252,7 @@ static unsigned int caret_pixels(unsigned int at)
     const WorkCfg work = {.frame = &s_check.frame, .rect = s_check.frame.editor};
     const Rect body = gameview_panels(&work).body[R2D_PANEL_HIERARCHY];
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
     unsigned int count = 0u;
     for (int y = 0; y < GUI_PANE_ROW; y += 1)
     {
@@ -369,8 +366,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

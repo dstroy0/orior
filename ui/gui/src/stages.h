@@ -71,7 +71,6 @@ struct GuiStagesAutohideCfg
     Base *base;
     const Palette *palette;
     GuiMenubar *menubar;
-    Glyphs *glyphs;
     unsigned long long time_ms;
 };
 

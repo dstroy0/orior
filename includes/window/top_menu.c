@@ -73,15 +73,13 @@ EMBED_INLINE void top_menu_character_draw(const TopMenuCtx *args)
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)TOP_MENU_TOOL_CHARACTER,
                                  .scale = drawn->frame->scale);
     const char *const character = drawn->tool_list[args->which].glyph;
-    const float measured = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = drawn->glyphs,
-                                      .face = FACE_HEAD_BOLD, .size = size, .text = character, .length = 1ULL);
-    const int baseline =
-        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = drawn->glyphs, .face = FACE_HEAD_BOLD,
-                   .size = size, .top = args->button.y, .pixel_height = args->button.height);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster, .glyphs = drawn->glyphs,
-                     .face = FACE_HEAD_BOLD, .size = size,
-                     .x_f32 = (float)args->button.x + (((float)args->button.width - measured) / 2.0f), .y = baseline,
-                     .text = character, .length = 1ULL, .color = args->color, .clip = args->clip);
+    const float measured = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD_BOLD,
+                                      .size = size, .text = character, .length = 1ULL);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD_BOLD, .size = size,
+                                    .top = args->button.y, .pixel_height = args->button.height);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster, .face = FACE_HEAD_BOLD,
+                     .size = size, .x_f32 = (float)args->button.x + (((float)args->button.width - measured) / 2.0f),
+                     .y = baseline, .text = character, .length = 1ULL, .color = args->color, .clip = args->clip);
 }
 
 // a tool's icon by its glyph's name, centred in its button
@@ -187,28 +185,26 @@ EMBED_INLINE void top_menu_tools_draw(const TopMenuCtx *args)
 void top_menu_draw(const TopMenuRasterCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     // the bar's pane is the slat its edge shows, whole outside the claim, positioned by the frame's base
     const Rect pane = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->frame->top_menu_band,
                                  .other = args->frame->top_menu);
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)HEAD_SIZE, .scale = args->frame->scale);
-    const int baseline =
-        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD, .size = size,
-                   .top = args->frame->top_menu.y, .pixel_height = args->frame->top_menu.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
+                                    .top = args->frame->top_menu.y, .pixel_height = args->frame->top_menu.height);
     unsigned long long length = 0ULL;
     length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = LABEL_MAX});
     const int max = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_NAME_WIDTH,
                                .scale = args->frame->scale);
-    const float measured = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                      .face = FACE_HEAD, .size = size, .text = args->title, .length = length);
+    const float measured = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = size,
+                                      .text = args->title, .length = length);
     const int pixel_width = (measured > (float)max) ? max : (int)arith_round_f32(measured);
     const int right = args->frame->top_menu_tools.x - EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                  .pixels = TOP_MENU_GAP, .scale = args->frame->scale);
     const Rect clip = {right - pixel_width, args->frame->top_menu.y, pixel_width, args->frame->top_menu.height};
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = FACE_HEAD, .size = size, .x_f32 = (float)(right - pixel_width), .y = baseline,
-                     .text = args->title, .length = length, .color = args->palette->top_menu_text,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD, .size = size,
+                     .x_f32 = (float)(right - pixel_width), .y = baseline, .text = args->title, .length = length,
+                     .color = args->palette->top_menu_text,
                      .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = clip, .other = pane));
     // hidden tools, or no tools, have no width, and the row draws no tool and no bead
     if ((args->frame->top_menu_tools.width == 0) || (args->tool_list == NULL))

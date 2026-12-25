@@ -70,7 +70,6 @@ struct GuiRenameCfg
     const char *hint;
     unsigned long long length;
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     Rect anchor;
     Rect bounds;

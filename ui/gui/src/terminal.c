@@ -16,7 +16,6 @@ typedef struct
 {
     const GuiTerminal *terminal_read;
     const WindowFrame *frame;
-    Glyphs *glyphs;
     Raster *raster;
     const Palette *palette;
     unsigned int view;
@@ -70,9 +69,9 @@ EMBED_INLINE int terminal_scaled(const TerminalCtx *args)
 // the width of the C string `text` in the code face at `size`, in whole pixels
 EMBED_INLINE int terminal_text_width(const TerminalCtx *args)
 {
-    const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                                   .face = FACE_CODE, .size = args->size, .text = args->text,
-                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = 256ULL}));
+    const float width =
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE, .size = args->size,
+                   .text = args->text, .length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = 256ULL}));
     // a text's width is far inside what an int represents
     return (int)(width + 0.5f);
 }
@@ -82,8 +81,7 @@ EMBED_INLINE int terminal_cell_width(const TerminalCtx *args)
 {
     const unsigned int size = (unsigned int)EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame,
                                                        .pixels = (int)GUI_TERMINAL_TEXT_SIZE);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = args->glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     // a cell is far inside what an int represents
     const int width = (int)(cell + 0.5f);
     return (width > 0) ? width : 1;
@@ -132,8 +130,8 @@ EMBED_INLINE Rect terminal_tab(const TerminalCtx *args)
         EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_CLOSE_PAD);
     const int between =
         EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_STRIP_GAP);
-    const int close_width = (2 * close_pad) + EMBED_CALL(terminal_text_width, TerminalCtx, .glyphs = args->glyphs,
-                                                         .size = size, .text = "\xc3\x97");
+    const int close_width =
+        (2 * close_pad) + EMBED_CALL(terminal_text_width, TerminalCtx, .size = size, .text = "\xc3\x97");
     int x = side_menu.x +
             EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_STRIP_PAD_LEFT);
     const int y = side_menu.y + ((side_menu.height - height) / 2);
@@ -143,8 +141,7 @@ EMBED_INLINE Rect terminal_tab(const TerminalCtx *args)
         VerbaLinea label_line = {label_text, sizeof(label_text), 0ULL};
         (void)terminal_tabs_label(&(TerminalTabsCfg){.at = each, .label_out = &label_line});
         (void)mmgr_line_finish(&label_line);
-        const int label =
-            EMBED_CALL(terminal_text_width, TerminalCtx, .glyphs = args->glyphs, .size = size, .text = label_text);
+        const int label = EMBED_CALL(terminal_text_width, TerminalCtx, .size = size, .text = label_text);
         const int width = pad_left + label + gap + close_width + pad_right;
         if (each == args->at)
         {
@@ -172,7 +169,7 @@ int gui_terminal_size(const GuiTerminalCfg *args)
     const int down = views.height -
                      EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_PAD_TOP) -
                      EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_PAD_BOTTOM);
-    const int cell = EMBED_CALL(terminal_cell_width, TerminalCtx, .frame = args->frame, .glyphs = args->glyphs);
+    const int cell = EMBED_CALL(terminal_cell_width, TerminalCtx, .frame = args->frame);
     const int row = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_ROW);
     const int columns = (across > 0) ? (across / cell) : 0;
     const int rows = ((down > 0) && (row > 0)) ? (down / row) : 0;
@@ -201,7 +198,7 @@ EMBED_INLINE void terminal_cell(const TerminalCtx *args)
     const TerminalView *const displayed = &args->terminal_read->view[args->view];
     const Rect place = EMBED_CALL(terminal_view, TerminalCtx, .terminal_read = args->terminal_read,
                                   .frame = args->frame, .view = args->view);
-    const int cell = EMBED_CALL(terminal_cell_width, TerminalCtx, .frame = args->frame, .glyphs = args->glyphs);
+    const int cell = EMBED_CALL(terminal_cell_width, TerminalCtx, .frame = args->frame);
     const int row = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_ROW);
     const int left =
         place.x + EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_PAD_SIDE);
@@ -224,8 +221,7 @@ int gui_terminal_cell_at(const GuiTerminalCfg *args)
         return 0;
     }
     EMBED_CALL(terminal_cell, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
-               .glyphs = args->glyphs, .view = args->view, .x = args->x, .y = args->y, .row = args->row,
-               .column = args->column);
+               .view = args->view, .x = args->x, .y = args->y, .row = args->row, .column = args->column);
     return 1;
 }
 
@@ -248,8 +244,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
             if ((args->row != NULL) && (args->column != NULL))
             {
                 EMBED_CALL(terminal_cell, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
-                           .glyphs = args->glyphs, .view = view, .x = args->x, .y = args->y, .row = args->row,
-                           .column = args->column);
+                           .view = view, .x = args->x, .y = args->y, .row = args->row, .column = args->column);
             }
             return CLI_HIT_TERMINAL;
         }
@@ -267,7 +262,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
     {
         Rect close;
         const Rect tab = EMBED_CALL(terminal_tab, TerminalCtx, .terminal_read = args->terminal_read,
-                                    .frame = args->frame, .glyphs = args->glyphs, .at = at, .close = &close);
+                                    .frame = args->frame, .at = at, .close = &close);
         if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = tab, .x = args->x, .y = args->y))
         {
             *args->index = at;
@@ -305,7 +300,7 @@ EMBED_INLINE void terminal_strip_draw(const TerminalCtx *args)
     {
         Rect close;
         const Rect tab = EMBED_CALL(terminal_tab, TerminalCtx, .terminal_read = args->terminal_read,
-                                    .frame = args->frame, .glyphs = args->glyphs, .at = at, .close = &close);
+                                    .frame = args->frame, .at = at, .close = &close);
         const Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = tab, .other = tabs_clip);
         if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = on))
         {
@@ -331,14 +326,14 @@ EMBED_INLINE void terminal_strip_draw(const TerminalCtx *args)
         const int exited = terminal_tabs_label(&(TerminalTabsCfg){.at = at, .label_out = &label_line});
         const unsigned long long label_length = mmgr_line_finish(&label_line);
         const Color text = FRAME_FADED(exited ? palette->text_3 : (displayed ? palette->text : palette->text_2), share);
-        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                        .face = FACE_CODE, .size = size, .top = tab.y, .pixel_height = tab.height);
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                         .face = FACE_CODE, .size = size, .x_f32 = (float)(tab.x + pad_left), .y = baseline,
-                         .text = label_text, .length = label_length, .color = text, .clip = on);
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                         .face = FACE_CODE, .size = size, .x_f32 = (float)(close.x + close_pad), .y = baseline,
-                         .text = "\xc3\x97", .length = 2ULL, .color = FRAME_FADED(palette->text_3, share), .clip = on);
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size,
+                                        .top = tab.y, .pixel_height = tab.height);
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_CODE,
+                         .size = size, .x_f32 = (float)(tab.x + pad_left), .y = baseline, .text = label_text,
+                         .length = label_length, .color = text, .clip = on);
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_CODE,
+                         .size = size, .x_f32 = (float)(close.x + close_pad), .y = baseline, .text = "\xc3\x97",
+                         .length = 2ULL, .color = FRAME_FADED(palette->text_3, share), .clip = on);
     }
     const int icon = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_ICON);
     // the lines of each icon on the 16 a side of its paths, from 3.5 to 12.5 across a box `icon` wide
@@ -451,9 +446,8 @@ EMBED_INLINE void terminal_cell_draw(const TerminalCtx *args)
         const unsigned int italic = ((style->marks & TERMINAL_ITALIC) != 0u) ? 2u : 0u;
         float advance = 0.0f;
         const GlyphCell *const glyph =
-            EMBED_CALL(glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .glyphs = args->glyphs,
-                       .face = FACE_CODE + bold + italic, .character = args->character, .size = args->size,
-                       .color = ink, .advance = &advance);
+            EMBED_CALL(glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .face = FACE_CODE + bold + italic,
+                       .character = args->character, .size = args->size, .color = ink, .advance = &advance);
         if (glyph != NULL)
         {
             EMBED_CALL(glyphs_raster.glyph_cell_layout, GlyphsRasterCfg, .raster = args->raster, .cell = glyph,
@@ -644,11 +638,11 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
     }
     const unsigned int size = (unsigned int)EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame,
                                                        .pixels = (int)GUI_TERMINAL_TEXT_SIZE);
-    const int cell = EMBED_CALL(terminal_cell_width, TerminalCtx, .frame = args->frame, .glyphs = args->glyphs);
+    const int cell = EMBED_CALL(terminal_cell_width, TerminalCtx, .frame = args->frame);
     const int row = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_ROW);
     const int one = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = 1);
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_CODE,
-                                    .size = size, .top = 0, .pixel_height = row);
+    const int baseline =
+        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size, .top = 0, .pixel_height = row);
     const int left =
         place.x + EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_PAD_SIDE);
     const int top =
@@ -736,20 +730,19 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
             const Color foreground = EMBED_CALL(terminal_color, TerminalCtx, .palette = palette,
                                                 .value = style.foreground, .color = palette->text);
             // a pane's columns and rows are far inside what an int represents
-            EMBED_CALL(terminal_cell_draw, TerminalCtx, .raster = args->raster, .glyphs = args->glyphs,
-                       .frame = args->frame, .palette = palette, .character = character, .color = foreground,
-                       .style = &style, .box = (Rect){left + ((int)x * cell), top + ((int)y * row), cell, row},
-                       .place = inside, .size = size, .baseline = baseline, .width = cell, .height = row, .one = one,
-                       .chosen = chosen, .cursor = cursor_row && (x == displayed->cursor_x), .solid = solid);
+            EMBED_CALL(terminal_cell_draw, TerminalCtx, .raster = args->raster, .frame = args->frame,
+                       .palette = palette, .character = character, .color = foreground, .style = &style,
+                       .box = (Rect){left + ((int)x * cell), top + ((int)y * row), cell, row}, .place = inside,
+                       .size = size, .baseline = baseline, .width = cell, .height = row, .one = one, .chosen = chosen,
+                       .cursor = cursor_row && (x == displayed->cursor_x), .solid = solid);
             x += 1u;
         }
         // the cursor past the line's characters, on a blank of its own in the plain style
         if (cursor_row && (displayed->cursor_x >= x) && (displayed->cursor_x < displayed->columns))
         {
             const TerminalStyle plain = {TERMINAL_COLOR_DEFAULT, TERMINAL_COLOR_DEFAULT, 0u};
-            EMBED_CALL(terminal_cell_draw, TerminalCtx, .raster = args->raster, .glyphs = args->glyphs,
-                       .frame = args->frame, .palette = palette, .character = (unsigned int)' ', .color = palette->text,
-                       .style = &plain,
+            EMBED_CALL(terminal_cell_draw, TerminalCtx, .raster = args->raster, .frame = args->frame,
+                       .palette = palette, .character = (unsigned int)' ', .color = palette->text, .style = &plain,
                        .box = (Rect){left + ((int)displayed->cursor_x * cell), top + ((int)y * row), cell, row},
                        .place = inside, .size = size, .baseline = baseline, .width = cell, .height = row, .one = one,
                        .chosen = 0, .cursor = 1, .solid = solid);
@@ -781,7 +774,7 @@ void gui_terminal_draw(const GuiTerminalCfg *args)
                                   .other = inside),
                .color = line_color);
     EMBED_CALL(terminal_strip_draw, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
-               .glyphs = args->glyphs, .raster = args->raster, .palette = args->palette, .place = inside);
+               .raster = args->raster, .palette = args->palette, .place = inside);
     for (unsigned int view = 0u; view < panel->views; view += 1u)
     {
         if (view == 1u)
@@ -795,7 +788,6 @@ void gui_terminal_draw(const GuiTerminalCfg *args)
                        .color = line_color);
         }
         EMBED_CALL(terminal_view_draw, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
-                   .glyphs = args->glyphs, .raster = args->raster, .palette = args->palette, .view = view,
-                   .place = inside);
+                   .raster = args->raster, .palette = args->palette, .view = view, .place = inside);
     }
 }

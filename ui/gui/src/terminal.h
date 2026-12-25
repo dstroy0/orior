@@ -76,7 +76,6 @@ struct GuiTerminalCfg
 {
     const GuiTerminal *terminal_read;
     const WindowFrame *frame;
-    Glyphs *glyphs;
     Raster *raster;
     const Palette *palette;
     unsigned int view;

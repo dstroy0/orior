@@ -413,7 +413,6 @@ int gui_pane_guides(const GuiPaneCfg *args)
 void gui_pane_draw(const GuiPaneCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const WindowFrame *const frame = args->frame;
     const GuiPaneTable *const table = args->table;
     const Rect side = EMBED_CALL(pane_region, PaneCtx, .table = table, .frame = frame);
@@ -449,11 +448,10 @@ void gui_pane_draw(const GuiPaneCfg *args)
     const unsigned int side_head_size =
         (unsigned int)EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE);
     const float title_end = EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_HEAD,
-        .size = side_head_size,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD, .size = side_head_size,
         .x_f32 = (float)(side.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 15)),
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                        .size = side_head_size, .top = side.y, .pixel_height = side_head),
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = side_head_size, .top = side.y,
+                        .pixel_height = side_head),
         .text = args->title, .length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = 64ULL}),
         .color = FRAME_FADED(args->palette->text_2, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame)),
         .clip = inside);
@@ -506,11 +504,11 @@ void gui_pane_draw(const GuiPaneCfg *args)
                    .x = side.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 7),
                    .y = pane_y + ((pane_height - arrow) / 2), .side = arrow, .open = 1, .color = head_color,
                    .clip = inside);
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = FACE_HEAD, .size = head_size,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                         .size = head_size,
                          .x_f32 = (float)(side.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 19)),
-                         .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                         .size = head_size, .top = pane_y, .pixel_height = pane_height),
+                         .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = head_size,
+                                         .top = pane_y, .pixel_height = pane_height),
                          .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = 64ULL}),
                          .color = head_color, .clip = inside);
     }
@@ -594,7 +592,7 @@ int gui_pane_part_scaled(const GuiPanePartCfg *args)
 
 float gui_pane_part_text_width(const GuiPanePartCfg *args)
 {
-    return EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->pane->glyphs, .face = args->face,
+    return EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = args->face,
                       .size = (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane,
                                                        .x = (int)args->size),
                       .text = args->text, .length = args->length);
@@ -606,10 +604,10 @@ float gui_pane_part_text_draw(const GuiPanePartCfg *args)
     const unsigned int size =
         (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = (int)args->size);
     const Rect band = args->clipped ? args->clip : pane->rect;
-    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = pane->raster, .glyphs = pane->glyphs,
-                      .face = args->face, .size = size, .x_f32 = args->x_f32,
-                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = pane->glyphs,
-                                      .face = args->face, .size = size, .top = band.y, .pixel_height = band.height),
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = pane->raster, .face = args->face,
+                      .size = size, .x_f32 = args->x_f32,
+                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = args->face, .size = size,
+                                      .top = band.y, .pixel_height = band.height),
                       .text = args->text, .length = args->length,
                       .color = FRAME_FADED(args->color, gui_pane_part.share(args)),
                       .clip = args->clipped ? EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->clip,

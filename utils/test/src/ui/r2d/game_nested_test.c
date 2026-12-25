@@ -113,7 +113,6 @@ typedef struct
     Work work;
     WindowFrame frame;
     Raster raster;
-    Glyphs glyphs;
     const Palette *palette;
     char key[NAME_MAX_LEN];
     char path[PATH_MAX_LEN];
@@ -149,15 +148,10 @@ static WorkCfg pointer_at(int x, int y, unsigned int mods)
     R2dGameEditorShown shown;
     const WorkCfg laid = {.frame = &s_check.frame, .rect = s_check.frame.editor};
     const Rect place = gameview_laid(&laid, &shown);
-    WorkCfg event = {.work = &s_check.work,
-                     .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs,
-                     .x = place.x + x,
-                     .y = place.y + y,
-                     .clicks = 1u,
-                     .mods = mods};
+    WorkCfg event = {
+        .work = &s_check.work, .frame = &s_check.frame, .x = place.x + x, .y = place.y + y, .clicks = 1u, .mods = mods};
     event.index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-                             .glyphs = &s_check.glyphs, .x = event.x, .y = event.y);
+                             .x = event.x, .y = event.y);
     return event;
 }
 
@@ -206,8 +200,8 @@ static int view_holds(const char *line)
 // the key `name` to the view. 1 where the view took it
 static int key_sent(const char *name)
 {
-    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                      .glyphs = &s_check.glyphs, .name = name) == (int)WORK_TAKEN;
+    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .name = name) ==
+           (int)WORK_TAKEN;
 }
 
 // the handle of the instance `index` on the frame
@@ -447,7 +441,7 @@ static void dimmed_checked(void)
               "the row of an instance that is not active is dim, and so is that of its child");
     s_check.work.scroll = 0u;
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
     // the second color of the text has an alpha, and the pixel holds it over the ground of the panel
     const Color dim = EMBED_CALL(raster_color.over, RasterCfg, .background_color = s_check.palette->surface,
                                  .color = s_check.palette->text_2);
@@ -591,8 +585,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

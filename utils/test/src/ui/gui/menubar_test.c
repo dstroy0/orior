@@ -63,8 +63,7 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -97,7 +96,7 @@ int program_main(int word_count, char **words)
         &(MenusCfg){.rows = s_rows, .count = MENUBAR_TEST_ROWS, .place = MENU_PLACE_POINT, .x = 300, .y = 100});
     static GuiMenubar menubar;
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &menubar);
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .frame = &frame);
     const Rect menu = menubar.menu_rect[0];
     cli_check(menu.height == (920 - 56), "a menu too long for the window is no taller than the window less 3.5rem");
     cli_check((menu.x == 300) && (menu.y == 4),
@@ -106,32 +105,32 @@ int program_main(int word_count, char **words)
     cli_check(row_at(&menubar, 310, first_y) == 0u, "unscrolled, its first row is at its top");
 
     cli_check(EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &menubar,
-                         .glyphs = &glyphs, .frame = &frame, .x = 310, .y = first_y, .rows = 3),
+                         .frame = &frame, .x = 310, .y = first_y, .rows = 3),
               "the wheel over a menu is the menu's");
     cli_check(row_at(&menubar, 310, first_y) == (unsigned int)((100 + (ITEM_HEIGHT / 2)) / ITEM_HEIGHT),
               "a notch scrolls its rows a hundred pixels");
     cli_check(!EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &menubar,
-                          .glyphs = &glyphs, .frame = &frame, .x = 100, .y = 400, .rows = 3),
+                          .frame = &frame, .x = 100, .y = 400, .rows = 3),
               "the wheel away from the menus is not theirs");
-    (void)EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &menubar,
-                     .glyphs = &glyphs, .frame = &frame, .x = 310, .y = first_y, .rows = 300);
+    (void)EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &menubar, .frame = &frame,
+                     .x = 310, .y = first_y, .rows = 300);
     const int last_y = menu.y + menu.height - MENU_PAD - (ITEM_HEIGHT / 2);
     cli_check(row_at(&menubar, 310, last_y) == (MENUBAR_TEST_ROWS - 1u),
               "scrolled to its end, its last row is at its foot and no further");
 
     menus_row_move(&(MenusCfg){.level = 0u, .at = 2u});
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .frame = &frame);
     cli_check(row_at(&menubar, 310, menu.y + 1 + (ITEM_HEIGHT / 2)) == 2u,
               "a row marked anew above the rows displayed is scrolled to the top");
-    (void)EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &menubar,
-                     .glyphs = &glyphs, .frame = &frame, .x = 310, .y = first_y, .rows = 3);
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
+    (void)EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &menubar, .frame = &frame,
+                     .x = 310, .y = first_y, .rows = 3);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .frame = &frame);
     cli_check(row_at(&menubar, 310, first_y) != 0u,
               "the same row still marked leaves the rows where the wheel moved them");
 
     menus_own_open(
         &(MenusCfg){.rows = s_rows, .count = MENUBAR_TEST_ROWS, .place = MENU_PLACE_POINT, .x = 300, .y = 100});
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .frame = &frame);
     cli_check(row_at(&menubar, 310, first_y) == 0u, "a menu opened anew is at its first row");
 
     // A menu at a point drawn: its line has a round turn at every corner. Thus each corner pixel is short of the line's
@@ -145,9 +144,9 @@ int program_main(int word_count, char **words)
                .color = own.colors.deep);
     menus_own_open(
         &(MenusCfg){.rows = s_lines, .count = MENUBAR_TEST_ROWS, .place = MENU_PLACE_POINT, .x = 300, .y = 100});
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .frame = &frame);
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &menubar,
-               .raster = &raster, .glyphs = &glyphs, .palette = &own.colors, .frame = &frame);
+               .raster = &raster, .palette = &own.colors, .frame = &frame);
     const Rect drawn = menubar.menu_rect[0];
     const Color line_pixel =
         raster.pixels[((unsigned int)(drawn.y + (drawn.height / 2)) * raster.width) + (unsigned int)drawn.x];
@@ -164,8 +163,7 @@ int program_main(int word_count, char **words)
     char catalog_text[ERR_MSG_MAX_LEN];
     VerbaLinea catalog_err_msg = {catalog_text, sizeof(catalog_text), 0ULL};
     cli_check(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &catalog_err_msg), "the catalog is read");
-    EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs,
-               .frame = &frame);
+    EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = &menubar, .frame = &frame);
     int titles_in_row = menubar.titles != 0u;
     for (unsigned int at = 1u; at < menubar.titles; at += 1u)
     {
@@ -177,7 +175,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = own.colors.deep);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &menubar,
-               .raster = &raster, .glyphs = &glyphs, .palette = &own.colors, .frame = &frame);
+               .raster = &raster, .palette = &own.colors, .frame = &frame);
     int title_drawn = 0;
     for (int y = first_title.y; y < first_title.y + first_title.height; y += 1)
     {
@@ -189,8 +187,8 @@ int program_main(int word_count, char **words)
     }
     cli_check(title_drawn, "the first title is drawn on the bar");
     const GuiTitle staged[1] = {{0u, 0, (Rect){100, 2, 40, 20}}};
-    EMBED_CALL(gui_menubar_frame.titles_alloc, GuiMenubarFrameCfg, .menubar = &menubar, .glyphs = &glyphs,
-               .frame = &frame, .title = staged, .count = 1u, .folded_from = 1u);
+    EMBED_CALL(gui_menubar_frame.titles_alloc, GuiMenubarFrameCfg, .menubar = &menubar, .frame = &frame,
+               .title = staged, .count = 1u, .folded_from = 1u);
     cli_check((menubar.titles == 1u) && (menubar.title[0].rect.x == 100) && (menubar.folded_from == 1u),
               "titles a stage positioned are taken as they are");
 
@@ -240,7 +238,7 @@ int program_main(int word_count, char **words)
                   !menus_selectable(&(MenusCfg){.level = 0u, .at = 1u}),
               "the rows built open as a menu, its line not selectable");
 
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

@@ -172,28 +172,26 @@ void gui_rename_draw(const GuiRenameCfg *args)
     const int caret = EMBED_CALL(rename_scaled, RenameCtx, .pixels = GUI_RENAME_CARET, .scale = args->scale);
     const unsigned int size =
         (unsigned int)EMBED_CALL(rename_scaled, RenameCtx, .pixels = (int)GUI_RENAME_SIZE, .scale = args->scale);
-    const float text_width =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_CODE,
-                   .size = size, .text = rename->text, .length = rename->length);
+    const float text_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE, .size = size,
+                                        .text = rename->text, .length = rename->length);
     const int least = EMBED_CALL(rename_scaled, RenameCtx, .pixels = GUI_RENAME_MIN_WIDTH, .scale = args->scale);
     // A label takes a row of the anchor's height over the text, in the menus' face. The box is as wide as the wider of
     // the label and the field
     const unsigned long long label_length =
         cellul.len(&(CatenaFinitaCfg){.src = rename->label, .cap = sizeof(rename->label)});
     const int label_row = (label_length != 0ULL) ? args->anchor.height : 0;
-    const float label_width =
-        (label_length != 0ULL)
-            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
-                         .size = size, .text = rename->label, .length = label_length)
-            : 0.0f;
+    const float label_width = (label_length != 0ULL)
+                                  ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                               .size = size, .text = rename->label, .length = label_length)
+                                  : 0.0f;
     // the example shows in the field while it is empty, and the box is as wide as the example too
     const unsigned long long hint_length =
         (rename->length == 0ULL) ? cellul.len(&(CatenaFinitaCfg){.src = rename->hint, .cap = sizeof(rename->hint)})
                                  : 0ULL;
-    const float hint_width =
-        (hint_length != 0ULL) ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                                           .face = FACE_CODE, .size = size, .text = rename->hint, .length = hint_length)
-                              : 0.0f;
+    const float hint_width = (hint_length != 0ULL)
+                                 ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,
+                                              .size = size, .text = rename->hint, .length = hint_length)
+                                 : 0.0f;
     const float field_width = (hint_width > text_width) ? hint_width : text_width;
     const int text_inside = (int)(field_width + 0.5f) + caret;
     const int label_inside = (int)(label_width + 0.5f);
@@ -216,17 +214,15 @@ void gui_rename_draw(const GuiRenameCfg *args)
     // the label in the quieter text color on its row, and the text on the row under it
     if (label_row != 0)
     {
-        const int label_baseline =
-            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_HEAD,
-                       .size = size, .top = y + pad_y, .pixel_height = label_row);
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                         .face = FACE_HEAD, .size = size, .x_f32 = (float)text_x, .y = label_baseline,
-                         .text = rename->label, .length = label_length, .color = args->palette->text_2,
-                         .clip = rename->rect);
+        const int label_baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
+                                              .top = y + pad_y, .pixel_height = label_row);
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_HEAD,
+                         .size = size, .x_f32 = (float)text_x, .y = label_baseline, .text = rename->label,
+                         .length = label_length, .color = args->palette->text_2, .clip = rename->rect);
     }
     const int field_y = y + label_row;
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_CODE,
-                                    .size = size, .top = field_y, .pixel_height = height - label_row);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size,
+                                    .top = field_y, .pixel_height = height - label_row);
     if (rename->selected && (rename->length != 0ULL))
     {
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
@@ -235,14 +231,14 @@ void gui_rename_draw(const GuiRenameCfg *args)
     }
     if (hint_length != 0ULL)
     {
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                         .face = FACE_CODE, .size = size, .x_f32 = (float)text_x, .y = baseline, .text = rename->hint,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_CODE,
+                         .size = size, .x_f32 = (float)text_x, .y = baseline, .text = rename->hint,
                          .length = hint_length, .color = args->palette->text_3, .clip = rename->rect);
     }
     const float after =
-        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                   .face = FACE_CODE, .size = size, .x_f32 = (float)text_x, .y = baseline, .text = rename->text,
-                   .length = rename->length, .color = args->palette->editor_text, .clip = rename->rect);
+        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_CODE,
+                   .size = size, .x_f32 = (float)text_x, .y = baseline, .text = rename->text, .length = rename->length,
+                   .color = args->palette->editor_text, .clip = rename->rect);
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                .rect = (Rect){(int)(after + 0.5f), field_y + pad_y, caret, args->anchor.height},
                .color = args->palette->caret);

@@ -202,7 +202,6 @@ struct GuiEditorPositionScaleCfg
     Rect notch;
     unsigned int radius;
     int scale;
-    Glyphs *glyphs;
     Raster *raster;
     const Palette *palette;
     const char *key;
@@ -221,7 +220,6 @@ struct GuiEditorPositionCfg
     const GuiEditor *editor_read;
     Rect place;
     int scale;
-    Glyphs *glyphs;
 };
 
 struct GuiEditorPaletteCfg

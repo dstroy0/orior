@@ -90,7 +90,6 @@ void gui_status_indent_text(const GuiStatusbarCfg *args)
 typedef struct
 {
     Raster *raster;
-    Glyphs *glyphs;
     unsigned int size;
     float right;
     float x;
@@ -108,11 +107,11 @@ EMBED_INLINE float statusbar_text(const StatusbarCtx *args)
 {
     if (args->raster == NULL)
     {
-        return args->x + EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                                    .face = FACE_HEAD, .size = args->size, .text = args->text, .length = args->length);
+        return args->x + EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                    .size = args->size, .text = args->text, .length = args->length);
     }
-    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                      .face = FACE_HEAD, .size = args->size, .x_f32 = args->x, .y = args->baseline, .text = args->text,
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_HEAD,
+                      .size = args->size, .x_f32 = args->x, .y = args->baseline, .text = args->text,
                       .length = args->length, .color = args->color, .clip = args->clip);
 }
 
@@ -120,9 +119,9 @@ EMBED_INLINE float statusbar_text(const StatusbarCtx *args)
 EMBED_INLINE float statusbar_item_draw(const StatusbarCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = GUI_STATUS_TEXT});
-    const float pixel_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                                         .face = FACE_HEAD, .size = args->size, .text = args->text, .length = length);
-    (void)EMBED_CALL(statusbar_text, StatusbarCtx, .raster = args->raster, .glyphs = args->glyphs, .size = args->size,
+    const float pixel_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                         .size = args->size, .text = args->text, .length = length);
+    (void)EMBED_CALL(statusbar_text, StatusbarCtx, .raster = args->raster, .size = args->size,
                      .x = args->right - pixel_width, .baseline = args->baseline, .text = args->text, .length = length,
                      .color = args->color, .clip = args->clip);
     return args->right - pixel_width;
@@ -135,14 +134,13 @@ EMBED_INLINE int statusbar_fitted(const StatusbarCtx *args)
 {
     const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     *args->length_out = whole;
-    if (EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
-                   .size = args->size, .text = args->text, .length = whole) <= args->max)
+    if (EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = args->size,
+                   .text = args->text, .length = whole) <= args->max)
     {
         return 0;
     }
-    const float dots =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
-                   .size = args->size, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u);
+    const float dots = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = args->size,
+                                  .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u);
     // the longest start of the text at a code point's first byte whose width and the ellipsis's fit
     unsigned long long low = 0ULL;
     unsigned long long high = whole;
@@ -166,8 +164,8 @@ EMBED_INLINE int statusbar_fitted(const StatusbarCtx *args)
                 break;
             }
         }
-        const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                                       .face = FACE_HEAD, .size = args->size, .text = args->text, .length = middle);
+        const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                       .size = args->size, .text = args->text, .length = middle);
         if (width + dots <= args->max)
         {
             low = middle;
@@ -207,24 +205,23 @@ EMBED_INLINE float statusbar_badge_item(const StatusbarItemCtx *args)
         return args->right;
     }
     unsigned long long displayed = 0ULL;
-    const int cut = EMBED_CALL(statusbar_fitted, StatusbarCtx, .glyphs = cfg->glyphs, .size = args->size, .text = badge,
+    const int cut = EMBED_CALL(statusbar_fitted, StatusbarCtx, .size = args->size, .text = badge,
                                .max = ((float)cfg->frame->width * (float)GUI_STATUS_BADGE_SHARE) / 100.0f,
                                .length_out = &displayed);
-    const float dots =
-        cut ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = cfg->glyphs, .face = FACE_HEAD,
-                         .size = args->size, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u)
-            : 0.0f;
-    const float pixel_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = cfg->glyphs,
-                                         .face = FACE_HEAD, .size = args->size, .text = badge, .length = displayed) +
+    const float dots = cut ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                        .size = args->size, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u)
+                           : 0.0f;
+    const float pixel_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                         .size = args->size, .text = badge, .length = displayed) +
                               dots;
     const float start = args->right - pixel_width;
-    const float after = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = cfg->raster, .glyphs = cfg->glyphs,
-                                   .size = args->size, .x = start, .baseline = args->baseline, .text = badge,
-                                   .length = displayed, .color = cfg->palette->status_quiet, .clip = args->bar);
+    const float after = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = cfg->raster, .size = args->size, .x = start,
+                                   .baseline = args->baseline, .text = badge, .length = displayed,
+                                   .color = cfg->palette->status_quiet, .clip = args->bar);
     if (cut)
     {
-        (void)EMBED_CALL(statusbar_text, StatusbarCtx, .raster = cfg->raster, .glyphs = cfg->glyphs, .size = args->size,
-                         .x = after, .baseline = args->baseline, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u,
+        (void)EMBED_CALL(statusbar_text, StatusbarCtx, .raster = cfg->raster, .size = args->size, .x = after,
+                         .baseline = args->baseline, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u,
                          .color = cfg->palette->status_quiet, .clip = args->bar);
     }
     return start - (float)args->gap;
@@ -239,7 +236,6 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
     const GuiStatusbarStatusCfg *const cfg = args->cfg;
     const GuiStatus *const status = cfg->status;
     Raster *const raster = cfg->raster;
-    Glyphs *const glyphs = cfg->glyphs;
     const int scale = cfg->frame->scale;
     const Rect bar = args->bar;
     const unsigned int size = args->size;
@@ -323,9 +319,8 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
         }
         (void)mmgr_line_finish(&focused);
         const float end = right;
-        right =
-            EMBED_CALL(statusbar_item_draw, StatusbarCtx, .raster = raster, .glyphs = glyphs, .size = size,
-                       .right = right, .baseline = baseline, .text = text, .color = cfg->palette->signal, .clip = bar);
+        right = EMBED_CALL(statusbar_item_draw, StatusbarCtx, .raster = raster, .size = size, .right = right,
+                           .baseline = baseline, .text = text, .color = cfg->palette->signal, .clip = bar);
         args->places->focus = (Rect){(int)right, bar.y, (int)(end - right + 0.5f), bar.height};
         return right - gap;
     }
@@ -340,15 +335,14 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
         }
         EMBED_CALL(gui_statusbar_bytes.status_memory_text, GuiStatusbarBytesCfg, .bytes = status->memory, .text = text,
                    .size = sizeof(text));
-        const float min = (float)GUI_STATUS_MEMORY_ZEROS * EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg,
-                                                                      .glyphs = glyphs, .face = FACE_HEAD, .size = size,
-                                                                      .text = "0", .length = 1ULL);
-        const float pixel_width = EMBED_CALL(
-            glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_HEAD, .size = size,
-            .text = text, .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = GUI_STATUS_TEXT}));
-        (void)EMBED_CALL(statusbar_item_draw, StatusbarCtx, .raster = raster, .glyphs = glyphs, .size = size,
-                         .right = right, .baseline = baseline, .text = text, .color = cfg->palette->status_text,
-                         .clip = bar);
+        const float min =
+            (float)GUI_STATUS_MEMORY_ZEROS * EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg,
+                                                        .face = FACE_HEAD, .size = size, .text = "0", .length = 1ULL);
+        const float pixel_width =
+            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = size, .text = text,
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = GUI_STATUS_TEXT}));
+        (void)EMBED_CALL(statusbar_item_draw, StatusbarCtx, .raster = raster, .size = size, .right = right,
+                         .baseline = baseline, .text = text, .color = cfg->palette->status_text, .clip = bar);
         return right - (((pixel_width > min) ? pixel_width : min) + gap);
     }
     default:
@@ -359,16 +353,14 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
     {
         return right;
     }
-    return EMBED_CALL(statusbar_item_draw, StatusbarCtx, .raster = raster, .glyphs = glyphs, .size = size,
-                      .right = right, .baseline = baseline, .text = text, .color = cfg->palette->status_text,
-                      .clip = bar) -
+    return EMBED_CALL(statusbar_item_draw, StatusbarCtx, .raster = raster, .size = size, .right = right,
+                      .baseline = baseline, .text = text, .color = cfg->palette->status_text, .clip = bar) -
            gap;
 }
 
 void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const int scale = args->frame->scale;
     GuiStatusPlaces none;
     memor.set(&(MemoriaCfg){.dst = &none, .val = 0, .bytes = sizeof(none)});
@@ -384,8 +376,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
     }
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)GUI_STATUS_SIZE, .scale = scale);
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                    .size = size, .top = bar.y, .pixel_height = bar.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = bar.y,
+                                    .pixel_height = bar.height);
     const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_STATUS_GAP, .scale = scale);
     // the program's items from the right, in the order of the layout, those that it hides left out. Without a layout
     // they go in the order of their numbers, none hidden. The editor's own show while a file is open, and Do Not
@@ -420,8 +412,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
         (float)(args->frame->status.x + side_menu_capacity +
                 EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_STATUS_PAD, .scale = scale));
     // the crumbs as the crumbs part positions them, the notice a gap after them where any is
-    float x = EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = raster, .glyphs = glyphs, .palette = args->palette,
-                         .size = size, .x_f32 = crumbs_x, .baseline = baseline, .clip = capacity, .scale = scale);
+    float x = EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = raster, .palette = args->palette, .size = size,
+                         .x_f32 = crumbs_x, .baseline = baseline, .clip = capacity, .scale = scale);
     x += (EMBED_CALL(gui_crumbs.count, GuiCrumbsCfg, .index = 0u) != 0u) ? (float)gap : 0.0f;
     // the notice's first line, as much as half the window's width and the width before the items. The ellipsis ends
     // what does not fit, and a failure's line goes in the fail color. Silence goes beside it, quieter
@@ -434,8 +426,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
     const float silence =
         args->status->notice_alone
             ? 0.0f
-            : EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_HEAD,
-                         .size = size, .text = STATUSBAR_SILENCE,
+            : EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = size,
+                         .text = STATUSBAR_SILENCE,
                          .length = cellul.len(&(CatenaFinitaCfg){.src = STATUSBAR_SILENCE, .cap = LABEL_MAX_LEN}));
     const float share = ((float)args->frame->width * (float)GUI_STATUS_NOTICE_SHARE) / 100.0f;
     const float space = (float)capacity.x + (float)capacity.width - x - notice_gap - silence;
@@ -445,18 +437,16 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
         return;
     }
     unsigned long long displayed = 0ULL;
-    const int cut = EMBED_CALL(statusbar_fitted, StatusbarCtx, .glyphs = glyphs, .size = size,
-                               .text = args->status->notice, .max = max, .length_out = &displayed);
+    const int cut = EMBED_CALL(statusbar_fitted, StatusbarCtx, .size = size, .text = args->status->notice, .max = max,
+                               .length_out = &displayed);
     const Color notice_color = args->status->notice_failed ? args->palette->fail : args->palette->status_text;
     const float start = x;
-    x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .glyphs = glyphs, .size = size, .x = x,
-                   .baseline = baseline, .text = args->status->notice, .length = displayed, .color = notice_color,
-                   .clip = capacity);
+    x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .size = size, .x = x, .baseline = baseline,
+                   .text = args->status->notice, .length = displayed, .color = notice_color, .clip = capacity);
     if (cut)
     {
-        x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .glyphs = glyphs, .size = size, .x = x,
-                       .baseline = baseline, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u,
-                       .color = notice_color, .clip = capacity);
+        x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .size = size, .x = x, .baseline = baseline,
+                       .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u, .color = notice_color, .clip = capacity);
     }
     places->notice = (Rect){(int)start, bar.y, (int)(x - start + 0.5f), bar.height};
     if (args->status->notice_alone)
@@ -467,8 +457,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
     // Silence in the bar's quiet text
     const Color quiet = args->palette->status_quiet;
     const float silence_start = x;
-    x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .glyphs = glyphs, .size = size, .x = x,
-                   .baseline = baseline, .text = STATUSBAR_SILENCE,
+    x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .size = size, .x = x, .baseline = baseline,
+                   .text = STATUSBAR_SILENCE,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = STATUSBAR_SILENCE, .cap = LABEL_MAX_LEN}),
                    .color = quiet, .clip = capacity);
     places->silence = (Rect){(int)silence_start, bar.y, (int)(x - silence_start + 0.5f), bar.height};
@@ -478,9 +468,8 @@ unsigned int gui_statusbar_hit(const GuiStatusbarXCfg *args)
 {
     GuiStatusPlaces places;
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .status = args->status, .raster = NULL,
-               .glyphs = args->glyphs, .icons = args->icons,
-               .palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK), .frame = args->frame,
-               .places = &places);
+               .icons = args->icons, .palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK),
+               .frame = args->frame, .places = &places);
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = places.notice, .x = args->x, .y = args->y))
     {
         return CLI_HIT_STATUS_NOTICE;

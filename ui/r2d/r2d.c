@@ -314,7 +314,7 @@ static int r2d_parts_taken(R2d *r2d)
     }
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &r2d->glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
@@ -368,7 +368,7 @@ static int r2d_window_opened(R2d *r2d)
     r2d->chrome.motion_system =
         EMBED_CALL(window_system_position.motion_reduce, SystemPositionCfg, .system_read = r2d->system);
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
-               .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
+               .menubar = &r2d->menubar, .time_ms = clock_milliseconds());
     EMBED_CALL(window_work.init, WorkCfg, .work = &r2d->work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &r2d->work,
                .table = r2d->game ? r2d_gameview_work_table() : r2d_skeletonview_work_table(), .frame = &r2d->frame);
@@ -452,7 +452,7 @@ static void r2d_given(R2d *r2d)
         // the place of the view is not negative, as tested
         view_file_close(&(ViewAtCfg){.at = (unsigned int)r2d->view_place});
     }
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &r2d->glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
 }
 
@@ -606,7 +606,7 @@ static void r2d_drawn(R2d *r2d)
     if (!r2d->chrome.wordmark.exists)
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = r2d->raster,
-                   .glyphs = &r2d->glyphs, .icons = &r2d->icons, .palette = r2d->palette);
+                   .icons = &r2d->icons, .palette = r2d->palette);
     }
     EMBED_CALL(r2d_chrome_parts, R2dCfg, .r2d = r2d);
     EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->system, .raster = r2d->raster,
@@ -651,8 +651,7 @@ static void r2d_framed(const R2dCfg *args)
         int y = 0;
         if ((r2d->held == R2D_HELD_LEFT) && r2d_skeletonview_drag_due(&x, &y))
         {
-            (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
-                             .glyphs = &r2d->glyphs, .x = x, .y = y);
+            (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .x = x, .y = y);
             r2d->owed = 1;
         }
     }
@@ -695,10 +694,10 @@ static void r2d_right_pressed(const R2dCfg *args)
     R2d *const r2d = args->r2d;
     const Input *const input = args->input;
     const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
-                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
+                                          .x = input->x, .y = input->y);
     const unsigned int answer =
-        EMBED_CALL(window_work.right_press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                   .index = index, .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
+        EMBED_CALL(window_work.right_press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .index = index,
+                   .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
     r2d->held = (answer != WORK_PASSED) ? R2D_HELD_RIGHT : R2D_HELD_NONE;
     if (answer == WORK_PASSED)
     {
@@ -711,13 +710,12 @@ static void r2d_right_pressed(const R2dCfg *args)
 static void r2d_pressed(R2d *r2d, const Input *input)
 {
     const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
-                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
+                                          .x = input->x, .y = input->y);
     // a right press in a drag of the left button goes to the view, and the left button keeps its hold
     if ((r2d->held == R2D_HELD_LEFT) && (input->button == BUTTON_RIGHT) && !r2d->game && r2d_skeletonview_drag_held())
     {
-        (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
-                         .glyphs = &r2d->glyphs, .index = index, .x = input->x, .y = input->y, .mods = input->mods,
-                         .clicks = 1u);
+        (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .index = index,
+                         .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
         return;
     }
     if (r2d->held != R2D_HELD_NONE)
@@ -731,9 +729,9 @@ static void r2d_pressed(R2d *r2d, const Input *input)
     }
     if (input->button == BUTTON_MIDDLE)
     {
-        const unsigned int answer = EMBED_CALL(window_work.middle_press, WorkCfg, .work = &r2d->work,
-                                               .frame = &r2d->frame, .glyphs = &r2d->glyphs, .index = index,
-                                               .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
+        const unsigned int answer =
+            EMBED_CALL(window_work.middle_press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .index = index,
+                       .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
         r2d->held = (answer != WORK_PASSED) ? R2D_HELD_MIDDLE : R2D_HELD_NONE;
         return;
     }
@@ -742,8 +740,8 @@ static void r2d_pressed(R2d *r2d, const Input *input)
         return;
     }
     r2d_clicks_counted(r2d, input);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                     .index = index, .x = input->x, .y = input->y, .mods = input->mods, .clicks = r2d->clicks);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .index = index,
+                     .x = input->x, .y = input->y, .mods = input->mods, .clicks = r2d->clicks);
     r2d->held = R2D_HELD_LEFT;
 }
 
@@ -757,8 +755,7 @@ static void r2d_released(const R2dCfg *args)
     {
         return;
     }
-    EMBED_CALL(window_work.released, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-               .x = input->x, .y = input->y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .x = input->x, .y = input->y);
     r2d_preferences_panels_saved();
     r2d_preferences_play_saved();
     r2d->held = R2D_HELD_NONE;
@@ -868,37 +865,35 @@ static void r2d_input(const EachInputCfg *args)
         EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = input);
         if (r2d->held != R2D_HELD_NONE)
         {
-            (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
-                             .glyphs = &r2d->glyphs, .x = input->x, .y = input->y, .mods = input->mods);
+            (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .x = input->x,
+                             .y = input->y, .mods = input->mods);
         }
         else
         {
             EMBED_CALL(r2d_menus_moved, R2dCfg, .r2d = r2d, .input = input);
-            EMBED_CALL(window_work.pointed, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                       .x = input->x, .y = input->y, .mods = input->mods);
+            EMBED_CALL(window_work.pointed, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .x = input->x,
+                       .y = input->y, .mods = input->mods);
         }
     }
     else if (input->type == INPUT_LEFT)
     {
         EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = NULL);
         // a place off the window is on no part of the view
-        EMBED_CALL(window_work.pointed, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                   .x = -1, .y = -1);
+        EMBED_CALL(window_work.pointed, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .x = -1, .y = -1);
     }
     else if (input->type == INPUT_WHEEL)
     {
         if (!EMBED_CALL(r2d_menus_wheeled, R2dCfg, .r2d = r2d, .input = input))
         {
-            (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
-                             .glyphs = &r2d->glyphs, .x = input->x, .y = input->y, .rows = input->rows,
-                             .mods = input->mods);
+            (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .x = input->x,
+                             .y = input->y, .rows = input->rows, .mods = input->mods);
         }
     }
     else if (input->type == INPUT_KEY)
     {
-        const int answer = EMBED_CALL(r2d_menus_keyed, R2dCfg, .r2d = r2d, .text = input->name) ||
-                           EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
-                                      .glyphs = &r2d->glyphs, .name = input->name);
+        const int answer =
+            EMBED_CALL(r2d_menus_keyed, R2dCfg, .r2d = r2d, .text = input->name) ||
+            EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .name = input->name);
         if (answer == 0)
         {
             r2d_key_passed(r2d, input->name);
@@ -909,8 +904,8 @@ static void r2d_input(const EachInputCfg *args)
         // the text of a key that an open menu takes is not a text of the view
         if (menus_levels() == 0u)
         {
-            (void)EMBED_CALL(window_work.text, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
-                             .glyphs = &r2d->glyphs, .text = input->text, .length = input->size);
+            (void)EMBED_CALL(window_work.text, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .text = input->text,
+                             .length = input->size);
         }
     }
     else if (input->type == INPUT_FOCUS)
@@ -992,7 +987,7 @@ static void r2d_motion(void *context)
     r2d->chrome.motion_system =
         EMBED_CALL(window_system_position.motion_reduce, SystemPositionCfg, .system_read = r2d->system);
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
-               .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
+               .menubar = &r2d->menubar, .time_ms = clock_milliseconds());
     r2d->owed = 1;
     EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
 }
@@ -1150,12 +1145,11 @@ static int r2d_chrome_sized(const R2dCfg *args)
     (void)EMBED_CALL(gui_chrome.resized, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
                      .ground = &r2d->framebuffer.raster[FRAMEBUFFER_BACKGROUND],
                      .ground_next = &r2d->framebuffer.raster[FRAMEBUFFER_BACKGROUND_NEXT], .palette = r2d->palette,
-                     .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .width = args->width, .height = args->height,
-                     .scale = scale, .time_ms = clock_milliseconds());
+                     .menubar = &r2d->menubar, .width = args->width, .height = args->height, .scale = scale,
+                     .time_ms = clock_milliseconds());
     // the claim follows its switch, which is off
     (void)EMBED_CALL(gui_chrome.claim, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
-                     .palette = r2d->palette, .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .on = 1,
-                     .time_ms = clock_milliseconds());
+                     .palette = r2d->palette, .menubar = &r2d->menubar, .on = 1, .time_ms = clock_milliseconds());
     EMBED_CALL(r2d_menus_laid, R2dReadCfg, .r2d = r2d);
     r2d->owed = 1;
     return 1;
@@ -1195,9 +1189,8 @@ static GuiStatus r2d_status(const R2d *r2d)
 static int r2d_status_noticed(R2d *r2d, const Input *input)
 {
     const GuiStatus status = r2d_status(r2d);
-    return EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .glyphs = &r2d->glyphs,
-                      .icons = &r2d->icons, .frame = &r2d->frame, .x = input->x,
-                      .y = input->y) == CLI_HIT_STATUS_NOTICE;
+    return EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .icons = &r2d->icons,
+                      .frame = &r2d->frame, .x = input->x, .y = input->y) == CLI_HIT_STATUS_NOTICE;
 }
 
 // The shape of the pointer over the view: a resize shape on a space between two panels and through its drag. A pane of
@@ -1210,7 +1203,7 @@ static unsigned int r2d_panel_shape(R2d *r2d, const Input *input)
         return shape;
     }
     const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
-                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
+                                          .x = input->x, .y = input->y);
     return ((index >= R2D_PANEL_SPACES) && (index < R2D_PANEL_SPACES + R2D_PANEL_SIZED)) ? shape : POINTER_ARROW;
 }
 
@@ -1254,8 +1247,8 @@ static int r2d_chrome_pressed(const R2dCfg *args)
     const Input *const input = args->input;
     // a press in the top band while the claim keeps the bar away shows the bar at once
     if (EMBED_CALL(gui_chrome.top_band, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
-                   .palette = r2d->palette, .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .x = input->x,
-                   .y = input->y, .time_ms = clock_milliseconds()))
+                   .palette = r2d->palette, .menubar = &r2d->menubar, .x = input->x, .y = input->y,
+                   .time_ms = clock_milliseconds()))
     {
         r2d->owed = 1;
         return 1;
@@ -1349,8 +1342,8 @@ static int r2d_command_run(const R2dCfg *args)
     if ((r2d->work.open == r2d_skeletonview_work_table()) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
     {
-        return EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                          .name = "F") != (int)WORK_PASSED;
+        return EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .name = "F") !=
+               (int)WORK_PASSED;
     }
     if (r2d_chrome_panel_run(name) || r2d_toolbar_run(args) ||
         EMBED_CALL(r2d_game_camera.commanded, R2dGameEditorCfg, .name = name))
@@ -1444,8 +1437,8 @@ static void r2d_chrome_moved(const R2dCfg *args)
     }
     const unsigned int bits =
         EMBED_CALL(gui_chrome.move, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
-                   .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .menu_open = menus_levels() > 0u,
-                   .x = args->input->x, .y = args->input->y, .time_ms = clock_milliseconds());
+                   .menubar = &r2d->menubar, .menu_open = menus_levels() > 0u, .x = args->input->x, .y = args->input->y,
+                   .time_ms = clock_milliseconds());
     r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
     // a menu that is open, or a title, has no tip
     if ((menus_levels() != 0u) || EMBED_CALL(r2d_menus_holds, R2dReadCfg, .r2d = r2d, .input = args->input))
@@ -1467,8 +1460,8 @@ static void r2d_chrome_ticked(const R2dCfg *args)
     // the paint of the lattice that ended, shown
     r2d->owed = EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &r2d->chrome.background_fill) || r2d->owed;
     const unsigned int bits =
-        EMBED_CALL(gui_chrome.tick, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                   .icons = &r2d->icons, .palette = r2d->palette, .menubar = &r2d->menubar, .buttons_more_read = NULL,
+        EMBED_CALL(gui_chrome.tick, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .icons = &r2d->icons,
+                   .palette = r2d->palette, .menubar = &r2d->menubar, .buttons_more_read = NULL,
                    .menu_open = menus_levels() > 0u, .time_ms = clock_milliseconds());
     r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
     // with Tooltips off, F1 alone shows the tip
@@ -1494,23 +1487,21 @@ static void r2d_chrome_parts(const R2dCfg *args)
     const GuiStatus status = r2d_status(r2d);
     const unsigned long long now_ms = clock_milliseconds();
     EMBED_CALL(gui_chrome.parts, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
-               .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,
-               .title = r2d->title, .top_tools = NULL, .marked = TOP_MENU_TOOL_NONE,
+               .palette = r2d->palette, .raster = r2d->raster, .icons = &r2d->icons, .title = r2d->title,
+               .top_tools = NULL, .marked = TOP_MENU_TOOL_NONE,
                .focused = !(r2d->preferences_view.preferences.displayed && r2d->preferences_view.preferences.focused),
                .status = &status, .time_ms = now_ms);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
-               .raster = r2d->raster, .glyphs = &r2d->glyphs, .palette = r2d->palette, .frame = &r2d->frame);
+               .raster = r2d->raster, .palette = r2d->palette, .frame = &r2d->frame);
     r2d_toolbar_drawn(args);
     EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
-               .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,
-               .time_ms = now_ms);
+               .palette = r2d->palette, .raster = r2d->raster, .icons = &r2d->icons, .time_ms = now_ms);
     // the open menus go over every part, and the tip over them
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
-               .raster = r2d->raster, .glyphs = &r2d->glyphs, .palette = r2d->palette, .frame = &r2d->frame);
+               .raster = r2d->raster, .palette = r2d->palette, .frame = &r2d->frame);
     // the frame's size is pixels, well inside an int
-    EMBED_CALL(tip_raster.draw, TipRasterCfg, .tip = &r2d->tip, .raster = r2d->raster, .glyphs = &r2d->glyphs,
-               .palette = r2d->palette, .bounds = (Rect){0, 0, (int)r2d->frame.width, (int)r2d->frame.height},
-               .scale = r2d->frame.scale);
+    EMBED_CALL(tip_raster.draw, TipRasterCfg, .tip = &r2d->tip, .raster = r2d->raster, .palette = r2d->palette,
+               .bounds = (Rect){0, 0, (int)r2d->frame.width, (int)r2d->frame.height}, .scale = r2d->frame.scale);
 }
 
 // The menu bar of r2d, on the thread of the window. It is the menu bar of tab (ui/gui/src/menubar.h) over
@@ -1526,8 +1517,7 @@ static void r2d_chrome_parts(const R2dCfg *args)
 // the open menus placed under their titles or beside their rows, and a frame owed
 static void menus_placed(R2d *r2d)
 {
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &r2d->menubar, .glyphs = &r2d->glyphs,
-               .frame = &r2d->frame);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &r2d->menubar, .frame = &r2d->frame);
     r2d->owed = 1;
 }
 
@@ -1596,9 +1586,9 @@ static void r2d_menus_popped(const R2dCfg *args)
     R2d *const r2d = args->r2d;
     const Input *const input = args->input;
     const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
-                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
-    if (EMBED_CALL(window_work.menu, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                   .index = index, .x = input->x, .y = input->y))
+                                          .x = input->x, .y = input->y);
+    if (EMBED_CALL(window_work.menu, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .index = index,
+                   .x = input->x, .y = input->y))
     {
         menus_own_open(&(MenusCfg){
             .rows = NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = input->x, .y = input->y});
@@ -1610,7 +1600,7 @@ static void r2d_menus_moved(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     r2d->owed = EMBED_CALL(gui_menubar_glyphs_frame_x.move, GuiMenubarGlyphsFrameXCfg, .menubar = &r2d->menubar,
-                           .glyphs = &r2d->glyphs, .frame = &r2d->frame, .x = args->input->x, .y = args->input->y) ||
+                           .frame = &r2d->frame, .x = args->input->x, .y = args->input->y) ||
                 r2d->owed;
     unsigned int level = 0u;
     unsigned int index = 0u;
@@ -1632,7 +1622,7 @@ static int r2d_menus_wheeled(const R2dCfg *args)
     R2d *const r2d = args->r2d;
     const Input *const input = args->input;
     if (EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &r2d->menubar,
-                   .glyphs = &r2d->glyphs, .frame = &r2d->frame, .x = input->x, .y = input->y, .rows = input->rows))
+                   .frame = &r2d->frame, .x = input->x, .y = input->y, .rows = input->rows))
     {
         r2d->owed = 1;
         return 1;
@@ -2254,7 +2244,7 @@ static void r2d_preferences_layout(const GuiPreferencesViewCfg *args)
     EMBED_CALL(palette_own_bar_percent.opacity_layout, PaletteOwnBarPercentCfg, .own = &r2d->palette_own,
                .bar_percent = view->values.bar_percent, .editor_percent = view->values.editor_percent);
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
-               .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
+               .menubar = &r2d->menubar, .time_ms = clock_milliseconds());
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &view->ground,
                .paused = !view->preferences.displayed || r2d->chrome.lattice_frozen, .now_ms = clock_milliseconds());
     view->pending = 1;
@@ -2312,7 +2302,6 @@ static int r2d_preferences_begun(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     GuiPreferencesView *const view = &r2d->preferences_view;
-    view->glyphs = &r2d->glyphs;
     view->palette_own = &r2d->palette_own;
     view->chrome = &r2d->chrome;
     view->program = &s_r2d_program;

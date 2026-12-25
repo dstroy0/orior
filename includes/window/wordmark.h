@@ -135,7 +135,6 @@ struct WordmarkFrameCfg
 {
     unsigned long long now_ms;
     Wordmark *wordmark;
-    Glyphs *glyphs;
     const WindowFrame *frame;
     const Wordmark *wordmark_read;
     Icons *icons;
@@ -155,7 +154,6 @@ struct WordmarkReadCfg
 
 struct WordmarkGlyphsCfg
 {
-    Glyphs *glyphs;
     const WindowFrame *frame;
     WordmarkPosition *place;
 };

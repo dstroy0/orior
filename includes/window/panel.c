@@ -12,7 +12,6 @@
 typedef struct
 {
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     Rect clip;
     int left;
@@ -34,11 +33,11 @@ void panel_box_draw(const PanelCfg *args)
     EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster, .rect = args->rect,
                .radius = radius, .color = args->palette->widget_line);
     const Rect inside = {args->rect.x + line, args->rect.y + line, args->rect.width - (2 * line),
-                            args->rect.height - (2 * line)};
+                         args->rect.height - (2 * line)};
     // the inner corners round by the radius less the line, no less than nothing
     const unsigned int inner = ((unsigned int)line < radius) ? radius - (unsigned int)line : 0u;
-    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster, .rect = inside,
-               .radius = inner, .color = args->palette->surface);
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster, .rect = inside, .radius = inner,
+               .color = args->palette->surface);
 }
 
 typedef struct
@@ -66,19 +65,16 @@ EMBED_INLINE void layout_run(const PanelCtx *args)
     Color color = args->color;
     if (args->layout->raster != NULL)
     {
-        const int baseline =
-            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->layout->glyphs, .face = face,
-                       .size = size, .top = args->layout->y, .pixel_height = args->pixel_height);
-        args->layout->x =
-            EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->layout->raster,
-                       .glyphs = args->layout->glyphs, .face = face, .size = size, .x_f32 = args->layout->x,
-                       .y = baseline, .text = text, .length = length, .color = color, .clip = args->layout->clip);
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = face, .size = size,
+                                        .top = args->layout->y, .pixel_height = args->pixel_height);
+        args->layout->x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->layout->raster,
+                                     .face = face, .size = size, .x_f32 = args->layout->x, .y = baseline, .text = text,
+                                     .length = length, .color = color, .clip = args->layout->clip);
     }
     else
     {
-        args->layout->x +=
-            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
-                       .face = face, .size = size, .text = text, .length = length);
+        args->layout->x += EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = face, .size = size,
+                                      .text = text, .length = length);
     }
 }
 
@@ -95,9 +91,8 @@ EMBED_INLINE void layout_characters(const PanelCtx *args)
         unsigned long long consumed = 0ULL;
         (void)EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = text, .size = length, .at = at, .length = &consumed);
         consumed = (consumed != 0ULL) ? consumed : 1ULL;
-        const float character_width =
-            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
-                       .face = args->face, .size = args->size, .text = text + at, .length = consumed);
+        const float character_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = args->face,
+                                                 .size = args->size, .text = text + at, .length = consumed);
         if ((args->layout->x + character_width > right) && (args->layout->x > (float)args->layout->left))
         {
             args->layout->y += args->pixel_height;
@@ -114,9 +109,9 @@ EMBED_INLINE void layout_characters(const PanelCtx *args)
 EMBED_INLINE void layout_code_line(const PanelCtx *args)
 {
     args->layout->x = (float)args->layout->left;
-    EMBED_CALL(layout_characters, PanelCtx, .layout = args->layout, .face = FACE_CODE,
-               .size = args->layout->code_size, .pixel_height = args->layout->code_line, .text = args->text,
-               .length = args->length, .color = args->color);
+    EMBED_CALL(layout_characters, PanelCtx, .layout = args->layout, .face = FACE_CODE, .size = args->layout->code_size,
+               .pixel_height = args->layout->code_line, .text = args->text, .length = args->length,
+               .color = args->color);
     args->layout->y += args->layout->code_line;
 }
 
@@ -128,9 +123,8 @@ EMBED_INLINE void layout_word(const PanelCtx *args)
     unsigned int size = args->size;
     const char *text = args->text;
     unsigned long long length = args->length;
-    const float pixel_width =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs, .face = face,
-                   .size = size, .text = text, .length = length);
+    const float pixel_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = face, .size = size,
+                                         .text = text, .length = length);
     const float right = (float)(args->layout->left + args->layout->pixel_width);
     if ((args->layout->x + pixel_width > right) && (args->layout->x > (float)args->layout->left))
     {
@@ -154,7 +148,7 @@ EMBED_INLINE void layout_paragraph_line(const PanelCtx *args)
     const char *text = args->text;
     unsigned long long length = args->length;
     const Color type = EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = args->layout->palette,
-                                     .name_read = "type", .length = 4ULL);
+                                  .name_read = "type", .length = 4ULL);
     int code = 0;
     unsigned long long at = 0ULL;
     while (at < length)
@@ -167,9 +161,8 @@ EMBED_INLINE void layout_paragraph_line(const PanelCtx *args)
         }
         if (text[at] == ' ')
         {
-            args->layout->x +=
-                EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
-                           .face = FACE_TEXT, .size = args->layout->text_size, .text = " ", .length = 1ULL);
+            args->layout->x += EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_TEXT,
+                                          .size = args->layout->text_size, .text = " ", .length = 1ULL);
             at += 1ULL;
             continue;
         }
@@ -188,8 +181,8 @@ EMBED_INLINE void layout_paragraph_line(const PanelCtx *args)
         }
         at = end;
     }
-    args->layout->x += EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
-                                  .face = FACE_TEXT, .size = args->layout->text_size, .text = " ", .length = 1ULL);
+    args->layout->x += EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_TEXT,
+                                  .size = args->layout->text_size, .text = " ", .length = 1ULL);
 }
 
 // whether `length` bytes of a line are `fence`, the three backticks, or three dashes, with blanks about them
@@ -222,17 +215,14 @@ int panel_markdown(const PanelRasterCfg *args)
     int scale = args->scale;
     WindowLayout layout = {
         args->raster,
-        args->glyphs,
         args->palette,
         args->clip,
         x,
         args->pixel_width,
         (float)x,
         y,
-        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_TEXT_SIZE,
-                                 .scale = scale),
-        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_CODE_SIZE,
-                                 .scale = scale),
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_TEXT_SIZE, .scale = scale),
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_CODE_SIZE, .scale = scale),
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_TEXT_LINE, .scale = scale),
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_CODE_LINE, .scale = scale),
         scale};
@@ -280,8 +270,8 @@ int panel_markdown(const PanelRasterCfg *args)
                 EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                            .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                                               .one = (Rect){x, layout.y + margin, args->pixel_width,
-                                                               EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                                          .pixels = 1, .scale = scale)},
+                                                            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                                       .pixels = 1, .scale = scale)},
                                               .other = args->clip),
                            .color = args->palette->widget_line);
             }

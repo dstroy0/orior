@@ -38,7 +38,6 @@ struct GuiHoverRasterCfg
 {
     GuiHover *hover;
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     Rect anchor;
     Rect bounds;

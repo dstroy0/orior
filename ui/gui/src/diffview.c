@@ -131,13 +131,13 @@ EMBED_INLINE float diffview_text(const DiffviewCtx *args)
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = (int)args->size);
-    return EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
-        .face = args->face, .size = size, .x_f32 = args->x_f32,
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = work->glyphs, .face = args->face,
-                        .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
-        .text = args->text, .length = args->length, .color = args->color,
-        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->clip, .other = work->rect));
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .face = args->face,
+                      .size = size, .x_f32 = args->x_f32,
+                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = args->face, .size = size,
+                                      .top = args->rect.y, .pixel_height = args->rect.height),
+                      .text = args->text, .length = args->length, .color = args->color,
+                      .clip =
+                          EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->clip, .other = work->rect));
 }
 
 // `rect` filled with `color`, no further than the view
@@ -512,10 +512,10 @@ EMBED_INLINE Rect diffview_note_button(const DiffviewCtx *args)
     {
         const char *const label = args->text;
         const char *const named = (at == 2u) ? args->text + 64 : label;
-        const int width = (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs,
-                                          .face = FACE_HEAD, .size = size, .text = named,
-                                          .length = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = 64ULL})) +
-                          (2 * pad);
+        const int width =
+            (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = size,
+                            .text = named, .length = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = 64ULL})) +
+            (2 * pad);
         button = (Rect){right - width, button.y, width, height};
         right = button.x - pad;
     }

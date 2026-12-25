@@ -104,7 +104,6 @@ typedef struct
 {
     Work work;
     WindowFrame frame;
-    Glyphs glyphs;
     Raster raster;
     const Palette *palette;
     char key[NAME_MAX_LEN];
@@ -225,13 +224,12 @@ static WorkCfg row_event(unsigned int at, int down)
     const Rect body = tree_body();
     WorkCfg event = {.work = &s_check.work,
                      .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs,
                      .x = body.x + body.width - 10,
                      // the rows of the check are few
                      .y = body.y + ((int)at * GUI_PANE_ROW) + down,
                      .clicks = 1u};
     event.index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-                             .glyphs = &s_check.glyphs, .x = event.x, .y = event.y);
+                             .x = event.x, .y = event.y);
     return event;
 }
 
@@ -460,7 +458,7 @@ static unsigned int adopter(void)
 static unsigned int name_pixels(unsigned int at)
 {
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
     const Rect body = tree_body();
     unsigned int count = 0u;
     for (int y = 0; y < GUI_PANE_ROW; y += 1)
@@ -635,7 +633,7 @@ static int place_shows(unsigned int at, int down, int top, int foot)
     const WorkCfg move = row_event(at, down);
     (void)window_work.moved(&move);
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
     // the width of the body is not negative, and the mark is two lines high
     const unsigned int wide = 2u * (unsigned int)tree_body().width;
     return ((placed_pixels(at, 0) == wide) == (top != 0)) &&
@@ -749,8 +747,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

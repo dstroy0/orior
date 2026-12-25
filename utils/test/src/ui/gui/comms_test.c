@@ -7,10 +7,10 @@
 // the head's choices change the view the table passes its rows to and Channels returns; the deadline is a second on
 // while in sight and none while not, the step answering 1 only as the layer's stamp moves; and the twelve Comms
 // commands run by name, Copy as curl filling the clipboard's text from a view of the check's own file of requests
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/command_line/command_line.h"
 #include "../../../../../includes/comms/comms.h"
 #include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/requests/requests.h"
 #include "../../../../../ui/gui/src/comms.h"
 #include "../cli/cli_check.h"
@@ -52,9 +52,9 @@ static int sent(const char *key, const char *channel, const char *body)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long delivered = 0ULL;
-    return EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel,
-                      .body = body, .size = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = 256ULL}),
-                      .delivered = &delivered, .err_msg = &err_msg);
+    return EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel, .body = body,
+                      .size = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = 256ULL}), .delivered = &delivered,
+                      .err_msg = &err_msg);
 }
 
 // the row `at` of the Channels view as the CLI lists it, a row of no type where there is none
@@ -78,13 +78,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -110,7 +109,7 @@ int program_main(int word_count, char **words)
                   same(row_at(1u).name, row_at(1u).name_length, "Channels"),
               "no parts and no channels draw two empty groups");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Comms", .tree = "");
+               .palette = palette, .title = "Comms", .tree = "");
 
     char zeta[COMMS_KEY];
     char alpha[COMMS_KEY];
@@ -138,7 +137,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0xFF000000u);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Comms", .tree = "");
+               .palette = palette, .title = "Comms", .tree = "");
     const Rect alpha_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
     const Rect zeta_rect =
@@ -147,8 +146,7 @@ int program_main(int word_count, char **words)
     const unsigned int dot_x = (unsigned int)(alpha_rect.x + GUI_PANE_PAD_LEFT + (GUI_COMMS_DOT / 2));
     const Color alpha_dot =
         raster.pixels[((unsigned int)(alpha_rect.y + (alpha_rect.height / 2)) * raster.width) + dot_x];
-    const Color zeta_dot =
-        raster.pixels[((unsigned int)(zeta_rect.y + (zeta_rect.height / 2)) * raster.width) + dot_x];
+    const Color zeta_dot = raster.pixels[((unsigned int)(zeta_rect.y + (zeta_rect.height / 2)) * raster.width) + dot_x];
     // the dots are drawn faded by the panel's share over the ground, and each is told by which of its two colors it
     // is nearer to
     const int alpha_red = (int)((alpha_dot >> 16u) & 0xFFu);
@@ -171,7 +169,7 @@ int program_main(int word_count, char **words)
                   same(row_at(6u).status, row_at(6u).status_length, "{\"n\":2}"),
               "a message sent after is last");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Comms", .tree = "");
+               .palette = palette, .title = "Comms", .tree = "");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 4u, .open_out = &open) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 6u),
               "a second press closes them");
@@ -189,7 +187,7 @@ int program_main(int word_count, char **words)
                    EMBED_CALL(cli_requests_pane.rows, CliRequestsPaneCfg, .at = 0u)),
               "Requests chosen passes the rows to the Requests view");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Comms", .tree = "");
+               .palette = palette, .title = "Comms", .tree = "");
     const unsigned int network_hit =
         EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                    .x = frame.terminal.x + (2 * quarter) + 20, .y = head_y);
@@ -242,8 +240,8 @@ int program_main(int word_count, char **words)
         VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
         VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
         int displayed = 0;
-        every = every && EMBED_CALL(comms_command.run, CommsCommandCfg, .name = s_names[at],
-                                    .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed);
+        every = every && EMBED_CALL(comms_command.run, CommsCommandCfg, .name = s_names[at], .clipboard = &clipboard,
+                                    .open_out = &open_out, .displayed_out = &displayed);
     }
     VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
     VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
@@ -275,7 +273,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

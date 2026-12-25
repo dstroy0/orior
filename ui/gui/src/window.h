@@ -148,7 +148,6 @@ typedef struct WindowWindow
     Raster *raster;
     Raster *displayed;
     GuiChrome chrome;
-    Glyphs glyphs;
     Icons icons;
     const Palette *palette;
     GuiEditor editor;

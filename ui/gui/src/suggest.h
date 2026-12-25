@@ -54,7 +54,6 @@ struct GuiSuggestRasterCfg
 {
     GuiSuggest *suggest;
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     Rect anchor;
     Rect bounds;

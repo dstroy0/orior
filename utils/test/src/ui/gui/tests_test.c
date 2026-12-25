@@ -6,9 +6,9 @@
 // the file's worst outcome and its counts, the summary of the run's end and the coverage's rows; the pane's table draws
 // the bar with its actions and the rows under the Tests group's title, a press on Run All lands on the action and a
 // press on a row lands on it; and no tree leaves no rows
+#include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/tests/testing.h"
-#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/tests.h"
 #include "../cli/cli_check.h"
 
@@ -53,13 +53,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -156,14 +155,13 @@ int program_main(int word_count, char **words)
               "the rows are under the pane's head, the bar and the summary");
     const int top_menu_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_TESTS_BAR / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + GUI_TESTS_ACTION_PAD + 4,
-                         .y = top_menu_y) == CLI_TESTS_RUN,
+                         .x = frame.side.x + GUI_TESTS_ACTION_PAD + 4, .y = top_menu_y) == CLI_TESTS_RUN,
               "a press at the bar's left lands on Run All");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + frame.side.width - GUI_TESTS_ACTION_PAD - 4,
+                         .x = frame.side.x + frame.side.width - GUI_TESTS_ACTION_PAD - 4,
                          .y = top_menu_y) == CLI_TESTS_PARALLEL,
               "a press at the bar's right lands on the Parallel choice");
-    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .glyphs = &glyphs,
+    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame,
                          .x = frame.side.x + GUI_TESTS_ACTION_PAD + 4, .y = top_menu_y) &&
                   (pane.action == CLI_TESTS_RUN) && (pane.pointed == GUI_PANE_NONE),
               "the pointer on Run All marks the action and no row");
@@ -175,7 +173,7 @@ int program_main(int word_count, char **words)
                   (hit_row == 0u),
               "a press on the first row lands on it");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Tests", .tree = "");
+               .palette = palette, .title = "Tests", .tree = "");
     const Rect message =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 4u);
     cli_check(message.y == first.y + (4 * GUI_PANE_ROW), "the message's row is four rows under the first");
@@ -187,11 +185,11 @@ int program_main(int word_count, char **words)
               "the failed test's row pressed opens its file where it failed");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 4u, .open_out = &open),
               "a message's row pressed opens nothing");
-    cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 7u, .open_out = &open) &&
-                  cellul.eq(&(CatenaFinitaCfg){
-                      .src = open.path, .cap = POOL_BYTES, .other = "pkg/c.py", .other_cap = 9u}) &&
-                  (open.place.line == 5ULL),
-              "a covered file's row pressed opens it at its first line missed");
+    cli_check(
+        EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 7u, .open_out = &open) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = open.path, .cap = POOL_BYTES, .other = "pkg/c.py", .other_cap = 9u}) &&
+            (open.place.line == 5ULL),
+        "a covered file's row pressed opens it at its first line missed");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .open_out = &open) &&
                   (EMBED_CALL(cli_tests_pane.rows, CliTestsPaneCfg, .at = 0u) == 7u),
               "a file's row pressed closes its tests and opens no file");
@@ -203,7 +201,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

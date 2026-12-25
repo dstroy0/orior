@@ -199,12 +199,11 @@ static void rows_checked(const WindowFrame *frame)
 }
 
 // The chart of the commands drawn in the view. Their count stays, and thus each bar is as tall as the chart
-static void chart_checked(Work *work, const WindowFrame *frame, Raster *raster, Glyphs *glyphs, const Palette *palette)
+static void chart_checked(Work *work, const WindowFrame *frame, Raster *raster, const Palette *palette)
 {
     R2dGameEditorShown shown;
     (void)EMBED_CALL(r2d_game_editor.row_pressed, R2dGameEditorCfg, .index = ROW_COMMANDS);
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
     shown_read(frame, &shown);
     // the frame covers the Scene, and each place of the check lies inside the raster
     const int left = panel_body(frame, R2D_PANEL_SCENE).x;
@@ -294,10 +293,9 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -329,8 +327,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = r2d_gameview_work_table(), .frame = &frame);
     // the first draw gives the frame the color of its ground
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .palette = palette);
     R2dGameEditorShown shown;
     shown_read(&frame, &shown);
     const unsigned int keys = shown.rows;
@@ -360,7 +357,7 @@ int program_main(int word_count, char **words)
                  .src = s_begun, .other = s_moved, .bytes = (unsigned int)shown.view.width * sizeof(Color)}) != 0),
         "the world steps while the profiler is open, and each frame is kept");
     rows_checked(&frame);
-    chart_checked(&work, &frame, &raster, &glyphs, palette);
+    chart_checked(&work, &frame, &raster, palette);
     // the scale is far inside an int
     cli_check(!EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = shown.view.x + (172 * (int)shown.scale),
                           .y = shown.view.y + (100 * (int)shown.scale)),

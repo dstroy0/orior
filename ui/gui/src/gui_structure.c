@@ -108,7 +108,6 @@ EMBED_INLINE const StructureMark *structure_mark(const StructureCtx *args)
 static void structure_row_draw(const GuiPaneCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const WindowFrame *const frame = args->frame;
     const Rect rect = args->rect;
     const Rect on = args->clip;
@@ -131,19 +130,18 @@ static void structure_row_draw(const GuiPaneCfg *args)
                              .rect = rect, .clip = on, .depth = read.depth);
     const StructureMark *const mark = EMBED_CALL(structure_mark, StructureCtx, .type = read.type);
     const unsigned long long glyph_length = cellul.len(&(CatenaFinitaCfg){.src = mark->glyph, .cap = 8ULL});
-    const float glyph_width =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_HEAD,
-                   .size = mark_size, .text = mark->glyph, .length = glyph_length);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = FACE_HEAD, .size = mark_size, .x_f32 = (float)x + (((float)mark_box - glyph_width) / 2.0f),
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                     .size = mark_size, .top = rect.y, .pixel_height = rect.height),
+    const float glyph_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                         .size = mark_size, .text = mark->glyph, .length = glyph_length);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                     .size = mark_size, .x_f32 = (float)x + (((float)mark_box - glyph_width) / 2.0f),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = mark_size,
+                                     .top = rect.y, .pixel_height = rect.height),
                      .text = mark->glyph, .length = glyph_length,
                      .color = FRAME_FADED(args->palette->mark[mark->color], frame->side_share), .clip = on);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = FACE_HEAD, .size = row_size, .x_f32 = (float)(x + mark_box + gap),
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                     .size = row_size, .top = rect.y, .pixel_height = rect.height),
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                     .size = row_size, .x_f32 = (float)(x + mark_box + gap),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = row_size,
+                                     .top = rect.y, .pixel_height = rect.height),
                      .text = read.name, .length = read.length,
                      .color = FRAME_FADED(lit ? args->palette->text : args->palette->text_2, frame->side_share),
                      .clip = on);

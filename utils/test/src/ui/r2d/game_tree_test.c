@@ -41,7 +41,6 @@ typedef struct
 {
     Work work;
     WindowFrame frame;
-    Glyphs glyphs;
     char key[NAME_MAX_LEN];
     int place;
 } TreeCheck;
@@ -166,12 +165,11 @@ static int key_holds(unsigned int index, const char *name, const char *value)
 // a press at `x`, `y` of the window with the keys `mods` down, let go at once. The answer is the number of the hit
 static unsigned int pressed(int x, int y, unsigned int mods)
 {
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-                                          .glyphs = &s_check.glyphs, .x = x, .y = y);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .index = index, .x = x, .y = y, .mods = mods);
-    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .glyphs = &s_check.glyphs,
-               .x = x, .y = y);
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .index = index, .x = x,
+                     .y = y, .mods = mods);
+    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
     return index;
 }
 
@@ -384,10 +382,10 @@ static void layer_checked(void)
 {
     row_pressed(2u);
     (void)line_pressed(2u, 0u);
-    (void)EMBED_CALL(window_work.text, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .text = "3", .length = 1ULL);
-    cli_check((EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                          .glyphs = &s_check.glyphs, .name = "Enter") == (int)WORK_EDITED) &&
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .text = "3",
+                     .length = 1ULL);
+    cli_check((EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .name = "Enter") ==
+               (int)WORK_EDITED) &&
                   editor_stepped() && (lit_at() == 2u) && key_holds(1u, "offsetx", "3"),
               "Enter writes the key of the selected layer, and the layer stays selected");
     row_pressed(1u);
@@ -412,8 +410,7 @@ static void folds_checked(void)
 // a key pressed over the view
 static int key_pressed(const char *name)
 {
-    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                      .glyphs = &s_check.glyphs, .name = name);
+    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .name = name);
 }
 
 // The hands: the hero of the row 4 with its light in the row 5, the crate of the row 6 and the hero of the row 7
@@ -553,12 +550,12 @@ static void scroll_checked(void)
     // the height of a body is not negative
     const unsigned int held = (unsigned int)(body.height / GUI_PANE_ROW);
     cli_check((held > 0u) && (held < TREE_ROWS), "the low view holds a part of the rows");
-    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .x = body.x + 4, .y = body.y + 4, .rows = 100);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = body.x + 4,
+                     .y = body.y + 4, .rows = 100);
     cli_check(pressed(body.x + body.width - 8, body.y + 4, 0u) == R2D_GAMEVIEW_TREE_ROWS + (TREE_ROWS - held),
               "the wheel moves the rows until the last one stands at the foot");
-    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .x = body.x + 4, .y = body.y + 4, .rows = -100);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = body.x + 4,
+                     .y = body.y + 4, .rows = -100);
     // the camera keeps its zoom in the low view. The command puts the whole room into it
     (void)shown_read();
     cli_check(EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = 0u) &&
@@ -568,8 +565,8 @@ static void scroll_checked(void)
     (void)editor_stepped();
     cli_check((shown_read().framed != 0u) && (shown_read().refusal_length == 0u),
               "the game shows in the low view after a step");
-    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .x = body.x + 4, .y = body.y + 4, .rows = -100);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = body.x + 4,
+                     .y = body.y + 4, .rows = -100);
     handle_pressed(16, 4);
     cli_check((s_check.work.scroll > 0u) && (lit_at() < s_check.work.scroll + held),
               "a press on a handle moves the rows until its own shows");
@@ -585,8 +582,7 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

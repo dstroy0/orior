@@ -910,8 +910,8 @@ static void edits_cells_checked(void)
     unsigned long long owners_last[MMGR_CARCER_OWNERS];
     unsigned long long first = 0ULL;
     unsigned long long last = 0ULL;
-    // The server takes one copy of the text, and it can do so among the first ten edits. Where the cells grow, the check
-    // makes ten more edits and counts again. One copy does not come again, and cells that the edits keep do
+    // The server takes one copy of the text, and it can do so among the first ten edits. Where the cells grow, the
+    // check makes ten more edits and counts again. One copy does not come again, and cells that the edits keep do
     for (unsigned int round = 0u; (round == 0u) || ((round == 1u) && (last > first + (64ULL << 10u))); round += 1u)
     {
         first = cells_settled(owners_first);
@@ -1497,7 +1497,7 @@ static Rect caret_box(void)
 {
     stepped();
     return EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = editor_framed(),
-                      .glyphs = &s_window.glyphs, .place = s_window.frame.editor, .scale = s_window.frame.scale);
+                      .place = s_window.frame.editor, .scale = s_window.frame.scale);
 }
 
 // the caret's left pixel
@@ -1596,7 +1596,7 @@ static void table_checked(void)
               "the frame carries the tab delimiter and three column offsets, the second at cell 5 and the third at 8");
     // a cell's width as the glyphs give it, fractional where the face's advance is
     const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &s_window.glyphs,
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
                    .size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                     .pixels = (int)GUI_CODE_SIZE, .scale = s_window.frame.scale));
     key_pressed("Right");
@@ -1822,12 +1822,12 @@ static void floated_window_checked(void)
 {
     const int side_before = s_window.chrome.side_menu.panes->displayed;
     const int foot_before = s_window.chrome.side_menu.panes->foot;
-    cli_check(
-        asked("float", "explorer") && (cli_view_panes()->floated >= 0) &&
-            cellul.eq(
-                &(CatenaFinitaCfg){.src = cli_view_tools[cli_view_panes()->floated].name, .other = "explorer", .cap = 32ULL}) &&
-            ((s_window.chrome.side_menu.panes->displayed != cli_view_panes()->floated) || s_window.chrome.side_menu.panes->collapsed),
-        "float explorer takes the explorer out of the side into a window of its own");
+    cli_check(asked("float", "explorer") && (cli_view_panes()->floated >= 0) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = cli_view_tools[cli_view_panes()->floated].name, .other = "explorer", .cap = 32ULL}) &&
+                  ((s_window.chrome.side_menu.panes->displayed != cli_view_panes()->floated) ||
+                   s_window.chrome.side_menu.panes->collapsed),
+              "float explorer takes the explorer out of the side into a window of its own");
     const int explorer = cli_view_panes()->floated;
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
                .system_scale = SCALE_ONE);
@@ -1864,15 +1864,17 @@ static void floated_window_checked(void)
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = BUTTON_LEFT});
     // the side's rest collapses the pane at a later step, as the pointer never comes to it
-    cli_check((cli_view_panes()->floated == SIDE_MENU_NONE) && (s_window.chrome.side_menu.panes->displayed == explorer) &&
+    cli_check((cli_view_panes()->floated == SIDE_MENU_NONE) &&
+                  (s_window.chrome.side_menu.panes->displayed == explorer) &&
                   !s_window.chrome.side_menu.panes->collapsed,
               "a press on its close mark puts the explorer back in the side");
     stepped();
-    cli_check(
-        asked("float", "jobs") && (cli_view_panes()->floated >= 0) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}),
-        "float jobs floats the Runs tool");
-    cli_check(asked("float", "jobs") && (cli_view_panes()->floated == SIDE_MENU_NONE), "and float jobs again puts it back");
+    cli_check(asked("float", "jobs") && (cli_view_panes()->floated >= 0) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = cli_view_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}),
+              "float jobs floats the Runs tool");
+    cli_check(asked("float", "jobs") && (cli_view_panes()->floated == SIDE_MENU_NONE),
+              "and float jobs again puts it back");
     const int panel_before = s_window.terminal.panel.open;
     cli_check(asked("float", "terminal") && (cli_view_panes()->floated >= 0) &&
                   cellul.eq(&(CatenaFinitaCfg){
@@ -1891,7 +1893,8 @@ static void floated_window_checked(void)
         screen |= s_window.floated_raster.pixels[((unsigned int)row * s_window.floated_raster.width) + 190u];
     }
     cli_check(!s_window.floated_pending && (screen != 0u), "the floated terminal draws into its raster");
-    cli_check(asked("float", "terminal") && (cli_view_panes()->floated == SIDE_MENU_NONE) && s_window.terminal.panel.open,
+    cli_check(asked("float", "terminal") && (cli_view_panes()->floated == SIDE_MENU_NONE) &&
+                  s_window.terminal.panel.open,
               "and float terminal again puts it back in the main window's panel");
     cli_check(asked("float", "terminal") && asked("toggle", NULL) && !s_window.terminal.panel.open &&
                   (cli_view_panes()->floated == SIDE_MENU_NONE),
@@ -1996,8 +1999,7 @@ static void raw_checked(void)
                    .input = &(Input){.type = INPUT_RELATIVE, .x = 5, .y = -3});
     }
     stepped();
-    cli_check(asked("raw", "read") && answered_is("50 -30") && (s_window.pointer.x == x) &&
-                  (s_window.pointer.y == y),
+    cli_check(asked("raw", "read") && answered_is("50 -30") && (s_window.pointer.x == x) && (s_window.pointer.y == y),
               "ten relative inputs of 5 across and 3 up add up to 50 and -30, and the pointer stays where it is");
 }
 
@@ -2121,8 +2123,7 @@ static void pointer_checked(void)
               "to item create-file with no menu open queues a move inside the File title that holds it");
     // In the open menu, the move goes to the row whose items hold it, and to an item's own row where the menu shows it
     menus_title_open(&(MenusCfg){.at = 0u, .marked = 0});
-    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &s_window.menubar, .glyphs = &s_window.glyphs,
-               .frame = &s_window.frame);
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &s_window.menubar, .frame = &s_window.frame);
     s_window.driven_count = 0u;
     cli_check(asked_words("pointer", to_title, 5u) && (s_window.driven_count == 1u) &&
                   EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_window.menubar.menu_rect[0],
@@ -2459,8 +2460,7 @@ static CliTheme s_theme_read;
 static const CliTheme *theme_at(unsigned int at)
 {
     s_theme_read = (CliTheme){0};
-    (void)EMBED_CALL(cli_themes_at.get, CliThemesAtCfg, .themes = themes_now(), .at = at,
-                     .theme_out = &s_theme_read);
+    (void)EMBED_CALL(cli_themes_at.get, CliThemesAtCfg, .themes = themes_now(), .at = at, .theme_out = &s_theme_read);
     return &s_theme_read;
 }
 
@@ -2491,7 +2491,8 @@ static void themes_checked(void)
               "the window starts on the scheme's own colors with no themes");
     const Color accent = s_window.palette->signal;
     cli_check(asked("theme-new", NULL), "theme-new runs through the interface");
-    cli_check((themes_now()->count == 1u) && (cli_theme_commands_state()->chosen == 0u) && same(theme_at(0u)->name, "Dark 2"),
+    cli_check((themes_now()->count == 1u) && (cli_theme_commands_state()->chosen == 0u) &&
+                  same(theme_at(0u)->name, "Dark 2"),
               "a theme from the scheme's colors is named after it and chosen");
     cli_check(choice_saved("Dark 2"), "the home's setting names the new theme");
     cli_check(asked("theme-rename", "Night") && same(theme_at(0u)->name, "Night") && choice_saved("Night"),
@@ -2527,22 +2528,24 @@ static void themes_checked(void)
                                           .cap = sizeof(clipboard_text),
                                           .other_cap = 20u}),
         "the clipboard holds the theme as text");
-    cli_check(asked("theme-choose", "Dark") && (cli_theme_commands_state()->chosen == 1u) && (s_window.palette->signal == accent),
+    cli_check(asked("theme-choose", "Dark") && (cli_theme_commands_state()->chosen == 1u) &&
+                  (s_window.palette->signal == accent),
               "theme-choose Dark puts the scheme's colors back");
     cli_check(asked("theme-choose", "Night") && (cli_theme_commands_state()->chosen == 0u) &&
                   (s_window.palette->signal == FORMATS_RGB(0x10u, 0x20u, 0x30u)) && choice_saved("Night"),
               "theme-choose by name positions the theme's colors again");
     cli_check(!asked("theme-choose", "Nowhere"), "a name no theme has is refused");
-    cli_check(asked("theme-import", NULL) && (themes_now()->count == 2u) && (cli_theme_commands_state()->chosen == 1u) &&
-                  same(theme_at(1u)->name, "Night 2") && (theme_at(1u)->icons == 1u) &&
+    cli_check(asked("theme-import", NULL) && (themes_now()->count == 2u) &&
+                  (cli_theme_commands_state()->chosen == 1u) && same(theme_at(1u)->name, "Night 2") &&
+                  (theme_at(1u)->icons == 1u) &&
                   EMBED_CALL(cli_themes_at_color.color_get, CliThemesAtColorCfg, .themes = themes_now(), .at = 1u,
                              .name = "accent", .color_pointer = &set) &&
                   (set == FORMATS_RGB(0x10u, 0x20u, 0x30u)),
               "theme-import reads the clipboard's theme in under a free name and chooses it");
     cli_check(asked("theme-icon-remove", "*.txt") && (theme_at(1u)->icons == 0u),
               "theme-icon-remove takes the icon off the chosen theme");
-    cli_check(asked("theme-delete", NULL) && (themes_now()->count == 1u) && (cli_theme_commands_state()->chosen == 1u) &&
-                  (s_window.palette->signal == accent),
+    cli_check(asked("theme-delete", NULL) && (themes_now()->count == 1u) &&
+                  (cli_theme_commands_state()->chosen == 1u) && (s_window.palette->signal == accent),
               "theme-delete takes the chosen theme out and goes back to the scheme's colors");
     char folder[PATH_MAX_LEN];
     cli_check(EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder), "the home is known");
@@ -2594,7 +2597,8 @@ static void theme_image_checked(void)
     file_written("not.png", "no image\n");
     const Color ground = editor_corner();
     const unsigned int before = themes_now()->count;
-    cli_check(asked("theme-image", "red.png") && (themes_now()->count == before + 1u) && (cli_theme_commands_state()->chosen == before) &&
+    cli_check(asked("theme-image", "red.png") && (themes_now()->count == before + 1u) &&
+                  (cli_theme_commands_state()->chosen == before) &&
                   cellul.has(&(CatenaFinitaCfg){
                       .src = theme_at(before)->image, .other = "red.png", .cap = CLI_THEME_IMAGE, .other_cap = 8u}) &&
                   (theme_at(before)->image_share == CLI_THEME_IMAGE_SHARE) && (s_window.theme_image.width == 2u),
@@ -2723,10 +2727,8 @@ static int view_checked_on(const char *label)
 // the rectangle of the tab `at`, or with `header` 1 of the label or the header before it
 static Rect tab_box(unsigned int at, int header)
 {
-    return header ? EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &s_window.glyphs,
-                               .frame = &s_window.frame, .at = at)
-                  : EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &s_window.glyphs,
-                               .frame = &s_window.frame, .at = at);
+    return header ? EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .frame = &s_window.frame, .at = at)
+                  : EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &s_window.frame, .at = at);
 }
 
 // Go, Toggle Bookmark and Bookmarks…. The toggle bookmarks the cursor's line of the displayed file, and Bookmarks…
@@ -2834,15 +2836,14 @@ static void side_tabs_checked(void)
     unsigned int at = 9u;
     int closing = 1;
     const Rect pressed = tab_box(2u, 0);
-    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = &s_window.glyphs,
-                         .frame = frame, .x = pressed.x + 4, .y = pressed.y + (pressed.height / 2), .at_pointer = &at,
+    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .frame = frame,
+                         .x = pressed.x + 4, .y = pressed.y + (pressed.height / 2), .at_pointer = &at,
                          .closing = &closing) &&
                   (at == 2u) && !closing,
               "a press on a tab of the column finds it");
     EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &s_window.frame, .displayed = FRAME_SPLIT_RIGHT);
-    cli_check((frame->tabs.width < first.width) && (EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg,
-                                                               .glyphs = &s_window.glyphs, .frame = frame, .at = 0u)
-                                                        .width == 0),
+    cli_check((frame->tabs.width < first.width) &&
+                  (EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg, .frame = frame, .at = 0u).width == 0),
               "while the editor splits the column narrows, and its tabs have no close mark");
     EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &s_window.frame, .displayed = FRAME_SPLIT_OFF);
     cli_check(asked("side-tabs", "off") && !frame->tabs_down && !view_checked_on("Tabs Down the Side") &&
@@ -3025,8 +3026,8 @@ static void sticky_notch_checked(void)
               "a raster for the editor is made");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = place, .color = clear);
     EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = editor_framed(), .raster = &raster,
-               .glyphs = &s_window.glyphs, .palette = s_window.palette, .place = place, .notch = notch,
-               .radius = s_window.frame.radius, .scale = s_window.frame.scale, .key = "long.c");
+               .palette = s_window.palette, .place = place, .notch = notch, .radius = s_window.frame.radius,
+               .scale = s_window.frame.scale, .key = "long.c");
     // the probes are inside the raster, whose sides an unsigned int represents
     const unsigned int y = (unsigned int)(line_height - 3);
     const Color inside = raster.pixels[(y * raster.width) + 2u];
@@ -3074,11 +3075,11 @@ static void solo_checked(void)
               "solo with no word ends it");
     const unsigned int minimized = s_window.minimized_asked;
     const char *const alone[2] = {"jobs", "window"};
-    cli_check(
-        asked_words("solo", alone, 2u) && (cli_view_panes()->floated >= 0) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}) &&
-            (s_window.minimized_asked == minimized + 1u),
-        "solo jobs window floats the Runs tool and asks the main window to minimize");
+    cli_check(asked_words("solo", alone, 2u) && (cli_view_panes()->floated >= 0) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = cli_view_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}) &&
+                  (s_window.minimized_asked == minimized + 1u),
+              "solo jobs window floats the Runs tool and asks the main window to minimize");
     (void)asked("float", "jobs");
     // the side, the panel and the foot as the check found them
     const char *const side_words[2] = {(side_before >= 0) ? cli_view_tools[side_before].name : "explorer",
@@ -3495,7 +3496,7 @@ static void hints_checked(void)
                   cellul.eq(&(CatenaFinitaCfg){.src = hint->text, .other = "side:", .cap = HINT_TEXT}),
               "the hint side: that each declaration of cube gives stands before each argument of cube");
     const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &s_window.glyphs,
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
                    .size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                     .pixels = (int)GUI_CODE_SIZE, .scale = s_window.frame.scale));
     cursor_shown_at(4ULL, 20ULL);
@@ -3683,7 +3684,8 @@ static void view_checked(void)
     }
     cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.panes->foot == comms),
               "comms-view opens the Comms tool at the foot");
-    cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE), "and closes it again");
+    cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE),
+              "and closes it again");
     // the Containers pane's kind, read from a kubectl that is not there, and so the same on every machine
     int containers = -1;
     for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
@@ -4303,7 +4305,8 @@ static void run_keys_checked(void)
                   EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = group_row, .x = s_window.driven[0].x,
                              .y = s_window.driven[0].y),
               "to row assemble queues a move inside the group's row");
-    const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = gui_run_pane_table(), .frame = &s_window.frame);
+    const int rows_top =
+        EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = gui_run_pane_table(), .frame = &s_window.frame);
     s_window.driven_count = 0u;
     const char *const to_start[5] = {"to", "action", "Start", "--speed", "0"};
     cli_check(asked_words("pointer", to_start, 5u) && (s_window.driven_count == 1u) &&
@@ -4411,7 +4414,8 @@ static void file_checked(void)
               "create-repository makes the folder a repository");
     CommandLineItem item;
     (void)row_chosen("File", "Auto Save", &item);
-    cli_check(asked("auto-save", "on") && cli_save_commands_settings()->autosave && menus_checked(&(MenusCfg){.rows = &item}),
+    cli_check(asked("auto-save", "on") && cli_save_commands_settings()->autosave &&
+                  menus_checked(&(MenusCfg){.rows = &item}),
               "auto-save on shows checked");
     cli_check(!asked("auto-save-delay", NULL) && (cli_save_commands_settings()->autosave_ms == CLI_SAVE_REST_MS),
               "auto-save-delay without the seconds is refused and the rest is");
@@ -4477,7 +4481,8 @@ static void file_checked(void)
     cli_check(file_reads("retained.txt", "xalpha  \n"),
               "the rest past, auto save writes the tab to the disk as it is, the blanks at its line's end retained");
     cli_check(asked("auto-save", "off") && !cli_save_commands_settings()->autosave, "auto-save off");
-    cli_check(asked("final-newline", "on") && cli_save_commands_settings()->final_newline, "final-newline on is retained");
+    cli_check(asked("final-newline", "on") && cli_save_commands_settings()->final_newline,
+              "final-newline on is retained");
     tabs_closed("tidy.txt", "alpha  \nbeta\t\ngamma", NULL, NULL);
     cli_check(tab_opened("tidy.txt"),
               "a file with blanks at its lines' ends and no line end after its last line opens");
@@ -4487,7 +4492,8 @@ static void file_checked(void)
     key_pressed("Mod+Z");
     cli_check(changed(0u), "one undo takes the tidy back whole, and the tab reads changed");
     (void)row_chosen("File", "Format On Save", &item);
-    cli_check(asked("format-on-save", "on") && cli_save_commands_settings()->format_on_save && menus_checked(&(MenusCfg){.rows = &item}),
+    cli_check(asked("format-on-save", "on") && cli_save_commands_settings()->format_on_save &&
+                  menus_checked(&(MenusCfg){.rows = &item}),
               "format-on-save on shows checked");
     cli_check(asked("save", NULL) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
               "a save with Format On Save on writes a file whose language no formatter formats, tidied");
@@ -4721,7 +4727,8 @@ static void tool_dock_checked(void)
                               .at = structure) == TOOL_DOCK_RIGHT),
               "tool-dock structure right docks Structure at the right");
     (void)asked_words("pane-show", explorer_on, 2u);
-    cli_check(asked_words("pane-show", structure_on, 2u) && (s_window.chrome.side_menu.panes->right == (int)structure) &&
+    cli_check(asked_words("pane-show", structure_on, 2u) &&
+                  (s_window.chrome.side_menu.panes->right == (int)structure) &&
                   (s_window.chrome.side_menu.panes->displayed == (int)explorer),
               "Structure shows in the right side, and the Explorer stays the left side's tool");
     s_window.chrome.sides.held = 1;
@@ -5224,9 +5231,9 @@ static void floated_parts_checked(void)
                   (s_window.work.open == &s_floated_view),
               "float work again puts the view back over the editor");
     right_drag_checked();
-    cli_check(asked("float", "work") && asked("float", "explorer") && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL) &&
-                  (cli_view_panes()->floated >= 0) && asked("float", "explorer") &&
-                  !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
+    cli_check(asked("float", "work") && asked("float", "explorer") &&
+                  (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL) && (cli_view_panes()->floated >= 0) &&
+                  asked("float", "explorer") && !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
               "a tool that floats takes the floated window from the view");
     EMBED_CALL(window_work.close, WorkCfg, .work = &s_window.work, .frame = &s_window.frame);
     const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL);

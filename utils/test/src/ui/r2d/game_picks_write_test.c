@@ -381,7 +381,6 @@ static WorkCfg row_kept(unsigned int at, unsigned int mods)
     WorkCfg event = {.work_read = &s_check.work,
                      .work = &s_check.work,
                      .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs,
                      .x = body.x + body.width - 8,
                      .y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2),
                      .mods = mods};

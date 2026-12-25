@@ -30,7 +30,6 @@ int gui_crumbs_hit(const GuiCrumbsCfg *args);
 struct GuiCrumbsCfg
 {
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     unsigned int size;
     float x_f32;

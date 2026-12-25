@@ -20,8 +20,7 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -53,8 +52,7 @@ int program_main(int word_count, char **words)
     GuiStages stages = {0};
     cli_check(EMBED_CALL(gui_stages_autohide.init, GuiStagesAutohideCfg, .stages = &stages, .claim = &claim,
                          .sides_read = &sides, .side_menu_read = &side_menu, .docks_read = &docks, .frame = &frame,
-                         .base = &base, .palette = palette, .menubar = &s_menubar, .glyphs = &glyphs,
-                         .time_ms = 1000ULL),
+                         .base = &base, .palette = palette, .menubar = &s_menubar, .time_ms = 1000ULL),
               "the stages of the claim's slide are positioned");
     cli_check((stages.count >= 2u) && (stages.start_ms == 1000ULL) && (stages.end_ms > 1000ULL) &&
                   (stages.created_for == claim.sent),
@@ -90,7 +88,7 @@ int program_main(int word_count, char **words)
                   (claim.last_top == first->frame.claim.reveal_top),
               "the claim's slats are put back to where the first stage has them");
 
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

@@ -7,8 +7,8 @@
 // filter, which the CLI applies; Start with a required value missing draws the refusal and no run; Stop with no run
 // going does nothing; a run's lines are drawn in their spans' colors with the escape bytes gone, its end last; the pane
 // follows its last row as lines arrive; and the wheel scrolls no further than the last row fills the panel
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/runner/job_runs.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/run.h"
 #include "../cli/cli_check.h"
 
@@ -35,9 +35,8 @@ static void catalog_positioned(void)
                .required = 1);
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog, .text = "job.sh",
                .program = PROGRAM_BASH);
-    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma",
-                     .group = "sim", .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation",
-                     .opens = "");
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma", .group = "sim",
+                     .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation", .opens = "");
 }
 
 // the row `at` of the CLI's rows, its type into `type`: 1, or 0 past the last
@@ -75,8 +74,7 @@ static int command_ran(void *context, const char *name, const char *const *words
     (void)context;
     if ((count != 0u) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "job-start", .cap = 16ULL}))
     {
-        return EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = words[0], .path_out = NULL,
-                          .chosen_stays = 1) &&
+        return EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = words[0], .path_out = NULL, .chosen_stays = 1) &&
                EMBED_CALL(job_runs_run.start, JobRunsRunCfg, .root = ".");
     }
     return cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "stop", .cap = 16ULL}) &&
@@ -126,13 +124,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -164,7 +161,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Run", .tree = "");
+               .icons = &icons, .palette = palette, .title = "Run", .tree = "");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame);
     cli_check(rect_touched(&raster, (Rect){region.x, region.y, region.width, rows_top - region.y}, ground),
               "the head is drawn under the title in the panel");
@@ -206,10 +203,10 @@ int program_main(int word_count, char **words)
 
     // the head: the field takes the keys for the filter; Start refused; Stop with nothing going
     const Rect head = {region.x,
-                          rows_top - EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
-                                                .pane = &(GuiPaneCfg){.table = table, .frame = &frame},
-                                                .x = GUI_PANE_BOX + GUI_PANE_CHOICE + GUI_RUN_REFUSAL),
-                          region.width, 0};
+                       rows_top - EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
+                                             .pane = &(GuiPaneCfg){.table = table, .frame = &frame},
+                                             .x = GUI_PANE_BOX + GUI_PANE_CHOICE + GUI_RUN_REFUSAL),
+                       region.width, 0};
     const int scaled_box = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
                                       .pane = &(GuiPaneCfg){.table = table, .frame = &frame}, .x = GUI_PANE_BOX);
     const int scaled_choice = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
@@ -247,7 +244,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Run", .tree = "");
+               .icons = &icons, .palette = palette, .title = "Run", .tree = "");
     const int scaled_refusal = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
                                           .pane = &(GuiPaneCfg){.table = table, .frame = &frame}, .x = GUI_RUN_REFUSAL);
     cli_check(rect_reddened(&raster, (Rect){region.x, rows_top - scaled_refusal, region.width, scaled_refusal}),
@@ -273,7 +270,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Run", .tree = "");
+               .icons = &icons, .palette = palette, .title = "Run", .tree = "");
     const Rect line_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = line_row);
     cli_check(rect_reddened(&raster, line_rect), "the line's span is drawn in the red of the sixteen");
@@ -312,7 +309,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

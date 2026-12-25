@@ -71,7 +71,6 @@ typedef struct
     Work work;
     WindowFrame frame;
     Raster raster;
-    Glyphs glyphs;
     const Palette *palette;
     char key[NAME_MAX_LEN];
     char path[PATH_MAX_LEN];
@@ -111,15 +110,10 @@ static Rect place_read(void)
 static WorkCfg pointer_at(int x, int y, unsigned int mods)
 {
     const Rect place = place_read();
-    WorkCfg event = {.work = &s_check.work,
-                     .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs,
-                     .x = place.x + x,
-                     .y = place.y + y,
-                     .clicks = 1u,
-                     .mods = mods};
+    WorkCfg event = {
+        .work = &s_check.work, .frame = &s_check.frame, .x = place.x + x, .y = place.y + y, .clicks = 1u, .mods = mods};
     event.index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-                             .glyphs = &s_check.glyphs, .x = event.x, .y = event.y);
+                             .x = event.x, .y = event.y);
     return event;
 }
 
@@ -149,8 +143,7 @@ static void wheeled(int x, int y, int rows)
 // the key `name` to the view. 1 where the view took it
 static int key_sent(const char *name)
 {
-    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                      .glyphs = &s_check.glyphs, .name = name) != 0;
+    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .name = name) != 0;
 }
 
 // the command `name` of r2d run, as the menu, a key or the door runs it
@@ -384,8 +377,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

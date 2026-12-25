@@ -63,9 +63,8 @@ static void opened(const char *now, GuiEditor *editor)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const ViewInput sized = {.type = VIEW_SIZE, .rows = 20u, .columns = 80u};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &sized, .err_msg = &err_msg);
-    (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key,
-                     .head_given = 1, .head = s_head, .head_size = sizeof(s_head) - 1u, .each = head_stored_each,
-                     .context = NULL);
+    (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key, .head_given = 1,
+                     .head = s_head, .head_size = sizeof(s_head) - 1u, .each = head_stored_each, .context = NULL);
     editor->frame = cli_check_frame(s_key);
 }
 
@@ -105,13 +104,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -124,20 +122,18 @@ int program_main(int word_count, char **words)
     const Rect place = {0, 0, 800, 400};
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = 100);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     GuiEditor editor;
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &editor);
 
     // one line changed: the peek under it and its two rows
     opened("one\nTWO\nthree\nfour\nfive\n", &editor);
     cli_check(changes_count() == 1u, "the text has one change");
-    cli_check(cli_change_shown_at(s_key, 1ULL),
-              "the changed line's change is displayed");
+    cli_check(cli_change_shown_at(s_key, 1ULL), "the changed line's change is displayed");
     cli_check(!EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .x = 0),
               "a change just displayed has not settled");
-    EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .glyphs = &glyphs, .palette = palette,
-               .editor_read = &editor, .place = place, .bounds = place, .cell = cell, .scale = 100);
+    EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .palette = palette, .editor_read = &editor,
+               .place = place, .bounds = place, .cell = cell, .scale = 100);
     const Rect box = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
     cli_check((box.width > 0) && (box.y == 2 * GUI_CODE_LINE), "the box is under the changed line");
     cli_check(box.height == GUI_CHANGE_PEEK_HEAD + (2 * GUI_CHANGE_PEEK_ROW), "the box holds the head and two rows");
@@ -171,8 +167,7 @@ int program_main(int word_count, char **words)
     // the revert puts the last commit's text back as one step
     char edit_why[ERR_MSG_MAX_LEN];
     VerbaLinea edit_err = {edit_why, sizeof(edit_why), 0ULL};
-    cli_check(cli_change_shown_revert(s_key, &edit_err),
-              "the revert's edit is written into the view");
+    cli_check(cli_change_shown_revert(s_key, &edit_err), "the revert's edit is written into the view");
     cli_check(text_is(s_head), "the view's text is the last commit's again");
     const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &undo, .err_msg = &edit_err);
@@ -182,13 +177,10 @@ int program_main(int word_count, char **words)
     opened("ONE\ntwo\nthree\nfour\nFIVE\n", &editor);
     unsigned long long line = 99ULL;
     cli_check(changes_count() == 2u, "the text has two changes");
-    cli_check(cli_change_shown_at(s_key, 4ULL),
-              "the second change is displayed");
-    cli_check(cli_change_shown_step(s_key, 0ULL, 1, &line) &&
-                  (line == 0ULL),
+    cli_check(cli_change_shown_at(s_key, 4ULL), "the second change is displayed");
+    cli_check(cli_change_shown_step(s_key, 0ULL, 1, &line) && (line == 0ULL),
               "the next from the last wraps to the first");
-    cli_check(cli_change_shown_step(s_key, 0ULL, -1, &line) &&
-                  (line == 4ULL),
+    cli_check(cli_change_shown_step(s_key, 0ULL, -1, &line) && (line == 4ULL),
               "the previous from the first wraps to the last");
 
     // Escape closes the peek: no box drawn and none pressed
@@ -198,8 +190,8 @@ int program_main(int word_count, char **words)
     cli_check(
         !EMBED_CALL(gui_change_peek.hit, GuiChangePeekCfg, .x = box.x + 4, .y = added_row.y + 4, .action_out = &action),
         "a closed peek takes no press where its box was");
-    EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .glyphs = &glyphs, .palette = palette,
-               .editor_read = &editor, .place = place, .bounds = place, .cell = cell, .scale = 100);
+    EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .palette = palette, .editor_read = &editor,
+               .place = place, .bounds = place, .cell = cell, .scale = 100);
     const Rect closed = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
     cli_check(closed.width == 0, "a closed peek draws no box");
     cli_check(EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .x = 0),

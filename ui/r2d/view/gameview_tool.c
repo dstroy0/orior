@@ -60,9 +60,9 @@ void gameview_tool_laid(const GameviewToolCfg *args)
         {
             const char *const word = tool_word(at);
             const float wide =
-                (work->glyphs != NULL)
-                    ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs,
-                                 .face = FACE_HEAD, .size = size, .text = word,
+                EMBED_CALL(window_glyphs.ready, GlyphsCfg)
+                    ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = size,
+                                 .text = word,
                                  .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = TOOL_WORD_BYTES))
                     : 0.0f;
             // a word is a few dozen pixels wide, far inside an int

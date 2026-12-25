@@ -58,7 +58,6 @@ unsigned int top_menu_tools_hit(const TopMenuCfg *args);
 struct TopMenuRasterCfg
 {
     Raster *raster;
-    Glyphs *glyphs;
     Icons *icons;
     const Palette *palette;
     const WindowFrame *frame;

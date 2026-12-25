@@ -170,8 +170,7 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -224,8 +223,7 @@ int program_main(int word_count, char **words)
               "the joint of the hand shows a limit at each end of the turn of its frames, past it by the slack");
     memor.set(&(MemoriaCfg){
         .dst = raster.pixels, .val = 0, .bytes = (unsigned long long)raster.width * raster.height * sizeof(Color)});
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .palette = palette);
     const int left = panel_body(&frame, R2D_PANEL_SCENE).x + shown.view.x;
     const int top = panel_body(&frame, R2D_PANEL_SCENE).y + shown.view.y;
     // the middle of the bone of the arm lies inside the raster

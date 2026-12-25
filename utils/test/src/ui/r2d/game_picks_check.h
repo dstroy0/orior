@@ -37,7 +37,6 @@ typedef struct
 {
     Work work;
     WindowFrame frame;
-    Glyphs glyphs;
     Raster raster;
     char key[NAME_MAX_LEN];
     int place;
@@ -146,12 +145,11 @@ static inline void row_pressed(unsigned int at, unsigned int mods)
     const int x = body.x + body.width - 8;
     // a row of the check is far inside an int
     const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-                                          .glyphs = &s_check.glyphs, .x = x, .y = y);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .index = index, .x = x, .y = y, .mods = mods);
-    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .glyphs = &s_check.glyphs,
-               .x = x, .y = y);
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .index = index, .x = x,
+                     .y = y, .mods = mods);
+    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
     cli_check(index == R2D_GAMEVIEW_TREE_ROWS + at, "a row takes a press");
 }
 
@@ -267,8 +265,7 @@ static inline int picks_begun(const char *folder)
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

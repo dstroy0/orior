@@ -62,7 +62,6 @@ struct TipRasterCfg
 {
     Tip *tip;
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     Rect bounds;
     int scale;

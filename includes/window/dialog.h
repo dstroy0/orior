@@ -125,7 +125,6 @@ struct DialogAskCfg
 struct DialogWantCfg
 {
     const Dialog *dialog_read;
-    Glyphs *glyphs;
     int scale;
     unsigned int *width_pointer;
     unsigned int *height_pointer;
@@ -134,7 +133,6 @@ struct DialogWantCfg
 struct DialogWidthCfg
 {
     Dialog *dialog;
-    Glyphs *glyphs;
     unsigned int width;
     unsigned int height;
     int scale;
@@ -165,7 +163,6 @@ struct DialogDrawCfg
 {
     const Dialog *dialog_read;
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     const Raster *ground;
 };

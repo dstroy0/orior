@@ -75,7 +75,6 @@ int gui_tabs_hit(const GuiTabsGlyphsFrameCountCfg *args);
 unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args);
 struct GuiTabsGlyphsFrameCountCfg
 {
-    Glyphs *glyphs;
     const WindowFrame *frame;
     int x;
     int y;
@@ -86,7 +85,6 @@ struct GuiTabsGlyphsFrameCountCfg
 
 struct GuiTabsGlyphsFrameCfg
 {
-    Glyphs *glyphs;
     const WindowFrame *frame;
     Raster *raster;
     const Palette *palette;
@@ -96,7 +94,6 @@ struct GuiTabsGlyphsFrameCfg
 
 struct GuiTabsGlyphsCfg
 {
-    Glyphs *glyphs;
     const WindowFrame *frame;
     unsigned int at;
 };

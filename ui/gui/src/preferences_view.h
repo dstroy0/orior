@@ -69,7 +69,6 @@ typedef struct
     int pending;
     int system_scale;
     PaletteOwn palette_choice_own;
-    Glyphs *glyphs;
     PaletteOwn *palette_own;
     GuiChrome *chrome;
     const GuiPreferencesProgram *program;

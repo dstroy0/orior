@@ -133,6 +133,7 @@ EMBED_INLINE void preview_border(const PreviewCtx *args)
 // files than those that the glyphs last drew from. The next run that takes one reads it again from the files now chosen
 EMBED_INLINE void preview_faces_followed(const PreviewCtx *args)
 {
+    (void)args;
     const unsigned int changes = latex_faces_changes();
     if (changes == s_faces_changes)
     {
@@ -141,9 +142,9 @@ EMBED_INLINE void preview_faces_followed(const PreviewCtx *args)
     s_faces_changes = changes;
     for (unsigned int face = FACE_SERIF; face < WINDOW_FACES; face += 1u)
     {
-        EMBED_CALL(window_glyphs.face_free, GlyphsCfg, .glyphs = args->preview->glyphs, .face = face);
+        EMBED_CALL(window_glyphs.face_free, GlyphsCfg, .face = face);
     }
-    EMBED_CALL(window_glyphs.face_free, GlyphsCfg, .glyphs = args->preview->glyphs, .face = FACE_MATH);
+    EMBED_CALL(window_glyphs.face_free, GlyphsCfg, .face = FACE_MATH);
 }
 
 // The face of the pages `face` read, with each face that it falls back to. Each reads once, at the first run that takes
@@ -154,13 +155,12 @@ static void preview_page_faces_read(const PreviewCtx *args, unsigned int face)
     static const unsigned int s_heads[4] = {FACE_HEAD, FACE_HEAD_BOLD, FACE_HEAD_ITALIC, FACE_HEAD_BOLD_ITALIC};
     const unsigned int first = FACE_SERIF + (((face - FACE_SERIF) / 4u) * 4u);
     const unsigned int style = face - first;
-    Glyphs *const glyphs = args->preview->glyphs;
-    int had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = face);
+    int had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .face = face);
     if (style == 3u)
     {
-        had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = first + 1u) || had;
+        had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .face = first + 1u) || had;
     }
-    had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = first) || had;
+    had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .face = first) || had;
     if (had || (first == FACE_PAGE_CODE))
     {
         return;
@@ -170,10 +170,10 @@ static void preview_page_faces_read(const PreviewCtx *args, unsigned int face)
         preview_page_faces_read(args, FACE_PAGE_SANS + style);
         return;
     }
-    (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = s_heads[style]);
+    (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .face = s_heads[style]);
     if (style == 3u)
     {
-        (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = FACE_HEAD_BOLD);
+        (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .face = FACE_HEAD_BOLD);
     }
 }
 
@@ -197,7 +197,7 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
     if (math)
     {
         // the math face reads once, at the first run that takes it, and a run draws nothing without it
-        if (!EMBED_CALL(window_glyphs.math_read, GlyphsCfg, .glyphs = preview->glyphs))
+        if (!EMBED_CALL(window_glyphs.math_read, GlyphsCfg))
         {
             return;
         }
@@ -205,7 +205,7 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
     }
     else if (item->face == CLI_PREVIEW_FACE_SYMBOL)
     {
-        if (!EMBED_CALL(window_glyphs.symbol_read, GlyphsCfg, .glyphs = preview->glyphs))
+        if (!EMBED_CALL(window_glyphs.symbol_read, GlyphsCfg))
         {
             return;
         }
@@ -231,7 +231,7 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
         face = bold ? (italic ? FACE_HEAD_BOLD_ITALIC : FACE_HEAD_BOLD) : plain;
         if (face != FACE_HEAD)
         {
-            (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = preview->glyphs, .face = face);
+            (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .face = face);
         }
     }
     // A run on a page draws each glyph at its exact size, at its place to a quarter of a pixel. Thus its glyphs stand
@@ -250,12 +250,11 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
                              : (float)place.x;
     const int foot = math || ((item->flags & CLI_PREVIEW_FOOT) != 0u);
     const int baseline = foot ? place.y + place.height
-                              : EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = preview->glyphs,
-                                           .face = face, .size = size, .top = place.y, .pixel_height = place.height);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = preview->raster,
-                     .glyphs = preview->glyphs, .face = face, .size = size, .x_f32 = left, .y = baseline,
-                     .text = args->text, .length = item->length, .color = args->color, .clip = args->clip,
-                     .pitch = paged ? pitch : 0.0f);
+                              : EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = face, .size = size,
+                                           .top = place.y, .pixel_height = place.height);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = preview->raster, .face = face,
+                     .size = size, .x_f32 = left, .y = baseline, .text = args->text, .length = item->length,
+                     .color = args->color, .clip = args->clip, .pitch = paged ? pitch : 0.0f);
     const int one = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = 1);
     if ((item->flags & CLI_PREVIEW_STRIKE) != 0u)
     {

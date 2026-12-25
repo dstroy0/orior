@@ -7,9 +7,9 @@
 // its count and its latest records, and pressed again closes it; the pane's table draws the rows under the Runs group's
 // title and a press on a row lands on it; and no tree leaves no rows
 #include "../../../../../includes/file_defs/qry/qry_read.h"
+#include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/runs/qry.h"
-#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/runs.h"
 #include "../cli/cli_check.h"
 
@@ -73,13 +73,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -191,7 +190,7 @@ int program_main(int word_count, char **words)
                   (hit_row == 1u),
               "a press on the second row lands on the run");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Runs", .tree = "");
+               .palette = palette, .title = "Runs", .tree = "");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open, .root = s_root) &&
                   (EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 6u),
@@ -205,7 +204,7 @@ int program_main(int word_count, char **words)
                   row_is(0u, CLI_RUNS_ROW_EMPTY, NULL, &row),
               "another tree with no run lists one row that reads so");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Runs", .tree = "");
+               .palette = palette, .title = "Runs", .tree = "");
     cli_check(EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = NULL, .now_ms = 5000ULL, .displayed = 0) &&
                   (EMBED_CALL(cli_runs_pane.rows, CliRunsPaneCfg, .at = 0u) == 0u),
               "no tree leaves no rows");
@@ -213,7 +212,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

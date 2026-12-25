@@ -89,7 +89,6 @@ typedef struct
     Work work;
     WindowFrame frame;
     Raster raster;
-    Glyphs glyphs;
     const Palette *palette;
     char key[NAME_MAX_LEN];
     char path[PATH_MAX_LEN];
@@ -110,7 +109,7 @@ static void file_written(const char *relative, const char *text)
 // the work of the check, in the rectangle of the editor
 static WorkCfg work_made(void)
 {
-    return (WorkCfg){.frame = &s_check.frame, .rect = s_check.frame.editor, .glyphs = &s_check.glyphs};
+    return (WorkCfg){.frame = &s_check.frame, .rect = s_check.frame.editor};
 }
 
 // the panels of the game view
@@ -127,7 +126,7 @@ static void view_drawn(R2dGameEditorShown *shown)
                             .val = 0,
                             .bytes = (unsigned long long)s_check.raster.width * s_check.raster.height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-               .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
+               .raster = &s_check.raster, .icons = &s_icons, .palette = s_check.palette);
     const WorkCfg work = work_made();
     (void)gameview_laid(&work, shown);
 }
@@ -195,20 +194,18 @@ static unsigned int rect_pressed(Rect rect)
 {
     const int x = rect.x + (rect.width / 2);
     const int y = rect.y + (rect.height / 2);
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-                                          .glyphs = &s_check.glyphs, .x = x, .y = y);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .index = index, .x = x, .y = y, .clicks = 1u);
-    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .glyphs = &s_check.glyphs,
-               .x = x, .y = y);
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .index = index, .x = x,
+                     .y = y, .clicks = 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
     return index;
 }
 
 // the key `name` sent to the view. 1 where the view took it
 static int key_sent(const char *name)
 {
-    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                      .glyphs = &s_check.glyphs, .name = name) != 0;
+    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .name = name) != 0;
 }
 
 // 1 where the game takes the press of the key `name`. An arrow key that the game leaves moves the camera of the Scene
@@ -312,12 +309,11 @@ static unsigned int bar_pressed(unsigned int at, unsigned int mods)
                .shown = &shown, .rects_out = rects);
     const int x = rects[at].x + (rects[at].width / 2);
     const int y = rects[at].y + (rects[at].height / 2);
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
-                                          .glyphs = &s_check.glyphs, .x = x, .y = y);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .index = index, .x = x, .y = y, .mods = mods, .clicks = 1u);
-    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .glyphs = &s_check.glyphs,
-               .x = x, .y = y);
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .index = index, .x = x,
+                     .y = y, .mods = mods, .clicks = 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = x, .y = y);
     return index;
 }
 
@@ -334,8 +330,7 @@ static unsigned int scale_wheeled(int rows)
 {
     const Rect body = panels_laid().body[R2D_PANEL_SCENE];
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .x = body.x + (body.width / 2), .y = body.y + (body.height / 2),
-                     .rows = rows);
+                     .x = body.x + (body.width / 2), .y = body.y + (body.height / 2), .rows = rows);
     return scale_drawn();
 }
 
@@ -370,13 +365,11 @@ static void bar_scale_checked(void)
     const int x = body.x + (body.width / 2);
     const int y = body.y + (body.height / 2);
     const unsigned int before = scene_pixels(CLI_CHECK_HERO);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .index = 0u, .x = x, .y = y, .clicks = 1u);
-    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
-                     .glyphs = &s_check.glyphs, .x = x - 9000, .y = y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .index = 0u, .x = x,
+                     .y = y, .clicks = 1u);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = x - 9000, .y = y);
     const Color dragged = corner_drawn();
-    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .glyphs = &s_check.glyphs,
-               .x = x - 9000, .y = y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .x = x - 9000, .y = y);
     cli_check((before > 0u) && (dragged != ground), "a drag past the edge of the frame leaves the panel covered");
     cli_check((scale_wheeled(1) == fit + 1u) && (scale_wheeled(1) == fit) &&
                   (EMBED_CALL(gameview_bar.scale, GameviewBarCfg, .work = NULL) == 0u),
@@ -504,8 +497,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_check.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

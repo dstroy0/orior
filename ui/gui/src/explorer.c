@@ -307,7 +307,6 @@ static int explorer_current(const GuiPaneCfg *args)
 static void explorer_row_draw(const GuiPaneCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const WindowFrame *const frame = args->frame;
     const Rect rect = args->rect;
     const Rect clip = args->clip;
@@ -356,10 +355,10 @@ static void explorer_row_draw(const GuiPaneCfg *args)
     x += icon + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EXPLORER_ICON_GAP, .scale = scale);
     const unsigned int row_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = (int)GUI_PANE_ROW_SIZE, .scale = scale);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = FACE_HEAD, .size = row_size, .x_f32 = (float)x,
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                     .size = row_size, .top = rect.y, .pixel_height = rect.height),
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                     .size = row_size, .x_f32 = (float)x,
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = row_size,
+                                     .top = rect.y, .pixel_height = rect.height),
                      .text = node->name, .length = name_length,
                      .color = FRAME_FADED(args->palette->text, frame->side_share), .clip = clip);
 }
@@ -368,7 +367,6 @@ float gui_explorer_file_draw(const GuiExplorerFileCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     Raster *raster = pane->raster;
-    Glyphs *glyphs = pane->glyphs;
     const WindowFrame *const frame = pane->frame;
     const Rect rect = pane->rect;
     const int scale = frame->scale;
@@ -381,43 +379,42 @@ float gui_explorer_file_draw(const GuiExplorerFileCfg *args)
     const unsigned int mark_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                             .pixels = (int)GUI_EXPLORER_MARK_SIZE, .scale = scale);
     const unsigned long long mark_length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = GUI_EXPLORER_MARK_MAX});
-    const float mark_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                        .face = FACE_CODE_BOLD, .size = mark_size, .text = text, .length = mark_length);
-    (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_CODE_BOLD,
-        .size = mark_size, .x_f32 = (float)args->x + (((float)icon - mark_width) / 2.0f),
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE_BOLD,
-                        .size = mark_size, .top = rect.y, .pixel_height = rect.height),
-        .text = text, .length = mark_length,
-        .color = FRAME_FADED((color == GUI_EXPLORER_MARK_OWN)
-                                 ? own
-                                 : ((color != 0u) ? pane->palette->mark[color - 1u] : pane->palette->text_3),
-                             frame->side_share),
-        .clip = args->clip);
+    const float mark_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE_BOLD,
+                                        .size = mark_size, .text = text, .length = mark_length);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_CODE_BOLD,
+                     .size = mark_size, .x_f32 = (float)args->x + (((float)icon - mark_width) / 2.0f),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE_BOLD, .size = mark_size,
+                                     .top = rect.y, .pixel_height = rect.height),
+                     .text = text, .length = mark_length,
+                     .color =
+                         FRAME_FADED((color == GUI_EXPLORER_MARK_OWN)
+                                         ? own
+                                         : ((color != 0u) ? pane->palette->mark[color - 1u] : pane->palette->text_3),
+                                     frame->side_share),
+                     .clip = args->clip);
     const int x =
         args->x + icon +
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EXPLORER_ICON_GAP, .scale = scale);
     const unsigned int row_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = (int)GUI_PANE_ROW_SIZE, .scale = scale);
-    const float after =
-        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_HEAD,
-                   .size = row_size, .x_f32 = (float)x,
-                   .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                   .size = row_size, .top = rect.y, .pixel_height = rect.height),
-                   .text = args->name, .length = args->length, .color = FRAME_FADED(args->color, frame->side_share),
-                   .clip = args->clip);
+    const float after = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                                   .size = row_size, .x_f32 = (float)x,
+                                   .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD,
+                                                   .size = row_size, .top = rect.y, .pixel_height = rect.height),
+                                   .text = args->name, .length = args->length,
+                                   .color = FRAME_FADED(args->color, frame->side_share), .clip = args->clip);
     if (args->folder_length == 0ULL)
     {
         return after;
     }
     const unsigned int where_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                              .pixels = (int)GUI_EXPLORER_WHERE_SIZE, .scale = scale);
-    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                      .face = FACE_HEAD, .size = where_size,
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD,
+                      .size = where_size,
                       .x_f32 = after + (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                          .pixels = GUI_EXPLORER_WHERE_GAP, .scale = scale),
-                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                                      .size = where_size, .top = rect.y, .pixel_height = rect.height),
+                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = where_size,
+                                      .top = rect.y, .pixel_height = rect.height),
                       .text = args->folder, .length = args->folder_length,
                       .color = FRAME_FADED(pane->palette->text_3, frame->side_share), .clip = args->clip);
 }

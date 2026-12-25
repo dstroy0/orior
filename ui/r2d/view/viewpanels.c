@@ -66,15 +66,15 @@ static int panels_bounded(const WorkCfg *work, int wanted, int room)
 static int panels_tab_width(const WorkCfg *work, const char *name)
 {
     const int pads = 2 * panels_scaled(work, R2D_PANEL_PAD);
-    if (work->glyphs == NULL)
+    if (!EMBED_CALL(window_glyphs.ready, GlyphsCfg))
     {
         return pads;
     }
     // a text size is far inside an int, and a name of one word is a few dozen pixels
     const unsigned int size = (unsigned int)panels_scaled(work, (int)R2D_PANEL_TEXT_SIZE);
-    const float wide = EMBED_CALL(
-        glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD, .size = size,
-        .text = name, .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = R2D_PANEL_NAME_BYTES));
+    const float wide =
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD, .size = size, .text = name,
+                   .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = R2D_PANEL_NAME_BYTES));
     return (int)wide + 1 + pads;
 }
 
@@ -194,10 +194,10 @@ static void panels_tab_draw(const WorkCfg *work, Rect tab, const char *name, int
         panels_fill(work, tab, palette->surface);
         panels_fill(work, (Rect){tab.x, tab.y, tab.width, panels_scaled(work, 2)}, palette->tab_line);
     }
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
-                     .face = FACE_HEAD, .size = size, .x_f32 = (float)(tab.x + panels_scaled(work, R2D_PANEL_PAD)),
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = work->glyphs,
-                                     .face = FACE_HEAD, .size = size, .top = tab.y, .pixel_height = tab.height),
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .face = FACE_HEAD,
+                     .size = size, .x_f32 = (float)(tab.x + panels_scaled(work, R2D_PANEL_PAD)),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = tab.y,
+                                     .pixel_height = tab.height),
                      .text = name,
                      .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = R2D_PANEL_NAME_BYTES),
                      .color = on ? palette->text : palette->text_2,

@@ -166,8 +166,8 @@ static int hit_found(unsigned int index, Input *place)
     for (int y = editor.y; y < (editor.y + editor.height); y += 1)
     {
         *place = (Input){.type = INPUT_DOWN, .button = BUTTON_RIGHT, .x = editor.x + 90, .y = y};
-        if (EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_r2d.work, .frame = &s_r2d.frame,
-                       .glyphs = &s_r2d.glyphs, .x = place->x, .y = y) == index)
+        if (EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_r2d.work, .frame = &s_r2d.frame, .x = place->x,
+                       .y = y) == index)
         {
             return 1;
         }
@@ -281,7 +281,7 @@ static void rest_checked(void)
     place.y = s_r2d.frame.editor.y + s_r2d.frame.editor.height;
     while ((place.y > s_r2d.frame.editor.y) &&
            !EMBED_CALL(window_work.menu, WorkCfg, .work_read = &s_r2d.work, .frame = &s_r2d.frame,
-                       .glyphs = &s_r2d.glyphs, .index = WORK_NOTHING, .x = place.x, .y = place.y))
+                       .index = WORK_NOTHING, .x = place.x, .y = place.y))
     {
         place.y -= 1;
     }
@@ -296,8 +296,7 @@ static void rest_checked(void)
 // the move of the pointer to `x`, `y` while the view has the press
 static void work_moved_to(int x, int y)
 {
-    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &s_r2d.work, .frame = &s_r2d.frame, .glyphs = &s_r2d.glyphs,
-                     .x = x, .y = y);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &s_r2d.work, .frame = &s_r2d.frame, .x = x, .y = y);
 }
 
 // A press of the right button at `from` with the keys `mods`, a move by `across` and `down`, and the release there. The
@@ -333,15 +332,10 @@ static int rows_found(const char *const *rows, unsigned int count)
 static void clicked(unsigned int button, Input at)
 {
     menus_close(&(MenusCfg){.level = 0u});
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_r2d.work, .frame = &s_r2d.frame,
-                                          .glyphs = &s_r2d.glyphs, .x = at.x, .y = at.y);
-    const WorkCfg press = {.work = &s_r2d.work,
-                           .frame = &s_r2d.frame,
-                           .glyphs = &s_r2d.glyphs,
-                           .index = index,
-                           .x = at.x,
-                           .y = at.y,
-                           .clicks = 1u};
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_r2d.work, .frame = &s_r2d.frame, .x = at.x, .y = at.y);
+    const WorkCfg press = {
+        .work = &s_r2d.work, .frame = &s_r2d.frame, .index = index, .x = at.x, .y = at.y, .clicks = 1u};
     if (button == BUTTON_MIDDLE)
     {
         (void)window_work.middle_press(&press);
@@ -481,8 +475,7 @@ int program_main(int word_count, char **words)
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_r2d.glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);

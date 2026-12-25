@@ -5,9 +5,9 @@
 // order of x, a press finds the crumb under it and none in a gap; the row cut short leaves out the crumbs that do not
 // fit whole; a folder's crumb lists its entries, each opening its path, and a declaration's its neighbors, each going
 // to its line; and with the setting off nothing is positioned
+#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
-#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../ui/gui/src/crumbs.h"
 #include "../cli/cli_check.h"
 
@@ -73,13 +73,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -114,9 +113,8 @@ int program_main(int word_count, char **words)
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 12, .scale = 100);
     const Rect wide = {0, 0, 900, 40};
-    const float after =
-        EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = &raster, .glyphs = &glyphs, .palette = palette,
-                   .size = size, .x_f32 = 10.0f, .baseline = 26, .clip = wide, .scale = 100);
+    const float after = EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = &raster, .palette = palette, .size = size,
+                                   .x_f32 = 10.0f, .baseline = 26, .clip = wide, .scale = 100);
     cli_check((EMBED_CALL(gui_crumbs.count, GuiCrumbsCfg, .index = 0u) == 5u) && (after > 10.0f),
               "every crumb is positioned in a wide row");
     int ordered = 1;
@@ -139,8 +137,8 @@ int program_main(int word_count, char **words)
     // a row cut short: the crumbs that fit whole, none drawn in part
     const Rect second = EMBED_CALL(gui_crumbs.place, GuiCrumbsCfg, .index = 1u);
     const Rect narrow = {0, 0, second.x + second.width + 4, 40};
-    (void)EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = NULL, .glyphs = &glyphs, .palette = palette, .size = size,
-                     .x_f32 = 10.0f, .baseline = 26, .clip = narrow, .scale = 100);
+    (void)EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = NULL, .palette = palette, .size = size, .x_f32 = 10.0f,
+                     .baseline = 26, .clip = narrow, .scale = 100);
     const Rect last = EMBED_CALL(gui_crumbs.place, GuiCrumbsCfg, .index = 1u);
     cli_check((EMBED_CALL(gui_crumbs.count, GuiCrumbsCfg, .index = 0u) == 2u) &&
                   (last.x + last.width <= narrow.x + narrow.width),
@@ -165,8 +163,7 @@ int program_main(int word_count, char **words)
             own_row(0u, &own_first, own_first_text) && own_row(1u, &own_second, own_second_text) &&
             cellul.eq(&(CatenaFinitaCfg){
                 .src = own_first.command, .cap = POOL_BYTES, .other = "symbol-go", .other_cap = 10u}) &&
-            cellul.eq(
-                &(CatenaFinitaCfg){.src = own_first.label, .cap = POOL_BYTES, .other = "put", .other_cap = 4u}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = own_first.label, .cap = POOL_BYTES, .other = "put", .other_cap = 4u}) &&
             cellul.eq(
                 &(CatenaFinitaCfg){.src = own_second.label, .cap = POOL_BYTES, .other = "take", .other_cap = 5u}) &&
             cellul.eq(&(CatenaFinitaCfg){.src = own_second.args, .cap = POOL_BYTES, .other = "6", .other_cap = 2u}),
@@ -174,9 +171,8 @@ int program_main(int word_count, char **words)
 
     // the setting off: nothing positioned and the row's x unmoved
     EMBED_CALL(cli_crumbs.displayed_set, CliCrumbsCfg, .on = 0);
-    const float bare =
-        EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = &raster, .glyphs = &glyphs, .palette = palette,
-                   .size = size, .x_f32 = 10.0f, .baseline = 26, .clip = wide, .scale = 100);
+    const float bare = EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = &raster, .palette = palette, .size = size,
+                                  .x_f32 = 10.0f, .baseline = 26, .clip = wide, .scale = 100);
     cli_check((EMBED_CALL(gui_crumbs.count, GuiCrumbsCfg, .index = 0u) == 0u) && (bare == 10.0f) &&
                   (EMBED_CALL(cli_crumbs.rows, CliCrumbsCfg, .at = 0u) == 0u),
               "with the setting off no crumb is positioned");

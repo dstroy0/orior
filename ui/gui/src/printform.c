@@ -78,13 +78,13 @@ EMBED_INLINE float printform_text(const PrintformCtx *args)
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(printform_scaled, PrintformCtx, .work = work, .pixels = (int)GUI_PRINTFORM_SIZE);
-    return EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
-        .face = FACE_HEAD, .size = size, .x_f32 = args->x_f32,
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = work->glyphs, .face = FACE_HEAD,
-                        .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
-        .text = args->text, .length = args->length, .color = args->color,
-        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .face = FACE_HEAD,
+                      .size = size, .x_f32 = args->x_f32,
+                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
+                                      .top = args->rect.y, .pixel_height = args->rect.height),
+                      .text = args->text, .length = args->length, .color = args->color,
+                      .clip =
+                          EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
 }
 
 // `rect` filled with `color` inside the view

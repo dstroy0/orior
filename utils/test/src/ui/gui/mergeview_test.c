@@ -45,8 +45,7 @@ static int file_reads(const char *root, const char *relative, const char *requir
     unsigned long long size = 0ULL;
     unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                             .size_pointer = &size, .owner = g_checks_owner);
-    const int same = (bytes != NULL) &&
-                     (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
+    const int same = (bytes != NULL) && (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = required, .bytes = size}) == 0);
     g_platform_guard->buf_release(bytes, g_checks_owner);
     return same;
@@ -104,13 +103,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -171,33 +169,47 @@ int program_main(int word_count, char **words)
               "the raster is taken");
     Work work = {.open = gui_mergeview_work_table(), .scroll = 0u};
     const Rect rect = {0, 0, 1200, 600};
-    const WorkCfg drawn = {.work = &work, .work_read = &work, .frame = &frame, .raster = &raster,
-                              .glyphs = &glyphs, .palette = palette, .rect = rect};
+    const WorkCfg drawn = {
+        .work = &work, .work_read = &work, .frame = &frame, .raster = &raster, .palette = palette, .rect = rect};
     gui_mergeview_work_table()->draw(&drawn);
     // the body starts under the bar; each row has its height, and the middle column is the second third
     const int body = GUI_MERGEVIEW_BAR;
     const int middle = 400 + 300;
-    const Color stripes_row = raster.pixels[((unsigned int)(body + (2 * GUI_MERGEVIEW_ROW) + 6) * raster.width) +
-                                               (unsigned int)middle];
+    const Color stripes_row =
+        raster.pixels[((unsigned int)(body + (2 * GUI_MERGEVIEW_ROW) + 6) * raster.width) + (unsigned int)middle];
     const Color shared_row = raster.pixels[((unsigned int)(body + 6) * raster.width) + (unsigned int)middle];
     cli_check(stripes_row != shared_row, "the open result's row is drawn otherwise than a shared row");
     unsigned int index = 0u;
     // the head's buttons sit in the middle column's center; "Both" is the second of four
-    const WorkCfg pointed = {.work = &work, .work_read = &work, .frame = &frame, .raster = &raster,
-                                .glyphs = &glyphs, .palette = palette, .rect = rect, .x = middle,
-                                .y = body + GUI_MERGEVIEW_ROW + (GUI_MERGEVIEW_ROW / 2), .index_out = &index};
-    cli_check(gui_mergeview_work_table()->hit(&pointed) && (index >= GUI_MERGEVIEW_TAKES) && (index < GUI_MERGEVIEW_ROWS) &&
-                  (((index - GUI_MERGEVIEW_TAKES) / GUI_MERGEVIEW_ACTIONS) == 0u),
+    const WorkCfg pointed = {.work = &work,
+                             .work_read = &work,
+                             .frame = &frame,
+                             .raster = &raster,
+                             .palette = palette,
+                             .rect = rect,
+                             .x = middle,
+                             .y = body + GUI_MERGEVIEW_ROW + (GUI_MERGEVIEW_ROW / 2),
+                             .index_out = &index};
+    cli_check(gui_mergeview_work_table()->hit(&pointed) && (index >= GUI_MERGEVIEW_TAKES) &&
+                  (index < GUI_MERGEVIEW_ROWS) && (((index - GUI_MERGEVIEW_TAKES) / GUI_MERGEVIEW_ACTIONS) == 0u),
               "a point in the middle of the first head is on one of its buttons");
-    const WorkCfg pressed = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect,
-                                .index = GUI_MERGEVIEW_TAKES + 0u, .command_run = command_ran};
+    const WorkCfg pressed = {.work = &work,
+                             .work_read = &work,
+                             .frame = &frame,
+                             .rect = rect,
+                             .index = GUI_MERGEVIEW_TAKES + 0u,
+                             .command_run = command_ran};
     cli_check((gui_mergeview_work_table()->press(&pressed) == WORK_TAKEN) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 1u) &&
                   EMBED_CALL(cli_merge.row, CliMergeCfg, .at = 2u, .row_out = &line) &&
                   text_is(line.text[1], line.length[1], "two main"),
               "Yours settles the first conflict, and its result is the first branch's line");
-    const WorkCfg resolve = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect,
-                                .index = GUI_MERGEVIEW_RESOLVE, .command_run = command_ran};
+    const WorkCfg resolve = {.work = &work,
+                             .work_read = &work,
+                             .frame = &frame,
+                             .rect = rect,
+                             .index = GUI_MERGEVIEW_RESOLVE,
+                             .command_run = command_ran};
     cli_check((gui_mergeview_work_table()->press(&resolve) == WORK_TAKEN) && !cli_compare_commands_resolved_taken(path),
               "Mark Resolved does nothing while a conflict stays open");
 
@@ -206,8 +218,8 @@ int program_main(int word_count, char **words)
               "Edit begins the reader's text of the second conflict");
     const WorkCfg backspace = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .name = "Backspace"};
     const WorkCfg enter = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .name = "Enter"};
-    const WorkCfg typed = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .text = "ine both",
-                              .length = 8ULL};
+    const WorkCfg typed = {
+        .work = &work, .work_read = &work, .frame = &frame, .rect = rect, .text = "ine both", .length = 8ULL};
     // The text begins as both sides, "nine main", a line's end and "NINE", 14 bytes. Thirteen Backspaces leave "n",
     // and the typed text then gives "nine both"
     for (unsigned int at = 0u; at < 13u; at += 1u)
@@ -216,8 +228,8 @@ int program_main(int word_count, char **words)
     }
     (void)gui_mergeview_work_table()->text(&typed);
     (void)gui_mergeview_work_table()->key(&enter);
-    const WorkCfg typed_more = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .text = "and more",
-                                   .length = 8ULL};
+    const WorkCfg typed_more = {
+        .work = &work, .work_read = &work, .frame = &frame, .rect = rect, .text = "and more", .length = 8ULL};
     (void)gui_mergeview_work_table()->text(&typed_more);
     const unsigned int second = EMBED_CALL(cli_merge.head, CliMergeCfg, .at = 1u);
     CliMergeRow written;
@@ -232,7 +244,8 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(cli_merge.writing, CliMergeCfg, .at = 0u) == CLI_MERGE_NONE) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 0u),
               "Escape ends the reader's text, which the conflict keeps, and none stays open");
-    cli_check((gui_mergeview_work_table()->press(&resolve) == WORK_CLOSES) && cli_compare_commands_resolved_taken(path) &&
+    cli_check((gui_mergeview_work_table()->press(&resolve) == WORK_CLOSES) &&
+                  cli_compare_commands_resolved_taken(path) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = PATH_MAX_LEN}),
               "Mark Resolved writes the file and closes the view");
     gui_mergeview_work_table()->close(&drawn);

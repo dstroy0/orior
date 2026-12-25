@@ -32,16 +32,17 @@ static unsigned int glyphs_size_key(unsigned int size, float pitch, unsigned int
     return GLYPHS_EXACT | (((unsigned int)arith_round_f32(pitch * 64.0f)) << 2u) | (phase & 3u);
 }
 
+// The glyph cache of the program. Each call of this file reads and writes it.
+static Glyphs s_glyphs;
+
 typedef struct
 {
-    Glyphs *glyphs;
     unsigned int face;
     unsigned int glyph;
     unsigned int size;
     FontContours *contours;
     float reach;
     unsigned int cover;
-    const Glyphs *glyphs_read;
     RasterMask *mask_bits;
     unsigned int character;
     Color color;
@@ -56,7 +57,7 @@ typedef struct
 EMBED_INLINE int glyphs_face_read(const GlyphsCtx *args)
 {
     unsigned long long size = 0ULL;
-    if (!args->glyphs->faces->size(args->face, &size))
+    if (!s_glyphs.faces->size(args->face, &size))
     {
         return 0;
     }
@@ -68,12 +69,12 @@ EMBED_INLINE int glyphs_face_read(const GlyphsCtx *args)
                                            .bytes = data_bytes + ranges_bytes);
     unsigned int (*const ranges)[3] = (unsigned int (*)[3])(void *)EMBED_CALL(
         block_part.span, BlockPartCfg, .part = BLOCK_GLYPH_WORK, .bytes = ranges_bytes);
-    if ((data == NULL) || (ranges == NULL) || !args->glyphs->faces->read(args->face, data, size))
+    if ((data == NULL) || (ranges == NULL) || !s_glyphs.faces->read(args->face, data, size))
     {
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = data + size, .val = 0, .bytes = GLYPHS_FILE_SLACK});
-    Font *const font = &args->glyphs->face[args->face];
+    Font *const font = &s_glyphs.face[args->face];
     if (!EMBED_CALL(font_data.read, FontDataCfg, .font_out = font, .data = data, .size = size, .ranges = ranges))
     {
         return 0;
@@ -83,35 +84,37 @@ EMBED_INLINE int glyphs_face_read(const GlyphsCtx *args)
     unsigned int (*const saved)[3] = (unsigned int (*)[3])(void *)(data + data_bytes);
     memor.cpy(&(MemoriaCfg){.dst = saved, .src = ranges, .bytes = bytes});
     font->range = saved;
-    args->glyphs->data[args->face] = data;
-    args->glyphs->data_size[args->face] = size;
+    s_glyphs.data[args->face] = data;
+    s_glyphs.data_size[args->face] = size;
     return 1;
 }
 
 // the cache emptied: every entry's coverage mask freed and every entry marked unused
 EMBED_INLINE void glyphs_clear(const GlyphsCtx *args)
 {
+    (void)args;
     for (unsigned int at = 0u; at < GLYPH_CACHE_ENTRIES; at += 1u)
     {
-        CachedGlyph *const entry = &args->glyphs->entry[at];
+        CachedGlyph *const entry = &s_glyphs.entry[at];
         if (entry->used)
         {
             entry->mask_bits.cover = NULL;
             entry->used = 0;
         }
     }
-    args->glyphs->cached = 0u;
-    args->glyphs->entry_order.ordered = 0u;
-    args->glyphs->entry_order.run_count = 0u;
-    args->glyphs->masks_used = 0ULL;
+    s_glyphs.cached = 0u;
+    s_glyphs.entry_order.ordered = 0u;
+    s_glyphs.entry_order.run_count = 0u;
+    s_glyphs.masks_used = 0ULL;
 }
 
 // the cells emptied: every cell's lanes given back and every cell marked unused
 EMBED_INLINE void glyphs_cells_clear(const GlyphsCtx *args)
 {
+    (void)args;
     for (unsigned int at = 0u; at < CELL_CACHE_ENTRIES; at += 1u)
     {
-        GlyphCell *const cell = &args->glyphs->cell[at];
+        GlyphCell *const cell = &s_glyphs.cell[at];
         if (cell->used)
         {
             cell->red_blue = NULL;
@@ -120,24 +123,24 @@ EMBED_INLINE void glyphs_cells_clear(const GlyphsCtx *args)
             cell->used = 0;
         }
     }
-    args->glyphs->celled = 0u;
-    args->glyphs->cell_order.ordered = 0u;
-    args->glyphs->cell_order.run_count = 0u;
-    args->glyphs->cells_used = 0ULL;
+    s_glyphs.celled = 0u;
+    s_glyphs.cell_order.ordered = 0u;
+    s_glyphs.cell_order.run_count = 0u;
+    s_glyphs.cells_used = 0ULL;
     // the ASCII tables point into the cells: they go with them
-    memor.set(&(MemoriaCfg){.dst = args->glyphs->ascii, .val = 0, .bytes = sizeof(args->glyphs->ascii)});
+    memor.set(&(MemoriaCfg){.dst = s_glyphs.ascii, .val = 0, .bytes = sizeof(s_glyphs.ascii)});
 }
 
 int glyphs_init(const GlyphsCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->glyphs, .val = 0, .bytes = sizeof(*args->glyphs)});
-    args->glyphs->faces = args->faces;
+    memor.set(&(MemoriaCfg){.dst = &s_glyphs, .val = 0, .bytes = sizeof(s_glyphs)});
+    s_glyphs.faces = args->faces;
     // the outline, the entries of the cache, the cells and the two orders of their keys lie in the tables part of the
     // block. They are one after another on word boundaries. An order holds the places of its cache, then its run and
     // the room of its sort
-    const unsigned long long contours_bytes = (sizeof(*args->glyphs->contours) + 7ULL) & ~7ULL;
-    const unsigned long long entries_bytes = (GLYPH_CACHE_ENTRIES * sizeof(*args->glyphs->entry) + 7ULL) & ~7ULL;
-    const unsigned long long cells_bytes = (CELL_CACHE_ENTRIES * sizeof(*args->glyphs->cell) + 7ULL) & ~7ULL;
+    const unsigned long long contours_bytes = (sizeof(*s_glyphs.contours) + 7ULL) & ~7ULL;
+    const unsigned long long entries_bytes = (GLYPH_CACHE_ENTRIES * sizeof(*s_glyphs.entry) + 7ULL) & ~7ULL;
+    const unsigned long long cells_bytes = (CELL_CACHE_ENTRIES * sizeof(*s_glyphs.cell) + 7ULL) & ~7ULL;
     const unsigned long long entry_order_bytes =
         ((GLYPH_CACHE_ENTRIES + (2ULL * GLYPH_RUN)) * sizeof(WindowGlyphPlace) + 7ULL) & ~7ULL;
     const unsigned long long cell_order_bytes = (CELL_CACHE_ENTRIES + (2ULL * GLYPH_RUN)) * sizeof(WindowGlyphPlace);
@@ -150,29 +153,27 @@ int glyphs_init(const GlyphsCfg *args)
         mmgr_line_put(args->err_msg, "the cells the window's glyphs are retained in could not be taken");
         return 0;
     }
-    args->glyphs->contours = (FontContours *)(void *)tables;
-    args->glyphs->entry = (CachedGlyph *)(void *)(tables + contours_bytes);
-    args->glyphs->cell = (GlyphCell *)(void *)(tables + contours_bytes + entries_bytes);
+    s_glyphs.contours = (FontContours *)(void *)tables;
+    s_glyphs.entry = (CachedGlyph *)(void *)(tables + contours_bytes);
+    s_glyphs.cell = (GlyphCell *)(void *)(tables + contours_bytes + entries_bytes);
     WindowGlyphPlace *const entry_places =
         (WindowGlyphPlace *)(void *)(tables + contours_bytes + entries_bytes + cells_bytes);
     WindowGlyphPlace *const cell_places =
         (WindowGlyphPlace *)(void *)(tables + contours_bytes + entries_bytes + cells_bytes + entry_order_bytes);
-    args->glyphs->entry_order = (GlyphOrder){entry_places, 0u, entry_places + GLYPH_CACHE_ENTRIES, 0u,
-                                             entry_places + GLYPH_CACHE_ENTRIES + GLYPH_RUN};
-    args->glyphs->cell_order = (GlyphOrder){cell_places, 0u, cell_places + CELL_CACHE_ENTRIES, 0u,
-                                            cell_places + CELL_CACHE_ENTRIES + GLYPH_RUN};
-    memor.set(&(MemoriaCfg){.dst = args->glyphs->contours, .val = 0, .bytes = sizeof(*args->glyphs->contours)});
-    memor.set(&(MemoriaCfg){
-        .dst = args->glyphs->entry, .val = 0, .bytes = GLYPH_CACHE_ENTRIES * sizeof(*args->glyphs->entry)});
-    memor.set(
-        &(MemoriaCfg){.dst = args->glyphs->cell, .val = 0, .bytes = CELL_CACHE_ENTRIES * sizeof(*args->glyphs->cell)});
+    s_glyphs.entry_order = (GlyphOrder){entry_places, 0u, entry_places + GLYPH_CACHE_ENTRIES, 0u,
+                                        entry_places + GLYPH_CACHE_ENTRIES + GLYPH_RUN};
+    s_glyphs.cell_order = (GlyphOrder){cell_places, 0u, cell_places + CELL_CACHE_ENTRIES, 0u,
+                                       cell_places + CELL_CACHE_ENTRIES + GLYPH_RUN};
+    memor.set(&(MemoriaCfg){.dst = s_glyphs.contours, .val = 0, .bytes = sizeof(*s_glyphs.contours)});
+    memor.set(&(MemoriaCfg){.dst = s_glyphs.entry, .val = 0, .bytes = GLYPH_CACHE_ENTRIES * sizeof(*s_glyphs.entry)});
+    memor.set(&(MemoriaCfg){.dst = s_glyphs.cell, .val = 0, .bytes = CELL_CACHE_ENTRIES * sizeof(*s_glyphs.cell)});
     for (unsigned int face = FACE_CODE; face <= FACE_CODE_BOLD_ITALIC; face += 1u)
     {
-        args->glyphs->has[face] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = args->glyphs, .face = face);
+        s_glyphs.has[face] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .face = face);
     }
-    args->glyphs->has[FACE_HEAD] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = args->glyphs, .face = FACE_HEAD);
-    args->glyphs->has[FACE_TEXT] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = args->glyphs, .face = FACE_TEXT);
-    if (!args->glyphs->has[FACE_CODE])
+    s_glyphs.has[FACE_HEAD] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .face = FACE_HEAD);
+    s_glyphs.has[FACE_TEXT] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .face = FACE_TEXT);
+    if (!s_glyphs.has[FACE_CODE])
     {
         window_glyphs.free(args);
         mmgr_line_put(args->err_msg, "the system has no monospace font the window reads");
@@ -194,35 +195,48 @@ static void glyphs_sheets_released(Glyphs *glyphs)
     glyphs->pen_sheet_size = 0u;
 }
 
+int glyphs_ready(const GlyphsCfg *args)
+{
+    (void)args;
+    return s_glyphs.entry != NULL;
+}
+
+const Glyphs *glyphs_cache_read(const GlyphsCfg *args)
+{
+    (void)args;
+    return &s_glyphs;
+}
+
 void glyphs_free(const GlyphsCfg *args)
 {
-    glyphs_sheets_released(args->glyphs);
-    if (args->glyphs->entry != NULL)
+    (void)args;
+    glyphs_sheets_released(&s_glyphs);
+    if (s_glyphs.entry != NULL)
     {
-        EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = args->glyphs);
+        EMBED_CALL(glyphs_clear, GlyphsCtx);
     }
-    if (args->glyphs->cell != NULL)
+    if (s_glyphs.cell != NULL)
     {
-        EMBED_CALL(glyphs_cells_clear, GlyphsCtx, .glyphs = args->glyphs);
+        EMBED_CALL(glyphs_cells_clear, GlyphsCtx);
     }
-    args->glyphs->entry = NULL;
-    args->glyphs->cell = NULL;
-    args->glyphs->contours = NULL;
+    s_glyphs.entry = NULL;
+    s_glyphs.cell = NULL;
+    s_glyphs.contours = NULL;
     for (unsigned int face = 0u; face < WINDOW_FACES; face += 1u)
     {
-        args->glyphs->has[face] = 0;
-        args->glyphs->data[face] = NULL;
-        args->glyphs->styled_looked[face] = 0;
+        s_glyphs.has[face] = 0;
+        s_glyphs.data[face] = NULL;
+        s_glyphs.styled_looked[face] = 0;
     }
     // the faces read on demand look for their files again after the next init
-    args->glyphs->symbol_looked = 0;
-    args->glyphs->math_looked = 0;
-    args->glyphs->pens = 0u;
+    s_glyphs.symbol_looked = 0;
+    s_glyphs.math_looked = 0;
+    s_glyphs.pens = 0u;
 }
 
 int glyphs_pen_put(const GlyphsPenCfg *args)
 {
-    Glyphs *const glyphs = args->glyphs;
+    Glyphs *const glyphs = &s_glyphs;
     const size_t length =
         (args->tag != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->tag, .cap = FONT_PROGRAM_TAG) : 0u;
     if ((args->count > PEN_FACES) ||
@@ -232,8 +246,8 @@ int glyphs_pen_put(const GlyphsPenCfg *args)
         return 0;
     }
     // the masks and the cells of the faces that go are not valid after the call
-    EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = glyphs);
-    EMBED_CALL(glyphs_cells_clear, GlyphsCtx, .glyphs = glyphs);
+    EMBED_CALL(glyphs_clear, GlyphsCtx);
+    EMBED_CALL(glyphs_cells_clear, GlyphsCtx);
     glyphs_sheets_released(glyphs);
     memor.set(&(MemoriaCfg){.dst = glyphs->pen, .val = 0, .bytes = sizeof(glyphs->pen)});
     memor.cpy(&(MemoriaCfg){.dst = glyphs->pen, .src = args->programs, .bytes = args->count * sizeof(glyphs->pen[0])});
@@ -246,24 +260,25 @@ int glyphs_pen_put(const GlyphsPenCfg *args)
 
 int glyphs_head_bold_read(const GlyphsCfg *args)
 {
-    if (args->glyphs->has[FACE_HEAD_BOLD])
+    (void)args;
+    if (s_glyphs.has[FACE_HEAD_BOLD])
     {
         return 0;
     }
-    args->glyphs->has[FACE_HEAD_BOLD] =
-        EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = args->glyphs, .face = FACE_HEAD_BOLD);
-    return args->glyphs->has[FACE_HEAD_BOLD];
+    s_glyphs.has[FACE_HEAD_BOLD] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .face = FACE_HEAD_BOLD);
+    return s_glyphs.has[FACE_HEAD_BOLD];
 }
 
 void glyphs_head_bold_free(const GlyphsCfg *args)
 {
+    (void)args;
     // the masks of its characters go with it. The call lets go of each mask, and the code draws the others again when a
     // caller asks for them
-    EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = args->glyphs);
+    EMBED_CALL(glyphs_clear, GlyphsCtx);
     // its file and ranges lie in the segment of the face in the block. The next read of the face takes them again
-    args->glyphs->has[FACE_HEAD_BOLD] = 0;
-    args->glyphs->styled_looked[FACE_HEAD_BOLD] = 0;
-    args->glyphs->data[FACE_HEAD_BOLD] = NULL;
+    s_glyphs.has[FACE_HEAD_BOLD] = 0;
+    s_glyphs.styled_looked[FACE_HEAD_BOLD] = 0;
+    s_glyphs.data[FACE_HEAD_BOLD] = NULL;
 }
 
 void glyphs_face_free(const GlyphsCfg *args)
@@ -274,42 +289,45 @@ void glyphs_face_free(const GlyphsCfg *args)
     }
     // the masks and the cells of its characters go with it, and the code draws the others again when a caller asks
     // for them. Its file and ranges lie in the segment of the face in the block, and the next read takes them again
-    EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = args->glyphs);
-    EMBED_CALL(glyphs_cells_clear, GlyphsCtx, .glyphs = args->glyphs);
-    args->glyphs->has[args->face] = 0;
-    args->glyphs->styled_looked[args->face] = 0;
-    args->glyphs->data[args->face] = NULL;
-    args->glyphs->math_looked = (args->face == FACE_MATH) ? 0 : args->glyphs->math_looked;
+    EMBED_CALL(glyphs_clear, GlyphsCtx);
+    EMBED_CALL(glyphs_cells_clear, GlyphsCtx);
+    s_glyphs.has[args->face] = 0;
+    s_glyphs.styled_looked[args->face] = 0;
+    s_glyphs.data[args->face] = NULL;
+    s_glyphs.math_looked = (args->face == FACE_MATH) ? 0 : s_glyphs.math_looked;
 }
 
 // the symbol face, read from the file that the system of the caller holds for it. The call looks for it once. The
 // result is 1 where the read succeeds
 EMBED_INLINE int glyphs_symbol_read(const GlyphsCtx *args)
 {
-    Glyphs *const glyphs = args->glyphs;
+    (void)args;
+    Glyphs *const glyphs = &s_glyphs;
     if (glyphs->symbol_looked)
     {
         return glyphs->has[FACE_SYMBOL];
     }
     glyphs->symbol_looked = 1;
-    glyphs->has[FACE_SYMBOL] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = glyphs, .face = FACE_SYMBOL);
+    glyphs->has[FACE_SYMBOL] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .face = FACE_SYMBOL);
     return glyphs->has[FACE_SYMBOL];
 }
 
 int glyphs_symbol_had(const GlyphsCfg *args)
 {
-    return EMBED_CALL(glyphs_symbol_read, GlyphsCtx, .glyphs = args->glyphs);
+    (void)args;
+    return EMBED_CALL(glyphs_symbol_read, GlyphsCtx);
 }
 
 int glyphs_math_read(const GlyphsCfg *args)
 {
-    Glyphs *const glyphs = args->glyphs;
+    (void)args;
+    Glyphs *const glyphs = &s_glyphs;
     if (glyphs->math_looked)
     {
         return glyphs->has[FACE_MATH];
     }
     glyphs->math_looked = 1;
-    glyphs->has[FACE_MATH] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = glyphs, .face = FACE_MATH);
+    glyphs->has[FACE_MATH] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .face = FACE_MATH);
     return glyphs->has[FACE_MATH];
 }
 
@@ -323,7 +341,7 @@ static unsigned int glyphs_page_family(unsigned int face)
 
 int glyphs_styled_read(const GlyphsCfg *args)
 {
-    Glyphs *const glyphs = args->glyphs;
+    Glyphs *const glyphs = &s_glyphs;
     const unsigned int face = args->face;
     const int head = (face == FACE_HEAD_BOLD) || (face == FACE_HEAD_ITALIC) || (face == FACE_HEAD_BOLD_ITALIC);
     if (!head && (glyphs_page_family(face) == WINDOW_FACES))
@@ -335,7 +353,7 @@ int glyphs_styled_read(const GlyphsCfg *args)
         return glyphs->has[face];
     }
     glyphs->styled_looked[face] = 1;
-    glyphs->has[face] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = glyphs, .face = face);
+    glyphs->has[face] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .face = face);
     return glyphs->has[face];
 }
 
@@ -343,44 +361,44 @@ unsigned int window_face_had(const GlyphsFaceCfg *args)
 {
     if (args->face == FACE_PEN)
     {
-        return (args->glyphs_read->pens != 0u) ? FACE_PEN : FACE_CODE;
+        return (s_glyphs.pens != 0u) ? FACE_PEN : FACE_CODE;
     }
     // A bold italic face of the pages that the system does not hold draws as its family's bold face does. Any other
     // that it does not hold draws as its regular face does. Where the system holds none of the family, the serif draws
     // in the sans of the pages. The sans draws in the interface face of its style, and the monospace in the code face
     // of its style
     const unsigned int first = glyphs_page_family(args->face);
-    if ((first != WINDOW_FACES) && !args->glyphs_read->has[args->face])
+    if ((first != WINDOW_FACES) && !s_glyphs.has[args->face])
     {
         static const unsigned int s_heads[4] = {FACE_HEAD, FACE_HEAD_BOLD, FACE_HEAD_ITALIC, FACE_HEAD_BOLD_ITALIC};
         const unsigned int style = args->face - first;
-        if ((style == 3u) && args->glyphs_read->has[first + 1u])
+        if ((style == 3u) && s_glyphs.has[first + 1u])
         {
             return first + 1u;
         }
-        if (args->glyphs_read->has[first])
+        if (s_glyphs.has[first])
         {
             return first;
         }
         const unsigned int sans = (first == FACE_PAGE_SANS) ? s_heads[style] : FACE_CODE + style;
-        return EMBED_CALL(window_face_had, GlyphsFaceCfg, .glyphs_read = args->glyphs_read,
+        return EMBED_CALL(window_face_had, GlyphsFaceCfg,
                           .face = (first == FACE_SERIF) ? FACE_PAGE_SANS + style : sans);
     }
     // a styled interface face that the system does not hold draws in the bold face for bold italic, else the plain one
     const int styled =
         (args->face == FACE_HEAD_BOLD) || (args->face == FACE_HEAD_ITALIC) || (args->face == FACE_HEAD_BOLD_ITALIC);
-    if (styled && !args->glyphs_read->has[args->face])
+    if (styled && !s_glyphs.has[args->face])
     {
-        if ((args->face == FACE_HEAD_BOLD_ITALIC) && args->glyphs_read->has[FACE_HEAD_BOLD])
+        if ((args->face == FACE_HEAD_BOLD_ITALIC) && s_glyphs.has[FACE_HEAD_BOLD])
         {
             return FACE_HEAD_BOLD;
         }
-        if (args->glyphs_read->has[FACE_HEAD])
+        if (s_glyphs.has[FACE_HEAD])
         {
             return FACE_HEAD;
         }
     }
-    return ((args->face < WINDOW_FACES) && args->glyphs_read->has[args->face]) ? args->face : FACE_CODE;
+    return ((args->face < WINDOW_FACES) && s_glyphs.has[args->face]) ? args->face : FACE_CODE;
 }
 
 // the order of two places, by their keys, the face first: below 0, 0 or above 0
@@ -469,12 +487,12 @@ static void glyphs_place_noted(GlyphOrder *order, WindowGlyphPlace key)
 EMBED_INLINE CachedGlyph *glyphs_entry(const GlyphsCtx *args)
 {
     const WindowGlyphPlace key = {{args->face, args->glyph, args->size, 0u}, 0u};
-    const unsigned int place = glyphs_place_found(&args->glyphs->entry_order, &key);
+    const unsigned int place = glyphs_place_found(&s_glyphs.entry_order, &key);
     if (place != GLYPH_NONE)
     {
-        return &args->glyphs->entry[place];
+        return &s_glyphs.entry[place];
     }
-    if ((args->glyphs->cached * 4u) >= (GLYPH_CACHE_ENTRIES * 3u))
+    if ((s_glyphs.cached * 4u) >= (GLYPH_CACHE_ENTRIES * 3u))
     {
         glyphs_clear(args);
     }
@@ -524,7 +542,7 @@ EMBED_INLINE int glyphs_rasterize(const GlyphsCtx *args)
 {
     RasterMask *mask_bits = args->mask_bits;
     FontMask measured;
-    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = args->glyphs_read->contours, .reach = args->reach,
+    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = s_glyphs.contours, .reach = args->reach,
                .mask_bits = &measured, .cover = NULL, .capacity = 0ULL);
     mask_bits->width = 0u;
     mask_bits->height = 0u;
@@ -538,25 +556,25 @@ EMBED_INLINE int glyphs_rasterize(const GlyphsCtx *args)
     const unsigned long long capacity = (measured.width * measured.height) + 4ULL;
     // the coverage floats and the edges' scratch lie in the glyphs' work part of the block, one glyph's at a time
     const unsigned long long scratch_bytes =
-        EMBED_CALL(font_contours.bytes, FontContoursCfg, .contours = args->glyphs_read->contours);
+        EMBED_CALL(font_contours.bytes, FontContoursCfg, .contours = s_glyphs.contours);
     float *const floats = (float *)(void *)EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_GLYPH_WORK,
                                                       .bytes = (capacity * sizeof(*floats)) + scratch_bytes);
     // the cover comes from the masks ring. Where the ring has no room for it, the call first empties the ring, as it
     // empties the cache of its entries
     unsigned char *cover = EMBED_CALL(block_part.take, BlockPartCfg, .part = BLOCK_GLYPH_MASKS,
-                                      .cursor = &args->glyphs->masks_used, .bytes = measured.width * measured.height);
+                                      .cursor = &s_glyphs.masks_used, .bytes = measured.width * measured.height);
     if (cover == NULL)
     {
-        EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = args->glyphs);
-        cover = EMBED_CALL(block_part.take, BlockPartCfg, .part = BLOCK_GLYPH_MASKS,
-                           .cursor = &args->glyphs->masks_used, .bytes = measured.width * measured.height);
+        EMBED_CALL(glyphs_clear, GlyphsCtx);
+        cover = EMBED_CALL(block_part.take, BlockPartCfg, .part = BLOCK_GLYPH_MASKS, .cursor = &s_glyphs.masks_used,
+                           .bytes = measured.width * measured.height);
     }
     if ((floats == NULL) || (cover == NULL))
     {
         return 0;
     }
     FontMask drawn;
-    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = args->glyphs_read->contours, .reach = args->reach,
+    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = s_glyphs.contours, .reach = args->reach,
                .mask_bits = &drawn, .cover = floats, .capacity = capacity, .scratch = floats + capacity,
                .scratch_bytes = scratch_bytes);
     for (unsigned long long at = 0ULL; at < (drawn.width * drawn.height); at += 1ULL)
@@ -580,7 +598,7 @@ EMBED_INLINE int glyphs_rasterize(const GlyphsCtx *args)
 static void glyphs_found(Glyphs *glyphs, unsigned int face, unsigned int character, unsigned int *face_out,
                          unsigned int *glyph_out)
 {
-    unsigned int had = EMBED_CALL(glyphs_face.face_had, GlyphsFaceCfg, .glyphs_read = glyphs, .face = face);
+    unsigned int had = EMBED_CALL(glyphs_face.face_had, GlyphsFaceCfg, .face = face);
     unsigned int pen_at = 0u;
     while ((pen_at < glyphs->pens) && (font_program_coded(glyphs->pen[pen_at], character) == FONT_BASE))
     {
@@ -598,8 +616,7 @@ static void glyphs_found(Glyphs *glyphs, unsigned int face, unsigned int charact
         return;
     }
     unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = &glyphs->face[had], .character = character);
-    if ((glyph == 0u) && (character > 0x20u) && (had != FACE_SYMBOL) &&
-        EMBED_CALL(glyphs_symbol_read, GlyphsCtx, .glyphs = glyphs))
+    if ((glyph == 0u) && (character > 0x20u) && (had != FACE_SYMBOL) && EMBED_CALL(glyphs_symbol_read, GlyphsCtx))
     {
         const unsigned int symbol =
             EMBED_CALL(font_character.glyph, FontCfg, .font = &glyphs->face[FACE_SYMBOL], .character = character);
@@ -620,7 +637,7 @@ static void glyphs_found(Glyphs *glyphs, unsigned int face, unsigned int charact
 
 int glyphs_pen_kern(const GlyphsPenCfg *args)
 {
-    Glyphs *const glyphs = args->glyphs;
+    Glyphs *const glyphs = &s_glyphs;
     if (glyphs->pens == 0u)
     {
         return 0;
@@ -660,7 +677,7 @@ int glyphs_pen_kern(const GlyphsPenCfg *args)
 // The baseline of the pen face `face` at `size` pixels: the pixels from the top of the cell down to it, rounded
 EMBED_INLINE int glyphs_pen_baseline(const GlyphsCtx *args)
 {
-    const FontProgram *const program = args->glyphs_read->pen[args->face - FACE_PEN];
+    const FontProgram *const program = s_glyphs.pen[args->face - FACE_PEN];
     // the baseline is from 0 to the em and the size at most FONT_PROGRAM_PIXELS_MAX, which floats hold whole
     return (int)arith_round_f32((float)program->baseline * (float)args->size / (float)program->em);
 }
@@ -671,7 +688,7 @@ EMBED_INLINE int glyphs_pen_baseline(const GlyphsCtx *args)
 // size or the work part has no room
 EMBED_INLINE int glyphs_pen_drawn(const GlyphsCtx *args)
 {
-    const Glyphs *const glyphs = args->glyphs_read;
+    const Glyphs *const glyphs = &s_glyphs;
     const FontProgram *const program = glyphs->pen[args->face - FACE_PEN];
     const FontBakeCfg sized = {.program = program, .pixels = args->size};
     const unsigned long long room_bytes = font_bake_table.frame_bytes(&sized);
@@ -695,8 +712,7 @@ EMBED_INLINE int glyphs_pen_drawn(const GlyphsCtx *args)
     args->mask_bits->width = record.width * column;
     args->mask_bits->height = args->size;
     args->mask_bits->left = 0;
-    args->mask_bits->top =
-        EMBED_CALL(glyphs_pen_baseline, GlyphsCtx, .glyphs_read = glyphs, .face = args->face, .size = args->size);
+    args->mask_bits->top = EMBED_CALL(glyphs_pen_baseline, GlyphsCtx, .face = args->face, .size = args->size);
     args->mask_bits->cover = room + room_bytes;
     // a width of at most 2 columns of at most FONT_PROGRAM_PIXELS_MAX is a float whole
     *args->advance = (float)(record.width * column);
@@ -707,17 +723,17 @@ EMBED_INLINE int glyphs_pen_drawn(const GlyphsCtx *args)
 // advance into `advance`. The result is the mask, or NULL where the code cannot draw it
 static const RasterMask *glyphs_pen_masked(const GlyphsCtx *args)
 {
-    Glyphs *const glyphs = args->glyphs;
-    const CachedGlyph *const found = EMBED_CALL(glyphs_entry, GlyphsCtx, .glyphs = glyphs, .face = args->face,
-                                                .glyph = args->character, .size = args->size);
+    Glyphs *const glyphs = &s_glyphs;
+    const CachedGlyph *const found =
+        EMBED_CALL(glyphs_entry, GlyphsCtx, .face = args->face, .glyph = args->character, .size = args->size);
     if (found != NULL)
     {
         *args->advance = found->advance;
         return &found->mask_bits;
     }
     RasterMask drawn;
-    if (!EMBED_CALL(glyphs_pen_drawn, GlyphsCtx, .glyphs_read = glyphs, .face = args->face,
-                    .character = args->character, .size = args->size, .mask_bits = &drawn, .advance = args->advance))
+    if (!EMBED_CALL(glyphs_pen_drawn, GlyphsCtx, .face = args->face, .character = args->character, .size = args->size,
+                    .mask_bits = &drawn, .advance = args->advance))
     {
         return NULL;
     }
@@ -728,7 +744,7 @@ static const RasterMask *glyphs_pen_masked(const GlyphsCtx *args)
                                       .cursor = &glyphs->masks_used, .bytes = bytes);
     if (cover == NULL)
     {
-        EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = glyphs);
+        EMBED_CALL(glyphs_clear, GlyphsCtx);
         cover = EMBED_CALL(block_part.take, BlockPartCfg, .part = BLOCK_GLYPH_MASKS, .cursor = &glyphs->masks_used,
                            .bytes = bytes);
     }
@@ -751,21 +767,20 @@ const RasterMask *window_glyph(const GlyphsFaceLetterCfg *args)
     float *advance = args->advance;
     unsigned int had = 0u;
     unsigned int glyph = 0u;
-    glyphs_found(args->glyphs, args->face, args->character, &had, &glyph);
+    glyphs_found(&s_glyphs, args->face, args->character, &had, &glyph);
     if (had >= FACE_PEN)
     {
-        return glyphs_pen_masked(&(GlyphsCtx){
-            .glyphs = args->glyphs, .face = had, .character = args->character, .size = size, .advance = advance});
+        return glyphs_pen_masked(
+            &(GlyphsCtx){.face = had, .character = args->character, .size = size, .advance = advance});
     }
-    const Font *const font = &args->glyphs->face[had];
+    const Font *const font = &s_glyphs.face[had];
     // a glyph at an exact size takes its pitch and its phase, and a whole size neither
     const int exact = args->pitch > 0.0f;
     const float pixels = exact ? args->pitch : (float)size;
     const unsigned int key = glyphs_size_key(size, args->pitch, args->phase);
     const float scale = pixels / font->units;
     *advance = EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = font, .glyph = glyph) * scale;
-    const CachedGlyph *const found =
-        EMBED_CALL(glyphs_entry, GlyphsCtx, .glyphs = args->glyphs, .face = had, .glyph = glyph, .size = key);
+    const CachedGlyph *const found = EMBED_CALL(glyphs_entry, GlyphsCtx, .face = had, .glyph = glyph, .size = key);
     if (found != NULL)
     {
         return &found->mask_bits;
@@ -775,18 +790,17 @@ const RasterMask *window_glyph(const GlyphsFaceLetterCfg *args)
     CachedGlyph made;
     memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = sizeof(made)});
     CachedGlyph *const entry = &made;
-    args->glyphs->contours->points = 0u;
-    args->glyphs->contours->contours = 0u;
-    args->glyphs->contours->matrices = 0u;
+    s_glyphs.contours->points = 0u;
+    s_glyphs.contours->contours = 0u;
+    s_glyphs.contours->matrices = 0u;
     // the outline moves right a quarter of a pixel for each place of its phase
     const float matrix[6] = {scale, 0.0f, 0.0f, scale, exact ? (float)(args->phase & 3u) * 0.25f : 0.0f, 0.0f};
     EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = glyph, .matrix = matrix,
-               .depth = 0u, .out = args->glyphs->contours);
+               .depth = 0u, .out = s_glyphs.contours);
     // A glyph at an exact size draws a page as a printed page shows it, with the least dark. A glyph at a whole size
     // takes the dark of its size
     const float reach = exact ? DARKEN_MIN : EMBED_CALL(glyphs_darkening, GlyphsCtx, .size = size);
-    if (!EMBED_CALL(glyphs_rasterize, GlyphsCtx, .glyphs = args->glyphs, .glyphs_read = args->glyphs,
-                    .mask_bits = &entry->mask_bits, .reach = reach))
+    if (!EMBED_CALL(glyphs_rasterize, GlyphsCtx, .mask_bits = &entry->mask_bits, .reach = reach))
     {
         return NULL;
     }
@@ -795,16 +809,16 @@ const RasterMask *window_glyph(const GlyphsFaceLetterCfg *args)
     entry->glyph = glyph;
     entry->size = key;
     entry->advance = *advance;
-    const unsigned int place = args->glyphs->cached;
-    args->glyphs->entry[place] = made;
-    glyphs_place_noted(&args->glyphs->entry_order, (WindowGlyphPlace){{had, glyph, key, 0u}, place});
-    args->glyphs->cached += 1u;
-    return &args->glyphs->entry[place].mask_bits;
+    const unsigned int place = s_glyphs.cached;
+    s_glyphs.entry[place] = made;
+    glyphs_place_noted(&s_glyphs.entry_order, (WindowGlyphPlace){{had, glyph, key, 0u}, place});
+    s_glyphs.cached += 1u;
+    return &s_glyphs.entry[place].mask_bits;
 }
 
 embed_u32 glyph_bake(const GlyphsBakeCfg *args)
 {
-    Glyphs *const glyphs = args->glyphs;
+    Glyphs *const glyphs = &s_glyphs;
     const unsigned int phase = args->phase & 3u;
     const embed_u32 found =
         EMBED_CALL(compositor_atlas.find, CompositorGlyphFindCfg, .compositor_read = args->compositor,
@@ -821,8 +835,8 @@ embed_u32 glyph_bake(const GlyphsBakeCfg *args)
         // the pen face draws at whole pixels, the same at each place across a pixel
         RasterMask drawn;
         float pen_advance = 0.0f;
-        if (!EMBED_CALL(glyphs_pen_drawn, GlyphsCtx, .glyphs_read = glyphs, .face = had, .character = args->character,
-                        .size = args->size, .mask_bits = &drawn, .advance = &pen_advance))
+        if (!EMBED_CALL(glyphs_pen_drawn, GlyphsCtx, .face = had, .character = args->character, .size = args->size,
+                        .mask_bits = &drawn, .advance = &pen_advance))
         {
             return COMPOSITOR_NO_GLYPH;
         }
@@ -889,10 +903,9 @@ float glyphs_ascent(const GlyphsFaceCfg *args)
     if (had == FACE_PEN)
     {
         // a baseline of at most FONT_PROGRAM_PIXELS_MAX is a float whole
-        return (float)EMBED_CALL(glyphs_pen_baseline, GlyphsCtx, .glyphs_read = args->glyphs_read, .face = had,
-                                 .size = args->size);
+        return (float)EMBED_CALL(glyphs_pen_baseline, GlyphsCtx, .face = had, .size = args->size);
     }
-    const Font *const font = &args->glyphs_read->face[had];
+    const Font *const font = &s_glyphs.face[had];
     return font->ascent * (float)args->size / font->units;
 }
 
@@ -904,7 +917,7 @@ float glyphs_descent(const GlyphsFaceCfg *args)
         // the pen face's cell goes down from the baseline to its foot, at most FONT_PROGRAM_PIXELS_MAX
         return (float)args->size - glyphs_face.ascent(args);
     }
-    const Font *const font = &args->glyphs_read->face[had];
+    const Font *const font = &s_glyphs.face[had];
     return arith_abs_f32(font->descent) * (float)args->size / font->units;
 }
 
@@ -919,8 +932,8 @@ int glyphs_baseline(const GlyphsFaceCfg *args)
 float glyphs_cell(const GlyphsFaceLetterCfg *args)
 {
     float advance = 0.0f;
-    (void)EMBED_CALL(glyphs_face_character.glyph, GlyphsFaceLetterCfg, .glyphs = args->glyphs, .face = FACE_CODE,
-                     .character = 'M', .size = args->size, .advance = &advance);
+    (void)EMBED_CALL(glyphs_face_character.glyph, GlyphsFaceLetterCfg, .face = FACE_CODE, .character = 'M',
+                     .size = args->size, .advance = &advance);
     return advance;
 }
 
@@ -929,12 +942,12 @@ float glyphs_cell(const GlyphsFaceLetterCfg *args)
 EMBED_INLINE GlyphCell *glyphs_cell_entry(const GlyphsCtx *args)
 {
     const WindowGlyphPlace key = {{args->face, args->character, args->size, args->color}, 0u};
-    const unsigned int place = glyphs_place_found(&args->glyphs->cell_order, &key);
+    const unsigned int place = glyphs_place_found(&s_glyphs.cell_order, &key);
     if (place != GLYPH_NONE)
     {
-        return &args->glyphs->cell[place];
+        return &s_glyphs.cell[place];
     }
-    if ((args->glyphs->celled * 4u) >= (CELL_CACHE_ENTRIES * 3u))
+    if ((s_glyphs.celled * 4u) >= (CELL_CACHE_ENTRIES * 3u))
     {
         glyphs_cells_clear(args);
     }
@@ -943,16 +956,16 @@ EMBED_INLINE GlyphCell *glyphs_cell_entry(const GlyphsCtx *args)
 
 static const GlyphCell *glyphs_cell_init(const GlyphsCtx *args)
 {
-    Glyphs *glyphs = args->glyphs;
+    Glyphs *glyphs = &s_glyphs;
     unsigned int face = args->face;
     unsigned int character = args->character;
     unsigned int size = args->size;
     Color color = args->color;
     float *advance = args->advance;
-    const unsigned int had = EMBED_CALL(glyphs_face.face_had, GlyphsFaceCfg, .glyphs_read = glyphs, .face = face);
+    const unsigned int had = EMBED_CALL(glyphs_face.face_had, GlyphsFaceCfg, .face = face);
     const unsigned int key = glyphs_size_key(size, args->pitch, args->phase);
-    const GlyphCell *const found = EMBED_CALL(glyphs_cell_entry, GlyphsCtx, .glyphs = glyphs, .face = had,
-                                              .character = character, .size = key, .color = color);
+    const GlyphCell *const found =
+        EMBED_CALL(glyphs_cell_entry, GlyphsCtx, .face = had, .character = character, .size = key, .color = color);
     if (found != NULL)
     {
         *advance = found->advance;
@@ -963,9 +976,9 @@ static const GlyphCell *glyphs_cell_init(const GlyphsCtx *args)
     GlyphCell made;
     memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = sizeof(made)});
     GlyphCell *const cell = &made;
-    const RasterMask *const mask_bits = EMBED_CALL(glyphs_face_character.glyph, GlyphsFaceLetterCfg, .glyphs = glyphs,
-                                                   .face = had, .character = character, .size = size,
-                                                   .advance = advance, .pitch = args->pitch, .phase = args->phase);
+    const RasterMask *const mask_bits =
+        EMBED_CALL(glyphs_face_character.glyph, GlyphsFaceLetterCfg, .face = had, .character = character, .size = size,
+                   .advance = advance, .pitch = args->pitch, .phase = args->phase);
     if (mask_bits == NULL)
     {
         return NULL;
@@ -992,7 +1005,7 @@ static const GlyphCell *glyphs_cell_init(const GlyphsCtx *args)
                                                             .bytes = 3ULL * pixels * sizeof(unsigned int));
         if (cell->red_blue == NULL)
         {
-            EMBED_CALL(glyphs_cells_clear, GlyphsCtx, .glyphs = glyphs);
+            EMBED_CALL(glyphs_cells_clear, GlyphsCtx);
             cell->red_blue = (unsigned int *)(void *)EMBED_CALL(
                 block_part.take, BlockPartCfg, .part = BLOCK_GLYPH_CELLS, .cursor = &glyphs->cells_used,
                 .bytes = 3ULL * pixels * sizeof(unsigned int));
@@ -1031,29 +1044,29 @@ EMBED_INLINE AsciiTable *glyphs_ascii_table(const GlyphsCtx *args)
     unsigned int face = args->face;
     unsigned int size = args->size;
     Color color = args->color;
-    AsciiTable *const last = &args->glyphs->ascii[args->glyphs->ascii_last];
+    AsciiTable *const last = &s_glyphs.ascii[s_glyphs.ascii_last];
     if (last->used && (last->face == face) && (last->size == size) && (last->color == color))
     {
         return last;
     }
     for (unsigned int at = 0u; at < ASCII_TABLES; at += 1u)
     {
-        AsciiTable *const table = &args->glyphs->ascii[at];
+        AsciiTable *const table = &s_glyphs.ascii[at];
         if (table->used && (table->face == face) && (table->size == size) && (table->color == color))
         {
-            args->glyphs->ascii_last = at;
+            s_glyphs.ascii_last = at;
             return table;
         }
     }
-    const unsigned int reserved = args->glyphs->ascii_next;
-    args->glyphs->ascii_next = (reserved + 1u) % ASCII_TABLES;
-    AsciiTable *const table = &args->glyphs->ascii[reserved];
+    const unsigned int reserved = s_glyphs.ascii_next;
+    s_glyphs.ascii_next = (reserved + 1u) % ASCII_TABLES;
+    AsciiTable *const table = &s_glyphs.ascii[reserved];
     memor.set(&(MemoriaCfg){.dst = table, .val = 0, .bytes = sizeof(*table)});
     table->used = 1;
     table->face = face;
     table->size = size;
     table->color = color;
-    args->glyphs->ascii_last = reserved;
+    s_glyphs.ascii_last = reserved;
     return table;
 }
 
@@ -1063,29 +1076,26 @@ const GlyphCell *window_glyph_cell(const GlyphsFaceLetterCfg *args)
     // a glyph at an exact size, or past the ASCII tables, goes to the cells by its key
     if ((args->pitch > 0.0f) || (args->character < ASCII_FIRST) || (args->character >= ASCII_FIRST + ASCII_COUNT))
     {
-        return EMBED_CALL(glyphs_cell_init, GlyphsCtx, .glyphs = args->glyphs, .face = args->face,
-                          .character = args->character, .size = args->size, .color = args->color, .advance = advance,
-                          .pitch = args->pitch, .phase = args->phase);
+        return EMBED_CALL(glyphs_cell_init, GlyphsCtx, .face = args->face, .character = args->character,
+                          .size = args->size, .color = args->color, .advance = advance, .pitch = args->pitch,
+                          .phase = args->phase);
     }
-    const unsigned int had =
-        EMBED_CALL(glyphs_face.face_had, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = args->face);
-    AsciiTable *const table = EMBED_CALL(glyphs_ascii_table, GlyphsCtx, .glyphs = args->glyphs, .face = had,
-                                         .size = args->size, .color = args->color);
+    const unsigned int had = EMBED_CALL(glyphs_face.face_had, GlyphsFaceCfg, .face = args->face);
+    AsciiTable *const table =
+        EMBED_CALL(glyphs_ascii_table, GlyphsCtx, .face = had, .size = args->size, .color = args->color);
     const unsigned int at = args->character - ASCII_FIRST;
     if (table->cell[at] != NULL)
     {
         *advance = table->advance[at];
         return table->cell[at];
     }
-    const unsigned int cells_before = args->glyphs->celled;
-    const GlyphCell *const cell =
-        EMBED_CALL(glyphs_cell_init, GlyphsCtx, .glyphs = args->glyphs, .face = had, .character = args->character,
-                   .size = args->size, .color = args->color, .advance = advance);
+    const unsigned int cells_before = s_glyphs.celled;
+    const GlyphCell *const cell = EMBED_CALL(glyphs_cell_init, GlyphsCtx, .face = had, .character = args->character,
+                                             .size = args->size, .color = args->color, .advance = advance);
     // a new cell can empty each cell, and each table with them. The call finds the table again before it fills it
-    AsciiTable *const saved = (args->glyphs->celled < cells_before)
-                                  ? EMBED_CALL(glyphs_ascii_table, GlyphsCtx, .glyphs = args->glyphs, .face = had,
-                                               .size = args->size, .color = args->color)
-                                  : table;
+    AsciiTable *const saved = (s_glyphs.celled < cells_before) ? EMBED_CALL(glyphs_ascii_table, GlyphsCtx, .face = had,
+                                                                            .size = args->size, .color = args->color)
+                                                               : table;
     saved->cell[at] = cell;
     saved->advance[at] = *advance;
     return cell;
@@ -1119,10 +1129,9 @@ float window_text_draw(const GlyphsFaceSizeCfg *args)
         // the share of a pixel past the whole one, in quarters, is below 4
         const unsigned int phase = exact ? ((unsigned int)((x - whole) * 4.0f) & 3u) : 0u;
         float advance = 0.0f;
-        const GlyphCell *const cell =
-            EMBED_CALL(glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .glyphs = args->glyphs,
-                       .face = args->face, .character = character, .size = args->size, .color = args->color,
-                       .advance = &advance, .pitch = args->pitch, .phase = phase);
+        const GlyphCell *const cell = EMBED_CALL(
+            glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .face = args->face, .character = character,
+            .size = args->size, .color = args->color, .advance = &advance, .pitch = args->pitch, .phase = phase);
         if (cell != NULL)
         {
             // a pixel's place is far inside what an int represents
@@ -1144,8 +1153,7 @@ static float glyphs_advance(Glyphs *glyphs, unsigned int face, unsigned int char
     float advance = 0.0f;
     if (had >= FACE_PEN)
     {
-        (void)glyphs_pen_masked(
-            &(GlyphsCtx){.glyphs = glyphs, .face = had, .character = character, .size = size, .advance = &advance});
+        (void)glyphs_pen_masked(&(GlyphsCtx){.face = had, .character = character, .size = size, .advance = &advance});
         return advance;
     }
     const Font *const font = &glyphs->face[had];
@@ -1164,7 +1172,7 @@ float window_text_width(const GlyphsFaceSizeCfg *args)
         const unsigned int character = EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = args->text,
                                                   .size = args->length, .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
-        width += glyphs_advance(args->glyphs, args->face, character, args->size);
+        width += glyphs_advance(&s_glyphs, args->face, character, args->size);
     }
     return width;
 }

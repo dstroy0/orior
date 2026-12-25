@@ -6,8 +6,8 @@
 // page scrolled to its middle, and the part that shows agrees too.
 //
 // A sample goes out through the command of the CLI. It has text, math, rules, frames, pictures, a drawing and
-// characters that its faces do not hold. Each research paper of the tree goes out into the folder of the check, and the PDF
-// beside the paper stays as it is
+// characters that its faces do not hold. Each research paper of the tree goes out into the folder of the check, and the
+// PDF beside the paper stays as it is
 #include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/formats/pdf/pdf.h"
@@ -34,12 +34,11 @@
 
 // a PNG of 8 by 8 pixels, its left half red and its right half blue
 static const unsigned char s_picture[] = {
-    0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au, 0x00u, 0x00u, 0x00u, 0x0du, 0x49u, 0x48u, 0x44u,
-    0x52u, 0x00u, 0x00u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x08u, 0x08u, 0x02u, 0x00u, 0x00u, 0x00u, 0x4bu,
-    0x6du, 0x29u, 0xdcu, 0x00u, 0x00u, 0x00u, 0x14u, 0x49u, 0x44u, 0x41u, 0x54u, 0x78u, 0xdau, 0x63u, 0xf8u,
-    0xcfu, 0xc0u, 0x00u, 0x47u, 0x48u, 0xccu, 0xffu, 0x0cu, 0x43u, 0x4bu, 0x02u, 0x00u, 0xe9u, 0x30u, 0x3fu,
-    0xc1u, 0xc8u, 0x38u, 0x46u, 0xb3u, 0x00u, 0x00u, 0x00u, 0x00u, 0x49u, 0x45u, 0x4eu, 0x44u, 0xaeu, 0x42u,
-    0x60u, 0x82u};
+    0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au, 0x00u, 0x00u, 0x00u, 0x0du, 0x49u, 0x48u, 0x44u, 0x52u,
+    0x00u, 0x00u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x08u, 0x08u, 0x02u, 0x00u, 0x00u, 0x00u, 0x4bu, 0x6du, 0x29u,
+    0xdcu, 0x00u, 0x00u, 0x00u, 0x14u, 0x49u, 0x44u, 0x41u, 0x54u, 0x78u, 0xdau, 0x63u, 0xf8u, 0xcfu, 0xc0u, 0x00u,
+    0x47u, 0x48u, 0xccu, 0xffu, 0x0cu, 0x43u, 0x4bu, 0x02u, 0x00u, 0xe9u, 0x30u, 0x3fu, 0xc1u, 0xc8u, 0x38u, 0x46u,
+    0xb3u, 0x00u, 0x00u, 0x00u, 0x00u, 0x49u, 0x45u, 0x4eu, 0x44u, 0xaeu, 0x42u, 0x60u, 0x82u};
 
 static const char s_sample[] =
     "\\documentclass[a4paper]{article}\n\\usepackage{graphicx,xcolor,tikz,hyperref}\n\\begin{document}\n"
@@ -55,14 +54,14 @@ static const char s_sample[] =
     " \\node[draw=blue, fill=yellow] (b) at (4,1) {node}; \\fill[teal] (0,1) rectangle (1,2);"
     " \\draw[->, red] (a) -| (b); \\draw[<->] (b.west) -- node[above] {label} (1,1.5);\\end{tikzpicture}\n\n"
     "\\newpage\n\\section{Characters}\nSnow \xe2\x98\x83 and star \xe2\x98\x85 and check \xe2\x9c\x93 and "
-    "\xe4\xb8\xad\xe6\x96\x87 end, and $a + \xe2\x98\x83 = b$.\n\n\\begin{verbatim}\ntree \xe2\x94\x9c\xe2\x94\x80 \xe2\x94\x94\xe2\x94\x80 "
+    "\xe4\xb8\xad\xe6\x96\x87 end, and $a + \xe2\x98\x83 = b$.\n\n\\begin{verbatim}\ntree \xe2\x94\x9c\xe2\x94\x80 "
+    "\xe2\x94\x94\xe2\x94\x80 "
     "\xe2\x98\x83 \xe4\xb8\xad end\n\\end{verbatim}\n\\end{document}\n";
 
 // the folder of the check, the page of the PDF, and the drawing of the window with its glyphs and its frame
 static char s_root[PATH_MAX_LEN];
 static Color s_sheet[SHEET_WIDTH * SHEET_HEIGHT];
 static Raster s_raster;
-static Glyphs s_glyphs;
 static WindowFrame s_frame;
 static unsigned long long s_now_ms = 1000ULL;
 // the row of the raster that the page last drawn whole starts at
@@ -156,8 +155,8 @@ static void pages_shown(const char *name, unsigned int page, int half, const Col
     {
         for (unsigned int x = 0u; x < (2u * SHEET_WIDTH); x += 1u)
         {
-            const Color color = (x < SHEET_WIDTH) ? drawn[(y * s_raster.width) + x]
-                                                  : shown[(y * SHEET_WIDTH) + (x - SHEET_WIDTH)];
+            const Color color =
+                (x < SHEET_WIDTH) ? drawn[(y * s_raster.width) + x] : shown[(y * SHEET_WIDTH) + (x - SHEET_WIDTH)];
             unsigned char *const pixel = bytes + 54u + (row * (side[1] - 1u - y)) + (3ULL * x);
             // each channel is a byte
             pixel[0] = (unsigned char)BLUE_OF(color);
@@ -197,7 +196,7 @@ static unsigned int page_differs(const char *name, unsigned int page, int half, 
                      // the middle is whole pixels down from the page's top, thus each item keeps its rounding
                      .delta_px = half ? (int)((float)(pages.page_height / 2) * zoom)
                                       : (int)arith_floor_f32((float)(page_top - before) * zoom));
-    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = &s_raster, .glyphs = &s_glyphs,
+    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = &s_raster,
                .palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK), .frame = &s_frame);
     const int top = EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0);
     // A scroll to the middle moves each row by the same whole pixels. A round of the page's top over the raster would
@@ -210,7 +209,7 @@ static unsigned int page_differs(const char *name, unsigned int page, int half, 
     Raster sheet = {.pixels = s_sheet, .width = SHEET_WIDTH, .height = height};
     if (((first < 0) && !half) || (height == 0u) || (last > (int)SHEET_HEIGHT) || (pages.zoom != (int)SHEET_WIDTH) ||
         (!half && EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = bytes, .size = size, .page = page, .raster = &sheet,
-                    .owner = g_preview_owner) != PDF_READ))
+                             .owner = g_preview_owner) != PDF_READ))
     {
         return SHEET_WIDTH * SHEET_HEIGHT;
     }
@@ -316,8 +315,7 @@ static void file_compared(const char *root, const char *path, const char *name, 
                                  .owner = g_preview_owner) == PDF_READ);
     cli_check(read && (pages.pages != 0u) && (head.pages == pages.pages), written ? path : why);
     unsigned int differ = 0u;
-    for (unsigned int page = 0u; read && (page < pages.pages);
-         page += ((page + 1u) < PAPER_PAGES) ? 1u : PAPER_STRIDE)
+    for (unsigned int page = 0u; read && (page < pages.pages); page += ((page + 1u) < PAPER_PAGES) ? 1u : PAPER_STRIDE)
     {
         differ += page_differs(name, page, 0, bytes, got);
         differ += page_differs(name, page, 1, bytes, got);
@@ -395,12 +393,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &s_glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -410,9 +408,9 @@ int program_main(int word_count, char **words)
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &s_frame, .width = width, .height = SHEET_HEIGHT,
                .scale = 100);
     s_frame.preview = (Rect){0, 0, (int)width, (int)SHEET_HEIGHT};
-    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_raster, .width = width,
-                         .height = SHEET_HEIGHT),
-              "the raster is taken");
+    cli_check(
+        EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_raster, .width = width, .height = SHEET_HEIGHT),
+        "the raster is taken");
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
 
     cli_check_folder("preview_pdf_tree", s_root);
@@ -429,7 +427,7 @@ int program_main(int word_count, char **words)
     papers_compared(theory, "", "", 0u);
 
     s_raster.pixels = NULL;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &s_glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

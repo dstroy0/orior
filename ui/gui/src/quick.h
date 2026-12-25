@@ -62,7 +62,6 @@ int gui_quick_wheel(const GuiQuickCfg *args);
 struct GuiQuickCfg
 {
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     const WindowFrame *frame;
     int x;

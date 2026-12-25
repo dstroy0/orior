@@ -7,9 +7,9 @@
 // The row of the declaration that holds the cursor is on the ground of the idle selection. The row that the pointer is
 // on has a ground of its own. A press lands on a row, and on no row over the title of the group. The head gives no
 // action, and a key with no text under it has no rows
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/code/symbols.h"
 #include "../../../../../includes/editor/document.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/structure.h"
 #include "../cli/cli_check.h"
 
@@ -34,13 +34,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -64,8 +63,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
                          .size = sizeof(s_text) - 1u, .shape = &shape),
               "the text is stored");
-    cli_check(EMBED_CALL(code_outline.read, OutlineCfg, .key = s_key, .path = "check.c"),
-              "the text's outline is read");
+    cli_check(EMBED_CALL(code_outline.read, OutlineCfg, .key = s_key, .path = "check.c"), "the text's outline is read");
     const unsigned int rows = EMBED_CALL(code_outline.rows, OutlineCfg, .at = 0u);
     cli_check(rows >= 2u, "the text's declarations are read as rows");
     cli_check(!EMBED_CALL(code_outline.read, OutlineCfg, .key = s_key, .path = "check.c") &&
@@ -77,10 +75,10 @@ int program_main(int word_count, char **words)
               "a text stored anew is read anew");
     CodeOutlineRow helper;
     CodeOutlineRow entry;
-    cli_check(row_with_name("helper", &helper) && (helper.line == 1ULL) && (helper.depth == 0u) &&
-                  cellul.eq(&(CatenaFinitaCfg){
-                      .src = helper.type, .cap = POOL_BYTES, .other = "function", .other_cap = 9u}),
-              "helper is a function on the second line at the top level");
+    cli_check(
+        row_with_name("helper", &helper) && (helper.line == 1ULL) && (helper.depth == 0u) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = helper.type, .cap = POOL_BYTES, .other = "function", .other_cap = 9u}),
+        "helper is a function on the second line at the top level");
     cli_check(row_with_name("main", &entry) && (entry.line == 5ULL), "main is on the sixth line");
     CodeOutlineRow first;
     CodeOutlineRow second;
@@ -110,12 +108,12 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Structure", .tree = "", .cursor_line = 7ULL);
+               .palette = palette, .title = "Structure", .tree = "", .cursor_line = 7ULL);
     const Rect main_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = main_row);
     const unsigned int other_row = (main_row == 0u) ? 1u : 0u;
     const Rect other_rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame,
-                                          .pane_read = &pane, .row = other_row);
+                                       .pane_read = &pane, .row = other_row);
     const Color on_main =
         raster.pixels[((unsigned int)(main_rect.y + 2) * raster.width) + (unsigned int)main_rect.x + 2u];
     const Color on_other =
@@ -133,19 +131,19 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                           .x = main_rect.x + 20, .y = frame.side.y + 10, .row_pointer = &hit_row),
               "a press on the group's title lands on no row");
-    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .glyphs = &glyphs,
+    cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame,
                          .x = main_rect.x + 20, .y = main_rect.y + 3) &&
                   (pane.pointed == (int)main_row),
               "the pointer on main's row marks it");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Structure", .tree = "", .cursor_line = 0ULL);
+               .palette = palette, .title = "Structure", .tree = "", .cursor_line = 0ULL);
     cli_check(raster.pixels[((unsigned int)(main_rect.y + 2) * raster.width) + (unsigned int)main_rect.x + 2u] !=
                   on_main,
               "the row pointed is drawn on the line's ground");
     cli_check(!EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .rows = 3),
               "a few rows do not scroll");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = main_rect.x + 20, .y = main_rect.y - 10) == 0u,
+                         .x = main_rect.x + 20, .y = main_rect.y - 10) == 0u,
               "the Outline's head offers no action");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = main_row, .open_out = &open),
@@ -157,7 +155,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

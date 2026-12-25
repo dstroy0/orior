@@ -150,16 +150,15 @@ static int command_run(const char *name)
 }
 
 // The middle of the row `index` of the inspector pressed in the view, as the window presses it
-static int row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index)
+static int row_pressed(Work *work, const WindowFrame *frame, unsigned int index)
 {
     const int x = panel_body(frame, R2D_PANEL_INSPECTOR).x + (panel_body(frame, R2D_PANEL_INSPECTOR).width / 2);
     // the row of the check is one of the first few, far inside an int
     const int y = panel_body(frame, R2D_PANEL_INSPECTOR).y + R2D_GAMEVIEW_PAD +
                   ((int)R2D_GAMEVIEW_TEXT_SIZE * ((2 * (int)index) + 1));
-    const unsigned int hit =
-        EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
-    return EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = hit, .x = x,
-                      .y = y, .clicks = 1u);
+    const unsigned int hit = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = x, .y = y);
+    return EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = hit, .x = x, .y = y,
+                      .clicks = 1u);
 }
 
 // The whole text of the view `key` replaced by `text`, of a game of nine lines
@@ -195,12 +194,12 @@ static void batches_checked(const R2dGameEditorShown *shown)
 
 // The light batches of the Game, whose frame is the drawn view at another size. The edges and the tiles of the spot
 // stand where the frame shows them
-static void zoomed_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, Raster *raster, const Palette *palette)
+static void zoomed_checked(Work *work, const WindowFrame *frame, Raster *raster, const Palette *palette)
 {
     cli_check((command_run("r2d-game") == 1) && (command_run("r2d-batching") == 1), "the Game shows the batches");
     R2dGameEditorShown shown;
     shown_read(frame, &shown);
-    cli_check(row_pressed(work, frame, glyphs, 4u) == WORK_TAKEN, "the spot of the smaller view takes a press");
+    cli_check(row_pressed(work, frame, 4u) == WORK_TAKEN, "the spot of the smaller view takes a press");
     const WorkCfg laid = {.frame = frame, .rect = frame->editor};
     const Rect place = gameview_laid(&laid, &shown);
     // the scale is far inside an int
@@ -226,8 +225,7 @@ static void zoomed_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
     const WorkCfg gizmos = {
         .frame = frame, .rect = frame->editor, .index = R2D_GAMEVIEW_BARS + R2D_GAMEVIEW_BAR_GIZMOS};
     cli_check(EMBED_CALL(gameview_bar.pressed, GameviewBarCfg, .work = &gizmos), "the Gizmos of the Game go on");
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);
     // each place of the check is on the frame, inside the raster
     const Color *const grid = &raster->pixels[((unsigned int)(place.y + (100 * scale)) * raster->width) +
                                               (unsigned int)(place.x + ((128 * scale * 4) / 3))];
@@ -247,10 +245,9 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
-        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -301,7 +298,7 @@ int program_main(int word_count, char **words)
               "the strip lights the tool while the batches are open");
     shown_read(&frame, &shown);
     batches_checked(&shown);
-    cli_check(row_pressed(&work, &frame, &glyphs, 4u) == WORK_TAKEN, "a press on the row of the spot is taken");
+    cli_check(row_pressed(&work, &frame, 4u) == WORK_TAKEN, "a press on the row of the spot is taken");
     shown_read(&frame, &shown);
     // the scale and the sides of the frame are far inside an int
     const int scale = (int)shown.scale;
@@ -316,8 +313,7 @@ int program_main(int word_count, char **words)
               "the edges of the spot are the four sides of the crate");
     memor.set(&(MemoriaCfg){
         .dst = raster.pixels, .val = 0, .bytes = (unsigned long long)raster.width * raster.height * sizeof(Color)});
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
-               .palette = palette);
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .palette = palette);
     // the frame covers the Scene, and each place of the check lies inside the raster
     const int left = panel_body(&frame, R2D_PANEL_SCENE).x;
     const int top = panel_body(&frame, R2D_PANEL_SCENE).y;
@@ -327,7 +323,7 @@ int program_main(int word_count, char **words)
                                      (unsigned int)(left + shown.view.x + (168 * scale))];
     cli_check((grid == palette->guide) && (side == palette->warning),
               "the view draws the tiles in the guide color and the edges in the warning color");
-    (void)row_pressed(&work, &frame, &glyphs, 0u);
+    (void)row_pressed(&work, &frame, 0u);
     shown_read(&frame, &shown);
     cli_check((shown.batch_row == R2D_GAME_EDITOR_NONE) && (shown.batch_tiles.width == 0),
               "a press on the row of a batch selects no lamp");
@@ -346,7 +342,7 @@ int program_main(int word_count, char **words)
     cli_check(text_replaced(key, s_zoomed) &&
                   EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path),
               "an edit gives the view another size and an upscale");
-    zoomed_checked(&work, &frame, &glyphs, &raster, palette);
+    zoomed_checked(&work, &frame, &raster, palette);
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
     return cli_on_check();
 }

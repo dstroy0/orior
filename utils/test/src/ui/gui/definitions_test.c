@@ -10,11 +10,11 @@
 //
 // The head has the Write button and the field under it. The field takes the keys and the text. Backspace erases, and
 // Escape lets the keys go. Write saves every view first, then runs `write bridge`.
+#include "../../../../../includes/editor/document.h"
+#include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/editor/bridge.h"
 #include "../../../../../ui/cli/src/editor/definitions.h"
-#include "../../../../../includes/editor/document.h"
-#include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/gui/src/definitions.h"
 #include "../cli/cli_check.h"
 
@@ -66,13 +66,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -102,9 +101,8 @@ int program_main(int word_count, char **words)
     input.type = VIEW_POSITION;
     input.row = 1ULL;
     input.column = 6ULL;
-    cli_check(
-        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg),
-        "the cursor goes on the key");
+    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg),
+              "the cursor goes on the key");
 
     const GuiPaneTable *const table = gui_definitions_pane_table();
     cli_check(table->right && !table->foot, "the table is in the column at the right");
@@ -127,7 +125,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0u);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Definitions", .tree = "", .cursor_line = 1ULL);
+               .palette = palette, .title = "Definitions", .tree = "", .cursor_line = 1ULL);
     const Rect key_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = key_row);
     cli_check((key_rect.x == frame.definitions.x) &&
@@ -163,21 +161,20 @@ int program_main(int word_count, char **words)
                           .x = key_rect.x + 20, .y = frame.definitions.y + 10, .row_pointer = &hit_row),
               "a press on the group's title lands on no row");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
-    cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = key_row, .open_out = &open) &&
-                  open.placed && (open.place.line == key_line) &&
-                  cellul.eq(&(CatenaFinitaCfg){
-                      .src = open.path, .other = CLI_BRIDGE_DIR "/Lstar.klq", .cap = PATH_MAX_LEN}),
-              "the key's row opens Lstar.klq at the key's line");
+    cli_check(
+        EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = key_row, .open_out = &open) && open.placed &&
+            (open.place.line == key_line) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = open.path, .other = CLI_BRIDGE_DIR "/Lstar.klq", .cap = PATH_MAX_LEN}),
+        "the key's row opens Lstar.klq at the key's line");
 
     const int head_y =
         EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame) - (GUI_PANE_CHOICE + GUI_PANE_BOX);
     const int head_x = frame.definitions.x + 40;
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = head_x, .y = head_y + (GUI_PANE_CHOICE / 2)) == GUI_DEFINITIONS_WRITE,
+                         .x = head_x, .y = head_y + (GUI_PANE_CHOICE / 2)) == GUI_DEFINITIONS_WRITE,
               "a press on the head's first row lands on Write");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = head_x,
-                         .y = head_y + GUI_PANE_CHOICE + (GUI_PANE_BOX / 2)) == GUI_DEFINITIONS_FIELD,
+                         .x = head_x, .y = head_y + GUI_PANE_CHOICE + (GUI_PANE_BOX / 2)) == GUI_DEFINITIONS_FIELD,
               "a press under Write lands on the field");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_DEFINITIONS_FIELD);
     cli_check(pane.keys, "the field takes the keys");
@@ -211,7 +208,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

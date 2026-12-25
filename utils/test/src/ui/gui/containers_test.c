@@ -38,13 +38,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -74,7 +73,8 @@ int program_main(int word_count, char **words)
     // the first look starts the read, and the step takes its end
     (void)table->rows(&(GuiPaneCfg){.table = table});
     EMBED_CALL(cli_containers_pane.waited, CliContainersPaneCfg, .kind = 0u);
-    cli_check(EMBED_CALL(cli_containers_pane.step, CliContainersPaneCfg, .kind = 0u), "the read's end changes the pane");
+    cli_check(EMBED_CALL(cli_containers_pane.step, CliContainersPaneCfg, .kind = 0u),
+              "the read's end changes the pane");
     CliContainersPaneStatus status;
     EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &status);
     cli_check(status.failed && !status.running && (status.length > 0ULL), "a read with no docker tells why");
@@ -86,13 +86,13 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Containers", .tree = "");
+               .palette = palette, .title = "Containers", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the Containers pane draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the Containers pane draws nothing in the side");
 
     const int head_y = frame.terminal.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + (GUI_PANE_CHOICE / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.terminal.x + frame.terminal.width - GUI_PANE_PAD_LEFT - 20,
+                         .x = frame.terminal.x + frame.terminal.width - GUI_PANE_PAD_LEFT - 20,
                          .y = head_y) == GUI_CONTAINERS_READ,
               "with no read that runs Read Again is at the head's right");
     cli_check(table->action_named(&(GuiPaneCfg){.table = table, .name = "Refresh"}) == GUI_CONTAINERS_READ,
@@ -103,7 +103,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

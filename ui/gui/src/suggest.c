@@ -79,7 +79,6 @@ EMBED_INLINE Color suggest_type_color(const SuggestCtx *args)
 void gui_suggest_draw(const GuiSuggestRasterCfg *args)
 {
     Raster *raster = args->raster;
-    Glyphs *glyphs = args->glyphs;
     const Palette *palette = args->palette;
     Rect anchor = args->anchor;
     Rect bounds = args->bounds;
@@ -107,14 +106,12 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
         CompletionRow read = {"", 0ULL, "", "", 0ULL, 0u};
         (void)servers_panels_completion_row(&(ServersPanelsCfg){.row = row, .out = &read});
         const CompletionRow *const item = &read;
-        float pixel_width =
-            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
-                       .size = size, .text = item->label, .length = item->label_length);
+        float pixel_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE, .size = size,
+                                       .text = item->label, .length = item->label_length);
         if (item->detail_length > 0ULL)
         {
-            pixel_width += (float)gap + EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                                   .face = FACE_CODE, .size = size, .text = item->detail,
-                                                   .length = item->detail_length);
+            pixel_width += (float)gap + EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE,
+                                                   .size = size, .text = item->detail, .length = item->detail_length);
         }
         widest = (pixel_width > widest) ? pixel_width : widest;
     }
@@ -153,8 +150,8 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
     EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = raster, .palette = palette, .rect = args->suggest->rect,
                .scale = scale);
     const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->suggest->rect, .other = bounds);
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE,
-                                    .size = size, .top = 0, .pixel_height = row_height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size, .top = 0,
+                                    .pixel_height = row_height);
     for (unsigned int row = 0u; row < rows; row += 1u)
     {
         const unsigned int at = panel->first + row;
@@ -184,31 +181,29 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
         const unsigned long long typed = item->marked;
         if (typed != 0ULL)
         {
-            x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                           .face = FACE_CODE_BOLD, .size = size, .x_f32 = x, .y = row_rect.y + baseline, .text = label,
-                           .length = typed, .color = palette->signal, .clip = text_clip);
-            x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                           .face = FACE_CODE, .size = size, .x_f32 = x, .y = row_rect.y + baseline,
-                           .text = label + typed, .length = item->label_length - typed, .color = palette->text,
-                           .clip = text_clip);
+            x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_CODE_BOLD,
+                           .size = size, .x_f32 = x, .y = row_rect.y + baseline, .text = label, .length = typed,
+                           .color = palette->signal, .clip = text_clip);
+            x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_CODE,
+                           .size = size, .x_f32 = x, .y = row_rect.y + baseline, .text = label + typed,
+                           .length = item->label_length - typed, .color = palette->text, .clip = text_clip);
         }
         else
         {
-            x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                           .face = FACE_CODE, .size = size, .x_f32 = x, .y = row_rect.y + baseline, .text = label,
+            x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_CODE,
+                           .size = size, .x_f32 = x, .y = row_rect.y + baseline, .text = label,
                            .length = item->label_length, .color = palette->text, .clip = text_clip);
         }
         if (item->detail_length > 0ULL)
         {
             const float detail_width_text =
-                EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
-                           .size = size, .text = item->detail, .length = item->detail_length);
+                EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_CODE, .size = size,
+                           .text = item->detail, .length = item->detail_length);
             float detail_x = (float)(row_rect.x + list_width - pad_x) - detail_width_text;
             detail_x = (detail_x < x + (float)gap) ? x + (float)gap : detail_x;
-            (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                             .face = FACE_CODE, .size = size, .x_f32 = detail_x, .y = row_rect.y + baseline,
-                             .text = item->detail, .length = item->detail_length, .color = palette->text_3,
-                             .clip = text_clip);
+            (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_CODE,
+                             .size = size, .x_f32 = detail_x, .y = row_rect.y + baseline, .text = item->detail,
+                             .length = item->detail_length, .color = palette->text_3, .clip = text_clip);
         }
     }
     if (detailed)
@@ -236,9 +231,9 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
                                      args->suggest->detail.width - (2 * detail_pad_x),
                                      args->suggest->detail.height - (2 * detail_pad_y)},
                        .other = clip);
-        (void)EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = raster, .glyphs = glyphs, .palette = palette,
-                         .text = fenced, .length = mmgr_line_ok(&text) ? text.at : 0ULL,
-                         .x = args->suggest->detail.x + detail_pad_x, .y = args->suggest->detail.y + detail_pad_y,
+        (void)EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = raster, .palette = palette, .text = fenced,
+                         .length = mmgr_line_ok(&text) ? text.at : 0ULL, .x = args->suggest->detail.x + detail_pad_x,
+                         .y = args->suggest->detail.y + detail_pad_y,
                          .pixel_width = args->suggest->detail.width - (2 * detail_pad_x), .scale = scale,
                          .clip = detail_clip);
     }

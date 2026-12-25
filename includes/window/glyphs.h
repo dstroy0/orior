@@ -197,6 +197,10 @@ typedef struct
 // the faces, read through `faces`, the code face first: 1, or 0 with the reason. The window cannot work without the
 // code face. A second call gives back each of their cells
 int glyphs_init(const GlyphsCfg *args);
+// 1 where the glyph cache holds its tables, from the init to the free. A check with no cache measures no text
+int glyphs_ready(const GlyphsCfg *args);
+// The glyph cache, to read. A check reads its tables through it, and no call writes through it
+const Glyphs *glyphs_cache_read(const GlyphsCfg *args);
 void glyphs_free(const GlyphsCfg *args);
 // The face that draws `face`. That is `face` itself where the read of it succeeded. A bold italic interface face that
 // the code does not hold draws in the bold one where the code holds it. A bold or an italic interface face that the
@@ -266,7 +270,6 @@ embed_u32 glyph_bake(const GlyphsBakeCfg *args);
 float window_text_width(const GlyphsFaceSizeCfg *args);
 struct GlyphsFaceSizeCfg
 {
-    Glyphs *glyphs;
     unsigned int face;
     unsigned int size;
     Color color;
@@ -284,7 +287,6 @@ struct GlyphsFaceSizeCfg
 // from the whole sizes
 struct GlyphsFaceLetterCfg
 {
-    Glyphs *glyphs;
     unsigned int face;
     unsigned int character;
     unsigned int size;
@@ -296,7 +298,6 @@ struct GlyphsFaceLetterCfg
 
 struct GlyphsBakeCfg
 {
-    Glyphs *glyphs;
     Compositor *compositor;
     unsigned int face;
     unsigned int character;
@@ -315,7 +316,6 @@ struct GlyphsRasterCfg
 
 struct GlyphsFaceCfg
 {
-    const Glyphs *glyphs_read;
     unsigned int face;
     unsigned int size;
     int top;
@@ -324,7 +324,6 @@ struct GlyphsFaceCfg
 
 struct GlyphsCfg
 {
-    Glyphs *glyphs;
     const GlyphsFaces *faces;
     VerbaLinea *err_msg;
     unsigned int face;
@@ -332,7 +331,6 @@ struct GlyphsCfg
 
 struct GlyphsPenCfg
 {
-    Glyphs *glyphs;
     const FontProgram *const *programs;
     unsigned int count;
     const char *tag;
@@ -346,6 +344,8 @@ struct GlyphsPenCfg
 typedef struct
 {
     int (*init)(const GlyphsCfg *args);
+    int (*ready)(const GlyphsCfg *args);
+    const Glyphs *(*cache_read)(const GlyphsCfg *args);
     void (*free)(const GlyphsCfg *args);
     int (*head_bold_read)(const GlyphsCfg *args);
     void (*head_bold_free)(const GlyphsCfg *args);
@@ -354,9 +354,12 @@ typedef struct
     int (*styled_read)(const GlyphsCfg *args);
     void (*face_free)(const GlyphsCfg *args);
 } GlyphsNs;
-EMBED_TABLE_LAYOUT(GlyphsNs, init, free, head_bold_read, head_bold_free, math_read, symbol_read, styled_read, face_free);
+EMBED_TABLE_LAYOUT(GlyphsNs, init, ready, cache_read, free, head_bold_read, head_bold_free, math_read, symbol_read,
+                   styled_read, face_free);
 EMBED_TABLE_STORAGE GlyphsNs window_glyphs EMBED_UNUSED = {
     .init = glyphs_init,
+    .ready = glyphs_ready,
+    .cache_read = glyphs_cache_read,
     .free = glyphs_free,
     .head_bold_read = glyphs_head_bold_read,
     .head_bold_free = glyphs_head_bold_free,

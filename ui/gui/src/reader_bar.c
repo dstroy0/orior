@@ -90,15 +90,14 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
     character[0] = ((character[0] >= 'a') && (character[0] <= 'z')) ? (char)(character[0] - ('a' - 'A')) : character[0];
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)GUI_READER_BAR_CHARACTER, .scale = scale);
-    const float measured = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = drawn->glyphs,
-                                      .face = FACE_HEAD_BOLD, .size = size, .text = character, .length = 1ULL);
-    const int baseline =
-        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = drawn->glyphs, .face = FACE_HEAD_BOLD,
-                   .size = size, .top = args->button.y, .pixel_height = args->button.height);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster, .glyphs = drawn->glyphs,
-                     .face = FACE_HEAD_BOLD, .size = size,
-                     .x_f32 = (float)args->button.x + (((float)args->button.width - measured) / 2.0f), .y = baseline,
-                     .text = character, .length = 1ULL, .color = args->color, .clip = drawn->frame->reader_bar);
+    const float measured = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD_BOLD,
+                                      .size = size, .text = character, .length = 1ULL);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD_BOLD, .size = size,
+                                    .top = args->button.y, .pixel_height = args->button.height);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster, .face = FACE_HEAD_BOLD,
+                     .size = size, .x_f32 = (float)args->button.x + (((float)args->button.width - measured) / 2.0f),
+                     .y = baseline, .text = character, .length = 1ULL, .color = args->color,
+                     .clip = drawn->frame->reader_bar);
 }
 
 void gui_reader_bar_draw(const GuiReaderBarCfg *args)

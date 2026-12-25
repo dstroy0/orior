@@ -8,16 +8,16 @@
 // A line of a font that steps west puts its caret and its presses from its right. The text entry of the comms layer
 // shows its composition and its candidate list at the caret
 #include "../../../../../includes/arith/arith.h"
+#include "../../../../../includes/comms/comms.h"
+#include "../../../../../includes/plugins/plugins.h"
+#include "../../../../../includes/system_calls/query_internal.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
+#include "../../../../../ui/cli/src/comms/entry.h"
 #include "../../../../../ui/cli/src/editor/document_changes.h"
 #include "../../../../../ui/gui/src/editor.h"
 #include "../../../../../ui/gui/src/gutter.h"
-#include "../../../../../includes/comms/comms.h"
-#include "../../../../../ui/cli/src/comms/entry.h"
-#include "../../../../../includes/plugins/plugins.h"
 #include "../../../../../ui/gui/src/problems.h"
-#include "../../../../../includes/system_calls/query_internal.h"
 #include "../cli/cli_check.h"
 
 static const char s_key[] = "gutter_check";
@@ -38,8 +38,8 @@ static void head_stored_each(const EachHunkCfg *args)
 // the last commit's file of the text stored under the key set to `head`
 static void head_stored(const char *head, unsigned long long size)
 {
-    (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key,
-                     .head_given = 1, .head = head, .head_size = size, .each = head_stored_each, .context = NULL);
+    (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key, .head_given = 1,
+                     .head = head, .head_size = size, .each = head_stored_each, .context = NULL);
 }
 
 // `text` written to the file `name` of the folder `folder`
@@ -51,8 +51,8 @@ static void file_written(const char *folder, const char *name, const char *text)
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
-    cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                         .bytes = text, .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})),
+    cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})),
               name);
 }
 
@@ -69,13 +69,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -86,8 +85,8 @@ int program_main(int word_count, char **words)
     // the second line changed, a line put in after the fourth, and the sixth taken out
     static const char s_now[] = "one\nTWO\nthree\nfour\nnew\nfive\n";
     EditorShape shape;
-    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_now,
-                         .size = sizeof(s_now) - 1u, .shape = &shape) &&
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_now, .size = sizeof(s_now) - 1u,
+                         .shape = &shape) &&
                   EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/gutter.txt"),
               "the text is stored with a view open on it");
     char view_why[ERR_MSG_MAX_LEN];
@@ -106,11 +105,10 @@ int program_main(int word_count, char **words)
               "the raster is taken");
     const Rect place = {0, 0, 800, 400};
     EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &editor, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .place = place, .scale = 100, .key = s_key);
+               .palette = palette, .place = place, .scale = 100, .key = s_key);
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = 100);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     const int text_x = place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                             .editor_read = &editor, .cell = cell, .scale = 100);
     const int column = text_x - GUI_GUTTER_MARK_RIGHT - 1;
@@ -130,13 +128,13 @@ int program_main(int word_count, char **words)
     // the caret drawn again with nothing saved under it answers an empty rectangle, and once drawn, its own
     editor.caret_saved = 0;
     const Rect not_saved = EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg, .editor = &editor,
-                                         .raster = &raster, .palette = palette);
+                                      .raster = &raster, .palette = palette);
     cli_check((not_saved.width == 0) || (not_saved.height == 0), "a caret never drawn is not drawn again");
     const Rect caret_at = {text_x, 0, 2, GUI_CODE_LINE};
     const Rect drawn_caret = EMBED_CALL(gui_editor_raster.caret_draw, GuiEditorRasterCfg, .editor = &editor,
-                                           .raster = &raster, .palette = palette, .caret = caret_at);
+                                        .raster = &raster, .palette = palette, .caret = caret_at);
     const Rect again = EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg, .editor = &editor,
-                                     .raster = &raster, .palette = palette);
+                                  .raster = &raster, .palette = palette);
     cli_check((drawn_caret.width > 0) && (again.x == drawn_caret.x) && (again.y == drawn_caret.y) &&
                   (again.width == drawn_caret.width) && (again.height == drawn_caret.height),
               "a caret drawn is drawn again at its own rectangle");
@@ -188,7 +186,7 @@ int program_main(int word_count, char **words)
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
     EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &editor, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .place = place, .scale = 100, .key = s_key);
+               .palette = palette, .place = place, .scale = 100, .key = s_key);
     cli_check(pixel_at(&raster, column, (1 * GUI_CODE_LINE) + (GUI_CODE_LINE / 2)) == plain,
               "a text the same as its last commit's carries no mark");
 
@@ -218,7 +216,8 @@ int program_main(int word_count, char **words)
     mmgr_line_put(&plugin_line, "/west");
     (void)mmgr_line_finish(&plugin_line);
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = plugin);
-    file_written(plugin, "plugin.json", "{\"id\": \"west\", \"name\": \"West\", \"version\": \"1.0.0\", \"type\": \"font\"}");
+    file_written(plugin, "plugin.json",
+                 "{\"id\": \"west\", \"name\": \"West\", \"version\": \"1.0.0\", \"type\": \"font\"}");
     file_written(plugin, "font.pen", "font west\nstep w s\ncategory letter U+05D0..U+05EA\nend\n");
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     plugins_languages_changed();
@@ -232,8 +231,7 @@ int program_main(int word_count, char **words)
                          .size = sizeof(s_west) - 1u, .shape = &shape) &&
                   EMBED_CALL(view_table.open, ViewCfg, .key = s_west_key, .path = "check/west.txt"),
               "the letters are stored with a view open on them");
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_west_key, .input = &sized,
-                     .err_msg = &view_err);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_west_key, .input = &sized, .err_msg = &view_err);
     GuiEditor west;
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &west);
     west.frame = cli_check_frame(s_west_key);
@@ -276,16 +274,17 @@ int program_main(int word_count, char **words)
     }
     char sender[COMMS_KEY];
     static const char *const s_send[1] = {CLI_ENTRY_GRANT};
-    cli_check(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "font/gutter-check",
-                         .send_grant = s_send, .send_grants = 1u, .key_out = sender, .err_msg = &view_err),
+    cli_check(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "font/gutter-check", .send_grant = s_send,
+                         .send_grants = 1u, .key_out = sender, .err_msg = &view_err),
               "a part that sends the macros of text entry registers");
-    static const char *const s_bodies[2][2] = {{"input/compose", "{\"text\": \"ni\"}"},
-                                               {"input/candidates", "{\"items\": [\"\xe4\xbd\xa0\", \"\xe5\xb0\xbc\"]}"}};
+    static const char *const s_bodies[2][2] = {
+        {"input/compose", "{\"text\": \"ni\"}"},
+        {"input/candidates", "{\"items\": [\"\xe4\xbd\xa0\", \"\xe5\xb0\xbc\"]}"}};
     for (unsigned int each = 0u; each < 2u; each += 1u)
     {
         unsigned long long delivered = 0ULL;
-        (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = sender,
-                         .channel = s_bodies[each][0], .body = s_bodies[each][1],
+        (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = sender, .channel = s_bodies[each][0],
+                         .body = s_bodies[each][1],
                          .size = cellul.len(&(CatenaFinitaCfg){.src = s_bodies[each][1], .cap = 256u}),
                          .delivered = &delivered, .err_msg = &view_err);
     }
@@ -297,19 +296,18 @@ int program_main(int word_count, char **words)
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
     EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &west, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .place = place, .scale = 100, .key = s_west_key);
+               .palette = palette, .place = place, .scale = 100, .key = s_west_key);
     cli_check(pixel_at(&raster, list_x, list_y) != 0u, "the candidate list shows under the caret's row");
     cli_check(pixel_at(&raster, before.x + 1, GUI_CODE_LINE - 2) == palette->editor_text,
               "a line goes under the composition");
     unsigned long long cancelled = 0ULL;
-    (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = sender,
-                     .channel = "input/cancel", .body = "{}", .size = 2ULL, .delivered = &cancelled,
-                     .err_msg = &view_err);
+    (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = sender, .channel = "input/cancel",
+                     .body = "{}", .size = 2ULL, .delivered = &cancelled, .err_msg = &view_err);
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
     EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &west, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .place = place, .scale = 100, .key = s_west_key);
+               .palette = palette, .place = place, .scale = 100, .key = s_west_key);
     cli_check(pixel_at(&raster, list_x, list_y) == 0u, "a cancel lets the list go");
     EMBED_CALL(comms_process.leave, CommsProcessCfg, .key = sender);
     EMBED_CALL(view_table.close, ViewCfg, .key = s_west_key);

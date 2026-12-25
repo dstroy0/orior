@@ -32,7 +32,6 @@ typedef struct
     Base *base;
     const Palette *palette;
     GuiMenubar *menubar;
-    Glyphs *glyphs;
     unsigned long long moment;
 } StagesCtx;
 EMBED_INLINE StagesSlats stages_bands_read(const StagesCtx *args)
@@ -68,7 +67,6 @@ EMBED_INLINE void stages_one_layout(const StagesCtx *args)
     Base *base = args->base;
     const Palette *palette = args->palette;
     GuiMenubar *menubar = args->menubar;
-    Glyphs *glyphs = args->glyphs;
     AutohideNumbers numbers;
     EMBED_CALL(autohide_state.numbers, AutohideStateCfg, .claim = claim, .time_ms = args->moment, .numbers = &numbers);
     args->positioned->side_displayed = EMBED_CALL(window_sides.is, SidesCfg, .sides_read = args->sides_read,
@@ -83,8 +81,7 @@ EMBED_INLINE void stages_one_layout(const StagesCtx *args)
     // a window with no menu bar has no titles to lay out
     if (menubar != NULL)
     {
-        EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = menubar, .glyphs = glyphs,
-                   .frame = args->positioned);
+        EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = menubar, .frame = args->positioned);
     }
 }
 
@@ -114,7 +111,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
         EMBED_CALL(stages_one_layout, StagesCtx, .positioned = &positioned, .claim = claim,
                    .sides_read = args->sides_read, .side_menu_read = args->side_menu_read,
                    .docks_read = args->docks_read, .base = args->base, .palette = args->palette,
-                   .menubar = args->menubar, .glyphs = args->glyphs,
+                   .menubar = args->menubar,
                    .moment = EMBED_CALL(stages_moment, StagesCtx, .at = at, .count = count, .time_ms = args->time_ms,
                                         .end_ms = end_ms));
         words += (2ULL * (unsigned long long)args->base->bands) + 2ULL;
@@ -145,7 +142,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
         EMBED_CALL(stages_one_layout, StagesCtx, .positioned = &positioned, .claim = claim,
                    .sides_read = args->sides_read, .side_menu_read = args->side_menu_read,
                    .docks_read = args->docks_read, .base = args->base, .palette = args->palette,
-                   .menubar = args->menubar, .glyphs = args->glyphs,
+                   .menubar = args->menubar,
                    .moment = EMBED_CALL(stages_moment, StagesCtx, .at = at, .count = count, .time_ms = args->time_ms,
                                         .end_ms = end_ms));
         GuiStage *const one = &stage[at];

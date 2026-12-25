@@ -51,7 +51,6 @@ int gui_change_peek_settled(const GuiChangePeekCfg *args);
 struct GuiChangePeekCfg
 {
     Raster *raster;
-    Glyphs *glyphs;
     Icons *icons;
     const Palette *palette;
     const GuiEditor *editor_read;

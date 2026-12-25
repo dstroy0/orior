@@ -248,7 +248,6 @@ static void window_tabs_follow(const GuiWindowCtx *args);
 
 // The box of the command `name` opened for the words after the first. The first word stays before what the reader
 // types. 1 where the box opened
-static int window_words_rest_ask(const GuiWindowCtx *args);
 static void window_view_result_shown(const GuiWindowCtx *args);
 static void window_tab_wish_done(const GuiWindowCtx *args);
 static void window_layout_taken(const GuiWindowCtx *args);
@@ -359,8 +358,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &args->window->dialog_ground, .paused = 1,
                .now_ms = clock_milliseconds());
     EMBED_CALL(window_dialog.init, DialogCfg, .dialog = &args->window->dialog);
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &args->window->glyphs, .faces = gui_glyph_faces(),
-                    .err_msg = err_msg))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = err_msg))
     {
         return 0;
     }
@@ -370,8 +368,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     const FontProgram *fonts[PLUGINS_FONTS];
     unsigned int font_count = 0u;
     EMBED_CALL(plugins_font.load, PluginsFontCfg, .programs_out = fonts, .count_out = &font_count);
-    (void)EMBED_CALL(glyphs_pen.put, GlyphsPenCfg, .glyphs = &args->window->glyphs, .programs = fonts,
-                     .count = font_count, .tag = "", .pen = 100u);
+    (void)EMBED_CALL(glyphs_pen.put, GlyphsPenCfg, .programs = fonts, .count = font_count, .tag = "", .pen = 100u);
     // no thumb's drag waits for a frame, and the first frame the view passes on sets where the scroll is
     args->window->scroll_drag_top = ~0ULL;
     args->window->scroll_top_sent = ~0ULL;
@@ -426,7 +423,7 @@ void gui_window_end(const GuiWindowCfg *args)
     // no paint draws into a ground as the window lets its rasters go
     EMBED_CALL(gui_chrome.end, GuiChromeCfg, .chrome = &window->chrome, .time_ms = clock_milliseconds());
     EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &window->dialog_ground);
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &args->window->glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
     {
         if (args->window->icons.entry[at].used)
@@ -539,8 +536,7 @@ EMBED_INLINE unsigned int window_columns(const GuiWindowCtx *args)
 {
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = args->window->frame.scale);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     const int gutter =
         EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .editor_read = &args->window->editor,
                    .cell = cell, .scale = args->window->frame.scale);
@@ -704,9 +700,8 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
     {
         unsigned int columns = 0u;
         unsigned int rows = 0u;
-        const int displayed =
-            EMBED_CALL(gui_terminal.size, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = frame,
-                       .glyphs = &window->glyphs, .view = view, .columns = &columns, .rows = &rows);
+        const int displayed = EMBED_CALL(gui_terminal.size, GuiTerminalCfg, .terminal_read = &window->terminal,
+                                         .frame = frame, .view = view, .columns = &columns, .rows = &rows);
         if (displayed && ((columns != window->terminal_columns[view]) || (rows != window->terminal_rows[view])))
         {
             terminal_tabs_size(&(TerminalTabsCfg){.view = view, .columns = columns, .rows = rows});
@@ -783,8 +778,7 @@ static void window_scroll_units(const GuiWindowCtx *args)
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
     *args->line_out =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = window->frame.scale);
-    *args->cell_out =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = (Glyphs *)&window->glyphs, .size = size);
+    *args->cell_out = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
 }
 
 // The scroll put where the frame the view passed on is, where the view moved on its own. A key, find or the map moved
@@ -882,8 +876,7 @@ static void window_beside_take(const GuiWindowCtx *args)
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = window->frame.scale);
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &window->glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                   .editor_read = &window->beside, .cell = cell, .scale = window->frame.scale);
     const int rows = (line_height > 0) ? (window->frame.split.height / line_height) : 0;
@@ -1329,8 +1322,7 @@ static void window_autohide_layout_called(const GuiWindowAutohideCfg *args)
 {
     args->window->pending = 1;
     EMBED_CALL(gui_chrome.layout, GuiChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
-               .palette = args->window->palette, .menubar = &args->window->menubar, .glyphs = &args->window->glyphs,
-               .time_ms = args->time_ms);
+               .palette = args->window->palette, .menubar = &args->window->menubar, .time_ms = args->time_ms);
 }
 
 static void window_autohide_layout(const GuiWindowCtx *args)
@@ -1354,7 +1346,7 @@ static void window_autohide(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     args->window->pending = EMBED_CALL(gui_chrome.claim, GuiChromeCfg, .chrome = &window->chrome,
                                        .frame = &window->frame, .palette = window->palette, .menubar = &window->menubar,
-                                       .glyphs = &window->glyphs, .on = args->on, .time_ms = clock_milliseconds()) ||
+                                       .on = args->on, .time_ms = clock_milliseconds()) ||
                             args->window->pending;
 }
 
@@ -1490,8 +1482,8 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
         EMBED_CALL(gui_chrome.resized, GuiChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
                    .ground = &args->window->framebuffer.raster[FRAMEBUFFER_BACKGROUND],
                    .ground_next = &args->window->framebuffer.raster[FRAMEBUFFER_BACKGROUND_NEXT],
-                   .palette = args->window->palette, .menubar = &args->window->menubar, .glyphs = &args->window->glyphs,
-                   .width = width, .height = height, .scale = scale, .time_ms = clock_milliseconds());
+                   .palette = args->window->palette, .menubar = &args->window->menubar, .width = width,
+                   .height = height, .scale = scale, .time_ms = clock_milliseconds());
     args->window->pending = 1;
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = args->window);
     return positioned;
@@ -1529,8 +1521,7 @@ static void window_motion_layout(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
-               .palette = window->palette, .menubar = &window->menubar, .glyphs = &window->glyphs,
-               .time_ms = clock_milliseconds());
+               .palette = window->palette, .menubar = &window->menubar, .time_ms = clock_milliseconds());
     EMBED_CALL(busy_still_table.still, BusyStillCfg, .busy = &window->busy, .still = window->chrome.motion_still);
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &window->preferences_view.ground,
                .paused = !window->preferences_view.preferences.displayed || window->chrome.lattice_frozen,
@@ -1607,11 +1598,10 @@ static void window_tick_called(const GuiWindowCfg *args)
     EMBED_CALL(window_plugin_panels, GuiWindowCtx, .window = args->window);
     // The claim, the side's slide, the panel's arrival, the side pane's waits, the wordmark, the ground and the beads.
     // The tab beads move with the chrome's
-    const unsigned int chrome =
-        EMBED_CALL(gui_chrome.tick, GuiChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
-                   .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = args->window->palette,
-                   .menubar = &args->window->menubar, .buttons_more_read = &args->window->tab_buttons,
-                   .menu_open = menus_levels() > 0u, .time_ms = now_ms);
+    const unsigned int chrome = EMBED_CALL(
+        gui_chrome.tick, GuiChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
+        .icons = &args->window->icons, .palette = args->window->palette, .menubar = &args->window->menubar,
+        .buttons_more_read = &args->window->tab_buttons, .menu_open = menus_levels() > 0u, .time_ms = now_ms);
     const int moving = (chrome & GUI_CHROME_MOVING) != 0u;
     if ((chrome & GUI_CHROME_RESTED) != 0u)
     {
@@ -2034,8 +2024,8 @@ int gui_window_dialog_ask(const GuiWindowDialogAskCfg *args)
 void gui_window_dialog_want(const GuiWindowDialogWantCfg *args)
 {
     EMBED_CALL(dialog_wanting.want, DialogWantCfg, .dialog_read = &args->window->dialog,
-               .glyphs = &args->window->glyphs, .scale = args->window->system_scale,
-               .width_pointer = args->width_pointer, .height_pointer = args->height_pointer);
+               .scale = args->window->system_scale, .width_pointer = args->width_pointer,
+               .height_pointer = args->height_pointer);
 }
 
 // The dialog's answer taken: the command that waits answered with the pressed button's label, or refused for a close.
@@ -2088,8 +2078,8 @@ void gui_window_dialog_resize(const GuiWindowWidthCfg *args)
     const unsigned int width = args->width;
     const unsigned int height = args->height;
     window->dialog_system_scale = args->system_scale;
-    EMBED_CALL(dialog_width.resize, DialogWidthCfg, .dialog = &window->dialog, .glyphs = &window->glyphs,
-               .width = width, .height = height, .scale = args->system_scale);
+    EMBED_CALL(dialog_width.resize, DialogWidthCfg, .dialog = &window->dialog, .width = width, .height = height,
+               .scale = args->system_scale);
     window->dialog_pending = 1;
     // The raster's pixels are for as long as the view does, as the system shows them again each time it paints.
     // The window makes them once, with room for the largest monitor
@@ -2170,7 +2160,7 @@ void gui_window_dialog_draw(const GuiWindowCfg *args)
                            (ground->width == window->dialog_raster.width) &&
                            (ground->height == window->dialog_raster.height);
     EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &window->dialog, .raster = &window->dialog_raster,
-               .glyphs = &window->glyphs, .palette = window->palette, .ground = positioned ? ground : NULL);
+               .palette = window->palette, .ground = positioned ? ground : NULL);
 }
 
 void gui_window_dialog_close(const GuiWindowCfg *args)
@@ -2459,15 +2449,15 @@ EMBED_INLINE void window_floated_terminal_draw(const GuiWindowCtx *args)
     const unsigned int size = (unsigned int)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window,
                                                        .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE);
     (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = &window->floated_raster, .glyphs = &window->glyphs,
-        .face = FACE_HEAD, .size = size,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = &window->floated_raster, .face = FACE_HEAD,
+        .size = size,
         .x_f32 = (float)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = 15),
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = &window->glyphs, .face = FACE_HEAD,
-                        .size = size, .top = 0, .pixel_height = head),
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = 0,
+                        .pixel_height = head),
         .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = 64ULL}),
         .color = window->palette->text_2, .clip = frame->inside);
     EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = frame,
-               .glyphs = &window->glyphs, .raster = &window->floated_raster, .palette = window->palette);
+               .raster = &window->floated_raster, .palette = window->palette);
 }
 
 static void window_floated_draw_called(const GuiWindowCfg *args)
@@ -2501,8 +2491,8 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
         const unsigned int tool = (unsigned int)cli_view_panes()->floated;
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table,
                    .pane_read = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .frame = frame,
-                   .raster = &window->floated_raster, .glyphs = &window->glyphs, .icons = &window->icons,
-                   .palette = palette, .title = command_line_message(cli_view_tools[tool].label),
+                   .raster = &window->floated_raster, .icons = &window->icons, .palette = palette,
+                   .title = command_line_message(cli_view_tools[tool].label),
                    .tree = (window->title != NULL) ? window->title : "",
                    .cursor_line = (window->editor.frame != NULL) ? window->editor.frame->cursor.line : 0ULL);
     }
@@ -2537,8 +2527,8 @@ EMBED_INLINE void window_floated_terminal_pointed(const GuiWindowCtx *args)
     unsigned long long column = 0ULL;
     const unsigned int view = window->floated_dragged - 1u;
     (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &window->terminal,
-                     .frame = &window->floated_frame, .glyphs = &window->glyphs, .view = view, .x = args->x,
-                     .y = args->y, .row = &row, .column = &column);
+                     .frame = &window->floated_frame, .view = view, .x = args->x, .y = args->y, .row = &row,
+                     .column = &column);
     const TerminalTabsPressCfg pointed = {TERMINAL_HIT_PANE, view, row, column, 1u, 0, args->on};
     if (terminal_tabs_pointer(&pointed))
     {
@@ -2554,10 +2544,10 @@ static void window_floated_move(const InputHandlerCfg *args)
         EMBED_CALL(window_floated_terminal_pointed, GuiWindowCtx, .window = window, .x = args->input->x,
                    .y = args->input->y, .on = 0);
     }
-    (void)EMBED_CALL(
-        gui_pane.move, GuiPaneCfg, .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-        .pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .frame = &window->floated_frame,
-        .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+    (void)EMBED_CALL(gui_pane.move, GuiPaneCfg,
+                     .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
+                     .pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window),
+                     .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y);
     // the close mark brightens and dims as the pointer comes and goes
     window->floated_pending = 1;
 }
@@ -2581,8 +2571,8 @@ EMBED_INLINE void window_floated_terminal_press(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     GuiWindowHit hit = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     hit.hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal,
-                         .frame = &window->floated_frame, .glyphs = &window->glyphs, .x = args->x, .y = args->y,
-                         .index = &hit.index, .row = &hit.row, .column = &hit.column);
+                         .frame = &window->floated_frame, .x = args->x, .y = args->y, .index = &hit.index,
+                         .row = &hit.row, .column = &hit.column);
     const unsigned int terminal_hit = EMBED_CALL(window_terminal_hit, GuiWindowCtx, .hit = &hit);
     if (terminal_hit == 0u)
     {
@@ -2625,9 +2615,8 @@ static void window_floated_press(const InputHandlerCfg *args)
     GuiPane *const pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window);
     // a press anywhere first takes the keys from the pane's field, and a press on the field gives them back
     pane->keys = 0;
-    const unsigned int action =
-        EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = pane, .frame = frame,
-                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+    const unsigned int action = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = pane,
+                                           .frame = frame, .x = args->input->x, .y = args->input->y);
     window->pending = 1;
     if (action != 0u)
     {
@@ -2644,8 +2633,8 @@ static void window_floated_press(const InputHandlerCfg *args)
     }
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
     if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = row, .frame = frame, .pane = pane,
-                   .pane_read = pane, .x = args->input->x, .y = args->input->y, .glyphs = &window->glyphs,
-                   .root = command_line_root(), .open_out = &open))
+                   .pane_read = pane, .x = args->input->x, .y = args->input->y, .root = command_line_root(),
+                   .open_out = &open))
     {
         EMBED_CALL(window_pane_opened, GuiWindowCtx, .window = window, .open = &open);
     }
@@ -2658,8 +2647,8 @@ static void window_floated_wheel(const InputHandlerCfg *args)
     unsigned int view = 0u;
     if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window) &&
         (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal,
-                    .frame = &window->floated_frame, .glyphs = &window->glyphs, .x = args->input->x,
-                    .y = args->input->y, .index = &view) == CLI_HIT_TERMINAL))
+                    .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y,
+                    .index = &view) == CLI_HIT_TERMINAL))
     {
         terminal_tabs_wheel(&(TerminalTabsCfg){.view = view, .notches = args->input->rows});
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
@@ -2876,11 +2865,11 @@ EMBED_INLINE void window_floated_part_title(const GuiWindowCtx *args)
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE,
                                  .scale = window->floated_scale);
     (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = &window->floated_raster,
-                     .glyphs = &window->glyphs, .face = FACE_HEAD, .size = size,
+                     .face = FACE_HEAD, .size = size,
                      .x_f32 = (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 15,
                                                 .scale = window->floated_scale),
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = &window->glyphs,
-                                     .face = FACE_HEAD, .size = size, .top = 0, .pixel_height = head),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = 0,
+                                     .pixel_height = head),
                      .text = name, .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = PATH_MAX_LEN}),
                      .color = window->palette->text_2, .clip = window->floated_frame.inside);
 }
@@ -2893,12 +2882,11 @@ static void window_floated_part_draw(const GuiWindowCtx *args)
     if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = &args->window->work, .frame = &window->floated_frame,
-                   .raster = &window->floated_raster, .glyphs = &window->glyphs, .icons = &window->icons,
-                   .palette = window->palette);
+                   .raster = &window->floated_raster, .icons = &window->icons, .palette = window->palette);
         return;
     }
-    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = &window->floated_raster, .glyphs = &window->glyphs,
-               .palette = window->palette, .frame = &window->floated_frame);
+    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = &window->floated_raster, .palette = window->palette,
+               .frame = &window->floated_frame);
 }
 
 // The answer of the view to an input. Where the view moved the cursor of the tab's view, or changed its text, the
@@ -2922,8 +2910,8 @@ static void window_floated_part_move(const InputHandlerCfg *args)
     {
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window,
                    .at = EMBED_CALL(window_work.moved, WorkCfg, .work = &args->window->work,
-                                    .frame = &window->floated_frame, .glyphs = &window->glyphs, .x = args->input->x,
-                                    .y = args->input->y, .mods = args->input->mods));
+                                    .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y,
+                                    .mods = args->input->mods));
     }
     // the close mark brightens and dims as the pointer comes and goes
     window->floated_pending = 1;
@@ -2956,13 +2944,11 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
 EMBED_INLINE void window_floated_part_right_press(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const unsigned int index =
-        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work, .frame = &window->floated_frame,
-                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work,
+                                          .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y);
     const unsigned int answer =
         EMBED_CALL(window_work.right_press, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
-                   .glyphs = &window->glyphs, .index = index, .x = args->input->x, .y = args->input->y,
-                   .mods = args->input->mods, .clicks = 1u);
+                   .index = index, .x = args->input->x, .y = args->input->y, .mods = args->input->mods, .clicks = 1u);
     if (answer != WORK_PASSED)
     {
         window->floated_dragged = GUI_FLOATED_HELD_RIGHT;
@@ -3009,17 +2995,16 @@ static void window_floated_part_press(const InputHandlerCfg *args)
         return;
     }
     EMBED_CALL(window_clicks_counted, GuiWindowCtx, .window = window, .input = args->input);
-    const unsigned int index =
-        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work, .frame = &window->floated_frame,
-                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work,
+                                          .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y);
     if (index == WORK_OUTSIDE)
     {
         return;
     }
-    const int answer = EMBED_CALL(window_work.press, WorkCfg, .work = &args->window->work,
-                                  .frame = &window->floated_frame, .glyphs = &window->glyphs, .index = index,
-                                  .x = args->input->x, .y = args->input->y, .mods = args->input->mods,
-                                  .clicks = window->clicks, .command_run = window_pane_command, .context = window);
+    const int answer =
+        EMBED_CALL(window_work.press, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
+                   .index = index, .x = args->input->x, .y = args->input->y, .mods = args->input->mods,
+                   .clicks = window->clicks, .command_run = window_pane_command, .context = window);
     window->floated_dragged = 1u;
     // an answer is one of the five of work.h, and not negative
     EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
@@ -3037,7 +3022,7 @@ static void window_floated_part_release(const InputHandlerCfg *args)
     if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
         EMBED_CALL(window_work.released, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
-                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+                   .x = args->input->x, .y = args->input->y);
     }
     window->floated_dragged = 0u;
 }
@@ -3048,10 +3033,10 @@ static void window_floated_part_wheel(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
-        window->floated_pending = EMBED_CALL(window_work.wheel, WorkCfg, .work = &args->window->work,
-                                             .frame = &window->floated_frame, .glyphs = &window->glyphs,
-                                             .x = args->input->x, .y = args->input->y, .rows = args->input->rows) ||
-                                  window->floated_pending;
+        window->floated_pending =
+            EMBED_CALL(window_work.wheel, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
+                       .x = args->input->x, .y = args->input->y, .rows = args->input->rows) ||
+            window->floated_pending;
         return;
     }
     if (EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &window->floated_frame, .rows = args->input->rows))
@@ -3065,11 +3050,10 @@ static void window_floated_part_wheel(const InputHandlerCfg *args)
 static void window_floated_part_key(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
-    const int answer =
-        (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
-            ? EMBED_CALL(window_work.key, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
-                         .glyphs = &window->glyphs, .name = args->input->name)
-            : 0;
+    const int answer = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
+                           ? EMBED_CALL(window_work.key, WorkCfg, .work = &args->window->work,
+                                        .frame = &window->floated_frame, .name = args->input->name)
+                           : 0;
     if (answer != 0)
     {
         // an answer is one of the five of work.h, and not negative
@@ -3086,7 +3070,7 @@ static void window_floated_part_text(const InputHandlerCfg *args)
     const int answer =
         (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
             ? EMBED_CALL(window_work.text, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
-                         .glyphs = &window->glyphs, .text = args->input->text, .length = args->input->size)
+                         .text = args->input->text, .length = args->input->size)
             : 0;
     if (answer != 0)
     {
@@ -3183,8 +3167,7 @@ EMBED_INLINE int window_change_mark_pressed(const GuiWindowCtx *args)
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = (Glyphs *)&window->glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     const int text_x =
         window->frame.editor.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                             .editor_read = &window->editor, .cell = cell, .scale = window->frame.scale);
@@ -3363,8 +3346,8 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
         GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = hit->index, .frame = &window->frame,
-                       .pane = pane, .pane_read = pane, .x = hit->x, .y = hit->y, .glyphs = &window->glyphs,
-                       .root = command_line_root(), .open_out = &open))
+                       .pane = pane, .pane_read = pane, .x = hit->x, .y = hit->y, .root = command_line_root(),
+                       .open_out = &open))
         {
             EMBED_CALL(window_pane_opened, GuiWindowCtx, .window = window, .open = &open);
         }
@@ -3378,8 +3361,8 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg,
                        .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
                        .row = hit->index, .frame = &window->frame, .pane = &window->definitions_pane,
-                       .pane_read = &window->definitions_pane, .x = hit->x, .y = hit->y, .glyphs = &window->glyphs,
-                       .root = command_line_root(), .open_out = &open))
+                       .pane_read = &window->definitions_pane, .x = hit->x, .y = hit->y, .root = command_line_root(),
+                       .open_out = &open))
         {
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
                        .place = open.placed ? &open.place : NULL);
@@ -3405,8 +3388,8 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         const unsigned int levels = menus_levels();
         const int answer = EMBED_CALL(
             window_work.press, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-            .frame = &window->frame, .glyphs = &window->glyphs, .index = hit->index, .x = hit->x, .y = hit->y,
-            .mods = args->input->mods, .clicks = window->clicks, .command_run = window_pane_command, .context = window);
+            .frame = &window->frame, .index = hit->index, .x = hit->x, .y = hit->y, .mods = args->input->mods,
+            .clicks = window->clicks, .command_run = window_pane_command, .context = window);
         // the press holds the view until the release: each move goes to it. A view that moved the cursor of the tab's
         // view, or changed its text, has the view taken anew
         window->work_dragged = 1;
@@ -3459,8 +3442,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         // a press on a table's column line grips it: the drag that follows sets the width of the column before it
         const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-        const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                      .glyphs = (Glyphs *)&window->glyphs, .size = size);
+        const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
         window->column_drag =
             (hit->hit == CLI_HIT_EDITOR)
                 ? EMBED_CALL(gui_editor_position_cell_scale.column_edge, GuiEditorPositionCellScaleCfg,
@@ -3512,8 +3494,7 @@ static void window_wheel(const InputHandlerCfg *args)
     EMBED_CALL(window_menus_away, GuiWindowCtx, .window = window, .x = args->input->x, .y = args->input->y);
     // over an open menu the wheel scrolls its rows and nothing under it
     if (EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &window->menubar,
-                   .glyphs = &window->glyphs, .frame = &window->frame, .x = args->input->x, .y = args->input->y,
-                   .rows = args->input->rows))
+                   .frame = &window->frame, .x = args->input->x, .y = args->input->y, .rows = args->input->rows))
     {
         window->pending = 1;
         return;
@@ -3586,8 +3567,7 @@ static void window_wheel(const InputHandlerCfg *args)
     // over a terminal's pane, its view
     unsigned int pane = 0u;
     if (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = &window->frame,
-                   .glyphs = (Glyphs *)&window->glyphs, .x = args->input->x, .y = args->input->y,
-                   .index = &pane) == CLI_HIT_TERMINAL)
+                   .x = args->input->x, .y = args->input->y, .index = &pane) == CLI_HIT_TERMINAL)
     {
         terminal_tabs_wheel(&(TerminalTabsCfg){.view = pane, .notches = args->input->rows});
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
@@ -3605,8 +3585,7 @@ static void window_wheel(const InputHandlerCfg *args)
     }
     // over the view that is over the editor, its rows
     if (EMBED_CALL(window_work.wheel, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                   .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y,
-                   .rows = args->input->rows))
+                   .frame = &window->frame, .x = args->input->x, .y = args->input->y, .rows = args->input->rows))
     {
         window->pending = 1;
         return;
@@ -3667,10 +3646,10 @@ EMBED_INLINE void window_work_right_press(const GuiWindowCtx *args)
     {
         return;
     }
-    const unsigned int answer = EMBED_CALL(window_work.right_press, WorkCfg,
-                                           .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                                           .frame = &window->frame, .glyphs = &window->glyphs, .index = pressed.index,
-                                           .x = pressed.x, .y = pressed.y, .mods = args->input->mods, .clicks = 1u);
+    const unsigned int answer =
+        EMBED_CALL(window_work.right_press, WorkCfg,
+                   .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window), .frame = &window->frame,
+                   .index = pressed.index, .x = pressed.x, .y = pressed.y, .mods = args->input->mods, .clicks = 1u);
     if (answer == WORK_PASSED)
     {
         return;
@@ -3802,8 +3781,7 @@ static void window_editor_bar_layout(const GuiWindowCtx *args)
     }
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &window->glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                   .editor_read = &window->editor, .cell = cell, .scale = window->frame.scale);
     const Rect bar = window->frame.editor_bar_across;
@@ -3920,8 +3898,7 @@ EMBED_INLINE void window_editor_bar_drag(const GuiWindowCtx *args)
 static void window_tabs_bar_numbers(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
-    const int whole = EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .glyphs = (Glyphs *)&window->glyphs,
-                                 .frame = &window->frame);
+    const int whole = EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .frame = &window->frame);
     const int width = window->frame.tabs_down ? window->frame.tabs.height : window->frame.tabs.width;
     // each count is 0 or more, and the change to unsigned retains its value
     *args->total_out = (whole > 0) ? (unsigned long long)whole : 0ULL;
@@ -3978,8 +3955,8 @@ static void window_tabs_follow(const GuiWindowCtx *args)
         if (displayed >= 0)
         {
             // the tab displayed is a place among the tabs, 0 or more
-            const Rect tab = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &window->glyphs,
-                                        .frame = &window->frame, .at = (unsigned int)displayed);
+            const Rect tab = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &window->frame,
+                                        .at = (unsigned int)displayed);
             const Rect row = window->frame.tabs;
             // the column moves along its height as the row moves along its width
             const int down = window->frame.tabs_down;
@@ -4150,8 +4127,8 @@ static void window_press(const InputHandlerCfg *args)
     // than the band, and the window reads the press at the middle of the titles' row
     Input aimed;
     if (EMBED_CALL(gui_chrome.top_band, GuiChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
-                   .palette = window->palette, .menubar = &window->menubar, .glyphs = &window->glyphs, .x = input->x,
-                   .y = input->y, .time_ms = clock_milliseconds()))
+                   .palette = window->palette, .menubar = &window->menubar, .x = input->x, .y = input->y,
+                   .time_ms = clock_milliseconds()))
     {
         window->pending = 1;
         if (window->menubar.titles > 0u)
@@ -4373,8 +4350,7 @@ static void window_move(const InputHandlerCfg *args)
     {
         const unsigned int answer =
             EMBED_CALL(window_work.moved, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                       .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y,
-                       .mods = args->input->mods);
+                       .frame = &window->frame, .x = args->input->x, .y = args->input->y, .mods = args->input->mods);
         if ((answer == WORK_CURSOR) || (answer == WORK_EDITED))
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == WORK_EDITED);
@@ -4387,8 +4363,8 @@ static void window_move(const InputHandlerCfg *args)
     {
         GuiWindowHit moved = {CLI_HIT_TERMINAL, 0u, window->terminal_dragged - 1u, 0ULL, 0ULL};
         if (EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &window->terminal,
-                       .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .view = moved.index,
-                       .x = args->input->x, .y = args->input->y, .row = &moved.row, .column = &moved.column) &&
+                       .frame = &window->frame, .view = moved.index, .x = args->input->x, .y = args->input->y,
+                       .row = &moved.row, .column = &moved.column) &&
             ((moved.row != window->moved.row) || (moved.column != window->moved.column)))
         {
             window->moved = moved;
@@ -4403,10 +4379,10 @@ static void window_move(const InputHandlerCfg *args)
     }
     // The claim, the strip's marks and the side pane's waits follow the pointer. The side pane's preview that the
     // pointer left goes back
-    const unsigned int chrome = EMBED_CALL(
-        gui_chrome.move, GuiChromeCfg, .chrome = &window->chrome, .frame = &window->frame, .palette = window->palette,
-        .menubar = &window->menubar, .glyphs = &window->glyphs, .menu_open = menus_levels() > 0u, .x = args->input->x,
-        .y = args->input->y, .time_ms = clock_milliseconds());
+    const unsigned int chrome =
+        EMBED_CALL(gui_chrome.move, GuiChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
+                   .palette = window->palette, .menubar = &window->menubar, .menu_open = menus_levels() > 0u,
+                   .x = args->input->x, .y = args->input->y, .time_ms = clock_milliseconds());
     window->pending = ((chrome & GUI_CHROME_OWED) != 0u) || window->pending;
     if ((chrome & GUI_CHROME_SIDES) != 0u)
     {
@@ -4415,31 +4391,28 @@ static void window_move(const InputHandlerCfg *args)
     // the marks the pointer leaves on the menu bar's titles are the window's own
     window->pending =
         EMBED_CALL(gui_menubar_glyphs_frame_x.move, GuiMenubarGlyphsFrameXCfg, .menubar = &window->menubar,
-                   .glyphs = &window->glyphs, .frame = &window->frame, .x = args->input->x, .y = args->input->y) ||
+                   .frame = &window->frame, .x = args->input->x, .y = args->input->y) ||
         window->pending;
     const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
     const int pane_moved =
-        (table != NULL) &&
-        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table,
-                   .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window), .frame = &window->frame,
-                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+        (table != NULL) && EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table,
+                                      .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window),
+                                      .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
     const int foot_moved =
-        (foot != NULL) &&
-        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = foot,
-                   .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .frame = &window->frame,
-                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+        (foot != NULL) && EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = foot,
+                                     .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window),
+                                     .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
     const int definitions_moved =
         (definitions != NULL) &&
         EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = definitions, .pane = &window->definitions_pane,
-                   .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+                   .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
     const int right_moved =
-        (right != NULL) &&
-        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = right,
-                   .pane = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window), .frame = &window->frame,
-                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+        (right != NULL) && EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = right,
+                                      .pane = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window),
+                                      .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     window->pending = pane_moved || foot_moved || definitions_moved || right_moved || window->pending;
     // the slider dragged goes to the part of the text it is over, as a press on the map does
     unsigned long long top = 0ULL;
@@ -4569,7 +4542,7 @@ static void window_release(const InputHandlerCfg *args)
             window->work_right = 0;
             EMBED_CALL(window_work.released, WorkCfg,
                        .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window), .frame = &window->frame,
-                       .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+                       .x = args->input->x, .y = args->input->y);
             window->pending = 1;
         }
         return;
@@ -4587,7 +4560,7 @@ static void window_release(const InputHandlerCfg *args)
     {
         window->work_dragged = 0;
         EMBED_CALL(window_work.released, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                   .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+                   .frame = &window->frame, .x = args->input->x, .y = args->input->y);
     }
     // the window saves the share that the drag of the preview's edge left once, at the release
     if (window->preview_gripped)
@@ -4599,8 +4572,8 @@ static void window_release(const InputHandlerCfg *args)
     {
         GuiWindowHit released = {CLI_HIT_TERMINAL, 0u, window->terminal_dragged - 1u, 0ULL, 0ULL};
         (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &window->terminal,
-                         .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .view = released.index,
-                         .x = args->input->x, .y = args->input->y, .row = &released.row, .column = &released.column);
+                         .frame = &window->frame, .view = released.index, .x = args->input->x, .y = args->input->y,
+                         .row = &released.row, .column = &released.column);
         window->terminal_dragged = 0u;
         const TerminalTabsPressCfg pointed = {
             TERMINAL_HIT_PANE, released.index, released.row, released.column, window->clicks, 0, 1};
@@ -4793,7 +4766,7 @@ static void window_menu(const InputHandlerCfg *args)
     {
         built = EMBED_CALL(window_work.menu, WorkCfg,
                            .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                           .frame = &window->frame, .glyphs = &window->glyphs, .index = asked.index, .x = x, .y = y);
+                           .frame = &window->frame, .index = asked.index, .x = x, .y = y);
     }
     else if ((asked.hit == CLI_HIT_PANE_ROW) || (asked.hit == CLI_HIT_PANE_ACTION) ||
              ((asked.hit == CLI_HIT_NONE) &&
@@ -4860,9 +4833,9 @@ void window_text(const InputHandlerCfg *args)
     }
     // The view over the editor takes the text while it is there. A view that moved the cursor of the tab's view, or
     // changed its text, has the view taken anew
-    const int answer = EMBED_CALL(
-        window_work.text, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-        .frame = &window->frame, .glyphs = &window->glyphs, .text = args->input->text, .length = args->input->size);
+    const int answer =
+        EMBED_CALL(window_work.text, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
+                   .frame = &window->frame, .text = args->input->text, .length = args->input->size);
     if ((answer == (int)WORK_CURSOR) || (answer == (int)WORK_EDITED))
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == (int)WORK_EDITED);
@@ -5089,11 +5062,7 @@ EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const GuiPaneTable *const table = args->table_read;
     GuiPane *const pane = &window->panes[args->at];
-    const GuiPaneCfg shape = {.table = table,
-                              .pane_read = pane,
-                              .frame = &window->frame,
-                              .glyphs = &window->glyphs,
-                              .root = command_line_root()};
+    const GuiPaneCfg shape = {.table = table, .pane_read = pane, .frame = &window->frame, .root = command_line_root()};
     const unsigned int count = (table->rows != NULL) ? table->rows(&shape) : 0u;
     const unsigned long long wanted = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = PATH_MAX_LEN});
     for (unsigned int row = 0u; row < count; row += 1u)
@@ -5188,8 +5157,7 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
             const char *const tab = EMBED_CALL(gui_tabs.tab_name, GuiTabsCfg, .at = at, .length = &length);
             if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = tab))
             {
-                *args->rect_out = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &window->glyphs,
-                                             .frame = frame, .at = at);
+                *args->rect_out = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = frame, .at = at);
                 return 1;
             }
         }
@@ -5254,8 +5222,7 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
             continue;
         }
         const Rect rect = EMBED_CALL(gui_pane.action_rect, GuiPaneCfg, .table = table, .pane_read = &window->panes[at],
-                                     .frame = frame, .glyphs = (Glyphs *)&window->glyphs, .which = which,
-                                     .root = command_line_root());
+                                     .frame = frame, .which = which, .root = command_line_root());
         if (rect.width != 0)
         {
             *args->rect_out = rect;
@@ -5501,9 +5468,8 @@ static void window_hit_read(const GuiWindowCtx *args)
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.status, .x = x, .y = y))
     {
         const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = window);
-        input->hit =
-            EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .glyphs = (Glyphs *)&window->glyphs,
-                       .icons = (Icons *)&window->icons, .frame = &window->frame, .x = x, .y = y);
+        input->hit = EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status,
+                                .icons = (Icons *)&window->icons, .frame = &window->frame, .x = x, .y = y);
         // a crumb as the bar positioned it, off the bar's own items
         if ((input->hit == CLI_HIT_NONE) &&
             EMBED_CALL(gui_crumbs.hit, GuiCrumbsCfg, .x = x, .y = y, .index_out = &input->index))
@@ -5520,13 +5486,13 @@ static void window_hit_read(const GuiWindowCtx *args)
         if (foot == NULL)
         {
             input->hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal,
-                                    .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y,
-                                    .index = &input->index, .row = &input->row, .column = &input->column);
+                                    .frame = &window->frame, .x = x, .y = y, .index = &input->index, .row = &input->row,
+                                    .column = &input->column);
             return;
         }
         const GuiPane *const pane = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = window);
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = foot, .pane_read = pane,
-                                  .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
+                                  .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_FOOT_ACTION;
@@ -5548,7 +5514,7 @@ static void window_hit_read(const GuiWindowCtx *args)
         }
         const GuiPane *const pane = EMBED_CALL(window_pane_read, GuiWindowCtx, .window_read = window);
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = pane,
-                                  .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
+                                  .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_PANE_ACTION;
@@ -5566,9 +5532,8 @@ static void window_hit_read(const GuiWindowCtx *args)
     if ((definitions != NULL) &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.definitions, .x = x, .y = y))
     {
-        input->index =
-            EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = definitions, .pane_read = &window->definitions_pane,
-                       .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
+        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = definitions,
+                                  .pane_read = &window->definitions_pane, .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_DEFINITIONS_ACTION;
@@ -5588,7 +5553,7 @@ static void window_hit_read(const GuiWindowCtx *args)
     {
         const GuiPane *const pane = EMBED_CALL(window_right_pane_read, GuiWindowCtx, .window_read = window);
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = right, .pane_read = pane,
-                                  .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
+                                  .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_RIGHT_ACTION;
@@ -5602,9 +5567,8 @@ static void window_hit_read(const GuiWindowCtx *args)
     }
     int closing = 0;
     int grouped = 0;
-    if (EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = (Glyphs *)&window->glyphs,
-                   .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index, .closing = &closing,
-                   .grouped = &grouped))
+    if (EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .frame = &window->frame, .x = x, .y = y,
+                   .at_pointer = &input->index, .closing = &closing, .grouped = &grouped))
     {
         input->hit = grouped ? CLI_HIT_TAB_GROUP : (closing ? CLI_HIT_TAB_CLOSE : CLI_HIT_TAB);
         return;
@@ -5613,7 +5577,7 @@ static void window_hit_read(const GuiWindowCtx *args)
     const unsigned int work =
         EMBED_CALL(window_work.hit, WorkCfg,
                    .work_read = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &window->work,
-                   .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
+                   .frame = &window->frame, .x = x, .y = y);
     if (work != WORK_OUTSIDE)
     {
         input->hit = CLI_HIT_WORK;
@@ -5631,8 +5595,7 @@ static void window_hit_read(const GuiWindowCtx *args)
     }
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = (Glyphs *)&window->glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     // the sticky rows are over the editor's top, and a press on them is theirs before the rows under them
     if (EMBED_CALL(gui_editor_position_cell_scale.sticky_at, GuiEditorPositionCellScaleCfg,
                    .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
@@ -5809,14 +5772,6 @@ static void window_question_shown(const GuiWindowCtx *args)
                    .label = question->label, .hint = question->hint);
         args->window->pending = 1;
     }
-}
-
-static int window_words_rest_ask(const GuiWindowCtx *args)
-{
-    const int asked =
-        EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name, .given = args->words[0]);
-    window_question_shown(args);
-    return asked;
 }
 
 // The docks of the tools and the icons of the strip taken from the CLI. Where `on`, the view runs. Then the pane of a
@@ -6009,7 +5964,7 @@ static void window_compare_done(const GuiWindowCtx *args)
         (void)EMBED_CALL(window_work.key, WorkCfg, .work = &window->work,
                          .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame
                                                                                     : &window->frame,
-                         .glyphs = &window->glyphs, .name = "diff-space");
+                         .name = "diff-space");
     }
     char path[PATH_MAX_LEN];
     if (cli_compare_commands_resolved_taken(path))
@@ -6033,7 +5988,6 @@ static void window_cursor_wish_done(const GuiWindowCtx *args)
         (void)EMBED_CALL(window_work.key, WorkCfg, .work = &window->work,
                          .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame
                                                                                     : &window->frame,
-                         .glyphs = &window->glyphs,
                          .name = ((wish & CLI_CURSOR_WISH_NEXT) != 0u) ? "next-change" : "previous-change");
     }
     if ((wish & CLI_CURSOR_WISH_PLACED) != 0u)
@@ -6098,7 +6052,7 @@ static void window_symbol_wish_done(const GuiWindowCtx *args)
     {
         const Rect caret =
             EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &window->editor,
-                       .glyphs = &window->glyphs, .place = window->frame.editor, .scale = window->frame.scale);
+                       .place = window->frame.editor, .scale = window->frame.scale);
         menus_own_open(&(MenusCfg){.rows = NULL,
                                    .count = menus_own_count(),
                                    .place = MENU_PLACE_POINT,
@@ -6469,7 +6423,6 @@ static int window_preferences_begin(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     GuiPreferencesView *const view = &window->preferences_view;
-    view->glyphs = &window->glyphs;
     view->palette_own = &window->palette_own;
     view->chrome = &window->chrome;
     view->program = &s_window_program;
@@ -6888,7 +6841,7 @@ static void window_key_take(const GuiWindowCtx *args)
     {
         const Rect caret =
             EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &window->editor,
-                       .glyphs = &window->glyphs, .place = window->frame.editor, .scale = window->frame.scale);
+                       .place = window->frame.editor, .scale = window->frame.scale);
         menus_own_open(&(MenusCfg){.rows = NULL,
                                    .count = menus_own_count(),
                                    .place = MENU_PLACE_POINT,
@@ -6942,7 +6895,7 @@ static void window_key_take(const GuiWindowCtx *args)
     // cursor of the tab's view, or changed its text, has the view taken anew
     const int answer =
         EMBED_CALL(window_work.key, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                   .frame = &window->frame, .glyphs = &window->glyphs, .name = name);
+                   .frame = &window->frame, .name = name);
     if ((answer == (int)WORK_CURSOR) || (answer == (int)WORK_EDITED))
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == (int)WORK_EDITED);
@@ -7509,8 +7462,7 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
     const WindowFrame *const frame = &args->window->frame;
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = frame->scale);
-    const float cell =
-        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     Rect anchor;
     const HoverPanel *const hover = args->window->hover.panel;
     args->window->hover.rect = (Rect){0, 0, 0, 0};
@@ -7519,8 +7471,8 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
                                       .scale = frame->scale, .line = hover->line, .col = hover->from, .rect = &anchor))
     {
         EMBED_CALL(gui_hover_raster.draw, GuiHoverRasterCfg, .hover = &args->window->hover,
-                   .raster = args->window->raster, .glyphs = &args->window->glyphs, .palette = args->window->palette,
-                   .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
+                   .raster = args->window->raster, .palette = args->window->palette, .anchor = anchor,
+                   .bounds = frame->inside, .scale = frame->scale);
     }
     const CompletionPanel *const completions = args->window->suggest.panel;
     args->window->suggest.rect = (Rect){0, 0, 0, 0};
@@ -7531,8 +7483,8 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
                    .line = completions->line, .col = completions->from, .rect = &anchor))
     {
         EMBED_CALL(gui_suggest_raster.draw, GuiSuggestRasterCfg, .suggest = &args->window->suggest,
-                   .raster = args->window->raster, .glyphs = &args->window->glyphs, .palette = args->window->palette,
-                   .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
+                   .raster = args->window->raster, .palette = args->window->palette, .anchor = anchor,
+                   .bounds = frame->inside, .scale = frame->scale);
     }
     args->window->signature.rect = (Rect){0, 0, 0, 0};
     if ((args->window->signature.panel != NULL) && (args->window->editor.frame != NULL) &&
@@ -7542,8 +7494,8 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
                    .rect = &anchor))
     {
         EMBED_CALL(gui_signature_raster.draw, GuiSignatureRasterCfg, .signature = &args->window->signature,
-                   .raster = args->window->raster, .glyphs = &args->window->glyphs, .palette = args->window->palette,
-                   .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
+                   .raster = args->window->raster, .palette = args->window->palette, .anchor = anchor,
+                   .bounds = frame->inside, .scale = frame->scale);
     }
     // the rename box over the name's cell, where the name's line is among the rows
     if (args->window->rename.open &&
@@ -7552,8 +7504,7 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
                    .line = args->window->rename.from.line, .col = args->window->rename.from.col, .rect = &anchor))
     {
         EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->rename, .raster = args->window->raster,
-                   .glyphs = &args->window->glyphs, .palette = args->window->palette, .anchor = anchor,
-                   .bounds = frame->inside, .scale = frame->scale);
+                   .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     // The box of the far tree at the top of the work, a quarter of its width in. Its line is as tall as a line of code
     if (args->window->remote.open)
@@ -7562,8 +7513,7 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = frame->scale);
         const Rect top = {frame->inside.x + (frame->inside.width / 4), frame->inside.y + line, 0, line};
         EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->remote, .raster = args->window->raster,
-                   .glyphs = &args->window->glyphs, .palette = args->window->palette, .anchor = top,
-                   .bounds = frame->inside, .scale = frame->scale);
+                   .palette = args->window->palette, .anchor = top, .bounds = frame->inside, .scale = frame->scale);
     }
     // the box of a command's words where the far tree's box goes
     if (args->window->words.open)
@@ -7572,12 +7522,11 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = frame->scale);
         const Rect top = {frame->inside.x + (frame->inside.width / 4), frame->inside.y + line, 0, line};
         EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->words, .raster = args->window->raster,
-                   .glyphs = &args->window->glyphs, .palette = args->window->palette, .anchor = top,
-                   .bounds = frame->inside, .scale = frame->scale);
+                   .palette = args->window->palette, .anchor = top, .bounds = frame->inside, .scale = frame->scale);
     }
     // the quick open over every part, near the top of the work
-    EMBED_CALL(gui_quick.draw, GuiQuickCfg, .raster = args->window->raster, .glyphs = &args->window->glyphs,
-               .palette = args->window->palette, .frame = frame, .pointed = -1);
+    EMBED_CALL(gui_quick.draw, GuiQuickCfg, .raster = args->window->raster, .palette = args->window->palette,
+               .frame = frame, .pointed = -1);
 }
 
 // The view drawn: the tabs row, the editor with the map beside it, and the side where one is on display. Each goes on
@@ -7590,9 +7539,8 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     EMBED_CALL(window_tabs_follow, GuiWindowCtx, .window = args->window);
     // the tabs' beads bake one a frame, and the window owes a frame while any waits
     args->window->pending =
-        (EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .raster = raster,
-                    .glyphs = &args->window->glyphs, .palette = palette, .frame = frame,
-                    .buttons = &args->window->tab_buttons, .time_ms = clock_milliseconds()) != 0u) ||
+        (EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .raster = raster, .palette = palette,
+                    .frame = frame, .buttons = &args->window->tab_buttons, .time_ms = clock_milliseconds()) != 0u) ||
         args->window->pending;
     // The ink of the caret's blink, before the editor draws. The other cursors' carets take it with the text, and the
     // view's own caret takes it last
@@ -7604,7 +7552,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     if (EMBED_CALL(window_work.is_open, WorkCfg, .work_read = work))
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster,
-                   .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette);
+                   .icons = &args->window->icons, .palette = palette);
     }
     else
     {
@@ -7612,7 +7560,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .editor = &args->window->editor,
                    .palette = palette);
         EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &args->window->editor,
-                   .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .place = frame->editor,
+                   .raster = raster, .palette = palette, .place = frame->editor,
                    .notch = (frame->controls_pane_share > 0) ? frame->controls_pane : (Rect){0, 0, 0, 0},
                    .radius = frame->radius, .scale = frame->scale,
                    .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
@@ -7622,7 +7570,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
             EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .editor = &args->window->beside,
                        .palette = palette);
             EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &args->window->beside,
-                       .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .place = frame->split,
+                       .raster = raster, .palette = palette, .place = frame->split,
                        .notch = (frame->controls_pane_share > 0) ? frame->controls_pane : (Rect){0, 0, 0, 0},
                        .radius = frame->radius, .scale = frame->scale,
                        .key = EMBED_CALL(window_beside_key, GuiWindowCtx, .window = args->window));
@@ -7631,8 +7579,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                                                                 .pixels = GUI_CODE_SIZE, .scale = frame->scale);
         EMBED_CALL(gui_problems_path_raster.underlined, GuiProblemsPathRasterCfg, .editor = &args->window->editor,
                    .raster = raster, .palette = palette, .place = frame->editor,
-                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs,
-                                      .size = code_size),
+                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = code_size),
                    .scale = frame->scale);
         EMBED_CALL(gui_minimap_position.draw, GuiMinimapPositionCfg, .map = &args->window->minimap, .raster = raster,
                    .palette = palette, .editor = &args->window->editor, .place = frame->map_whole, .clip = frame->map,
@@ -7654,8 +7601,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         }
     }
     // the preview beside the text or over the editor's rectangle, as its mode positions the frame
-    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .glyphs = &args->window->glyphs, .palette = palette,
-               .frame = frame);
+    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .palette = palette, .frame = frame);
     // The tabs row's scrollbar hangs over the editor's top while the row holds more tabs than it shows. It is
     // only while the row is whole
     if (frame->tabs_share >= FIXED_ONE)
@@ -7687,7 +7633,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
                    .pane_read = EMBED_CALL(window_pane, GuiWindowCtx, .window = args->window), .frame = &slid,
-                   .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette,
+                   .raster = raster, .icons = &args->window->icons, .palette = palette,
                    .title = command_line_message(tool->label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
@@ -7699,8 +7645,8 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     if (definitions != NULL)
     {
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_read = &args->window->definitions_pane,
-                   .frame = frame, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
-                   .palette = palette, .title = command_line_message("tool.definitions"),
+                   .frame = frame, .raster = raster, .icons = &args->window->icons, .palette = palette,
+                   .title = command_line_message("tool.definitions"),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
@@ -7712,7 +7658,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         // the tool at the right is among the tools
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
                    .pane_read = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = args->window), .frame = frame,
-                   .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette,
+                   .raster = raster, .icons = &args->window->icons, .palette = palette,
                    .title = command_line_message(cli_view_tools[args->window->chrome.side_menu.panes->right].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
@@ -7729,8 +7675,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         // the footer tool is among the tools
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
                    .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
-                   .frame = &arriving, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
-                   .palette = palette,
+                   .frame = &arriving, .raster = raster, .icons = &args->window->icons, .palette = palette,
                    .title = command_line_message(cli_view_tools[args->window->chrome.side_menu.panes->foot].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
@@ -7739,24 +7684,22 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     else
     {
         EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &args->window->terminal, .frame = &arriving,
-                   .glyphs = &args->window->glyphs, .raster = raster, .palette = palette);
+                   .raster = raster, .palette = palette);
     }
     // the change peek over the editor, under the lines of the change the CLI shows
     {
         const unsigned int peek_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                 .pixels = GUI_CODE_SIZE, .scale = frame->scale);
-        EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = raster, .glyphs = &args->window->glyphs,
-                   .icons = &args->window->icons, .palette = palette, .editor_read = &args->window->editor,
-                   .place = frame->editor, .bounds = frame->inside,
-                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs,
-                                      .size = peek_size),
+        EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = raster, .icons = &args->window->icons,
+                   .palette = palette, .editor_read = &args->window->editor, .place = frame->editor,
+                   .bounds = frame->inside,
+                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = peek_size),
                    .scale = frame->scale);
         // the reference peek over the editor, under the line it opened on
-        EMBED_CALL(gui_reference_peek.draw, GuiReferencePeekCfg, .raster = raster, .glyphs = &args->window->glyphs,
-                   .icons = &args->window->icons, .palette = palette, .editor_read = &args->window->editor,
-                   .place = frame->editor, .bounds = frame->inside,
-                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs,
-                                      .size = peek_size),
+        EMBED_CALL(gui_reference_peek.draw, GuiReferencePeekCfg, .raster = raster, .icons = &args->window->icons,
+                   .palette = palette, .editor_read = &args->window->editor, .place = frame->editor,
+                   .bounds = frame->inside,
+                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = peek_size),
                    .scale = frame->scale, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
     }
     window_panels_draw(args);
@@ -7808,34 +7751,31 @@ static void window_draw_called(const GuiWindowCfg *args)
     // right's line
     const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window);
     EMBED_CALL(gui_chrome.parts, GuiChromeCfg, .chrome = &args->window->chrome, .frame_read = frame, .palette = palette,
-               .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
-               .title = args->window->title, .top_tools = s_top_menu_tools,
+               .raster = raster, .icons = &args->window->icons, .title = args->window->title,
+               .top_tools = s_top_menu_tools,
                .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}))
                              ? TOP_MENU_TOOL_NOTIFICATIONS
                              : TOP_MENU_TOOL_NONE,
                .focused = !(args->window->preferences_view.preferences.displayed &&
                             args->window->preferences_view.preferences.focused),
                .status = &status, .time_ms = now_ms);
-    EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .glyphs = &args->window->glyphs,
-               .icons = &args->window->icons, .palette = palette, .pointed = args->window->reader_bar_pointed);
+    EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .icons = &args->window->icons,
+               .palette = palette, .pointed = args->window->reader_bar_pointed);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
-               .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .frame = frame);
+               .raster = raster, .palette = palette, .frame = frame);
     // the large name as it is or goes, the funnel over the whole window, and the eye over the bar and the side_menu
     EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &args->window->chrome, .frame_read = frame,
-               .palette = palette, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
-               .time_ms = now_ms);
+               .palette = palette, .raster = raster, .icons = &args->window->icons, .time_ms = now_ms);
     // the menus open go over every part, and the tip over them
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
-               .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .frame = frame);
+               .raster = raster, .palette = palette, .frame = frame);
     // the frame's size is pixels, well inside an int
-    EMBED_CALL(tip_raster.draw, TipRasterCfg, .tip = &args->window->tip, .raster = raster,
-               .glyphs = &args->window->glyphs, .palette = palette,
+    EMBED_CALL(tip_raster.draw, TipRasterCfg, .tip = &args->window->tip, .raster = raster, .palette = palette,
                .bounds = (Rect){0, 0, (int)frame->width, (int)frame->height}, .scale = frame->scale);
     // The caret last, at the ink its blink is at, where no panel or menu lies over it. It draws over the frame whole,
     // and its blink's flips draw it again alone. No caret shows while the view does not draw
-    const Rect caret =
-        EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &args->window->editor,
-                   .glyphs = &args->window->glyphs, .place = frame->editor, .scale = frame->scale);
+    const Rect caret = EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg,
+                                  .editor_read = &args->window->editor, .place = frame->editor, .scale = frame->scale);
     // A clipped frame draws the caret only where the clip holds the caret and the caret drawn last. The caret writes
     // its pixels itself and saves those under it, and outside the clip it is as it was
     const Rect caret_in = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = caret, .other = clip);
@@ -7977,7 +7917,7 @@ static void window_editing(const GuiWindowCtx *args)
 static void window_menus_positioned(const GuiWindowCtx *args)
 {
     EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &args->window->menubar,
-               .glyphs = &args->window->glyphs, .frame = &args->window->frame);
+               .frame = &args->window->frame);
     args->window->pending = 1;
 }
 
@@ -8318,7 +8258,7 @@ static void window_reader_menus_read(const GuiWindowCtx *args)
     if (changed && (window->frame.width != 0u))
     {
         EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = &window->menubar,
-                   .glyphs = &window->glyphs, .frame = &window->frame);
+                   .frame = &window->frame);
         window->pending = 1;
     }
     EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);

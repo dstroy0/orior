@@ -8,10 +8,10 @@
 //
 // The table of the pane draws the field, the choices and the rows. A press on the field gives it the keys, and Escape
 // lets them go. A choice runs its command by its ID. A press on the row of a line opens the file at the match
+#include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/command_line/pane_commands.h"
 #include "../../../../../ui/cli/src/editor/files.h"
-#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/search.h"
 #include "../cli/cli_check.h"
 
@@ -39,8 +39,8 @@ static void file_written(const char *root, const char *relative, const char *tex
 static int search_ran(const char *name)
 {
     int ran = 0;
-    return cli_pane_commands_command(&(CliViewCommandsCfg){
-               .name = name, .now_ms = clock_milliseconds(), .ran_out = &ran}) &&
+    return cli_pane_commands_command(
+               &(CliViewCommandsCfg){.name = name, .now_ms = clock_milliseconds(), .ran_out = &ran}) &&
            ran;
 }
 
@@ -71,8 +71,7 @@ static int report_is(const char *text)
 {
     unsigned long long length = 0ULL;
     const char *const report = EMBED_CALL(cli_search_pane.report, CliSearchPaneCfg, .length_out = &length);
-    return cellul.eq(
-        &(CatenaFinitaCfg){.src = report, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES});
+    return cellul.eq(&(CatenaFinitaCfg){.src = report, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES});
 }
 
 int program_main(int word_count, char **words)
@@ -80,13 +79,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -125,21 +123,20 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 5u,
               "two files with three lines found are five rows");
     CliSearchRow row;
-    cli_check(
-        row_is(0u, CLI_SEARCH_ROW_FILE, "a.txt", &row) && (row.count == 2u) && row.open &&
-            (row.folder_length == 0ULL) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = row.path, .cap = POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
-        "the first file's row carries its name, count and path, its lines showing");
+    cli_check(row_is(0u, CLI_SEARCH_ROW_FILE, "a.txt", &row) && (row.count == 2u) && row.open &&
+                  (row.folder_length == 0ULL) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = row.path, .cap = POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
+              "the first file's row carries its name, count and path, its lines showing");
     cli_check(row_is(1u, CLI_SEARCH_ROW_HIT, "alpha beta", &row) && (row.line == 1ULL) && (row.col == 1ULL) &&
                   (row.match_at == 0ULL) && (row.match_length == 5ULL),
               "the first line found carries its line, column and the match's place and bytes");
     cli_check(row_is(2u, CLI_SEARCH_ROW_HIT, "gamma alpha", &row) && (row.line == 2ULL) && (row.match_at == 6ULL),
               "the second line found is under the same file");
-    cli_check(row_is(3u, CLI_SEARCH_ROW_FILE, "b.txt", &row) && (row.folder_length == 3ULL) &&
-                  cellul.starts(
-                      &(CatenaFinitaCfg){.src = row.path, .cap = POOL_BYTES, .other = "sub", .other_cap = 4u}) &&
-                  (row.count == 1u),
-              "the second file's row carries its folder");
+    cli_check(
+        row_is(3u, CLI_SEARCH_ROW_FILE, "b.txt", &row) && (row.folder_length == 3ULL) &&
+            cellul.starts(&(CatenaFinitaCfg){.src = row.path, .cap = POOL_BYTES, .other = "sub", .other_cap = 4u}) &&
+            (row.count == 1u),
+        "the second file's row carries its folder");
     cli_check(row_is(4u, CLI_SEARCH_ROW_HIT, "Alpha", &row), "a line of another case is found while case is off");
     cli_check(report_is("3 results in 2 files"), "the report counts the results and files");
     cli_check(!EMBED_CALL(cli_search_pane.row, CliSearchPaneCfg, .at = 5u, .row = &row), "no row is past the last");
@@ -196,11 +193,10 @@ int program_main(int word_count, char **words)
               "the rows are under the pane's head, the field and the report, no set listed");
     const int field_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_PANE_BOX / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + GUI_PANE_PAD_LEFT + 20,
-                         .y = field_y) == CLI_SEARCH_FIELD,
+                         .x = frame.side.x + GUI_PANE_PAD_LEFT + 20, .y = field_y) == CLI_SEARCH_FIELD,
               "a press in the field lands on it");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + frame.side.width - GUI_PANE_PAD_LEFT - 8,
+                         .x = frame.side.x + frame.side.width - GUI_PANE_PAD_LEFT - 8,
                          .y = field_y) == CLI_SEARCH_SHAPE,
               "a press at the field's right end lands on the structural search choice");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_FIELD, .root = s_root);
@@ -210,8 +206,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD),
               "the whole word choice pressed runs Toggle Match Whole Word, and the choice is on");
     cli_check(search_ran("toggle-match-whole-word") &&
-                  !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD) &&
-                  !search_ran("save"),
+                  !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD) && !search_ran("save"),
               "Toggle Match Whole Word by its ID turns the choice off, and no other ID is a Search command");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_SHAPE, .root = s_root,
                .command_run = command_ran);
@@ -237,7 +232,7 @@ int program_main(int word_count, char **words)
                   row_is(1u, CLI_SEARCH_ROW_HIT, "alpha beta", &row) && (row.match_length == 10ULL),
               "the longer query finds its one line with the match's bytes");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Search", .tree = "");
+               .palette = palette, .title = "Search", .tree = "");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(
         EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open) &&
@@ -251,7 +246,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

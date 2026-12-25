@@ -139,11 +139,10 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     mmgr_line_put(&title_line, " of ");
     mmgr_line_decimal(&title_line, count, 1u);
     (void)mmgr_line_finish(&title_line);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                     .face = FACE_HEAD, .size = text_size, .x_f32 = (float)(box.x + pad),
-                     .y =
-                         EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_HEAD,
-                                    .size = text_size, .top = head_rect.y, .pixel_height = head_rect.height),
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_HEAD,
+                     .size = text_size, .x_f32 = (float)(box.x + pad),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = text_size,
+                                     .top = head_rect.y, .pixel_height = head_rect.height),
                      .text = title, .length = title_line.at, .color = palette->text, .clip = clip);
     const int control = EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = args, .pixels = GUI_CHANGE_PEEK_CONTROL);
     for (unsigned int which = GUI_CHANGE_PEEK_CLOSE; which >= GUI_CHANGE_PEEK_REVERT; which -= 1u)
@@ -182,21 +181,21 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
         }
         // the row's place is below GUI_CHANGE_PEEK_ROWS, far inside an int
         const int row_y = box.y + head + ((int)at * row_height);
-        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                        .face = FACE_CODE, .size = code_size, .top = row_y, .pixel_height = row_height);
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = code_size,
+                                        .top = row_y, .pixel_height = row_height);
         const Color color = is_removed ? palette->mark[0] : palette->mark[1];
         const float after_sign =
-            EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                       .face = FACE_CODE_BOLD, .size = code_size, .x_f32 = (float)(box.x + pad), .y = baseline,
-                       .text = is_removed ? "-" : "+", .length = 1ULL, .color = color, .clip = clip);
+            EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_CODE_BOLD,
+                       .size = code_size, .x_f32 = (float)(box.x + pad), .y = baseline, .text = is_removed ? "-" : "+",
+                       .length = 1ULL, .color = color, .clip = clip);
         char text[GUI_CHANGE_PEEK_LINE_BYTES];
         VerbaLinea out = {text, sizeof(text), 0ULL};
         EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .units = units,
                    .count = (units_count < GUI_CHANGE_PEEK_LINE_UNITS) ? units_count : GUI_CHANGE_PEEK_LINE_UNITS,
                    .out = &out);
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                         .face = FACE_CODE, .size = code_size, .x_f32 = after_sign + args->cell, .y = baseline,
-                         .text = text, .length = out.at, .color = color, .clip = clip);
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_CODE,
+                         .size = code_size, .x_f32 = after_sign + args->cell, .y = baseline, .text = text,
+                         .length = out.at, .color = color, .clip = clip);
     }
 }
 

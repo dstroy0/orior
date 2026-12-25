@@ -20,8 +20,8 @@ static int command_ran(void *context, const char *name, const char *const *words
 {
     (void)context;
     int ran = 0;
-    return cli_pane_commands_command(&(CliViewCommandsCfg){
-               .name = name, .words = words, .count = count, .root = NULL, .ran_out = &ran}) &&
+    return cli_pane_commands_command(
+               &(CliViewCommandsCfg){.name = name, .words = words, .count = count, .root = NULL, .ran_out = &ran}) &&
            ran;
 }
 
@@ -54,7 +54,7 @@ static CliScriptsPanelRow row_made(const char *name, int failed)
 static Color dot_read(const Raster *raster, const WindowFrame *frame, const GuiPane *pane, unsigned int row)
 {
     const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_plugin_panels_pane_table(), .frame = frame,
-                                    .pane_read = pane, .row = row);
+                                 .pane_read = pane, .row = row);
     // the dot is inside the raster
     const unsigned int x = (unsigned int)(rect.x + GUI_PANE_PAD_LEFT + (GUI_PLUGIN_PANELS_DOT / 2));
     // the dot is inside the raster
@@ -67,13 +67,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -96,7 +95,7 @@ int program_main(int word_count, char **words)
                   (table->rows(&(GuiPaneCfg){.table = table}) == 0u),
               "no panels draw a head of the choices' row and no rows");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
+               .palette = palette, .title = "Plugins", .tree = "");
 
     const CliScriptsPanelPart tabs[2] = {part_made("Open", "tab"), part_made("All", "tab")};
     const CliScriptsPanelPart actions[1] = {part_made("Read", "read")};
@@ -118,7 +117,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0xFF000000u);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
+               .palette = palette, .title = "Plugins", .tree = "");
     const Color kept_dot = dot_read(&raster, &frame, &pane, 0u);
     const Color failed_dot = dot_read(&raster, &frame, &pane, 1u);
     // the draw fades the dots by the panel's share over the ground. The check tells each dot by the nearer of its two
@@ -157,17 +156,15 @@ int program_main(int word_count, char **words)
                   !EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .open_out = &open) &&
                   !EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = 0u, .source = CLI_SCRIPTS_PRESS_ROW),
               "a press on a row of no command sends nothing and opens nothing");
-    cli_check(command_ran(NULL, "open-view", (const char *const[]){"0"}, 1u) &&
-                  (cli_scripts_panels_displayed() == 0u) &&
-                  !command_ran(NULL, "open-view", (const char *const[]){"x"}, 1u) &&
-                  (cli_scripts_panels_displayed() == 0u) &&
-                  command_ran(NULL, "open-view", (const char *const[]){"1"}, 1u) &&
-                  (cli_scripts_panels_displayed() == 1u) &&
-                  !command_ran(NULL, "save", (const char *const[]){"0"}, 1u),
-              "Open View by its ID shows the panel of its number, refuses a word that is not a number, and no other ID is "
-              "a command of a pane");
+    cli_check(
+        command_ran(NULL, "open-view", (const char *const[]){"0"}, 1u) && (cli_scripts_panels_displayed() == 0u) &&
+            !command_ran(NULL, "open-view", (const char *const[]){"x"}, 1u) && (cli_scripts_panels_displayed() == 0u) &&
+            command_ran(NULL, "open-view", (const char *const[]){"1"}, 1u) && (cli_scripts_panels_displayed() == 1u) &&
+            !command_ran(NULL, "save", (const char *const[]){"0"}, 1u),
+        "Open View by its ID shows the panel of its number, refuses a word that is not a number, and no other ID is "
+        "a command of a pane");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
+               .palette = palette, .title = "Plugins", .tree = "");
 
     // a field: a press gives the pane the keys, text typed goes into the field, and Escape lets the keys go
     CliScriptsPanelRow field = row_made("url", 0);
@@ -185,7 +182,7 @@ int program_main(int word_count, char **words)
                   cellul.eq(&(CatenaFinitaCfg){.src = read.detail, .other = "ab", .cap = sizeof(read.detail)}),
               "the text typed goes into the field that has the keys");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
+               .palette = palette, .title = "Plugins", .tree = "");
     cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape") && !pane.keys,
               "Escape lets the keys go");
     cli_scripts_panels_end();
@@ -195,7 +192,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

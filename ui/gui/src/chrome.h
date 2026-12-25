@@ -160,7 +160,6 @@ struct GuiChromeCfg
     Raster *raster;
     Raster *ground;
     Raster *ground_next;
-    Glyphs *glyphs;
     Icons *icons;
     const Palette *palette;
     GuiMenubar *menubar;

@@ -29,13 +29,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -50,8 +49,8 @@ int program_main(int word_count, char **words)
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         EditorShape shape;
-        cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_keys[at], .text = "int a;\n",
-                             .size = 7ULL, .shape = &shape) &&
+        cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_keys[at], .text = "int a;\n", .size = 7ULL,
+                             .shape = &shape) &&
                       EMBED_CALL(view_table.open, ViewCfg, .key = s_keys[at], .path = "src/thread.c"),
                   "a view is opened on the file");
     }
@@ -65,19 +64,14 @@ int program_main(int word_count, char **words)
     EMBED_CALL(view_table.unsaved, ViewCfg, .key = s_keys[1]);
     EMBED_CALL(view_table.unsaved, ViewCfg, .key = s_keys[2]);
     view_closing_set(&(ViewAtCfg){.at = 2u, .closing = 1});
-    const Rect plain =
-        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 0u);
-    const Rect changed =
-        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u);
-    const Rect waiting =
-        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 2u);
+    const Rect plain = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 0u);
+    const Rect changed = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 1u);
+    const Rect waiting = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 2u);
     cli_check(changed.width - plain.width == GUI_TAB_DOT + GUI_TAB_GAP,
               "a changed tab is wider by the dot and the gap after it");
     cli_check(changed.x == plain.x + plain.width, "the tabs are in a row");
-    const Rect plain_close =
-        EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u);
-    const Rect waiting_close =
-        EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 2u);
+    const Rect plain_close = EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 1u);
+    const Rect waiting_close = EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 2u);
     cli_check(waiting_close.width > plain_close.width, "the close mark waiting on a second, ×?, is wider than ×");
     cli_check((waiting.width - changed.width) == (waiting_close.width - plain_close.width),
               "the tab grows by what its close mark grows");
@@ -87,8 +81,8 @@ int program_main(int word_count, char **words)
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .glyphs = &glyphs, .frame = &frame,
-                     .raster = &raster, .palette = palette);
+    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .frame = &frame, .raster = &raster,
+                     .palette = palette);
     const int left = GUI_TAB_PAD_LEFT;
     const Rect plain_mark = {plain.x + left, plain.y, GUI_TAB_DOT, plain.height};
     const Rect changed_mark = {changed.x + left, changed.y, GUI_TAB_DOT, changed.height};
@@ -96,21 +90,19 @@ int program_main(int word_count, char **words)
               "the dot is before a changed tab's name in the hover's color");
     cli_check(!colored(&raster, plain_mark, palette->hover), "a tab as it opened has no dot");
     // the tabs are in one side_menu, and the row is a window on it that the slide moves left over the side_menu
-    const int whole = EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame);
+    const int whole = EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .frame = &frame);
     cli_check(whole == (waiting.x + waiting.width) - frame.tabs.x,
               "the side_menu is as wide as the tabs from the row's left edge");
     frame.tabs_left = 30;
-    const Rect slid =
-        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u);
+    const Rect slid = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 1u);
     cli_check((slid.x == changed.x - 30) && (slid.width == changed.width),
               "a slide moves each tab left by its pixels and retains its width");
-    cli_check(EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame) == whole,
+    cli_check(EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .frame = &frame) == whole,
               "a slide retains the side_menu's width");
     unsigned int hit_at = 9u;
     int hit_closing = 0;
-    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = &glyphs,
-                         .frame = &frame, .x = slid.x + 2, .y = slid.y + 2, .at_pointer = &hit_at,
-                         .closing = &hit_closing) &&
+    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .frame = &frame, .x = slid.x + 2,
+                         .y = slid.y + 2, .at_pointer = &hit_at, .closing = &hit_closing) &&
                   (hit_at == 1u),
               "a press finds the tab where the slide put it");
     frame.tabs_left = 0;
@@ -118,58 +110,46 @@ int program_main(int word_count, char **words)
     // line goes under its tabs in its color. A folded group shows its label alone and its tabs take no press
     view_group_set(&(ViewAtCfg){.at = 1u, .group = "pair", .on = 0});
     view_group_set(&(ViewAtCfg){.at = 2u, .group = "pair", .on = 0});
-    const Rect label =
-        EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u);
-    const Rect first =
-        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u);
-    cli_check(
-        (EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 0u).width ==
-         0) &&
-            (EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 2u)
-                 .width == 0),
-        "a label goes before the first tab of a group alone");
+    const Rect label = EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 1u);
+    const Rect first = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 1u);
+    cli_check((EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 0u).width == 0) &&
+                  (EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 2u).width == 0),
+              "a label goes before the first tab of a group alone");
     cli_check((label.width > 0) && (label.x == plain.x + plain.width) && (first.x == label.x + label.width) &&
                   (first.width == changed.width),
               "the label goes before the group's first tab, and the tab keeps its width");
     int hit_grouped = 0;
-    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = &glyphs,
-                         .frame = &frame, .x = label.x + 2, .y = label.y + 2, .at_pointer = &hit_at,
-                         .closing = &hit_closing, .grouped = &hit_grouped) &&
+    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .frame = &frame, .x = label.x + 2,
+                         .y = label.y + 2, .at_pointer = &hit_at, .closing = &hit_closing, .grouped = &hit_grouped) &&
                   (hit_at == 1u) && hit_grouped,
               "a press on the label finds the group's first tab");
-    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .glyphs = &glyphs, .frame = &frame,
-                     .raster = &raster, .palette = palette);
-    cli_check(
-        colored(&raster,
-                (Rect){first.x, first.y + first.height - GUI_TAB_LINE, first.width - GUI_TAB_SPACE, GUI_TAB_LINE},
-                palette->signal),
-        "the first group's line is under its tabs in the signal's color");
+    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .frame = &frame, .raster = &raster,
+                     .palette = palette);
+    cli_check(colored(&raster,
+                      (Rect){first.x, first.y + first.height - GUI_TAB_LINE, first.width - GUI_TAB_SPACE, GUI_TAB_LINE},
+                      palette->signal),
+              "the first group's line is under its tabs in the signal's color");
     view_group_set(&(ViewAtCfg){.at = 1u, .group = "pair", .on = 1});
     view_group_set(&(ViewAtCfg){.at = 2u, .group = "pair", .on = 1});
-    cli_check(
-        (EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u).width ==
-         0) &&
-            (EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 2u)
-                 .width == 0) &&
-            (EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame) ==
-             label.x + label.width - frame.tabs.x),
-        "a folded group shows its label alone");
+    cli_check((EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 1u).width == 0) &&
+                  (EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 2u).width == 0) &&
+                  (EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .frame = &frame) ==
+                   label.x + label.width - frame.tabs.x),
+              "a folded group shows its label alone");
     hit_grouped = 0;
-    cli_check(!EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = &glyphs,
-                          .frame = &frame, .x = first.x + (first.width / 2), .y = first.y + 2, .at_pointer = &hit_at,
+    cli_check(!EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .frame = &frame,
+                          .x = first.x + (first.width / 2), .y = first.y + 2, .at_pointer = &hit_at,
                           .closing = &hit_closing, .grouped = &hit_grouped),
               "a folded group's tabs take no press");
     char group[VIEW_GROUP];
-    cli_check(view_folded(&(ViewAtCfg){.at = 2u}) &&
-                  view_group_at(&(ViewAtCfg){.at = 2u, .group_out = group}) && (group[0] == 'p'),
+    cli_check(view_folded(&(ViewAtCfg){.at = 2u}) && view_group_at(&(ViewAtCfg){.at = 2u, .group_out = group}) &&
+                  (group[0] == 'p'),
               "a tab keeps its group's name and its fold");
     view_group_set(&(ViewAtCfg){.at = 1u, .group = "", .on = 1});
     view_group_set(&(ViewAtCfg){.at = 2u, .group = "", .on = 1});
-    cli_check(
-        !view_folded(&(ViewAtCfg){.at = 1u}) &&
-            (EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 2u).x ==
-             waiting.x),
-        "a tab in no group is not folded, and the row is as it was");
+    cli_check(!view_folded(&(ViewAtCfg){.at = 1u}) &&
+                  (EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 2u).x == waiting.x),
+              "a tab in no group is not folded, and the row is as it was");
     // a tab moved to another place, the tabs between it and there one place back, the tab on display the same
     char key[NAME_MAX_LEN];
     view_show(&(ViewAtCfg){.at = 1u});
@@ -186,8 +166,7 @@ int program_main(int word_count, char **words)
     AutohideNumbers numbers = frame.claim;
     numbers.claim = FIXED_ONE / 2;
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = &frame, .numbers = &numbers);
-    const Rect risen =
-        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 0u);
+    const Rect risen = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 0u);
     cli_check((risen.y == frame.tabs_row.y + GUI_TAB_CLEAR) &&
                   (risen.height == frame.tabs_row.height - GUI_TAB_CLEAR - 1) && (risen.y < frame.tabs.y),
               "halfway through the claim a tab is whole in the row risen out of the work's head");
@@ -198,8 +177,8 @@ int program_main(int word_count, char **words)
     AutohideNumbers at_rest = frame.claim;
     at_rest.claim = 0;
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = &frame, .numbers = &at_rest);
-    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .glyphs = &glyphs, .frame = &frame,
-                     .raster = &raster, .palette = palette, .buttons = &buttons, .time_ms = 1000ULL);
+    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .frame = &frame, .raster = &raster,
+                     .palette = palette, .buttons = &buttons, .time_ms = 1000ULL);
     const Rect origin = buttons.atlas.origin[0];
     cli_check((buttons.atlas.baked[0] != 0u) && (buttons.atlas.baked[1] != 0u) && (buttons.atlas.baked[2] != 0u) &&
                   (origin.width > 0),
@@ -215,19 +194,16 @@ int program_main(int word_count, char **words)
     inset.inset_left = FIXED_ONE / 2;
     inset.reveal_tabs = FIXED_ONE;
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = &frame, .numbers = &inset);
-    const Rect moved =
-        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 0u);
-    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .glyphs = &glyphs, .frame = &frame,
-                     .raster = &raster, .palette = palette, .buttons = &buttons, .time_ms = 1016ULL);
+    const Rect moved = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 0u);
+    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .frame = &frame, .raster = &raster,
+                     .palette = palette, .buttons = &buttons, .time_ms = 1016ULL);
     cli_check(((moved.x != plain.x) || (moved.y != plain.y)) && (buttons.atlas.origin[0].x == origin.x) &&
                   (buttons.atlas.origin[0].y == origin.y),
               "the beads keep their cells as the work gives the bar and the strip their insets");
-    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1,
-               .away = FIXED_ONE / 2);
-    const Rect beside =
-        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 0u);
-    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .glyphs = &glyphs, .frame = &frame,
-                     .raster = &raster, .palette = palette, .buttons = &buttons, .time_ms = 1032ULL);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1, .away = FIXED_ONE / 2);
+    const Rect beside = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = &frame, .at = 0u);
+    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .frame = &frame, .raster = &raster,
+                     .palette = palette, .buttons = &buttons, .time_ms = 1032ULL);
     cli_check((beside.x != moved.x) && (buttons.atlas.origin[0].x == origin.x) &&
                   (buttons.atlas.origin[0].y == origin.y),
               "the beads keep their cells as a side pane slides in beside the row");

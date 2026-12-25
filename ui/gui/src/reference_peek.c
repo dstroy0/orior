@@ -78,8 +78,8 @@ EMBED_INLINE int peek_scaled(const ReferencePeekCtx *args)
 EMBED_INLINE float peek_text(const ReferencePeekCtx *args)
 {
     const GuiReferencePeekCfg *const peek = args->peek;
-    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = peek->raster, .glyphs = peek->glyphs,
-                      .face = args->face, .size = args->size, .x_f32 = args->x_f32, .y = args->y, .text = args->text,
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = peek->raster, .face = args->face,
+                      .size = args->size, .x_f32 = args->x_f32, .y = args->y, .text = args->text,
                       .length = args->length, .color = args->color, .clip = args->clip);
 }
 
@@ -283,8 +283,8 @@ EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
     // the text size is a few page pixels at the scale, far inside what an unsigned int represents
     const unsigned int size = (unsigned int)EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek,
                                                        .pixels = (int)GUI_REFERENCE_PEEK_TEXT_SIZE);
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = peek->glyphs, .face = FACE_HEAD,
-                                    .size = size, .top = head.y, .pixel_height = head.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = head.y,
+                                    .pixel_height = head.height);
     s_places.close =
         (Rect){head.x + head.width - pad - control, head.y + ((head.height - control) / 2), control, control};
     if (peek->icons != NULL)
@@ -307,8 +307,8 @@ EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
     VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
     peek_count(&count);
     (void)mmgr_line_finish(&count);
-    const float count_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = peek->glyphs,
-                                         .face = FACE_HEAD, .size = size, .text = count_text, .length = count.at);
+    const float count_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                         .size = size, .text = count_text, .length = count.at);
     const float count_x = (float)(s_places.close.x - pad) - count_width;
     (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = count_x, .y = baseline, .face = FACE_HEAD,
                      .size = size, .text = count_text, .length = count.at, .color = palette->text_2,
@@ -364,8 +364,8 @@ EMBED_INLINE void peek_preview_draw(const ReferencePeekCtx *args)
                                           .one = (Rect){rect.x, row_y, rect.width, row_height}, .other = clip),
                        .color = palette->current);
         }
-        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = peek->glyphs,
-                                        .face = FACE_CODE, .size = size, .top = row_y, .pixel_height = row_height);
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size,
+                                        .top = row_y, .pixel_height = row_height);
         char number_text[24];
         VerbaLinea number = {number_text, sizeof(number_text), 0ULL};
         mmgr_line_decimal(&number, line + 1ULL, 1u);
@@ -421,15 +421,15 @@ EMBED_INLINE void peek_row_draw(const ReferencePeekCtx *args)
                    .color = palette->selection);
     }
     const unsigned int face = (row.type == CLI_REFERENCES_ROW_FILE) ? FACE_HEAD : FACE_CODE;
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = peek->glyphs, .face = face,
-                                    .size = size, .top = rect.y, .pixel_height = rect.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = face, .size = size, .top = rect.y,
+                                    .pixel_height = rect.height);
     if (row.type == CLI_REFERENCES_ROW_FILE)
     {
         char count_text[24];
         VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
         mmgr_line_decimal(&count, row.count, 1u);
-        const float count_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = peek->glyphs,
-                                             .face = FACE_HEAD, .size = size, .text = count_text, .length = count.at);
+        const float count_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                             .size = size, .text = count_text, .length = count.at);
         const float count_x = (float)(rect.x + rect.width - pad) - count_width;
         (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = count_x, .y = baseline, .face = FACE_HEAD,
                          .size = size, .text = count_text, .length = count.at, .color = palette->text_3, .clip = clip);

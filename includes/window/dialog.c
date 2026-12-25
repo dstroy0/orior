@@ -12,7 +12,6 @@ typedef struct
 {
     const Dialog *dialog_read;
     Dialog *dialog;
-    Glyphs *glyphs;
     Raster *raster;
     const Palette *palette;
     DialogChange *change;
@@ -69,9 +68,9 @@ EMBED_INLINE unsigned int dialog_size(const DialogCtx *args)
 EMBED_INLINE int dialog_text_width(const DialogCtx *args)
 {
     // a text's width in pixels is far inside what an int holds
-    return (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                           .face = FACE_HEAD, .size = EMBED_CALL(dialog_size, DialogCtx, .scale = args->scale),
-                           .text = args->text, .length = args->length);
+    return (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                           .size = EMBED_CALL(dialog_size, DialogCtx, .scale = args->scale), .text = args->text,
+                           .length = args->length);
 }
 
 // the count of lines in the body: 0 for an empty body, else one more than its line ends
@@ -125,7 +124,7 @@ EMBED_INLINE int dialog_button_measure(const DialogCtx *args)
     const int padding = EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_BUTTON_PAD, .scale = args->scale);
     const int least = EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_BUTTON_MIN, .scale = args->scale);
     const int wide =
-        EMBED_CALL(dialog_text_width, DialogCtx, .glyphs = args->glyphs, .scale = args->scale, .text = label,
+        EMBED_CALL(dialog_text_width, DialogCtx, .scale = args->scale, .text = label,
                    .length = EMBED_CALL(dialog_length, DialogCtx, .text = label, .capacity = DIALOG_LABEL)) +
         (2 * padding);
     return (wide > least) ? wide : least;
@@ -178,7 +177,7 @@ void dialog_want(const DialogWantCfg *args)
     int widest = EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_MIN_WIDTH, .scale = scale);
     const int title =
         (2 * edge) + close +
-        EMBED_CALL(dialog_text_width, DialogCtx, .glyphs = args->glyphs, .scale = scale, .text = dialog->title,
+        EMBED_CALL(dialog_text_width, DialogCtx, .scale = scale, .text = dialog->title,
                    .length = EMBED_CALL(dialog_length, DialogCtx, .text = dialog->title, .capacity = DIALOG_TITLE));
     widest = (title > widest) ? title : widest;
     const unsigned int lines = EMBED_CALL(dialog_lines, DialogCtx, .dialog_read = dialog);
@@ -189,16 +188,15 @@ void dialog_want(const DialogWantCfg *args)
         if (EMBED_CALL(dialog_line, DialogCtx, .dialog_read = dialog, .at = at, .line_text = &text,
                        .line_length = &length))
         {
-            const int wide = (2 * edge) + EMBED_CALL(dialog_text_width, DialogCtx, .glyphs = args->glyphs,
-                                                     .scale = scale, .text = text, .length = length);
+            const int wide =
+                (2 * edge) + EMBED_CALL(dialog_text_width, DialogCtx, .scale = scale, .text = text, .length = length);
             widest = (wide > widest) ? wide : widest;
         }
     }
     int buttons = 2 * edge;
     for (unsigned int at = 0u; at < dialog->buttons; at += 1u)
     {
-        buttons += EMBED_CALL(dialog_button_measure, DialogCtx, .dialog_read = dialog, .glyphs = args->glyphs,
-                              .scale = scale, .at = at) +
+        buttons += EMBED_CALL(dialog_button_measure, DialogCtx, .dialog_read = dialog, .scale = scale, .at = at) +
                    ((at != 0u) ? space : 0);
     }
     widest = (buttons > widest) ? buttons : widest;
@@ -215,10 +213,10 @@ void dialog_resize(const DialogWidthCfg *args)
     dialog->scale = args->scale;
     for (unsigned int at = 0u; at < DIALOG_BUTTONS_MAX; at += 1u)
     {
-        dialog->button_width[at] = (at < dialog->buttons)
-                                       ? EMBED_CALL(dialog_button_measure, DialogCtx, .dialog_read = dialog,
-                                                    .glyphs = args->glyphs, .scale = args->scale, .at = at)
-                                       : 0;
+        dialog->button_width[at] =
+            (at < dialog->buttons)
+                ? EMBED_CALL(dialog_button_measure, DialogCtx, .dialog_read = dialog, .scale = args->scale, .at = at)
+                : 0;
     }
 }
 
@@ -228,7 +226,7 @@ Rect dialog_head_rect(const DialogReadCfg *args)
     const int mat = EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_MAT, .scale = scale);
     // a client's side is far inside what an int holds
     return (Rect){0, 0, (int)args->dialog_read->width,
-                     mat + EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_HEAD, .scale = scale)};
+                  mat + EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_HEAD, .scale = scale)};
 }
 
 Rect dialog_close_rect(const DialogReadCfg *args)
@@ -238,8 +236,8 @@ Rect dialog_close_rect(const DialogReadCfg *args)
     const int close = EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_CLOSE_WIDTH, .scale = scale);
     // a client's side is far inside what an int holds
     return (Rect){(int)args->dialog_read->width - edge - close,
-                     EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_MAT, .scale = scale), close,
-                     EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_HEAD, .scale = scale)};
+                  EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_MAT, .scale = scale), close,
+                  EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_HEAD, .scale = scale)};
 }
 
 Rect dialog_body_rect(const DialogReadCfg *args)
@@ -250,7 +248,7 @@ Rect dialog_body_rect(const DialogReadCfg *args)
     const int line = EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_LINE, .scale = scale);
     // a client's side and a count of lines are far inside what an int holds
     return (Rect){edge, top, (int)args->dialog_read->width - (2 * edge),
-                     (int)EMBED_CALL(dialog_lines, DialogCtx, .dialog_read = args->dialog_read) * line};
+                  (int)EMBED_CALL(dialog_lines, DialogCtx, .dialog_read = args->dialog_read) * line};
 }
 
 Rect dialog_button_rect(const DialogReadCfg *args)
@@ -416,13 +414,13 @@ void dialog_release(const DialogPointCfg *args)
 EMBED_INLINE void dialog_text_draw(const DialogCtx *args)
 {
     const unsigned int size = EMBED_CALL(dialog_size, DialogCtx, .scale = args->scale);
-    (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-        .face = FACE_HEAD, .size = size, .x_f32 = (float)args->rect.x,
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_HEAD,
-                        .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
-        .text = args->text, .length = args->length, .color = args->color,
-        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = args->clip));
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .face = FACE_HEAD,
+                     .size = size, .x_f32 = (float)args->rect.x,
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
+                                     .top = args->rect.y, .pixel_height = args->rect.height),
+                     .text = args->text, .length = args->length, .color = args->color,
+                     .clip =
+                         EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = args->clip));
 }
 
 // the close mark: two diagonals in a box in the middle of its rectangle, brighter under the pointer
@@ -447,10 +445,9 @@ EMBED_INLINE void dialog_button_draw(const DialogCtx *args)
 {
     const Dialog *const dialog = args->dialog_read;
     const Palette *const palette = args->palette;
-    const Rect box =
-        EMBED_CALL(window_dialog_read.button_rect, DialogReadCfg, .dialog_read = dialog, .at = args->at);
-    const unsigned int radius = (unsigned int)EMBED_CALL(
-        dialog_pixels, DialogCtx, .pixels = (int)DIALOG_BUTTON_RADIUS, .scale = dialog->scale);
+    const Rect box = EMBED_CALL(window_dialog_read.button_rect, DialogReadCfg, .dialog_read = dialog, .at = args->at);
+    const unsigned int radius =
+        (unsigned int)EMBED_CALL(dialog_pixels, DialogCtx, .pixels = (int)DIALOG_BUTTON_RADIUS, .scale = dialog->scale);
     const int one = EMBED_CALL(dialog_pixels, DialogCtx, .pixels = 1, .scale = dialog->scale);
     const int keyed = (args->at == dialog->marked) && dialog->focused;
     const Color pointed_line = (args->at == dialog->pointed) ? palette->hover : palette->widget_line;
@@ -460,9 +457,8 @@ EMBED_INLINE void dialog_button_draw(const DialogCtx *args)
                .grain = palette->grain, .lip = keyed ? palette->signal : pointed_line, .lip_width = one);
     const char *const label = dialog->label[args->at];
     const unsigned long long length = EMBED_CALL(dialog_length, DialogCtx, .text = label, .capacity = DIALOG_LABEL);
-    const int wide = EMBED_CALL(dialog_text_width, DialogCtx, .glyphs = args->glyphs, .scale = dialog->scale,
-                                .text = label, .length = length);
-    EMBED_CALL(dialog_text_draw, DialogCtx, .raster = args->raster, .glyphs = args->glyphs, .scale = dialog->scale,
+    const int wide = EMBED_CALL(dialog_text_width, DialogCtx, .scale = dialog->scale, .text = label, .length = length);
+    EMBED_CALL(dialog_text_draw, DialogCtx, .raster = args->raster, .scale = dialog->scale,
                .rect = (Rect){box.x + ((box.width - wide) / 2), box.y, wide, box.height}, .clip = args->clip,
                .text = label, .length = length, .color = palette->text);
 }
@@ -480,8 +476,8 @@ void dialog_draw(const DialogDrawCfg *args)
     const int head = EMBED_CALL(dialog_pixels, DialogCtx, .pixels = DIALOG_HEAD, .scale = scale);
     // The glass covers the whole window, as it does about the main window's work. The clear ground is the same
     // lattice with no tint and no grain
-    const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = args->ground,
-                                      .color = palette->deep, .glass = palette->glass, .grain = palette->grain);
+    const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = args->ground, .color = palette->deep,
+                                   .glass = palette->glass, .grain = palette->grain);
     const Under clear = {args->ground, 0u, NULL, 0u, palette->deep};
     EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = raster,
                .background_fill = table, .rect = clip, .radius = 0u, .inner = palette->glass);
@@ -506,22 +502,21 @@ void dialog_draw(const DialogDrawCfg *args)
     // the work's lines about the sheet, as the main window's work is in them
     const Color work_line = palette->work_line;
     const RasterOutline outline = {work_line,
-                                work_line,
-                                work_line,
-                                work_line,
-                                EMBED_CALL(dialog_pixels, DialogCtx, .pixels = WORK_PAD_TOP, .scale = scale),
-                                EMBED_CALL(dialog_pixels, DialogCtx, .pixels = WORK_PAD_RIGHT, .scale = scale),
-                                EMBED_CALL(dialog_pixels, DialogCtx, .pixels = WORK_PAD_BOTTOM, .scale = scale),
-                                EMBED_CALL(dialog_pixels, DialogCtx, .pixels = WORK_PAD_LEFT, .scale = scale)};
+                                   work_line,
+                                   work_line,
+                                   work_line,
+                                   EMBED_CALL(dialog_pixels, DialogCtx, .pixels = WORK_PAD_TOP, .scale = scale),
+                                   EMBED_CALL(dialog_pixels, DialogCtx, .pixels = WORK_PAD_RIGHT, .scale = scale),
+                                   EMBED_CALL(dialog_pixels, DialogCtx, .pixels = WORK_PAD_BOTTOM, .scale = scale),
+                                   EMBED_CALL(dialog_pixels, DialogCtx, .pixels = WORK_PAD_LEFT, .scale = scale)};
     const Rect inside = {sheet.x + outline.left_width, sheet.y + outline.top_width,
-                            sheet.width - outline.left_width - outline.right_width,
-                            sheet.height - outline.top_width - outline.bottom_width};
-    EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = raster, .work = sheet,
-               .inside = inside, .radius = pane_radius, .lines = &outline, .holes = NULL, .count = 0u, .table = table,
-               .clear = clear);
+                         sheet.width - outline.left_width - outline.right_width,
+                         sheet.height - outline.top_width - outline.bottom_width};
+    EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = raster, .work = sheet, .inside = inside,
+               .radius = pane_radius, .lines = &outline, .holes = NULL, .count = 0u, .table = table, .clear = clear);
     // the title in the head band, and the close mark at its right
     const Rect close = EMBED_CALL(window_dialog_read.close_rect, DialogReadCfg, .dialog_read = dialog);
-    EMBED_CALL(dialog_text_draw, DialogCtx, .raster = raster, .glyphs = args->glyphs, .scale = scale,
+    EMBED_CALL(dialog_text_draw, DialogCtx, .raster = raster, .scale = scale,
                .rect = (Rect){edge, mat, close.x - edge, head}, .clip = clip, .text = dialog->title,
                .length = EMBED_CALL(dialog_length, DialogCtx, .text = dialog->title, .capacity = DIALOG_TITLE),
                .color = palette->text);
@@ -538,15 +533,15 @@ void dialog_draw(const DialogDrawCfg *args)
                        .line_length = &length))
         {
             // a count of lines is far inside what an int holds
-            EMBED_CALL(dialog_text_draw, DialogCtx, .raster = raster, .glyphs = args->glyphs, .scale = scale,
-                       .rect = (Rect){body.x, body.y + ((int)at * line), body.width, line}, .clip = clip,
-                       .text = text, .length = length, .color = palette->text);
+            EMBED_CALL(dialog_text_draw, DialogCtx, .raster = raster, .scale = scale,
+                       .rect = (Rect){body.x, body.y + ((int)at * line), body.width, line}, .clip = clip, .text = text,
+                       .length = length, .color = palette->text);
         }
     }
     for (unsigned int at = 0u; at < dialog->buttons; at += 1u)
     {
-        EMBED_CALL(dialog_button_draw, DialogCtx, .dialog_read = dialog, .raster = raster, .glyphs = args->glyphs,
-                   .palette = palette, .at = at, .clip = clip);
+        EMBED_CALL(dialog_button_draw, DialogCtx, .dialog_read = dialog, .raster = raster, .palette = palette, .at = at,
+                   .clip = clip);
     }
     // The window's own border, as the compositor draws none: a line one pixel wide about the whole, its corners
     // rounded. While the dialog holds the focus, it is in the error color for an error, else in the signal.
@@ -555,6 +550,6 @@ void dialog_draw(const DialogDrawCfg *args)
     const unsigned int window_radius =
         (unsigned int)EMBED_CALL(dialog_pixels, DialogCtx, .pixels = (int)DIALOG_WINDOW_RADIUS, .scale = scale);
     const Color focus_line = dialog->error ? palette->fail : palette->signal;
-    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = clip,
-               .radius = window_radius, .color = dialog->focused ? focus_line : palette->widget_line, .stroke = one);
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = clip, .radius = window_radius,
+               .color = dialog->focused ? focus_line : palette->widget_line, .stroke = one);
 }

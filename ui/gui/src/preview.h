@@ -35,7 +35,6 @@ unsigned int gui_preview_press(const GuiPreviewCfg *args);
 struct GuiPreviewCfg
 {
     Raster *raster;
-    Glyphs *glyphs;
     const Palette *palette;
     const WindowFrame *frame;
     int rows;

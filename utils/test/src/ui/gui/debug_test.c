@@ -7,8 +7,8 @@
 // tree opens at its line and one outside does not; an arrow opens a variable and a press beside it does not; the field
 // takes the keys, text typed and Enter add a watch, and Escape lets the keys go; a step pressed reaches its request;
 // and the console's lines scroll under the wheel
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/debug/debug_pane.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/debug.h"
 #include "../cli/cli_check.h"
 
@@ -33,8 +33,7 @@ static int threads_written(const DebugOutErrMsgIdStepCfg *args)
 static int stack_written(const DebugOutErrMsgIdThreadCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":100,\"name\":\"inner\",\"path\":");
-    args->named(
-        &(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
+    args->named(&(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":11,\"col\":0,\"ip\":null},{\"id\":101,\"name\":\"outer\",\"path\":");
     args->named(&(DebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":3,\"col\":0,\"ip\":null}]");
@@ -112,10 +111,10 @@ static void event_read(const char *event, const char *body)
 {
     const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
     sink.emit(&(DebugEventCfg){.context = sink.context,
-                                  .session = 1ULL,
-                                  .event = event,
-                                  .body = body,
-                                  .size = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = 1ULL << 16u})});
+                               .session = 1ULL,
+                               .event = event,
+                               .body = body,
+                               .size = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = 1ULL << 16u})});
     (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
 }
 
@@ -141,13 +140,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -177,7 +175,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Debug", .tree = "");
+               .palette = palette, .title = "Debug", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the Debug pane draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the Debug pane draws nothing in the side");
 
@@ -189,19 +187,17 @@ int program_main(int word_count, char **words)
     const int step_x = frame.terminal.x + GUI_PANE_PAD_LEFT + (GUI_DEBUG_STEP / 2);
     const int pitch = GUI_DEBUG_STEP + GUI_DEBUG_STEP_GAP;
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = step_x,
-                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_CONTINUE,
+                         .x = step_x, .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_CONTINUE,
               "the bar's first box is Continue");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = step_x + (5 * pitch),
-                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_RESTART,
+                         .x = step_x + (5 * pitch), .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_RESTART,
               "the steps backward not displayed take no box, Restart located sixth");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.terminal.x + GUI_DEBUG_VIEW + (GUI_DEBUG_VIEW / 2),
+                         .x = frame.terminal.x + GUI_DEBUG_VIEW + (GUI_DEBUG_VIEW / 2),
                          .y = views_y) == GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_VARIABLES,
               "the second choice is Variables");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.terminal.x + 40, .y = field_y) == 0u,
+                         .x = frame.terminal.x + 40, .y = field_y) == 0u,
               "Frames has no field to press");
 
     event_read("stopped", "{\"reason\":\"breakpoint\",\"threadId\":7}");
@@ -215,7 +211,7 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .root = CHECK_ROOT, .open_out = &open),
               "a frame outside the tree opens nothing");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Debug", .tree = "");
+               .palette = palette, .title = "Debug", .tree = "");
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT, .open_out = &open),
               "the first frame chosen again");
 
@@ -234,7 +230,7 @@ int program_main(int word_count, char **words)
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 4u, "a press on a variable's arrow opens its children");
 
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.terminal.x + 40, .y = field_y) == GUI_DEBUG_FIELD,
+                         .x = frame.terminal.x + 40, .y = field_y) == GUI_DEBUG_FIELD,
               "Variables has its field to press");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_DEBUG_FIELD,
                .root = CHECK_ROOT);
@@ -245,7 +241,7 @@ int program_main(int word_count, char **words)
         "text typed and Enter go to the field");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 5u, "the watch entered is over the scopes");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Debug", .tree = "");
+               .palette = palette, .title = "Debug", .tree = "");
     cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape") && !pane.keys,
               "Escape lets the keys go");
 
@@ -270,7 +266,7 @@ int program_main(int word_count, char **words)
     event_read("output", lines);
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 40u, "the console lists each line of the output");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .palette = palette, .title = "Debug", .tree = "");
+               .palette = palette, .title = "Debug", .tree = "");
     cli_check(EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .rows = 3) &&
                   (pane.scroll == 3u),
               "the wheel scrolls the console's lines");
@@ -278,7 +274,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

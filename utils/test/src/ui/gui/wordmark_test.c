@@ -15,13 +15,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -41,24 +40,22 @@ int program_main(int word_count, char **words)
     cli_check(!s_wordmark.home && !s_wordmark.tree_read, "a wordmark made has no eye home and no tree read");
     int down = -1;
     unsigned int opacity = 999u;
-    EMBED_CALL(wordmark_reads.under_at, WordmarkReadCfg, .now_ms = 1000ULL, .wordmark_read = &s_wordmark,
-               .down = &down, .opacity = &opacity);
+    EMBED_CALL(wordmark_reads.under_at, WordmarkReadCfg, .now_ms = 1000ULL, .wordmark_read = &s_wordmark, .down = &down,
+               .opacity = &opacity);
     cli_check((down >= 0) && (opacity <= 255u), "TABVLA's way down and its opacity are in their ranges");
     EMBED_CALL(wordmark_still_table.tree_read, WordmarkStillCfg, .wordmark = &s_wordmark, .still = 0);
     cli_check(s_wordmark.tree_read, "the tree read is told to the wordmark");
     EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &s_wordmark, .still = 0);
     cli_check(s_wordmark.home, "the eye lands home");
 
-    const Rect square =
-        EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .now_ms = 1000ULL, .wordmark = &s_wordmark,
-                   .glyphs = &glyphs, .frame = &frame, .wordmark_read = &s_wordmark, .icons = &s_icons,
-                   .palette = palette, .raster = &raster);
+    const Rect square = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .now_ms = 1000ULL,
+                                   .wordmark = &s_wordmark, .frame = &frame, .wordmark_read = &s_wordmark,
+                                   .icons = &s_icons, .palette = palette, .raster = &raster);
     cli_check((square.width > 0) && (square.height > 0), "the eye's square in the bar has a size once the eye is home");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0u);
-    EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .now_ms = 1000ULL, .wordmark = &s_wordmark,
-               .glyphs = &glyphs, .frame = &frame, .wordmark_read = &s_wordmark, .icons = &s_icons, .palette = palette,
-               .raster = &raster);
+    EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .now_ms = 1000ULL, .wordmark = &s_wordmark, .frame = &frame,
+               .wordmark_read = &s_wordmark, .icons = &s_icons, .palette = palette, .raster = &raster);
     int drawn = 0;
     for (int y = square.y; (y < square.y + square.height) && (y < 920); y += 1)
     {
@@ -71,7 +68,7 @@ int program_main(int word_count, char **words)
     cli_check(drawn, "the eye is drawn on its square");
 
     EMBED_CALL(wordmark_still_table.init, WordmarkStillCfg, .wordmark = &s_wordmark, .still = 0);
-    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

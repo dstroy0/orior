@@ -89,8 +89,7 @@ void gui_preferences_view_toggle(const GuiPreferencesViewCfg *args)
 
 void gui_preferences_view_want(const GuiPreferencesViewCfg *args)
 {
-    EMBED_CALL(gui_preferences_scale.want, GuiPreferencesScaleCfg, .glyphs = args->view->glyphs,
-               .palette = &args->view->palette_own->colors,
+    EMBED_CALL(gui_preferences_scale.want, GuiPreferencesScaleCfg, .palette = &args->view->palette_own->colors,
                .scale = EMBED_CALL(gui_preferences_view_scale, GuiPreferencesViewCfg, .view_read = args->view,
                                    .system_scale = args->system_scale),
                .width_pointer = args->width_out, .height_pointer = args->height_out);
@@ -104,8 +103,8 @@ void gui_preferences_view_resize(const GuiPreferencesViewCfg *args)
     view->system_scale = args->system_scale;
     const int scale = EMBED_CALL(gui_preferences_view_scale, GuiPreferencesViewCfg, .view_read = view,
                                  .system_scale = args->system_scale);
-    EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &view->preferences,
-               .glyphs = view->glyphs, .width = width, .height = height, .scale = scale);
+    EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &view->preferences, .width = width,
+               .height = height, .scale = scale);
     view->pending = 1;
     // The raster Preferences draws into, and the one its lattice draws into, each at the window's size. The block
     // commits their pages as far as that size reaches. A size past a segment of the block keeps the rasters as they
@@ -343,11 +342,10 @@ void gui_preferences_view_draw(const GuiPreferencesViewCfg *args)
     const Raster *const ground = &view->ground.raster;
     const int positioned = view->ground.positioned && (ground->pixels != NULL) &&
                            (ground->width == view->raster.width) && (ground->height == view->raster.height);
-    EMBED_CALL(gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg,
-               .preferences_read = &view->preferences, .raster = &view->raster, .glyphs = view->glyphs,
-               .palette = gui_preferences_view_palette(args), .values = &view->values,
-               .ground = positioned ? ground : NULL, .buttons = &view->preferences.buttons,
-               .time_ms = clock_milliseconds());
+    EMBED_CALL(
+        gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &view->preferences,
+        .raster = &view->raster, .palette = gui_preferences_view_palette(args), .values = &view->values,
+        .ground = positioned ? ground : NULL, .buttons = &view->preferences.buttons, .time_ms = clock_milliseconds());
 }
 
 // The rasters point at nothing, and no draw or paint reads them. The pages of their parts go back. The lattice keeps

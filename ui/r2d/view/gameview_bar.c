@@ -127,9 +127,9 @@ void gameview_bar_laid(const GameviewBarCfg *args)
     {
         char word[BAR_WORD_BYTES];
         const unsigned long long length = bar_word(args->shown, at, word);
-        const float wide = (work->glyphs != NULL)
-                               ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs,
-                                            .face = FACE_HEAD, .size = size, .text = word, .length = length)
+        const float wide = EMBED_CALL(window_glyphs.ready, GlyphsCfg)
+                               ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .face = FACE_HEAD,
+                                            .size = size, .text = word, .length = length)
                                : 0.0f;
         // a word is a few dozen pixels wide, far inside an int
         width[at] = (int)wide + 1 + pads;

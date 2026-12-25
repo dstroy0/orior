@@ -4,8 +4,8 @@
 // dotted token, drawn through the pane as a tab's line is: the sequences take no column, the character after
 // keyword.foreground.1 is in the terminal's red, the character after keyword.reset in the text's color, and the
 // character after keyword.inverse on the text's color as its ground
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/plugins/plugins.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/terminal.h"
 #include "../cli/cli_check.h"
 
@@ -32,13 +32,12 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(), .width = CLI_CHECK_MONITOR_WIDTH,
-                         .height = CLI_CHECK_MONITOR_HEIGHT),
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = gui_block_pages(),
+                         .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    Glyphs glyphs;
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = gui_glyph_faces(), .err_msg = &why))
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = gui_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -54,15 +53,14 @@ int program_main(int word_count, char **words)
     static const char s_line[] = "\x1b[31mR\x1b[0mP\x1b[7mI";
     char grammar[NAME_MAX_LEN];
     VerbaLinea refused = {error_text, sizeof(error_text), 0ULL};
-    cli_check(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "xterm", .key = grammar,
-                         .err_msg = &refused),
-              "the xterm grammar is read");
+    cli_check(
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "xterm", .key = grammar, .err_msg = &refused),
+        "the xterm grammar is read");
     EditorShape shape;
     cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_line,
                          .size = sizeof(s_line) - 1u, .shape = &shape),
               "the line is stored");
-    cli_check(EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key,
-                         .grammar = grammar),
+    cli_check(EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key, .grammar = grammar),
               "and colored by the xterm grammar");
     document_walk();
     cli_check(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = ""), "a view opens on it");
@@ -74,18 +72,16 @@ int program_main(int word_count, char **words)
     terminal.panel = (TerminalPanel){1, 0, 240u, 1u, 0, -1, 1u};
     terminal.view[0] = (TerminalView){s_key, 0ULL, 40u, 3u, 0u, 0u, 0, 0};
     terminal.frame[0] = cli_check_frame(s_key);
-    cli_check((terminal.frame[0] != NULL) &&
-                  (EMBED_CALL(document_names.count, DocumentNamesCfg, .key = s_key) != 0u),
+    cli_check((terminal.frame[0] != NULL) && (EMBED_CALL(document_names.count, DocumentNamesCfg, .key = s_key) != 0u),
               "the pane's frame is taken and its names are read");
 
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame, .glyphs = &glyphs,
-               .raster = &raster, .palette = palette);
-    const int cell = (int)(EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &glyphs,
-                                      .size = GUI_TERMINAL_TEXT_SIZE) +
-                           0.5f);
+    EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame, .raster = &raster,
+               .palette = palette);
+    const int cell =
+        (int)(EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = GUI_TERMINAL_TEXT_SIZE) + 0.5f);
     const int left = frame.terminal_views.x + GUI_TERMINAL_PAD_SIDE;
     const int top = frame.terminal_views.y + GUI_TERMINAL_PAD_TOP;
     const Rect first = {left, top, cell, GUI_TERMINAL_ROW};
@@ -102,19 +98,17 @@ int program_main(int word_count, char **words)
     // pixel outside the pane takes its nearest cell
     unsigned long long row = 0ULL;
     unsigned long long column = 0ULL;
-    cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame,
-                         .glyphs = &glyphs, .view = 0u, .x = left + (cell / 4), .y = top + (GUI_TERMINAL_ROW / 2),
-                         .row = &row, .column = &column) &&
+    cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame, .view = 0u,
+                         .x = left + (cell / 4), .y = top + (GUI_TERMINAL_ROW / 2), .row = &row, .column = &column) &&
                   (row == 0ULL) && (column == 0ULL),
               "the pixel at the pane's top left is on its first cell");
-    cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame,
-                         .glyphs = &glyphs, .view = 0u, .x = left + (2 * cell) + (cell / 4),
-                         .y = top + GUI_TERMINAL_ROW + (GUI_TERMINAL_ROW / 2), .row = &row, .column = &column) &&
+    cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame, .view = 0u,
+                         .x = left + (2 * cell) + (cell / 4), .y = top + GUI_TERMINAL_ROW + (GUI_TERMINAL_ROW / 2),
+                         .row = &row, .column = &column) &&
                   (row == 1ULL) && (column == 2ULL),
               "a pixel further in is on its row and column");
-    cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame,
-                         .glyphs = &glyphs, .view = 0u, .x = left - 40, .y = top - 40, .row = &row,
-                         .column = &column) &&
+    cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame, .view = 0u,
+                         .x = left - 40, .y = top - 40, .row = &row, .column = &column) &&
                   (row == 0ULL) && (column == 0ULL),
               "a pixel outside the pane takes its nearest cell");
     raster.pixels = NULL;
