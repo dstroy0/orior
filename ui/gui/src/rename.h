@@ -23,10 +23,16 @@ typedef struct GuiRenameCfg GuiRenameCfg;
 #define GUI_RENAME_TAKEN 1u
 #define GUI_RENAME_CLOSES 2u
 #define GUI_RENAME_ACCEPTS 3u
+// the boxes: Rename Symbol's, the remote address's and the words that a command takes. Then their count
+#define GUI_RENAME_SYMBOL 0u
+#define GUI_RENAME_REMOTE 1u
+#define GUI_RENAME_WORDS 2u
+#define GUI_RENAME_BOXES 3u
 
-// The box: whether it is open, and whether its text is whole as the selection, as it is until the first edit. Also the
-// name's span in the view, its line and its units, and the text with its bytes. Then the box as the call drew it last.
-// Last, the label over the text and the example that shows in the empty field, each empty for none
+// The box, static state of rename.c for each box number above. First, whether it is open. Then whether its text is
+// whole as the selection, as it is until the first edit. Also the name's span in the view, its line and its units, and
+// the text with its bytes. Then the box as the call drew it last. Last, the label over the text and the example that
+// shows in the empty field, each empty for none
 typedef struct
 {
     int open;
@@ -40,8 +46,10 @@ typedef struct
     char hint[NAME_MAX_LEN];
 } GuiRename;
 
-// the box closed
+// the box `box` closed
 void gui_rename_init(const GuiRenameCfg *args);
+// the box `box`, to read
+const GuiRename *gui_rename_state(const GuiRenameCfg *args);
 // the box opened over the word at the cursor of the view `key`, with the word as its text, selected. 1, or 0 where no
 // word is at the cursor or no view is open under the key
 int gui_rename_open(const GuiRenameCfg *args);
@@ -61,8 +69,7 @@ void gui_rename_draw(const GuiRenameCfg *args);
 int gui_rename_hit(const GuiRenameCfg *args);
 struct GuiRenameCfg
 {
-    GuiRename *rename;
-    const GuiRename *rename_read;
+    unsigned int box;
     const char *key;
     const char *name;
     const char *text;
@@ -81,6 +88,7 @@ struct GuiRenameCfg
 typedef struct
 {
     void (*init)(const GuiRenameCfg *args);
+    const GuiRename *(*state)(const GuiRenameCfg *args);
     int (*open)(const GuiRenameCfg *args);
     void (*open_empty)(const GuiRenameCfg *args);
     void (*close)(const GuiRenameCfg *args);
@@ -89,9 +97,10 @@ typedef struct
     void (*draw)(const GuiRenameCfg *args);
     int (*hit)(const GuiRenameCfg *args);
 } GuiRenameNs;
-EMBED_TABLE_LAYOUT(GuiRenameNs, init, open, open_empty, close, key, text, draw, hit);
+EMBED_TABLE_LAYOUT(GuiRenameNs, init, state, open, open_empty, close, key, text, draw, hit);
 EMBED_TABLE_STORAGE GuiRenameNs gui_rename EMBED_UNUSED = {
     .init = gui_rename_init,
+    .state = gui_rename_state,
     .open = gui_rename_open,
     .open_empty = gui_rename_open_empty,
     .close = gui_rename_close,

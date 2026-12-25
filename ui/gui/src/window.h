@@ -158,13 +158,8 @@ typedef struct WindowWindow
     GuiPane definitions_pane;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
     int definitions_job;
-    GuiRename rename;
-    // the box of the far tree that open-remote asks for where its words name none. Then the far file whose text the
-    // window waits on to open it, empty for none
-    GuiRename remote;
+    // the far file whose text the window waits on to open it, empty for none
     char remote_opening[PATH_MAX_LEN];
-    // the box of the question for the words of a command. The CLI holds the command and the words that it has
-    GuiRename words;
     // The first keys of a chord, as Ctrl+K of Ctrl+K V, which wait for the next keys. Empty for none. Then 1 where the
     // last keys ended a chord, and the window drops the text that those keys type
     char chord[GUI_WINDOW_CHORD];

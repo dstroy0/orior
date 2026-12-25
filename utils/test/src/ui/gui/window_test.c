@@ -2675,7 +2675,8 @@ static void groups_checked(void)
                   tab_is((unsigned int)editor_view_displayed(), "group_c.txt"),
               "tab-group puts a tab after the group's last tab, and the tab on display stays on display");
     (void)asked("tab-group", b);
-    cli_check(command_line_notice_failed() && !s_window.words.open && grouped(2u, "", 0),
+    cli_check(command_line_notice_failed() &&
+                  !EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_WORDS)->open && grouped(2u, "", 0),
               "tab-group with the file alone, sent with no person, says what it needs");
     const char *const b_long[2] = {b, "a-name-of-the-group-that-is-past-the-bound-of-sixty-four-bytes-with-its-end"};
     (void)asked_words("tab-group", b_long, 2u);
@@ -3459,7 +3460,8 @@ static void cursors_checked(void)
                   (placed->other[0].cursor.col == 2ULL),
               "cursor with a number and a place puts that cursor, by the door");
     key_pressed("Escape");
-    cli_check(menu_ran("Selection", "Set Cursor Position") && s_window.words.open,
+    cli_check(menu_ran("Selection", "Set Cursor Position") &&
+                  EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_WORDS)->open,
               "the row of Set Cursor Position asks for its words");
     typed("1 3:1-3:4");
     key_pressed("Enter");
@@ -3951,7 +3953,8 @@ static void create_file_checked(void)
               "create-file refuses a file that is there already");
     (void)asked("close-editor", NULL);
     key_pressed("Ctrl+N");
-    cli_check(s_window.words.open, "Ctrl+N opens the box that asks for the file's path");
+    cli_check(EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_WORDS)->open,
+              "Ctrl+N opens the box that asks for the file's path");
     key_pressed("Escape");
 }
 
@@ -4908,12 +4911,13 @@ static void symbols_checked(void)
               "Enter in the definition's peek opens the declaration's file at its line");
     cli_check(tab_opened("sym/use.c"), "use.c is displayed again after the definition's peek");
     cursor_put(3ULL, 12ULL);
-    cli_check(asked("rename", NULL) && s_window.rename.open && s_window.rename.selected,
+    cli_check(asked("rename", NULL) && EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->open &&
+                  EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->selected,
               "Rename Symbol opens its box over the name with the name selected");
     typed("extent");
     key_pressed("Enter");
     const int renamed =
-        !s_window.rename.open && asked("save-all", NULL) &&
+        !EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->open && asked("save-all", NULL) &&
         file_reads("sym/use.c", "#include \"shape.h\"\nint total(int n)\n{\n    int w = extent(n) + SIDES;\n    "
                                 "return w + extent(1);\n}\n") &&
         file_reads("sym/area.c", "#include \"shape.h\"\nint extent(int n)\n{\n    return n * n * SIDES;\n}\n") &&
@@ -4927,7 +4931,8 @@ static void symbols_checked(void)
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "  rename: box open ");
-            mmgr_line_decimal_signed(&engine_note.line, s_window.rename.open);
+            mmgr_line_decimal_signed(&engine_note.line,
+                                     EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL)->open);
             mmgr_line_put(&engine_note.line, ", notice ");
             mmgr_line_put(&engine_note.line, (notice != NULL) ? notice : "none");
             mmgr_line_ch(&engine_note.line, '\n');

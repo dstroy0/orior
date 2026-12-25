@@ -16,6 +16,9 @@ typedef struct
     int scale;
 } RenameCtx;
 
+// the boxes of the program, one for each of the box numbers of rename.h
+static GuiRename s_boxes[GUI_RENAME_BOXES];
+
 // `pixels` of the page at the box's scale
 EMBED_INLINE int rename_scaled(const RenameCtx *args)
 {
@@ -24,12 +27,17 @@ EMBED_INLINE int rename_scaled(const RenameCtx *args)
 
 void gui_rename_init(const GuiRenameCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->rename, .val = 0, .bytes = sizeof(*args->rename)});
+    memor.set(&(MemoriaCfg){.dst = &s_boxes[args->box], .val = 0, .bytes = sizeof(s_boxes[args->box])});
+}
+
+const GuiRename *gui_rename_state(const GuiRenameCfg *args)
+{
+    return &s_boxes[args->box];
 }
 
 int gui_rename_open(const GuiRenameCfg *args)
 {
-    GuiRename *const rename = args->rename;
+    GuiRename *const rename = &s_boxes[args->box];
     Position cursor = {0ULL, 0ULL};
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
@@ -52,7 +60,7 @@ int gui_rename_open(const GuiRenameCfg *args)
 void gui_rename_open_empty(const GuiRenameCfg *args)
 {
     gui_rename_init(args);
-    GuiRename *const rename = args->rename;
+    GuiRename *const rename = &s_boxes[args->box];
     rename->open = 1;
     // the label and the example go in where each fits the box's room, and the box has none where it does not
     const unsigned long long labelled =
@@ -107,7 +115,7 @@ EMBED_INLINE void rename_erased(const RenameCtx *args)
 
 unsigned int gui_rename_key(const GuiRenameCfg *args)
 {
-    GuiRename *const rename = args->rename;
+    GuiRename *const rename = &s_boxes[args->box];
     if (!rename->open)
     {
         return GUI_RENAME_PASSED;
@@ -141,7 +149,7 @@ unsigned int gui_rename_key(const GuiRenameCfg *args)
 
 int gui_rename_text(const GuiRenameCfg *args)
 {
-    GuiRename *const rename = args->rename;
+    GuiRename *const rename = &s_boxes[args->box];
     if (!rename->open)
     {
         return 0;
@@ -162,7 +170,7 @@ int gui_rename_text(const GuiRenameCfg *args)
 
 void gui_rename_draw(const GuiRenameCfg *args)
 {
-    GuiRename *const rename = args->rename;
+    GuiRename *const rename = &s_boxes[args->box];
     if (!rename->open)
     {
         return;
@@ -246,7 +254,7 @@ void gui_rename_draw(const GuiRenameCfg *args)
 
 int gui_rename_hit(const GuiRenameCfg *args)
 {
-    const GuiRename *const rename = args->rename_read;
+    const GuiRename *const rename = &s_boxes[args->box];
     return rename->open &&
            EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = rename->rect, .x = args->x, .y = args->y);
 }

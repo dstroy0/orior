@@ -346,9 +346,9 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_signature.init, GuiSignatureCfg);
     EMBED_CALL(window_tip.init, TipCfg);
     EMBED_CALL(gui_suggest.init, GuiSuggestCfg);
-    EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->rename);
-    EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->remote);
-    EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->words);
+    EMBED_CALL(gui_rename.init, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
+    EMBED_CALL(gui_rename.init, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
+    EMBED_CALL(gui_rename.init, GuiRenameCfg, .box = GUI_RENAME_WORDS);
     if (!EMBED_CALL(window_preferences_begin, GuiWindowCtx, .window = args->window) ||
         !EMBED_CALL(gui_dialog_window.init, DialogWindowCfg))
     {
@@ -1764,13 +1764,14 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
 // the rename box's name accepted: the name the box opened on renamed to the box's text, and the box closed
 static void window_rename_accepted(const GuiWindowCtx *args)
 {
+    const GuiRename *const symbol_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
     WindowWindow *const window = args->window;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     char path[PATH_MAX_LEN];
-    const Position place = window->rename.from;
+    const Position place = symbol_box->from;
     char name[NAME_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = name, .src = window->rename.text, .bytes = sizeof(name)});
-    EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->rename);
+    memor.cpy(&(MemoriaCfg){.dst = name, .src = symbol_box->text, .bytes = sizeof(name)});
+    EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
     if ((key != NULL) && EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = path))
     {
         (void)cli_symbol_commands_renamed(path, &place, name);
@@ -3730,6 +3731,9 @@ EMBED_INLINE void window_tip_cleared(const GuiWindowCtx *args)
 
 static void window_press(const InputHandlerCfg *args)
 {
+    const GuiRename *const symbol_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
+    const GuiRename *const remote_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
+    const GuiRename *const words_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_WORDS);
     WindowWindow *window = args->window;
     const Input *input = args->input;
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
@@ -3764,22 +3768,22 @@ static void window_press(const InputHandlerCfg *args)
         window->pending = 1;
     }
     // a press off the rename box closes it; the press goes on to what is under it
-    if (window->rename.open &&
-        !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .rename_read = &window->rename, .x = input->x, .y = input->y))
+    if (symbol_box->open &&
+        !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .x = input->x, .y = input->y))
     {
-        EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->rename);
+        EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
         window->pending = 1;
     }
-    if (window->remote.open &&
-        !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .rename_read = &window->remote, .x = input->x, .y = input->y))
+    if (remote_box->open &&
+        !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .box = GUI_RENAME_REMOTE, .x = input->x, .y = input->y))
     {
-        EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->remote);
+        EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
         window->pending = 1;
     }
-    if (window->words.open &&
-        !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .rename_read = &window->words, .x = input->x, .y = input->y))
+    if (words_box->open &&
+        !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .box = GUI_RENAME_WORDS, .x = input->x, .y = input->y))
     {
-        EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->words);
+        EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_WORDS);
         window->pending = 1;
     }
     if (input->button == BUTTON_MIDDLE)
@@ -4498,11 +4502,11 @@ void window_text(const InputHandlerCfg *args)
     // command's words do too
     if (EMBED_CALL(gui_quick.text, GuiQuickCfg, .text = args->input->text, .length = args->input->size,
                    .now_ms = clock_milliseconds()) ||
-        EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->rename, .text = args->input->text,
+        EMBED_CALL(gui_rename.text, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .text = args->input->text,
                    .length = args->input->size) ||
-        EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->remote, .text = args->input->text,
+        EMBED_CALL(gui_rename.text, GuiRenameCfg, .box = GUI_RENAME_REMOTE, .text = args->input->text,
                    .length = args->input->size) ||
-        EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->words, .text = args->input->text,
+        EMBED_CALL(gui_rename.text, GuiRenameCfg, .box = GUI_RENAME_WORDS, .text = args->input->text,
                    .length = args->input->size))
     {
         window->pending = 1;
@@ -5129,8 +5133,8 @@ static void window_question_shown(const GuiWindowCtx *args)
     const CliViewQuestion *const question = cli_view_commands_question_taken();
     if (question != NULL)
     {
-        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &args->window->words, .text = NULL,
-                   .label = question->label, .hint = question->hint);
+        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .box = GUI_RENAME_WORDS, .text = NULL, .label = question->label,
+                   .hint = question->hint);
         args->window->pending = 1;
     }
 }
@@ -5406,7 +5410,7 @@ static void window_symbol_wish_done(const GuiWindowCtx *args)
     }
     if ((wish & CLI_SYMBOL_WISH_RENAME) != 0u)
     {
-        (void)EMBED_CALL(gui_rename.open, GuiRenameCfg, .rename = &window->rename,
+        (void)EMBED_CALL(gui_rename.open, GuiRenameCfg, .box = GUI_RENAME_SYMBOL,
                          .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
     }
     if ((wish & CLI_SYMBOL_WISH_ACTIONS) != 0u)
@@ -5450,7 +5454,7 @@ static void window_project_wish_done(const GuiWindowCtx *args)
     {
         CommandLineItem item;
         const int named = menus_named(&(MenusCfg){.name = "open-remote", .item = &item});
-        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->remote, .label = named ? item.input : NULL,
+        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .box = GUI_RENAME_REMOTE, .label = named ? item.input : NULL,
                    .hint = named ? item.hint : NULL);
     }
     if ((wish & CLI_PROJECT_WISH_TRUST) != 0u)
@@ -6068,12 +6072,15 @@ EMBED_INLINE int window_keyed_run(const GuiWindowCtx *args)
 // command's own, a tool's, the panels' and else the view's
 static void window_key_take(const GuiWindowCtx *args)
 {
+    const GuiRename *const symbol_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
+    const GuiRename *const remote_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
+    const GuiRename *const words_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_WORDS);
     WindowWindow *const window = args->window;
     const char *const name = args->name;
     // The quick open takes every key while it is open, and the keys of its commands open it. A choice opens its file
     // or runs its command
     CliQuickChoice choice = {CLI_QUICK_CHOSE_NONE, "", {0ULL, 0ULL}, 0, "", ""};
-    if (!window->rename.open && !window->remote.open && !window->words.open &&
+    if (!symbol_box->open && !remote_box->open && !words_box->open &&
         EMBED_CALL(gui_quick.key, GuiQuickCfg, .frame = &window->frame, .name = name, .root = command_line_root(),
                    .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u), .now_ms = clock_milliseconds(),
                    .choice_out = &choice))
@@ -6083,25 +6090,25 @@ static void window_key_take(const GuiWindowCtx *args)
         return;
     }
     // the rename box takes every key while it is open
-    if (window->rename.open)
+    if (symbol_box->open)
     {
-        const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .rename = &window->rename, .name = name);
+        const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .name = name);
         if (answer == GUI_RENAME_ACCEPTS)
         {
             EMBED_CALL(window_rename_accepted, GuiWindowCtx, .window = window);
         }
         else if (answer == GUI_RENAME_CLOSES)
         {
-            EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->rename);
+            EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
         }
         window->pending = 1;
         return;
     }
     // The box of a command's words takes every key while it is open. Enter closes it and runs the command with the
     // words typed. The command can open the box again, and for that reason the box closes first
-    if (window->words.open)
+    if (words_box->open)
     {
-        const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .rename = &window->words, .name = name);
+        const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .box = GUI_RENAME_WORDS, .name = name);
         if ((answer == GUI_RENAME_ACCEPTS) || (answer == GUI_RENAME_CLOSES))
         {
             // the words that the command had, then the words typed after a space
@@ -6114,12 +6121,12 @@ static void window_key_take(const GuiWindowCtx *args)
                 mmgr_line_put(&typed_line, question->given);
                 mmgr_line_ch(&typed_line, ' ');
             }
-            mmgr_line_put(&typed_line, window->words.text);
+            mmgr_line_put(&typed_line, words_box->text);
             (void)mmgr_line_finish(&typed_line);
             memor.cpy(&(MemoriaCfg){.dst = command, .src = question->command, .bytes = sizeof(command)});
             // the pattern the box opened with, still whole, is no words the reader typed
-            const int typed_some = !window->words.selected;
-            EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->words);
+            const int typed_some = !words_box->selected;
+            EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_WORDS);
             if ((answer == GUI_RENAME_ACCEPTS) && typed_some)
             {
                 char copied[PATH_MAX_LEN];
@@ -6136,16 +6143,16 @@ static void window_key_take(const GuiWindowCtx *args)
         return;
     }
     // the box of the far tree takes every key while it is open, and Enter opens the tree that it names
-    if (window->remote.open)
+    if (remote_box->open)
     {
-        const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .rename = &window->remote, .name = name);
+        const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .box = GUI_RENAME_REMOTE, .name = name);
         if (answer == GUI_RENAME_ACCEPTS)
         {
-            (void)EMBED_CALL(cli_project_commands.remote, CliProjectCfg, .address = window->remote.text);
+            (void)EMBED_CALL(cli_project_commands.remote, CliProjectCfg, .address = remote_box->text);
         }
         if ((answer == GUI_RENAME_ACCEPTS) || (answer == GUI_RENAME_CLOSES))
         {
-            EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->remote);
+            EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
         }
         window->pending = 1;
         return;
@@ -6816,6 +6823,9 @@ void gui_window_step(const GuiWindowCfg *args)
 // cursor's row
 EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
 {
+    const GuiRename *const symbol_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
+    const GuiRename *const remote_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
+    const GuiRename *const words_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_WORDS);
     const WindowFrame *const frame = &args->window->frame;
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = frame->scale);
@@ -6851,30 +6861,30 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
                    .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     // the rename box over the name's cell, where the name's line is among the rows
-    if (args->window->rename.open &&
+    if (symbol_box->open &&
         EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
                    .editor_read = &args->window->editor, .place = frame->editor, .cell = cell, .scale = frame->scale,
-                   .line = args->window->rename.from.line, .col = args->window->rename.from.col, .rect = &anchor))
+                   .line = symbol_box->from.line, .col = symbol_box->from.col, .rect = &anchor))
     {
-        EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->rename, .raster = args->window->raster,
+        EMBED_CALL(gui_rename.draw, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     // The box of the far tree at the top of the work, a quarter of its width in. Its line is as tall as a line of code
-    if (args->window->remote.open)
+    if (remote_box->open)
     {
         const int line =
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = frame->scale);
         const Rect top = {frame->inside.x + (frame->inside.width / 4), frame->inside.y + line, 0, line};
-        EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->remote, .raster = args->window->raster,
+        EMBED_CALL(gui_rename.draw, GuiRenameCfg, .box = GUI_RENAME_REMOTE, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = top, .bounds = frame->inside, .scale = frame->scale);
     }
     // the box of a command's words where the far tree's box goes
-    if (args->window->words.open)
+    if (words_box->open)
     {
         const int line =
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = frame->scale);
         const Rect top = {frame->inside.x + (frame->inside.width / 4), frame->inside.y + line, 0, line};
-        EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->words, .raster = args->window->raster,
+        EMBED_CALL(gui_rename.draw, GuiRenameCfg, .box = GUI_RENAME_WORDS, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = top, .bounds = frame->inside, .scale = frame->scale);
     }
     // the quick open over every part, near the top of the work
