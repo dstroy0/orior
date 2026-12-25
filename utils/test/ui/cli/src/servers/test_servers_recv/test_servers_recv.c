@@ -9,7 +9,10 @@
 #include "ui/cli/src/servers/servers_checkers.c"
 #include "ui/cli/src/servers/servers_launch.c"
 #include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_owners.c"
+#include "ui/cli/src/servers/servers_paths.c"
 #include "ui/cli/src/servers/servers_plugin_list.c"
+#include "ui/cli/src/servers/servers_quiet.c"
 #include "ui/cli/src/servers/servers_start.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

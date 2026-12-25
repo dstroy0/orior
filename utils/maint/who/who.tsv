@@ -4328,3 +4328,9 @@ number	source
 0x10ea	ui/cli/src/code/symbols_ranks.h
 0x10eb	ui/cli/src/code/symbols_signature.c
 0x10ec	ui/cli/src/code/symbols_signature.h
+0x10ed	ui/cli/src/servers/servers_owners.c
+0x10ee	ui/cli/src/servers/servers_owners.h
+0x10ef	ui/cli/src/servers/servers_paths.c
+0x10f0	ui/cli/src/servers/servers_paths.h
+0x10f1	ui/cli/src/servers/servers_quiet.c
+0x10f2	ui/cli/src/servers/servers_quiet.h

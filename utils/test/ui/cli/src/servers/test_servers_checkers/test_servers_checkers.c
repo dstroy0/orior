@@ -213,7 +213,10 @@ static void(servers_findings_store)(const ServersSizeCtx *args);
 #include "ui/cli/src/servers/servers_checkers.c"
 #include "ui/cli/src/servers/servers_launch.c"
 #include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_owners.c"
+#include "ui/cli/src/servers/servers_paths.c"
 #include "ui/cli/src/servers/servers_plugin_list.c"
+#include "ui/cli/src/servers/servers_quiet.c"
 #include "ui/cli/src/servers/servers_start.c"
 #undef servers_findings_store
 #undef cli_checkers_name
