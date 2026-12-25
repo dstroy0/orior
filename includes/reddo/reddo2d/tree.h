@@ -13,7 +13,11 @@
 // order of the file. Last come the groups Images and Audio with the files of their folders (media_files.h). The bones
 // and the constraints of the active skin stand under it. A row of a record keeps the line of its statement. A group
 // keeps the line of its first record, 0 where it has none. A placeholder keeps the line of its statement, or of its
-// first attachment
+// first attachment.
+//
+// The constraints, the skins, the events and the animations stand in the folders of their names (tree_folder.h). A
+// folder stands at its first record with each of its records under it. The constraints keep the order in which they
+// apply, and thus a folder shows once for each run of its constraints. A row of a folder has the line 0
 #ifndef REDDO2D_TREE_H
 #define REDDO2D_TREE_H
 #include "media_files.h"
@@ -36,7 +40,9 @@
 // a file under Images, and a file under Audio, with its place in the list of its node
 #define REDDO2D_TREE_IMAGE 11u
 #define REDDO2D_TREE_SOUND 12u
-#define REDDO2D_TREE_KINDS 13u
+// a folder of constraints, skins, events or animations, with the place of its first record
+#define REDDO2D_TREE_FOLDER 13u
+#define REDDO2D_TREE_KINDS 14u
 
 // The places of the groups. Each of the first four is the kind of its records less REDDO2D_TREE_SKIN. Draw Order
 // stands after Constraints, and has a row for each `slot`, that in front first
@@ -52,13 +58,18 @@
 typedef struct Reddo2dTreeCfg Reddo2dTreeCfg;
 
 // A row of the tree: its kind, the place of its record in the table of its kind, its depth from 0, and its line. A
-// group holds its place among the groups, and a placeholder holds the place of its first attachment
+// group holds its place among the groups, and a placeholder holds the place of its first attachment.
+//
+// A folder has the kind of its records too, and the bytes of their names that are its path, with the last slash. Both
+// are 0 for each other row
 typedef struct
 {
     unsigned int kind;
     unsigned int place;
     unsigned int depth;
     unsigned int line;
+    unsigned int records;
+    unsigned int path;
 } Reddo2dTreeRow;
 
 // the most rows of the tree of `skeleton_read` with the active skin `active` and the opened skins `opened`, the room
@@ -77,10 +88,11 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args);
 // comes from them too
 unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args);
 // The name that the row `row` shows. A bone and a `slot` show the last link of their chain. A group shows its title
-// as Spine names it. Each other record shows its name
+// as Spine names it. Each other record shows its name with its folders. The path of a folder is the first `path` bytes
+// of the answer
 const char *reddo2d_tree_name(const Reddo2dTreeCfg *args);
 // The kind of the row `row` as a word: bone, slot, attachment, group, skin, constraint, event, animation, placeholder,
-// image or audio
+// image, audio or folder
 const char *reddo2d_tree_kind(const Reddo2dTreeCfg *args);
 
 struct Reddo2dTreeCfg

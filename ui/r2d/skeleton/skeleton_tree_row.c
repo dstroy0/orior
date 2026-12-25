@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_tree_row.c: a row of the tree of the skeleton editor made from the skeleton
 #include "skeleton_tree_row.h"
+#include "../../../includes/reddo/reddo2d/tree_folder.h"
 #include "skeleton_deform.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -197,6 +198,23 @@ static unsigned int tree_exports(const Reddo2dSkeleton *skeleton, const Reddo2dT
     return R2D_SKELETON_EXPORT_NONE;
 }
 
+// The kind of the records of the row `from`, a folder or a group of records. REDDO2D_NONE for another row
+static unsigned int tree_records(const Reddo2dTreeRow *from)
+{
+    const int group = (from->kind == REDDO2D_TREE_GROUP) && (from->place <= REDDO2D_TREE_ANIMATIONS);
+    return (from->kind == REDDO2D_TREE_FOLDER) ? from->records
+                                               : (group ? (REDDO2D_TREE_SKIN + from->place) : REDDO2D_NONE);
+}
+
+// The bytes of the name of the row `from` that the folders over it show
+static unsigned int tree_foldered(const Reddo2dTreeRow *from, int in_skin, const char *name)
+{
+    const int record = (from->kind == REDDO2D_TREE_SKIN) || (from->kind == REDDO2D_TREE_EVENT) ||
+                       (from->kind == REDDO2D_TREE_ANIMATION) || (from->kind == REDDO2D_TREE_FOLDER) ||
+                       ((from->kind == REDDO2D_TREE_CONSTRAINT) && !in_skin);
+    return record ? EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = name) : 0u;
+}
+
 R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -235,10 +253,16 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
                       EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = row.name + named - TREE_END_BYTES,
                                  .cap = TREE_END_BYTES, .other = ".png", .ci = 1);
     named -= image ? TREE_END_BYTES : 0u;
+    // the name of a folder is its path with no last slash
+    named = (from->kind == REDDO2D_TREE_FOLDER) ? (size_t)(from->path - 1u) : named;
     row.name[named] = '\0';
+    row.records = tree_records(from);
     // the name of the skin can stand after the name of the skeleton
     const unsigned int skeletal = tree_name_hidden(row.name, args->hidden_skeleton);
     row.hidden = skeletal + tree_name_hidden(row.name + skeletal, args->hidden_skin);
+    const unsigned int foldered = tree_foldered(from, args->in_skin, row.name);
+    row.elided = (row.hidden > foldered) ? 1u : 0u;
+    row.hidden = (row.elided != 0u) ? row.hidden : foldered;
     tree_noted(skeleton, from, args->in_skin, &row);
     tree_warned(skeleton, args->warnings_read, from, &row);
     row.media = tree_media(args->media_read, from);

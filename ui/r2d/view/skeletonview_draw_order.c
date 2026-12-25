@@ -13,8 +13,9 @@
 #define DRAWN_JUMP 5
 
 // The drag. It holds whether a press on a row is down, the row with its kind, the height of the press, and whether
-// the drag began. Then comes the gap of the list under the pointer, 0 over the first `slot`, or REDDO2D_NONE. Last is 1
-// where the list is the slots of the hierarchy, which stand in the draw order while the filters take the bones out
+// the drag began. Then comes the gap of the list under the pointer, 0 over the first row, or REDDO2D_NONE. The row
+// under the gap follows, and the depth of the pointer. Last is 1 where the list is the slots of the hierarchy, which
+// stand in the draw order while the filters take the bones out
 typedef struct
 {
     int held;
@@ -23,6 +24,8 @@ typedef struct
     int y;
     int moved;
     unsigned int gap;
+    unsigned int to;
+    unsigned int level;
     int slots;
 } SkeletonviewDrawn;
 
@@ -63,12 +66,13 @@ static unsigned int drawn_rows_found(const R2dSkeletonEditorShown *shown, unsign
     {
         return 0u;
     }
-    while ((first > 0u) && (shown->tree[first - 1u].kind == s_drawn.kind))
+    // the rows of a group are its records and its folders
+    while ((first > 0u) && (shown->tree[first - 1u].kind != REDDO2D_TREE_GROUP))
     {
         first -= 1u;
     }
     unsigned int end = s_drawn.row;
-    while ((end < shown->rows) && (shown->tree[end].kind == s_drawn.kind))
+    while ((end < shown->rows) && (shown->tree[end].kind != REDDO2D_TREE_GROUP))
     {
         end += 1u;
     }
@@ -99,6 +103,42 @@ static unsigned int drawn_place(const R2dSkeletonEditorShown *shown, unsigned in
     return place;
 }
 
+// The count of the rows on show from the place `place` on that are before the row `end`
+static unsigned int drawn_seen(const R2dSkeletonEditorShown *shown, unsigned int place, unsigned int end)
+{
+    unsigned int at = place;
+    while ((at < shown->seen) && (shown->tree_seen[at] < end))
+    {
+        at += 1u;
+    }
+    return at - place;
+}
+
+// The row under the gap of the drag into its `to`, and the depth of the pointer into its `level`
+static void drawn_row_found(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    unsigned int first = 0u;
+    const unsigned int count = drawn_rows_found(shown, &first);
+    if ((count == 0u) || (s_drawn.gap == REDDO2D_NONE))
+    {
+        return;
+    }
+    const unsigned int place = drawn_place(shown, first, 0u);
+    const int seen = !s_drawn.slots && (s_drawn.gap < drawn_seen(shown, place, first + count));
+    const unsigned int whole = s_drawn.slots ? (first + s_drawn.gap) : (first + count);
+    s_drawn.to = seen ? shown->tree_seen[place + s_drawn.gap] : whole;
+    // the arrow of each depth stands at the right of the one before it
+    s_drawn.level = 0u;
+    while ((s_drawn.level < R2D_SKELETON_EDITOR_TREE_DEEPEST) &&
+           (args->work->x >= EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = args->work,
+                                        .rect = args->laid->tree, .at = s_drawn.level + 1u)
+                                 .x))
+    {
+        s_drawn.level += 1u;
+    }
+}
+
 // the gap of the list nearest to the pointer, or REDDO2D_NONE with the pointer off the tree
 static unsigned int drawn_gap_found(const SkeletonviewCtx *args)
 {
@@ -110,7 +150,7 @@ static unsigned int drawn_gap_found(const SkeletonviewCtx *args)
     {
         return REDDO2D_NONE;
     }
-    // the rows of the list are all on show together, and the pointer is inside the tree
+    // the pointer is inside the tree, and thus its row is not below 0
     const long long over =
         (long long)laid->first + (long long)((args->work->y - laid->tree.y + (laid->row / 2)) / laid->row);
     if (s_drawn.slots)
@@ -123,8 +163,10 @@ static unsigned int drawn_gap_found(const SkeletonviewCtx *args)
         }
         return before;
     }
-    const long long gap = over - (long long)drawn_place(args->shown, first, 0u);
-    return (gap < 0LL) ? 0u : ((gap > (long long)count) ? count : (unsigned int)gap);
+    const unsigned int place = drawn_place(args->shown, first, 0u);
+    const unsigned int seen = drawn_seen(args->shown, place, first + count);
+    const long long gap = over - (long long)place;
+    return (gap < 0LL) ? 0u : ((gap > (long long)seen) ? seen : (unsigned int)gap);
 }
 
 int skeletonview_drawn_moved(const SkeletonviewCtx *args)
@@ -140,6 +182,7 @@ int skeletonview_drawn_moved(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_tree_drag_followed, SkeletonviewCtx, .work = args->work, .shown = args->shown,
                .laid = args->laid, .at = (s_drawn.moved != 0) ? 1u : 0u, .start = far);
     s_drawn.gap = s_drawn.moved ? drawn_gap_found(args) : REDDO2D_NONE;
+    drawn_row_found(args);
     return 1;
 }
 
@@ -153,7 +196,8 @@ int skeletonview_drawn_released(void)
             (drag.kind == REDDO2D_TREE_CONSTRAINT) ? r2d_skeleton_constraint.ordered : r2d_skeleton_draw_order.placed;
         R2dSkeletonEditorShown shown;
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-        (void)EMBED_CALL(placed, R2dSkeletonEditorCfg, .key = shown.key, .at = drag.row, .to = drag.gap);
+        (void)EMBED_CALL(placed, R2dSkeletonEditorCfg, .key = shown.key, .at = drag.row, .to = drag.to,
+                         .part = drag.level);
     }
     return drag.held;
 }

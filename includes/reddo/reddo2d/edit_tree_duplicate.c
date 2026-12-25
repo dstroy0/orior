@@ -108,6 +108,17 @@ static int copy_attachment_vacant(const TreeNames *names, unsigned int slot, con
 static int copy_named(const TreeCopies *copies, const char *source, size_t front, unsigned int slot, char *made)
 {
     const Reddo2dSkeletonCounts *const count = &copies->names->args->skeleton_read->count;
+    const char *const folder = copies->names->args->folder_read;
+    if ((slot == REDDO2D_NONE) && (folder != NULL) &&
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = source + front, .other = folder, .cap = REDDO2D_CHAIN_BYTES))
+    {
+        // the copy keeps its name in the new folder
+        VerbaLinea line = mmgr_line_over(made, REDDO2D_CHAIN_BYTES);
+        mmgr_line_put_n(&line, source, front);
+        mmgr_line_put(&line, copies->names->args->folder_made);
+        mmgr_line_put(&line, source + front + tree_names_length(folder));
+        return (mmgr_line_finish(&line) != 0u) && copy_vacant(copies, made);
+    }
     char stem[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = stem, .src = source, .cap = sizeof(stem));
     copy_stem(stem, front);

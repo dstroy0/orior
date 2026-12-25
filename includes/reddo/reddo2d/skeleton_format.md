@@ -887,6 +887,27 @@ press does nothing.
 Remove takes a bone or a constraint out of the skin of its row. After a press on a skin icon, Remove takes it out of
 each opened skin. Remove shows with no active skin too.
 
+The skins, the constraints, the events and the animations can stand in folders, as in Spine. A folder is a part of the
+name before a slash: the event `attacks/reload` is `reload` in the folder `attacks`. A folder can stand in a folder. No
+statement makes a folder, and thus a folder with no record in it does not stay.
+
+New Folder of the Inspector puts the selected records into a new folder beside them, and asks for its name. A name with
+a slash makes a folder in a folder. The other edits of a folder work on each record in it:
+
+| Edit | What it does |
+|---|---|
+| Rename | gives the folder a new path, and each key that names one of its records follows |
+| Duplicate | copies the records into a new folder, where they keep their names |
+| Delete | deletes the records |
+| New Skin, New Event, New Animation | puts the new record into the folder |
+
+A drag puts a skin, an event, an animation or a folder onto a folder, or onto a record in it. A drop on the group takes
+it out of its folders. A constraint goes into the gap that shows a line. At the end of a folder the gap is in the folder,
+and with the pointer further left it is outside.
+
+The constraints keep the order in which they apply. A constraint between two others of a folder parts the folder, which
+then shows twice.
+
 A name of the tree can start with the name of the skeleton and a slash. With Hide skeleton names on, an ellipsis shows
 in their place. With Delete confirmation off, Delete asks nothing, and Shift with Delete still asks. With Double click
 shortcuts off, a double press is two presses in the whole editor.

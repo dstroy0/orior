@@ -56,7 +56,7 @@ static void tree_match_read(const Found3Cfg *args)
 // 1 where a search looks at the name of the row `row`
 static int tree_row_searched(const R2dSkeletonTreeRow *row)
 {
-    return (row->kind != REDDO2D_TREE_GROUP) && (row->kind != REDDO2D_TREE_DRAWN);
+    return (row->kind != REDDO2D_TREE_GROUP) && (row->kind != REDDO2D_TREE_DRAWN) && (row->kind != REDDO2D_TREE_FOLDER);
 }
 
 int r2d_skeleton_tree_search_matched(const R2dSkeletonTreeSearchCfg *args)

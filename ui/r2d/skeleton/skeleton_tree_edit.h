@@ -26,7 +26,10 @@
 // A read gives the rest. The options that the pane shows come first, then its title and the line of Delete. Then come
 // the `slot` and the skin of an attachment that takes a copy. The selection after the edit follows: the kind and the
 // place of its first node, and the count of the copies at `nodes`. Then comes the count of the attachment keys that
-// go with a Delete. Last is whether the edit has something to do
+// go with a Delete, and whether the edit has something to do.
+//
+// `folder` is the path of the folder whose records take a copy, with its last slash, and NULL for none. The path of the
+// folder of the copies goes into `folder_made`
 typedef struct
 {
     R2dSkeletonRun run;
@@ -49,6 +52,8 @@ typedef struct
     unsigned int copies;
     unsigned int gone_keys;
     int ready;
+    const char *folder;
+    char folder_made[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonTreeEditRead;
 
 // the bit in edit_tree.h of the option in the row `row` of the panes, 0 for no such row

@@ -241,8 +241,8 @@ const char *reddo2d_dopesheet_name(const Reddo2dDopesheetCfg *args)
     static const unsigned int s_tree_kinds[REDDO2D_SKELETON_EVENT + 1u] = {
         REDDO2D_TREE_BONE, REDDO2D_TREE_BONE, REDDO2D_TREE_SLOT, REDDO2D_TREE_CONSTRAINT, REDDO2D_TREE_EVENT};
     const unsigned int kind = REDDO2D_SKELETON_KIND(row->target);
-    const Reddo2dTreeRow tree = {s_tree_kinds[(kind <= REDDO2D_SKELETON_EVENT) ? kind : REDDO2D_SKELETON_BONE],
-                                 REDDO2D_SKELETON_INDEX(row->target), 0u, 0u};
+    const Reddo2dTreeRow tree = {.kind = s_tree_kinds[(kind <= REDDO2D_SKELETON_EVENT) ? kind : REDDO2D_SKELETON_BONE],
+                                 .place = REDDO2D_SKELETON_INDEX(row->target)};
     return EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &tree);
 }
 

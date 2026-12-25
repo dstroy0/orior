@@ -72,16 +72,26 @@ unsigned int r2d_skeleton_tree_find_identified(const R2dSkeletonTreeFindCfg *arg
 unsigned int r2d_skeleton_tree_find_animation(const R2dSkeletonTreeFindCfg *args)
 {
     unsigned int row = 0u;
-    unsigned int ordinal = 0u;
     while ((row < args->count) && ((args->rows_read[row].kind != REDDO2D_TREE_ANIMATION) ||
                                    !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->rows_read[row].name,
                                                .other = args->name, .cap = REDDO2D_CHAIN_BYTES)))
     {
-        // a row is an animation or not, and so it adds 1 or 0
-        ordinal += (unsigned int)(args->rows_read[row].kind == REDDO2D_TREE_ANIMATION);
         row += 1u;
     }
-    *args->ordinal_out = ordinal;
+    *args->ordinal_out = (row < args->count) ? args->places_read[row] : REDDO2D_NONE;
+    return row;
+}
+
+unsigned int r2d_skeleton_tree_find_foldered(const R2dSkeletonTreeFindCfg *args)
+{
+    unsigned int row = 0u;
+    while ((row < args->count) &&
+           ((args->rows_read[row].kind != REDDO2D_TREE_FOLDER) || (args->rows_read[row].records != args->kind) ||
+            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->rows_read[row].name, .other = args->name,
+                        .cap = REDDO2D_CHAIN_BYTES)))
+    {
+        row += 1u;
+    }
     return row;
 }
 

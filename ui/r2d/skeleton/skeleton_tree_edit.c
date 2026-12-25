@@ -8,6 +8,7 @@
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/pose.h"
+#include "skeleton_folder.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
@@ -207,6 +208,10 @@ static void tree_renamed(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRea
 // the change of Duplicate of the nodes of `read` onto its run, with the names of the copies
 static void tree_duplicated(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRead *read)
 {
+    const int foldered =
+        (read->folder != NULL) &&
+        EMBED_CALL(r2d_skeleton_folder.vacant, R2dSkeletonFolderCfg, .skeleton_read = skeleton,
+                   .kind = REDDO2D_SKELETON_KIND(read->nodes[0]), .path = read->folder, .path_out = read->folder_made);
     const size_t room = (TREE_COPY_TIMES * (size_t)read->run.length) + TREE_COPY_ADDS;
     read->run.cell = g_platform_guard->temporary_buf_alloc(room, read->run.owner);
     if (read->run.cell == NULL)
@@ -220,6 +225,7 @@ static void tree_duplicated(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEdit
                    // a text under REDDO2D_FILE_BYTES fits an unsigned int
                    .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
                    .names_out = read->names, .nodes = read->count, .options = read->options & read->offers, .out = &out,
+                   .folder_read = foldered ? read->folder : NULL, .folder_made = read->folder_made,
                    .places_out = places, .owner = read->run.owner);
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
                .line = made ? 1u : 0u);

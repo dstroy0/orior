@@ -45,6 +45,10 @@ int skeletonview_row_icon_draw(const SkeletonviewCtx *args)
                                 : palette->text_2;
         x = row_icon_put(args, x, s_row_icons[row->constraint], color);
     }
+    if (row->kind == REDDO2D_TREE_FOLDER)
+    {
+        x = row_icon_put(args, x, "folder", palette->text_2);
+    }
     if (row->media != 0u)
     {
         const int image = row->kind == REDDO2D_TREE_IMAGE;

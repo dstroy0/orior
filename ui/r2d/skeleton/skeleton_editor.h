@@ -80,9 +80,13 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 // under Images and Audio. An attachment can show twice, as a placeholder and under it, and the active skin can have a
 // row under each placeholder. Each skin can show the names of its keys, at most the words of a statement less 2. The
 // editor takes a cell at the count of the rows of the file
+//
+// The folders of a record count R2D_SKELETON_FOLDERS at most in the mean
+#define R2D_SKELETON_FOLDERS 4u
 #define R2D_SKELETON_EDITOR_TREE_ROWS                                                                                  \
     (REDDO2D_TREE_GROUPS + REDDO2D_BONES + (2u * REDDO2D_SLOTS) + (3u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +         \
      REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)) +              \
+     (R2D_SKELETON_FOLDERS * (REDDO2D_SKINS + REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS)) +            \
      (REDDO2D_MEDIA_KINDS * REDDO2D_MEDIA_MOST))
 
 // the modes of the editor
@@ -1025,6 +1029,8 @@ typedef struct
     unsigned int animation_layered;
     // the property `Export` of the lead node of the selection, one of R2D_SKELETON_EXPORT_*
     unsigned int exports;
+    // 1 where New Folder takes the selection
+    unsigned int folder_offered;
     // the rows of the tree on show, as their places in the tree, and their count
     const unsigned int *tree_seen;
     unsigned int seen;
@@ -1809,6 +1815,12 @@ unsigned int r2d_skeleton_tree_linked(const R2dSkeletonEditorCfg *args);
 // `Export` of the selected skins, attachments and animations in the view `key` turned on or off, as one step of undo.
 // Each one takes the state that the lead one goes to. 1, or 0 where the text does not change (skeleton_editor.c)
 int r2d_skeleton_tree_exported(const R2dSkeletonEditorCfg *args);
+// New Folder: the selected records of the kind of the lead one go into a new folder beside them. The folder becomes the
+// selection, and the pane of Rename asks for its name. 1, or 0 where the text does not change (skeleton_editor.c)
+int r2d_skeleton_tree_foldered(const R2dSkeletonEditorCfg *args);
+// The selection, a record or a folder of the row `at`, put into the folder of the row `to`. That is a folder, a record
+// in it, or the group for no folder. 1, or 0 where the text does not change (skeleton_editor.c)
+int r2d_skeleton_tree_dropped(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1821,8 +1833,11 @@ typedef struct
     void (*deselected)(const R2dSkeletonEditorCfg *args);
     unsigned int (*linked)(const R2dSkeletonEditorCfg *args);
     int (*exported)(const R2dSkeletonEditorCfg *args);
+    int (*foldered)(const R2dSkeletonEditorCfg *args);
+    int (*dropped)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonTreeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, deselected, linked, exported);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, deselected, linked, exported,
+                   foldered, dropped);
 EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .opened = r2d_skeleton_tree_opened,
     .turned = r2d_skeleton_tree_turned,
@@ -1833,6 +1848,8 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .deselected = r2d_skeleton_tree_deselected,
     .linked = r2d_skeleton_tree_linked,
     .exported = r2d_skeleton_tree_exported,
+    .foldered = r2d_skeleton_tree_foldered,
+    .dropped = r2d_skeleton_tree_dropped,
 };
 
 // Clean Up of the selected animations in the view `key`, and `Layered` of them turned on or off, each as one step of
@@ -2088,8 +2105,10 @@ unsigned long long r2d_skeleton_constraint_named(const R2dSkeletonEditorCfg *arg
 int r2d_skeleton_constraint_keyed(const R2dSkeletonEditorCfg *args);
 // Global of the row `at` turned in the statement. 1 where the text changed
 int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args);
-// The constraint of the row `at` under Constraints put into the gap `to` of the list, 0 over its first row, in setup
-// mode. 1 where the text changed (skeleton_editor.c). The next one is Reset, in that file too
+// The constraint of the row `at` under Constraints put into the gap over the row `to`, in setup mode. The row after the
+// last one of the group is the end of the list. The constraint goes into the folder of the gap, and `part` is the depth
+// of the pointer there (skeleton_folder.h). 1 where the text changed (skeleton_editor.c). The next one is Reset, in
+// that file too
 int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args);
 // Copy of the settings of the picked constraint, 1 where there is one. With `on` 0 the copy goes, as another copy is
@@ -2157,7 +2176,8 @@ EMBED_TABLE_STORAGE R2dSkeletonChooseNs r2d_skeleton_choose EMBED_UNUSED = {
     .ended = r2d_skeleton_choose_ended,
 };
 
-// The `slot` of the row `at` under Draw Order put into the gap `to` of the list, 0 over its first row. Setup mode
+// The `slot` of the row `at` under Draw Order put into the gap over the row `to`. The row after the last one is the end
+// of the list. Setup mode
 // writes the new order. Animate mode holds it as a change, or keys it with Auto Key. 1 where the text changed
 // (skeleton_editor.c). The next three are in that file too
 int r2d_skeleton_draw_order_placed(const R2dSkeletonEditorCfg *args);

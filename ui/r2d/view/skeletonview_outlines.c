@@ -351,8 +351,8 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
         return WORK_TAKEN;
     }
-    const int noded =
-        !file && (kind != REDDO2D_TREE_GROUP) && (kind != REDDO2D_TREE_VACANT) && (shown->skin_adding == 0u);
+    const int noded = !file && (kind != REDDO2D_TREE_GROUP) && (kind != REDDO2D_TREE_FOLDER) &&
+                      (kind != REDDO2D_TREE_VACANT) && (shown->skin_adding == 0u);
     if (noded && ((args->work->mods & (MOD_CONTROL | MOD_SHIFT)) != 0u))
     {
         const int adds = (args->work->mods & MOD_CONTROL) != 0u;
@@ -388,13 +388,13 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     }
     // a row with no statement, a group or a file, ends the selection before it is the pick
     const int lineless = (row < shown->rows) && (shown->tree[row].line == 0u) && (shown->skin_adding == 0u) &&
-                         (file || (kind == REDDO2D_TREE_GROUP));
+                         (file || (kind == REDDO2D_TREE_GROUP) || (kind == REDDO2D_TREE_FOLDER));
     const unsigned int ended =
         lineless ? EMBED_CALL(skeletonview_selection_ended, SkeletonviewCtx, .shown = shown) : WORK_TAKEN;
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
     if (lineless)
     {
-        if (file)
+        if (file || (kind == REDDO2D_TREE_FOLDER))
         {
             EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
         }
@@ -417,7 +417,8 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     }
     // a constraint right under its group moves in setup mode, and one under a skin does not
     unsigned int over = row;
-    while ((over > 0u) && (shown->tree[over].kind == REDDO2D_TREE_CONSTRAINT))
+    while ((over > 0u) && ((shown->tree[over].kind == REDDO2D_TREE_CONSTRAINT) ||
+                           ((over != row) && (shown->tree[over].kind == REDDO2D_TREE_FOLDER))))
     {
         over -= 1u;
     }
@@ -436,6 +437,11 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         // a press alone selects the bone or the attachment alone
         EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
         (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = shown->tree[row].line);
+        EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
+    }
+    if ((kind == REDDO2D_TREE_SKIN) || (kind == REDDO2D_TREE_EVENT) || (kind == REDDO2D_TREE_ANIMATION))
+    {
+        // a drag puts the record into another folder
         EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
     }
     (void)EMBED_CALL(r2d_skeleton_editor.animated, R2dSkeletonEditorCfg, .at = row);
@@ -481,7 +487,7 @@ int skeletonview_row_skin_draw(const SkeletonviewCtx *args)
     const R2dSkeletonTreeRow *const holder = &args->shown->tree[over];
     const int held = (holder->kind == REDDO2D_TREE_PLACEHOLDER) && (holder->out != 0u);
     const char *const texts[5] = {holder->name, ":", row->skin, "/", "..."};
-    const int shown[5] = {held, held, skinned, skinned, row->hidden != 0u};
+    const int shown[5] = {held, held, skinned, skinned, row->elided != 0u};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         if (!shown[at])

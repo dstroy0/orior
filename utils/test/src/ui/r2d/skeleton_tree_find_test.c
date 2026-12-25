@@ -27,14 +27,14 @@ static const R2dSkeletonTreeRow s_rows[ROWS] = {
     {.id = 11ULL, .kind = REDDO2D_TREE_SLOT, .depth = 1u, .line = 3u, .viewport = R2D_SKELETON_TREE_DOT_ON},
     {.id = 12ULL, .kind = REDDO2D_TREE_PLACEHOLDER, .depth = 2u, .line = 5u},
     {.id = 13ULL, .kind = REDDO2D_TREE_ATTACHMENT, .depth = 3u, .line = 5u},
+    {.id = 18ULL, .kind = REDDO2D_TREE_CONSTRAINT, .depth = 1u, .line = 7u},
     {.id = 14ULL, .kind = REDDO2D_TREE_GROUP, .depth = 0u, .line = 4u},
     {.id = 15ULL, .kind = REDDO2D_TREE_SKIN, .depth = 1u, .line = 4u},
     {.id = 16ULL, .kind = REDDO2D_TREE_CONSTRAINT, .depth = 2u, .line = 7u},
     {.id = 17ULL, .kind = REDDO2D_TREE_BONE, .depth = 2u, .line = 2u},
-    {.id = 18ULL, .kind = REDDO2D_TREE_CONSTRAINT, .depth = 1u, .line = 7u},
     {.id = 19ULL, .kind = REDDO2D_TREE_ANIMATION, .depth = 1u, .line = 9u, .name = "walk"},
     {.id = 20ULL, .kind = REDDO2D_TREE_ANIMATION, .depth = 1u, .line = 12u, .name = "run"}};
-static const unsigned int s_places[ROWS] = {0u, 0u, 0u, 4u, REDDO2D_TREE_SKINS, 1u, 0u, 0u, 0u, 0u, 1u};
+static const unsigned int s_places[ROWS] = {0u, 0u, 0u, 4u, 0u, REDDO2D_TREE_SKINS, 1u, 0u, 0u, 0u, 1u};
 
 // a find in the rows
 #define FOUND(find_, ...)                                                                                              \
@@ -66,35 +66,43 @@ int program_main(int word_count, char **words)
     (void)words;
     cli_check(FOUND(lined, .kinds = R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ATTACHMENT), .line = 5ULL) == 3u,
               "a line gives the row of the kind");
-    cli_check((FOUND(lined, .kinds = R2D_SKELETON_TREE_KINDS_RECORDS, .line = 4ULL) == 5u) &&
-                  (FOUND(lined, .kinds = R2D_SKELETON_TREE_KINDS_ALL, .line = 4ULL) == 4u),
+    cli_check((FOUND(lined, .kinds = R2D_SKELETON_TREE_KINDS_RECORDS, .line = 4ULL) == 6u) &&
+                  (FOUND(lined, .kinds = R2D_SKELETON_TREE_KINDS_ALL, .line = 4ULL) == 5u),
               "a group is no record");
     cli_check((FOUND(lined, .kinds = R2D_SKELETON_TREE_KINDS_ALL, .line = 0ULL) == ROWS) &&
                   (FOUND(lined, .kinds = R2D_SKELETON_TREE_KINDS_ALL, .line = 8ULL) == ROWS),
               "a line with no statement gives no row");
-    cli_check((FOUND(placed, .kind = REDDO2D_TREE_CONSTRAINT, .place = 0u) == 8u) &&
+    cli_check((FOUND(placed, .kind = REDDO2D_TREE_CONSTRAINT, .place = 0u) == 4u) &&
                   (FOUND(placed, .kind = REDDO2D_TREE_CONSTRAINT, .place = 1u) == ROWS),
               "a constraint gives its row under Constraints");
     Reddo2dSkeleton skeleton = {.skins = s_skins, .constraints = s_constraints};
     skeleton.count.skins = 2u;
     skeleton.count.constraints = 1u;
-    cli_check((FOUND(named, .skeleton_read = &skeleton, .kind = REDDO2D_TREE_SKIN, .name = "red") == 5u) &&
-                  (FOUND(named, .skeleton_read = &skeleton, .kind = REDDO2D_TREE_CONSTRAINT, .name = "reach") == 8u) &&
+    cli_check((FOUND(named, .skeleton_read = &skeleton, .kind = REDDO2D_TREE_SKIN, .name = "red") == 6u) &&
+                  (FOUND(named, .skeleton_read = &skeleton, .kind = REDDO2D_TREE_CONSTRAINT, .name = "reach") == 4u) &&
                   (FOUND(named, .skeleton_read = &skeleton, .kind = REDDO2D_TREE_SKIN, .name = "blue") == ROWS),
               "the name of a record gives its row");
-    cli_check((FOUND(identified, .id = 17ULL) == 7u) && (FOUND(identified, .id = 0ULL) == ROWS),
+    cli_check((FOUND(identified, .id = 17ULL) == 8u) && (FOUND(identified, .id = 0ULL) == ROWS),
               "an identity gives its row, and 0 gives none");
     unsigned int ordinal = 0u;
     cli_check((FOUND(animation, .name = "run", .ordinal_out = &ordinal) == 10u) && (ordinal == 1u),
               "an animation gives its row and its place among the animations");
+    static const R2dSkeletonTreeRow s_folders[2] = {
+        {.kind = REDDO2D_TREE_FOLDER, .records = REDDO2D_TREE_SKIN, .name = "a"},
+        {.kind = REDDO2D_TREE_FOLDER, .records = REDDO2D_TREE_EVENT, .name = "a"}};
+    cli_check((EMBED_CALL(r2d_skeleton_tree_find.foldered, R2dSkeletonTreeFindCfg, .rows_read = s_folders, .count = 2u,
+                          .kind = REDDO2D_TREE_EVENT, .name = "a") == 1u) &&
+                  (EMBED_CALL(r2d_skeleton_tree_find.foldered, R2dSkeletonTreeFindCfg, .rows_read = s_folders,
+                              .count = 2u, .kind = REDDO2D_TREE_EVENT, .name = "b") == 2u),
+              "the path of a folder gives its row among the folders of its records");
     const unsigned int attachment = REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, 4u);
     cli_check((FOUND(node, .at = 3u) == attachment) && (FOUND(noded, .node = attachment) == 3u),
               "a row gives its node, and the node its row");
-    cli_check((FOUND(node, .at = 4u) == REDDO2D_NONE) && (FOUND(node, .at = ROWS) == REDDO2D_NONE) &&
+    cli_check((FOUND(node, .at = 5u) == REDDO2D_NONE) && (FOUND(node, .at = ROWS) == REDDO2D_NONE) &&
                   (FOUND(noded, .node = REDDO2D_NONE) == ROWS),
               "a group is no node");
-    cli_check((FOUND(skin, .at = 7u) == 1u) && (FOUND(skin, .at = 0u) == REDDO2D_NONE) &&
-                  (FOUND(skin, .at = 8u) == REDDO2D_NONE),
+    cli_check((FOUND(skin, .at = 8u) == 1u) && (FOUND(skin, .at = 0u) == REDDO2D_NONE) &&
+                  (FOUND(skin, .at = 4u) == REDDO2D_NONE),
               "a bone under a skin gives the skin");
     cli_check((FOUND(slot, .at = 3u) == 0u) && (FOUND(slot, .at = ROWS) == REDDO2D_NONE) &&
                   (FOUND(slot, .at = 0u) == REDDO2D_NONE),

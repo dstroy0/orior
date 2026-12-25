@@ -8,6 +8,9 @@
 // An audio file drops on an event. An image drops on a bone, a `slot`, an attachment or a skin placeholder, and on the
 // viewport, which then has the frame. The selected files go together (skeleton_editor.c).
 //
+// A skin, an event, an animation and a folder drop on a folder of their group, or on a record in it. A drop on the
+// group takes them out of each folder.
+//
 // While Set Parent is on for a bone or an image, a press on a bone in the viewport gives the new parent. A
 // press on no bone does nothing (skeleton_editor.c)
 #include "skeletonview_internal.h"
@@ -54,6 +57,15 @@ static int parent_file_taken(unsigned int kind, int image)
     return image ? taken : (kind == REDDO2D_TREE_EVENT);
 }
 
+// The kind of the records of the group of the row `row`, for a record, a folder or the group. REDDO2D_NONE for a row
+// that no folder takes
+static unsigned int parent_records(const R2dSkeletonTreeRow *row)
+{
+    const int record = (row->kind == REDDO2D_TREE_SKIN) || (row->kind == REDDO2D_TREE_EVENT) ||
+                       (row->kind == REDDO2D_TREE_ANIMATION) || (row->kind == REDDO2D_TREE_CONSTRAINT);
+    return record ? row->kind : row->records;
+}
+
 // The row under the pointer that takes the drop, or REDDO2D_NONE. A bone takes a bone, and an attachment that its
 // `slot` shows takes another one. A file goes to the rows of parent_file_taken
 static unsigned int parent_row_found(const SkeletonviewCtx *args)
@@ -78,6 +90,12 @@ static unsigned int parent_row_found(const SkeletonviewCtx *args)
         const int takes = parent_file_taken(shown->tree[row].kind, from->kind == REDDO2D_TREE_IMAGE) &&
                           (shown->mode == R2D_SKELETON_EDITOR_SETUP);
         return takes ? row : REDDO2D_NONE;
+    }
+    if (parent_records(from) != REDDO2D_NONE)
+    {
+        // a constraint under a skin has the depth of a record under its group, and it takes no folder
+        return ((row != s_parent.from) && (parent_records(&shown->tree[row]) == parent_records(from))) ? row
+                                                                                                       : REDDO2D_NONE;
     }
     if (shown->tree[row].kind != from->kind)
     {
@@ -158,7 +176,13 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
         parent_files_dropped(args, &drag);
         return drag.held;
     }
-    if ((drag.over < args->shown->rows) && (args->shown->tree[drag.over].kind == REDDO2D_TREE_ATTACHMENT))
+    if ((drag.over < args->shown->rows) && (drag.from < args->shown->rows) &&
+        (parent_records(&args->shown->tree[drag.from]) != REDDO2D_NONE))
+    {
+        (void)EMBED_CALL(r2d_skeleton_tree.dropped, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.from,
+                         .to = drag.over);
+    }
+    else if ((drag.over < args->shown->rows) && (args->shown->tree[drag.over].kind == REDDO2D_TREE_ATTACHMENT))
     {
         EMBED_CALL(parent_transform_dropped, SkeletonviewCtx, .shown = args->shown, .at = drag.over);
     }

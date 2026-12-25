@@ -81,6 +81,10 @@ typedef struct R2dSkeletonTreeRowCfg R2dSkeletonTreeRowCfg;
 // that no filter takes out. `out` is 1 where a filter takes the row out. `indent` is the depth with no row that is out,
 // and `leads` is 1 where a row under it can show.
 //
+// `records` is the kind of the records of a folder or of a group, REDDO2D_NONE for each other row. A record in a folder
+// leaves the path of the folder out of its name, as the rows over it show the path. `elided` is 1 where an ellipsis
+// takes the place of the bytes that the name leaves out.
+//
 // Last in the record are the annotations of a bone or a `slot`, and their count. Each is the place of a constraint,
 // with R2D_SKELETON_NOTE_TARGET where the row is its target. A row shows the first R2D_SKELETON_NOTES of them
 #define R2D_SKELETON_NOTES 4u
@@ -113,6 +117,8 @@ typedef struct
     // a bit for each type of node that the row belongs to or uses, in the order of R2D_SKELETON_RELATED_*
     unsigned int related;
     unsigned int hidden;
+    unsigned int elided;
+    unsigned int records;
     // the place of the bone of the row, REDDO2D_NONE for a row of another kind
     unsigned int bone;
     char name[REDDO2D_CHAIN_BYTES];

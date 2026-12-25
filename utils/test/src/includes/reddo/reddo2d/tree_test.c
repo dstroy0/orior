@@ -125,7 +125,7 @@ static void tree_checked(void)
               "the tree stops at its room");
     cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg,
                          .src = EMBED_CALL(reddo2d_tree.kind, Reddo2dTreeCfg,
-                                           .row = &(Reddo2dTreeRow){REDDO2D_TREE_PLACEHOLDER, 0u, 0u, 0u}),
+                                           .row = &(Reddo2dTreeRow){.kind = REDDO2D_TREE_PLACEHOLDER}),
                          .other = "placeholder", .cap = 16u),
               "the kind of a skin placeholder is its word");
 }

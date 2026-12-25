@@ -12,7 +12,9 @@ typedef struct R2dSkeletonTreeFindCfg R2dSkeletonTreeFindCfg;
 // The bit of a kind of row REDDO2D_TREE_*, the bits of all of them, and those of the rows with a record
 #define R2D_SKELETON_TREE_KIND(kind_) (1u << (kind_))
 #define R2D_SKELETON_TREE_KINDS_ALL ((1u << REDDO2D_TREE_KINDS) - 1u)
-#define R2D_SKELETON_TREE_KINDS_RECORDS (R2D_SKELETON_TREE_KINDS_ALL & ~R2D_SKELETON_TREE_KIND(REDDO2D_TREE_GROUP))
+#define R2D_SKELETON_TREE_KINDS_RECORDS                                                                                \
+    (R2D_SKELETON_TREE_KINDS_ALL &                                                                                     \
+     ~(R2D_SKELETON_TREE_KIND(REDDO2D_TREE_GROUP) | R2D_SKELETON_TREE_KIND(REDDO2D_TREE_FOLDER)))
 
 // Each call reads the `count` rows at `rows_read`, with the place of each in its table at `places_read`. A find of a
 // row gives `count` where no row fits
@@ -20,15 +22,18 @@ typedef struct R2dSkeletonTreeFindCfg R2dSkeletonTreeFindCfg;
 // the first row of the kinds `kinds` whose statement is at the line `line` from 1
 unsigned int r2d_skeleton_tree_find_lined(const R2dSkeletonTreeFindCfg *args);
 // The row of the kind `kind` at the place `place`. A constraint has rows under the skins too, and the one under
-// Constraints comes last and is the answer
+// Constraints comes first and is the answer
 unsigned int r2d_skeleton_tree_find_placed(const R2dSkeletonTreeFindCfg *args);
-// the last row of the kind `kind`, an event, a constraint or a skin, whose record in `skeleton_read` has the name
+// the first row of the kind `kind`, an event, a constraint or a skin, whose record in `skeleton_read` has the name
 // `name`
 unsigned int r2d_skeleton_tree_find_named(const R2dSkeletonTreeFindCfg *args);
 // the first row with the identity `id`, which is not 0
 unsigned int r2d_skeleton_tree_find_identified(const R2dSkeletonTreeFindCfg *args);
-// The first animation whose row shows the name `name`, with the count of the animations before it into `ordinal_out`
+// The first animation whose row shows the name `name`, with its place among the animations of the file into
+// `ordinal_out`
 unsigned int r2d_skeleton_tree_find_animation(const R2dSkeletonTreeFindCfg *args);
+// the first row of the folder `name`, a path with no last slash, of the records of the kind `kind`
+unsigned int r2d_skeleton_tree_find_foldered(const R2dSkeletonTreeFindCfg *args);
 // the node of the row `at`, REDDO2D_NONE for a row that is no node
 unsigned int r2d_skeleton_tree_find_node(const R2dSkeletonTreeFindCfg *args);
 // the first row of the node `node`
@@ -73,6 +78,7 @@ typedef struct
     unsigned int (*named)(const R2dSkeletonTreeFindCfg *args);
     unsigned int (*identified)(const R2dSkeletonTreeFindCfg *args);
     unsigned int (*animation)(const R2dSkeletonTreeFindCfg *args);
+    unsigned int (*foldered)(const R2dSkeletonTreeFindCfg *args);
     unsigned int (*node)(const R2dSkeletonTreeFindCfg *args);
     unsigned int (*noded)(const R2dSkeletonTreeFindCfg *args);
     unsigned int (*skin)(const R2dSkeletonTreeFindCfg *args);
@@ -80,14 +86,15 @@ typedef struct
     void (*undotted)(const R2dSkeletonTreeFindCfg *args);
     unsigned int (*slotted)(const R2dSkeletonTreeFindCfg *args);
 } R2dSkeletonTreeFindNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeFindNs, lined, placed, named, identified, animation, node, noded, skin, slot,
-                   undotted, slotted);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeFindNs, lined, placed, named, identified, animation, foldered, node, noded, skin,
+                   slot, undotted, slotted);
 EMBED_TABLE_STORAGE R2dSkeletonTreeFindNs r2d_skeleton_tree_find EMBED_UNUSED = {
     .lined = r2d_skeleton_tree_find_lined,
     .placed = r2d_skeleton_tree_find_placed,
     .named = r2d_skeleton_tree_find_named,
     .identified = r2d_skeleton_tree_find_identified,
     .animation = r2d_skeleton_tree_find_animation,
+    .foldered = r2d_skeleton_tree_find_foldered,
     .node = r2d_skeleton_tree_find_node,
     .noded = r2d_skeleton_tree_find_noded,
     .skin = r2d_skeleton_tree_find_skin,

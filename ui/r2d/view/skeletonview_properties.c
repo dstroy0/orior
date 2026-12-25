@@ -9,7 +9,7 @@
 //
 // The groups Images and Audio have Refresh and Browse. A file under Audio has New Event. A file under Images has the
 // word Set Parent. An animation has Clean Up and `Layered`. A skin, an attachment and an animation have `Export` as
-// their last word
+// their last word but for New Folder, which each record of a group has
 #include "skeletonview_internal.h"
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
@@ -126,19 +126,26 @@ static unsigned int properties_own(const R2dSkeletonEditorShown *shown)
     return parents ? PROPERTIES_PATH_WORDS : (s_property_counts[set] + after);
 }
 
-// the count of the words of `shown`, with `Export` as the last one where the selection has it
-static unsigned int properties_count(const R2dSkeletonEditorShown *shown)
+// The place of New Folder among the words of `shown`: after those of the set, and after `Export` where the selection
+// has it
+static unsigned int properties_folder(const R2dSkeletonEditorShown *shown)
 {
     return properties_own(shown) + ((shown->exports != R2D_SKELETON_EXPORT_NONE) ? 1u : 0u);
 }
 
-// The word `at` of the set `set` of `shown`. A linked mesh has words of its own in place of those of a mesh, and the
-// word after those of the set is `Export`
+// the count of the words of `shown`, with `Export` and New Folder where the selection has them
+static unsigned int properties_count(const R2dSkeletonEditorShown *shown)
+{
+    return properties_folder(shown) + shown->folder_offered;
+}
+
+// The word `at` of the set `set` of `shown`. A linked mesh has words of its own in place of those of a mesh. The words
+// after those of the set are `Export` and New Folder
 static const char *properties_word(const R2dSkeletonEditorShown *shown, unsigned int set, unsigned int at)
 {
     if (at >= properties_own(shown))
     {
-        return "Export";
+        return (at < properties_folder(shown)) ? "Export" : "New Folder";
     }
     // a root has no Set Parent, and Split takes its place
     const unsigned int bones = PROPERTIES_BONE_WORDS + ((set == R2D_SKELETON_PROPERTIES_LINK) ? 1u : 0u);
@@ -336,6 +343,11 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
                 (index < (R2D_SKELETONVIEW_PROPERTIES + R2D_SKELETONVIEW_PROPERTY_WORDS)))
                    ? WORK_TAKEN
                    : WORK_PASSED;
+    }
+    if ((index - R2D_SKELETONVIEW_PROPERTIES) == properties_folder(args->shown))
+    {
+        return EMBED_CALL(r2d_skeleton_tree.foldered, R2dSkeletonEditorCfg, .key = args->shown->key) ? WORK_EDITED
+                                                                                                     : WORK_TAKEN;
     }
     if (index == (R2D_SKELETONVIEW_PROPERTIES + properties_own(args->shown)))
     {

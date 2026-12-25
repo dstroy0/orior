@@ -9801,6 +9801,142 @@ static void simulate_checked(Raster *raster, Work *work, const WindowFrame *fram
     view_ended(key);
 }
 
+// the word `word` of the Inspector for the selection, as its part of the view
+static unsigned int folder_word(unsigned int word)
+{
+    return R2D_SKELETONVIEW_PROPERTIES + word;
+}
+
+// 1 where the row of the kind `kind` with the name `name` has the depth `depth`
+static int folder_deep(unsigned int kind, const char *name, unsigned int depth)
+{
+    const unsigned int row = tree_row_found(kind, name);
+    return (row < shown_read().rows) && (shown_read().tree[row].depth == depth);
+}
+
+// The folders of the tree, as Spine has them. New Folder, Rename, Duplicate and Delete each change the names of the
+// records in the folder. A drag puts a record into another folder, and a new record goes into the picked one
+static void folders_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_cupboard[] = "skeleton cupboard\n"
+                                     "x -8\n"
+                                     "y -8\n"
+                                     "size 32 32\n"
+                                     "fps 10\n"
+                                     "bone root\n"
+                                     "bone root.arm length 8\n"
+                                     "bone root.aim\n"
+                                     "skin default\n"
+                                     "end\n"
+                                     "skin hair/red\n"
+                                     "end\n"
+                                     "event step\n"
+                                     "event attacks/hit\n"
+                                     "ik near bones root.arm target root.aim order 0\n"
+                                     "ik legs/far bones root.arm target root.aim order 1\n"
+                                     "ik last bones root.arm target root.aim order 2\n"
+                                     "animation emotes/wave\n"
+                                     "time 0\n"
+                                     "root.rotate(deg 0)\n"
+                                     "event attacks/hit\n"
+                                     "time 1\n"
+                                     "root.rotate(deg 10)\n"
+                                     "end\n"
+                                     "animation run\n"
+                                     "time 0\n"
+                                     "root.rotate(deg 0)\n"
+                                     "end\n";
+    file_written("skel/cupboard.skeleton", s_cupboard);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/cupboard.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/cupboard.skeleton", s_cupboard, 1ULL);
+    (void)editor_stepped(key, "skel/cupboard.skeleton");
+    drawn(raster, work, frame, palette);
+    const unsigned int wave = tree_row_found(REDDO2D_TREE_ANIMATION, "emotes/wave");
+    cli_check(folder_deep(REDDO2D_TREE_FOLDER, "attacks", 1u) && folder_deep(REDDO2D_TREE_EVENT, "attacks/hit", 2u) &&
+                  folder_deep(REDDO2D_TREE_FOLDER, "legs", 1u) && (shown_read().tree[wave].hidden == 7u) &&
+                  (shown_read().tree[wave].elided == 0u),
+              "each folder has a row, and its records show their own names");
+
+    (void)loom_pressed(work, frame, REDDO2D_TREE_ANIMATION, "run", 1u);
+    (void)loom_pressed(work, frame, REDDO2D_TREE_ANIMATION, "emotes/wave", 1u);
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().span->name, .other = "emotes/wave",
+                         .cap = REDDO2D_CHAIN_BYTES),
+              "a press on an animation in a folder plays that animation");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+
+    (void)loom_pressed(work, frame, REDDO2D_TREE_EVENT, "step", 1u);
+    cli_check((shown_read().folder_offered == 1u) && (pressed(work, frame, folder_word(0u)) == (int)WORK_EDITED) &&
+                  view_holds(key, "event folder/step\n") &&
+                  (shown_read().picked_row == tree_row_found(REDDO2D_TREE_FOLDER, "folder")) &&
+                  loom_asks(R2D_SKELETON_TREE_RENAME, "folder"),
+              "New Folder puts the event into a new folder, and asks for its name");
+    (void)field_typed(work, frame, "foot/left");
+    cli_check((key_typed(work, frame, "Enter") == (int)WORK_EDITED) && loom_closed() &&
+                  view_holds(key, "event foot/left/step\n") && folder_deep(REDDO2D_TREE_FOLDER, "foot/left", 2u) &&
+                  (shown_read().picked_row == tree_row_found(REDDO2D_TREE_FOLDER, "foot/left")),
+              "a name with a slash makes the folders, and the folder stays the pick");
+    cli_check((pressed(work, frame, folder_word(0u)) == (int)WORK_EDITED) && view_holds(key, "event foot/left/event\n"),
+              "New Event of a folder puts the event into the folder");
+    arm_undone(work, frame, key);
+    cli_check(!view_holds(key, "event event\n") && !view_holds(key, "left/event"), "one undo takes back the new event");
+
+    (void)loom_pressed(work, frame, REDDO2D_TREE_FOLDER, "attacks", 1u);
+    cli_check((key_typed(work, frame, "Mod+D") == (int)WORK_EDITED) && view_holds(key, "event attacks2/hit\n") &&
+                  (shown_read().picked_row == tree_row_found(REDDO2D_TREE_FOLDER, "attacks2")),
+              "Duplicate of a folder copies its records under their names, and picks the new folder");
+    arm_undone(work, frame, key);
+    (void)loom_pressed(work, frame, REDDO2D_TREE_FOLDER, "attacks", 1u);
+    (void)key_typed(work, frame, "F2");
+    (void)field_typed(work, frame, "moves");
+    cli_check((key_typed(work, frame, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "root.rotate(deg 0)\nevent moves/hit\n"),
+              "Rename of a folder takes the keys of its events along");
+    (void)key_typed(work, frame, "Delete");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_TREE_EDIT + R2D_SKELETONVIEW_TREE_EDIT_OK);
+    cli_check(!view_holds(key, "moves/hit"), "Delete of a folder deletes its records");
+    arm_undone(work, frame, key);
+
+    (void)loom_pressed(work, frame, REDDO2D_TREE_FOLDER, "hair", 1u);
+    cli_check((key_typed(work, frame, "Mod+D") == (int)WORK_EDITED) && view_holds(key, "skin hair2/red\n") &&
+                  view_holds(key, "skin hair/red\n") && !view_holds(key, "skin hair/red2\n"),
+              "a folder of skins takes its copy too");
+    arm_undone(work, frame, key);
+    cli_check(!view_holds(key, "hair2") && !view_holds(key, "red2"), "one undo takes back the copy of the skins");
+
+    drawn(raster, work, frame, palette);
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_ANIMATION, "run"),
+                 tree_row_found(REDDO2D_TREE_FOLDER, "emotes"));
+    cli_check(view_holds(key, "animation emotes/run\n"), "an animation drops on a folder and goes into it");
+    drawn(raster, work, frame, palette);
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_ANIMATION, "emotes/wave"),
+                 tree_row_found(REDDO2D_TREE_GROUP, "Animations"));
+    cli_check(view_holds(key, "animation wave\n"), "a drop on the group takes the animation out of its folder");
+    arm_undone(work, frame, key);
+    arm_undone(work, frame, key);
+
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)loom_pressed(work, frame, REDDO2D_TREE_CONSTRAINT, "last", 1u);
+    cli_check(EMBED_CALL(r2d_skeleton_constraint.ordered, R2dSkeletonEditorCfg, .key = key,
+                         .at = tree_row_found(REDDO2D_TREE_CONSTRAINT, "last"),
+                         .to = tree_row_found(REDDO2D_TREE_CONSTRAINT, "legs/far"), .part = 2u) &&
+                  view_holds(key, "ik legs/last bones root.arm target root.aim order 1\n") &&
+                  view_holds(key, "ik legs/far bones root.arm target root.aim order 2\n"),
+              "a constraint put into a gap of a folder goes into the folder");
+    Position cursor = {0ULL, 0ULL};
+    cli_check(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  ((cursor.line + 1ULL) ==
+                   (unsigned long long)shown_read().tree[tree_row_found(REDDO2D_TREE_CONSTRAINT, "legs/last")].line),
+              "the cursor of the text stays on the constraint");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, "ik last bones root.arm target root.aim order 2\n"),
+              "one undo takes back the order and the folder");
+    drawn(raster, work, frame, palette);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // The properties of a constraint of each kind, as Spine gives them. Setup mode writes them into the statement. Animate
 // mode holds a value with a timeline as a change, and a key button and K key it
 static void constraints_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
@@ -10088,11 +10224,13 @@ static void choose_checked(Raster *raster, Work *work, const WindowFrame *frame,
             (tree_row_found(REDDO2D_TREE_CONSTRAINT, "physics") < tree_row_found(REDDO2D_TREE_CONSTRAINT, "transform")),
         "the tree has the constraints in the order in which they apply");
     const unsigned int last = tree_row_found(REDDO2D_TREE_CONSTRAINT, "transform");
-    cli_check(EMBED_CALL(r2d_skeleton_constraint.ordered, R2dSkeletonEditorCfg, .key = key, .at = last, .to = 0u) &&
+    cli_check(EMBED_CALL(r2d_skeleton_constraint.ordered, R2dSkeletonEditorCfg, .key = key, .at = last, .to = last - 2u,
+                         .part = 1u) &&
                   view_holds(key, "target root.line order 1\nphysics physics bone root.arm order 2\n") &&
                   (tree_row_found(REDDO2D_TREE_CONSTRAINT, "transform") == (last - 2u)),
               "a constraint put into the first gap applies first");
-    cli_check(!EMBED_CALL(r2d_skeleton_constraint.ordered, R2dSkeletonEditorCfg, .key = key, .at = last - 2u, .to = 1u),
+    cli_check(!EMBED_CALL(r2d_skeleton_constraint.ordered, R2dSkeletonEditorCfg, .key = key, .at = last - 2u,
+                          .to = last - 1u, .part = 1u),
               "a constraint put into the gap after its own row stays, and the text does not change");
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Constraints"));
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
@@ -11005,6 +11143,7 @@ int program_main(int word_count, char **words)
     events_checked(&raster, &work, &frame, palette);
     constraints_checked(&raster, &work, &frame, palette);
     simulate_checked(&raster, &work, &frame, palette);
+    folders_checked(&raster, &work, &frame, palette);
     choose_checked(&raster, &work, &frame, palette);
     settings_checked(&raster, &work, &frame, palette);
     bone_shape_checked(&raster, &work, &frame, palette);

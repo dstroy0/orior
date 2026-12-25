@@ -35,9 +35,11 @@ static R2dSkeletonTreeRow row_made(unsigned int kind, unsigned int place, int in
 {
     const Reddo2dTreeRow from = {.kind = kind, .place = place, .depth = 2u, .line = 7u};
     const R2dSkeletonTreeRow before = {.id = 42ULL, .selected = 1u};
+    static const R2dSkeletonMediaShown s_media;
     return EMBED_CALL(r2d_skeleton_tree_row.made, R2dSkeletonTreeRowCfg, .skeleton_read = &s_skeleton,
                       .warnings_read = &s_warnings, .from = &from, .row_read = &before, .in_skin = in_skin,
-                      .every_skin = 1, .plain = 0u, .active = 1u, .hidden_skin = "red", .hidden_skeleton = "");
+                      .every_skin = 1, .plain = 0u, .active = 1u, .hidden_skin = "red", .hidden_skeleton = "",
+                      .media_read = &s_media);
 }
 
 // 1 where `text` is `other`
@@ -90,6 +92,13 @@ int program_main(int word_count, char **words)
     const R2dSkeletonTreeRow constraint = row_made(REDDO2D_TREE_CONSTRAINT, 0u, 0);
     cli_check((constraint.constraint == REDDO2D_CONSTRAINT_IK) && (constraint.constraint_bone == REDDO2D_NONE),
               "a constraint has the icon of its kind");
+    static Reddo2dEvent s_events[1] = {{.name = "a/b/hit"}};
+    s_skeleton.events = s_events;
+    s_skeleton.count.events = 1u;
+    const R2dSkeletonTreeRow event = row_made(REDDO2D_TREE_EVENT, 0u, 0);
+    cli_check((event.hidden == 4u) && (event.elided == 0u) && texts_equal(event.name, "a/b/hit") &&
+                  (linked.elided == 1u),
+              "a record in a folder leaves out the path of the folder with no ellipsis");
     cli_check(EMBED_CALL(r2d_skeleton_tree_row.deforms, R2dSkeletonTreeRowCfg, .type = REDDO2D_ATTACHMENT_PATH) &&
                   !EMBED_CALL(r2d_skeleton_tree_row.deforms, R2dSkeletonTreeRowCfg, .type = REDDO2D_ATTACHMENT_REGION),
               "a deform key takes a path and no region");

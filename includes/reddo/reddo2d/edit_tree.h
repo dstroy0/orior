@@ -117,6 +117,9 @@ unsigned int reddo2d_edit_tree_listed(const Reddo2dEditTreeCfg *args);
 // - An attachment takes its copy in its own skin, and a placeholder takes one in each skin. The images stay.
 // - The new slots draw right over their sources, and in each key of the draw order too.
 //
+// With `folder_read`, the path of a folder with its last slash, a copy of a record in the folder takes no number. It
+// stands in the folder `folder_made` under its own name (tree_folder.h).
+//
 // The change goes onto `out` and into `places_out` as that of Delete does. 1, or 0 where a node
 // is a skin or a bone with no parent, or where a name is too long. 0 too where the new text does not read, and
 // where `out` or the pool of `owner` is full
@@ -149,6 +152,8 @@ struct Reddo2dEditTreeCfg
     unsigned int skin;
     unsigned int *nodes_out;
     unsigned int room;
+    const char *folder_read;
+    const char *folder_made;
     const CellOwner *owner;
 };
 
