@@ -4,7 +4,8 @@
 // path of their atlas, and thus the jobs of one atlas come one after the other. Each job packs its images and writes
 // its pages. After the last job of an atlas, the text of the atlas goes out.
 //
-// The box that a mesh keeps is that of its UVs, on whole pixels round them (texture_pack.h)
+// The box that a mesh keeps is that of its UVs, on whole pixels round them (texture_pack.h). With Auto scale, a job
+// whose images take more than one page goes to a lower scale
 #include "atlas_pack.h"
 #include "../../arith/arith.h"
 #include "../../formats/jpeg/jpeg_write.h"
@@ -24,6 +25,8 @@
 // the least scale and the most scale of an atlas
 #define ATLAS_PACK_SCALE_LEAST 0.001
 #define ATLAS_PACK_SCALE_MOST 100.0
+// the parts of a scale that Auto scale counts
+#define ATLAS_PACK_PARTS 100u
 // the ground of a JPG page
 #define ATLAS_PACK_GROUND 0xff000000u
 // the permission bits of a folder for a scale
@@ -336,11 +339,58 @@ static void atlas_pack_sized(const AtlasPack *pack)
     }
 }
 
+// The images of the job packed at the scale of the pack, with each page to `page_put`, NULL for no page. With Auto
+// scale, more than one page is REDDO2D_TOO_LARGE. The answer is REDDO2D_READ or a refusal, with the place of its image
+// in `refused_out` of the call
+static unsigned int atlas_pack_put(AtlasPack *pack, Reddo2dTexturePagePut page_put)
+{
+    const Reddo2dAtlasPackCfg *const args = pack->args;
+    const Reddo2dPackSettings *const settings = pack->group->settings_read;
+    unsigned int pages = 0u;
+    unsigned int refused = REDDO2D_NONE;
+    atlas_pack_sized(pack);
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_texture_pack.packed, Reddo2dTexturePackCfg, .settings_read = settings,
+                   .images = pack->placed, .count = pack->group->count, .draw = atlas_pack_drawn, .page_put = page_put,
+                   .context = pack, .triangles_read = args->triangles_read, .triangles = args->triangles,
+                   .triangles_base = pack->group->first, .pages_most = (settings->auto_scale != 0u) ? 1u : 0u,
+                   .pages_out = &pages, .refused_out = &refused, .owner = args->owner);
+    *args->refused_out = (refused != REDDO2D_NONE) ? (pack->group->first + refused) : REDDO2D_NONE;
+    return answer;
+}
+
+// Auto scale: the job packed at a lower scale than `scale`, at which its images do not fit on one page. The scale is a
+// whole count of the parts of ATLAS_PACK_PARTS of `scale`. Each step packs the images in the middle of the counts that
+// stay, and the last count that fits makes the page
+static unsigned int atlas_pack_reduced(AtlasPack *pack, double scale)
+{
+    unsigned int fits = 0u;
+    unsigned int past = ATLAS_PACK_PARTS;
+    while ((past - fits) > 1u)
+    {
+        const unsigned int middle = (fits + past) / 2u;
+        // a scale is in its range, which a float holds to a millionth
+        pack->scale = (float)((scale * middle) / ATLAS_PACK_PARTS);
+        const unsigned int answer = atlas_pack_put(pack, NULL);
+        if ((answer != REDDO2D_READ) && (answer != REDDO2D_TOO_LARGE))
+        {
+            return answer;
+        }
+        fits = (answer == REDDO2D_READ) ? middle : fits;
+        past = (answer == REDDO2D_READ) ? past : middle;
+    }
+    if (fits == 0u)
+    {
+        return REDDO2D_TOO_LARGE;
+    }
+    pack->scale = (float)((scale * fits) / ATLAS_PACK_PARTS);
+    return atlas_pack_put(pack, atlas_pack_page);
+}
+
 // The images of the job packed, and its pages written. The answer is REDDO2D_READ or a refusal, with the place of its
 // image in `refused_out` of the call
 static unsigned int atlas_pack_ran(AtlasPack *pack)
 {
-    const Reddo2dAtlasPackCfg *const args = pack->args;
     const Reddo2dPackSettings *const settings = pack->group->settings_read;
     const double scale = settings->scales[pack->job->scale];
     if (!(scale >= ATLAS_PACK_SCALE_LEAST) || (scale > ATLAS_PACK_SCALE_MOST))
@@ -359,15 +409,11 @@ static unsigned int atlas_pack_ran(AtlasPack *pack)
     {
         return answer;
     }
-    atlas_pack_sized(pack);
-    unsigned int pages = 0u;
-    unsigned int refused = REDDO2D_NONE;
-    answer = EMBED_CALL(reddo2d_texture_pack.packed, Reddo2dTexturePackCfg, .settings_read = settings,
-                        .images = pack->placed, .count = pack->group->count, .draw = atlas_pack_drawn,
-                        .page_put = atlas_pack_page, .context = pack, .triangles_read = args->triangles_read,
-                        .triangles = args->triangles, .triangles_base = pack->group->first, .pages_out = &pages,
-                        .refused_out = &refused, .owner = args->owner);
-    *args->refused_out = (refused != REDDO2D_NONE) ? (pack->group->first + refused) : REDDO2D_NONE;
+    answer = atlas_pack_put(pack, atlas_pack_page);
+    if ((answer == REDDO2D_TOO_LARGE) && (settings->auto_scale != 0u))
+    {
+        answer = atlas_pack_reduced(pack, scale);
+    }
     if (answer == REDDO2D_READ)
     {
         atlas_pack_regions(pack);

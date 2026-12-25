@@ -186,6 +186,39 @@ static void scales_checked(void)
               "the pages of all folders at one scale go into one atlas");
 }
 
+// Auto scale puts two images of 32 by 32 on one page of 48 by 48, and also an image that is larger than the page
+static void reduced_checked(void)
+{
+    folder_made("reduced");
+    folder_made("wide");
+    image_written("reduced/a.png", 32u, 32u, 0xffff0000u);
+    image_written("reduced/b.png", 32u, 32u, 0xff00ff00u);
+    image_written("wide/c.png", 60u, 8u, 0xff0000ffu);
+    packer_begun();
+    s_packer.most[0] = 48.0;
+    s_packer.most[1] = 48.0;
+    const unsigned int plain = packed("reduced", "two", NULL);
+    (void)atlas_read("two/ui.atlas");
+    const unsigned int pages = s_atlas.pages_count;
+    const unsigned int large = packed("wide", "large", NULL);
+    s_packer.auto_scale = 1u;
+    const unsigned int reduced = packed("reduced", "less", NULL);
+    const unsigned int regions = atlas_read("less/ui.atlas");
+    const unsigned int side = region_of("a", REDDO2D_ATLAS_NO_INDEX).original_width;
+    cli_check((plain == REDDO2D_READ) && (pages == 2u) && (reduced == REDDO2D_READ) && (regions == 2u) &&
+                  (s_atlas.pages_count == 1u) && (side >= 20u) && (side < 24u) && (s_pages[0].scale > 0.6f) &&
+                  (s_pages[0].scale < 0.75f),
+              "Auto scale reduces the scale until the images fit on one page");
+    cli_check((large == REDDO2D_TOO_LARGE) && (packed("wide", "less", NULL) == REDDO2D_READ) &&
+                  (atlas_read("less/ui.atlas") == 1u) && (s_pages[0].width <= 48u),
+              "Auto scale reduces an image that is larger than a page");
+    s_packer.most[0] = 4096.0;
+    s_packer.most[1] = 4096.0;
+    cli_check((packed("reduced", "less", NULL) == REDDO2D_READ) && (atlas_read("less/ui.atlas") == 2u) &&
+                  (region_of("a", REDDO2D_ATLAS_NO_INDEX).original_width == 32u) && (s_pages[0].scale == 0.0f),
+              "with room on one page, Auto scale keeps the scale");
+}
+
 static void patches_checked(void)
 {
     // 8 by 7 pixels with the edge. The split is from 2 to 4 across and from 1 to 2 down, and the pad is at the foot
@@ -514,6 +547,7 @@ int program_main(int argument_count, char **argument_values)
     const size_t before = mmgr_owner_in_use(g_view_owner);
     folders_checked();
     scales_checked();
+    reduced_checked();
     patches_checked();
     meshes_checked();
     polygons_checked();

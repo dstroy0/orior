@@ -68,6 +68,7 @@ typedef struct
     unsigned int packing;
     unsigned int pretty;
     unsigned int legacy;
+    unsigned int auto_scale;
     char separator[REDDO2D_SETTING_BYTES];
     unsigned int ignore;
 } Reddo2dPackSettings;

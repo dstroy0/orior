@@ -431,8 +431,11 @@ unsigned int reddo2d_texture_packed(const Reddo2dTexturePackCfg *args)
     {
         texture_joined(&pack);
         answer = texture_placed(&pack);
+        const int past = (args->pages_most != 0u) && (*args->pages_out > args->pages_most);
+        answer = ((answer == REDDO2D_READ) && past) ? REDDO2D_TOO_LARGE : answer;
     }
-    for (unsigned int page = 0u; (answer == REDDO2D_READ) && (page < *args->pages_out); page += 1u)
+    const unsigned int pages = (args->page_put != NULL) ? *args->pages_out : 0u;
+    for (unsigned int page = 0u; (answer == REDDO2D_READ) && (page < pages); page += 1u)
     {
         answer = texture_page_put(&pack, page);
     }

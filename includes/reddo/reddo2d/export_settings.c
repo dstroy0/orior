@@ -261,6 +261,7 @@ static const SettingRow s_packer_rows[] = {
     PACKER_WORD_AT("packing", packing, s_packing_words),
     PACKER_AT(SETTING_TRUTH, "prettyPrint", pretty),
     PACKER_AT(SETTING_TRUTH, "legacyOutput", legacy),
+    PACKER_AT(SETTING_TRUTH, "autoScale", auto_scale),
     // Spine takes these two from a `pack.json` alone, and its dialog does not save them
     {.name = "separator",
      .form = SETTING_TEXT,

@@ -81,6 +81,7 @@ static const ExportRow s_pack_rows[] = {
     PACK_ROW_CHECK("Indexes", use_indexes),
     PACK_ROW_CHECK("Legacy output", legacy),
     PACK_ROW_CHECK("Debug", debug),
+    PACK_ROW_CHECK("Auto scale", auto_scale),
     PACK_ROW_CHECK("Fast", fast),
     PACK_ROW_CHECK("Pretty print", pretty),
     {.label = "Current project", .formats = 1u, .place = EXPORT_AT(packer.current_project)},
