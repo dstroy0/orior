@@ -5,6 +5,8 @@
 
 #include "../../../includes/arith/arith.h"
 
+#include "memoria_operor/memoria_operor.h"
+
 // the reach of the computed press from the origin of the tool, in the units of the pose
 #define VERTICES_REACH 64.0f
 // the degrees of half a turn
@@ -95,4 +97,27 @@ int r2d_skeleton_vertex_number_moved(const R2dSkeletonVertexNumberCfg *args)
         place[1] = VERTICES_REACH * ((bone->c * share[0]) + (bone->d * share[1]));
     }
     return 1;
+}
+
+void r2d_skeleton_vertex_number_pasted(const R2dSkeletonVertexNumberCfg *args)
+{
+    const R2dSkeletonVertexPaste *const paste = args->paste_read;
+    const Reddo2dEditVertices *const vertices = args->vertices_read;
+    const Reddo2dPose *const pose = args->pose_read;
+    const Reddo2dPoseBone *const bone = &pose->bones[pose->skeleton->slots[vertices->slot].bone];
+    float *const places = args->place_out;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = vertices->world,
+               .bytes = 2u * REDDO2D_EDIT_VERTICES * sizeof(float));
+    for (unsigned int at = 0u; at < paste->count; at += 1u)
+    {
+        const unsigned int vertex = paste->vertex[at];
+        if (vertex >= vertices->vertices)
+        {
+            continue;
+        }
+        const float x = paste->places[2u * at];
+        const float y = paste->places[(2u * at) + 1u];
+        places[2u * vertex] = paste->world ? x : ((bone->a * x) + (bone->b * y) + bone->world_x);
+        places[(2u * vertex) + 1u] = paste->world ? y : ((bone->c * x) + (bone->d * y) + bone->world_y);
+    }
 }

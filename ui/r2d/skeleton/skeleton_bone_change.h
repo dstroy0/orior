@@ -5,7 +5,7 @@
 #ifndef R2D_SKELETON_BONE_CHANGE_H
 #define R2D_SKELETON_BONE_CHANGE_H
 #include "../../../includes/reddo/reddo2d/edit.h"
-#include "skeleton_run.h"
+#include "skeleton_change.h"
 
 typedef struct R2dSkeletonBoneChangeCfg R2dSkeletonBoneChangeCfg;
 
@@ -33,6 +33,10 @@ void r2d_skeleton_bone_change_parented(const R2dSkeletonBoneChangeCfg *args);
 // Each bone of `pose` with a bit in `picks_read` split into `count` bones by the options `options`, REDDO2D_SPLIT_*.
 // The cursor goes with the bone `bone`. The bits of the bones in the new text go into `picks_out`
 void r2d_skeleton_bone_change_split(const R2dSkeletonBoneChangeCfg *args);
+// The set `set_read` with Compensation, from the first changed statement to the last. `pose` has the pose at the press,
+// and then the pose after the change. The bits `picks_read` are the bones of the set, and `changed_read` has the bits
+// of the values of each bone that change. `options` are REDDO2D_COMPENSATE_*, and `vertices_out` is room for the work
+void r2d_skeleton_bone_change_compensated(const R2dSkeletonBoneChangeCfg *args);
 
 struct R2dSkeletonBoneChangeCfg
 {
@@ -56,6 +60,9 @@ struct R2dSkeletonBoneChangeCfg
     unsigned int *rode_out;
     unsigned int *touched_out;
     unsigned long long *picks_out;
+    const R2dSkeletonBonesSet *set_read;
+    const unsigned int *changed_read;
+    Reddo2dEditVertices *vertices_out;
 };
 
 typedef struct
@@ -67,8 +74,9 @@ typedef struct
     unsigned int (*moving)(const R2dSkeletonBoneChangeCfg *args);
     void (*parented)(const R2dSkeletonBoneChangeCfg *args);
     void (*split)(const R2dSkeletonBoneChangeCfg *args);
+    void (*compensated)(const R2dSkeletonBoneChangeCfg *args);
 } R2dSkeletonBoneChangeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonBoneChangeNs, made, grown, slotted, stretched, moving, parented, split);
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneChangeNs, made, grown, slotted, stretched, moving, parented, split, compensated);
 EMBED_TABLE_STORAGE R2dSkeletonBoneChangeNs r2d_skeleton_bone_change EMBED_UNUSED = {
     .made = r2d_skeleton_bone_change_made,
     .grown = r2d_skeleton_bone_change_grown,
@@ -77,6 +85,7 @@ EMBED_TABLE_STORAGE R2dSkeletonBoneChangeNs r2d_skeleton_bone_change EMBED_UNUSE
     .moving = r2d_skeleton_bone_change_moving,
     .parented = r2d_skeleton_bone_change_parented,
     .split = r2d_skeleton_bone_change_split,
+    .compensated = r2d_skeleton_bone_change_compensated,
 };
 
 #endif

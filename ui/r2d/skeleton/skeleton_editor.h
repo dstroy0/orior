@@ -59,6 +59,7 @@
 #include "skeleton_number.h"
 #include "skeleton_replace.h"
 #include "skeleton_sheet_key.h"
+#include "skeleton_sheet_row.h"
 #include "skeleton_take.h"
 #include "skeleton_tree_edit.h"
 #include "skeleton_tree_row.h"
@@ -96,22 +97,6 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 #define R2D_SKELETON_EDITOR_SHEET_ROWS 1024u
 #define R2D_SKELETON_EDITOR_SHEET_KEYS R2D_SKELETON_TAKE_KEYS
 #define R2D_SKELETON_EDITOR_EXPANDED 64u
-
-// A row of the Dopesheet: its kind, one of REDDO2D_DOPESHEET_*. Then come 1 for a row that can expand or else 0, 1 for
-// an expanded row or else 0, and the line of its statement from 1. Then the place of its first key in the keys of the
-// Dopesheet, and the count of its keys. Last come the name that it shows, and the whole name of its record, empty for
-// the overview
-typedef struct
-{
-    unsigned int kind;
-    unsigned int expands;
-    unsigned int expanded;
-    unsigned int line;
-    unsigned int first;
-    unsigned int keys;
-    char name[REDDO2D_CHAIN_BYTES];
-    char record[REDDO2D_CHAIN_BYTES];
-} R2dSkeletonSheetRow;
 
 // the frame `frame` with the `part` parts after it onto `line`, with a point only where a part follows
 EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, unsigned int part)

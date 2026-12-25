@@ -9,6 +9,16 @@
 
 typedef struct R2dSkeletonVertexNumberCfg R2dSkeletonVertexNumberCfg;
 
+// The paste of `count` places onto the vertices `vertex` of the selection, x and y for each. With `world` at 1 they
+// are places in the world, else on the bone of the `slot`
+typedef struct
+{
+    const unsigned int *vertex;
+    unsigned int count;
+    const float *places;
+    int world;
+} R2dSkeletonVertexPaste;
+
 // The numbers of the attachment whose vertices `vertices_read` has in the pose `pose_read`, into `drag_out`. Its place
 // is the centroid of the vertices with a bit in `picks_read`. With NULL or no bit, it is that of the hull of a mesh, or
 // of all the vertices of another attachment. A whole mesh has the turn and the scale of its statement with `setup`
@@ -17,6 +27,9 @@ int r2d_skeleton_vertex_number_read(const R2dSkeletonVertexNumberCfg *args);
 // The drag of the tool `tool` that takes the numbers `from_read` to `to_read` under the bone `parent_read`, from the
 // origin of the tool. The press goes into `press_out`, and the last place into `place_out`. 1, or 0 for a scale of 0
 int r2d_skeleton_vertex_number_moved(const R2dSkeletonVertexNumberCfg *args);
+// The world place of each vertex of `vertices_read` after the paste `paste_read`, into the 2 * REDDO2D_EDIT_VERTICES
+// numbers at `place_out`. A vertex that the paste does not have stays
+void r2d_skeleton_vertex_number_pasted(const R2dSkeletonVertexNumberCfg *args);
 
 struct R2dSkeletonVertexNumberCfg
 {
@@ -31,17 +44,20 @@ struct R2dSkeletonVertexNumberCfg
     const Reddo2dPoseValues *to_read;
     float *press_out;
     float *place_out;
+    const R2dSkeletonVertexPaste *paste_read;
 };
 
 typedef struct
 {
     int (*read)(const R2dSkeletonVertexNumberCfg *args);
     int (*moved)(const R2dSkeletonVertexNumberCfg *args);
+    void (*pasted)(const R2dSkeletonVertexNumberCfg *args);
 } R2dSkeletonVertexNumberNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonVertexNumberNs, read, moved);
+EMBED_TABLE_LAYOUT(R2dSkeletonVertexNumberNs, read, moved, pasted);
 EMBED_TABLE_STORAGE R2dSkeletonVertexNumberNs r2d_skeleton_vertex_number EMBED_UNUSED = {
     .read = r2d_skeleton_vertex_number_read,
     .moved = r2d_skeleton_vertex_number_moved,
+    .pasted = r2d_skeleton_vertex_number_pasted,
 };
 
 #endif

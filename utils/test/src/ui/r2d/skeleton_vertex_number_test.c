@@ -79,6 +79,20 @@ static void numbers_used(const Reddo2dSkeleton *skeleton, void *context)
                          .vertices_read = &s_vertices, .picks_read = picks, .setup = 1, .drag_out = &drag) &&
                   near(drag.local.x, 10.0f) && near(drag.local.y, 0.0f),
               "a picked vertex gives its own place");
+    // the vertex 9 is past the vertices of the box
+    const unsigned int pasted[2] = {1u, 9u};
+    const float numbers[4] = {3.0f, 4.0f, 0.0f, 0.0f};
+    R2dSkeletonVertexPaste paste = {.vertex = pasted, .count = 2u, .places = numbers};
+    static float s_places[2u * REDDO2D_EDIT_VERTICES];
+    EMBED_CALL(r2d_skeleton_vertex_number.pasted, R2dSkeletonVertexNumberCfg, .pose_read = &s_pose,
+               .vertices_read = &s_vertices, .paste_read = &paste, .place_out = s_places);
+    cli_check(near(s_places[2], 13.0f) && near(s_places[3], 24.0f) && near(s_places[0], 10.0f) &&
+                  near(s_places[1], 20.0f),
+              "a paste puts its places on the bone, and each other vertex stays");
+    paste.world = 1;
+    EMBED_CALL(r2d_skeleton_vertex_number.pasted, R2dSkeletonVertexNumberCfg, .pose_read = &s_pose,
+               .vertices_read = &s_vertices, .paste_read = &paste, .place_out = s_places);
+    cli_check(near(s_places[2], 3.0f) && near(s_places[3], 4.0f), "a paste of world places takes them as they are");
     s_pose.bones[1].a = 0.0f;
     cli_check(!EMBED_CALL(r2d_skeleton_vertex_number.read, R2dSkeletonVertexNumberCfg, .pose_read = &s_pose,
                           .vertices_read = &s_vertices, .setup = 1, .drag_out = &drag),
