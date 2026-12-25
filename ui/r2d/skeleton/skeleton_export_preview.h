@@ -19,6 +19,8 @@
 #define R2D_SKELETON_EXPORT_PREVIEW_CORNER 5u
 #define R2D_SKELETON_EXPORT_PREVIEW_RIGHT 1u
 #define R2D_SKELETON_EXPORT_PREVIEW_LOW 2u
+// the slider of the row `at` of the settings holds with this number and `at`
+#define R2D_SKELETON_EXPORT_PREVIEW_ROWS 16u
 
 // the bytes of a refusal on show
 #define R2D_SKELETON_EXPORT_PREVIEW_BYTES 512u

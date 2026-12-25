@@ -18,8 +18,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "png_write.h"
 
-// the ground of a format with no alpha where the settings have no background
-#define SINK_GROUND 0xff000000u
+// the ground of a format with no alpha where the settings have no background, white as in Spine
+#define SINK_GROUND 0xffffffffu
 // the bytes that each encoder of a video can need round the bytes of a frame
 #define SINK_AROUND 64ULL
 // the parts of a second that the delay of a GIF and of an APNG count

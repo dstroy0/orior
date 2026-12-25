@@ -247,6 +247,12 @@ int skeletonview_export_dragged(const SkeletonviewCtx *args)
         preview_slid(args);
         return 1;
     }
+    if (hold >= R2D_SKELETON_EXPORT_PREVIEW_ROWS)
+    {
+        EMBED_CALL(skeletonview_export_slid, SkeletonviewCtx, .work = args->work, .shown = args->shown,
+                   .laid = args->laid, .at = hold - R2D_SKELETON_EXPORT_PREVIEW_ROWS);
+        return 1;
+    }
     if (hold != R2D_SKELETON_EXPORT_PREVIEW_FREE)
     {
         double crop[4] = {0.0, 0.0, 0.0, 0.0};

@@ -130,7 +130,8 @@ void r2d_skeleton_export_preview_shown(const R2dSkeletonExportPreviewCfg *args)
 int r2d_skeleton_export_preview_due(const R2dSkeletonExportPreviewCfg *args)
 {
     const unsigned int hold = s_preview.hold;
-    const int crops = (hold == R2D_SKELETON_EXPORT_PREVIEW_MOVES) || (hold >= R2D_SKELETON_EXPORT_PREVIEW_CORNER);
+    const int corners = (hold >= R2D_SKELETON_EXPORT_PREVIEW_CORNER) && (hold < R2D_SKELETON_EXPORT_PREVIEW_ROWS);
+    const int crops = (hold == R2D_SKELETON_EXPORT_PREVIEW_MOVES) || corners;
     // a data format has no image
     const int images = args->settings_read->format >= REDDO2D_FORMAT_GIF;
     if ((s_preview.open == 0u) || !images || crops || (preview_state() != PREVIEW_IDLE))
@@ -321,7 +322,8 @@ int r2d_skeleton_export_preview_moved(const R2dSkeletonExportPreviewCfg *args)
         preview->size[side] = (int)arith_round_f32(arith_clamp_f32(wanted, (float)PREVIEW_LEAST, (float)PREVIEW_MOST));
         return 0;
     }
-    if ((hold != R2D_SKELETON_EXPORT_PREVIEW_MOVES) && (hold < R2D_SKELETON_EXPORT_PREVIEW_CORNER))
+    if (((hold != R2D_SKELETON_EXPORT_PREVIEW_MOVES) && (hold < R2D_SKELETON_EXPORT_PREVIEW_CORNER)) ||
+        (hold >= R2D_SKELETON_EXPORT_PREVIEW_ROWS))
     {
         return 0;
     }

@@ -84,6 +84,9 @@ void r2d_skeleton_exporter_shown(const R2dSkeletonExporterCfg *args);
 void r2d_skeleton_exporter_formatted(const R2dSkeletonExporterCfg *args);
 // a press on the row `at` of the table of skeleton_export.h
 void r2d_skeleton_exporter_pressed(const R2dSkeletonExporterCfg *args);
+// the choice `at` put to its word `word`, and the number `at` put at the place `share` of its slider
+void r2d_skeleton_exporter_chose(const R2dSkeletonExporterCfg *args);
+void r2d_skeleton_exporter_slid(const R2dSkeletonExporterCfg *args);
 // The text of the row `at` for its field, or one of the texts from R2D_SKELETON_EXPORTER_OUTPUT on. A row that takes no
 // typed text gives NULL. The text lasts until the next call
 const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args);
@@ -122,6 +125,8 @@ struct R2dSkeletonExporterCfg
     void (*woken)(void);
     int (*opened)(const char *path, VerbaLinea *said);
     unsigned int at;
+    unsigned int word;
+    float share;
     int again;
     int preview;
     const double *crop_read;
@@ -151,9 +156,11 @@ typedef struct
     void (*cropped)(const R2dSkeletonExporterCfg *args);
     int (*ticked)(const R2dSkeletonExporterCfg *args);
     void (*ended)(const R2dSkeletonExporterCfg *args);
+    void (*chose)(const R2dSkeletonExporterCfg *args);
+    void (*slid)(const R2dSkeletonExporterCfg *args);
 } R2dSkeletonExporterNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonExporterNs, begun, shown, formatted, pressed, text, typed, defaulted, packing,
-                   straightened, asked, started, cropped, ticked, ended);
+                   straightened, asked, started, cropped, ticked, ended, chose, slid);
 EMBED_TABLE_STORAGE R2dSkeletonExporterNs r2d_skeleton_exporter EMBED_UNUSED = {
     .begun = r2d_skeleton_exporter_begun,
     .shown = r2d_skeleton_exporter_shown,
@@ -169,6 +176,8 @@ EMBED_TABLE_STORAGE R2dSkeletonExporterNs r2d_skeleton_exporter EMBED_UNUSED = {
     .cropped = r2d_skeleton_exporter_cropped,
     .ticked = r2d_skeleton_exporter_ticked,
     .ended = r2d_skeleton_exporter_ended,
+    .chose = r2d_skeleton_exporter_chose,
+    .slid = r2d_skeleton_exporter_slid,
 };
 
 #endif

@@ -252,6 +252,18 @@ void r2d_skeleton_exporter_pressed(const R2dSkeletonExporterCfg *args)
                .at = args->at);
 }
 
+void r2d_skeleton_exporter_chose(const R2dSkeletonExporterCfg *args)
+{
+    EMBED_CALL(r2d_skeleton_export.chose, R2dSkeletonExportCfg, .settings = exporter_record(args->at), .at = args->at,
+               .word = args->word);
+}
+
+void r2d_skeleton_exporter_slid(const R2dSkeletonExporterCfg *args)
+{
+    EMBED_CALL(r2d_skeleton_export.slid, R2dSkeletonExportCfg, .settings = exporter_record(args->at), .at = args->at,
+               .share = args->share);
+}
+
 const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args)
 {
     if (args->at >= R2D_SKELETON_EXPORTER_OUTPUT)
@@ -260,7 +272,7 @@ const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args)
     }
     const unsigned int form = EMBED_CALL(r2d_skeleton_export.form, R2dSkeletonExportCfg, .at = args->at);
     if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_CHOICE) ||
-        (form == R2D_SKELETON_EXPORT_BUTTON))
+        (form == R2D_SKELETON_EXPORT_BUTTON) || (form == R2D_SKELETON_EXPORT_OUTPUT))
     {
         return NULL;
     }

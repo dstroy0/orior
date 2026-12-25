@@ -719,6 +719,11 @@ void skeletonview_export_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_export_right_press(const SkeletonviewCtx *args);
 int skeletonview_export_wheel(const SkeletonviewCtx *args);
 int skeletonview_export_dragged(const SkeletonviewCtx *args);
+// The number `at` of the settings put at the place of the pointer on its slider. Then come a press on the setting `at`
+// of Export or of the texture packer, and its value drawn in `rect` (skeletonview_export.c)
+void skeletonview_export_slid(const SkeletonviewCtx *args);
+void skeletonview_setting_press(const SkeletonviewCtx *args);
+void skeletonview_setting_draw(const SkeletonviewCtx *args);
 // The width of the preview panel and its least height, 0 where it does not show. Then come its parts laid out inside
 // `rect`, a press on its part `at`, R2D_SKELETONVIEW_EXPORT_PREVIEW_*, and its draw (skeletonview_export_preview.c)
 int skeletonview_export_preview_width(const SkeletonviewCtx *args);
@@ -726,7 +731,7 @@ int skeletonview_export_preview_height(const SkeletonviewCtx *args);
 void skeletonview_export_preview_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_export_preview_press(const SkeletonviewCtx *args);
 void skeletonview_export_preview_draw(const SkeletonviewCtx *args);
-// The open Pack Settings pane laid out in `laid_out` (skeletonview_export.c), a press on its part `at`, and its draw
+// The open Pack Settings pane laid out in `laid_out` (skeletonview_pack.c), a press on its part `at`, and its draw
 void skeletonview_pack_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_pack_press(const SkeletonviewCtx *args);
 void skeletonview_pack_draw(const SkeletonviewCtx *args);

@@ -154,7 +154,7 @@
 // The parts of the floating panes. The parts of the pane `pane_` of R2D_SKELETON_PANE_* start at
 // R2D_SKELETONVIEW_PANE. The first three are the ground, the title and the close mark, and the parts of its own follow
 #define R2D_SKELETONVIEW_PANE_SPAN 0x1000u
-#define R2D_SKELETONVIEW_PANE_PARTS 96u
+#define R2D_SKELETONVIEW_PANE_PARTS 128u
 #define R2D_SKELETONVIEW_PANE_OWN 3u
 #define R2D_SKELETONVIEW_PANE(pane_) (0xc00000u + ((pane_) * R2D_SKELETONVIEW_PANE_SPAN))
 // The parts of its own of the Preview. First come the frame, the track buttons, and the sliders Speed, Mix and Alpha.

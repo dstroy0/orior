@@ -169,7 +169,26 @@ static void values_checked(void)
               "a number stays in its range, and a whole number rounds");
     cli_check(typed("Scale", "200") && typed("Scale", "/4") && text_is("Scale", "50"), "a number takes an act");
     cli_check(!typed("Scale", "wide") && text_is("Scale", "50"), "a word is no number");
-    cli_check(typed("Range end", "-1") && text_is("Range end", "-1"), "a range with no end is -1");
+    const int whole = row_of("Range end") == R2D_SKELETON_EXPORT_ROWS;
+    pressed("Range");
+    cli_check(whole && text_is("Range start", "0") && text_is("Range end", "-1") && typed("Range end", "-1"),
+              "Range shows its two frames, and a range with no end is -1");
+    pressed("Range");
+    cli_check((row_of("Range start") == R2D_SKELETON_EXPORT_ROWS) && (s_settings.range[0] == -1.0),
+              "a second press on Range takes each frame again");
+    pressed("Crop");
+    cli_check((s_settings.crop_size[0] == 100.0) && text_is("Crop X", "-50") && text_is("Crop height", "100"),
+              "Crop starts as a square round the origin");
+    pressed("Crop");
+    cli_check((s_settings.crop_size[0] == 0.0) && (row_of("Crop X") == R2D_SKELETON_EXPORT_ROWS),
+              "a second press takes Crop off");
+    cli_check(text_is("Size", "Scale") && (row_of("Fit width") == R2D_SKELETON_EXPORT_ROWS),
+              "the size of an export is a scale at first");
+    pressed("Size");
+    cli_check(text_is("Size", "Fit") && text_is("Fit width", "512") &&
+                  (row_of("Enlarge") != R2D_SKELETON_EXPORT_ROWS) && (row_of("Scale") == R2D_SKELETON_EXPORT_ROWS),
+              "a size to fit has its sides, Enlarge and Pad in place of the scale");
+    pressed("Size");
     cli_check(text_is("Color dither", "50") && typed("Color dither", "+25") && (s_settings.color_dither == 0.75) &&
                   text_is("Color dither", "75") && typed("Color dither", "300") && (s_settings.color_dither == 1.0),
               "a dither shows in hundredths");
@@ -186,6 +205,46 @@ static void values_checked(void)
               "the choice goes from its last number to its first one");
     cli_check(text_is("Alpha dither type", "Pattern") && text_is("Alpha dither option", "Normal"),
               "the alpha dither has a type and an option");
+}
+
+// the place of the row `label` on its slider, and -1 for a row with no slider
+static float share_of(const char *label)
+{
+    return EMBED_CALL(r2d_skeleton_export.share, R2dSkeletonExportCfg, .settings_read = &s_settings,
+                      .at = row_of(label));
+}
+
+static void slid(const char *label, float share)
+{
+    EMBED_CALL(r2d_skeleton_export.slid, R2dSkeletonExportCfg, .settings = &s_settings, .at = row_of(label),
+               .share = share);
+}
+
+static void sliders_checked(void)
+{
+    begun(REDDO2D_FORMAT_GIF);
+    slid("Scale", 1.0f);
+    const int most = text_is("Scale", "200") && (share_of("Scale") == 1.0f);
+    slid("Scale", 0.0f);
+    cli_check(most && text_is("Scale", "1") && (share_of("Scale") == 0.0f),
+              "a slider goes from the least number of its row to the most one of the slider");
+    cli_check(typed("Scale", "300") && text_is("Scale", "300") && (share_of("Scale") == 1.0f),
+              "a number past the slider stands at its end");
+    slid("Color dither", 0.5f);
+    cli_check((s_settings.color_dither == 0.5) && text_is("Color dither", "50"),
+              "a slider puts the setting behind the number on show");
+    slid("Pause after", 0.25f);
+    cli_check(text_is("Pause after", "2.5"), "the slider of the seconds goes in tenths");
+    pressed("Crop");
+    cli_check((share_of("Crop X") < 0.0f) && (share_of("Export type") < 0.0f), "a number with no range has no slider");
+    EMBED_CALL(r2d_skeleton_export.chose, R2dSkeletonExportCfg, .settings = &s_settings, .at = row_of("Animations"),
+               .word = REDDO2D_EXPORT_SINGLE);
+    cli_check(text_is("Animations", "Single") &&
+                  (EMBED_CALL(r2d_skeleton_export.chosen, R2dSkeletonExportCfg, .settings_read = &s_settings,
+                              .at = row_of("Animations")) == REDDO2D_EXPORT_SINGLE) &&
+                  (EMBED_CALL(r2d_skeleton_export.word, R2dSkeletonExportCfg, .at = row_of("Animations"),
+                              .word = REDDO2D_EXPORT_CURRENT) != NULL),
+              "a choice takes a word at once");
 }
 
 // 1 where the row `label` has the note `note`
@@ -220,13 +279,21 @@ static void notes_checked(void)
 static void colors_checked(void)
 {
     begun(REDDO2D_FORMAT_GIF);
-    const int matted = typed("Matte", "102030") && (s_settings.background == 0xff102030u) &&
-                       (row_of("Background") == R2D_SKELETON_EXPORT_ROWS);
+    const int clear = row_of("Background") == R2D_SKELETON_EXPORT_ROWS;
+    pressed("Matte");
+    const int matted = clear && text_is("Background", "ffffffff") && typed("Background", "102030") &&
+                       (s_settings.background == 0xff102030u);
     pressed("Transparent");
     cli_check(matted && text_is("Background", "102030ff") && (row_of("Matte") == R2D_SKELETON_EXPORT_ROWS),
-              "the color of a transparent GIF is its Matte, and that of another GIF is its Background");
+              "a transparent GIF has a color with Matte alone, and another GIF has its Background");
     begun(REDDO2D_FORMAT_PNG);
-    cli_check(text_is("Background", ""), "an export starts with no background");
+    cli_check((row_of("Background") == R2D_SKELETON_EXPORT_ROWS) &&
+                  EMBED_CALL(r2d_skeleton_export.checked, R2dSkeletonExportCfg, .settings_read = &s_settings,
+                             .at = row_of("Transparent")),
+              "an export starts with no background");
+    pressed("Transparent");
+    cli_check((s_settings.has_background == 1u) && text_is("Background", "ffffffff"),
+              "a background with no color is white");
     cli_check(typed("Background", "ff8000") && (s_settings.has_background == 1u) &&
                   (s_settings.background == 0xffff8000u) && text_is("Background", "ff8000ff"),
               "six digits are a color with no clear part");
@@ -254,6 +321,7 @@ int program_main(int word_count, char **words)
     rows_checked();
     values_checked();
     packer_checked();
+    sliders_checked();
     notes_checked();
     colors_checked();
     return cli_on_check();

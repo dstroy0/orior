@@ -7566,7 +7566,10 @@ static void export_preview_checked(Work *work, const WindowFrame *frame)
 
     static const double s_crop[4] = {0.0, -4.0, 4.0, 4.0};
     EMBED_CALL(r2d_skeleton_exporter.cropped, R2dSkeletonExporterCfg, .crop_read = s_crop);
-    const int cropped = export_previewed() && (shown_read().exporter.preview.frame.width == 4u);
+    const int cropped = export_previewed() && (shown_read().exporter.preview.frame.width == 4u) &&
+                        // Crop has rows of its own, and thus the pane is higher
+                        part_found(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_FRAME, &left, &top) &&
+                        part_found(work, frame, first + R2D_SKELETONVIEW_EXPORT_PREVIEW_SLIDER, &slider_x, &slider_y);
     // the place 2, 2 of the frame at the middle of the area, with 10 pixels for a unit
     EMBED_CALL(r2d_skeleton_export_preview.zoomed, R2dSkeletonExportPreviewCfg, .zoom = 10.0f, .x = 2.0f, .y = 2.0f);
     const unsigned int area = first + R2D_SKELETONVIEW_EXPORT_PREVIEW_FRAME;
@@ -7677,7 +7680,15 @@ static void export_checked(Work *work, const WindowFrame *frame)
 
     (void)pressed(work, frame, pane + R2D_SKELETONVIEW_EXPORT_FORMAT + REDDO2D_FORMAT_GIF);
     cli_check(shown_read().exporter.settings->format == REDDO2D_FORMAT_GIF, "a press on a format shows its settings");
-    (void)pressed(work, frame, export_row("Scale"));
+    int scale_x = 0;
+    int scale_y = 0;
+    const unsigned int scale = export_row("Scale");
+    // the slider of the scale starts past its field, and its end is 200
+    const int scaled = part_found(work, frame, scale, &scale_x, &scale_y);
+    export_preview_dragged(work, frame, scale, scale_x + 80, scale_y + 4, 300, 0);
+    cli_check(scaled && (shown_read().exporter.settings->scale == 200.0),
+              "a drag of a slider to its end goes to its most");
+    (void)pressed(work, frame, scale);
     (void)field_typed(work, frame, "300");
     (void)pressed(work, frame, run);
     cli_check(export_ended() && (export_bytes("moved.gif") != 0ULL) && (shown_read().exporter.settings->scale == 300.0),

@@ -8,11 +8,12 @@
 
 // The rows that one dialog shows at most. The rows of the settings of the texture packer start at that number in the
 // table. Then the rows of the table at most
-#define R2D_SKELETON_EXPORT_SHOWN 64u
+#define R2D_SKELETON_EXPORT_SHOWN 80u
 #define R2D_SKELETON_EXPORT_ROWS 128u
 
 // The forms of a row. A check turns at a press, and a choice goes to its next word. A number, a text and a color take
-// typed text. So does a list of numbers or of texts, with a `,` between two of them. A button opens a pane
+// typed text. So does a list of numbers or of texts, with a `,` between two of them. A button opens a pane. Last is the
+// output of the export, a folder or a file
 #define R2D_SKELETON_EXPORT_CHECK 0u
 #define R2D_SKELETON_EXPORT_CHOICE 1u
 #define R2D_SKELETON_EXPORT_NUMBER 2u
@@ -21,6 +22,30 @@
 #define R2D_SKELETON_EXPORT_NUMBERS 5u
 #define R2D_SKELETON_EXPORT_TEXTS 6u
 #define R2D_SKELETON_EXPORT_BUTTON 7u
+#define R2D_SKELETON_EXPORT_OUTPUT 8u
+
+// The switches that no member of the settings has. The export crops, it fits a size, or it takes a range of the frames.
+// Its ground is clear, or the translucent pixels of a GIF have a matte
+#define R2D_SKELETON_EXPORT_CROPS 1u
+#define R2D_SKELETON_EXPORT_FITS 2u
+#define R2D_SKELETON_EXPORT_RANGES 3u
+#define R2D_SKELETON_EXPORT_CLEARS 4u
+#define R2D_SKELETON_EXPORT_MATTES 5u
+// the words of a choice at most
+#define R2D_SKELETON_EXPORT_WORDS REDDO2D_EXPORT_VERSIONS
+
+// Where a row stands in the dialog. The rows with one `line` in turn stand side by side after that name, and a `line`
+// of NULL is a line of its own. `group` is 1 for the settings of one format, which stand under a rule. `spread` is 1
+// for a choice with each of its words on show, and `foot` for a row between the buttons of the foot. `derived` is one
+// of the switches, or 0
+typedef struct
+{
+    const char *line;
+    unsigned int group;
+    unsigned int spread;
+    unsigned int foot;
+    unsigned int derived;
+} R2dSkeletonExportPlace;
 
 typedef struct R2dSkeletonExportCfg R2dSkeletonExportCfg;
 
@@ -33,6 +58,18 @@ unsigned int r2d_skeleton_export_rows(const R2dSkeletonExportCfg *args);
 // the label of the row `at`, and its form
 const char *r2d_skeleton_export_label(const R2dSkeletonExportCfg *args);
 unsigned int r2d_skeleton_export_form(const R2dSkeletonExportCfg *args);
+// the place of the row `at` in the dialog into `place_out`
+void r2d_skeleton_export_placed(const R2dSkeletonExportCfg *args);
+// The word `word` of the choice `at`, or NULL for a word that the dialog does not offer. Then comes the word that the
+// choice has in `settings_read`
+const char *r2d_skeleton_export_word(const R2dSkeletonExportCfg *args);
+unsigned int r2d_skeleton_export_chosen(const R2dSkeletonExportCfg *args);
+// the choice `at` of `settings` put to its word `word`. A word that the dialog does not offer changes nothing
+void r2d_skeleton_export_chose(const R2dSkeletonExportCfg *args);
+// The place of the number `at` of `settings_read` on its slider, from 0 to 1, and -1 for a row with no slider. Then
+// comes the number put at the place `share` of its slider
+float r2d_skeleton_export_share(const R2dSkeletonExportCfg *args);
+void r2d_skeleton_export_slid(const R2dSkeletonExportCfg *args);
 // 1 where the check of the row `at` is on in `settings_read`
 int r2d_skeleton_export_checked(const R2dSkeletonExportCfg *args);
 // The value of the row `at` in `settings_read` as text into `text_out` of `room` bytes. A background that is not there
@@ -61,6 +98,9 @@ struct R2dSkeletonExportCfg
     size_t room;
     const char *text;
     unsigned int length;
+    unsigned int word;
+    float share;
+    R2dSkeletonExportPlace *place_out;
 };
 
 typedef struct
@@ -74,8 +114,15 @@ typedef struct
     void (*note)(const R2dSkeletonExportCfg *args);
     void (*pressed)(const R2dSkeletonExportCfg *args);
     int (*typed)(const R2dSkeletonExportCfg *args);
+    void (*placed)(const R2dSkeletonExportCfg *args);
+    const char *(*word)(const R2dSkeletonExportCfg *args);
+    unsigned int (*chosen)(const R2dSkeletonExportCfg *args);
+    void (*chose)(const R2dSkeletonExportCfg *args);
+    float (*share)(const R2dSkeletonExportCfg *args);
+    void (*slid)(const R2dSkeletonExportCfg *args);
 } R2dSkeletonExportNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonExportNs, format, rows, label, form, checked, text, note, pressed, typed);
+EMBED_TABLE_LAYOUT(R2dSkeletonExportNs, format, rows, label, form, checked, text, note, pressed, typed, placed, word,
+                   chosen, chose, share, slid);
 EMBED_TABLE_STORAGE R2dSkeletonExportNs r2d_skeleton_export EMBED_UNUSED = {
     .format = r2d_skeleton_export_format,
     .rows = r2d_skeleton_export_rows,
@@ -86,6 +133,12 @@ EMBED_TABLE_STORAGE R2dSkeletonExportNs r2d_skeleton_export EMBED_UNUSED = {
     .note = r2d_skeleton_export_note,
     .pressed = r2d_skeleton_export_pressed,
     .typed = r2d_skeleton_export_typed,
+    .placed = r2d_skeleton_export_placed,
+    .word = r2d_skeleton_export_word,
+    .chosen = r2d_skeleton_export_chosen,
+    .chose = r2d_skeleton_export_chose,
+    .share = r2d_skeleton_export_share,
+    .slid = r2d_skeleton_export_slid,
 };
 
 #endif
