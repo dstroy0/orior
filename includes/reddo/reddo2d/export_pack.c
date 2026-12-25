@@ -112,8 +112,9 @@ static int export_image_order(const void *left, const void *right)
 {
     const ExportImage *const one = (const ExportImage *)left;
     const ExportImage *const other = (const ExportImage *)right;
-    const int names = (int)EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one->name, .other = other->name,
-                                      .cap = REDDO2D_CHAIN_BYTES);
+    // each name is 0 after its end, and the difference of two bytes fits an int
+    const int names =
+        (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name, .bytes = REDDO2D_CHAIN_BYTES);
     if (names != 0)
     {
         return names;

@@ -4,7 +4,9 @@
 // (export.c, export_pack.c, export_atlas.c)
 #ifndef REDDO2D_EXPORT_INTERNAL_H
 #define REDDO2D_EXPORT_INTERNAL_H
+#include "atlas_pack.h"
 #include "export.h"
+#include "folder_images.h"
 
 // An image of the export. It holds its name with a `/` for each dot, its attachment, and 1 where the attachment shows
 // it in its setup pose. Then come its kind of the bake, and its place among the groups or the parts of the art. Last
@@ -50,6 +52,7 @@ unsigned int export_image_drawn(const Reddo2dExportCfg *args, const ExportImage 
 // The images `found` packed on pages by the packer of `args`, and each page and each atlas written into the folder of
 // `args` (export_atlas.c). The answer is REDDO2D_READ, a refusal of the pack, or the refusal of a write
 unsigned int export_packed(const Reddo2dExportCfg *args, const ExportImages *found);
+
 // A note on `notes` for each mesh of `skeleton` that has an internal vertex outside of its hull (export_note.c)
 void export_meshes_noted(const Reddo2dSkeleton *skeleton, PlatformText *notes);
 // The `size` bytes at `bytes` written as the file `name` and then `end` in the folder of `args`. The answer is

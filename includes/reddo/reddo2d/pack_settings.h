@@ -25,7 +25,8 @@
 #define REDDO2D_RESAMPLING_BICUBIC 3u
 
 // The settings of the texture packer. Each truth is 0 or 1. The words of a filter, a wrap and a format are places in
-// the lists of export_settings.c
+// the lists of export_settings.c. `separator` goes between a name that ends with a digit and the number of a page.
+// `ignore` leaves out the images of a folder, and only a `pack.json` gives it (folder_images.h)
 typedef struct
 {
     unsigned int strip_x;
@@ -67,6 +68,8 @@ typedef struct
     unsigned int packing;
     unsigned int pretty;
     unsigned int legacy;
+    char separator[REDDO2D_SETTING_BYTES];
+    unsigned int ignore;
 } Reddo2dPackSettings;
 
 #endif

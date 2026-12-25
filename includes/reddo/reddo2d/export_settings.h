@@ -57,6 +57,14 @@ typedef struct Reddo2dExportSettingsCfg Reddo2dExportSettingsCfg;
 #define REDDO2D_ENCODING_RLE 3u
 #define REDDO2D_ENCODING_ZLIB 4u
 
+// the values of `pack_source`: the images that the attachments show, or each image file of the folder of the images
+#define REDDO2D_PACK_ATTACHMENTS 0u
+#define REDDO2D_PACK_FOLDERS 1u
+// The values of `pack_target`. One is an atlas with the name of the file of the project. The other is an atlas for each
+// skeleton, with the name of that skeleton
+#define REDDO2D_PACK_SINGLE 0u
+#define REDDO2D_PACK_SKELETONS 1u
+
 // The versions of Spine that the export writes as a JSON, from the newest one. The place of a version is its
 // number: 4.2, 4.1, 4.0, 3.8, 3.7, 3.6 and 3.5
 #define REDDO2D_EXPORT_VERSIONS 7u
@@ -134,6 +142,9 @@ void reddo2d_export_settings_begun(const Reddo2dExportSettingsCfg *args);
 // - REDDO2D_TEXT_LONG for a text past its bound.
 // - REDDO2D_NO_CELL where the pool has no cell.
 unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args);
+// The members of the `pack.json` in the `length` bytes at `text` put over the settings `packer`. A member that the file
+// leaves out stays as it is. The answer is that of the read above
+unsigned int reddo2d_export_settings_packer_read(const Reddo2dExportSettingsCfg *args);
 // The settings `settings_read` put on `text_out` as the file that Save gives, one member on a line. The members are
 // those of the format of the settings. The answer is REDDO2D_READ, or REDDO2D_TOO_LARGE past the bound of the text
 unsigned int reddo2d_export_settings_written(const Reddo2dExportSettingsCfg *args);
@@ -147,6 +158,7 @@ struct Reddo2dExportSettingsCfg
     unsigned int format;
     Reddo2dExportSettings *settings;
     const Reddo2dExportSettings *settings_read;
+    Reddo2dPackSettings *packer;
     PlatformText *text_out;
     const CellOwner *owner;
     unsigned int *line_out;
@@ -156,13 +168,15 @@ typedef struct
 {
     void (*begun)(const Reddo2dExportSettingsCfg *args);
     unsigned int (*read)(const Reddo2dExportSettingsCfg *args);
+    unsigned int (*packer_read)(const Reddo2dExportSettingsCfg *args);
     unsigned int (*written)(const Reddo2dExportSettingsCfg *args);
     const char *(*class_word)(const Reddo2dExportSettingsCfg *args);
 } Reddo2dExportSettingsNs;
-EMBED_TABLE_LAYOUT(Reddo2dExportSettingsNs, begun, read, written, class_word);
+EMBED_TABLE_LAYOUT(Reddo2dExportSettingsNs, begun, read, packer_read, written, class_word);
 EMBED_TABLE_STORAGE Reddo2dExportSettingsNs reddo2d_export_settings EMBED_UNUSED = {
     .begun = reddo2d_export_settings_begun,
     .read = reddo2d_export_settings_read,
+    .packer_read = reddo2d_export_settings_packer_read,
     .written = reddo2d_export_settings_written,
     .class_word = reddo2d_export_settings_class,
 };

@@ -227,6 +227,19 @@ int r2d_baked(const R2dWordsCfg *args);
 // The word `export`: `r2d export <skeleton> <folder> json[+pack]|binary[+pack] [--clean]` exports the skeleton into the
 // folder. The answer is the exit of the program (r2d_export.c)
 int r2d_exported(const R2dWordsCfg *args);
+// The word `pack`: `r2d pack <images> <folder> <name|settings> [<name>] [--project <skeleton>]` packs the folder of
+// images into the atlas of the name. The answer is the exit of the program (r2d_pack.c)
+int r2d_packed(const R2dWordsCfg *args);
+
+// a path, and the text for the name of its file, of REDDO2D_CHAIN_BYTES bytes
+typedef struct
+{
+    const char *path;
+    char *name_out;
+} R2dPathCfg;
+// The name of the file at `path` with no folder and no end, into `name_out`. 1, or 0 where the name is empty or does
+// not fit (r2d_path.c)
+int r2d_path_stemmed(const R2dPathCfg *args);
 
 // a file of a word: its path, then its text and its bytes as the read gives them
 typedef struct

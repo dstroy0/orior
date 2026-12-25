@@ -243,14 +243,16 @@ static void exporter_exported(const char *text, unsigned int length, const Reddo
         exporter->answer = REDDO2D_UNWRITTEN;
         return;
     }
+    char name[REDDO2D_CHAIN_BYTES];
+    const int named = EMBED_CALL(r2d_path_stemmed, R2dPathCfg, .path = exporter->path, .name_out = name);
     PlatformText notes;
     platform_text_begun(&notes, EXPORTER_NOTES, (unsigned int)EXPORTER_OWNER->place, PLATFORM_TIER_MOVABLE);
     exporter->answer =
         EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = length, .folder = exporter->folder,
-                   .out = exporter->run.output, .settings_read = &exporter->run, .animation = exporter->animation,
-                   .skin = exporter->skin, .pins_read = exporter->pins, .pins = exporter->pins_count, .pose_read = pose,
-                   .sheet = &exporter->sheet, .owner = EXPORTER_OWNER, .line_out = &exporter->line,
-                   .step_out = &exporter->step, .notes_out = &notes);
+                   .out = exporter->run.output, .settings_read = &exporter->run, .project = named ? name : NULL,
+                   .animation = exporter->animation, .skin = exporter->skin, .pins_read = exporter->pins,
+                   .pins = exporter->pins_count, .pose_read = pose, .sheet = &exporter->sheet, .owner = EXPORTER_OWNER,
+                   .line_out = &exporter->line, .step_out = &exporter->step, .notes_out = &notes);
     exporter_warnings_kept(&notes);
     platform_text_ended(&notes);
 }

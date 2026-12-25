@@ -100,6 +100,14 @@ static int texture_stripped(const TexturePack *pack, unsigned int at, const Rast
     {
         return 0;
     }
+    if (image->patch != 0u)
+    {
+        image->left = 0u;
+        image->top = 0u;
+        image->trim_width = image->width;
+        image->trim_height = image->height;
+        return 1;
+    }
     if (kept)
     {
         box[0] = (counted && (box[0] < image->kept[0])) ? box[0] : image->kept[0];
@@ -152,6 +160,8 @@ static unsigned int texture_measured(TexturePack *pack)
         *order = (TextureOrder){.width = image->trim_width, .height = image->trim_height, .image = at};
         Blake3 digest;
         blake3_begun(&digest);
+        // a ninepatch is the same as another ninepatch alone, as its place does not turn
+        blake3_taken(&digest, &image->patch, sizeof(image->patch));
         for (unsigned int line = 0u; line < image->trim_height; line += 1u)
         {
             // a row of the canvas widens to a size
@@ -221,7 +231,7 @@ static unsigned int texture_placed(TexturePack *pack)
         if ((image->trim_width != 0u) && (image->same == at))
         {
             pack->rects[pack->rects_count] =
-                (Reddo2dPackRect){.width = image->trim_width, .height = image->trim_height};
+                (Reddo2dPackRect){.width = image->trim_width, .height = image->trim_height, .upright = image->patch};
             pack->owners[pack->rects_count] = at;
             pack->rects_count += 1u;
         }

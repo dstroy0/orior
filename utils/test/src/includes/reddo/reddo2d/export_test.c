@@ -220,6 +220,22 @@ static void packer_checked(void)
               "an image past the most size of a page is a refusal at its attachment");
 }
 
+// three regions of two images, with the image of the first one in the third one again
+static const char s_twice[] =
+    "skeleton twice\nsize 40 40\nfps 10\nimages art.svg\nbone root\nslot root.a\nslot root.b\n"
+    "slot root.c\nskin default\nattachment root.a.one region path body\n"
+    "attachment root.b.two region path arm.left\n"
+    "attachment root.c.three region path body\nend\n";
+
+static void names_checked(void)
+{
+    cli_check((exported(s_twice, sizeof(s_twice) - 1u, "twice", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ) &&
+                  (atlas_read_of("twice/twice.atlas") == 2u) && (file_read("twice/twice.atlas") != 0ULL) &&
+                  EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_file, .cap = 256u,
+                             .other = "twice.png\nsize:16,20\nfilter:Linear,Linear\npma:true\narm/left\n"),
+              "an image that two attachments show goes in once, and the images go by their names");
+}
+
 static void refused_checked(void)
 {
     cli_check((exported(s_lost, sizeof(s_lost) - 1u, "lost", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_NAME_UNKNOWN) &&
@@ -260,6 +276,7 @@ int program_main(int word_count, char **words)
     pack_checked();
     packer_checked();
     shapes_checked();
+    names_checked();
     refused_checked();
     return cli_on_check();
 }

@@ -105,6 +105,7 @@
     "r2d.block-not-there": "the block of the monitor is not there",
     "r2d.editor-not-open": "the skeleton editor does not open",
     "r2d.export-usage": "Usage: r2d export <skeleton> <folder> json[+pack]|binary[+pack]|<settings> [--clean]",
+    "r2d.pack-usage": "Usage: r2d pack <images> <folder> <name|settings> [<name>] [--project <skeleton>]",
     "r2d.game-gizmos": "Gizmos",
     "r2d.game-mute": "Mute Audio",
     "r2d.game-play-focused": "Play Focused",

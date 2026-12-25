@@ -19,12 +19,13 @@ typedef struct Reddo2dPackRectsCfg Reddo2dPackRectsCfg;
 // the most pixels of a padding
 #define REDDO2D_PACK_PADDING_MOST 1024u
 
-// A box: its size, then its page and its place there. `turned` is 1 where the box stands turned by 90 degrees, and it
-// then takes `height` pixels across and `width` pixels down
+// A box: its size, and 1 in `upright` where it does not turn. Then come its page and its place there. `turned` is 1
+// where the box stands turned by 90 degrees, and it then takes `height` pixels across and `width` pixels down
 typedef struct
 {
     unsigned int width;
     unsigned int height;
+    unsigned int upright;
     unsigned int page;
     unsigned int x;
     unsigned int y;

@@ -62,6 +62,7 @@ typedef struct
     unsigned int room;
     size_t count_place;
     const SettingWords *words;
+    unsigned int read_alone;
 } SettingRow;
 
 // a table of members
@@ -257,6 +258,18 @@ static const SettingRow s_packer_rows[] = {
     PACKER_WORD_AT("packing", packing, s_packing_words),
     PACKER_AT(SETTING_TRUTH, "prettyPrint", pretty),
     PACKER_AT(SETTING_TRUTH, "legacyOutput", legacy),
+    // Spine takes these two from a `pack.json` alone, and its dialog does not save them
+    {.name = "separator",
+     .form = SETTING_TEXT,
+     .formats = SETTING_EVERY,
+     .place = offsetof(Reddo2dPackSettings, separator),
+     .room = REDDO2D_SETTING_BYTES,
+     .read_alone = 1u},
+    {.name = "ignore",
+     .form = SETTING_TRUTH,
+     .formats = SETTING_EVERY,
+     .place = offsetof(Reddo2dPackSettings, ignore),
+     .read_alone = 1u},
 };
 static const SettingTable s_packer_table = {s_packer_rows, SPINE_ROWS(s_packer_rows)};
 
@@ -280,7 +293,8 @@ static const Reddo2dPackSettings s_packer = {.strip_x = 1u,
                                              .filters = {1u, 1u},
                                              .atlas_extension = ".atlas",
                                              .limit_memory = 1u,
-                                             .current_project = 1u};
+                                             .current_project = 1u,
+                                             .separator = "_"};
 
 // the defaults of an export of Spine, for the formats that share them
 static const Reddo2dExportSettings s_defaults = {.nonessential = 1u,
@@ -515,6 +529,12 @@ static unsigned int setting_rows_read(SpineImport *import, unsigned int object, 
 // The settings of the JSON of `import` into those of `args`. The answer is REDDO2D_READ, or a refusal
 static unsigned int setting_file_read(const Reddo2dExportSettingsCfg *args, SpineImport *import)
 {
+    if (args->packer != NULL)
+    {
+        // the rows of the packer hold no packer
+        unsigned int none = 0u;
+        return setting_rows_read(import, 0u, &s_packer_table, REDDO2D_FORMAT_JSON, args->packer, &none);
+    }
     const unsigned int node = spine_member(import, 0u, "class");
     unsigned int format = REDDO2D_FORMATS;
     unsigned int answer =
@@ -573,7 +593,8 @@ static unsigned int setting_json_read(const Reddo2dExportSettingsCfg *args)
     return answer;
 }
 
-unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args)
+// the settings of the call `args` read from any form of JSON, as reddo2d_export_settings_read gives it
+static unsigned int setting_text_read(const Reddo2dExportSettingsCfg *args)
 {
     if (args->length > SETTING_FILE_BYTES)
     {
@@ -604,6 +625,18 @@ unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args)
     }
     platform_text_ended(&json);
     return answer;
+}
+
+unsigned int reddo2d_export_settings_read(const Reddo2dExportSettingsCfg *args)
+{
+    Reddo2dExportSettingsCfg read = *args;
+    read.packer = NULL;
+    return setting_text_read(&read);
+}
+
+unsigned int reddo2d_export_settings_packer_read(const Reddo2dExportSettingsCfg *args)
+{
+    return setting_text_read(args);
 }
 
 // the terminated text `text`, shorter than `room` bytes, in quotes
@@ -654,7 +687,7 @@ static void setting_rows_put(SpineWrite *write, const SettingTable *table, unsig
     for (unsigned int at = 0u; at < table->count; at += 1u)
     {
         const SettingRow *const row = &table->rows[at];
-        if ((row->formats & SETTING_BIT(format)) == 0u)
+        if (((row->formats & SETTING_BIT(format)) == 0u) || (row->read_alone != 0u))
         {
             continue;
         }

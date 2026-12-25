@@ -121,7 +121,10 @@ static void packer_checked(void)
     begun(REDDO2D_FORMAT_JSON);
     cli_check(row_of("Pack Settings") == R2D_SKELETON_EXPORT_ROWS, "with no Pack, the dialog has no Pack Settings");
     pressed("Pack");
-    cli_check(row_of("Pack Settings") != R2D_SKELETON_EXPORT_ROWS, "with Pack, the dialog has Pack Settings");
+    cli_check((row_of("Pack Settings") != R2D_SKELETON_EXPORT_ROWS) &&
+                  (row_of("Pack source") != R2D_SKELETON_EXPORT_ROWS) &&
+                  (row_of("Pack target") != R2D_SKELETON_EXPORT_ROWS),
+              "with Pack, the dialog has the source, the target and Pack Settings");
     cli_check((pack_row_of("Rotation") != R2D_SKELETON_EXPORT_ROWS) &&
                   (pack_row_of("JPG quality") == R2D_SKELETON_EXPORT_ROWS) &&
                   (pack_row_of("Bleed") == R2D_SKELETON_EXPORT_ROWS),

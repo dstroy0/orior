@@ -39,6 +39,12 @@ typedef struct Reddo2dExportCfg Reddo2dExportCfg;
 // packer, and NULL is those that Spine starts from (pack_settings.h). An image past the most size of a page is
 // REDDO2D_TOO_LARGE at the line of its attachment.
 //
+// A `project` that is not NULL is the name of the atlas in place of `<skeleton>`. With `pack_source` at
+// REDDO2D_PACK_FOLDERS, each PNG file and each JPEG file of the folder of the art goes into the atlas. The `pack.json`
+// files of that folder change the settings (folder_images.h). An SVG file is no folder, and its groups go in as for the
+// attachments.
+//
+//
 //
 // Spine has no inline shapes. With `pack` at 1, a region of them goes out as a region of an image, with one pixel for
 // each unit. The name of the image is the skin, the `slot` and the name of the attachment. With no Pack, such a region
@@ -72,6 +78,16 @@ unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args);
 // reddo2d_export_rendered. The answer is that of the call
 unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args);
 
+// The images of the folder `folder` packed into the folder `out`, which is there, as Texture Packer of Spine packs
+// them. The atlas has the name `project`. `packer_read` has the settings, and a `pack.json` of a folder changes them
+// (folder_images.h). The `projects` files at `projects_read` are skeletons. An image that a mesh of them shows keeps
+// the box of the UVs of that mesh.
+//
+// The cells come from `owner` and go back before the call returns, and `sheet` holds each skeleton in turn. The answer
+// is REDDO2D_READ, or a refusal of a folder, of a skeleton or of the pack. The path of its file goes into
+// `refused_out`, of REDDO2D_ART_PATH bytes, its line into `line_out`, and its step into `step_out`
+unsigned int reddo2d_export_folder(const Reddo2dExportCfg *args);
+
 struct Reddo2dExportCfg
 {
     const char *text;
@@ -82,6 +98,11 @@ struct Reddo2dExportCfg
     unsigned int clean;
     unsigned int pack;
     const Reddo2dPackSettings *packer_read;
+    unsigned int pack_source;
+    const char *project;
+    const char *const *projects_read;
+    unsigned int projects;
+    char *refused_out;
     int pretty;
     unsigned int data_format;
     int essential;
@@ -105,12 +126,14 @@ typedef struct
     unsigned int (*data)(const Reddo2dExportCfg *args);
     unsigned int (*rendered)(const Reddo2dExportCfg *args);
     unsigned int (*ran)(const Reddo2dExportCfg *args);
+    unsigned int (*folder)(const Reddo2dExportCfg *args);
 } Reddo2dExportNs;
-EMBED_TABLE_LAYOUT(Reddo2dExportNs, data, rendered, ran);
+EMBED_TABLE_LAYOUT(Reddo2dExportNs, data, rendered, ran, folder);
 EMBED_TABLE_STORAGE Reddo2dExportNs reddo2d_export EMBED_UNUSED = {
     .data = reddo2d_export_data,
     .rendered = reddo2d_export_rendered,
     .ran = reddo2d_export_ran,
+    .folder = reddo2d_export_folder,
 };
 
 #endif

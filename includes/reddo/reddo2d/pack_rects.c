@@ -171,7 +171,7 @@ static PackTrial pack_tried(Pack *pack, unsigned int width, unsigned int order)
         const embed_u32 widths[2] = {rect->width + pack->padding[0], rect->height + pack->padding[0]};
         const embed_u32 heights[2] = {rect->height + pack->padding[1], rect->width + pack->padding[1]};
         embed_u32 segment[2] = {pack->skyline.segments, pack->skyline.segments};
-        for (unsigned int way = 0u; way < (turns ? 2u : 1u); way += 1u)
+        for (unsigned int way = 0u; way < ((turns && (rect->upright == 0u)) ? 2u : 1u); way += 1u)
         {
             segment[way] = EMBED_CALL(compositor_skyline.fit, SkylineCfg, .skyline_read = &pack->skyline,
                                       .width = widths[way], .height = heights[way], .x_out = &x[way], .y_out = &y[way]);

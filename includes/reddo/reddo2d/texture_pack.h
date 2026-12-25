@@ -19,7 +19,8 @@ typedef struct Reddo2dTexturePackCfg Reddo2dTexturePackCfg;
 
 // An image of a pack. The caller gives its size and what stays of it. `kept` is a box that stays whole: its left, its
 // top, its right and its foot, all 0 for none. A mesh keeps the box of its UVs. `covered` is 1 where the covered pixels
-// stay too, as a region needs them.
+// stay too, as a region needs them. `patch` is 1 for a ninepatch, which keeps its whitespace and does not turn.
+//
 //
 // The pack gives the box that stays, its page and its place there. `page` is REDDO2D_NONE for an image that Ignore
 // blank images leaves out. `turned` is 1 where the image stands turned by 90 degrees against the clock, with its right
@@ -30,6 +31,7 @@ typedef struct
     unsigned int height;
     unsigned int kept[4];
     unsigned int covered;
+    unsigned int patch;
     unsigned int left;
     unsigned int top;
     unsigned int trim_width;

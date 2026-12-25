@@ -127,14 +127,16 @@ static int export_written(const char *path, const char *out, const Reddo2dExport
     }
     unsigned int line = 0u;
     unsigned int step = REDDO2D_SHEET_SKELETON;
+    char name[REDDO2D_CHAIN_BYTES];
+    const int named = EMBED_CALL(r2d_path_stemmed, R2dPathCfg, .path = path, .name_out = name);
     PlatformText notes;
     platform_text_begun(&notes, R2D_EXPORT_NOTES, (unsigned int)R2D_EXPORT_OWNER->place, PLATFORM_TIER_MOVABLE);
     // the text is under 64 MiB, as the read checks, and fits an unsigned int
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = (unsigned int)got,
-                              .folder = folder, .out = out, .settings_read = settings, .skin = REDDO2D_NONE,
-                              .sheet = &s_sheet, .owner = R2D_EXPORT_OWNER, .line_out = &line, .step_out = &step,
-                              .notes_out = &notes)
+                              .folder = folder, .out = out, .settings_read = settings, .project = named ? name : NULL,
+                              .skin = REDDO2D_NONE, .sheet = &s_sheet, .owner = R2D_EXPORT_OWNER, .line_out = &line,
+                              .step_out = &step, .notes_out = &notes)
                  : answer;
     export_warned(path, &notes);
     platform_text_ended(&notes);

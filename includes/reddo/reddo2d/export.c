@@ -233,6 +233,8 @@ unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args)
         each.clean = settings->clean;
         each.pack = settings->pack;
         each.packer_read = &settings->packer;
+        each.pack_source = settings->pack_source;
+        each.project = (settings->pack_target == REDDO2D_PACK_SINGLE) ? args->project : NULL;
         each.pretty = settings->pretty != 0u;
         each.data_format = settings->data_format;
         each.essential = settings->nonessential == 0u;
