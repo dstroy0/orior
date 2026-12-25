@@ -12,8 +12,10 @@
 #define GROUND_SQUARE 31
 #define GROUND_SQUARE_AT 50
 // the alphas of the checkers and of the gradient that the theme gives
-#define GROUND_CHECKERS_ALPHA 0x50u
+#define GROUND_CHECKERS_ALPHA 0x0cu
 #define GROUND_GRADIENT_ALPHA 0x30u
+// the alpha of the lines of the origin, in the line color of the theme
+#define GROUND_ORIGIN_ALPHA 0x50u
 
 // the color `at` of the background as the raster takes it, or the color `first` of the theme
 static Color ground_color(unsigned int at, Color first)
@@ -56,7 +58,7 @@ static void ground_origin_draw(const SkeletonviewCtx *args)
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = args->work,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = lines[at], .other = area),
-                   .color = args->work->palette->line);
+                   .color = (args->work->palette->line & 0xffffffu) | (GROUND_ORIGIN_ALPHA << 24u));
     }
 }
 
