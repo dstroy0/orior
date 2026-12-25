@@ -64,6 +64,8 @@
 #include "skeleton_tree_edit.h"
 #include "skeleton_tree_row.h"
 #include "skeleton_value_field.h"
+#include "skeleton_weight_act.h"
+#include "skeleton_weight_list.h"
 
 typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 
@@ -547,19 +549,6 @@ typedef struct
     const R2dSkeletonReplaceRow *row;
 } R2dSkeletonReplaceShown;
 
-// The actions of the Weights view of Spine, in the order of its buttons, and their count. The value NONE stands for no
-// open options
-#define R2D_SKELETON_WEIGHTS_BIND 0u
-#define R2D_SKELETON_WEIGHTS_REMOVE 1u
-#define R2D_SKELETON_WEIGHTS_AUTO 2u
-#define R2D_SKELETON_WEIGHTS_SMOOTH 3u
-#define R2D_SKELETON_WEIGHTS_PRUNE 4u
-#define R2D_SKELETON_WEIGHTS_WELD 5u
-#define R2D_SKELETON_WEIGHTS_SWAP 6u
-#define R2D_SKELETON_WEIGHTS_UPDATE 7u
-#define R2D_SKELETON_WEIGHTS_ACTIONS 8u
-#define R2D_SKELETON_WEIGHTS_NONE 0xffffffffu
-
 // What takes the next press in the viewport or the tree: nothing of the pane, a bone for Bind, or the attachment for
 // Bind. Weld takes the attachment that gives its weights
 #define R2D_SKELETON_WEIGHTS_IDLE 0u
@@ -594,23 +583,6 @@ typedef struct
 #define R2D_SKELETON_WEIGHTS_STAYS 0u
 #define R2D_SKELETON_WEIGHTS_WRITES 1u
 #define R2D_SKELETON_WEIGHTS_BOXES 2u
-
-// A bone of the bones list. First come its name, the line of its statement from 1, and its place in the bones of the
-// attachment. Then come 1 where the selection
-// of the list has it, and 1 where it has a lock. Then comes whether a vertex has a weight on it. Last come whether a
-// selected vertex gives a weight, that weight from 0 to 1, and 1 where the selected vertices differ
-typedef struct
-{
-    const char *name;
-    unsigned int line;
-    unsigned int bone;
-    unsigned int picked;
-    unsigned int locked;
-    unsigned int has;
-    unsigned int weighs;
-    float weight;
-    unsigned int mixed;
-} R2dSkeletonWeightsRow;
 
 // An attachment of the selection that the Weights tool works on. It has its weights, its `slot`, and the place of each
 // of its bones in the bones list from 1. The place is 0 for a bone that an attachment of the selection does not have
