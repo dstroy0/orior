@@ -16,7 +16,7 @@
 // The source compiles here too, under stand-ins. A far end's loop runs in this process on standard handles of the
 // case's own. They read frames that the case wrote, and write the answers into a buffer of the case's. The pool's
 // guard refuses the cell that a case names. Every other pipe and cell is the tree's own
-#include "includes/command_line/command_line_base.h"
+#include "includes/program/command_line/command_line_base.h"
 #include "ui/cli/src/comms/sessions.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

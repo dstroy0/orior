@@ -19,7 +19,7 @@
  *       invisible. The bench prints the floor beside every verdict.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_hex.h"
 #include "bench_tally.h"

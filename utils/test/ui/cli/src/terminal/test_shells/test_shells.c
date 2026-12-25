@@ -20,15 +20,15 @@
 // to its file; and the panel's menu, Split Terminal displayed on while a shell is beside the one displayed, opened
 // where it was asked for
 #include "embed_types.h"
-#include "includes/pool/pool.h"
-#include "includes/editor/document.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
+#include "includes/develop/terminal/shells.h"
+#include "includes/develop/terminal/terminal_tabs.h"
+#include "includes/develop/terminal/xterm.h"
+#include "includes/program/machine/state.h"
 #include "ui/cli/src/editor/pages.h"
-#include "includes/editor/view.h"
-#include "includes/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"
-#include "includes/terminal/shells.h"
-#include "includes/terminal/terminal_tabs.h"
-#include "includes/terminal/xterm.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static TerminalXterm s_xterm;

@@ -3,7 +3,7 @@
 #ifndef BLOSC_H
 #define BLOSC_H
 
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

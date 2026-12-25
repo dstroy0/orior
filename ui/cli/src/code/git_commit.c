@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_commit.c: the commit of chosen files, whole or in part, with one commit in each repository that holds some. It
 // also marks a file in conflict after a merge as resolved, and puts back a file as the last commit had it
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "git_internal.h"
 

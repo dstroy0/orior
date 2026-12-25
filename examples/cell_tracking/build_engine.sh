@@ -40,12 +40,12 @@ echo "  architectures: $ARCHES"
 
 rm -f "$LIBRARY"
 
-EXACT_ROOT="${ORIOR_EXACT_ROOT:-$ENGINE/../../../includes/exact_types/integers}"
+EXACT_ROOT="${ORIOR_EXACT_ROOT:-$ENGINE/../../../includes/base/exact_types/integers}"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$ENGINE"/engine_config_*.h)"
 [ -n "$RESIDUAL_LIMBS" ] || { echo "  build failed: no ENGINE_RESIDUAL_LIMBS in engine_config_*.h"; exit 1; }
 QUESTION_LIMBS=$((RESIDUAL_LIMBS + 1))
-RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/engine/record/record.h)"
-[ -n "$RECORD_LIMBS" ] || { echo "  build failed: no ENGINE_RECORD_LIMBS_MAX in includes/engine/record/record.h"; exit 1; }
+RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/compute/engine/record/record.h)"
+[ -n "$RECORD_LIMBS" ] || { echo "  build failed: no ENGINE_RECORD_LIMBS_MAX in includes/compute/engine/record/record.h"; exit 1; }
 [ "$RECORD_LIMBS" -gt "$QUESTION_LIMBS" ] && QUESTION_LIMBS="$RECORD_LIMBS"
 FITTED_LIMBS=1
 while [ "$FITTED_LIMBS" -lt "$QUESTION_LIMBS" ]; do
@@ -63,16 +63,16 @@ DEFINES=(-DBODY_OVERLAP_BUILD_DLL=1 -DHEAVIEST_MATCHING_BUILD_DLL=1
          -DSHIFT_AGREEMENT_BUILD_DLL=1)
 MODULES=(../includes/formats/stack ../includes/file_defs/krep
          ../includes/codecs/kcr cu/engine/analysis/tower
-         ../includes/instrument/entropy_history cu/engine/analysis/keymath
+         ../includes/compute/instrument/entropy_history cu/engine/analysis/keymath
          cu/engine/analysis/key_schedule
-         cu/engine/analysis/cycle cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat
+         cu/engine/analysis/cycle cu/engine/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat
          ../includes/file_defs/klq cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
-         ../includes/codecs/obsignatio ../includes/entry
+         ../includes/codecs/obsignatio ../includes/compute/entry
          cu/engine/analysis/residual cu/engine/nbody/max_tree
          cu/engine/nbody/flatten cu/engine/nbody/grow
-         ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double
+         ../includes/base/exact_types/integerfloats/double_fields ../includes/base/exact_types/integerfloats/decimal_double
          cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching
-         cu/engine/analysis/shift_agreement ../includes/period cu/engine/analysis/period
+         cu/engine/analysis/shift_agreement ../includes/compute/period cu/engine/analysis/period
          )
 INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate ../includes/codecs/deflate
         ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc ../includes/formats/tiff ../includes/formats/hdf5
@@ -92,7 +92,7 @@ done
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../ui/cli/toolchain_where.sh"
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
-source "$ENGINE/../../../includes/exact_types/exact_types.sh"
+source "$ENGINE/../../../includes/base/exact_types/exact_types.sh"
 # every device compile of the program, the device line among them, compiles with no fused multiply-add
 EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
@@ -100,17 +100,17 @@ EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
-                cu/engine/nbody/max_tree cu/engine/analysis/cycle ../includes/instrument/noise_detector ../includes/codecs/tower \
+                cu/engine/nbody/max_tree cu/engine/analysis/cycle ../includes/compute/instrument/noise_detector ../includes/codecs/tower \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
-                ../includes/exact_types/integerfloats/double_fields \
-                ../includes/exact_types/integerfloats/decimal_double ../includes/exact_types/integers/exact_record \
+                ../includes/base/exact_types/integerfloats/double_fields \
+                ../includes/base/exact_types/integerfloats/decimal_double ../includes/base/exact_types/integers/exact_record \
                 "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/instrument/entropy_history/entropy_history.c")
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/period/period.c")
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/instrument/entropy_history/entropy_history.c")
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/period/period.c")
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer"/*.c "$ENGINE/../../../includes/file_defs/ksg/ksg_seal.c" "$ENGINE/../../../includes/file_defs/ksg/ksg_writing.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c"
     "${EXACT_TYPES_PLATFORM_LIBRARY[@]}")

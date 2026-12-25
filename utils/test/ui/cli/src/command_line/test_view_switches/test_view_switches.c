@@ -6,9 +6,9 @@
 //
 // Each switch takes its word, turns with no word, and saves its setting. A setting gives a switch its state, and a
 // start gives each switch its first state
-#include "includes/command_line/command_line.h"
-#include "includes/command_line/saved_setting.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/command_line/saved_setting.h"
 #include "ui/cli/src/command_line/view_switches.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -10,9 +10,9 @@
 #include "skeletonview.h"
 #include "viewpanels.h"
 
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/editor/view.h"
-#include "../../../includes/raster/raster_smooth.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/develop/editor/view.h"
+#include "../../../includes/graphics/raster/raster_smooth.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/tree_rows.h"

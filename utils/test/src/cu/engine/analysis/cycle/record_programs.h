@@ -8,7 +8,7 @@
 // inputs are drawn from: every test that draws them in the same order draws the same atoms, and the
 // digest that two parts' lines compare. It compiles as C and as C++
 
-#include "../../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"

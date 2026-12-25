@@ -4,7 +4,7 @@
 // each drawn from the CLI's texts and numbers. Also its presses, passed to the CLI
 #include "requests.h"
 
-#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../cli/src/requests/requests.h"
 
 typedef struct

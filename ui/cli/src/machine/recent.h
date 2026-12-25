@@ -6,7 +6,7 @@
 // `recent.commands`, a line an entry, as each push changes it (recent.c)
 #ifndef RECENT_H
 #define RECENT_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliRecentCfg CliRecentCfg;

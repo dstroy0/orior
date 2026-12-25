@@ -8,7 +8,7 @@
 // for a moment what the viewport shows. With its check off, the pane shows no ghosts
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the width of the pane and the height of its frame at the scale 1
 #define OUTLINE_WIDTH 340

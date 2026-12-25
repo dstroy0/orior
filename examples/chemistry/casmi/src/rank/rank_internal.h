@@ -5,8 +5,8 @@
 #ifndef CASMI_RANK_INTERNAL_H
 #define CASMI_RANK_INTERNAL_H
 
-#include "../../../../../includes/exact_types/integers/exact_integer.h"
-#include "../../../../../includes/exact_types/integers/exact_record/exact_record.h"
+#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
+#include "../../../../../includes/base/exact_types/integers/exact_record/exact_record.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"

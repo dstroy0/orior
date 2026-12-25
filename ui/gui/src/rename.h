@@ -5,7 +5,7 @@
 // key and all text go to the box first while it is open, and a press off it closes it (rename.c)
 #ifndef GUI_WINDOW_RENAME_H
 #define GUI_WINDOW_RENAME_H
-#include "../../../includes/editor/document.h"
+#include "../../../includes/develop/editor/document.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
 #include "embed_dispatch_layout.h"

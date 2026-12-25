@@ -10,7 +10,7 @@
 // pixels of the page times the scale (window_frame.c)
 #ifndef FRAME_H
 #define FRAME_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct FrameScaleCfg FrameScaleCfg;

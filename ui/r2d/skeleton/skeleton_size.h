@@ -4,7 +4,7 @@
 // the value that it starts with. Preferences sets them, and the views take them (skeleton_size.c)
 #ifndef R2D_SKELETON_SIZE_H
 #define R2D_SKELETON_SIZE_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 
 // The settings, the first two in unscaled pixels. The first is the height of a row of the Dopesheet and of the Graph.
 // The second is the way that a depth of the tree steps in. The third is the size of the bones in the viewport, in

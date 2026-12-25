@@ -4,7 +4,7 @@
 // one table. Each call reads the table that its caller gives and holds no state (skeleton_deform.c)
 #ifndef R2D_SKELETON_DEFORM_H
 #define R2D_SKELETON_DEFORM_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/pose.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 

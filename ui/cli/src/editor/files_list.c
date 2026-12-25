@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_list.c: a folder's entries, less what the explorer's patterns hide. Each has a mark where the tree's ignore
 // files leave it out. Also an archive, and a folder within one, that lists what the archive contains
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/code/symbols.h"
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../remote/remote_tree.h"
 #include "archive.h"

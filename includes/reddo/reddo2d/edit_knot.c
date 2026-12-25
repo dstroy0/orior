@@ -12,7 +12,7 @@
 // of its edge in the same way
 #include "edit_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the places on each curve that the find of the Create tool looks at, the ends left out
 #define EDIT_KNOT_STEPS 64u

@@ -24,10 +24,10 @@ build_stamp navier_stokes
 SIMS_CU="$SRC/sims/cu"
 source "$SRC/../ui/cli/toolchain_where.sh"
 source "$SRC/../includes/file_defs/file_defs.sh"
-source "$SRC/../includes/exact_types/exact_types.sh"
-NO_ROUNDING="$SRC/../includes/exact_types/integers"
+source "$SRC/../includes/base/exact_types/exact_types.sh"
+NO_ROUNDING="$SRC/../includes/base/exact_types/integers"
 CFG_JSON="$SRC/../includes/formats/cfg_json"
-DAEMON_DIRECTORY="$SRC/../includes/tessera"
+DAEMON_DIRECTORY="$SRC/../includes/compute/tessera"
 OBSIGNATIO="$SRC/../includes/codecs/obsignatio"
 OBSIGNATIO_CU="$SRC/../includes/codecs/obsignatio"
 

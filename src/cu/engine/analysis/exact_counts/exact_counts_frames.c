@@ -6,12 +6,12 @@
 // total of each column follows. Each is an integer of bits, exact.
 //
 //     exact_counts <frames.u16le> <width> <height> <first frame> <frames>
+#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/codecs/inflate/inflate.h"
 #include "../../../../../includes/codecs/kcr/kcr_codec.h"
 #include "../../../../../includes/codecs/tower/tower_lifting.h"
-#include "../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../includes/compute/instrument/noise_detector/noise_detector_static.h"
 #include "../../../../../includes/formats/dicom/dicom.h"
-#include "../../../../../includes/instrument/noise_detector/noise_detector_static.h"
 #include "../../../../../includes/platform/platform.h"
 #include "exact_counts.h"
 

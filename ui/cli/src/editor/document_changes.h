@@ -10,7 +10,7 @@
 // its mark on the line above them (document_changes.c)
 #ifndef DOCUMENT_CHANGES_H
 #define DOCUMENT_CHANGES_H
-#include "../../../../includes/editor/document.h"
+#include "../../../../includes/develop/editor/document.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliChangeCfg CliChangeCfg;

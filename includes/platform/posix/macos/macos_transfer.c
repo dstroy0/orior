@@ -6,9 +6,9 @@
 // sendmsg's control headers and pread are POSIX, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../messages/messages.h"
-#include "../../../system_calls/system_calls.h"
-#include "../../../transfer/transfer.h"
+#include "../../../base/system_calls/system_calls.h"
+#include "../../../network/transfer/transfer.h"
+#include "../../../text/messages/messages.h"
 #include "../posix_systems.h"
 
 #if defined(__APPLE__)

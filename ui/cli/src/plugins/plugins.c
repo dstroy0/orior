@@ -3,12 +3,12 @@
 // plugins.c: the plugins found, those that come with orior and the reader's. Also the language that each file opens as.
 // Then a script plugin's code, read from its folder for the reader's plugin, and built into the program for one that
 // comes with orior. Last, a name as an id
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"

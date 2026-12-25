@@ -4,7 +4,7 @@
 // interface takes seconds and page pixels.
 #include "ground.h"
 
-#include "../arith/arith.h"
+#include "../base/arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 
 // which lattice instances the grounds took, a bit each

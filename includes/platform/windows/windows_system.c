@@ -3,9 +3,9 @@
 // windows_system.c: what the command line asks of Windows itself. Its randomness and its folder for temporary files.
 // An event that a started process inherits, by which the call interrupts ipykernel. The time that the machine started,
 // and the log in of the user
-#include "../../pool/pool.h"
-#include "../../system_calls/query_calls.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
 #include "../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

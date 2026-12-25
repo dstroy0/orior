@@ -9,7 +9,7 @@
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the steps between two numbers of the ruler, in frames, from the least
 #define SHEET_STEPS 9u

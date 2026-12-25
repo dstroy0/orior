@@ -9,10 +9,10 @@ MODULE_CU="$(cd "$TEST/../../../../../../../src/cu/engine/nbody/max_tree" && pwd
 TOP="$(cd "$MODULE/../../../../.." && pwd)"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 build_stamp max_tree_test
 
-EXACT_ROOT="${ORIOR_EXACT_ROOT:-$TOP/includes/exact_types/integers}"
+EXACT_ROOT="${ORIOR_EXACT_ROOT:-$TOP/includes/base/exact_types/integers}"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$TOP/src/cu/engine"/engine_config_*.h)"
 [ -n "$RESIDUAL_LIMBS" ] || { echo "  build failed: no ENGINE_RESIDUAL_LIMBS in engine_config_*.h"; exit 1; }
 FITTED_LIMBS=1

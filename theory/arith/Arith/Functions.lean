@@ -3,7 +3,7 @@ import Arith.Format
 /-!
 # arith, the functions of arith.c in the model
 
-Each definition here has the steps of the function of `includes/arith/arith.c` of the same name. Each double operation
+Each definition here has the steps of the function of `includes/base/arith/arith.c` of the same name. Each double operation
 is the operation of `binary64` on the bits, and each literal is the double nearest the decimal that the C writes. A
 constant expression of the C, as `1.0 / 6.0`, is the operation on the two literals, as the compiler folds it.
 

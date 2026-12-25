@@ -3,9 +3,9 @@
 // remote_host.c: the far end of the remote mode. The host holds the sessions and takes each connection to the session
 // that its hello names. The serve passes the standard streams of what ssh runs through to the host (remote.h)
 #include "../../../../includes/codecs/blake3/blake3.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../scripts/scripts.h"
 #include "remote_internal.h"
 #include "remote_programs.h"

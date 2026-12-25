@@ -14,10 +14,10 @@
 // with its bytes. The cases run in source order. The case of the mover is last, because the
 // pool does not start again once the case sets the option
 #include "embed_types.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/code/symbols.h"
-#include "includes/plugins/plugins.h"
-#include "includes/pool/pool.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/code/symbols.h"
+#include "includes/program/plugins/plugins.h"
+#include "includes/base/pool/pool.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/files.h"

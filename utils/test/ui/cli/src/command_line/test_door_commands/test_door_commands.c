@@ -5,10 +5,10 @@
 // ui/cli/src/command_line/door_commands.c
 //
 // The sessions, the door macros, the door's answer and the notices are stand-ins that write down what they get
-#include "includes/command_line/command_line.h"
-#include "includes/editor/document.h"
-#include "includes/machine/reach.h"
-#include "includes/messages/messages.h"
+#include "includes/develop/editor/document.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/machine/reach.h"
+#include "includes/text/messages/messages.h"
 #include "includes/window/input_event.h"
 #include "ui/cli/src/command_line/door_commands.h"
 #include "ui/cli/src/comms/macro.h"

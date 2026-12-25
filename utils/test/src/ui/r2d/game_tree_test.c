@@ -12,7 +12,7 @@
 //
 // The eye goes off and on as the hand does, and the key H does it for the selection. The Scene draws no row whose eye
 // is off. Shift and H isolate the selection until they end that
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"

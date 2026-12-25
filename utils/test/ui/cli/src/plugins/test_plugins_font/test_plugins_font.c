@@ -3,10 +3,10 @@
 // test_plugins_font.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/plugins/plugins_font.c
-#include "includes/font/font_input.h"
-#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/graphics/font/font_input.h"
+#include "includes/program/plugins/plugins.h"
 #include "ui/cli/src/comms/entry.h"
-#include "includes/plugins/plugins.h"
 #include "ui/cli/src/scripts/scripts.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

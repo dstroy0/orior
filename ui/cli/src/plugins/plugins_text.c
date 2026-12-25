@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_text.c: a plugin arranged as its file arranges it, a sample in its language, and the plugin written to a
 // folder of its own
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/messages/messages.h"
 
 // the widest line of a plugin's file as the call lays it out
 #define CLI_WIDE 110ULL

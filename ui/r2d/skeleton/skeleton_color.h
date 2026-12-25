@@ -4,7 +4,7 @@
 // one comes back. The calls hold no state (skeleton_color.c)
 #ifndef R2D_SKELETON_COLOR_H
 #define R2D_SKELETON_COLOR_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "skeleton_number.h"
 
 // The Slot Color view of Spine. Its numbers are the hue, the saturation and the brightness, then red, green, blue and

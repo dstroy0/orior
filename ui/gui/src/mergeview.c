@@ -5,9 +5,9 @@
 // text, passed to the CLI's merge
 #include "mergeview.h"
 
-#include "../../../includes/command_line/command_line.h"
-#include "../../../includes/glass/glass.h"
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/graphics/glass/glass.h"
+#include "../../../includes/program/command_line/command_line.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../cli/src/code/merge_view.h"
 
 typedef struct

@@ -5,8 +5,8 @@
 #ifndef LNG_INTERNAL_H
 #define LNG_INTERNAL_H
 #include "../../includes/file_defs/klang/klang.h"
-#include "../../includes/parsers/who.h"
 #include "../../includes/platform/platform.h"
+#include "../../includes/text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "lng.h"
 #include "memoria_operor/memoria_operor.h"

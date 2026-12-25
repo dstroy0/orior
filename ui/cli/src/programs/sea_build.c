@@ -3,12 +3,12 @@
 // sea_build.c: a script built into a single executable of Node's. From Node 25.5 that is by `node --build-sea`, and
 // before it by Node's documented steps. The call writes node's copy in pieces from its mapping, and never reads node
 // whole
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/executables/executables.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/sea/sea.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/executables/executables.h"
+#include "../../../../includes/develop/sea/sea.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the max bytes of a script read, and the max modules outside Node reported

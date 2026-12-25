@@ -17,7 +17,7 @@
 #ifndef BENCH_NATURE_SCORE_H
 #define BENCH_NATURE_SCORE_H
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"

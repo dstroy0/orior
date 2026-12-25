@@ -6,7 +6,7 @@
 //
 // The cases call the watch of the system through the library, as each system builds its own. Thus they hold on macOS
 // and Windows too, where the system's calls refuse a root that does not fit
-#include "includes/command_line/command_line_base.h"
+#include "includes/program/command_line/command_line_base.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

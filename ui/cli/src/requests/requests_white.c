@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_white.c: the white characters of a file of requests, as Rust's char::is_whitespace has them. Also a part
 // trimmed of them as Rust's str::trim trims it, and a text of a pool
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "requests_internal.h"
 
 const char *cli_requests_text(const CliRequestsPoolCtx *args)

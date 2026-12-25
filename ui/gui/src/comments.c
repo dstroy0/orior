@@ -5,9 +5,9 @@
 // order of their ids (forge_comments.h)
 #include "comments.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/command_line/commands.h"
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/commands.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../cli/src/code/forge_comments.h"
 #include "../../cli/src/code/review_comments.h"
 #include "explorer.h"

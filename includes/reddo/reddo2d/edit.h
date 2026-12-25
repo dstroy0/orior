@@ -19,7 +19,7 @@
 // a key that it leaves out goes at its end (edit.c)
 #ifndef REDDO2D_EDIT_H
 #define REDDO2D_EDIT_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "pose.h"
 #include "verba_scribo/verba_linea.h"
 

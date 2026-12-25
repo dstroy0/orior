@@ -9,11 +9,11 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../.." && pwd)"
 CODEGEN="$TOP/src/cu/engine/rmc"
 CODEGEN_CU="$TOP/src/cu/engine/rmc"
-CODEGEN_CU_2="$TOP/includes/parsers"
+CODEGEN_CU_2="$TOP/includes/text/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 # the check is a program of the platform, which writes its lines through MMgr's line
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 build_stamp web_check
 
 BINARY="$OUT/web_check"

@@ -5,7 +5,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera.h"
 
-#include "../../../../../../includes/period/period.h"
+#include "../../../../../../includes/compute/period/period.h"
 
 #define POWER_KEY 0x504F574552ULL
 

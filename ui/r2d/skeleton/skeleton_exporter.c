@@ -7,8 +7,8 @@
 // The rows and the values of the settings are in skeleton_export.c, and the pack and the unpack in skeleton_packer.c
 #include "skeleton_exporter.h"
 
-#include "../../../includes/editor/document.h"
-#include "../../../includes/system_calls/system_calls.h"
+#include "../../../includes/base/system_calls/system_calls.h"
+#include "../../../includes/develop/editor/document.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"

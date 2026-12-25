@@ -6,7 +6,7 @@
 // With no selection, the inspector shows the rows of the line of each given head statement. It shows one empty row for
 // each head statement that no line gives. Enter on such a row writes its line after the statement `game`, and one undo
 // takes the line back. The last row is the Current Pixel Ratio, which takes no edit
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"

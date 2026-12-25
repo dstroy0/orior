@@ -11,7 +11,7 @@
 // (forge_comments.c)
 #ifndef CLI_FORGE_COMMENTS_H
 #define CLI_FORGE_COMMENTS_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 // The bytes of a comment's text, of its id and of its thread's id, each with its end. An id is `P` and the number of

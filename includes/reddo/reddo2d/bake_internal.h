@@ -11,7 +11,7 @@
 #ifndef REDDO2D_BAKE_INTERNAL_H
 #define REDDO2D_BAKE_INTERNAL_H
 #include "../../codecs/blake3/blake3.h"
-#include "../../compositor/compositor.h"
+#include "../../graphics/compositor/compositor.h"
 #include "../../platform/platform.h"
 #include "bake.h"
 #include "pose.h"

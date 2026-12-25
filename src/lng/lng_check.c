@@ -7,7 +7,7 @@
 //
 // The check prints each defect, and the run exits 1 where it finds one. A finding does not fail the run. The run exits
 // 2 where it cannot read a table, the schema or gnascor, or where a text passes the bound of its record
-#include "../../includes/error_frame/error_note.h"
+#include "../../includes/base/error_frame/error_note.h"
 #include "lng_internal.h"
 
 #define LNG_SCHEMA "src/cu/engine/rmc/machine_ir_types.h"

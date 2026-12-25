@@ -38,7 +38,7 @@ done
 rm -f "$BINARY"
 # the test is a program of the platform, and links MMgr's line with the platform (exact_types_platform_link)
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 exact_types_device_platform_link || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=(-I "$EMBEDDED_TYPES" "${FILE_DEFS_MMGR_FLAGS[@]}")
 exact_types_split_link "$BINARY" "$TEST/atomic_device_test.cu" "${PLATFORM_LINK[@]}"

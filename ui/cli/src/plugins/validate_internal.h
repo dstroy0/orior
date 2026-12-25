@@ -4,11 +4,11 @@
 // one validation reads into, the code, the prover's messages and the findings
 #ifndef VALIDATE_INTERNAL_H
 #define VALIDATE_INTERNAL_H
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 #include "validate.h"
 

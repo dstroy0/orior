@@ -9,7 +9,7 @@
 //
 // A slot with a body in the ragdoll of the instance turns its capsules onto the bone of the ragdoll. The draw records
 // each capsule (scene_draw.c), and the casters take their shapes from the same places (scene_light.c)
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "scene_internal.h"
 
 // the greatest place in 16.16 that 32 bits hold

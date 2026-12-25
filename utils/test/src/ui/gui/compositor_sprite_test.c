@@ -9,8 +9,8 @@
 // The lamps read the normal map and the mask of a sprite through its matrix. Its normals turn with it. A region with
 // the diagonal flip has the pixels, the normals and the mask of the sprite of the same turn. Last, sprites of many
 // matrices draw, and each pixel is the texel that a lamp reads there
-#include "../../../../../includes/compositor/compositor.h"
-#include "../../../../../includes/compositor/compositor_internal.h"
+#include "../../../../../includes/graphics/compositor/compositor.h"
+#include "../../../../../includes/graphics/compositor/compositor_internal.h"
 #include "../cli/cli_check.h"
 
 #define TEST_WIDTH 128u

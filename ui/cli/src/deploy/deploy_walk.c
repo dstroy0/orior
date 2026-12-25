@@ -3,9 +3,9 @@
 // deploy_walk.c: a walk of the folder that a deployment sends. It finds each file that it sends, with its mode and the
 // hash of its bytes. Also each file and folder that its patterns leave out, with the pattern that leaves it out. The
 // call sorts each list by path
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../text/digest.h"
 #include "../text/sort.h"

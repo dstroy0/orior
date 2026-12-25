@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_pages.c: a file opened paged. The code reads its index behind the page, and its lines from the disk and from the
 // lines written over it. That is for the page and for the walk of its colors
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/file_paging/file_paging.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/file_paging/file_paging.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "files.h"
 #include "pages.h"

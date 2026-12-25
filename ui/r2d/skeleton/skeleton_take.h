@@ -4,7 +4,7 @@
 // take that its caller gives and holds no state (skeleton_take.c)
 #ifndef R2D_SKELETON_TAKE_H
 #define R2D_SKELETON_TAKE_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/platform/platform_pool.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"

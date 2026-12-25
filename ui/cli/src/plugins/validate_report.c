@@ -5,7 +5,7 @@
 // theorem rests on past the trusted ones, and the verdict
 #include "validate_internal.h"
 
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the bytes of a limit written as `<name> <value>`

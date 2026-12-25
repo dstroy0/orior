@@ -3,12 +3,12 @@
 // test_review_compare.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/review_compare.c
-#include "ui/cli/src/code/review_internal.h"
-#include "includes/code/symbols.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/editor/files_internal.h"
-#include "includes/json_tree/json_tree.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/code/symbols.h"
+#include "includes/text/json_tree/json_tree.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/code/review_internal.h"
+#include "ui/cli/src/editor/files_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The test's share: the review's, refused while s_refused holds, as where the pool refuses its cell

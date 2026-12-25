@@ -3,13 +3,13 @@
 // recording_replay.c: where the replay goes and what it stops at. That is a step forward or back, a stop at a
 // breakpoint or a raise, and a frame's last step. Also the reported stop, the paths that it compares, and a frame as a
 // stack frame
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "../tests/test_runs.h"
 #include "recording.h"
 

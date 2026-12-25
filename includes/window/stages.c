@@ -7,7 +7,7 @@
 
 #include "block.h"
 
-#include "../command_line/command_line_base.h"
+#include "../program/command_line/command_line_base.h"
 
 // the slats' shares and their reveals as last read, which the numbers run on from
 typedef struct

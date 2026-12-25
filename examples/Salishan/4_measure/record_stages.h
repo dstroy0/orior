@@ -25,7 +25,7 @@
 #ifndef RECORD_STAGES_H
 #define RECORD_STAGES_H
 
-#include "../../../includes/error_frame/error_note.h"
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"

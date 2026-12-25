@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_read.c: a file read for the editor: its text where it is text, and its first bytes where it is not. Also a
 // larger text, read a window of whole lines at a time
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../preview/latex_pictures.h"
 #include "../preview/preview.h"

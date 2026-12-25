@@ -3,9 +3,9 @@
 // command_line_menus.c: a menu at the command line. That is its commands, each marked where it acts in the window. Also
 // the jobs of a menu of jobs, or their subjects where it splits them. Then a job of a menu of jobs, named after its
 // subject where the menu splits them. It shows as the window shows it when the reader chooses it
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the max groups one menu of jobs names

@@ -16,10 +16,10 @@
 // git_written.c
 #ifndef GIT_H
 #define GIT_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliGitRootCfg CliGitRootCfg;

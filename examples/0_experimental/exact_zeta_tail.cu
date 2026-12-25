@@ -27,12 +27,12 @@
 // of L hex limbs follow, the records of the device. The last line is "host 1" where the same program on the host
 // gives the records of the device word for word, else "host 0". The host runs it on the exact integer library.
 
-#include "../../includes/exact_types/integers/exact_integer.h"
+#include "../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../includes/error_frame/error_note.h"
+#include "../../includes/base/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"

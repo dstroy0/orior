@@ -5,7 +5,7 @@
 // tree. The clone and the picker each push a record on a ring as they end, and the step of the view takes it
 #include "project_commands.h"
 
-#include "../../../../includes/command_line/saved_setting.h"
+#include "../../../../includes/program/command_line/saved_setting.h"
 #include "view_opens.h"
 
 #include "../code/git.h"
@@ -14,13 +14,13 @@
 #include "../editor/files.h"
 #include "../plugins/templates.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/system_calls/system_calls.h"
+#include "../../../../includes/base/system_calls/system_calls.h"
+#include "../../../../includes/base/ticket_order/ticket_order.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/ticket_order/ticket_order.h"
 
 // what the commands ask of the view, and the call that wakes it
 static unsigned int s_wish;

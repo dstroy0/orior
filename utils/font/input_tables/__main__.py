@@ -1,7 +1,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# The key tables of a font (includes/font/font_format.md). The call is `python -I utils/font/input_tables <font.pen>`.
+# The key tables of a font (includes/graphics/font/font_format.md). The call is `python -I utils/font/input_tables <font.pen>`.
 # It puts the input blocks at the end of the font in place of the ones that it holds.
 #
 # The inputs are kana and zhuyin, which commit each sign as it is whole. Then Hangul, whose jamo compose into

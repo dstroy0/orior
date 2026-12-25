@@ -7,7 +7,7 @@
 // device with an index that pairs every body with the one time-step record, run again on the host, and each record
 // decoded and checked against the arithmetic done directly. The test is one job on the device's tessera daemon,
 // submitted before the program is loaded onto the device.
-#include "../../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"

@@ -4,7 +4,7 @@
 // numbers of its shape, in the units of the element. Then it puts the shape in the table of shapes. A size of 0 draws
 // nothing, and a size below 0 is a refusal. A step also opens the layer of its element where the element needs one
 // (svg_element.c)
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "svg_internal.h"
 
 unsigned int svg_layer_opened(const SvgStep *step, const SvgLayerAsk *ask)

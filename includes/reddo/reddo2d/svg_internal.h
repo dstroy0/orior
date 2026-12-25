@@ -5,7 +5,7 @@
 // property. The SVG read's own sources alone include this (svg_color.c, svg_sheet.c, svg_style.c, svg_property.c)
 #ifndef REDDO2D_SVG_INTERNAL_H
 #define REDDO2D_SVG_INTERNAL_H
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "svg.h"

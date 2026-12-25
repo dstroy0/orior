@@ -11,8 +11,8 @@
 // that each file could run, for the run to put together (test_runs.c)
 #ifndef TEST_RUNS_H
 #define TEST_RUNS_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliTestRunsRootCfg CliTestRunsRootCfg;

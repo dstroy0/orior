@@ -4,7 +4,7 @@
 // The calls hold no state, and the caller has the glide (skeleton_glide.c)
 #ifndef R2D_SKELETON_GLIDE_H
 #define R2D_SKELETON_GLIDE_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 
 typedef struct R2dSkeletonGlideCfg R2dSkeletonGlideCfg;
 

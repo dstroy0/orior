@@ -4,9 +4,9 @@
 // alone. The state machine is in db_pane.c.
 #ifndef DATABASES_DB_PANE_CELLS_H
 #define DATABASES_DB_PANE_CELLS_H
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

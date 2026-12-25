@@ -5,10 +5,10 @@
 // menu, its command and its words, each ended by a 0. A send keeps a cursor, the macro, the step and the round, and
 // sends one step through the sessions at a time
 #include "macro.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "sessions.h"
 
 // A macro: whether its record is in use, its name, and the steps and where each starts in the bytes. Also the bytes in

@@ -8,14 +8,14 @@
 // menus take it to mean (menubar.c).
 #ifndef WINDOW_MENUBAR_H
 #define WINDOW_MENUBAR_H
-#include "../../../includes/window/hits.h"
-#include "../command_line/commands.h"
-#include "../menubar/menubar_calls.h"
-#include "../window_thread/window_thread_calls.h"
+#include "../program/command_line/commands.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
+#include "hits.h"
+#include "menubar/menubar_calls.h"
 #include "palette.h"
+#include "window_thread/window_thread_calls.h"
 
 typedef struct WindowMenubarBarCfg WindowMenubarBarCfg;
 typedef struct WindowMenubarGlyphsFrameXCfg WindowMenubarGlyphsFrameXCfg;

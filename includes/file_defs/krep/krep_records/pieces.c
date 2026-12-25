@@ -3,8 +3,8 @@
 // pieces.c: the order of the file as pieces of ids, as the pages of the command line keep a file. It
 // holds the place of a record by its id, the read of its words, and the piece that holds a place. It also holds the
 // pieces built again, the walk, and the put, the add, the drop and the set of a record
-#include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
+#include "../../../text/parsers/who.h"
 #include "krep_records_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

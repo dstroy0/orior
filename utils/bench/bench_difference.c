@@ -41,7 +41,7 @@
  * bench refuses, and does not report a null that it did not earn.
  */
 
-#include "../../includes/error_frame/error_note.h"
+#include "../../includes/base/error_frame/error_note.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 

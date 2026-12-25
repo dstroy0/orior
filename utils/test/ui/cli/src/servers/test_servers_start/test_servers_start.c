@@ -4,10 +4,10 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/servers/servers_start.c
 #include "embed_atomic.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/job_ring/job_ring.h"
-#include "includes/servers/servers_internal.h"
-#include "includes/toolchains/toolchains.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/job_ring/job_ring.h"
+#include "includes/develop/servers/servers_internal.h"
+#include "includes/develop/toolchains/toolchains.h"
 #include "ui/cli/src/builds/compile_db.h"
 #include "ui/cli/src/machine/overseer.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

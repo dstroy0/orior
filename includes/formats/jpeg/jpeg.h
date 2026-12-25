@@ -6,7 +6,7 @@
 // opaque (jpeg.c)
 #ifndef JPEG_H
 #define JPEG_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 

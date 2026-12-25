@@ -4,13 +4,13 @@
 // the count of every put. A change of the count reads the head again. A new sheet of the file reads the rows of the
 // tree and the Dopesheet from the text of the view. It also reads the frame on show and its bones once
 #include "skeleton_editor.h"
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/codecs/blake3/blake3.h"
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/command_line/command_line_base_calls.h"
-#include "../../../includes/editor/document.h"
-#include "../../../includes/editor/view.h"
+#include "../../../includes/develop/editor/document.h"
+#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../includes/reddo/reddo2d/art.h"
 #include "../../../includes/reddo/reddo2d/box_select.h"
 #include "../../../includes/reddo/reddo2d/dopesheet_row.h"

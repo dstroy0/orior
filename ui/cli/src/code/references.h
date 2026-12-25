@@ -6,7 +6,7 @@
 // (cli_references.c)
 #ifndef CLI_REFERENCES_H
 #define CLI_REFERENCES_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 
 // the max bytes of a reference row's text with its end, and the rows: a file, and a reference under it
 #define CLI_REFERENCES_ROW_TEXT 1024u

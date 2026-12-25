@@ -11,7 +11,7 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/fits_read_check"
 mkdir -p "$OUT/files"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/fits_read_check" "$HERE/fits_read_check.c" "$TOP/includes/formats/fits/fits.c" \
     "$TOP/includes/formats/fits/fits_tiles.c" "$TOP/includes/codecs/rice/rice.c" "$TOP/includes/codecs/plio/plio.c" \

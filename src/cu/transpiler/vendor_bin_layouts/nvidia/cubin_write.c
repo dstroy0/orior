@@ -6,7 +6,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../../../includes/parsers/line_read.h"
+#include "../../../../../includes/text/parsers/line_read.h"
 #include "../container_write.h"
 
 // the layout of a cubin, in the folder of this file in the tree that the build used, read once for each process. The

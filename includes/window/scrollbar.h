@@ -11,7 +11,7 @@
 // all that a frame works out (scrollbar.c)
 #ifndef WINDOW_SCROLLBAR_H
 #define WINDOW_SCROLLBAR_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "palette.h"
 

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tls_libssl.c: TLS through the system's libssl on Linux and the other Unix systems. The program finds the calls in
 // the library as it runs, and the build links none of it
-#include "../../../job_ring/job_ring.h"
-#include "../../../messages/messages.h"
-#include "../../../system_calls/system_calls.h"
-#include "../../../tls/tls.h"
+#include "../../../base/job_ring/job_ring.h"
+#include "../../../base/system_calls/system_calls.h"
+#include "../../../network/tls/tls.h"
+#include "../../../text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

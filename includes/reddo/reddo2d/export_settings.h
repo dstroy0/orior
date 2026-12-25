@@ -9,8 +9,8 @@
 // members
 #ifndef REDDO2D_EXPORT_SETTINGS_H
 #define REDDO2D_EXPORT_SETTINGS_H
+#include "../../graphics/raster/raster.h"
 #include "../../platform/platform.h"
-#include "../../raster/raster.h"
 #include "art.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"

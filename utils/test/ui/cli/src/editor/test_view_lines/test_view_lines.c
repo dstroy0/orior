@@ -9,10 +9,10 @@
 //
 // The source compiles here too, under a stand-in of the pool's guard that refuses the temporary cell a case names. A
 // case can fill the movable tier, and give it back
-#include "includes/editor/document.h"
-#include "includes/editor/view.h"
-#include "includes/plugins/plugins.h"
-#include "includes/pool/pool.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/plugins/plugins.h"
 #include "ui/cli/src/editor/pages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

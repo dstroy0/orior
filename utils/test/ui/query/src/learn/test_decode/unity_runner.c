@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/messages/messages.h"
-#include "includes/system_calls/query_internal.h"
-#include "includes/system_calls/query_loops.h"
+#include "includes/text/messages/messages.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

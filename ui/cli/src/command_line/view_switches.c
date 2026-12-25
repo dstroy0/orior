@@ -4,11 +4,11 @@
 // setting names it. A command turns its switch by its word, or to the other state with no word, and saves the setting
 #include "view_switches.h"
 
-#include "../../../../includes/command_line/saved_setting.h"
+#include "../../../../includes/program/command_line/saved_setting.h"
 #include "item_commands.h"
 #include "pane_commands.h"
 
-#include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/program/command_line/command_line.h"
 
 #define SWITCHES 24u
 

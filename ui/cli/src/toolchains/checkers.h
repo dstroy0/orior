@@ -15,7 +15,7 @@
 // checkers_read.c)
 #ifndef CHECKERS_H
 #define CHECKERS_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCheckersOutCfg CliCheckersOutCfg;

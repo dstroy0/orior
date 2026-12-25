@@ -5,8 +5,8 @@
 // Requests view's head and rows, with the presses passed to its table
 #include "comms.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/comms/comms.h"
+#include "../../../includes/network/comms/comms.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "requests.h"
 
 typedef struct

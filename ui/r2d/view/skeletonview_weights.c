@@ -20,7 +20,7 @@
 // Strength, Size and Feather. The slider Influence limit gives the most bones of a vertex with no problem
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/edit_weights.h"
 #include "../../../includes/window/input_event.h"
 

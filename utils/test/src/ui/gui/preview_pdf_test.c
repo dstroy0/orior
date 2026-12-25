@@ -8,8 +8,8 @@
 // A sample goes out through the command of the CLI. It has text, math, rules, frames, pictures, a drawing and
 // characters that its faces do not hold. Each research paper of the tree goes out into the folder of the check, and the
 // PDF beside the paper stays as it is
-#include "../../../../../includes/arith/arith.h"
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/base/arith/arith.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/formats/pdf/pdf.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/faces.h"

@@ -10,9 +10,9 @@
 // system reports a written file and a new one. A poll of the tree finds what changed since the last poll. An entry that
 // the patterns of the watch hide still marks its folder changed as it comes or goes. The watch leaves out the whole
 // write of a hidden file
-#include "includes/error_frame/error_note.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/job_ring/job_ring.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/error_frame/error_note.h"
+#include "includes/base/job_ring/job_ring.h"
 #include "ui/cli/src/editor/watch_internal.h"
 #include "ui/cli/src/text/patterns.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

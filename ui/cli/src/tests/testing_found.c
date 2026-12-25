@@ -8,8 +8,8 @@
 // The tree's Python files are its files with names as the rules name a test file. They are outside the folders that the
 // call does not search, and inside the rules' folders where they name any. They go in the order of their paths. Its
 // Rust tests follow them
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../code/symbols_internal.h"
 #include "../editor/files.h"
 #include "cargo_tests.h"

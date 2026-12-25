@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../includes/exact_types/integers/arm.h"
+#include "../../includes/base/exact_types/integers/arm.h"
 #include "../../includes/platform/platform.h"
 #include "embed_types.h"
 #if defined(ORIOR_EXACT_HAVE_CUDA) && ORIOR_EXACT_HAVE_CUDA
-#include "../../includes/exact_types/integers/arm_cuda.h"
+#include "../../includes/base/exact_types/integers/arm_cuda.h"
 #endif
 
 #include "cellularum_laboro/cellularum_laboro.h"

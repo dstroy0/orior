@@ -13,7 +13,7 @@ NAME="${1:-}"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp "$NAME"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
@@ -33,7 +33,7 @@ CU_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"
 exact_types_device_line || exit 1
 OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 # the math of the host comes from arith
-shared_objects_built C_WORDS "${EXACT_TYPES_PLATFORM[@]}" "$TOP/includes/arith/arith.c" || exit 1
+shared_objects_built C_WORDS "${EXACT_TYPES_PLATFORM[@]}" "$TOP/includes/base/arith/arith.c" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 exact_types_split_built CU_WORDS "$HERE/$NAME.cu" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")

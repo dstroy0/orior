@@ -4,7 +4,7 @@
 // again with no raster to measure alone. Thus one set of rules serves both
 #include "panel.h"
 
-#include "../utf8/utf8.h"
+#include "../text/utf8/utf8.h"
 #include "frame.h"
 
 // What a layout holds as it runs: where it draws, the width, the scale, and the x of the pen on the current line.

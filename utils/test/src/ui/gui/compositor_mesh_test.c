@@ -8,8 +8,8 @@
 // The call multiplies a texel by its alpha where the image does not. A whole texel has an alpha of 255, and a
 // kept texel puts its four channels in the place of the pixel. A count that is no multiple of 3, a place past the
 // vertices, or a vertex past 65535 pixels draws nothing
-#include "../../../../../includes/compositor/compositor.h"
-#include "../../../../../includes/raster/raster_smooth.h"
+#include "../../../../../includes/graphics/compositor/compositor.h"
+#include "../../../../../includes/graphics/raster/raster_smooth.h"
 #include "../cli/cli_check.h"
 
 #define TEST_SIDE 16u

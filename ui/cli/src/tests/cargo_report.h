@@ -5,8 +5,8 @@
 // package's paths start from (cargo_report.c)
 #ifndef CARGO_REPORT_H
 #define CARGO_REPORT_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCargoReportSizeCfg CliCargoReportSizeCfg;

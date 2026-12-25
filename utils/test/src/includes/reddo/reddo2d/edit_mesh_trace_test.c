@@ -3,7 +3,7 @@
 // edit_mesh_trace_test.c: the check of Trace. Each case draws an image, and the hull must hold each corner of each full
 // pixel of it. The hull has the count of vertices of Detail at most, and it makes triangles. The check of the edge loop
 // selection comes last
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_mesh.h"
 #include "../../../ui/cli/cli_check.h"

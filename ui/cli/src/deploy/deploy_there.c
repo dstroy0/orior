@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy_there.c: the hashes of the files a place has, and of those last sent there as the record stored in orior's
 // own folder has them
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../text/digest.h"
 #include "../text/sort.h"

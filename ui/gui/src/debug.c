@@ -4,7 +4,7 @@
 // and the field. Also its rows. The call lays out each from what the debug module answers, and composes nothing here
 #include "debug.h"
 
-#include "../../../includes/debug/debug_pane.h"
+#include "../../../includes/develop/debug/debug_pane.h"
 #include "../../../includes/window/icons.h"
 
 typedef struct

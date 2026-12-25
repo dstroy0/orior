@@ -4,7 +4,7 @@
 // lays out each from what the Profile pane module answers, and composes nothing here
 #include "profile.h"
 
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../cli/src/debug/profile_pane.h"
 
 typedef struct

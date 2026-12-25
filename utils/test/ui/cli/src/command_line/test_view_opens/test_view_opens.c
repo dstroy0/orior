@@ -7,8 +7,8 @@
 // A command leaves its file for the view once. The settings of the tree are a file of the tree, and the release notes
 // are a file of a mount. A step with no problem leaves no file. The steps through the problems, and past a file that
 // does not open, are in window_test.c, which reports problems as a server does
-#include "includes/command_line/command_line.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/program/command_line/command_line.h"
 #include "ui/cli/src/command_line/view_opens.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

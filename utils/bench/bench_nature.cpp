@@ -30,7 +30,7 @@
  *       0.9213.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_load_limit.h"
 #include "cellularum_laboro/cellularum_laboro.h"

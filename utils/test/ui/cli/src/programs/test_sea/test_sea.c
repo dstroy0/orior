@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_sea.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/sea/sea.c
+// includes/develop/sea/sea.c
 //
 // Its cases come from the first suite test_sea.
 //
 // test_sea.c: Node single executables: a script's modules from outside Node are named, the fuse flips once, a PE
 // signature at the end is removed, and an ELF note goes in a loaded segment past the others
-#include "includes/sea/sea.h"
+#include "includes/develop/sea/sea.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define SIGNATURE_ENTRY (0x98u + 112u + 32u)

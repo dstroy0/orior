@@ -3,7 +3,7 @@
 // skeleton_toast.h: a toast of Spine, with its text and its time. The calls hold no state (skeleton_toast.c)
 #ifndef R2D_SKELETON_TOAST_H
 #define R2D_SKELETON_TOAST_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 
 typedef struct R2dSkeletonToastCfg R2dSkeletonToastCfg;
 

@@ -3,9 +3,9 @@
 // deploy_tar.c: the tar stream that a machine's files go in, written to a file. Each file is a ustar header and its
 // bytes, with its mode and the given time. A path longer than a ustar header holds goes in a PAX header before it. Two
 // blocks of zeros come after the last file
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"

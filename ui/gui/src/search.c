@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // search.c: the Search pane's field, choices, set, report and rows as the search pane lists them
 #include "search.h"
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/messages/messages.h"
 
-#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/editor/files.h"
 #include "explorer.h"

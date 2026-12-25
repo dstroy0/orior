@@ -8,7 +8,7 @@
 // key
 #include "metrics.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"

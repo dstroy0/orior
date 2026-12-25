@@ -13,7 +13,7 @@
  * @note The test also times the free arm against the in order arm on both corpora and prints the ratio.
  *       The ratio is a measurement on this machine, and the test does not assert it.
  */
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/platform/platform.h"
 #include "anchor_sift.h"
 #include "embed_types.h"

@@ -3,7 +3,7 @@
 // blend_mode.c: the mix of two colors by a blend mode. The modes up to exclusion, and the three of Aseprite, mix each
 // channel alone. The modes from hue to luminosity mix the light and the saturation of the two colors
 #include "blend_mode.h"
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the light of a color, red, green and blue, as the compositing of the W3C weighs it
 EMBED_INLINE float blend_light(const float *color)

@@ -4,7 +4,7 @@
 // them to each call. The icon thus draws at each size (path_icon.c)
 #ifndef WINDOW_PATH_ICON_H
 #define WINDOW_PATH_ICON_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 

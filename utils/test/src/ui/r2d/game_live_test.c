@@ -4,7 +4,7 @@
 // the Inspector follow the instances of the world. A drag of a gizmo and an edit of a row move the instance in the
 // world, and the text of the game stays. The end of the play puts each instance back. In the Game, a handle also goes
 // with a view of another size
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"

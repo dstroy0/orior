@@ -8,8 +8,8 @@
 // list reads the references table each time that it draws (reference_peek.h)
 #include "reference_peek.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
 

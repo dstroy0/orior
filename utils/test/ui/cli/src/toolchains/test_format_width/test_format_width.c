@@ -8,12 +8,12 @@
 //
 // test_format.c: formatting: each formatter names a language, a width is read from each formatter's own settings, and a
 // file's language is the window's
-#include "includes/pool/pool.h"
-#include "includes/messages/messages.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/toolchains/toolchains.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
-#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The tool of a language, as the case's JSON gives it where the case gives one. Else it is the manifest's own

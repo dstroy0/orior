@@ -19,7 +19,7 @@ source "$TOP/includes/file_defs/file_defs.sh"
 INTERFACE="$TOP/src/cu/transpiler/lstar/interface"
 CODEGEN="$TOP/src/cu/engine/rmc"
 CODEGEN_CU="$TOP/src/cu/engine/rmc"
-CODEGEN_CU_2="$TOP/includes/parsers"
+CODEGEN_CU_2="$TOP/includes/text/parsers"
 CUBIN="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp interface_sass_test
@@ -64,7 +64,7 @@ OBJECTS=()
 # the formats' objects, which the PTX probe links too: its ruleset reader reads a ruleset's .ksc as the run stores it
 # (qry_member.h). The probe is a program of the platform, and links MMgr's line with the platform
 # (exact_types_platform_link)
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 exact_types_device_platform_link || exit 1
 declare -A FORMAT_SOURCE=()
 for source in "${FILE_DEFS_FORMATS[@]}"; do
@@ -107,12 +107,12 @@ EXACT_TYPES_PROGRAM_FLAGS=(-I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" "${FI
 exact_types_split_link "$PROBE" "$TEST_CU"/interface_ptx_probe_{questions,runs,main}.cu "$TEST_CU/ptx_target.cu" "${CODEGEN_SOURCES[@]}" "${FORMAT_OBJECTS[@]}" "${PLATFORM_LINK[@]}"
 [ -f "$PROBE" ] || { echo "  build failed: the PTX probe did not build"; exit 1; }
 
-# The carrier of the run channel and the cross of its airlock, from the sources that includes/tools/tools.c names for
+# The carrier of the run channel and the cross of its airlock, from the sources that includes/develop/tools/tools.c names for
 # them. The carrier is a program of the device. The cross is a program of the host, and the vendor reads through it each
 # code before the part gets it
 NVIDIA="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia"
 LAYOUTS="$TOP/src/cu/transpiler/vendor_bin_layouts"
-TESSERA="$TOP/includes/tessera"
+TESSERA="$TOP/includes/compute/tessera"
 EXACT_TYPES_PROGRAM_FLAGS=("${FILE_DEFS_MMGR_FLAGS[@]}")
 exact_types_device_program "$OUT/orior_cubin_run" "$NVIDIA/cubin_run.c" "$NVIDIA"/cubin_run/*.c \
     "$TOP/includes/platform/windows/windows_mmio_read.c" "$TOP/includes/platform/windows/windows_driver_events.c" \
@@ -135,7 +135,7 @@ CROSS="$OUT/orior_measuring_stick_query"
 [ -f "$CROSS.exe" ] && CROSS="$CROSS.exe"
 TABLE="$TOP/src/cu/transpiler/lstar/protocol/table"
 FIRST="${ARCHES%% *}"
-# the words of the carrier, of its pop and of its cross, as includes/learn/pairs.c puts them (query_pairs_words_add)
+# the words of the carrier, of its pop and of its cross, as includes/compute/learn/pairs.c puts them (query_pairs_words_add)
 CARRIED=(--carrier "$CARRIER" --faulted "$TABLE/$FIRST.faulted.txt" --gated gated.txt "$TABLE/$FIRST.khw"
     "$NVIDIA/elf64_nvidia.tsv"
     --pop "$CARRIER" --dry --diff-output-against-vendor --faulted "$TABLE/$FIRST.faulted.txt" "$TABLE/$FIRST.khw"

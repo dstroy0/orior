@@ -48,6 +48,9 @@
 // vendor runs in a gate mode or a final mode. The gate mode stores every place of the kernel whole under its own
 // encoding. Thus the gate reads a question against what the part already ran. The final mode stores at the end
 // only the forms that the part named.
+#include "../../../../../../includes/compute/transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
+#include "../../../../../../includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
+#include "../../../../../../includes/compute/transpiler/transpiler_wide_relation/transpiler_wide_relation_calls.h"
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../../../../../../includes/file_defs/khw/khw_write/khw_write.h"
@@ -55,12 +58,9 @@
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/file_defs/vendor_writer_run.h"
-#include "../../../../../../includes/parsers/line_read.h"
-#include "../../../../../../includes/parsers/who.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
-#include "../../../../../../includes/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
-#include "../../../../../../includes/transpiler/transpiler_wide_relation/transpiler_wide_relation_calls.h"
+#include "../../../../../../includes/text/parsers/line_read.h"
+#include "../../../../../../includes/text/parsers/who.h"
 #include "../../../vendor_bin_layouts/container_layout.h"
 #include "../../../vendor_bin_layouts/nvidia/cubin_safe.h"
 #include "../../../vendor_bin_layouts/nvidia/sass_machine.h"

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // review_text.c: the measures that the review takes of a text. They are its whitespace at either end, the lines that
 // two texts both contain, and whether a text calls a name
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/files_internal.h"
 #include "review_internal.h"

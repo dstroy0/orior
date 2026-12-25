@@ -4,7 +4,7 @@
 // The split jumps over the blanks and over each word with one span. A quoted word ends at the next quote. The tables
 // of words and of keys are short, and a find walks them as the atlas walks its words (atlas_read.c)
 #include "statement.h"
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

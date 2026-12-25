@@ -3,7 +3,7 @@
 // edit_bone_parent_test.c: the check of Set Parent of a bone. Each case gives the bone, its new parent, and the whole
 // text that the move must give. The new text must read, with the bone at the line of the call. The bone must have the
 // same matrix in the world before and after the move
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"

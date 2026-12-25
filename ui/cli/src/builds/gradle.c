@@ -8,7 +8,7 @@
 //
 // The call reads one script into a cell of its own, and does not read a script larger than CLI_GRADLE_TEXT. Its
 // classes, blocks and stray braces are cells at the sizes that it gives, and go back as its reader ends.
-#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "gradle_internal.h"
 

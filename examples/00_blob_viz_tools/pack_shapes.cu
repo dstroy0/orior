@@ -23,10 +23,10 @@
  * length is not.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
-#include "../../includes/error_frame/error_note.h"
+#include "../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"

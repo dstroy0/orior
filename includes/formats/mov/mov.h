@@ -11,7 +11,7 @@
 // - The head goes into its place last, as it holds the size of all the data (mov.c)
 #ifndef MOV_H
 #define MOV_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct MovCfg MovCfg;

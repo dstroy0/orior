@@ -6,10 +6,10 @@
 //
 // A command line finds the window on its tree, and the window answers. The first command line that finds the interface
 // of a window closed takes away the file of that window. On POSIX, only its owner can read the stored file
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/comms/comms.h"
-#include "includes/comms/interface.h"
-#include "includes/machine/reach.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/network/comms/comms.h"
+#include "includes/network/comms/interface.h"
+#include "includes/program/machine/reach.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #if !defined(_WIN32)

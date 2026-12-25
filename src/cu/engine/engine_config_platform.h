@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_config_platform.h: targets, the double's fields and helpers. The error codes and the error frame come from
-// includes/error_frame (engine_config.h includes the parts in order)
+// includes/base/error_frame (engine_config.h includes the parts in order)
 #ifndef ENGINE_CONFIG_PLATFORM_H
 #define ENGINE_CONFIG_PLATFORM_H
 
-#include "../../../includes/error_frame/error_frame.h"
+#include "../../../includes/base/error_frame/error_frame.h"
 #include "../../../includes/platform/platform.h"
 #include "embed_types.h"
 

@@ -8,7 +8,7 @@
 // shows no physics
 #ifndef R2D_SKELETON_PHYSICS_H
 #define R2D_SKELETON_PHYSICS_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/pose.h"
 
 typedef struct R2dSkeletonPhysicsCfg R2dSkeletonPhysicsCfg;

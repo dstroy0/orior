@@ -6,11 +6,11 @@
 //
 // The source compiles here with stand-ins for the views, the document and git. Thus a case says which view is on
 // display and whether git reads its file. The history takes one cell while it is on, and gives it back
-#include "includes/command_line/command_line.h"
-#include "includes/editor/document.h"
-#include "includes/editor/view.h"
-#include "includes/messages/messages.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
 #include "includes/platform/platform.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/line_history.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

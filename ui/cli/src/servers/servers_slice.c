@@ -17,11 +17,11 @@
 // the slices. None runs while a write to a server goes on. The thread that reads a server runs them. In one, that
 // thread moves the diagnostics published of a version to the file's lines by the map of that version, or leaves
 // them out.
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/code/symbols.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // A sliced file's head as the store keeps it. It holds its view's first and last lines, how many lines open regions,

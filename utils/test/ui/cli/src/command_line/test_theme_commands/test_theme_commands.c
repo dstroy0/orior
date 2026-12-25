@@ -6,13 +6,13 @@
 //
 // The clipboard, the PNG reader and the folder of the settings are stand-ins. The settings go into a folder of the
 // test, and no case writes the settings of the reader
-#include "includes/command_line/command_line.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/command_line/saved_setting.h"
+#include "includes/base/system_calls/system_calls.h"
 #include "includes/formats/png/png.h"
-#include "includes/machine/settings.h"
-#include "includes/messages/messages.h"
-#include "includes/system_calls/system_calls.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/program/command_line/saved_setting.h"
+#include "includes/program/machine/settings.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/reply.h"
 #include "includes/window/palette.h"
 #include "ui/cli/src/command_line/theme_commands.h"

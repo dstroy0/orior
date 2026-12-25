@@ -5,10 +5,10 @@
 // wait, and one worker thread takes them in the order that they came. The worker asks the host with the source
 // `server`. Where the message is a request, the worker answers the server with the host's answer, or null where the
 // host has none
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/servers/lsp.h"
-#include "../../../../includes/servers/servers.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/servers/lsp.h"
+#include "../../../../includes/develop/servers/servers.h"
 #include "scripts_internal.h"
 
 // the most messages that wait, as a shift, and the most bytes of the host's answer to one

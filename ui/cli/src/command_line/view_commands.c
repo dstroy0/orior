@@ -5,7 +5,7 @@
 // and draws it
 #include "view_commands.h"
 
-#include "../../../../includes/command_line/saved_setting.h"
+#include "../../../../includes/program/command_line/saved_setting.h"
 #include "view_layout.h"
 
 #include "../code/diff_view.h"
@@ -17,11 +17,11 @@
 #include "../editor/quick.h"
 #include "../preview/preview.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/servers/servers.h"
+#include "../../../../includes/develop/servers/servers.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/program/machine/state.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // The state that the window reads. `asked` is 1 until a view shows the question, and `person` is 1 while a command that

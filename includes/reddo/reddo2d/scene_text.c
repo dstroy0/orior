@@ -7,8 +7,8 @@
 // A glyph goes into the atlas at the first place across a pixel, as a text draws at whole pixels. The atlas finds a
 // glyph that a word baked before, so that each glyph bakes once. Each word that a rule draws becomes a run of glyphs,
 // each with its pen from the top left of the text
-#include "../../arith/arith.h"
-#include "../../utf8/utf8.h"
+#include "../../base/arith/arith.h"
+#include "../../text/utf8/utf8.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene.h"

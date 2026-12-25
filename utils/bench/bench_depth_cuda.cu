@@ -18,7 +18,7 @@
  *       that is not the inverse would make every number below meaningless. One kernel rules it out.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_depth_score.h"
 #include "cellularum_laboro/cellularum_laboro.h"

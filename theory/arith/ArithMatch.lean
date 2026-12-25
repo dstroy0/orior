@@ -4,7 +4,7 @@ import Arith.Functions
 # The lines of match_values.c, from the Lean model
 
 Each line has the name of the function, the round and the value, in the order and the form of
-`utils/test/includes/arith/prove/match_values.c`. The inputs come from the same splitmix64 state.
+`utils/test/includes/base/arith/prove/match_values.c`. The inputs come from the same splitmix64 state.
 `harness.py arith match` compares the two outputs line by line.
 -/
 

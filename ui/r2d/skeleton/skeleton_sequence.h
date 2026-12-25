@@ -4,7 +4,7 @@
 // a typed number gives. The calls hold no state (skeleton_sequence.c)
 #ifndef R2D_SKELETON_SEQUENCE_H
 #define R2D_SKELETON_SEQUENCE_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/reddo2d.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "skeleton_key_put.h"

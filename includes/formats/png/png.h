@@ -6,7 +6,7 @@
 // pixels by their alpha. A box with no alpha is 0 (png.c)
 #ifndef PNG_H
 #define PNG_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 

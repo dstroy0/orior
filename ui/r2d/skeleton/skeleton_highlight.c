@@ -3,7 +3,7 @@
 // skeleton_highlight.c: the edges of the images that Highlight attachments shows (skeleton_highlight.h)
 #include "skeleton_highlight.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 #include "skeleton_frame_outline.h"
 

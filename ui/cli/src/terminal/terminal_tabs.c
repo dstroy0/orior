@@ -23,16 +23,16 @@
 // The terminal stores its place as a value of orior's folder TERMINAL_PLACE_REST_MS after the last change, and as the
 // window ends. The place is whether the panel is open, the tab displayed and the one beside it, the height, and each
 // tab's number and folder. The terminal reads it back as the window starts.
-#include "../../../../includes/terminal/terminal_tabs.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/terminal/terminal_tabs.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "embed_types.h"
 
-#include "../../../../includes/command_line/rings.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/rings.h"
+#include "../../../../includes/program/machine/state.h"
+#include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/pages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

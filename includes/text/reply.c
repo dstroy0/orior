@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reply.c: a JSON reply read off its bytes in one pass with no tree made, as reply.h describes
 #include "reply.h"
+#include "../base/pool/pool.h"
 #include "../formats/cfg_json/cfg_json.h"
-#include "../pool/pool.h"
 #include "text.h"
 
 int text_reply_read(const ReplyPathCfg *args)

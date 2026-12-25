@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // store.c: the record stored. It tables, writes and frees the record, finds and stores a query, and stores a sample.
 // It makes a mark, and reads a query, a sample and a path. It clears and adds the paths, and writes the text form
-#include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
+#include "../../../text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "kqr_internal.h"
 #include "memoria_operor/memoria_operor.h"

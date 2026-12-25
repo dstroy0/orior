@@ -6,8 +6,8 @@
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/editor/view.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/window/image.h"
 
 // the square of the length in the pose under which a bone has none, and the reach of the crosshair of such a bone

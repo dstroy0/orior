@@ -156,14 +156,14 @@ while IFS= read -r source; do
         */command_line/impero.c) ;;
         *) SOURCES+=("$source") ;;
     esac
-done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/includes/regexp" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" \
-              "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" "$TOP/includes/file_paging" \
-              "$TOP/includes/system_calls" "$TOP/includes/job_ring" "$TOP/includes/messages" \
-              "$TOP/includes/command_line" "$TOP/includes/container" "$TOP/includes/deploy" "$TOP/includes/executables" \
-              "$TOP/includes/install" "$TOP/includes/json_tree" "$TOP/includes/jupyter" "$TOP/includes/learn" \
-              "$TOP/includes/editor" "$TOP/includes/pool" "$TOP/includes/machine" "$TOP/includes/runner" "$TOP/includes/runs" "$TOP/includes/sea" \
-              "$TOP/includes/servers" "$TOP/includes/tessera_service" "$TOP/includes/text" "$TOP/includes/tls" \
-              "$TOP/includes/toolchains" "$TOP/includes/tools" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
+done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/base/arith" "$TOP/includes/text/regexp" "$TOP/includes/text/utf8" "$TOP/includes/develop/coverage" "$TOP/includes/graphics/font" "$TOP/includes/graphics/raster" "$TOP/includes/graphics/frame_buffer" \
+              "$TOP/includes/graphics/glass" "$TOP/includes/window" "$TOP/includes/graphics/compositor" "$TOP/includes/graphics/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" "$TOP/includes/develop/file_paging" \
+              "$TOP/includes/base/system_calls" "$TOP/includes/base/job_ring" "$TOP/includes/text/messages" \
+              "$TOP/includes/program/command_line" "$TOP/includes/develop/container" "$TOP/includes/develop/deploy" "$TOP/includes/develop/executables" \
+              "$TOP/includes/program/install" "$TOP/includes/text/json_tree" "$TOP/includes/develop/jupyter" "$TOP/includes/compute/learn" \
+              "$TOP/includes/develop/editor" "$TOP/includes/base/pool" "$TOP/includes/program/machine" "$TOP/includes/develop/runner" "$TOP/includes/develop/runs" "$TOP/includes/develop/sea" \
+              "$TOP/includes/develop/servers" "$TOP/includes/compute/tessera_service" "$TOP/includes/text" "$TOP/includes/network/tls" \
+              "$TOP/includes/develop/toolchains" "$TOP/includes/develop/tools" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
 # the calls of the command line into the system, from the folders of the platform. They are the files of each
 # system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11, the
 # pads and the sound of each system are the window's alone
@@ -180,7 +180,7 @@ for source in "$TOP/includes/file_defs/qry/writer"/*.c; do
 done
 SOURCES+=("$TOP/includes/file_defs/qry/qry_read.c" "$TOP/includes/file_defs/qry/qry_writer_files.c"
           "$TOP/includes/formats/cfg_json/cfg_json.c"
-          "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
+          "$TOP/includes/text/parsers/line_read.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
           "$TOP/includes/file_defs/ksg/ksg_writing.c")
 # the codecs of the remote link: BLAKE3 names each payload, and zstd packs it and reads it back
 SOURCES+=("$TOP/includes/codecs/blake3/blake3.c")
@@ -218,7 +218,7 @@ for source in "$TOP/includes/codecs/deflate"/*.c; do
     SOURCES+=("$source")
 done
 # the exact integers that the palette places its colors with
-for source in "$TOP/includes/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c; do
+for source in "$TOP/includes/base/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c; do
     SOURCES+=("$source")
 done
 

@@ -9,10 +9,10 @@
 #if !defined(_WIN32)
 #include "includes/platform/posix/posix_kernel.h"
 #endif
+#include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/platform/platform.h"
-#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
-#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the fixture ----

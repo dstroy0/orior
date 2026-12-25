@@ -11,10 +11,11 @@
 // with none takes the file out; a press closes a file's rows; and threads publishing while a reader steps and reads
 // every row leave the table with each file's last report
 #include "embed_atomic.h"
+#include "includes/base/pool/pool.h"
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/pool/pool.h"
+#include "includes/develop/servers/servers.h"
+#include "includes/program/command_line/command_line_base.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"
@@ -22,7 +23,6 @@
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "includes/servers/servers.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static embed_atomic_u32 s_woken;

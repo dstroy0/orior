@@ -4,7 +4,7 @@
 // and its place, and the window opens it (view_opens.c)
 #ifndef CLI_VIEW_OPENS_H
 #define CLI_VIEW_OPENS_H
-#include "../../../../includes/editor/document.h"
+#include "../../../../includes/develop/editor/document.h"
 #include "view_commands.h"
 
 // the size of a view that a command opens itself. The window gives the view its own size as it takes the view

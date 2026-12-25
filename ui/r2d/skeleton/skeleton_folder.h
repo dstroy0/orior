@@ -7,7 +7,7 @@
 // The path of a folder has its last slash, and the path of the group itself is empty
 #ifndef R2D_SKELETON_FOLDER_H
 #define R2D_SKELETON_FOLDER_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "skeleton_run.h"
 #include "skeleton_tree_row.h"

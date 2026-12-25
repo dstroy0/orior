@@ -5,7 +5,7 @@
 // the units of the skeleton, and grow with the scale of the export (export_overlay.c)
 #ifndef REDDO2D_EXPORT_OVERLAY_H
 #define REDDO2D_EXPORT_OVERLAY_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "bake.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"

@@ -27,8 +27,8 @@
 
 #include "../qry/writer/qry_member.h"
 
-#include "../../file_paging/file_paging.h"
-#include "../../parsers/who.h"
+#include "../../develop/file_paging/file_paging.h"
+#include "../../text/parsers/who.h"
 
 #ifdef __cplusplus
 extern "C"

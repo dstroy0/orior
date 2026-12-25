@@ -3,8 +3,8 @@
 // gradle_build.c: a Gradle build around a script. That is whether a word is a configuration that Gradle or the script
 // declares, and the folder of the build that a file belongs to. Also the program that runs it, and the catalogs of its
 // `gradle` folder, at max CLI_GRADLE_CATALOGS of them
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../text/sort.h"
 #include "gradle_internal.h"
 

@@ -8,7 +8,7 @@
 #include "gameview_snap.h"
 #include "gameview_tool.h"
 
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../../includes/window/icons.h"
 #include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"

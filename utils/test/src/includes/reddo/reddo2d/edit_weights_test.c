@@ -3,7 +3,7 @@
 // edit_weights_test.c: the check of the weights of an attachment. A strip of three columns lies on two bones, end to
 // end. A shape with two legs has a bone in each leg, and the gap between the legs is smaller than a leg. Each tool
 // works on the table of the weights, and the weights of each vertex add to 1 after it
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_weights.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_weights_tool.h"

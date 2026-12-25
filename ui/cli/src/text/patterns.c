@@ -3,9 +3,9 @@
 // patterns.c: the patterns of a part read from their lines, and matched against a path. Also written as git's
 // pathspecs, and stored for each part of the window
 #include "patterns.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 
 // the patterns of each part, 1 in `s_created` where the call set them, each read and set in a job of the patterns ring

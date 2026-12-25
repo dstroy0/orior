@@ -44,9 +44,9 @@ for one in $ARCHES; do
 done
 
 # the exact integer's width, fitted to the engine's widest question as the driver builds fit it
-EXACT_ROOT="$ENGINE/../../../includes/exact_types/integers"
+EXACT_ROOT="$ENGINE/../../../includes/base/exact_types/integers"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$ENGINE"/engine_config_*.h)"
-RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/engine/record/record.h)"
+RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/compute/engine/record/record.h)"
 [ -n "$RESIDUAL_LIMBS" ] && [ -n "$RECORD_LIMBS" ] || { echo "  build failed: engine_config_*.h widths"; exit 1; }
 QUESTION_LIMBS=$((RESIDUAL_LIMBS + 1))
 [ "$RECORD_LIMBS" -gt "$QUESTION_LIMBS" ] && QUESTION_LIMBS="$RECORD_LIMBS"
@@ -58,11 +58,11 @@ EXACT_DIGITS=$(( (EXACT_LIMBS * 32 * 1000 - 1) / 3322 ))
 [ "$EXACT_DIGITS" -gt 1024 ] && EXACT_DIGITS=1024
 EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
 
-MODULES=(../includes/formats/stack ../includes/file_defs/krep ../includes/codecs/kcr ../includes/entry
+MODULES=(../includes/formats/stack ../includes/file_defs/krep ../includes/codecs/kcr ../includes/compute/entry
          cu/engine/analysis/tower
-         ../includes/instrument/entropy_history ../includes/instrument/noise_detector
+         ../includes/compute/instrument/entropy_history ../includes/compute/instrument/noise_detector
          cu/engine/runtime/schedule cu/engine/analysis/keymath cu/engine/analysis/key_schedule
-         cu/engine/analysis/cycle cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
+         cu/engine/analysis/cycle cu/engine/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
          cu/engine/runtime/radix_keys
          cu/engine/analysis/unit_sweep ../includes/codecs/obsignatio cu/engine/analysis/residual
          cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands
@@ -70,8 +70,8 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep ../includes/codecs
          cu/engine/nbody/climb_machine cu/engine/nbody/body_overlap cu/engine/nbody/fingerprint
          cu/engine/nbody/print_pair cu/engine/nbody/velocity cu/engine/nbody/division cu/engine/nbody/marginal
          cu/engine/nbody/contact_side cu/engine/nbody/box_history cu/engine/nbody/heaviest_matching
-         ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double
-         ../includes/period cu/engine/analysis/period ../includes/exact_types/integers/exact_record)
+         ../includes/base/exact_types/integerfloats/double_fields ../includes/base/exact_types/integerfloats/decimal_double
+         ../includes/compute/period cu/engine/analysis/period ../includes/base/exact_types/integers/exact_record)
 INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
         ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
         ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
@@ -79,7 +79,7 @@ INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs
         ../includes/formats/parquet ../includes/formats/fits
         ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
 MODULES+=("${INGEST[@]}")
-INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/../../../includes/tessera")
+INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/../../../includes/compute/tessera")
 SOURCES=("$HERE/knee_period.cu" "$ENGINE"/engine_{record,residual,report,history}.cu)
 for module in "${MODULES[@]}"; do
     folder="$(build_path "$module")"
@@ -93,7 +93,7 @@ INCLUDES+=("${TESSERA_INCLUDES[@]}")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../ui/cli/toolchain_where.sh"
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
-source "$ENGINE/../../../includes/exact_types/exact_types.sh"
+source "$ENGINE/../../../includes/base/exact_types/exact_types.sh"
 # every device compile of the program, the device line among them, compiles with no fused multiply-add
 EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
@@ -103,16 +103,16 @@ INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement cu/engine/nbody/max_tree \
                 cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
-                ../includes/instrument/noise_detector ../includes/codecs/tower \
+                ../includes/compute/instrument/noise_detector ../includes/codecs/tower \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
-                ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
-                ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
+                ../includes/base/exact_types/integerfloats/double_fields ../includes/base/exact_types/integerfloats/decimal_double \
+                ../includes/base/exact_types/integers/exact_record "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/instrument/entropy_history/entropy_history.c")
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/period/period.c")
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/instrument/entropy_history/entropy_history.c")
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/period/period.c")
 PORTABLE_SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in

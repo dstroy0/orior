@@ -8,7 +8,7 @@
 // over the ground. The caller takes the room of the file once at the bound, before the write (jpeg_write.c)
 #ifndef JPEG_WRITE_H
 #define JPEG_WRITE_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct JpegWriteCfg JpegWriteCfg;

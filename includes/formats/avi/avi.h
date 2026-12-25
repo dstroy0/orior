@@ -12,7 +12,7 @@
 // - The head goes into its place last, as it holds the sizes of all of them (avi.c)
 #ifndef AVI_H
 #define AVI_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct AviCfg AviCfg;

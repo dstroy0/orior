@@ -3,8 +3,8 @@
 // windows_connect.c: a connection on Windows to the first address of a name that takes it. Each try has a time
 // limit, and the delay of small writes is off. The file also has a clock to the microsecond, and a socket that listens
 // on the loopback and takes connections
-#include "../../messages/messages.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../text/messages/messages.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)

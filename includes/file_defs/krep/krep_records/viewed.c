@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // viewed.c: the file as a view. It puts the rows of a table of a run together. It finds the record of the base in the
 // run or in a finished .qry. It also gathers the rows of a finished .qry, gives a text's number and compares two whos
-#include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
+#include "../../../text/parsers/who.h"
 #include "../../qry/qry_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "krep_records_internal.h"

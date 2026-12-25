@@ -3,9 +3,9 @@
 // runs.c: the Runs pane's rows as the runs listing lists them
 #include "runs.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/command_line/commands.h"
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/commands.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../cli/src/runs/qry.h"
 
 typedef struct

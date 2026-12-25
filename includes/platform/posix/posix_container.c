@@ -5,13 +5,13 @@
 // every member, first by request and then by force. They also give this process's folder, words and sockets. Each
 // system lists its processes, reads this program's path and words, and copies with raised rights in its own file
 // (linux/linux_container.c, macos/macos_container.c)
-#include "../../callback_cfg/callback_cfg.h"
-#include "../../command_line/command_line_calls.h"
-#include "../../container/container.h"
-#include "../../messages/messages.h"
-#include "../../parsers/line_read.h"
-#include "../../system_calls/query_calls.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../develop/container/container.h"
+#include "../../program/command_line/command_line_calls.h"
+#include "../../text/messages/messages.h"
+#include "../../text/parsers/line_read.h"
 #include "memoria_operor/memoria_operor.h"
 #include "posix_systems.h"
 

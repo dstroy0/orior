@@ -10,7 +10,7 @@
 // - The head goes into its place last, as it holds the bytes of all layers (psd.c)
 #ifndef PSD_H
 #define PSD_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct PsdCfg PsdCfg;

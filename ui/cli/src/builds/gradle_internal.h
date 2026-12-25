@@ -7,7 +7,7 @@
 // gradle_check.c, gradle_references.c, gradle_complete.c)
 #ifndef GRADLE_INTERNAL_H
 #define GRADLE_INTERNAL_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "builds_internal.h"
 #include "embed_dispatch_layout.h"

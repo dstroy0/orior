@@ -8,7 +8,7 @@
 // release
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the width of the pane at the scale 1, and its rows: a slider each, the buttons and the checks
 #define PLAYBACK_WIDTH 300

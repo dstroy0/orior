@@ -3,8 +3,8 @@
 // windows_tessera_run.c: tessera_run on Windows. The note of a command that runs unmeasured, and the interrupts left to
 // the command. The paths of WSL, the processors named, the records and the life of the parent. The command's start,
 // its time and its end are the platform's (platform.h)
-#include "../../engine/engine_tessera_run/engine_tessera_run_calls.h"
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
+#include "../../compute/engine/engine_tessera_run/engine_tessera_run_calls.h"
 #include "../platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -3,7 +3,7 @@
 // skeleton_number.c: the texts of the number fields of the skeleton editor, and the numbers in them
 #include "skeleton_number.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

@@ -5,13 +5,13 @@
 // functions listed. Then their symbols listed from the program. Then the symbols' instructions read by the
 // disassembler, and by Ghidra's analyzer as it runs the plugin's script. Last, the program executed. The call reports a
 // program that ends with a code other than 0, with its errors' first bytes
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/runner/runner.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "disasm_verify.h"
 
 // how long the build, each reading and Ghidra's analysis may take, in milliseconds

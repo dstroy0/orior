@@ -9,15 +9,15 @@ CYCLE="$TOP/src/cu/engine/analysis/cycle"
 CYCLE_CU="$TOP/src/cu/engine/analysis/cycle"
 CODEGEN="$TOP/src/cu/engine/rmc"
 CODEGEN_CU="$TOP/src/cu/engine/rmc"
-CODEGEN_CU_2="$TOP/includes/parsers"
+CODEGEN_CU_2="$TOP/includes/text/parsers"
 KEYMATH="$TOP/src/cu/engine/analysis/keymath"
 KEYMATH_CU="$TOP/src/cu/engine/analysis/keymath"
 KEY_SCHEDULE="$TOP/src/cu/engine/analysis/key_schedule"
 KEY_SCHEDULE_CU="$TOP/src/cu/engine/analysis/key_schedule"
-NO_ROUNDING="$TOP/includes/exact_types/integers"
+NO_ROUNDING="$TOP/includes/base/exact_types/integers"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/utils/maint/engine/tessera_build.sh"
 build_stamp record_boundary_test
@@ -64,7 +64,7 @@ esac
 exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 shared_objects_built SHARED_WORDS "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
-    "$CYCLE/cycle.c" "$TOP/includes/arith/arith.c" || exit 1
+    "$CYCLE/cycle.c" "$TOP/includes/base/arith/arith.c" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 # the test is a job on the device's tessera daemon, built beside it
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1

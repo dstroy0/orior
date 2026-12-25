@@ -7,8 +7,8 @@
 //
 // Each read of a model takes its texts as cells of its own call. It does not read a POM larger than
 // CLI_MAVEN_POM_TEXT as a parent, and leaves out properties past what the model contains
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "maven_internal.h"
 
 #include "../../../../includes/text/text.h"

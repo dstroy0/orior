@@ -3,8 +3,8 @@
 // What the max_tree_device_*.cu pieces share: its includes, types and the functions one piece calls in another
 #ifndef MAX_TREE_DEVICE_INTERNAL_H
 #define MAX_TREE_DEVICE_INTERNAL_H
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/tessera/tessera_job.h"
 #include "../../engine_config.h"
 #include "max_tree.h"
 

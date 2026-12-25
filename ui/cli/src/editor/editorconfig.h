@@ -11,7 +11,7 @@
 // any whole number between num1 and num2, as `{1..3}`
 #ifndef EDITORCONFIG_H
 #define EDITORCONFIG_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliEditorconfigPatternCfg CliEditorconfigPatternCfg;

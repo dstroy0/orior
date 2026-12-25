@@ -7,8 +7,8 @@
 // neighbors that have a color, and its alpha stays 0. A mask holds the ring of each pixel. Thus a ring reads only the
 // rings before it, and the order of the pixels changes nothing
 #include "texture_page.h"
+#include "../../graphics/raster/raster_straight.h"
 #include "../../platform/platform_pool.h"
-#include "../../raster/raster_straight.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pack_ground.h"
 

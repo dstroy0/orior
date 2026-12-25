@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds arto into build/arto/arto with cc alone. arto links the crystal's bridges in includes/entry, which are C. It
+# Builds arto into build/arto/arto with cc alone. arto links the crystal's bridges in includes/compute/entry, which are C. It
 # also links the readers of every source format, krep, the coder and the host's tower. It reads no header and links no
 # file of the engine. In place of the device it links entry_no_device.c, since arto reaches none. It lifts, lowers and
 # seals on the host, and links no C library.
@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 NAME="${ARTO_NAME:-arto}"
 PROGRAM=("$HERE/arto.c" "$HERE/arto_sieve.c")
 if [ -n "${ARTO_PROGRAM:-}" ]; then
@@ -35,9 +35,9 @@ PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
           ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet
           ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress
-          ../includes/instrument/noise_catalog)
+          ../includes/compute/instrument/noise_catalog)
 INCLUDES=(-I "$TOP/includes/codecs/crc" -I "$TOP/includes/formats/stack")
-SOURCES=("${PROGRAM[@]}" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
+SOURCES=("${PROGRAM[@]}" "$TOP/includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
 for portable in "${PORTABLE[@]}"; do
     INCLUDES+=(-I "$TOP/src/$portable")
     for source in "$TOP/src/$portable"/*.c; do
@@ -49,7 +49,7 @@ done
 SOURCES+=("$TOP/includes/file_defs/krep/disk/krep_disk.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
           "$TOP/includes/file_defs/ksg/ksg_writing.c" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
 # The period that the reader of periodic interference reads: the shared C and the host body
-SOURCES+=("$TOP/includes/period/period.c" "$TOP/includes/period/period_host.c")
+SOURCES+=("$TOP/includes/compute/period/period.c" "$TOP/includes/compute/period/period_host.c")
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*)
     # On Windows arto compiles with clang for the target of MSVC. Then lld optimizes it whole through thin LTO, as it

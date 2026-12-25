@@ -6,11 +6,11 @@
 //
 // The toolchains that impero finds, their groups, and each change to them are stand-ins, as are bash and its run. The
 // lines that the command puts out land in the case's record, each after `|out:` or `|err:`
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/command_line_internal.h"
-#include "includes/messages/messages.h"
-#include "includes/runner/runner.h"
-#include "includes/toolchains/toolchains.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/develop/toolchains/toolchains.h"
+#include "includes/program/command_line/command_line_internal.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

@@ -6,7 +6,7 @@
 // the bar's column shows that line's change (gutter.c)
 #ifndef GUI_WINDOW_GUTTER_H
 #define GUI_WINDOW_GUTTER_H
-#include "../../../includes/raster/raster.h"
+#include "../../../includes/graphics/raster/raster.h"
 #include "../../../includes/window/palette.h"
 #include "embed_dispatch_layout.h"
 typedef struct GuiGutterCfg GuiGutterCfg;

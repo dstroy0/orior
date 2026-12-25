@@ -7,7 +7,7 @@
 // word of its own. A form added to an oracle table is a form that the editor knows the next time it opens
 #ifndef DEFS_H
 #define DEFS_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDefsPathCfg CliDefsPathCfg;

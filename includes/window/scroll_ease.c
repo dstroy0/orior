@@ -3,7 +3,7 @@
 // scroll_ease.c: the steps of an eased scroll (scroll_ease.h)
 #include "scroll_ease.h"
 
-#include "../arith/arith.h"
+#include "../base/arith/arith.h"
 
 double window_scroll_ease_share(const ScrollEaseCfg *args)
 {

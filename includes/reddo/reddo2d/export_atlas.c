@@ -6,8 +6,8 @@
 //
 // A group of the art and inline shapes paint at the scale. A PNG goes to its scaled size by the way that the settings
 // give (atlas_pack.h)
+#include "../../graphics/raster/raster_resampled.h"
 #include "../../platform/platform_pool.h"
-#include "../../raster/raster_resampled.h"
 #include "atlas.h"
 #include "bake_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"

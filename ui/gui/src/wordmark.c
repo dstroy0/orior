@@ -9,7 +9,7 @@
 // how far it bends. Thus a frame of the flight is integers along the rows where the name has ink
 #include "wordmark.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/window/bar_mark.h"
 #include "../../../includes/window/block.h"
 #include "memoria_operor/memoria_operor.h"

@@ -3,14 +3,14 @@
 // test_symbols.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/symbols.c
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/code/symbols.h"
 #include "ui/cli/src/code/git.h"
-#include "includes/code/symbols.h"
 #include "ui/cli/src/code/symbols.c"
 #include "ui/cli/src/code/symbols_branch.c"
 #include "ui/cli/src/code/symbols_effect_walk.c"
 #include "ui/cli/src/code/symbols_ranks.c"
 #include "ui/cli/src/code/symbols_signature.c"
-#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/editor/watch_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

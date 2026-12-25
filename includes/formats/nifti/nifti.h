@@ -3,7 +3,7 @@
 #ifndef NIFTI_H
 #define NIFTI_H
 
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

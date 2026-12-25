@@ -11,8 +11,8 @@
 //
 // A reader who declines the prompt leaves the file as it was.
 #include "raised.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // whether `err_text`, what a failed write reported, tells that the system refuses it the rights

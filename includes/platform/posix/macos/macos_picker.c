@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_picker.c: the system's picker on macOS, the system's own chooser through osascript
-#include "../../../system_calls/system_calls.h"
+#include "../../../base/system_calls/system_calls.h"
 #include "../../../text/text.h"
 
 #if defined(__APPLE__)

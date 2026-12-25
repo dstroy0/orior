@@ -3,7 +3,7 @@
 #ifndef KREP_H
 #define KREP_H
 
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
 #include "../../platform/platform.h"
 #include "krep_sections.h"
 

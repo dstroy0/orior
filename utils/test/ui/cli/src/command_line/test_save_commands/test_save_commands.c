@@ -6,10 +6,10 @@
 //
 // The views of a case are files in a tree of its own under build/, and a save writes them there. The formatter, the
 // notebooks and Local History are stand-ins. Thus no case writes in the folder of the reader's own settings
-#include "includes/command_line/command_line.h"
-#include "includes/editor/view.h"
-#include "includes/messages/messages.h"
-#include "includes/system_calls/system_calls.h"
+#include "includes/base/system_calls/system_calls.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/save_commands.h"
 #include "ui/cli/src/editor/history.h"
 #include "ui/cli/src/editor/view_tidy.h"

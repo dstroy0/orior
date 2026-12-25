@@ -5,8 +5,8 @@
 // ui/cli/src/command_line/item_commands.c
 //
 // The menus and the commands of the view are the tree's own. The start of a command in the terminal is a stand-in
-#include "includes/command_line/command_line.h"
-#include "includes/command_line/command_line_base.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/command_line/command_line_base.h"
 #include "ui/cli/src/command_line/command_job.h"
 #include "ui/cli/src/command_line/item_commands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

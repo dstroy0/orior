@@ -5,10 +5,10 @@
 // errors
 #ifndef LSP_INTERNAL_H
 #define LSP_INTERNAL_H
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/servers/lsp.h"
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/develop/servers/lsp.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../machine/overseer.h"
 #include "embed_dispatch_layout.h"
 

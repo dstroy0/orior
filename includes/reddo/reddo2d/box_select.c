@@ -3,7 +3,7 @@
 // box_select.c: the box that a drag draws round things in a view, and what it selects
 #include "box_select.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the lines that stand for one curve of a path in the test of a box
 #define CURVE_LINES 12u

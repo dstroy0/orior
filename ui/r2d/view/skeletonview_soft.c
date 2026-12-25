@@ -8,7 +8,7 @@
 // shows where a vertex takes the whole change
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the width of the pane at the scale 1, the lines of a ring, and one turn in radians
 #define SOFT_WIDTH 240

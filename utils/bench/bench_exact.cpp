@@ -20,7 +20,7 @@
  *       formula at large ones. A closed form without a check is a guess with better typography.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"

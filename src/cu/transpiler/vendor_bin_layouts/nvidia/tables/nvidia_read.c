@@ -9,7 +9,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "read.h"
 
-#include "../../../../../../includes/parsers/line_read.h"
+#include "../../../../../../includes/text/parsers/line_read.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does

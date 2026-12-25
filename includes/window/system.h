@@ -7,12 +7,12 @@
 // window's record is the body's own (windows_window.c, x11_window.c, in the folders of the platform)
 #ifndef SYSTEM_H
 #define SYSTEM_H
-#include "../callback_cfg/callback_cfg.h"
+#include "../base/callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 #include "gamepad.h"
 #include "input_event.h"
 #include "pointer.h"
-#include "../window_thread/window_thread_calls.h"
+#include "window_thread/window_thread_calls.h"
 
 typedef struct SystemPositionTitleCfg SystemPositionTitleCfg;
 typedef struct SystemTitleIconCfg SystemTitleIconCfg;

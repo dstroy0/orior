@@ -4,13 +4,13 @@
 // arguments alone. The state machine is in recording_replay.c.
 #ifndef DEBUG_RECORDING_REPLAY_READ_H
 #define DEBUG_RECORDING_REPLAY_READ_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "../tests/test_runs.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_dispatch_layout.h"

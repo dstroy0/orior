@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_transfer.c: a region of the transfer layer on Windows. The region is a section of the paging file, with a
 // view in this process. DuplicateHandle makes its handle in another process, which can read it and cannot write it
-#include "../../messages/messages.h"
-#include "../../transfer/transfer.h"
+#include "../../network/transfer/transfer.h"
+#include "../../text/messages/messages.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)

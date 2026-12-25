@@ -8,9 +8,9 @@
 // the host reference and against x worked out apart from the record machine. Each column is positioned two ways, as
 // one line of lanes and as rows of a double's four lanes, and the coded bits of each are printed against the raw bits.
 // The run is one job on the device's tessera daemon.
-#include "../../../../../includes/exact_types/integerfloats/edouble/edouble_record.h"
-#include "../../../../../includes/exact_types/integers/exact_integer.h"
-#include "../../../../../includes/exact_types/integers/exact_record/exact_record.h"
+#include "../../../../../includes/base/exact_types/integerfloats/edouble/edouble_record.h"
+#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
+#include "../../../../../includes/base/exact_types/integers/exact_record/exact_record.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/codecs/kcr/compression.h"
 #include "../../../../../src/cu/engine/analysis/cycle/cycle.h"

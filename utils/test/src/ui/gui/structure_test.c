@@ -7,8 +7,8 @@
 // The row of the declaration that holds the cursor is on the ground of the idle selection. The row that the pointer is
 // on has a ground of its own. A press lands on a row, and on no row over the title of the group. The head gives no
 // action, and a key with no text under it has no rows
-#include "../../../../../includes/code/symbols.h"
-#include "../../../../../includes/editor/document.h"
+#include "../../../../../includes/develop/code/symbols.h"
+#include "../../../../../includes/develop/editor/document.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/structure.h"
 #include "../cli/cli_check.h"

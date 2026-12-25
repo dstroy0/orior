@@ -5,7 +5,7 @@
 // the chaining words of each level on the device, and the grid reduces them between syncs. The host crosses the flag
 // and the signa out. A part with CUDA alone compiles this file.
 #include "../../platform/platform_device.h"
-#include "../../tessera/tessera_job.h"
+#include "../../compute/tessera/tessera_job.h"
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_internal.h"
 

@@ -8,7 +8,7 @@
 #include "skeleton_replace.h"
 
 #include "../../../includes/platform/platform.h"
-#include "../../../includes/regexp/regexp.h"
+#include "../../../includes/text/regexp/regexp.h"
 #include "../../../includes/text/text.h"
 #include "skeleton_sorted.h"
 

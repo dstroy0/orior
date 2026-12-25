@@ -48,9 +48,9 @@
 #include "../../../../../../includes/file_defs/krep/krep_records.h"
 #include "../../../../../../includes/file_defs/qry/qry_read.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/parsers/line_read.h"
-#include "../../../../../../includes/parsers/who.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/text/parsers/line_read.h"
+#include "../../../../../../includes/text/parsers/who.h"
 #include "../table_text.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

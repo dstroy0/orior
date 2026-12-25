@@ -3,8 +3,8 @@
 // files_internal.h: what the files sources share: the cells and lists of paths they make
 #ifndef FILES_INTERNAL_H
 #define FILES_INTERNAL_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 #include "files.h"
 

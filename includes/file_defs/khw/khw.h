@@ -23,7 +23,7 @@
 #ifndef KHW_H
 #define KHW_H
 
-#include "../../parsers/who.h"
+#include "../../text/parsers/who.h"
 #include "../kfile_lines/kfile_lines.h"
 
 #include "embed_types.h"

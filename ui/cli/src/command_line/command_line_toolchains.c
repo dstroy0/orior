@@ -8,14 +8,14 @@
 // run a tool from a folder, and `forget` drops that folder. The word `where` prints the path of a tool's program alone,
 // for a script to run it. The words `add` and `add-group` add a toolchain or a group of the reader's, and `remove` and
 // `remove-group` take one out again
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/runner/runner.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/toolchains/toolchains.h"
 
 // the max bytes of a line of the listing or a tool's setup line, and of the toolchains found as JSON
 #define CLI_TOOLCHAINS_LINE (PATH_MAX_LEN * 4u)

@@ -4,7 +4,7 @@
 // curves that its caller gives and holds no state (skeleton_plot.c)
 #ifndef R2D_SKELETON_PLOT_H
 #define R2D_SKELETON_PLOT_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/box_select.h"
 #include "skeleton_curves.h"
 

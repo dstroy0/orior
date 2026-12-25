@@ -3,7 +3,7 @@
 // files_fuzzy.c: the match of a query's characters in a text, in order anywhere in it, case aside. It takes no more
 // pieces than half its characters or three. A character scores more at the start of a word, or past where the text's
 // name starts. The palette's own matcher, fuzzy.js, scores the same
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "files_internal.h"

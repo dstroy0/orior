@@ -8,7 +8,7 @@
 // mixes of Spine turn. An additive entry gives the pose under it plus the change of its keys from the setup pose
 #include "state.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 
 // a share of 1 at most and 0 at least

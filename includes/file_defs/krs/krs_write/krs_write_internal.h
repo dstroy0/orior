@@ -5,9 +5,9 @@
 // module reads from another
 #ifndef KRS_WRITE_INTERNAL_H
 #define KRS_WRITE_INTERNAL_H
-#include "../../../engine/engine_precepts/engine_precepts_calls.h"
-#include "../../../engine/engine_word_web/engine_word_web_calls.h"
-#include "../../../transpiler/transpiler_ladder/transpiler_ladder_calls.h"
+#include "../../../compute/engine/engine_precepts/engine_precepts_calls.h"
+#include "../../../compute/engine/engine_word_web/engine_word_web_calls.h"
+#include "../../../compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
 #include "../../kernel_blob/forms_blob.h"
 #include "../../ksc/ksc.h"
 #include "../../qry/writer/qry_member.h"

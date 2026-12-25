@@ -7,7 +7,7 @@
 // The editor shows the box of the mask of the hero, the bone of the arm and the bone of the hand. The joint of the hand
 // has two limits, each the length of the hand from the end of the arm. The view draws each bone
 // in the link color. A close keeps no body
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"

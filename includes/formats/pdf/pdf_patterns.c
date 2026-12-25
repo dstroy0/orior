@@ -5,7 +5,7 @@
 // takes its color from the table. A shading by a mesh draws into pixels of its own first (pdf_mesh.c)
 #include "pdf_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the colors of the table along an axis, and the steps of the table of a function of the place on each side
 #define SHADING_COLORS 512u

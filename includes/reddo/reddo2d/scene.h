@@ -17,8 +17,8 @@
 // a tile with the flag `shadow` gives the edges of its cell (scene.c, scene_draw.c, scene_light.c)
 #ifndef REDDO2D_SCENE_H
 #define REDDO2D_SCENE_H
-#include "../../compositor/compositor.h"
-#include "../../font/font_program.h"
+#include "../../graphics/compositor/compositor.h"
+#include "../../graphics/font/font_program.h"
 #include "atlas.h"
 #include "bake.h"
 #include "live.h"

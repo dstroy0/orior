@@ -5,7 +5,7 @@
 #include "../../../includes/platform/platform_device.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../includes/tessera/tessera_job.h"
+#include "../../../includes/compute/tessera/tessera_job.h"
 
 static EngineResidualResident s_residual_resident;
 

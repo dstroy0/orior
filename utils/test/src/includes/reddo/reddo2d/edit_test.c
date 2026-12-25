@@ -15,7 +15,7 @@
 //
 // The Pose tool turns one bone to point at the pointer, and under a parent that reflects the turn goes the other way.
 // On a chain, the tip of the last bone reaches a pointer in reach, and a chain points straight at a pointer past it
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
 

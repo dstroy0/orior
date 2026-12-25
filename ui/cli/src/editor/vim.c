@@ -9,8 +9,8 @@
 // control bytes. The typed tokens of a command are a part, and the call reads them as a command each time one comes. A
 // whole command runs, and the call keeps its keys for `.` where it changes the text.
 #include "vim.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/text/text.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

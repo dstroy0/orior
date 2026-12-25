@@ -25,17 +25,17 @@
 #include "ui/cli/src/remote/remote_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/develop/toolchains/toolchains.h"
 #include "includes/platform/platform.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/messages/messages.h"
-#include "includes/plugins/plugins.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/program/plugins/plugins.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_views.h"
 #include "ui/cli/src/scripts/scripts.h"
-#include "includes/toolchains/toolchains.h"
-#include "includes/system_calls/query_internal.h"
 
 // ---- stand-ins ----
 //

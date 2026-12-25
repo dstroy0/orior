@@ -9,7 +9,7 @@
 // segment of the block that goes back commits again with each byte 0. A lattice that goes back arranges again with the
 // same offsets. The window's ground lies at a scale, with a dot at the origin of a point. It is due when the loop next
 // shows, and draws again on a tick past that. It stays still while it is off the screen
-#include "../../../../../includes/arith/arith.h"
+#include "../../../../../includes/base/arith/arith.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/ground.h"
 #include "../cli/cli_check.h"

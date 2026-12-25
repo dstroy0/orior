@@ -10,8 +10,8 @@
 // names another ssh, with words of its own before ssh's (link_address.c)
 #ifndef LINK_H
 #define LINK_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliLinkSizeCfg CliLinkSizeCfg;

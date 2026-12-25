@@ -9,7 +9,7 @@
 // fraction's rule, a list's labels and a table's rules. Then a macro of the text that expands, and a command that
 // the layout does not know, which shows in the signal
 #include "includes/platform/platform.h"
-#include "includes/utf8/utf8.h"
+#include "includes/text/utf8/utf8.h"
 #include "ui/cli/src/preview/latex_faces.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_latex.h"

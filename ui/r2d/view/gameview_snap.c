@@ -8,9 +8,9 @@
 #include "gameview_inspector.h"
 #include "gameview_tool.h"
 
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../../includes/window/icons.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

@@ -29,9 +29,9 @@
 //
 // Past 13 places, the number outgrows an unsigned long long, and the container changes where the encoding does not. The
 // engine already supports an exact integer of any width: OriorExactInteger in
-// includes/exact_types/integers/exact_integer_api.h. Its limbs go least significant first, with the sign stored apart.
-// The program writes the number of a tree in base TREE_SYMBOLS into one in the same way that it writes it into a word
-// here.
+// includes/base/exact_types/integers/exact_integer_api.h. Its limbs go least significant first, with the sign stored
+// apart. The program writes the number of a tree in base TREE_SYMBOLS into one in the same way that it writes it into a
+// word here.
 //
 // Nothing reaches for it yet, and this is the size where that stops. A fixed-arity tree never passes 5 nodes, and an
 // unfurled one passes 13 at once. A ripple adder is a rank of gates for each bit. That puts a 32-bit add over a hundred

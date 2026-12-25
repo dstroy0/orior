@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_learn_files.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/learn/learn_files.c
+// includes/compute/learn/learn_files.c
 //
 // Its cases come from the first suite test_query_learn.
 //
@@ -10,10 +10,10 @@
 // carrier's words and the steps' words. The part's files are beside the bridge. The paths that the learn gives to the
 // vendor are native on Windows and on Linux. The learn compiles the stick again only where its text changed
 #include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/messages/messages.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/learn/learn_internal.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/compute/learn/learn_internal.h"
+#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -128,7 +128,7 @@ static const QueryTextNsTable s_test_print = {.print = print_given};
 #define query_loops_context_err_msg_name_run s_test_runs
 #define query_name_bytes_internal s_test_append
 #define query_text_internal s_test_print
-#include "includes/learn/learn_files.c"
+#include "includes/compute/learn/learn_files.c"
 #undef g_platform_guard
 #undef query_loops_context_err_msg_name_run
 #undef query_name_bytes_internal

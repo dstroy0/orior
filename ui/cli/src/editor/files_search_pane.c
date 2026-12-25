@@ -14,9 +14,9 @@
 // watch marks the search stale from its thread through an atomic word.
 #include "files.h"
 
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/messages/messages.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"
 #include "embed_atomic.h"

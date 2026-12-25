@@ -3,7 +3,7 @@
 // test_symbols_effect_value.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/symbols_effect_value.c
-#include "includes/code/symbols.h"
+#include "includes/develop/code/symbols.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The conditions of the file, each the test of a branch that defines its name as 1, and its #else as 2

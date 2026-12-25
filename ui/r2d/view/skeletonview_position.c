@@ -5,7 +5,7 @@
 // Ctrl a press passes the handle, and takes a knot or a handle of the path under it
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/window/input_event.h"
 #include "../../../includes/window/work.h"
 

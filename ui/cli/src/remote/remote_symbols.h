@@ -14,7 +14,7 @@
 // (remote_symbols.c)
 #ifndef REMOTE_SYMBOLS_H
 #define REMOTE_SYMBOLS_H
-#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/text/edits.h"
 #include "remote.h"
 

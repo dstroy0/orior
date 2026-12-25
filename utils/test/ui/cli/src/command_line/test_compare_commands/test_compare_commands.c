@@ -5,8 +5,8 @@
 // ui/cli/src/command_line/compare_commands.c
 //
 // The changes and the merge are stand-ins that keep what they get. Thus no case writes a setting or a file
-#include "includes/command_line/command_line.h"
-#include "includes/messages/messages.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/diff_view.h"
 #include "ui/cli/src/code/merge_view.h"
 #include "ui/cli/src/command_line/compare_commands.h"

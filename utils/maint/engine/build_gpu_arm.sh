@@ -84,17 +84,17 @@ rm -f "$OUT/bench_exact_gpu.exe"
 # quotes there. An empty WIDTH_DEFINES then gives no word at all, where quotes would give nvcc an empty one.
 # shellcheck disable=SC2206
 WIDTH_WORDS=($WIDTH_DEFINES)
-source "$ROOT/includes/exact_types/exact_types.sh"
+source "$ROOT/includes/base/exact_types/exact_types.sh"
 HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
 EXACT_TYPES_EXTRA=(-DORIOR_EXACT_HAVE_CUDA=1 "${WIDTH_WORDS[@]}")
 # The .cu reaches the tables of MMgr in each pass of nvcc. The line, the cellblock and the device hooks compile as
 # CUDA (exact_types_device_platform_link), and nvcc links the bench with its device link. The exact integers and
 # the C of the arms compile as C11, each one time for its words
 exact_types_device_platform_link || exit 1
-exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" "$ROOT/includes/exact_types/integers/arm.c" \
+exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" "$ROOT/includes/base/exact_types/integers/arm.c" \
     "$ROOT/utils/bench/bench_exact_arms.c" || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}" -DORIOR_EXACT_HAVE_CUDA=1)
-exact_types_split_link "$OUT/bench_exact_gpu.exe" "${WIDTH_WORDS[@]}" "$ROOT/includes/exact_types/integers/arm.cu" "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}" 2>&1 | grep -viE "^\s*$|Copyright|Microsoft \(R\)|exact_integer\.c$|arm\.c$|bench_exact_arms\.c$|arm_cuda\.cu$" | head -20
+exact_types_split_link "$OUT/bench_exact_gpu.exe" "${WIDTH_WORDS[@]}" "$ROOT/includes/base/exact_types/integers/arm.cu" "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}" 2>&1 | grep -viE "^\s*$|Copyright|Microsoft \(R\)|exact_integer\.c$|arm\.c$|bench_exact_arms\.c$|arm_cuda\.cu$" | head -20
 NVCC_STATUS=${PIPESTATUS[0]}
 
 # Both conditions, as each one alone passes a build that failed. A status of zero with no file is

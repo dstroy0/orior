@@ -5,9 +5,9 @@
 // image. The images sort once, by the path of their group and then by their names. Thus the order of the file system
 // changes nothing
 #include "folder_images.h"
+#include "../../graphics/raster/raster_resampled.h"
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
-#include "../../raster/raster_resampled.h"
 #include "art.h"
 #include "atlas.h"
 #include "cellularum_laboro/cellularum_laboro.h"

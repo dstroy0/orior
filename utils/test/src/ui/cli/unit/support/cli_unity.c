@@ -6,7 +6,7 @@
 #include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "includes/pool/pool.h"
+#include "includes/base/pool/pool.h"
 #include "includes/text/text.h"
 
 // ORIOR_CELLS_OWNERS set: the pool's report and MMgr's owner table written as the process ends, each owner's bytes now

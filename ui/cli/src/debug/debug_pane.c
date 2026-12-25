@@ -6,11 +6,11 @@
 // the status line. A continue, an exit and an end go into the rows and the status line.
 //
 // Here too are the stores' cells, the status line's, and the shown view
-#include "../../../../includes/debug/debug_pane.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/command_line/rings.h"
-#include "../../../../includes/debug/debug_pane_internal.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/debug/debug_pane.h"
+#include "../../../../includes/develop/debug/debug_pane_internal.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/program/command_line/rings.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"
 #include "debug_internal.h"

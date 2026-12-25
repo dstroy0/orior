@@ -3,7 +3,7 @@
 // pose_box.c: the box of the setup pose in the world, as the head of a file of Spine gives it. The four corners of a
 // region go through the matrix of its bone. The vertices of a mesh come from pose_mesh.c. A `boundingbox`, a clip, a
 // path and a point draw nothing, and thus they give the box no side
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "pose.h"
 
 // the corners of a region

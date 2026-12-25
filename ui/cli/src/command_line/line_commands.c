@@ -7,12 +7,12 @@
 #include "../debug/breakpoints.h"
 #include "../editor/bookmarks.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/system_calls/query_calls.h"
-#include "../../../../includes/system_calls/system_calls.h"
+#include "../../../../includes/base/system_calls/query_calls.h"
+#include "../../../../includes/base/system_calls/system_calls.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/messages/messages.h"
 
 // whether a command left the rows of its own menu for the window
 static int s_menu;

@@ -3,9 +3,9 @@
 // windows_registry.c: the PATH as the registry stores it now, the system's and the reader's. The calls read and set
 // a variable of the reader's own as text whose %NAME% parts expand. They tell every open program that the environment
 // changed
-#include "../../messages/messages.h"
-#include "../../pool/pool.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

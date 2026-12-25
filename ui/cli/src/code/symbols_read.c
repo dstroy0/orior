@@ -4,8 +4,8 @@
 // named language. Also a file's declarations, read off them. Every token whose name holds the segment `declaration`
 // names a declaration. Its type is the rest of the name past that segment, as `identifier.declaration.function` names a
 // function. The call reads no language here but by its plugin's grammar and what its plugin says
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/highlight.h"
 #include "symbols_internal.h"

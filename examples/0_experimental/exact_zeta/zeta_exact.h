@@ -4,7 +4,7 @@
  * @file zeta_exact.h
  * @brief The exact arithmetic of the zeta examples: integers, decimal pairs, the natural constants, and zeta.
  *
- * @note Every integer is an OriorExactInteger of includes/exact_types. The division here is floor division, and
+ * @note Every integer is an OriorExactInteger of includes/base/exact_types. The division here is floor division, and
  *       the remainder takes the sign of the divisor, as the integer arithmetic of Python defines them. The
  *       examples state their rules in that arithmetic, and their reports depend on it to the last digit.
  * @note An operation whose value does not fit the width stops the program with a message. The program prints no
@@ -17,7 +17,7 @@
 #ifndef ZETA_EXACT_H
 #define ZETA_EXACT_H
 
-#include "../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../includes/platform/platform.h"
 #include "embed_types.h"
 

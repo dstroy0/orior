@@ -13,8 +13,8 @@
 // takes; the label and the block caret; and Vim turned off. Each case opens its own view
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/editor/document.h"
-#include "includes/editor/view.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
 #include "ui/cli/src/editor/vim.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

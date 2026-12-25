@@ -3,10 +3,10 @@
 // tests.c: the Tests pane's bar, summary and rows as the tests pane lists them
 #include "tests.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/command_line/commands.h"
-#include "../../../includes/glass/glass.h"
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/graphics/glass/glass.h"
+#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/commands.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../../includes/text/text.h"
 #include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/tests/testing.h"

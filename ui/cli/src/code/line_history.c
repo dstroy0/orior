@@ -3,11 +3,11 @@
 // line_history.c: the history of the file on display, read by git from the text as the editor holds it
 #include "line_history.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/messages/messages.h"
 
 // The history, NULL while Git Blame is off. Its cell is of the persistent tier, because it lives across frames while
 // Git Blame is on, and no caller holds it. `key` is the view that the history is for, empty where the next step reads

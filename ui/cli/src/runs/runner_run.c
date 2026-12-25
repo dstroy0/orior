@@ -3,16 +3,16 @@
 // runner_run.c: the steps of a job, which run one after another on a thread of their own. The code starts the process
 // of each step, carries its lines and reads its exit. It finds, signs and runs the program that a build made. It also
 // stops a run with all that the run started
-#include "../../../../includes/arith/arith.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/executables/executables.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/base/arith/arith.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/executables/executables.h"
+#include "../../../../includes/develop/runner/runner.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "../programs/binary.h"
 
 #include "embed_dispatch_layout.h"

@@ -12,8 +12,8 @@
 // leaves out a change the watching's patterns hide (watch.c, watch_read.c)
 #ifndef WATCH_H
 #define WATCH_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 #include "files.h"
 

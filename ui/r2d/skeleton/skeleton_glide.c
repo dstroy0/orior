@@ -3,7 +3,7 @@
 // skeleton_glide.c: the speed of a pan, and the glide after its release (skeleton_glide.h)
 #include "skeleton_glide.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the milliseconds of the pan that its speed comes from
 #define GLIDE_SPAN 40.0f

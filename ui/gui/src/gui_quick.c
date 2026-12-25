@@ -5,8 +5,8 @@
 #include "gui_hits.h"
 #include "quick.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/raster/raster.h"
+#include "../../../includes/graphics/raster/raster.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/window/panel.h"
 
 // The box's parts in the frame: the box, the field in its head, and the rows under it. Then a row's height, and how

@@ -6,7 +6,7 @@
 // (pdf_page.c)
 #ifndef PDF_H
 #define PDF_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "verba_scribo/verba_linea.h"

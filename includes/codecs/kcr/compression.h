@@ -5,7 +5,7 @@
 #ifndef COMPRESSION_H
 #define COMPRESSION_H
 
-#include "../../error_frame/error_frame.h"
+#include "../../base/error_frame/error_frame.h"
 // the chunk of a crystal's stream that the seal hashes as one leaf
 #include "../../file_defs/kcr/kcr.h"
 

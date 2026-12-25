@@ -10,10 +10,10 @@
 // - at 180: `width - 1 - i` across and `height - 1 - j` down.
 // - at 270: `height - 1 - j` across and `i` down
 #include "atlas_unpack.h"
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
+#include "../../graphics/raster/raster_straight.h"
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
-#include "../../raster/raster_straight.h"
 #include "art.h"
 #include "atlas.h"
 #include "cellularum_laboro/cellularum_laboro.h"

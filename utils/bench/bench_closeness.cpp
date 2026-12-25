@@ -20,7 +20,7 @@
  *       the boundary of the engine's applicability on this domain, expressed as a number.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_seed.h"

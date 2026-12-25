@@ -4,8 +4,8 @@
 // and the files of a folder that travel
 #ifndef CARRY_INTERNAL_H
 #define CARRY_INTERNAL_H
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 #include "settings_sync.h"
 

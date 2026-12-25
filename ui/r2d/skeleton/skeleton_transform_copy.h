@@ -4,7 +4,7 @@
 // a paste takes from them. The calls hold no state (skeleton_transform_copy.c)
 #ifndef R2D_SKELETON_TRANSFORM_COPY_H
 #define R2D_SKELETON_TRANSFORM_COPY_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 
 // the copied transforms of one kind, in the order of their table

@@ -4,8 +4,8 @@
 // versions it requires. The code looks for each library as the Linux loader does. First it looks in the run paths of
 // the file that loads it. Then it looks in the folders that the loader's settings name, then in the system's own
 // library folders. It then reads the libraries that those load in turn
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "binary.h"

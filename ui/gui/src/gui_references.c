@@ -3,7 +3,7 @@
 // gui_references.c: the References pane's report and rows as the CLI lists the references found
 #include "references.h"
 
-#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../cli/src/code/references.h"
 #include "explorer.h"
 

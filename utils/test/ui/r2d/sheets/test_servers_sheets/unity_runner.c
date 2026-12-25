@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/arith/arith.h"
-#include "includes/servers/servers_internal.h"
+#include "includes/base/arith/arith.h"
+#include "includes/develop/servers/servers_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

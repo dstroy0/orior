@@ -6,14 +6,14 @@
 // their own, which symbols.c searches. Each change after that joins, leaves or walks the one branch that it names.
 //
 // The code walks the files of each mount beside the tree as the tree's own, by their mounts' names
-#include "../../../../includes/code/symbols.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/edits.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/sift.h"
 #include "../../../../includes/text/text.h"
 #include "../builds/compile_db.h"

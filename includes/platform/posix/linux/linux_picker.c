@@ -6,9 +6,9 @@
 #if defined(__linux__)
 // sockets, poll and getuid are POSIX, outside strict C11
 #endif
-#include "../../../pool/pool.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../system_calls/system_calls.h"
+#include "../../../base/pool/pool.h"
+#include "../../../base/system_calls/query_calls.h"
+#include "../../../base/system_calls/system_calls.h"
 #include "../../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

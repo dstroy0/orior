@@ -5,7 +5,7 @@
 // art is in its other skins alone takes the first of them that gives a box. The box of that pose is the head that a
 // later version of Spine gives. The tables, the pose and the places of a mesh take one cell of
 // the temporary tier, and it goes back before the call returns
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "pose.h"
 #include "spine_internal.h"
 

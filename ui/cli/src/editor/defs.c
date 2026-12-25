@@ -3,9 +3,9 @@
 // defs.c: the oracle tables, the k-file head and the language tables read from the tree and written as the window
 // reads them
 #include "defs.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 
 // A file read: its text, mapped, and its size. The text is NULL where the call could not read it

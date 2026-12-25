@@ -16,6 +16,7 @@
 #include "../../../../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../../../../includes/text/parsers/who.h"
 #include "../../../interface/interface.h"
 #include "../../overseer/overseer.h"
 #include "../../teacher/run_channel.h"
@@ -26,13 +27,12 @@
 #include "code_generator.h"
 #include "embed_atomic.h"
 #include "embed_turnstile.h"
+#include "embed_types.h"
+#include "identity_settings.h"
 #include "memoria_operor/memoria_operor.h"
 #include "precepts.h"
 #include "target_internal.h"
 #include "word_web.h"
-#include "embed_types.h"
-#include "../../../../../../../includes/parsers/who.h"
-#include "identity_settings.h"
 
 // the values each operand goes through: zero, the small numbers, and the edges of every width
 static const unsigned long long s_values[] = {0x0ULL,

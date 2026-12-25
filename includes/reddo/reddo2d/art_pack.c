@@ -8,7 +8,7 @@
 // it, in the order of the sort. Thus the first page with room gets each image, and no table has a bound of pages. A
 // second sort puts the images in the order of their pages, and the draw of the pages is one walk
 #include "art_pack.h"
-#include "../../compositor/skyline.h"
+#include "../../graphics/compositor/skyline.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"

@@ -5,7 +5,7 @@
 // row as the places where its color changes
 #include "pdf_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the most columns and rows
 #define FAX_SIDE 65535LL

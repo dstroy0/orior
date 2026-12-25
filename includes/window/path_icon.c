@@ -4,9 +4,9 @@
 // outline into the pixels of the square. A fill gives the cover of each pixel. A pixel takes the color of the path by
 // its cover, and the color of the ground by the rest
 #include "path_icon.h"
+#include "../graphics/vector/vector.h"
 #include "../platform/platform_pool.h"
-#include "../vector/vector.h"
-#include "../window_thread/window_thread_calls.h"
+#include "window_thread/window_thread_calls.h"
 
 // the room of the outline: the corners of the path with the first corner of each contour again, and its contours
 #define ICON_POINTS 40u

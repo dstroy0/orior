@@ -14,16 +14,16 @@
 // the command line reads is the case's. The search for the tree's tests gives those a case names. The values of a job,
 // its runs as they show, and its run are stand-ins. Each passes through to the tree's own where a case asks. The pool's
 // temporary cells refuse the one that a case names
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/command_line_internal.h"
-#include "includes/command_line/commands.h"
-#include "includes/comms/comms.h"
-#include "includes/comms/interface.h"
-#include "includes/messages/messages.h"
-#include "includes/runner/runner.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/network/comms/comms.h"
+#include "includes/network/comms/interface.h"
+#include "includes/program/command_line/command_line_internal.h"
+#include "includes/program/command_line/commands.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/testing.h"
-#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

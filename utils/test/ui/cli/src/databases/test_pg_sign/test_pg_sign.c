@@ -9,13 +9,13 @@
 // The server of the rest is the case's. It has a script of the messages that it sends, and a record of the passwords
 // and the startup that it gets. The random bytes of a nonce are the case's, and so the case computes the server's proof
 // with the tree's own SCRAM. The digests, the parameters, the notices and the errors are the tree's own
+#include "includes/text/json_tree/json_tree.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/databases/pg.h"
 #include "ui/cli/src/databases/pg_internal.h"
-#include "includes/messages/messages.h"
 #include "ui/cli/src/text/base64.h"
 #include "ui/cli/src/text/digest.h"
-#include "includes/json_tree/json_tree.h"
-#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

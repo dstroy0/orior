@@ -12,20 +12,20 @@
 // colored by a grammar and read through its view; its uses and brackets read off its grammar's roles; texts colored at
 // once by walkers on threads of their own read as one walked alone; and a paged text is colored the same way through
 // the pages
-#include "includes/code/symbols.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/pool/pool.h"
-#include "includes/editor/document.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/code/symbols.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/machine/state.h"
+#include "includes/program/plugins/plugins.h"
+#include "includes/text/edits.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/editor/pages.h"
-#include "includes/editor/view.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "ui/cli/src/editor/view_tidy.h"
-#include "includes/machine/state.h"
-#include "includes/plugins/plugins.h"
-#include "includes/text/edits.h"
-#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the lines of the branch, a comment opened on the first and closed on the one before the last

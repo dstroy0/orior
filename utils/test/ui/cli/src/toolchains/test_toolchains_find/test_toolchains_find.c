@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_toolchains_find.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/toolchains/toolchains_find.c
+// includes/develop/toolchains/toolchains_find.c
 //
 // Its cases come from the first suite test_toolchains.
 //
@@ -17,12 +17,12 @@
 //
 // The source compiles here too. Its own cases run over the case's manifest, environment, tree, choices and PATH, and
 // a version command runs in the shell
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/machine/report.h"
-#include "includes/messages/messages.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/toolchains/toolchains_internal.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/program/machine/report.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -200,7 +200,7 @@ static const WordsNs s_test_words = {.run_result_within = run_result_within_give
 #define toolchains_path_allocated path_allocated_given
 #define words_internal s_test_words
 #define report_err_msg s_test_report
-#include "includes/toolchains/toolchains_find.c"
+#include "includes/develop/toolchains/toolchains_find.c"
 #undef toolchains_json_nodes_more
 #undef query_name_value_internal
 #undef toolchains_table

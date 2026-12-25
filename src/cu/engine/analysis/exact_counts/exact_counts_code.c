@@ -12,7 +12,7 @@
 // times P, exactly. A tree over the positions builds the start. A segment of positions has its start V, its width P
 // and its range R. Two segments join as V = V_left R_right + P_left V_right, P = P_left P_right and R = R_left R_right.
 // The decode runs the tree back by division
-#include "../../../../../includes/exact_types/integers/exact_integer_internal.h"
+#include "../../../../../includes/base/exact_types/integers/exact_integer_internal.h"
 #include "../../../../../includes/platform/platform.h"
 #include "exact_counts.h"
 

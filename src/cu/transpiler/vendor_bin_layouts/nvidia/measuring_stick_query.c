@@ -69,10 +69,10 @@
 //
 // The exit is 1 where the gate blocks any question. It is 2 where the program did not reach a blob, a tool or the run.
 // It is also 2 where it read a frame at no stop that the vendor named. In each case the round does not carry
-#include "../../../../../includes/error_frame/error_note.h"
+#include "../../../../../includes/base/error_frame/error_note.h"
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../includes/parsers/line_read.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/text/parsers/line_read.h"
 #include "../../lstar/interface/interface.h"
 #include "measuring_stick_query/msq_internal.h"
 #include "tables/read.h"

@@ -9,7 +9,7 @@
 // Bleed gives the clear pixels of a page the colors round them (texture_pack.c, texture_page.c)
 #ifndef REDDO2D_TEXTURE_PACK_H
 #define REDDO2D_TEXTURE_PACK_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "pack_settings.h"

@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_sweep.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runs/sweep.c
+// includes/develop/runs/sweep.c
 //
 // A real sweep writes gigabytes and times them. Here stand-ins take the place of the run's writer, its clock and the
 // files that the entries work in. Stand-ins also take the place of the run's start and end, its runs and records, and
 // the pool's cells. The clock steps the same span each read, and so each entry's time is exact. The tree is a folder of
 // the case, and the host's header lands there
 #include "includes/file_defs/qry/writer/qry_writer_internal.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/runs/retention_internal.h"
+#include "includes/develop/runs/retention_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -308,7 +308,7 @@ static const QueryNameValueNs s_test_value = {.environment_read = environment_re
 #define query_path_bytes_size_internal s_test_bytes
 #define query_path_seconds_internal s_test_seconds
 #define query_name_value_internal s_test_value
-#include "includes/runs/sweep.c"
+#include "includes/develop/runs/sweep.c"
 #undef qry_member_clock
 #undef qry_member_append
 #undef qry_shared_positioned

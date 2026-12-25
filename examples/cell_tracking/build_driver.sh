@@ -41,12 +41,12 @@ for one in $ARCHES; do
 done
 echo "  architectures: $ARCHES"
 
-EXACT_ROOT="${ORIOR_EXACT_ROOT:-$ENGINE/../../../includes/exact_types/integers}"
+EXACT_ROOT="${ORIOR_EXACT_ROOT:-$ENGINE/../../../includes/base/exact_types/integers}"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$ENGINE"/engine_config_*.h)"
 [ -n "$RESIDUAL_LIMBS" ] || { echo "  build failed: no ENGINE_RESIDUAL_LIMBS in engine_config_*.h"; exit 1; }
 QUESTION_LIMBS=$((RESIDUAL_LIMBS + 1))
-RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/engine/record/record.h)"
-[ -n "$RECORD_LIMBS" ] || { echo "  build failed: no ENGINE_RECORD_LIMBS_MAX in includes/engine/record/record.h"; exit 1; }
+RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/compute/engine/record/record.h)"
+[ -n "$RECORD_LIMBS" ] || { echo "  build failed: no ENGINE_RECORD_LIMBS_MAX in includes/compute/engine/record/record.h"; exit 1; }
 [ "$RECORD_LIMBS" -gt "$QUESTION_LIMBS" ] && QUESTION_LIMBS="$RECORD_LIMBS"
 FITTED_LIMBS=1
 while [ "$FITTED_LIMBS" -lt "$QUESTION_LIMBS" ]; do
@@ -64,13 +64,13 @@ echo "  exact integer: $((EXACT_LIMBS * 32)) bits, $EXACT_DIGITS digits, for a q
 FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_tracking/src/run_log
              ../includes/formats/stack ../includes/file_defs/krep
              ../includes/codecs/kcr cu/engine/analysis/tower
-             ../includes/instrument/entropy_history
-             ../includes/instrument/noise_detector cu/engine/runtime/schedule
+             ../includes/compute/instrument/entropy_history
+             ../includes/compute/instrument/noise_detector cu/engine/runtime/schedule
              cu/engine/analysis/keymath
              cu/engine/analysis/key_schedule cu/engine/analysis/cycle
-             cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
+             cu/engine/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
              cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
-             ../includes/codecs/obsignatio ../includes/entry
+             ../includes/codecs/obsignatio ../includes/compute/entry
              cu/engine/analysis/residual
              cu/engine/nbody/max_tree cu/engine/nbody/flatten
              cell_tracking/src/track cu/engine/analysis/golden_bands
@@ -82,8 +82,8 @@ FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_trackin
              cu/engine/nbody/velocity cu/engine/nbody/division
              cu/engine/nbody/marginal
              cu/engine/nbody/contact_side cu/engine/nbody/box_history
-             cu/engine/nbody/heaviest_matching ../includes/exact_types/integerfloats/double_fields
-             ../includes/exact_types/integerfloats/decimal_double cell_tracking/src/relate_frames
+             cu/engine/nbody/heaviest_matching ../includes/base/exact_types/integerfloats/double_fields
+             ../includes/base/exact_types/integerfloats/decimal_double cell_tracking/src/relate_frames
              cell_tracking/src/group_objects cell_tracking/src/link_objects cell_tracking/src/bodies
              cell_tracking/src/score_sample cell_tracking/src/coherence cell_tracking/src/peaks
              cell_tracking/src/scan cell_tracking/src/sort cell_tracking/src/divide cell_tracking/src/faces
@@ -95,11 +95,11 @@ INGEST=(../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/infl
         ../includes/formats/parquet ../includes/formats/fits
         ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
 FUNCTIONALS+=("${INGEST[@]}")
-FUNCTIONAL_INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/../../../includes/tessera")
+FUNCTIONAL_INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/../../../includes/compute/tessera")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../ui/cli/toolchain_where.sh"
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
-source "$ENGINE/../../../includes/exact_types/exact_types.sh"
+source "$ENGINE/../../../includes/base/exact_types/exact_types.sh"
 # every device compile of the program, the device line among them, compiles with no fused multiply-add
 EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
@@ -118,15 +118,15 @@ done
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../includes/formats/cfg_json \
                 cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
-                ../includes/instrument/noise_detector ../includes/codecs/tower \
+                ../includes/compute/instrument/noise_detector ../includes/codecs/tower \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
-                ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
+                ../includes/base/exact_types/integerfloats/double_fields ../includes/base/exact_types/integerfloats/decimal_double \
                 "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/instrument/entropy_history/entropy_history.c")
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/instrument/entropy_history/entropy_history.c")
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer"/*.c "$ENGINE/../../../includes/file_defs/ksg/ksg_seal.c" "$ENGINE/../../../includes/file_defs/ksg/ksg_writing.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c")
 case "$(uname -s)" in
@@ -165,9 +165,9 @@ PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 # Every run of the driver is a job on the system's tessera daemon, which its service starts. The client goes into the
 # driver. The script builds the daemon and publishes it beside the driver for an install of the service. The sources
 # come as the two clients, then the three that the clients and the daemon both link, then the daemon's own
-shared_objects_built DAEMON_WORDS "$ENGINE/../../../includes/tessera"/tessera_client_{socket,jobs}.c \
-    "$ENGINE/../../../includes/tessera"/tessera_{paths,frame,self,ledger,measure}.c \
-    "$ENGINE/../../../includes/tessera"/tessera_daemon_main.c || exit 1
+shared_objects_built DAEMON_WORDS "$ENGINE/../../../includes/compute/tessera"/tessera_client_{socket,jobs}.c \
+    "$ENGINE/../../../includes/compute/tessera"/tessera_{paths,frame,self,ledger,measure}.c \
+    "$ENGINE/../../../includes/compute/tessera"/tessera_daemon_main.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]:0:5}")
 TESSERA_DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
 # the daemon takes its calls into the system from the platform: those of its measure, then those of its endpoint

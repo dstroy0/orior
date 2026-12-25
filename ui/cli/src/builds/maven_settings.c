@@ -4,10 +4,10 @@
 // Also the plugin's version and its arguments. Then Maven's own, from the user's `settings.xml` and the global one in
 // Maven's home: the folders, the local repository, and whether it works offline. Also its mirrors, proxies and active
 // profiles. One reading runs at a time. The call reads a settings file larger than CLI_MAVEN_SETTINGS_TEXT as empty
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "maven.h"
 #include "maven_internal.h"
 

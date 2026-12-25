@@ -5,12 +5,12 @@
 #ifndef CLI_CHECK_H
 #define CLI_CHECK_H
 
+#include "../../../../../includes/develop/editor/view.h"
+#include "../../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/glyphs.h"
 #include "../../../../../ui/cli/src/builds/builds.h"
-#include "../../../../../includes/command_line/command_line_base.h"
-#include "../../../../../includes/editor/view.h"
-#include "../../../../../includes/json_tree/json_tree.h"
 
 // The system's pages the window's block lays out in, the CLI's (includes/window/window_pages.c). Then the faces the
 // window's glyphs read, this system's (ui/gui/src/faces.c)

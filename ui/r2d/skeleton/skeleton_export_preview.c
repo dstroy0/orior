@@ -9,8 +9,8 @@
 // over the frame on show
 #include "skeleton_export_preview.h"
 
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/editor/document.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/develop/editor/document.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"

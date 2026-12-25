@@ -6,7 +6,7 @@
 // presses or types (tip.c)
 #ifndef WINDOW_TIP_H
 #define WINDOW_TIP_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "glyphs.h"
 #include "palette.h"

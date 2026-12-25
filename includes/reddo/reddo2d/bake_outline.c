@@ -9,7 +9,7 @@
 // the pixels of the frame before its trim, as the bones are
 #include "bake.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the corners of the image of a region

@@ -7,10 +7,10 @@
 //
 // A stop is the service manager's. The daemon admits no new job, and ends once the jobs that it holds end. On each beat
 // it tells the manager that it still stops. The call waits until the manager reports the service stopped
-#include "../../messages/messages.h"
-#include "../../pool/pool.h"
-#include "../../system_calls/query_calls.h"
-#include "../../tessera_service/tessera_service.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../compute/tessera_service/tessera_service.h"
+#include "../../text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(_WIN32)

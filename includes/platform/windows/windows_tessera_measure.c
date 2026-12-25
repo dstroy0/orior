@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_tessera_measure.c: the calls of tessera's measure on Windows. A process watched through a handle of it, and
 // the device memory of each process from the performance counters of GPU process memory
-#include "../../engine/engine_tessera_measure/engine_tessera_measure_calls.h"
+#include "../../compute/engine/engine_tessera_measure/engine_tessera_measure_calls.h"
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 

@@ -10,15 +10,15 @@
 // the screen is the only area. The records of the windows that are at once, and the words that carry their icon to the
 // system, are this file's own
 #if defined(__linux__)
-#include "../../../callback_cfg/callback_cfg.h"
-#include "../../../messages/messages.h"
+#include "../../../base/callback_cfg/callback_cfg.h"
+#include "../../../text/messages/messages.h"
 #include "../../../window/system.h"
-#include "../../../window_thread/window_thread_calls.h"
+#include "../../../window/window_thread/window_thread_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../system_calls/system_calls.h"
-#include "../../../xsettings/xsettings.h"
+#include "../../../base/system_calls/system_calls.h"
+#include "../../../window/xsettings/xsettings.h"
 #include "../posix_kernel.h"
 #include "linux_pad.h"
 #include "x11_wire.h"

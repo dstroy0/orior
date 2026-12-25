@@ -49,7 +49,7 @@
  *          into fused operations. Thus the arithmetic that runs is the arithmetic written.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_load_limit.h"

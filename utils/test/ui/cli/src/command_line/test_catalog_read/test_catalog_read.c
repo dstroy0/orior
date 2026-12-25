@@ -6,9 +6,9 @@
 //
 // A build script traces by default, and is quiet where the caller asks. A script of another group has no trace. A short
 // name stores the folder and the name. The extent of a job counts what a copy of it takes
-#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/runner/runner.h"
 #include "ui/cli/src/command_line/catalog_internal.h"
-#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CatalogJob s_jobs[2048];

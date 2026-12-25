@@ -4,7 +4,7 @@
 // of a row points down for an open row, and to the right for a closed one (tree_rows.c)
 #ifndef WINDOW_TREE_ROWS_H
 #define WINDOW_TREE_ROWS_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "palette.h"

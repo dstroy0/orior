@@ -17,8 +17,8 @@
 //
 //     qry_files_check <folder>            in a query run (qry_run.sh)
 //     qry_files_check <folder> placed     after that run ended
+#include "../../../../../../../includes/develop/file_paging/file_paging.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/file_paging/file_paging.h"
 #include "../../../../../../../includes/platform/owners.h"
 #include "../../../../../../../includes/platform/platform.h"
 

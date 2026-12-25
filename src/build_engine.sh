@@ -40,12 +40,12 @@ echo "  architectures: $ARCHES"
 
 rm -f "$LIBRARY"
 
-EXACT_ROOT="${ORIOR_EXACT_ROOT:-$TOP/includes/exact_types/integers}"
+EXACT_ROOT="${ORIOR_EXACT_ROOT:-$TOP/includes/base/exact_types/integers}"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$TOP/src/cu/engine"/engine_config_*.h)"
 [ -n "$RESIDUAL_LIMBS" ] || { echo "  build failed: no ENGINE_RESIDUAL_LIMBS in engine_config_*.h"; exit 1; }
 QUESTION_LIMBS=$((RESIDUAL_LIMBS + 1))
-RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$TOP/includes/engine/record/record.h")"
-[ -n "$RECORD_LIMBS" ] || { echo "  build failed: no ENGINE_RECORD_LIMBS_MAX in includes/engine/record/record.h"; exit 1; }
+RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$TOP/includes/compute/engine/record/record.h")"
+[ -n "$RECORD_LIMBS" ] || { echo "  build failed: no ENGINE_RECORD_LIMBS_MAX in includes/compute/engine/record/record.h"; exit 1; }
 [ "$RECORD_LIMBS" -gt "$QUESTION_LIMBS" ] && QUESTION_LIMBS="$RECORD_LIMBS"
 FITTED_LIMBS=1
 while [ "$FITTED_LIMBS" -lt "$QUESTION_LIMBS" ]; do
@@ -64,13 +64,13 @@ DEFINES=(-DBODY_OVERLAP_BUILD_DLL=1 -DHEAVIEST_MATCHING_BUILD_DLL=1
 MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/krep
          engine/analysis/compression ../includes/codecs/kcr engine/analysis/tower
          cu/engine/analysis/tower
-         engine/analysis/entropy_history ../includes/instrument/entropy_history engine/analysis/noise_detector
-         ../includes/instrument/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
+         engine/analysis/entropy_history ../includes/compute/instrument/entropy_history engine/analysis/noise_detector
+         ../includes/compute/instrument/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
          engine/compiler/keymath cu/engine/analysis/keymath engine/compiler/key_schedule
          cu/engine/analysis/key_schedule engine/compiler/cycle cu/engine/analysis/cycle
-         engine/compiler/codegen cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
+         engine/compiler/codegen cu/engine/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
          engine/analysis/unit_sweep cu/engine/analysis/unit_sweep engine/runtime/obsignatio
-         ../includes/codecs/obsignatio ../includes/entry engine/analysis/residual
+         ../includes/codecs/obsignatio ../includes/compute/entry engine/analysis/residual
          cu/engine/analysis/residual
          engine/nbody/max_tree cu/engine/nbody/max_tree engine/nbody/flatten cu/engine/nbody/flatten
          engine/analysis/golden_bands cu/engine/analysis/golden_bands engine/analysis/residual_survey
@@ -81,8 +81,8 @@ MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/kr
          cu/engine/nbody/print_pair engine/nbody/velocity cu/engine/nbody/velocity engine/nbody/division
          cu/engine/nbody/division engine/nbody/marginal cu/engine/nbody/marginal engine/nbody/contact_side
          cu/engine/nbody/contact_side engine/nbody/box_history cu/engine/nbody/box_history
-         engine/nbody/heaviest_matching engine/arithmetic/double_fields ../includes/exact_types/integerfloats/double_fields engine/arithmetic/decimal_double
-         ../includes/period cu/engine/analysis/period)
+         engine/nbody/heaviest_matching engine/arithmetic/double_fields ../includes/base/exact_types/integerfloats/double_fields engine/arithmetic/decimal_double
+         ../includes/compute/period cu/engine/analysis/period)
 INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
         ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
         ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
@@ -94,7 +94,7 @@ MODULE_INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources built with the C ones
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 # every device compile of the program, the device line among them, compiles with no fused multiply-add
 EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
@@ -137,21 +137,21 @@ COMPILED=$SHARED_OBJECTS_COMPILED
 # platform. A folder with no C file leaves the pattern unexpanded, and it names no file to build.
 C_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
-                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal ../includes/instrument/noise_detector \
+                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal ../includes/compute/instrument/noise_detector \
                 ../includes/codecs/tower \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
-                ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
-                ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
+                ../includes/base/exact_types/integerfloats/double_fields ../includes/base/exact_types/integerfloats/decimal_double \
+                ../includes/base/exact_types/integers/exact_record "${INGEST[@]}"; do
     for source in "$TOP/src/$portable"/*.c; do
         [ -f "$source" ] && C_SOURCES+=("$source")
     done
 done
-# the crystal's bridges, which arto links too (includes/entry). entry_device.cu comes in through MODULES
-C_SOURCES+=("$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+# the crystal's bridges, which arto links too (includes/compute/entry). entry_device.cu comes in through MODULES
+C_SOURCES+=("$TOP/includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 # the history's shared C. Its folder is no portable folder, since its host body would collide with the device one
-C_SOURCES+=("$TOP/includes/instrument/entropy_history/entropy_history.c")
+C_SOURCES+=("$TOP/includes/compute/instrument/entropy_history/entropy_history.c")
 # the period's shared C, for the same reason: its host body would collide with the device one
-C_SOURCES+=("$TOP/includes/period/period.c")
+C_SOURCES+=("$TOP/includes/compute/period/period.c")
 C_SOURCES+=("$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}" "${PLATFORM_PROGRAMS[@]}")
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1

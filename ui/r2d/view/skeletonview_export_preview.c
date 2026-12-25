@@ -10,7 +10,7 @@
 // panel
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the pixels at the scale 100: a square of the checkerboard, and the length and the width of a mark at a corner
 #define PREVIEW_SQUARE 16

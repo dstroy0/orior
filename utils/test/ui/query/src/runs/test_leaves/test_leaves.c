@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_leaves.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runs/leaves.c
+// includes/develop/runs/leaves.c
 //
 // Its cases come from the first suite test_query_leaves.
 //
 // test_query_leaves.c: what a run leaves, shown before the writer writes it. A diff names what changed and folds the
 // rest. A record file shows as its sizes. test_settle.c holds the run's cases
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_displayed[1u << 16u];

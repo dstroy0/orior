@@ -11,8 +11,8 @@
 // then takes the nearest color, and not that of its box
 #include "gif.h"
 
+#include "../../graphics/raster/raster_over.h"
 #include "../../platform/platform_pool.h"
-#include "../../raster/raster_over.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // catalog_jobs.c: the driver's jobs, the runners, the page builders, the stage scripts and their pipelines, and the
 // test suites. Also the whole catalog, read in the order that the engine's own steps run
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/text.h"
 #include "catalog_internal.h"
 

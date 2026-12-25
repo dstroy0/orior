@@ -11,7 +11,7 @@
 // report cell, none where the file has no diagnostics (remote_views.c)
 #ifndef REMOTE_VIEWS_H
 #define REMOTE_VIEWS_H
-#include "../../../../includes/editor/view.h"
+#include "../../../../includes/develop/editor/view.h"
 #include "remote.h"
 
 // The most files whose texts the near end waits on at once. Then what a read of a far file gives. Its text came and

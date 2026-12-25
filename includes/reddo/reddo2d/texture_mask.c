@@ -5,7 +5,7 @@
 // For each row of pixels, the part of a triangle in that band has one run of samples, and one run of pixels
 #include "texture_mask.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the places of a triangle in pixels stay below this far from the image, and thus inside an int

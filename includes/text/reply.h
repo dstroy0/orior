@@ -7,7 +7,7 @@
 // (reply.c)
 #ifndef REPLY_H
 #define REPLY_H
-#include "../command_line/command_line_base.h"
+#include "../program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct ReplyAtOutCfg ReplyAtOutCfg;

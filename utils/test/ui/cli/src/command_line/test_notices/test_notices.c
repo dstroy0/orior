@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_notices.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/command_line/notices.c
+// includes/program/command_line/notices.c
 //
 // Its cases come from the first suite test_notices.
 //
 // The notice of a command shows at once for five seconds, and a failure shows for fifteen with its first line. Each
 // other notice waits until the keys rest or until a break. Do Not Disturb stops all notices until it ends. Silence puts
 // a type away until a call shows it again
-#include "includes/command_line/command_line.h"
-#include "includes/machine/state.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/machine/state.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

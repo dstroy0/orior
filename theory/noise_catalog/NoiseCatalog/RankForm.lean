@@ -577,7 +577,7 @@ theorem decode_encode (p half : Nat) (floats : Bool) (samples : List (List Nat))
     exact split_joined p s hl hx
   · cases h
 
-/-! ## Rows that the C repeats (utils/test/includes/entry/rank_form_check.c) -/
+/-! ## Rows that the C repeats (utils/test/includes/compute/entry/rank_form_check.c) -/
 
 /-- The keys of 32-bit floats: -1, -0, 0 and 1 rise in that order. -/
 theorem float_rows : [0xBF800000, 0x80000000, 0, 0x3F800000].map (keyOf 0x80000000 true) =

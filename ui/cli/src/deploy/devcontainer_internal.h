@@ -4,7 +4,7 @@
 // devcontainer_read.c, which reads it into a plan
 #ifndef DEVCONTAINER_INTERNAL_H
 #define DEVCONTAINER_INTERNAL_H
-#include "../../../../includes/deploy/devcontainer.h"
+#include "../../../../includes/develop/deploy/devcontainer.h"
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "embed_dispatch_layout.h"
 

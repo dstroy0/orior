@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate.c: a file validated with a tool plugin. That is the prover found, and the file checked as a copy. Then each
 // barrier that stops the check, lifted a step, and the copy checked again, as far as each barrier's ceiling
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "validate_internal.h"
 
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 CliValidateWorkState *cli_validate_work_taken(void)

@@ -6,7 +6,7 @@
 #include "../../../includes/platform/platform.h"
 #include "engine_config.h"
 // the bridges' calls and records, which the engine shares with arto
-#include "../../../includes/entry/entry.h"
+#include "../../../includes/compute/entry/entry.h"
 
 #include "embed_types.h"
 
@@ -194,7 +194,8 @@ extern "C"
     // The bridge from a crystal to its parent: each member of the parent written again under `folder` by its name,
     // byte for byte. The call checks each member's bytes and CRC-32 against the source's before it writes it, and
     // refuses a name that would leave the folder. On Windows it writes each character that Windows refuses in a name
-    // as U+F000 plus the character (includes/entry/entry_names.h). A parent whose format has no bridge yet is an error
+    // as U+F000 plus the character (includes/compute/entry/entry_names.h). A parent whose format has no bridge yet is
+    // an error
     long engine_parent_write(const char *set, const char *sample, const char *folder, EngineError *error);
 
     typedef struct

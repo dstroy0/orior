@@ -10,7 +10,7 @@
 // list
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the width of the pane at the scale 1
 #define AUDIO_VIEW_WIDTH 640

@@ -10,7 +10,7 @@
 // Inline shapes have no size before their paint. They paint again at half the scale until no edge of the raster cuts
 // them. The box of that paint gives their size and their middle. A small box gives them coarsely, and thus a second box
 // follows at the scale that the first one gives. The last paint puts the shapes in the raster
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

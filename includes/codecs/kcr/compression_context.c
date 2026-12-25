@@ -10,8 +10,8 @@
 //
 // The file is C and reads no device. A program codes and decodes a crystal's stream with this file, the coder and the
 // host's tower, and with no other part of the engine
+#include "../../base/ticket_order/ticket_order.h"
 #include "../../platform/platform.h"
-#include "../../ticket_order/ticket_order.h"
 #include "../tower/tower_lifting.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "compression_internal.h"

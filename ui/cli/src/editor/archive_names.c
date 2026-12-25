@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_names.c: the code page of a zip's names, as orior's state holds it for the zip's file. Each open of the zip
 // reads the state, so that every program of orior reads the names the same way
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/program/machine/state.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "archive.h"
 #include "code_page.h"

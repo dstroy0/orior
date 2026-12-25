@@ -5,7 +5,7 @@
 #include "cycle_internal.h"
 
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/tessera/tessera_job.h"
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the owner that the cells of a loaded key and of a launch count to

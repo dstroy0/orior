@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_compile_db.c: Visual Studio's environment, as its vcvars64.bat sets it, read once for a program that runs as
 // cl does
-#include "../../compile_db/compile_db_calls.h"
-#include "../../json_tree/json_tree_calls.h"
-#include "../../pool/pool.h"
-#include "../../system_calls/query_calls.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../develop/compile_db/compile_db_calls.h"
+#include "../../text/json_tree/json_tree_calls.h"
 #include "../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

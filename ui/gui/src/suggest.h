@@ -6,7 +6,7 @@
 // item. The panels decide what keys and presses do to it (suggest.c)
 #ifndef GUI_WINDOW_SUGGEST_H
 #define GUI_WINDOW_SUGGEST_H
-#include "../../../includes/servers/servers.h"
+#include "../../../includes/develop/servers/servers.h"
 #include "../../../includes/window/panel.h"
 #include "embed_dispatch_layout.h"
 

@@ -7,7 +7,7 @@
 
 #include "../kqr_record.h"
 
-#include "../../../parsers/who.h"
+#include "../../../text/parsers/who.h"
 #include "verba_scribo/verba_scribo.h"
 
 // the queries a record holds at max, and no record

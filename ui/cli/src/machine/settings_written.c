@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_written.c: the settings in force, written as the window reads them, each map in the order of its keys. Also
 // a setting's text in force, read from them
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/machine/settings_internal.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/machine/settings_internal.h"
 #include "../../../../includes/text/text.h"
 
 typedef struct

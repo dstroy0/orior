@@ -4,9 +4,9 @@
 // declares
 #ifndef CATALOG_INTERNAL_H
 #define CATALOG_INTERNAL_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/catalog.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/catalog.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCatalogPathCtx CliCatalogPathCtx;

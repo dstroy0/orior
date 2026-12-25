@@ -12,7 +12,7 @@
 // of a trigger's or a routine's body
 #ifndef SQL_H
 #define SQL_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliSqlTextCfg CliSqlTextCfg;

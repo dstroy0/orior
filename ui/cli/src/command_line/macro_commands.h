@@ -4,8 +4,8 @@
 // under a name, bind the name to keys, and forget it (macro_commands.c)
 #ifndef CLI_MACRO_COMMANDS_H
 #define CLI_MACRO_COMMANDS_H
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/machine/state.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/machine/state.h"
 #include "view_commands.h"
 
 // the max bytes of a macro, its last zero among them

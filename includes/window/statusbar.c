@@ -5,9 +5,9 @@
 // left as the crumbs part lays them out, and the notice a gap after them, with Silence beside it. One pass lays out the
 // bar and draws it, or with no raster only lays it out. Thus a press finds what the drawing showed
 #include "statusbar.h"
-#include "../command_line/commands.h"
-#include "../messages/messages.h"
-#include "../pool/pool.h"
+#include "../base/pool/pool.h"
+#include "../program/command_line/commands.h"
+#include "../text/messages/messages.h"
 #include "../text/text.h"
 
 // the ellipsis a notice cut short ends in, and the texts of Silence and Do Not Disturb

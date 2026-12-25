@@ -6,10 +6,10 @@
 // off, since such a check builds and runs it.
 //
 // CHECKING threads, started once, take the files that wait in turn. The check reports how far it went as each ends.
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
 
 // the max languages one batch of files is of
 #define CLI_SERVERS_BATCH_LANGUAGES 64u

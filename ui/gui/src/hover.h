@@ -5,7 +5,7 @@
 // (hover.c)
 #ifndef GUI_WINDOW_HOVER_H
 #define GUI_WINDOW_HOVER_H
-#include "../../../includes/servers/servers.h"
+#include "../../../includes/develop/servers/servers.h"
 #include "../../../includes/window/panel.h"
 #include "embed_dispatch_layout.h"
 

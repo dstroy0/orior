@@ -4,11 +4,11 @@
 // extensions it opens. It marks a plugin of the reader's that stands in for one that comes with impero.
 // `imp file new-plugin` writes a language plugin to the reader's plugins folder. `imp file toolchains add` adds the
 // toolchain that it describes, with its name, then each flag and its value
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/toolchains/toolchains.h"
 
 // the max plugins in the list, and the rows that hold their capacity
 #define CLI_PLUGINS_LISTING 1024u

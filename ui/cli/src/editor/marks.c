@@ -4,9 +4,9 @@
 // saves its paths as a JSON array in orior's folder, and reads them back at the start
 #include "marks.h"
 
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 
 // the key of the tree's marks in orior's folder, the tree's path after it
 #define MARKS_KEY "marks:"

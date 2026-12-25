@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // icons.c: the icons as the page's icons module draws them. Each path is in the path language of SVG, and its dots
-// are circles. The read of includes/vector cuts a path into short lines.
+// are circles. The read of includes/graphics/vector cuts a path into short lines.
 //
 // The draw puts a capsule on each line. A pixel within half the line's width of it takes the cover of the distance
 // left to its edge. The cover of a pixel is the max that any capsule gives it. Thus the line has round ends and joins.
@@ -13,8 +13,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../arith/arith.h"
-#include "../vector/vector.h"
+#include "../base/arith/arith.h"
+#include "../graphics/vector/vector.h"
 #include "block.h"
 
 // The pen that draws a path. It holds:

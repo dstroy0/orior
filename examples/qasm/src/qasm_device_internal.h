@@ -8,8 +8,8 @@
 #include "qasm.h"
 
 #include "../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../includes/exact_types/integers/exact_integer.h"
-#include "../../../includes/tessera/tessera.h"
+#include "../../../includes/base/exact_types/integers/exact_integer.h"
+#include "../../../includes/compute/tessera/tessera.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"

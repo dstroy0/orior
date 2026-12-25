@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files.cu: the files read: a file's bytes from the run or the disk, a file appended, the paths of a part, a ruleset's
 // text, and what the relations and the maps reported
-#include "../../../parsers/tree_folder.h"
+#include "../../../text/parsers/tree_folder.h"
 #include "ruleset_flat_internal.h"
 
 // the folder of the files of a part: src/cu/transpiler/lstar/protocol/table in the tree of the build of this file. The

@@ -8,12 +8,12 @@
 //
 // test_purpose.c: the first comment past the license says what a file is for, a file uses another by its name or an
 // import of its name, and a file's purpose names the files of the tree that use it
+#include "includes/program/plugins/plugins.h"
+#include "includes/text/json_tree/json_tree.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/code/purpose.h"
 #include "ui/cli/src/code/purpose_lines.h"
 #include "ui/cli/src/editor/files_internal.h"
-#include "includes/plugins/plugins.h"
-#include "includes/json_tree/json_tree.h"
-#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

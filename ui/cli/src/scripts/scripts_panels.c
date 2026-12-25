@@ -13,10 +13,10 @@
 // the text of each field of its panel, as a JSON object by the fields' names
 #include <stddef.h>
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "scripts_internal.h"
 

@@ -10,7 +10,7 @@
 // after an error, and it shows solid red where the record failed for good. No other module holds a state (overseer.c)
 #ifndef OVERSEER_H
 #define OVERSEER_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 #ifdef __cplusplus

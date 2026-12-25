@@ -20,7 +20,7 @@
 // remote_payload.c)
 #ifndef REMOTE_H
 #define REMOTE_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/keyed.h"
 #include "embed_dispatch_layout.h"
 

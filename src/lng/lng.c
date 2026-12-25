@@ -8,8 +8,8 @@
 // zarr_shard.c counts its parts, and takes the cell once at that count.
 #include "lng.h"
 #include "../../includes/file_defs/klang/klang.h"
-#include "../../includes/parsers/who.h"
 #include "../../includes/platform/platform.h"
+#include "../../includes/text/parsers/who.h"
 #include "lng_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

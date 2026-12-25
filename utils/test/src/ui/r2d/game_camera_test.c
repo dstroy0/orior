@@ -3,7 +3,7 @@
 // game_camera_test.c: the camera of the Scene of r2d, on a tree of its own. The camera begins on the view of the game.
 // A drag, the wheel and the arrow keys move it, and the handles go with it. Frame Selected puts it on the selection.
 // Lock View to Selected follows an instance while the game plays. The Game shows the view of the game at each camera
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"

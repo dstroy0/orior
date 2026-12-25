@@ -9,7 +9,7 @@
 //
 // The next commit takes the files whose boxes are lit. The bar pushes, pulls and rolls back against a remote of the
 // check. Its tools and the box for all files are under the pointer. With no tree there are no rows
-#include "../../../../../includes/command_line/commands.h"
+#include "../../../../../includes/program/command_line/commands.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/command_line/pane_commands.h"

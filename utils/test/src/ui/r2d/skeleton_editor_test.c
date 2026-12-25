@@ -27,8 +27,8 @@
 //
 // The tab Graph shows the curves of the bone of the cursor in a plot, and keeps the selection of the Dopesheet. A text
 // that the read refuses shows its refusal
-#include "../../../../../includes/command_line/command_line.h"
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
+#include "../../../../../includes/program/command_line/command_line.h"
 #include "../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"

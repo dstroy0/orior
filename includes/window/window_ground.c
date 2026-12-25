@@ -8,8 +8,8 @@
 // writes the table. One worker thread takes the paints in the order of the table, as scripts_panels.c takes its
 // presses. It wakes the window at the end of each paint
 #include "window_ground.h"
-#include "../job_ring/job_ring.h"
-#include "../system_calls/system_calls.h"
+#include "../base/job_ring/job_ring.h"
+#include "../base/system_calls/system_calls.h"
 
 // the grounds that paint: that of the window, and those of two windows that it owns
 #define WINDOW_GROUNDS 3u

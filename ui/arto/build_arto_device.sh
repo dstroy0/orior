@@ -59,7 +59,7 @@ done
 
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 
 # the folders whose C arto links, as build_arto.sh names them
 PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack
@@ -68,9 +68,9 @@ PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
           ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet
           ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress
-          ../includes/instrument/noise_catalog)
+          ../includes/compute/instrument/noise_catalog)
 INCLUDES=(-I "$TOP/includes/codecs/crc" -I "$TOP/includes/formats/stack" -I "$TOP")
-SOURCES=("${PROGRAM[@]}" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+SOURCES=("${PROGRAM[@]}" "$TOP/includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 for portable in "${PORTABLE[@]}"; do
     INCLUDES+=(-I "$TOP/src/$portable")
     for source in "$TOP/src/$portable"/*.c; do
@@ -82,16 +82,16 @@ done
 SOURCES+=("$TOP/includes/file_defs/krep/disk/krep_disk.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
           "$TOP/includes/file_defs/ksg/ksg_writing.c" "${EXACT_TYPES_INTEGERS[@]}" "${PLATFORM_MOUNT[@]}")
 # the shared C of the period that the reader of periodic interference reads. Its device body is among the .cu sources
-SOURCES+=("$TOP/includes/period/period.c")
+SOURCES+=("$TOP/includes/compute/period/period.c")
 
 # the process stage, the pool and the system calls of the platform, with no run of tessera
 PLATFORM_SOURCES=()
 for source in "${EXACT_TYPES_PLATFORM[@]}"; do
     [[ "$source" == *tessera* ]] || PLATFORM_SOURCES+=("$source")
 done
-CU_SOURCES=("$TOP/includes/entry/entry_device.cu" "$HERE/arto_device.cu"
+CU_SOURCES=("$TOP/includes/compute/entry/entry_device.cu" "$HERE/arto_device.cu"
             "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu"
-            "$TOP/includes/codecs/kcr/compression_floors.cu" "$TOP/includes/period/period_device.cu")
+            "$TOP/includes/codecs/kcr/compression_floors.cu" "$TOP/includes/compute/period/period_device.cu")
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 

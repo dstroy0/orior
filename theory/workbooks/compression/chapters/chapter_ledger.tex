@@ -3200,7 +3200,7 @@ Each build reads the crystal of the other, and every root of its seal verifies. 
 
 \section{\texorpdfstring{The crystal's bridges leave the engine (R3)}{The crystal's bridges leave the engine (R3)}}
 
-The user directed that arto stand alone, with no file of the engine in its build. The program arto linked eight files of src/cu/engine, and the engine calls the same files. Shared code belongs below both of them. This move thus puts the bridges in includes/entry, and the engine includes them from there, as arto does.
+The user directed that arto stand alone, with no file of the engine in its build. The program arto linked eight files of src/cu/engine, and the engine calls the same files. Shared code belongs below both of them. This move thus puts the bridges in includes/compute/entry, and the engine includes them from there, as arto does.
 
 {\small
 \setlength{\tabcolsep}{6pt}
@@ -3359,7 +3359,7 @@ The checks passed. The suites of ksg and of the writer of qry passed with 0 fail
 
 Three files under includes/ still read headers under src/. The user chose to move them to the layer that uses them.
 
-The two readers of the rulesets, codegen\_\allowbreak{}reader.cu and target\_\allowbreak{}parse.cu, read the internal headers of the code generator. Only the engine, the sims and their checks build them. They moved into src/cu/engine/rmc beside those headers. Each build that read them from includes/parsers already read every .cu of rmc. The 39 such builds and two more drop the old path, and the sims name the new one.
+The two readers of the rulesets, codegen\_\allowbreak{}reader.cu and target\_\allowbreak{}parse.cu, read the internal headers of the code generator. Only the engine, the sims and their checks build them. They moved into src/cu/engine/rmc beside those headers. Each build that read them from includes/text/parsers already read every .cu of rmc. The 39 such builds and two more drop the old path, and the sims name the new one.
 
 The third file, form\_\allowbreak{}text.c, is part of the writer of the machine file, a tool of the CLI. The question to the user named it a file of one check. That was wrong. Its sibling files reach the transpiler through the call headers under includes/, and form\_\allowbreak{}text.c now does the same. The declaration of sass\_\allowbreak{}constant\_\allowbreak{}offset\_\allowbreak{}read moved into the call header of the assembler. RUN\_\allowbreak{}COUNT\_\allowbreak{}PLACE moved into a new call header of the run channel.
 
@@ -3641,7 +3641,7 @@ The CRC of the history of the case is 0xc137c107099f7658, and the CRC of its clo
 
 The instruments of the noise catalog take their cells of the device through tessera's job interface. Those calls sat in src/cu/engine/runtime/daemon, and so each instrument under includes/ reached up into the engine for them. The user asked that tessera move down to includes/, with the instruments that need it. The caller of each instrument then hands it its resources.
 
-The 28 files of tessera and its service move to includes/tessera, and its tests to utils/test/includes/tessera. The seal of src/cu/engine/runtime/obsignatio joins its hash in includes/codecs/obsignatio, with its tests beside the others of includes/. The builds of the engine, the sims and the examples drop the old folder of the seal. The folder of the codec now holds it. tessera.h and tessera\_\allowbreak{}ledger.h took the engine's config. They now take the error frame, the krep types and the bound of a path from includes/.
+The 28 files of tessera and its service move to includes/compute/tessera, and its tests to utils/test/includes/compute/tessera. The seal of src/cu/engine/runtime/obsignatio joins its hash in includes/codecs/obsignatio, with its tests beside the others of includes/. The builds of the engine, the sims and the examples drop the old folder of the seal. The folder of the codec now holds it. tessera.h and tessera\_\allowbreak{}ledger.h took the engine's config. They now take the error frame, the krep types and the bound of a path from includes/.
 
 The config had also given tessera the count of the set bits of a word. That count moves to includes/exact\_\allowbreak{}types/integers/exact\_\allowbreak{}word.h as exact\_\allowbreak{}word\_\allowbreak{}population. Its three callers take it from there, and the engine keeps no copy.
 
@@ -3652,7 +3652,7 @@ The config had also given tessera the count of the set bits of a word. That coun
 check & result \\
 \midrule
 \endhead
-the 24 C files of tessera, compiled alone from includes/tessera & 24 of 24 compile \\
+the 24 C files of tessera, compiled alone from includes/compute/tessera & 24 of 24 compile \\
 \texttt{includes/\allowbreak{}tessera/\allowbreak{}build.\allowbreak{}sh} on the Pi, with no nvcc & tessera\_\allowbreak{}run and tessera\_\allowbreak{}daemon link and publish \\
 the host pass of clang-23 over the 92 modules of the engine build & 92 of 92 pass \\
 the host pass of tessera, the job interface, the seal, orior\_\allowbreak{}scan, the entropy history and the 14 moved test and wrapper files & 20 of 21 pass \\
@@ -3971,9 +3971,9 @@ the restores of the 28 runs & each gives every sample back \\
 \end{longtable}
 }
 
-\section{\texorpdfstring{The period moves down to includes/period, with a host body (R6)}{The period moves down to includes/period, with a host body (R6)}}
+\section{\texorpdfstring{The period moves down to includes/compute/period, with a host body (R6)}{The period moves down to includes/compute/period, with a host body (R6)}}
 
-The reader of periodic interference needs the period of each axis, and arto cannot reach into the engine. The user chose to move the period down to includes/period. The period counts the pairs of equal samples at each lag of each axis. A null shuffles each line along one axis, 19 times. The period is the smallest lag whose peak clears the band of the null.
+The reader of periodic interference needs the period of each axis, and arto cannot reach into the engine. The user chose to move the period down to includes/compute/period. The period counts the pairs of equal samples at each lag of each axis. A null shuffles each line along one axis, 19 times. The period is the smallest lag whose peak clears the band of the null.
 
 The shared C, period.c, holds the lattice, the selection, the null, the read, the draw and the printed lines. Two bodies hold the counts and the shuffle. A program links one of them: period\_\allowbreak{}device.cu with a device, and period\_\allowbreak{}host.c with none. The key of each shuffle is one function, which the kernel and the loop of the host both call. The device body takes its cells from the platform calls, and links no part of tessera. The record of the engine stays in src/, in period\_\allowbreak{}record.h and period\_\allowbreak{}record.cu.
 
@@ -4018,7 +4018,7 @@ On these two sets each crystal is larger than its source, by 193,388 and 64,668 
 
 \section{\texorpdfstring{The reader of periodic interference over 31 sets (R6)}{The reader of periodic interference over 31 sets (R6)}}
 
-The reader of catalog row 36 is includes/instrument/noise\_\allowbreak{}catalog/noise\_\allowbreak{}periodic.c. It reads the period of the rows and the period of the columns. For each axis with a period p, the term is the profile of one period. At each phase the profile holds the rounded mean of every sample at that phase, over every frame.
+The reader of catalog row 36 is includes/compute/instrument/noise\_\allowbreak{}catalog/noise\_\allowbreak{}periodic.c. It reads the period of the rows and the period of the columns. For each axis with a period p, the term is the profile of one period. At each phase the profile holds the rounded mean of every sample at that phase, over every frame.
 
 The term is a depth along its axis. It takes the shift of \texttt{noise\_\allowbreak{}term\_\allowbreak{}lowest}, as each term of arto -N does. A refusal leaves the field whole.
 
@@ -6215,7 +6215,7 @@ entry\_\allowbreak{}ranks\_\allowbreak{}encode, entry\_\allowbreak{}ranks\_\allo
 
 \texttt{read\allowbreak{}Table\_\allowbreak{}only} says more than the round trip. A table has one form alone, and the read refuses every other form of the same values.
 
-The check utils/test/includes/entry/rank\_\allowbreak{}form\_\allowbreak{}check holds the model to the C. It takes entry\_\allowbreak{}listing.c whole and calls its static functions. 16 checks ran, and 0 failed. They cover 65,536 pairs of words at each width, and the side of each count from 1 to 65,536. They also sort 1,024 keys at each width against an insertion sort, and read back the table of each. The read refuses a step of 0, a step past the width, and a word past the table.
+The check utils/test/includes/compute/entry/rank\_\allowbreak{}form\_\allowbreak{}check holds the model to the C. It takes entry\_\allowbreak{}listing.c whole and calls its static functions. 16 checks ran, and 0 failed. They cover 65,536 pairs of words at each width, and the side of each count from 1 to 65,536. They also sort 1,024 keys at each width against an insertion sort, and read back the table of each. The read refuses a step of 0, a step past the width, and a word past the table.
 
 The model leaves three things to the C check or to other proofs. It states the turn of a float as sums, and the C uses bits. It states a pass as the keys of each digit in turn, and the C counts them. The code of the ranks and the table by kcr lies outside it, as does the limb where the table starts.
 

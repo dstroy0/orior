@@ -3,9 +3,9 @@
 // xsettings.c: the X settings list as its manager lays it out. The window reads it for the setting by which a desktop
 // asks for less motion, and for the name of the desktop's theme. The list is a byte order, a serial and a count. Then
 // each setting is its type, its name padded to four bytes, a serial and its value
-#include "../../../includes/xsettings/xsettings.h"
+#include "../../../includes/window/xsettings/xsettings.h"
 
-#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 
 // a setting's types; the head's bytes, and the settings asked for
 #define XSETTINGS_INTEGER 0u

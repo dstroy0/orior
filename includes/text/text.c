@@ -3,14 +3,14 @@
 // text.c: a text of UTF-8 read character by character. The code reads a byte that starts no character, or a character
 // cut short, as one character of its own byte
 #include "text.h"
-#include "../regexp/regexp.h"
 #include "embed_types.h"
-#include "../json_tree/json_tree.h"
+#include "json_tree/json_tree.h"
+#include "regexp/regexp.h"
 
-#include "../../../includes/utf8/utf8.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "utf8/utf8.h"
 
 unsigned int platform_text_character(const TextAtCfg *args)
 {

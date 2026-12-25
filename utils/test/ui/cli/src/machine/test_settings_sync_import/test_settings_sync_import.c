@@ -8,9 +8,9 @@
 //
 // test_settings_sync.c: settings travel by a file, are compared before they are applied, and an application is undone;
 // and settings travel by a folder that is a repository and are committed
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
-#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliTransferred s_packed;

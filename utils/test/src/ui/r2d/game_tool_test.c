@@ -4,7 +4,7 @@
 // picks a tool, and the tool draws its gizmo at the selected instance. A drag of a part of a gizmo writes the place,
 // the scales or the turn into the line of the instance. One undo takes the drag back. Pivot and Center, and Local and
 // Global, move and turn the gizmo
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"

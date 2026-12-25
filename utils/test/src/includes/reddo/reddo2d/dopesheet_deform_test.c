@@ -3,7 +3,7 @@
 // dopesheet_deform_test.c: the check of the deform keys of a path. A key goes in at a frame with no key. A key takes
 // the place of the key at its frame with new lines of `vertices`. A key with no offset but 0 gives no `vertices`.
 // The text of the keys reads whole. The take of the path in a pose of the animation holds the deform in its numbers
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"

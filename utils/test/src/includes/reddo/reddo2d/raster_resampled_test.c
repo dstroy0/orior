@@ -3,8 +3,8 @@
 // raster_resampled_test.c: the check of a picture at another size. A picture of one color keeps its color by each way,
 // and a picture at its own size keeps its pixels. Half the size takes the mean of 4 pixels by Auto. No way gives a
 // color past its alpha
+#include "../../../../../../includes/graphics/raster/raster_resampled.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/raster/raster_resampled.h"
 #include "../../../ui/cli/cli_check.h"
 
 #define CHECK_SIDE 32u

@@ -4,7 +4,7 @@
 // file that the raster shows. The raster sits in its part of the window's block
 #ifndef GUI_THEME_IMAGE_H
 #define GUI_THEME_IMAGE_H
-#include "../../../includes/raster/raster.h"
+#include "../../../includes/graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct ThemeImageCfg ThemeImageCfg;

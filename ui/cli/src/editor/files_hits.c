@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_hits.c: the lines of one file that contain a search's query. Also the first place on each line where it is, at
 // max CLI_HITS_MAX of them. Also the text of a found line as a hit keeps it
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/sift.h"
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"

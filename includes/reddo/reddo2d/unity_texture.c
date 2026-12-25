@@ -3,7 +3,7 @@
 // unity_texture.c: the sprites of a texture of Unity from its `.meta`. Unity measures a rect, a border and a pivot from
 // the bottom of the image, and the atlas measures them from the top. A pivot of Unity is a share of its sprite, and the
 // pivot of the atlas is in pixels. The caller gives the tables, and the read takes no cell
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../codecs/blake3/blake3.h"
 #include "unity_internal.h"
 #include "unity_yaml_internal.h"

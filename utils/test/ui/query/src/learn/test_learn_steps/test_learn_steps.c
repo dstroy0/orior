@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_learn_steps.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/learn/learn_steps.c
+// includes/compute/learn/learn_steps.c
 //
 // Stand-ins take the step's words, the tools and the runs of the teacher, the carrier and the clock, and the run's
 // lines. The tree of the case, its folders, its part's files and the copies of a dry pass stay the tree's own
-#include "includes/messages/messages.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/learn/learn_internal.h"
+#include "includes/compute/learn/learn_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space
@@ -228,7 +228,7 @@ static const QueryLearnRunNs s_test_verdicts = {.verdicts_print = verdicts_given
 #define query_loops_words_words_transport s_test_transport
 #define query_text_internal s_test_print
 #define query_learn_run_internal s_test_verdicts
-#include "includes/learn/learn_steps.c"
+#include "includes/compute/learn/learn_steps.c"
 #undef query_learn_words_internal
 #undef query_bar0_driver_runs
 #undef query_loops_err_msg_context

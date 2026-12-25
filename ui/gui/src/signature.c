@@ -5,8 +5,8 @@
 // lines without a second layout
 #include "signature.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/servers/servers.h"
+#include "../../../includes/develop/servers/servers.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/frame.h"
 

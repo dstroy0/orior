@@ -18,8 +18,8 @@
 // The test reads the curl line of the request. A send runs on its worker, and Send shows its busy label until the
 // step takes its answers in. With impero off the network, the send stores why it failed, and that answer comes first
 #include "embed_atomic.h"
+#include "includes/program/machine/net.h"
 #include "ui/cli/src/editor/files.h"
-#include "includes/machine/net.h"
 #include "ui/cli/src/requests/requests_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -18,7 +18,7 @@
 // what the run did, and the code never writes it back
 #ifndef ARCHIVE_H
 #define ARCHIVE_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliArchiveSizeCfg CliArchiveSizeCfg;

@@ -6,7 +6,7 @@
 // small program on a stack
 #include "pdf_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the most numbers of a function's stack, the deepest blocks of its program, and the most inputs of a table
 #define COLOR_STACK 100u

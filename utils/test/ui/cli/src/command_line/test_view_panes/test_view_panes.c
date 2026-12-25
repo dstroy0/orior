@@ -6,9 +6,9 @@
 //
 // The source compiles here with a stand-in for the terminal, so that no case starts a shell. A tool shows in the part
 // where it docks. One tool at a time is in the panel, and one tool at a time is in a window of its own
-#include "includes/command_line/command_line.h"
-#include "includes/messages/messages.h"
-#include "includes/terminal/terminal_tabs.h"
+#include "includes/develop/terminal/terminal_tabs.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/view_layout.h"
 #include "ui/cli/src/command_line/view_panes.h"
 #include "ui/cli/src/preview/preview.h"

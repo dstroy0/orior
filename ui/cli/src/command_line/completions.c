@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // completions.c: completion items, each its texts stored in its items' capacity, made unique by what they show and
 // written as the page reads them
-#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/edits.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 
 void text_completions_begin(const EditsItemsCfg *args)
 {

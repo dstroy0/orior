@@ -3,7 +3,7 @@
 // compile_db_program.c: the program that a CMake or Meson build that impero configured makes from a source. The call
 // reads it from CMake's file API reply and from Meson's intro-targets.json, with each file mapped and walked by key in
 // one pass
-#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
 

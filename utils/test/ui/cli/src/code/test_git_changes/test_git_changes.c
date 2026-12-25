@@ -9,13 +9,13 @@
 //
 // The source compiles here too, under a stand-in of the pool's guard that refuses the temporary or movable cell a case
 // names
-#include "ui/cli/src/code/git.h"
-#include "includes/command_line/commands.h"
-#include "includes/pool/pool.h"
-#include "includes/editor/document.h"
-#include "ui/cli/src/editor/files.h"
-#include "includes/editor/view.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/command_line/commands.h"
 #include "includes/text/typed.h"
+#include "ui/cli/src/code/git.h"
+#include "ui/cli/src/editor/files.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the temporary and the movable cell at the counts that the pool refuses, none where 0

@@ -4,9 +4,9 @@
 // how many of them are open and closed. Where the reader gives a word, the list holds only the keys that contain it.
 // Also one key displayed whole: its pairs with their verdicts and notes, the name that each .klm gives it, and each
 // ruleset's entries of it. Every line has the file and line that the call reads it from
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/bridge.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

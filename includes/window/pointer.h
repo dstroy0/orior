@@ -12,7 +12,7 @@
 // (pointer.c)
 #ifndef WINDOW_POINTER_H
 #define WINDOW_POINTER_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "palette.h"
 

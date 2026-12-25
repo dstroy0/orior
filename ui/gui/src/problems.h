@@ -6,7 +6,7 @@
 // underlined in the editor (problems.c)
 #ifndef GUI_WINDOW_PROBLEMS_H
 #define GUI_WINDOW_PROBLEMS_H
-#include "../../../includes/servers/servers.h"
+#include "../../../includes/develop/servers/servers.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
 #include "pane.h"

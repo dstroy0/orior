@@ -14,8 +14,8 @@
 // its text and its marks. The window draws them and passes the input on (cli_quick.c).
 #ifndef QUICK_H
 #define QUICK_H
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/editor/document.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/program/command_line/commands.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliQuickCfg CliQuickCfg;

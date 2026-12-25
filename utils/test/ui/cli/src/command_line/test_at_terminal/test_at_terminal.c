@@ -11,10 +11,10 @@
 // in, and an undo takes them back. A window command with no window open runs at the terminal where it can, and else
 // opens a window. A branch with commits of its own goes away only where the delete forces it. The update of the
 // snapshots runs at the terminal, and a tree with no build tells why
+#include "includes/program/command_line/command_line.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/at_terminal.h"
-#include "includes/command_line/command_line.h"
 #include "ui/cli/src/machine/settings_sync.h"
-#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_test_here[] = "import unittest\n\n\nclass Here(unittest.TestCase):\n    def test_passes(self):\n"

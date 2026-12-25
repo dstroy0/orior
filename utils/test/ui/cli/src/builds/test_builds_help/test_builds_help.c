@@ -9,9 +9,9 @@
 // test_builds.c: build files. The type goes by the file's name, and values complete after the typed text. Positions
 // count UTF-16 columns, and the near names come as offers. The update of the snapshots runs the build's program in its
 // folder
+#include "includes/base/pool/pool.h"
 #include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/builds/builds.h"
-#include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static Completions s_items;

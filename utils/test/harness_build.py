@@ -135,7 +135,7 @@ def cmd_build_cli(a):
 
 def cmd_build_tessera(a):
     """tessera's host programs, the system's daemon and tessera_run, built and published to build/tessera_host
-    (includes/tessera/build.sh). Under WSL the same command builds and publishes the Linux programs."""
+    (includes/compute/tessera/build.sh). Under WSL the same command builds and publishes the Linux programs."""
     import harness_cli
 
     out = os.path.join(BUILD, "tessera_host_build")
@@ -143,7 +143,7 @@ def cmd_build_tessera(a):
     env = dict(os.environ)
     env["BUILD_OUT"] = out.replace("\\", "/")
     log = os.path.join(BUILD, "tessera_build.log")
-    words = [harness_cli.bash(), os.path.join(ROOT, "includes", "tessera", "build.sh")]
+    words = [harness_cli.bash(), os.path.join(ROOT, "includes", "compute", "tessera", "build.sh")]
     with open(log, "wb") as written:
         built = subprocess.run(words, cwd=ROOT, env=env, stdout=written, stderr=subprocess.STDOUT)
     if built.returncode != 0:
@@ -271,7 +271,7 @@ def device_folders(source):
     period and tessera that holds a tracked header. An example gets its own folders too."""
     if not (source.endswith(".cu") or source.startswith(("src/cu/", "examples/"))):
         return []
-    tops = ["src/cu/engine", "src/sims/cu", "includes/codecs", "includes/file_defs/dicom", "includes/formats/dicom", "includes/period", "includes/tessera"]
+    tops = ["src/cu/engine", "src/sims/cu", "includes/codecs", "includes/file_defs/dicom", "includes/formats/dicom", "includes/compute/period", "includes/compute/tessera"]
     parts = source.split("/")
     if parts[0] == "examples":
         tops.append("/".join(parts[:3]) if len(parts) > 3 else "/".join(parts[:2]))

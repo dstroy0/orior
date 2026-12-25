@@ -15,7 +15,7 @@
 // (cli_pages.c)
 #ifndef PAGES_H
 #define PAGES_H
-#include "../../../../includes/editor/document.h"
+#include "../../../../includes/develop/editor/document.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPagesOutCfg CliPagesOutCfg;

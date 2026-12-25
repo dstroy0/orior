@@ -9,10 +9,10 @@
 // layer, and a layer of the document opens a clear layer over it (svg_layer.c). At the end the first layer goes over
 // the raster, and a pixel that no shape covers keeps its value. A clip paints each shape of its run in white at its
 // clip rule, with no stroke
-#include "../../arith/arith.h"
-#include "../../compositor/compositor.h"
+#include "../../base/arith/arith.h"
+#include "../../graphics/compositor/compositor.h"
+#include "../../graphics/raster/raster_smooth.h"
 #include "../../platform/platform_pool.h"
-#include "../../raster/raster_smooth.h"
 #include "svg_paint_internal.h"
 
 // a source of the tile of a pattern, past the kinds of a gradient

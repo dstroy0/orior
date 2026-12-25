@@ -10,7 +10,7 @@
 // one that is absent
 #ifndef SCRIPTS_H
 #define SCRIPTS_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 #ifdef __cplusplus

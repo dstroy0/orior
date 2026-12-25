@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_structure.c: a text's tokens line by line, the shortest edit between two sequences, and each token and line
 // numbered by its text
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "structure_internal.h"

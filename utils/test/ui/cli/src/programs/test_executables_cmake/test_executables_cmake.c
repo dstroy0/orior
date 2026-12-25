@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_executables_cmake.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/executables/executables_cmake.c
+// includes/develop/executables/executables_cmake.c
 //
 // test_executables_cmake.c: the walk of a reply's folder keeps the last index file by name, and passes over a name
 // past the room of a name. The call finds a CMake build's file from the reply of its file API, which each case writes
 // into a build folder of its own. The read of a reply file passes through, and can fail at the one that a case names.
 // The call finds a Meson build's file from `meson introspect`, whose run is a stand-in that gives the output a case
 // names
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/pool/pool.h"
-#include "includes/messages/messages.h"
-#include "includes/executables/executables_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/executables/executables_internal.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/reply.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -68,7 +68,7 @@ static const ExecutablesNameNs s_test_name = {.output = output_given};
 
 #define reply_path s_test_reply
 #define executables_name_internal s_test_name
-#include "includes/executables/executables_cmake.c"
+#include "includes/develop/executables/executables_cmake.c"
 #undef reply_path
 #undef executables_name_internal
 

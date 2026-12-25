@@ -3,7 +3,7 @@
 #ifndef LJPEG_H
 #define LJPEG_H
 
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

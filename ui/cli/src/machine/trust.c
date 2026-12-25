@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // trust.c: the reader's answers stored by folder, in trust.json in orior's home
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "trust_internal.h"
 

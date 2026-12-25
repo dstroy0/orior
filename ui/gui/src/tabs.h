@@ -9,7 +9,7 @@
 // file, and one on its close mark closes it (tabs.c)
 #ifndef GUI_WINDOW_TABS_H
 #define GUI_WINDOW_TABS_H
-#include "../../../includes/editor/view.h"
+#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/window/button.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"

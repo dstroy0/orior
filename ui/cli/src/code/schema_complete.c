@@ -5,7 +5,7 @@
 // `$ref`s followed and `allOf`, `anyOf`, `oneOf` and `if`'s branches taken together. From them come the keys not yet in
 // the object, each written with what its type opens, or the values that the schema allows. The open frames, the steps,
 // the open keys and the schemas reached each go in a cell. Each cell grows to the most that the completed texts had
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "schema_internal.h"
 

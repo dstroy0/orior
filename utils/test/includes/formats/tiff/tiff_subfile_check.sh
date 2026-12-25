@@ -11,7 +11,7 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/tiff_subfile_check"
 mkdir -p "$OUT/files"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/tiff_subfile_check" "$HERE/tiff_subfile_check.c" \
     "$TOP/includes/formats/tiff"/tiff_*.c "$TOP/includes/codecs/ljpeg/ljpeg.c" "$TOP/includes/codecs/zip/zip_crc.c" \

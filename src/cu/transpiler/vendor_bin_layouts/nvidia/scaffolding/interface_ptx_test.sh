@@ -12,7 +12,7 @@ TOP="$(cd "$TEST/../../../../../.." && pwd)"
 INTERFACE="$TOP/src/cu/transpiler/lstar/interface"
 CODEGEN="$TOP/src/cu/engine/rmc"
 CODEGEN_CU="$TOP/src/cu/engine/rmc"
-CODEGEN_CU_2="$TOP/includes/parsers"
+CODEGEN_CU_2="$TOP/includes/text/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
@@ -53,7 +53,7 @@ INCLUDES=(-I "$TOP/src/cu/engine" -I "$INTERFACE" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY" "$PROBE"
 # the test and the probe are programs of the platform, and link MMgr's line with the platform
 # (exact_types_platform_link)
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 exact_types_device_platform_link || exit 1
 OBJECTS=()
 # the interface compares and copies through MMgr, whose line comes in PLATFORM_LINK

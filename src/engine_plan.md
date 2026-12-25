@@ -336,7 +336,7 @@ reads changes.
    whose key holds a branch or a wait before it reaches the part. A loop ask branches by its nature. The suite keeps
    it from the part until a rule says when a loop ends.
 
-7. **One function of 132 runs on the device.** `includes/exact_types/integerfloats/double_fields/double_fields.cu` holds
+7. **One function of 132 runs on the device.** `includes/base/exact_types/integerfloats/double_fields/double_fields.cu` holds
     `double_fields.c`'s four functions as one record program, encoded, arranged and loaded by the calls
     `engine_record_encode` makes, swept on the device and run on the host. `double_fields_test.cu` holds it 1:1
     against the C on 4110 lanes, the edges of a double and 4096 drawn words, with merges past every mask: the

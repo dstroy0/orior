@@ -16,7 +16,7 @@
 // The casting option of each caster sets which edges cast and which shadow their own renderer. The casters of one
 // composite group cast the outline of their union. A tile with the flag `shadow` gives each side of its cell that no
 // other such tile covers. The grid of the map gives those sides (map_grid.h)
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "map_grid.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene_internal.h"

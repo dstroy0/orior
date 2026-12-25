@@ -13,7 +13,7 @@
 // even where they are equal
 #ifndef BRIDGE_H
 #define BRIDGE_H
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBridgePathCfg CliBridgePathCfg;

@@ -3,7 +3,7 @@
 // spine_value.c: the reads of the values of the JSON of Spine, and the writes of the words of the text. The read of a
 // number takes the bytes of its token, an exponent among them. The write of a number gives a decimal with no exponent,
 // as the read of a skeleton takes it (statement.c)
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_internal.h"

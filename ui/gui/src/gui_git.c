@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_git.c: the Git pane's repository choice, field and rows as the Git pane lists them
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/messages/messages.h"
 #include "git.h"
 
-#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/command_line/pane_commands.h"
 #include "changes.h"

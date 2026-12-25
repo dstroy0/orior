@@ -7,9 +7,8 @@
 // is the C library's, and its memory is the block's
 #include "lattice.h"
 
+#include "../base/arith/arith.h"
 #include "block.h"
-#include "../arith/arith.h"
-
 
 static double lattice_cos(double angle)
 {

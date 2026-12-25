@@ -17,7 +17,7 @@
 // The text of the kernel opens with the label of its section, `.text.<kernel>:`, which names the kernel that the probe
 // writes the cubin into. The kernel loads the first two words of the case into R0 and R7. It stores R7 as the first
 // word of the answer.
-#include "../../../../../../includes/error_frame/error_note.h"
+#include "../../../../../../includes/base/error_frame/error_note.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../lstar/interface/interface.h"

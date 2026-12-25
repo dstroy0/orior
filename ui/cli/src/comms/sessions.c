@@ -3,12 +3,12 @@
 // sessions.c: the sessions that one window holds, each a far end started over a link. Also the far end itself, which
 // sends what it reads to the window on its host
 #include "sessions.h"
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/install/install.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/machine/reach.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/install/install.h"
+#include "../../../../includes/program/machine/reach.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../machine/overseer.h"
 #include "embed_atomic.h"

@@ -4,12 +4,12 @@
 // state below and saves it as a setting. The settings read back into the same state as the view starts
 #include "view_layout.h"
 
-#include "../../../../includes/command_line/saved_setting.h"
+#include "../../../../includes/program/command_line/saved_setting.h"
 #include "view_opens.h"
 #include "view_panes.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the start of the setting of a tool's icon, and of a tool's dock. The name of the tool follows

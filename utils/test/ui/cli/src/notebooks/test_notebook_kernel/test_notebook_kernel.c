@@ -12,13 +12,13 @@
 // A code cell runs on a kernel that starts for it, and the step gives back its outputs and its run count. Every code
 // cell runs in order. The kernel restarts and stops, and no cell continues to run. The checks skip the cases on a live
 // kernel where the machine has no Python kernel
-#include "includes/pool/pool.h"
-#include "includes/editor/document.h"
-#include "includes/jupyter/jupyter.h"
+#include "includes/base/pool/pool.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/jupyter/jupyter.h"
+#include "includes/develop/jupyter/zmtp.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
-#include "includes/jupyter/zmtp.h"
-#include "includes/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "utils/test/src/ui/cli/unit/support/notebook_model_unity.h"
 

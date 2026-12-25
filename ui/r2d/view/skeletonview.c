@@ -7,8 +7,8 @@
 
 #include "../../../includes/window/input_event.h"
 
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/editor/view.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/develop/editor/view.h"
 
 // the view laid out from its rectangle, the zoom of the window and what the editor shows
 void skeletonview_laid(const SkeletonviewCtx *args)

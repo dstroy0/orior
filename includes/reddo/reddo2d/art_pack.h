@@ -10,7 +10,7 @@
 #ifndef REDDO2D_ART_PACK_H
 #define REDDO2D_ART_PACK_H
 #include "../../codecs/blake3/blake3.h"
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"

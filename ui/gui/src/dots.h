@@ -6,7 +6,7 @@
 // blink, and the dot shows for half of each blink (dots.c).
 #ifndef GUI_WINDOW_DOTS_H
 #define GUI_WINDOW_DOTS_H
-#include "../../../includes/raster/raster.h"
+#include "../../../includes/graphics/raster/raster.h"
 #include "../../../includes/window/palette.h"
 #include "embed_dispatch_layout.h"
 

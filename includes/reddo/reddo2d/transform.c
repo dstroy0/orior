@@ -4,10 +4,10 @@
 // scale, or no turn of their own. Their scales multiply and their turns add, with no rounding of a turn. Each other
 // child takes its values from the product of the two matrices, in doubles.
 //
-// Each cosine and each sine of a double comes from includes/arith, which gives the same bits on each host
+// Each cosine and each sine of a double comes from includes/base/arith, which gives the same bits on each host
 #include "transform.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the degrees of a turn of one radian, and a whole turn in degrees
 #define TRANSFORM_DEGREES (180.0 / ARITH_PI)

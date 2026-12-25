@@ -4,7 +4,7 @@
 // (skeleton_bits.c)
 #ifndef R2D_SKELETON_BITS_H
 #define R2D_SKELETON_BITS_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 
 // the words of a set at most
 #define R2D_SKELETON_BITS_WORDS 64u

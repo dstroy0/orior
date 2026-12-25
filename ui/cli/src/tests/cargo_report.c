@@ -3,9 +3,9 @@
 // cargo_report.c: what cargo test and the test harness write, read. That is results, failures, the places that they
 // name, and a build's first error. Also the folder that a package's paths start from
 #include "cargo_report.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "embed_types.h"
 
 #include "../../../../includes/text/text.h"

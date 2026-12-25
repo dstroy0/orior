@@ -5,7 +5,7 @@
 // refusal, the new row is the selection, and one undo gives the text before back.
 //
 // A command has no use where its component is on the object, or where the selection is no instance
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"

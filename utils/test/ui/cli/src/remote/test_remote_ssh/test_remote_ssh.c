@@ -9,8 +9,8 @@
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/ed25519.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/messages/messages.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/text/base64.h"
 #include "ui/cli/src/text/digest.h"
@@ -159,6 +159,7 @@ static int s_tree_own;
 #define platform_file_size (s_tree_own ? platform_file_size : file_size_given)
 #define platform_file_read (s_tree_own ? platform_file_read : file_read_given)
 #define platform_environment (s_tree_own ? platform_environment : environment_given)
+#include "includes/develop/servers/servers.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"
@@ -166,7 +167,6 @@ static int s_tree_own;
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "includes/servers/servers.h"
 #undef g_platform_guard
 #undef platform_tcp_begun
 #undef platform_tcp_joined

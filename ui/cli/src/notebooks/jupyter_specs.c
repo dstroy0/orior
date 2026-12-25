@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jupyter_specs.c: every kernel that the machine has, each name once, in Jupyter's order. That is the specs in the
 // folders that Jupyter stores its data in. Then a kernel for each Python that impero finds that has no spec of its own
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/jupyter/jupyter_internal.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/jupyter/jupyter_internal.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
 #include "../text/sort.h"
 
 #include "../../../../includes/text/text.h"

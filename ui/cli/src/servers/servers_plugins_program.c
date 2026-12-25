@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_plugins_program.c: what a plugin's server starts as. That is the program that its toolchain finds, and the
 // arguments and options that it starts with. In each, `{folder}` is the folder that holds the program
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/servers/servers_internal.h"
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 
 // the program that a plugin's server starts as, found by its toolchain where `server` names one, into `program`. The
 // folder that holds it goes into `folder`, each sized for PATH_MAX_LEN. 1, or 0 with why

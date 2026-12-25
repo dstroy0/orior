@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 
-#include "../../includes/error_frame/error_note.h"
-#include "../../includes/instrument/orior/orior.h"
+#include "../../includes/base/error_frame/error_note.h"
+#include "../../includes/compute/instrument/orior/orior.h"
 #include "../../includes/platform/platform.h"
 #include "bench_corpora.h"
 #include "embed_types.h"

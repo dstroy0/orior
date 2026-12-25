@@ -4,7 +4,7 @@
 // for a moment. The caller has the record of each list (skeleton_slide.c)
 #ifndef R2D_SKELETON_SLIDE_H
 #define R2D_SKELETON_SLIDE_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 
 typedef struct R2dSkeletonSlideCfg R2dSkeletonSlideCfg;
 

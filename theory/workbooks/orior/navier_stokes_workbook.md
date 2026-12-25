@@ -6,7 +6,7 @@ Navier-Stokes statement names, one poke at a time, claiming nothing. **Scope:**
 `evidence/proofs/posits/proof_boundary_inheritance/proof_boundary_inheritance.c`, and this file.
 
 **Note.** `exact_navier_stokes_on_torus.c`, `exact_navier_stokes_cascade.c` and
-`proof_boundary_inheritance.c` are C programs on the exact integers of `includes/exact_types`. Their reports
+`proof_boundary_inheritance.c` are C programs on the exact integers of `includes/base/exact_types`. Their reports
 match, byte for byte, the reports of the Python form that the entries below record.
 
 This is a workbook, and it claims no result. It follows the rail the

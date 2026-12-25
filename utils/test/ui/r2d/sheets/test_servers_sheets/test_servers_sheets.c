@@ -8,8 +8,8 @@
 // A sheet of a case has one page of 2 by 2 pixels, one frame and one animation, each in a movable cell. The store and
 // the bake are real, and a job of the ring runs at once on the case's thread. The two sources are sources of r2d and
 // not of the library, and so the suite compiles them in
-#include "includes/arith/arith.h"
-#include "includes/servers/servers_internal.h"
+#include "includes/base/arith/arith.h"
+#include "includes/develop/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "ui/r2d/sheets/servers_sheets.c"
 #include "ui/r2d/sheets/servers_sheets_bake.c"

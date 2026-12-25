@@ -33,9 +33,9 @@
 #include "../scripts/scripts.h"
 #include "../tests/testing.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/servers/servers.h"
+#include "../../../../includes/develop/servers/servers.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the calls of the program that holds the open views

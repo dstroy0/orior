@@ -4,7 +4,7 @@
 // calls hold no state (skeleton_favor_keys.c)
 #ifndef R2D_SKELETON_FAVOR_KEYS_H
 #define R2D_SKELETON_FAVOR_KEYS_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/platform/platform_pool.h"
 #include "skeleton_curves.h"
 #include "skeleton_graph_store.h"

@@ -8,7 +8,7 @@
 // elements and a stack of the open `use` elements, in a cell of the temporary tier. The element at the top of the
 // stack closes at the node past its last child. A `use` closes at the node past the element that it names, and the walk
 // goes on after the `use`. The names of the groups sort once, as the names of a chain do (chain.c)
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "svg_internal.h"
 

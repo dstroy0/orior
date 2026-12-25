@@ -4,7 +4,7 @@
 // has room for. The raster sits in its part of the window's block
 #ifndef GUI_FLOATED_RASTER_H
 #define GUI_FLOATED_RASTER_H
-#include "../../../includes/raster/raster.h"
+#include "../../../includes/graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct FloatedRasterCfg FloatedRasterCfg;

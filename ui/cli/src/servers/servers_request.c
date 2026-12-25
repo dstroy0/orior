@@ -11,10 +11,10 @@
 // The editor asks the tree alone about a file that its server gets as slices. Its definition, references and renames
 // are the tree's (code/cli_references.c). Its completions are the names that the tree has in effect at the place
 // (symbols_complete.c). What the tree does not answer is none.
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/code/symbols.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
 #include "../builds/builds.h"
 #include "../code/schema.h"
 

@@ -10,11 +10,11 @@
 
 #include "../code/references.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/servers/servers.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/develop/servers/servers.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/messages/messages.h"
 
 // the max bytes of the titles that one ask of the actions gives, a line each, and of the edits of one action
 #define SYMBOL_ACTIONS_BYTES 8192u

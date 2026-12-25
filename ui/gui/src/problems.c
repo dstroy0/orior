@@ -4,9 +4,9 @@
 // spans
 #include "problems.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/editor/view.h"
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/develop/editor/view.h"
+#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../../includes/text/text.h"
 
 typedef struct

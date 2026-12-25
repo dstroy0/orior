@@ -3,12 +3,12 @@
 // posix_sea.c: Node's single executable on the POSIX systems. A program's file takes no extension. A copy of node
 // takes the blob as the note NODE_SEA_BLOB in a segment of its own. Each system decides whether an older node takes it
 // (linux/linux_sea.c, macos/macos_sea.c)
-#include "../../callback_cfg/callback_cfg.h"
-#include "../../messages/messages.h"
-#include "../../pool/pool.h"
-#include "../../sea/sea.h"
-#include "../../system_calls/query_calls.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../develop/sea/sea.h"
+#include "../../text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

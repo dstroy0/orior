@@ -3,7 +3,7 @@
 // skeleton_tree_fold.c: the arrows of the tree, its filters, and its rows on show
 #include "skeleton_tree_fold.h"
 
-#include "../../../includes/compositor/compositor_internal.h"
+#include "../../../includes/graphics/compositor/compositor_internal.h"
 #include "../../../includes/platform/platform.h"
 #include "skeleton_sorted.h"
 

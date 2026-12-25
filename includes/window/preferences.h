@@ -10,7 +10,7 @@
 // (preferences.c).
 #ifndef WINDOW_PREFERENCES_H
 #define WINDOW_PREFERENCES_H
-#include "../glass/glass.h"
+#include "../graphics/glass/glass.h"
 #include "button.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"

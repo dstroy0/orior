@@ -3,7 +3,7 @@
 // skeleton_vertex_number.c: the numbers of the tools on an attachment with vertices
 #include "skeleton_vertex_number.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 #include "memoria_operor/memoria_operor.h"
 

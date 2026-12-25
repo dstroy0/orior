@@ -4,14 +4,14 @@
 // alone. The state machine is in symbols.c.
 #ifndef CODE_SYMBOLS_USAGES_H
 #define CODE_SYMBOLS_USAGES_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/code/symbols.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/edits.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/sift.h"
 #include "../../../../includes/text/text.h"
 #include "../builds/compile_db.h"

@@ -13,7 +13,7 @@
 // everything that impero starts, and its Python is the tree's Python (envs.c, envs_find.c, envs_resolve.c)
 #ifndef ENVS_H
 #define ENVS_H
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliEnvsRootCfg CliEnvsRootCfg;

@@ -4,11 +4,11 @@
 // alone. The state machine is in debug_pane.c.
 #ifndef DEBUG_DEBUG_PANE_ANSWERS_H
 #define DEBUG_DEBUG_PANE_ANSWERS_H
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/command_line/rings.h"
-#include "../../../../includes/debug/debug_pane.h"
-#include "../../../../includes/debug/debug_pane_internal.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/debug/debug_pane.h"
+#include "../../../../includes/develop/debug/debug_pane_internal.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/program/command_line/rings.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"
 #include "debug_internal.h"

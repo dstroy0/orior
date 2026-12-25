@@ -9,7 +9,7 @@
 #include "../../analysis/cycle/cycle.h"
 #include "../../engine.h"
 #include "../../../../../includes/codecs/tower/tower_device.h"
-#include "../../../../../includes/tessera/tessera_job.h"
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../max_tree/max_tree.h"
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal

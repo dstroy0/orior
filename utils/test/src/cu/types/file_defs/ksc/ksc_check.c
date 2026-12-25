@@ -25,7 +25,7 @@
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include "../../../../../../../includes/parsers/who.h"
+#include "../../../../../../../includes/text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_scribo.h"
 

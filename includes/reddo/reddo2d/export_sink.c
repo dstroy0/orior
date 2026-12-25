@@ -4,7 +4,7 @@
 // own here (png_write.h). A video leaves the room of its head, and the head goes there at the close
 #include "export_sink.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../codecs/deflate/deflate.h"
 #include "../../formats/avi/avi.h"
 #include "../../formats/gif/gif.h"
@@ -13,8 +13,8 @@
 #include "../../formats/mov/mov.h"
 #include "../../formats/png/apng.h"
 #include "../../formats/psd/psd.h"
+#include "../../graphics/raster/raster_straight.h"
 #include "../../platform/platform_pool.h"
-#include "../../raster/raster_straight.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "png_write.h"
 

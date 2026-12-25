@@ -16,7 +16,7 @@
 // no region. Its frame keeps the joints of its pose instead (bake_live.c).
 //
 // The normals and the masks of the art go into frames of their own, by the cover of each layer (bake_companion.c)
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"

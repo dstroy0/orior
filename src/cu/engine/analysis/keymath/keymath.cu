@@ -3,7 +3,7 @@
 #include "keymath.h"
 #include "keymath_core.h"
 
-#include "../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 

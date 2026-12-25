@@ -8,7 +8,7 @@
 // After a stop, a frame in the tree opens at its line, and a frame outside the tree does not. An arrow opens a
 // variable, and a press beside it does not. The field takes the keys. Text and Enter add a watch, and Escape lets the
 // keys go. A step that the pointer presses reaches its request, and the console's lines scroll under the wheel
-#include "../../../../../includes/debug/debug_pane.h"
+#include "../../../../../includes/develop/debug/debug_pane.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/debug.h"
 #include "../cli/cli_check.h"

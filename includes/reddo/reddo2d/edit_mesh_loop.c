@@ -5,7 +5,7 @@
 // line. It ends where each next edge turns too far, or where it comes back to a vertex that it has
 #include "edit_mesh_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the least cosine of the turn from an edge into the next edge of a loop, that of 45 degrees
 #define LOOP_STRAIGHT 0.7071f

@@ -8,9 +8,9 @@
 // Then the tests that the words name run,
 // and the settings sent, taken in, and the import undone. Last, a LaTeX file written as a PDF
 #include "at_terminal.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/program/machine/state.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../builds/builds.h"
 #include "../code/git.h"

@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_writer_records.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runs/writer_records.c
+// includes/develop/runs/writer_records.c
 //
 // Stand-ins take this process's membership of a run and the member's calls into the run's ring. The ring is records
 // that the case puts, each with its CRC. A finished .qry is a file of such records that the tree's own reader maps.
 // The pool's guard refuses its cells in turn where a case asks
 #include "includes/file_defs/qry/qry_read.h"
 #include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space
@@ -185,7 +185,7 @@ static const QueryCountNameNs s_test_names = {.writer_is_member = member_given,
 #define qry_member_file_blob member_file_blob_given
 #define qry_member_append member_append_given
 #define qry_member_settled member_settled_given
-#include "includes/runs/writer_records.c"
+#include "includes/develop/runs/writer_records.c"
 #undef g_platform_guard
 #undef query_count_name_internal
 #undef qry_member_blob

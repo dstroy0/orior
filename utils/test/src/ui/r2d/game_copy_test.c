@@ -3,7 +3,7 @@
 // game_copy_test.c: Cut, Copy, Paste, Duplicate and Delete of an instance in the game editor of r2d, on a tree of its
 // own. Each of them takes the instances below the selection too. A name that the game has gets a number. A paste keeps
 // the place in the room or the values of the line, as its command names it. Each write is one step of the undo
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"

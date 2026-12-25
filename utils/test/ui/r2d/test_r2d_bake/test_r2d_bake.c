@@ -8,7 +8,7 @@
 // that an atlas of the game names. It passes an atlas that names a sheet. A refusal goes to the errors with its path,
 // its line and its reason. The source is a source of r2d and not of the library, and so the suite compiles it in
 #include "includes/platform/platform.h"
-#include "includes/messages/messages.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "ui/r2d/r2d_bake.c"
 

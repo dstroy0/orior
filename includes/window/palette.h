@@ -5,7 +5,7 @@
 // editor's. A token's color comes by the name that its grammar gives it (palette.c)
 #ifndef PALETTE_H
 #define PALETTE_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct PaletteAtSizeCfg PaletteAtSizeCfg;

@@ -6,9 +6,9 @@
 // It also holds the files that wait. Each is one movable cell whose token goes on one of the check's two ticket rings,
 // under a ticket of its own. The ring's proofs hold the checkers' pops in ticket order. Every call runs in a job of
 // the queue ring.
-#include "../../../../includes/command_line/rings.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
+#include "../../../../includes/program/command_line/rings.h"
 
 // the files that a capacity holds past those of the tree it is for
 #define CLI_SERVERS_POSITIONS_MORE 64u

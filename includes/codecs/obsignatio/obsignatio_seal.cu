@@ -7,7 +7,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_internal.h"
 #if defined(__CUDACC__)
-#include "../../tessera/tessera_job.h"
+#include "../../compute/tessera/tessera_job.h"
 #endif
 
 #if (defined(__CUDACC__))

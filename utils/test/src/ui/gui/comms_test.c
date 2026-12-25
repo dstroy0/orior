@@ -11,9 +11,9 @@
 //
 // The twelve Comms commands run by name. Copy as curl puts text in the clipboard from a view of the check's own file
 // of requests
-#include "../../../../../includes/command_line/command_line.h"
-#include "../../../../../includes/comms/comms.h"
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
+#include "../../../../../includes/network/comms/comms.h"
+#include "../../../../../includes/program/command_line/command_line.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/requests/requests.h"
 #include "../../../../../ui/gui/src/comms.h"

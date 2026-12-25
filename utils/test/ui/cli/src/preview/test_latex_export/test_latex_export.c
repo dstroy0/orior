@@ -7,10 +7,10 @@
 // The command export-as-pdf runs at the terminal with no window open, and writes the PDF beside its file. A file with
 // \input reads it from its own folder. An open file gives the text of its view. The command refuses a file that is not
 // LaTeX, a file that is not there, and a call with no file and no view
-#include "includes/command_line/command_line.h"
-#include "includes/editor/view.h"
+#include "includes/develop/editor/view.h"
 #include "includes/formats/pdf/pdf.h"
-#include "includes/messages/messages.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/at_terminal.h"
 #include "ui/cli/src/preview/latex_export.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

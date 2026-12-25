@@ -7,7 +7,7 @@
 // A fast forward plays the animation from the frame 0 through the fixed steps of the engine (pose_track.c). Thus a
 // frame shows one pose for each way to it
 #include "skeleton_physics.h"
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the ticks with no move before the clock stops, and the milliseconds of a pause that counts as one step

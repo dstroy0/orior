@@ -7,8 +7,8 @@
 // far as the part's draws reach, and the shared cells give none of the window's pixels (block.c)
 #ifndef BLOCK_H
 #define BLOCK_H
-#include "../frame_buffer/framebuffer.h"
-#include "../raster/raster.h"
+#include "../graphics/frame_buffer/framebuffer.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "memoria_anularis/memoria_anularis.h"
 

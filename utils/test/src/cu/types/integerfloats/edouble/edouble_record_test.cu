@@ -18,8 +18,8 @@
 // the sum and product exact, the read containing the product's ball within a unit of each exponent, every corner
 // quotient inside the quotient's ball and the flag 0 where the divisor's ball contains 0, and the order. The test is
 // one job on the device's tessera daemon.
-#include "../../../../../../../includes/exact_types/integerfloats/edouble/edouble_record.h"
-#include "../../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../../includes/base/exact_types/integerfloats/edouble/edouble_record.h"
+#include "../../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"

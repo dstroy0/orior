@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // python_paths.c: a Python script read line by line for what it puts on `sys.path`
 // name in the tree counted, the max used first
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/files_internal.h"
 #include "purpose_lines.h"

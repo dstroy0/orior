@@ -3,7 +3,7 @@
 // skeleton_curve_drag.c: the values and the handles of the keys in a drag of the plot of the Graph
 #include "skeleton_curve_drag.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 unsigned int r2d_skeleton_curve_drag_kept(const R2dSkeletonCurveDragCfg *args)
 {

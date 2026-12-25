@@ -11,12 +11,12 @@
 #include "../code/git.h"
 #include "../editor/history.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/system_calls/system_calls.h"
+#include "../../../../includes/base/system_calls/system_calls.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the max bytes of a text that a command reads whole: the clipboard, a save, or a file of a commit

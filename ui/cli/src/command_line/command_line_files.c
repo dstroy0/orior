@@ -5,14 +5,14 @@
 // tool plugin for its language, with what it found and its verdict printed, or the whole report as JSON. Last,
 // `imp edit format`: each file formatted in place with its language's formatter. With --check, it names each that would
 // change
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/runner/runner.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "../code/git.h"
 #include "../plugins/validate.h"
 #include "../runs/run_file.h"

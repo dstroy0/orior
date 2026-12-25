@@ -9,7 +9,7 @@
 // The area is a picture of its own, and it changes only with the channel, the number of the bar or the size
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the width of a bar and of a field at the scale 1
 #define TINT_BAR 20

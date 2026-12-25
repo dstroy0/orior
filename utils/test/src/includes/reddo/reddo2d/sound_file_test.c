@@ -6,7 +6,7 @@
 //
 // The read of a sound file takes each of them at the rate of the mixer. It gives back each cell that it takes. A cut
 // file reads or refuses, and a text of another format refuses
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/codecs/base64/base64.h"
 #include "../../../../../../includes/formats/mp3/mp3.h"
 #include "../../../../../../includes/formats/ogg/ogg.h"

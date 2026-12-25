@@ -3,11 +3,11 @@
 // test_debug_find.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/debug_session.c
-#include "includes/executables/executables.h"
-#include "includes/messages/messages.h"
-#include "includes/pool/pool.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/executables/executables.h"
+#include "includes/develop/toolchains/toolchains.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

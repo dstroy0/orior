@@ -7,7 +7,7 @@
 // With no selection, the rows of the layers come after the rows of the head. Enter on a row writes its key into the
 // view of the map, which opens behind the view of the game. Enter on the order of a layer moves its text among its
 // siblings. One undo in the view of the map takes each write back. Last, a tint goes into a map in TMJ with its quotes
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"

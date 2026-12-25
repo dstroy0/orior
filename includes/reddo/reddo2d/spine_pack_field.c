@@ -3,7 +3,7 @@
 // spine_pack_field.c: the bytes of the fields of one record of the binary of Spine. The walk takes the rules of a
 // record `bytes` of the ruleset in their order. Each reads its member from the JSON, and its form gives the bytes. The
 // ruleset holds each name, each bit and each code, and only the forms are here
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_pack_internal.h"

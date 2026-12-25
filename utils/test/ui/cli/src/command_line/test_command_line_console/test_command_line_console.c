@@ -6,15 +6,15 @@
 //
 // Stand-ins take each part that a command of the console reaches, and each records its call. The messages, the
 // settings of a folder of the case and the paths of its files stay the tree's own
-#include "includes/command_line/command_line_internal.h"
-#include "includes/deploy/devcontainer.h"
-#include "includes/install/install.h"
-#include "includes/machine/reach.h"
-#include "includes/machine/report.h"
-#include "includes/machine/state.h"
-#include "includes/messages/messages.h"
-#include "includes/runner/runner.h"
-#include "includes/tessera_service/tessera_service.h"
+#include "includes/compute/tessera_service/tessera_service.h"
+#include "includes/develop/deploy/devcontainer.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/program/command_line/command_line_internal.h"
+#include "includes/program/install/install.h"
+#include "includes/program/machine/reach.h"
+#include "includes/program/machine/report.h"
+#include "includes/program/machine/state.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/comms/sessions.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "ui/cli/src/remote/remote.h"
@@ -553,10 +553,10 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define command_line_word_internal (*(s_tree_own ? &command_line_word_internal : &s_test_word))
 #define command_line_root_internal (*(s_tree_own ? &command_line_root_internal : &s_test_root))
 #define command_line_catalog_among_internal (*(s_tree_own ? &command_line_catalog_among_internal : &s_test_among))
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/commands.h"
-#include "includes/comms/comms.h"
-#include "includes/comms/interface.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/network/comms/comms.h"
+#include "includes/network/comms/interface.h"
+#include "includes/program/command_line/commands.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/command_line/command_line_console.c"
 #include "ui/cli/src/tests/test_runs.h"

@@ -3,7 +3,7 @@
 // edit_weights_tool.c: what the Weights tool finds in a table of weights, and the stroke of its brush
 #include "edit_weights_tool.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the difference of two weights that show as one
 #define WEIGHTS_SAME 0.0005f

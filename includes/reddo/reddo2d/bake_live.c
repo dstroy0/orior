@@ -8,7 +8,7 @@
 //
 // The rig of the ragdoll comes once, from the bones that draw. Each frame then keeps the place of each point of the rig
 // and the length of each link
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

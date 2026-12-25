@@ -7,7 +7,7 @@
 // Each lane steps the pose of every frame, as the physics of a frame needs the frames before it. A lane draws only the
 // frames whose place modulo the count of the lanes is its own place. Thus no two lanes write one record or one place
 // of a page, and the frames are the same at each count of lanes
-#include "../../job_ring/job_workers.h"
+#include "../../base/job_ring/job_workers.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"

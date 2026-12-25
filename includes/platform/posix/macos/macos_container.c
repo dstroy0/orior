@@ -7,12 +7,12 @@
 // libproc and the saved words of the program are the system's, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../callback_cfg/callback_cfg.h"
-#include "../../../container/container.h"
-#include "../../../messages/messages.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../system_calls/system_calls.h"
+#include "../../../base/callback_cfg/callback_cfg.h"
+#include "../../../base/pool/pool.h"
+#include "../../../base/system_calls/query_calls.h"
+#include "../../../base/system_calls/system_calls.h"
+#include "../../../develop/container/container.h"
+#include "../../../text/messages/messages.h"
 #include "../../../text/text.h"
 #include "../posix_systems.h"
 #include "cellularum_laboro/cellularum_laboro.h"

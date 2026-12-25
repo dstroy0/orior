@@ -13,17 +13,17 @@
 // Undo and redo step the text back and forth, and a run of typed text is one step. The pointer puts the cursor and
 // drags a selection, and a double click selects the word. The view follows the cursor, and the frame carries the rows
 // in view, the cursor, the anchor and the lines' runs. Each case opens its own view
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/pool/pool.h"
-#include "includes/editor/document.h"
-#include "ui/cli/src/editor/pages.h"
-#include "includes/editor/view.h"
-#include "ui/cli/src/editor/view_edits.h"
-#include "ui/cli/src/editor/view_tidy.h"
-#include "includes/machine/state.h"
-#include "includes/plugins/plugins.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/machine/state.h"
+#include "includes/program/plugins/plugins.h"
 #include "includes/text/edits.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/editor/pages.h"
+#include "ui/cli/src/editor/view_edits.h"
+#include "ui/cli/src/editor/view_tidy.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_key[] = "check:view";

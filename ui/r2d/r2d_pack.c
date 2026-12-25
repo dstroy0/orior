@@ -15,7 +15,7 @@
 // The work of the two words is that of the two panes of r2d (skeleton_packer.h).
 //
 // The two words open no window. A refusal goes to the standard error with the path of its file, the line and the reason
-#include "../../includes/command_line/command_line_base_calls.h"
+#include "../../includes/program/command_line/command_line_base_calls.h"
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/export_settings.h"
 #include "r2d.h"

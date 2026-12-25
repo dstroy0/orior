@@ -6,7 +6,7 @@
 // the plugin names others (preview_latex.c)
 #ifndef CLI_LATEX_FACES_H
 #define CLI_LATEX_FACES_H
-#include "../../../../includes/font/font.h"
+#include "../../../../includes/graphics/font/font.h"
 
 // The files: the sans family's regular, bold, italic and bold italic, then the monospace family's four in that order.
 // Then the serif family's four, the math face, and the symbol face of the system. A style's file is its family's first

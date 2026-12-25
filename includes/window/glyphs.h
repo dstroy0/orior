@@ -6,10 +6,10 @@
 // and its draw on a raster. Also the cell of the code face, the advance of its glyphs (glyphs.c)
 #ifndef GLYPHS_H
 #define GLYPHS_H
-#include "../compositor/compositor.h"
-#include "../font/font.h"
-#include "../font/font_program.h"
-#include "../raster/raster.h"
+#include "../graphics/compositor/compositor.h"
+#include "../graphics/font/font.h"
+#include "../graphics/font/font_program.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "verba_scribo/verba_linea.h"
 

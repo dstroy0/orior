@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // devcontainer_up.c: the words of each docker command a plan needs, docker run with them, and the tree's dev container
 // brought up
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/deploy/devcontainer.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/develop/deploy/devcontainer.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // how a container is stays running, in place of the image's own command: a POSIX shell's line, ended at once by docker

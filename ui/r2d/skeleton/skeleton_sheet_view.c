@@ -3,7 +3,7 @@
 // skeleton_sheet_view.c: the columns of the Dopesheet on show
 #include "skeleton_sheet_view.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // The zoom of one turn of the wheel, and the most turns that one call takes. Then the fewest columns across the view
 #define SHEET_ZOOM 1.1f

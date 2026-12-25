@@ -27,8 +27,8 @@
  *       0_experimental, and is an entry in the workbook of analytic number theory, on its rail. It proves nothing.
  *       It reads how the zeros hold to one another.
  */
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/error_frame/error_note.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"

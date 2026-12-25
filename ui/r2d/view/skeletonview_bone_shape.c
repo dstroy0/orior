@@ -5,7 +5,7 @@
 // length alone. A bone that a constraint moves is hollow: it has the lines of the shape and no fill
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the corners of the shape: the origin, one side, the tip, and the other side
 #define SHAPE_CORNERS 4u

@@ -31,7 +31,7 @@
  *          output.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../includes/platform/platform.h"
 #include "bench_load_limit.h"

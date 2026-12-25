@@ -4,7 +4,7 @@
 // callers, rename it, and run the quick fixes and the refactorings there (symbol_commands.c)
 #ifndef CLI_SYMBOL_COMMANDS_H
 #define CLI_SYMBOL_COMMANDS_H
-#include "../../../../includes/editor/document.h"
+#include "../../../../includes/develop/editor/document.h"
 #include "view_commands.h"
 
 // What the commands ask of the window. It takes the view again, or opens the box of the rename at the cursor. It reads

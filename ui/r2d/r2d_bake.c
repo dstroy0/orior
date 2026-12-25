@@ -3,7 +3,7 @@
 // r2d_bake.c: the word `bake` of r2d. `r2d bake <skeleton|game> <folder>` writes the sheet of a skeleton of reddo2d
 // into the folder, or the sheet of each skeleton that a game of reddo2d names. It opens no window. A refusal goes to
 // the standard error as a compiler gives a fault: the path, the line and the reason
-#include "../../includes/command_line/command_line_base_calls.h"
+#include "../../includes/program/command_line/command_line_base_calls.h"
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/game.h"
 #include "../../includes/reddo/reddo2d/sheet.h"

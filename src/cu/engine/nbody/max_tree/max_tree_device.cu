@@ -3,7 +3,7 @@
 // max_tree_device.cu: the overlap step
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/tessera/tessera_job.h"
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../engine_config.h"
 #include "max_tree.h"
 #include "max_tree_device_internal.h"

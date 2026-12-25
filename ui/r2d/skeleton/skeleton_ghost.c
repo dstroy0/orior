@@ -3,8 +3,8 @@
 // skeleton_ghost.c: the list of the ghosts, their images and their lines
 #include "skeleton_ghost.h"
 
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/compositor/compositor_internal.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/graphics/compositor/compositor_internal.h"
 #include "../../../includes/reddo/reddo2d/mesh_source.h"
 
 #include "memoria_operor/memoria_operor.h"

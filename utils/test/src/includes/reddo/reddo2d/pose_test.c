@@ -7,7 +7,7 @@
 //
 // A key with a curve of its own takes each value through its own bezier. The box of the pose goes round its regions and
 // its meshes
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"

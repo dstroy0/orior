@@ -10,7 +10,7 @@
 // A press on a color opens the picker, and a press on a select opens its list (skeletonview_bone_pane.c)
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the width of the pane at the scale 1, and the rows of an open section
 #define GHOSTS_WIDTH 320

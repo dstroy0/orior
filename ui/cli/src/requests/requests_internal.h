@@ -4,7 +4,7 @@
 // request, a request ready to go, and its answer
 #ifndef REQUESTS_INTERNAL_H
 #define REQUESTS_INTERNAL_H
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
 #include "embed_dispatch_layout.h"
 #include "requests.h"
 

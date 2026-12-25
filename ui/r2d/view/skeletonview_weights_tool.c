@@ -10,7 +10,7 @@
 // its disc
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/window/input_event.h"
 
 // the radius of a disc at the scale 1, that of a selected vertex, and the greatest at any scale

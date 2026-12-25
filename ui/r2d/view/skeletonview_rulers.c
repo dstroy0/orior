@@ -4,7 +4,7 @@
 // They count in the units of the world. A red line with its number on each ruler shows the place of the pointer
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the pixels of the ruler at the top from side to side, and those of the ruler at the left, at the scale 100
 #define RULERS_HIGH 20

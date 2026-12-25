@@ -4,7 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/servers/servers_start.c
 #include "embed_atomic.h"
-#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/servers/servers_changed.c"
 #include "ui/cli/src/servers/servers_checkers.c"
 #include "ui/cli/src/servers/servers_launch.c"

@@ -4,11 +4,11 @@
 #ifndef TOWER_INTERNAL_H
 #define TOWER_INTERNAL_H
 #include "../../../../../includes/codecs/tower/tower_lifting.h"
-#include "../../../../../includes/platform/platform_device.h"
-#include "tower.h"
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/tessera/tessera_job.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "../../engine_config.h"
+#include "tower.h"
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define TOWER_STATUS_CHECK(call_, evacaddr_, error_)                                                                   \

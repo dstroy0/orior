@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_files.c: the command line's file sizes, moves and writes, and the wall clock on Linux and macOS
-#include "../../messages/messages.h"
-#include "../../pool/pool.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "platform_posix.h"
 

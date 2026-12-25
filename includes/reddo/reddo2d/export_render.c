@@ -11,13 +11,13 @@
 //
 // A file of frames has the box of all its frames, and an image of one frame has the box of that frame. With Maximum
 // bounds, each file has the box of all of them. With Crop, each file has the box of the settings
-#include "../../arith/arith.h"
-#include "../../compositor/compositor.h"
+#include "../../base/arith/arith.h"
+#include "../../graphics/compositor/compositor.h"
+#include "../../graphics/raster/raster_resampled.h"
+#include "../../graphics/raster/raster_smooth.h"
+#include "../../graphics/raster/raster_straight.h"
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
-#include "../../raster/raster_resampled.h"
-#include "../../raster/raster_smooth.h"
-#include "../../raster/raster_straight.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "export.h"
 #include "export_frames.h"

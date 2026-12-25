@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_query_run.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runs/query_run.c
+// includes/develop/runs/query_run.c
 //
 // Its cases come from the first suite test_query_run.
 //
@@ -12,9 +12,9 @@
 // The run reads a name from its latest run that holds it, else from the disk. The run writes a file it reads under its
 // path, and keeps the file as a leaf. The run refuses a path longer than a record holds. The end of a run gives back
 // the cells of its leaves.
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/text/messages/messages.h"
+#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -44,7 +44,7 @@ static const QueryProcessNs s_test_wait = {.process_wait = wait_given};
 
 // the source compiled here, with the test's wait
 #define query_process_internal s_test_wait
-#include "includes/runs/query_run.c"
+#include "includes/develop/runs/query_run.c"
 #undef query_process_internal
 
 // a line printed, discarded

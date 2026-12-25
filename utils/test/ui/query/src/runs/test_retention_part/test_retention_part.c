@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_retention_part.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runs/retention_part.c
+// includes/develop/runs/retention_part.c
 //
 // Its cases come from the first suite test_query_retention.
 //
 // test_query_retention.c: retention: a folder whose newest writer runs is left, the writer's account is read from its
 // record, a process of the tree on the part is found however its path is written, the part's allowed use is read,
 // folders with runs skip git's and the restored, and the median rate names the runs under half of it
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/runs/retention_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/runs/retention_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];

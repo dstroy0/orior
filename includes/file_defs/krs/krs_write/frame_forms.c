@@ -7,7 +7,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../parsers/line_read.h"
+#include "../../../text/parsers/line_read.h"
 #include "../../krf/krf.h"
 #include "fixed.h"
 #include "krs_write_internal.h"

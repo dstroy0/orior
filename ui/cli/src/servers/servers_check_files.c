@@ -4,9 +4,9 @@
 // goes in the queue for it, at max SERVERS_LARGEST bytes of a file. The call starts its server where it is not
 // running. It tells a server that checks its projects as a whole to check them once, unless the tree's own code stays
 // off. A check of the projects as a whole builds them and runs the tree's own code
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
+#include "../../../../includes/program/plugins/plugins.h"
 #include "../machine/trust.h"
 
 // the max files of one batch queued, and the max languages it is of

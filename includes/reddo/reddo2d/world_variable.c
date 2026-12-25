@@ -8,7 +8,7 @@
 //
 // `phy_mass` reads the mass of the body, and a write leaves it. `phy_rotation` is its angle in degrees, and
 // `phy_angular_velocity` is its spin in degrees for each second
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "world_internal.h"
 
 // the pixels of a value in 16.16, and the value in 16.16 of a number of pixels inside its range

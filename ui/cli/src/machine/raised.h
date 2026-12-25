@@ -5,7 +5,7 @@
 // with the rights. A reader who declines the prompt leaves the file as it was (raised.c)
 #ifndef RAISED_H
 #define RAISED_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliRaisedErrMsgCfg CliRaisedErrMsgCfg;

@@ -4,7 +4,7 @@
 // folders first and then by name. The entries of an open folder come after it, one step deeper (r2d_project.c)
 #ifndef R2D_PROJECT_H
 #define R2D_PROJECT_H
-#include "../../includes/command_line/command_line_base.h"
+#include "../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct R2dProjectCfg R2dProjectCfg;

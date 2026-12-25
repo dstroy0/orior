@@ -21,7 +21,7 @@ export QRY_TOP
 # is a program of the platform
 source "$QRY_TOP/ui/cli/toolchain_where.sh"
 source "$QRY_TOP/includes/file_defs/file_defs.sh"
-source "$QRY_TOP/includes/exact_types/exact_types.sh"
+source "$QRY_TOP/includes/base/exact_types/exact_types.sh"
 
 qry_writer_built() {
     local folder="$1"

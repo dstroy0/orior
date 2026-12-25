@@ -5,14 +5,14 @@
 // ui/cli/src/command_line/debug_commands.c
 //
 // The debugger is a stand-in that keeps the start that it gets. Thus no case starts a program
-#include "includes/command_line/command_line.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/debug/debug.h"
-#include "includes/debug/debug_pane.h"
-#include "includes/editor/view.h"
-#include "includes/json_tree/json_tree.h"
-#include "includes/messages/messages.h"
-#include "includes/plugins/plugins.h"
+#include "includes/develop/debug/debug.h"
+#include "includes/develop/debug/debug_pane.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/program/plugins/plugins.h"
+#include "includes/text/json_tree/json_tree.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/debug_commands.h"
 #include "ui/cli/src/command_line/view_layout.h"
 #include "ui/cli/src/command_line/view_panes.h"

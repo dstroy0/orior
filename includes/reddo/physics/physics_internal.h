@@ -9,7 +9,7 @@
 // target gives the same
 #ifndef PHYSICS_INTERNAL_H
 #define PHYSICS_INTERNAL_H
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "physics.h"
 
 // the most of a value of 32 bits with a sign

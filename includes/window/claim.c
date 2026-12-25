@@ -5,7 +5,7 @@
 // where its edge's part comes in. The work then takes the part's inset once the part spans its edge
 #include "claim.h"
 
-#include "../arith/arith.h"
+#include "../base/arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the milliseconds between frames while a slide runs

@@ -16,7 +16,7 @@
 // right button that ends with no pan is a click, and the view then picks the tool before
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the zooms of the wheel and the slider, the pixels of one unit of the pose
 static const float s_zooms[] = {0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.5f,  1.0f,  2.0f,  3.0f,  4.0f,  5.0f,

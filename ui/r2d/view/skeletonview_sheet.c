@@ -10,8 +10,8 @@
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/editor/view.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/input_event.h"
 

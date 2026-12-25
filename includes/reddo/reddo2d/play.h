@@ -15,7 +15,7 @@
 // a play through this one call (play.c, play_image.c, play_scale.c, play_sound.c, runner.c)
 #ifndef REDDO2D_PLAY_H
 #define REDDO2D_PLAY_H
-#include "../../callback_cfg/callback_cfg.h"
+#include "../../base/callback_cfg/callback_cfg.h"
 #include "../audio/audio.h"
 #include "scene.h"
 #include "sheet.h"

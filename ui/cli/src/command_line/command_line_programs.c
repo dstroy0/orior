@@ -5,13 +5,13 @@
 // of tessera's service with the rights that the reader gave (tessera_service.h). The word `deploy` previews, sends or
 // rolls back a deployment that the tree names. The word `libraries` reports what a program loads and from where. The
 // word `sea` builds a script into Node's single executable
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/executables/executables.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/sea/sea.h"
-#include "../../../../includes/tessera_service/tessera_service.h"
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/compute/tessera_service/tessera_service.h"
+#include "../../../../includes/develop/executables/executables.h"
+#include "../../../../includes/develop/sea/sea.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
 #include "../programs/binary.h"

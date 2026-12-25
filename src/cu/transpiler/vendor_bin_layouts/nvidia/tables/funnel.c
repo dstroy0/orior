@@ -3,8 +3,8 @@
 // funnel.c: the vendor's tables read off a capture of its disassembler. They are the records, and the instruction set
 // unpacked from its LZ4 archive. Also the latencies gathered from the copies out of their buffer.
 #include "funnel.h"
-#include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/text/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"

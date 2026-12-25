@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // verdicts.c: the verdicts. They are the gated encodings cleared, read line by line, added and loaded, and whether a
 // verdict is ready and blocks. Also the admitted encodings and reaches cleared, read and stored, and a verdict's name.
-#include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/text/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_safe_internal.h"
 #include "memoria_operor/memoria_operor.h"

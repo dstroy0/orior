@@ -13,7 +13,7 @@
 // The bar of the Game sets the scale of the frame, and a drag moves a frame larger than its panel. The bar sets the
 // mode of Play. Maximized gives the Game the whole work until a pause. Unfocused leaves the keys with the editor. The
 // check turns Mute Audio, Unity Shortcuts, Stats and Gizmos on and off. Last, the Game shows the picture of an upscale
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/reddo/audio/audio.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/r2d.c"

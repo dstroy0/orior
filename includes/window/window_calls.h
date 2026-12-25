@@ -4,8 +4,7 @@
 // module of the command line includes it too
 #ifndef WINDOW_CALLS_H
 #define WINDOW_CALLS_H
-#include "../menubar/menubar_calls.h"
-#include "../system_calls/system_calls.h"
+#include "../base/system_calls/system_calls.h"
 #include "../window/base.h"
 #include "../window/block.h"
 #include "../window/busy.h"
@@ -18,6 +17,7 @@
 #include "../window/sides.h"
 #include "../window/tip.h"
 #include "embed_dispatch_layout.h"
+#include "menubar/menubar_calls.h"
 
 // The resize border's width in the page's pixels. Then the rectangles a map of what a pixel is on holds: each title,
 // each open menu and the eye. Then the milliseconds of one refresh of a monitor before the system sends its own. Last,

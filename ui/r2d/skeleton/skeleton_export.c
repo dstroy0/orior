@@ -5,7 +5,7 @@
 // for an export of animations alone. Quality of a video shows for the JPEG encoding alone
 #include "skeleton_export_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

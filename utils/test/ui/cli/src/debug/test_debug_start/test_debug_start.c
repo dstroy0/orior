@@ -3,8 +3,8 @@
 // test_debug_start.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/debug_session.c
-#include "includes/messages/messages.h"
-#include "includes/pool/pool.h"
+#include "includes/base/pool/pool.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/builds/compile_db.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/tests/cargo_tests.h"

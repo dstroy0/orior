@@ -7,7 +7,7 @@
 //
 // A glyph of the code face is the outline of its TrueType glyph (font_outline.c), with its quadratic curves cut into
 // lines. A cut puts a point a step of VECTOR_STEP pixels apart at most
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "svg_internal.h"
 
 // a half turn in radians, and the share of the path of a sweep at its end, where the pen goes down to nothing

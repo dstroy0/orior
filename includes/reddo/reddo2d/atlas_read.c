@@ -7,7 +7,7 @@
 //
 // The tables of keys and words are short, and a find walks them as the decoder walks its names (decoder_internal.h).
 // The regions are whole before a find, and the read sorts them once by name and index (chain.c)
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_atlas_internal.h"

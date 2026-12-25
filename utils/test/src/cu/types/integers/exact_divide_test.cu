@@ -5,7 +5,7 @@
 // exact division (a multiply by the divisor's inverse and a mask) returns the quotient of every product and errors
 // what leaves a remainder; the gcd divides both values and leaves coprime cofactors.
 
-#include "../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../includes/platform/platform.h"
 
 #define DIVIDE_TRIALS 200000u

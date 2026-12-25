@@ -3,8 +3,8 @@
 // machine.c: the machine file. The module holds a form of the machine, the exit encoding, the operations that
 // transfer control or wait, and the barrier. It takes the machine from text, writes and reads the runs, the types and
 // the answers, and writes and reads the file. The schedule is in schedule.c.
-#include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/text/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sass_machine_internal.h"

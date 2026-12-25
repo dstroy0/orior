@@ -4,7 +4,7 @@
 // finds the lines
 #include "skeleton_tree_search.h"
 
-#include "../../../includes/editor/document.h"
+#include "../../../includes/develop/editor/document.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/text/text.h"
 

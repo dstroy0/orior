@@ -3,11 +3,11 @@
 // remote_views.c: the files of the far tree that the window edits in the remote mode. The near end asks for a file's
 // text and sends each input and save, and the far end opens, edits and saves the file (remote_views.h)
 #include "remote_views.h"
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/servers/servers.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/develop/servers/servers.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "remote_internal.h"
 #include "remote_mode.h"
 #include "remote_programs.h"

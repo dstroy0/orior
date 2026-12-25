@@ -7,11 +7,11 @@
 // A manifest of the case names the checkers. Stand-ins take the trust of a tree, the PATH and the program found on it.
 // They also take the run of the checker and the read of its findings. The JSON, the words and the files stay the
 // tree's own
+#include "includes/develop/toolchains/toolchains.h"
+#include "includes/text/json_tree/json_tree.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/machine/trust.h"
-#include "includes/messages/messages.h"
-#include "includes/json_tree/json_tree.h"
 #include "ui/cli/src/toolchains/checkers_internal.h"
-#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the manifest that the call reads, as JSON. NULL reads the tree's own manifest

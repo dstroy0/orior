@@ -6,7 +6,7 @@
 #include "gameview_camera.h"
 #include "gameview_inspector.h"
 
-#include "../../../includes/command_line/commands.h"
+#include "../../../includes/program/command_line/commands.h"
 #include "../../../includes/window/input_event.h"
 #include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -5,7 +5,7 @@
 // VECTOR_STEP pixels apart at most. A line, a polyline and a polygon put their points as they are. An image is the rect
 // of its place, and a run of text is the outlines of its glyphs (svg_text.c). A closed contour ends at its first point
 // again, as the read of a path closes one
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "svg_internal.h"
 
 // a half turn and a whole turn in radians

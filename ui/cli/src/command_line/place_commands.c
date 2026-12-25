@@ -8,12 +8,12 @@
 
 #include "../databases/db_pane.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/edits.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // one place that Back and Forward go to: a file of the tree, and the place of the cursor in it

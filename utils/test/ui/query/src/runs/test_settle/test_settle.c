@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_settle.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runs/settle.c
+// includes/develop/runs/settle.c
 //
 // A run settles each file that it leaves with the tree. A changed file shows and takes an answer. A refused file goes
 // back as the tree has it. A file that no step names settles as a named one does
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];

@@ -58,12 +58,12 @@
 // In `costs`, the file holds both. First come the places of the kernel, as `gate` puts them out. Then come the forms
 // that the part answered for, as `final` puts them out. A costs question is a form, written many times over from the
 // probe place inside the places of the kernel. The gate then reads a costs question as stored whole.
-#include "../../parsers/line_read.h"
+#include "../../compute/transpiler/transpiler_cubin_write/transpiler_cubin_write_calls.h"
+#include "../../compute/transpiler/transpiler_read/transpiler_read_calls.h"
+#include "../../compute/transpiler/transpiler_sass_assemble/transpiler_sass_assemble_calls.h"
+#include "../../compute/transpiler/transpiler_sass_machine/transpiler_sass_machine_calls.h"
 #include "../../platform/platform.h"
-#include "../../transpiler/transpiler_cubin_write/transpiler_cubin_write_calls.h"
-#include "../../transpiler/transpiler_read/transpiler_read_calls.h"
-#include "../../transpiler/transpiler_sass_assemble/transpiler_sass_assemble_calls.h"
-#include "../../transpiler/transpiler_sass_machine/transpiler_sass_machine_calls.h"
+#include "../../text/parsers/line_read.h"
 #include "../kernel_blob/assembled_blob.h"
 #include "../kernel_blob/forms_blob.h"
 #include "../kernel_blob/kernel_blob.h"

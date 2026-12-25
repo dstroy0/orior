@@ -6,7 +6,7 @@
 // masks (icons.c)
 #ifndef ICONS_H
 #define ICONS_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct IconsCoverCfg IconsCoverCfg;

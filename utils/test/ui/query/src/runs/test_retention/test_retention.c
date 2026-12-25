@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_retention.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runs/retention.c
+// includes/develop/runs/retention.c
 //
 // Its cases come from the first suite test_query_retention.
 //
@@ -11,11 +11,11 @@
 // folders with runs skip git's and the restored, and the median rate names the runs under half of it
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/system_calls/query_internal.h"
-#include "includes/runs/retention_internal.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/develop/runs/retention_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void kept_set_up(void);
@@ -446,7 +446,7 @@ static const QueryCountNameNs s_test_latest = {.writer_latest = latest_given};
 #define query_writer_internal s_test_writer
 #define query_capacity_path_internal s_test_full
 #define query_count_name_internal s_test_latest
-#include "includes/runs/retention.c"
+#include "includes/develop/runs/retention.c"
 #undef g_platform_guard
 #undef query_text_internal
 #undef query_name_internal

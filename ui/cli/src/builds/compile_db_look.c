@@ -3,9 +3,9 @@
 // compile_db_look.c: a look for the tree's compilation database, and the files that it reads. The call caches the look
 // for two seconds, and while the files that it read stay as they were. Also the words that clangd starts with for the
 // database found
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
 

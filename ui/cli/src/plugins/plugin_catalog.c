@@ -16,13 +16,13 @@
 // the network is what its own plugin.json declares (plugins.h), and the window restricts it to that. The call reads
 // nothing from a catalog and installs nothing but when the reader requests it. A plugin gets an update only by a new
 // install
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "plugin_catalog_internal.h"
 
-#include "../../../../includes/machine/net.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/program/machine/net.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../requests/requests.h"
 
 #include "../../../../includes/text/text.h"

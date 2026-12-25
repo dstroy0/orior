@@ -12,7 +12,7 @@
 //
 // An edit that takes the layers of the spot out joins the batches. The command again gives the keys back. The strip of
 // a game holds the tools of the game editor, and a command of the skeleton editor is no command of a game
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview_bar.h"

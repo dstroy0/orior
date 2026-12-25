@@ -11,12 +11,12 @@
 //
 // The send can answer its request at once, and the wake can answer it as the call waits. Thus the suite starts no
 // kernel
-#include "includes/command_line/command_line_base.h"
-#include "includes/command_line/command_line_base_calls.h"
-#include "includes/messages/messages.h"
-#include "includes/jupyter/jupyter.h"
-#include "includes/jupyter/jupyter_internal.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/develop/jupyter/jupyter.h"
+#include "includes/develop/jupyter/jupyter_internal.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/program/command_line/command_line_base_calls.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

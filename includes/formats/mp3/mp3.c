@@ -12,7 +12,7 @@
 // - The synthesis gives 32 samples of sound for each sample of the bands
 #include "mp3.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 #include "mp3_tables.h"
 

@@ -4,8 +4,8 @@
 // gave before, or absent. The module also puts a fixed register's placeholder into a form's text where the text holds
 // the register's numeric name.
 #include "fixed.h"
-#include "../../../parsers/line_read.h"
 #include "../../../platform/platform.h"
+#include "../../../text/parsers/line_read.h"
 #include "../../krf/krf.h"
 #include "../../ksc/ksc.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

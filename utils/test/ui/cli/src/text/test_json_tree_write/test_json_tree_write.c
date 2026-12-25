@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_json_tree_write.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/json_tree/json_tree_write.c
+// includes/text/json_tree/json_tree_write.c
 //
 // Its cases come from the first suites test_json_tree and test_lossy.
 //
 // test_json_tree.c: the size a tree reports for its written form holds everything the tree writes on one line
-#include "includes/pool/pool.h"
+#include "includes/base/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // `text` parsed and written into a buffer of the size the tree reports: the output is `text` again, whole

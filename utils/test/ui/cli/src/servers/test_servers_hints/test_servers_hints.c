@@ -3,10 +3,10 @@
 // test_servers_hints.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/servers/servers_hints.c
-#include "includes/code/symbols.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/editor/document.h"
-#include "includes/servers/servers_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/code/symbols.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

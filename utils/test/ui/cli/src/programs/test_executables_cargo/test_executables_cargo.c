@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_executables_cargo.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/executables/executables_cargo.c
+// includes/develop/executables/executables_cargo.c
 //
 // Cargo's named and found binaries, and none where autobins is off or the manifest is a workspace
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/catalog.h"
-#include "includes/executables/executables_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/executables/executables_internal.h"
+#include "includes/program/command_line/catalog.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_cargo_manifest[] = "[package]\nname = \"tool\" # the package\n\n[[bin]]\nname = 'second'\npath = "

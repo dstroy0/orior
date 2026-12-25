@@ -6,13 +6,13 @@
 // modal over its owner while the dialog shows, and closes it after (thread.c)
 #ifndef GUI_DIALOG_WINDOW_H
 #define GUI_DIALOG_WINDOW_H
-#include "../../../includes/raster/raster.h"
+#include "../../../includes/graphics/raster/raster.h"
 #include "../../../includes/window/dialog.h"
 #include "../../../includes/window/ground.h"
 #include "../../../includes/window/input_event.h"
 #include "../../../includes/window/palette.h"
 #include "../../../includes/window/pointer.h"
-#include "../../../includes/window_thread/window_thread_calls.h"
+#include "../../../includes/window/window_thread/window_thread_calls.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiWindowDialogAskCfg GuiWindowDialogAskCfg;

@@ -18,7 +18,7 @@
 #ifndef KCR_STRIP_H
 #define KCR_STRIP_H
 
-#include "../../error_frame/error_frame.h"
+#include "../../base/error_frame/error_frame.h"
 #include "kcr_core.h"
 
 // the columns of one strip

@@ -19,12 +19,12 @@
 // <messages>... <out.c>`. The program writes the file a piece at a time. A plugin's array goes through a line of fixed
 // bytes, which puts its text on the end of the file each time it fills. Each other piece's text goes in a cell of the
 // temporary tier, sized to the bytes it encodes
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/reddo/reddo2d/rules.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../text/sort.h"
 
@@ -822,9 +822,10 @@ int program_main(int count, char **words)
         "// plugins_bundled.c: the plugins that come with orior, each one's id and the bytes of its "
         "plugin.json, and the bytes\n// of toolchains.json, commands.json and scripts/host.js, written by "
         "bundle/plugins_bundle.c as the program is built\n"
-        "#include \"command_line/commands.h\"\n#include \"../../../includes/messages/messages.h\"\n#include "
-        "\"plugins/plugins.h\"\n#include \"../../../includes/reddo/reddo2d/rules.h\"\n"
-        "#include \"scripts/scripts.h\"\n#include \"toolchains/toolchains.h\"\n\n";
+        "#include \"../../../includes/program/command_line/commands.h\"\n#include "
+        "\"../../../includes/text/messages/messages.h\"\n#include "
+        "\"../../../includes/program/plugins/plugins.h\"\n#include \"../../../includes/reddo/reddo2d/rules.h\"\n"
+        "#include \"scripts/scripts.h\"\n#include \"../../../includes/develop/toolchains/toolchains.h\"\n\n";
     (void)pool_made(POOL_BYTES);
     // the words of the folders of the messages, one or more, are between the folder of the rulesets and the output
     if ((count < 9) || (count > (int)(8u + CLI_BUNDLE_FOLDERS)))

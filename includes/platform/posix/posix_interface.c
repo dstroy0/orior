@@ -3,10 +3,10 @@
 // posix_interface.c: the interface on Linux and macOS. The socket is in a folder that only the reader can open. The
 // system reports the process at the other end of each connection. Each descriptor that comes with the bytes goes into
 // a queue for the frame that names it
-#include "../../interface/interface_calls.h"
-#include "../../messages/messages.h"
-#include "../../pool/pool.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../network/interface/interface_calls.h"
+#include "../../text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform_posix.h"

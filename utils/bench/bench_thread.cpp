@@ -22,7 +22,7 @@
  * @note Pull three decides it. The bench measures it, and does not reason about it.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_tally.h"

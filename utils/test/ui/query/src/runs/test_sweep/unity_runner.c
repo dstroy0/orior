@@ -3,10 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/file_defs/qry/writer/qry_writer_internal.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/runs/retention_internal.h"
+#include "includes/develop/runs/retention_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

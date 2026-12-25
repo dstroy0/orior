@@ -5,7 +5,7 @@
 // compression, zlib, gzip, or zstd. The gids of base64 are little endian, and each turns into a word of the host.
 //
 // A number can have an exponent and any count of digits, as Tiled writes it. A number of a game file has neither
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../codecs/base64/base64.h"
 #include "../../codecs/inflate/inflate.h"
 #include "../../codecs/zstd/zstd.h"

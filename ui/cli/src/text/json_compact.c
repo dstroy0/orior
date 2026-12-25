@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_compact.c: JSON read and written again as serde_json writes a Value that it read, with no tree. It goes on one
 // line, each string as serde_json escapes it. Each number is the integer or the float that serde_json reads it as
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"

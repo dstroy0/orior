@@ -4,9 +4,9 @@
 // every loaded file as the colorer tries it, the characters moved past a match; a row a rule, named by the pattern's
 // start
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/regexp/regexp.h"
+#include "../../../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../../../includes/text/regexp/regexp.h"
 #include "../../../../../../ui/cli/src/editor/highlight.h"
-#include "../../../../../../includes/json_tree/json_tree.h"
 #include "bench.h"
 #include "embed_types.h"
 

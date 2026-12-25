@@ -3,9 +3,9 @@
 // deploy_run.c: a deployment previewed, sent or rolled back. The code shows what each place has, and sends the files to
 // every place at once. A machine's release goes in beside the one that it runs. The code turns every machine to the new
 // release only once every place has it. A place that fails leaves each on the release that it had
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../code/git.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"

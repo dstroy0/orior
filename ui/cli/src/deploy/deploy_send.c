@@ -6,9 +6,9 @@
 //
 // Also a machine's `current` turned to a release, and its old releases let go of. Last, each place turned back to the
 // release before the one that it runs
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../text/sort.h"
 #include "cellularum_laboro/cellularum_laboro.h"

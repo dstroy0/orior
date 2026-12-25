@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preferences_view.c: the window of Preferences of a program. The code opens and closes it, sizes it, and takes its
 // input. It draws the window over its lattice, and gives the rasters back
-#include "../system_calls/system_calls.h"
+#include "../base/system_calls/system_calls.h"
 #include "block.h"
 #include "preferences_view_internal.h"
 #include "window_calls.h"

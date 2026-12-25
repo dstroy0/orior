@@ -16,7 +16,7 @@
  *       the coinbase layout and the branch length match what a pool actually sends.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_draw64.h"
 #include "bench_hex.h"

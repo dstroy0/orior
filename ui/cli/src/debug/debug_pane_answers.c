@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane_answers.c: the calls of debug_pane_answers.h, with the steps that only they take
 #include "debug_pane_answers.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/command_line/rings.h"
-#include "../../../../includes/debug/debug_pane.h"
-#include "../../../../includes/debug/debug_pane_internal.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/debug/debug_pane.h"
+#include "../../../../includes/develop/debug/debug_pane_internal.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/program/command_line/rings.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"
 #include "debug_internal.h"

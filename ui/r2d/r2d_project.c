@@ -3,8 +3,8 @@
 // r2d_project.c: the rows of the project (r2d_project.h). The program keeps the paths of the open folders. It counts
 // the entries of the top folder and of each open folder, takes one cell at that count, and fills it from the top
 #include "r2d_project.h"
-#include "../../includes/callback_cfg/callback_cfg.h"
-#include "../../includes/pool/pool.h"
+#include "../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../includes/base/pool/pool.h"
 #include "../../includes/text/text.h"
 
 // the most bytes of the name of an entry with its end, as 255 units of UTF-16 take 765 bytes of UTF-8

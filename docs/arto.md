@@ -1,6 +1,6 @@
 # arto
 
-Arto compresses a source into its crystal, `.kcr`, and writes the source back from it byte for byte. Its code is in [`ui/arto/`](https://github.com/dstroy0/orior/tree/main/ui/arto). It links the crystal's bridges in [`includes/entry/`](https://github.com/dstroy0/orior/tree/main/includes/entry), and it links no C library. It runs the same read, code, seal, read back and bridge as the engine.
+Arto compresses a source into its crystal, `.kcr`, and writes the source back from it byte for byte. Its code is in [`ui/arto/`](https://github.com/dstroy0/orior/tree/main/ui/arto). It links the crystal's bridges in [`includes/compute/entry/`](https://github.com/dstroy0/orior/tree/main/includes/compute/entry), and it links no C library. It runs the same read, code, seal, read back and bridge as the engine.
 
 There are two builds:
 
@@ -62,7 +62,7 @@ On Linux, `arto -F <folder> <in.kcr>...` serves the sources of the crystals as a
 
 ## The noise catalog
 
-The catalog of noise categories, the set N\*, holds 45 categories. Each one gives the law of a draw, its support, its memory, the sums that read it, its strip and the shape of its term. A term is a page, a depth along one axis, a list of points or a value for each frame. Of the 45, 18 have no term, and their draws are the floor. The Lean project in [`theory/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/theory/noise_catalog) states the catalog, and the C table in [`includes/instrument/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/includes/instrument/noise_catalog) follows it row for row.
+The catalog of noise categories, the set N\*, holds 45 categories. Each one gives the law of a draw, its support, its memory, the sums that read it, its strip and the shape of its term. A term is a page, a depth along one axis, a list of points or a value for each frame. Of the 45, 18 have no term, and their draws are the floor. The Lean project in [`theory/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/theory/noise_catalog) states the catalog, and the C table in [`includes/compute/instrument/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/includes/compute/instrument/noise_catalog) follows it row for row.
 
 `arto -N` reads the source with 13 readers, each for one kind of term:
 

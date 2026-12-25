@@ -5,10 +5,10 @@
 // ui/cli/src/comms/cli_comms.c
 //
 // The cases share the one container of the process. Each group has parts and channels of its own, and runs once
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/comms/comms.h"
-#include "includes/messages/messages.h"
-#include "includes/transfer/transfer.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/network/comms/comms.h"
+#include "includes/network/transfer/transfer.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/comms/cli_comms.c"
 #include "ui/cli/src/comms/cli_comms_command.c"
 #include "ui/cli/src/comms/cli_comms_grants.c"

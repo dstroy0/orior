@@ -3,8 +3,8 @@
 // cores.c: the cores reserved for the reader, as given or as the reader's settings set them, and those orior's work may
 // take
 #include "cores.h"
-#include "../../../../includes/machine/settings.h"
-#include "../../../../includes/machine/state.h"
+#include "../../../../includes/program/machine/settings.h"
+#include "../../../../includes/program/machine/state.h"
 #include "../../../../includes/text/text.h"
 
 // the reserved cores, 0 before anything gave them, an atomic word

@@ -5,9 +5,9 @@
 // ui/cli/src/programs/executables_advice.c
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
-#include "includes/executables/executables_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/executables/executables_internal.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

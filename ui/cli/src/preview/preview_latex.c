@@ -21,11 +21,11 @@
 // Every place is in the layout's unit until an item takes it: a thousandth of a hundredth of a point. An item's places
 // and sizes are in hundredths of a point
 #include "preview_latex.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/font/font_families.h"
-#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/graphics/font/font_families.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/utf8/utf8.h"
+#include "../../../../includes/text/utf8/utf8.h"
 #include "../text/sort.h"
 #include "latex_faces.h"
 #include "latex_metrics.h"

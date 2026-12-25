@@ -9,9 +9,9 @@
 // test_git.c: a clone is named as git names it, a partly staged file commits that part alone, a branch is made,
 // switched to, renamed, merged and deleted, a merged branch has its own column and joins where it began, a repository
 // owns the deepest folder that contains a path, and each status has one character
-#include "ui/cli/src/code/git_internal.h"
-#include "includes/editor/document.h"
+#include "includes/develop/editor/document.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/code/git_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char *const s_repos[3] = {"", "lib", "lib/inner"};

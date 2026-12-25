@@ -8,12 +8,12 @@
 #include "latex_pdf.h"
 #include "preview.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/system_calls/query_internal.h"
-#include "../../../../includes/system_calls/system_calls.h"
+#include "../../../../includes/base/system_calls/query_internal.h"
+#include "../../../../includes/base/system_calls/system_calls.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the command, as the menus name it

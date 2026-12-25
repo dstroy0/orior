@@ -4,10 +4,10 @@
 // language. Also the nearest settings file read, into the work state of the call
 #ifndef FORMAT_INTERNAL_H
 #define FORMAT_INTERNAL_H
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/toolchains/toolchains.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 #include "format.h"
 

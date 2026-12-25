@@ -5,9 +5,9 @@
 #if defined(__linux__)
 // O_CLOEXEC is POSIX, outside strict C11
 #endif
-#include "../../../pool/pool.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../system_calls/system_calls.h"
+#include "../../../base/pool/pool.h"
+#include "../../../base/system_calls/query_calls.h"
+#include "../../../base/system_calls/system_calls.h"
 #include "../../../text/text.h"
 #include "../posix_systems.h"
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -8,7 +8,7 @@
 // the ground says what a pixel between the two becomes (gif.c)
 #ifndef GIF_H
 #define GIF_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 

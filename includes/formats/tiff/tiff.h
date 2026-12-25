@@ -3,7 +3,7 @@
 #ifndef TIFF_H
 #define TIFF_H
 
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

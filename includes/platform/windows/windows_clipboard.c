@@ -7,9 +7,9 @@
 // What goes on the clipboard goes in memory that the clipboard takes and owns from then on, because the clipboard takes
 // nothing else. While the clipboard is open, the system keeps another program out, but not another thread of this one.
 // Thus one thread at a time opens it here, from its open to its close
-#include "../../callback_cfg/callback_cfg.h"
-#include "../../pool/pool.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/system_calls.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

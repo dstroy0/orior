@@ -6,7 +6,7 @@
 // that its pen covers, each turned the same way, and the nonzero rule fills them
 #include "pdf_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the lines of a row of pixels, and the furthest that a line can stand from its curve, in pixels
 #define SCAN_LINES 16

@@ -3,10 +3,10 @@
 // plugins_tables.c: the grammar of a language plugin, made whole before the colorer stores it. Each word list that a
 // table of the tree fills reads from that table. `{name}` in the paths of the tables is the name of the plugin's
 // folder. A rule whose pattern is a word list takes the words of the list as its pattern. Also the folders of a plugin
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/messages/messages.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/defs.h"
 

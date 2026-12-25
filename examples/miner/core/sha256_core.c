@@ -19,7 +19,7 @@
  */
 
 #include "sha256_core.h"
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"

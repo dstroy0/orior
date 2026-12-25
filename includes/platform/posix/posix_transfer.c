@@ -3,8 +3,8 @@
 // posix_transfer.c: a region of the transfer layer on the POSIX systems. A descriptor goes over a socket with a
 // frame's first byte, and goes into a queue when it arrives with the bytes. Each system makes a region's memory, keeps
 // it fixed after the write, and takes it from another process (linux/linux_transfer.c, macos/macos_transfer.c)
-#include "../../messages/messages.h"
-#include "../../transfer/transfer.h"
+#include "../../network/transfer/transfer.h"
+#include "../../text/messages/messages.h"
 #include "memoria_operor/memoria_operor.h"
 #include "posix_systems.h"
 

@@ -6,8 +6,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../parsers/line_read.h"
-#include "../../parsers/who.h"
+#include "../../text/parsers/line_read.h"
+#include "../../text/parsers/who.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does

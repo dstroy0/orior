@@ -7,8 +7,8 @@
 // Its cases come from the first suite test_keyed.
 //
 // test_keyed.c: a keyed store's listed size is exactly the bytes its keys and side values write
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/pool/pool.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/pool/pool.h"
 #include "includes/text/keyed.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

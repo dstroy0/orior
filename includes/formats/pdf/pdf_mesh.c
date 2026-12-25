@@ -5,7 +5,7 @@
 // Each triangle draws into the pixels of the shading once, and the paint takes its colors from there
 #include "pdf_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the kinds of a mesh in the file
 #define MESH_FREE 4u

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_jupyter.c: a Jupyter kernel on Windows. Its data is under APPDATA and PROGRAMDATA, and an environment's
 // python is at the environment's top. An event the kernel inherits interrupts it, and its own children end before it
-#include "../../jupyter/jupyter_calls.h"
-#include "../../messages/messages.h"
-#include "../../system_calls/query_calls.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../develop/jupyter/jupyter_calls.h"
+#include "../../text/messages/messages.h"
 
 #if defined(_WIN32)
 

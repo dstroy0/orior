@@ -3,10 +3,10 @@
 // test_qry_queue.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/runs/qry_queue.c
+#include "includes/base/job_ring/job_ring.h"
 #include "includes/file_defs/qry/qry.h"
-#include "includes/job_ring/job_ring.h"
+#include "includes/text/json_tree/json_tree.h"
 #include "ui/cli/src/runs/qry.h"
-#include "includes/json_tree/json_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

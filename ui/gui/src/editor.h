@@ -10,8 +10,8 @@
 // pixels under it saved. Its breath's steps put them back, and draw the caret over again alone
 #ifndef GUI_WINDOW_EDITOR_H
 #define GUI_WINDOW_EDITOR_H
-#include "../../../includes/editor/view.h"
-#include "../../../includes/servers/servers.h"
+#include "../../../includes/develop/editor/view.h"
+#include "../../../includes/develop/servers/servers.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/code/git.h"

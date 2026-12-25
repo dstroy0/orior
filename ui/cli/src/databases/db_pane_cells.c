@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_pane_cells.c: the calls of db_pane_cells.h, with the steps that only they take
 #include "db_pane_cells.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

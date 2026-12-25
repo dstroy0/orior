@@ -10,9 +10,9 @@
 // database runs, pages, guards and reads its schema, a slow SQLite statement is stopped, a password is wiped from every
 // cell it passes through, and every connection closed is released to the cellblock. The cases on a SQLite database are
 // ignored on a machine with no Python
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/databases/db_internal.h"
 #include "ui/cli/src/databases/db_pane.h"
-#include "includes/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

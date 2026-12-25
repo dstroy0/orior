@@ -4,7 +4,7 @@
 // reader's plugins folder from their packages (plugin_catalog.c)
 #ifndef PLUGIN_CATALOG_H
 #define PLUGIN_CATALOG_H
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPluginCatalogAddressCfg CliPluginCatalogAddressCfg;

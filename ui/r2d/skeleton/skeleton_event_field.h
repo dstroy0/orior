@@ -4,7 +4,7 @@
 // text of a field. They hold no state (skeleton_event_field.c)
 #ifndef R2D_SKELETON_EVENT_FIELD_H
 #define R2D_SKELETON_EVENT_FIELD_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "skeleton_key_put.h"
 

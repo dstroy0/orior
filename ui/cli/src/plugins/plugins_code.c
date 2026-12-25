@@ -7,10 +7,10 @@
 //
 // A call with no `out` writes nothing, and puts the bytes that the code takes into `bytes_out`. A caller counts the
 // code first, takes one cell at that count, then reads the code into it
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the max files a plugin's `main` names

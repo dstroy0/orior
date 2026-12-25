@@ -3,8 +3,8 @@
 // test_cli_profile.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/debug_session.c
-#include "includes/runner/runner.h"
-#include "includes/toolchains/toolchains.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/develop/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_session.c"
 #include "ui/cli/src/debug/debug_session_launch.c"
 #include "ui/cli/src/debug/debug_session_processes.c"

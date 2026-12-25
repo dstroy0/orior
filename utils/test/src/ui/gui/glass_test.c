@@ -3,7 +3,7 @@
 // glass_test.c: the glass's check. The grain's tile is the same every time. Its alphas stay within the grain's share of
 // white and vary across the tile. A pane over the ground has a tint, has the grain inside, and is round at its corners.
 // Two panes place the same grain at one pixel of the window
-#include "../../../../../includes/glass/glass.h"
+#include "../../../../../includes/graphics/glass/glass.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/palette.h"
 #include "../cli/cli_check.h"

@@ -5,7 +5,7 @@
 // goes up to the sample of the next key, starts its sound, and goes on
 #include "soundtrack.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // The place of the first key of `animation` whose timeline is not below `timeline`, from the start of the animation
 static unsigned int track_bound(const Reddo2dSkeleton *skeleton, const Reddo2dAnimation *animation,

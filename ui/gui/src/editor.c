@@ -4,13 +4,13 @@
 // runs, folds and matches where they are in the frame's cell. A run's column counts the units that the view counts.
 // Thus a character past the basic plane counts two
 #include "editor.h"
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
-#include "../../../includes/code/symbols.h"
-#include "../../../includes/command_line/commands.h"
-#include "../../../includes/messages/messages.h"
-#include "../../../includes/plugins/plugins.h"
-#include "../../../includes/pool/pool.h"
+#include "../../../includes/base/pool/pool.h"
+#include "../../../includes/develop/code/symbols.h"
+#include "../../../includes/program/command_line/commands.h"
+#include "../../../includes/program/plugins/plugins.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/frame.h"
 #include "../../cli/src/comms/entry.h"

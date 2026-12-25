@@ -3,11 +3,11 @@
 // preferences_view_internal.h: what the sources of the window of Preferences share (preferences_view.c)
 #ifndef WINDOW_PREFERENCES_VIEW_INTERNAL_H
 #define WINDOW_PREFERENCES_VIEW_INTERNAL_H
-#include "../command_line/command_line.h"
-#include "../command_line/command_line_base.h"
-#include "../machine/settings.h"
-#include "../messages/messages.h"
-#include "../pool/pool.h"
+#include "../base/pool/pool.h"
+#include "../program/command_line/command_line.h"
+#include "../program/command_line/command_line_base.h"
+#include "../program/machine/settings.h"
+#include "../text/messages/messages.h"
 #include "../text/text.h"
 #include "preferences_view.h"
 

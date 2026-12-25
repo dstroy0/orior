@@ -5,7 +5,7 @@
 // caller's buffer, and the cell goes back as the box closes (typed.c)
 #ifndef TYPED_H
 #define TYPED_H
-#include "../pool/pool.h"
+#include "../base/pool/pool.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct TypedCfg TypedCfg;

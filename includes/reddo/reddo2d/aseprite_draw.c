@@ -8,7 +8,7 @@
 // That raster then goes over the one below it. A walk with the open groups on a stack does this, as a file can nest
 // more groups than calls can. One cell holds the stack, the rasters of the groups and the pixels of one cel. The begin
 // takes it, and thus the draw of a frame takes nothing
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../codecs/inflate/inflate.h"
 #include "../../platform/platform_pool.h"
 #include "aseprite_internal.h"

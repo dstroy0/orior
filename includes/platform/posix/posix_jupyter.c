@@ -3,9 +3,9 @@
 // posix_jupyter.c: a Jupyter kernel on the POSIX systems. Its shared data is under /usr/local/share and /usr/share, an
 // environment's python is in its bin, and a signal interrupts the kernel. The reader's own data is where each system
 // keeps it (linux/linux_jupyter.c, macos/macos_jupyter.c)
-#include "../../jupyter/jupyter_calls.h"
-#include "../../messages/messages.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../develop/jupyter/jupyter_calls.h"
+#include "../../text/messages/messages.h"
 
 #if !defined(_WIN32)
 

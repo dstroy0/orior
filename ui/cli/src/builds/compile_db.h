@@ -15,9 +15,9 @@
 // (compile_db.c, compile_db_look.c, compile_db_gather.c, compile_db_cmake.c, compile_db_flags.c, compile_db_program.c)
 #ifndef COMPILE_DB_H
 #define COMPILE_DB_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/compile_db/compile_db_calls.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/develop/compile_db/compile_db_calls.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCompileDbRootCfg CliCompileDbRootCfg;

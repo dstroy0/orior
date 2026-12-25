@@ -4,7 +4,7 @@
 // takes the step back whole, and one redo brings it again (view.c)
 #ifndef VIEW_EDITS_H
 #define VIEW_EDITS_H
-#include "../../../../includes/editor/view.h"
+#include "../../../../includes/develop/editor/view.h"
 
 typedef struct CliViewEditsCfg CliViewEditsCfg;
 

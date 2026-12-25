@@ -3,8 +3,8 @@
 // pdf.c: the pages arranged as a PDF of orior's own writing, PDF 1.4. Its text is in the Courier faces that every PDF
 // reader contains: regular, bold, oblique and bold oblique. The call encodes it as WinAnsi, and writes a character that
 // has no place there as a question mark. The call writes only the pages that the layout names
-#include "../../../../includes/arith/arith.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/base/arith/arith.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "print.h"
 
 // the bytes that the call takes a page's contents with

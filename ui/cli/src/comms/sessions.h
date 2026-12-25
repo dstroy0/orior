@@ -21,7 +21,7 @@
 // Every host holds the named commit, nothing goes twice, and no diff comes into it (sessions.c)
 #ifndef SESSIONS_H
 #define SESSIONS_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliSessionsCfg CliSessionsCfg;

@@ -3,7 +3,7 @@
 // purpose_lines.c: the spans of a text that a comment comes from, trimmed and matched. Also a license's comment
 // known, and a comment's lines with their marks taken off
 #include "purpose_lines.h"
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/files_internal.h"
 

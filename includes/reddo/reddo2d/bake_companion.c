@@ -14,7 +14,7 @@
 // A normal holds a way and not a color. Its red is the way to the right across its image, and its green is the way up.
 // Thus a normal turns with its image. The way up stays at a right angle to the way across, as Unity takes the bitangent
 // of a sprite. The channels of a mask are values, and the bake multiplies none of them by an alpha
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"

@@ -16,7 +16,7 @@
 #define CARRIER_FLOW_H
 
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/regexp/regexp.h"
+#include "../../../../../../includes/text/regexp/regexp.h"
 #include "../teacher/run_channel.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

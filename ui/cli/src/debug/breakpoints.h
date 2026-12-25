@@ -9,8 +9,8 @@
 // (breakpoints.c)
 #ifndef CLI_BREAKPOINTS_H
 #define CLI_BREAKPOINTS_H
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/machine/state.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBreakpointsCfg CliBreakpointsCfg;

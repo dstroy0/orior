@@ -6,13 +6,13 @@
 //
 // Where a terminal of the window's started this, the call reports the run to the window, on a channel of its own under
 // runs. Also the tree's tests listed, a Python test as pytest names it, each with its line, or as JSON
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/comms/interface.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/runner/runner.h"
+#include "../../../../includes/network/comms/interface.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../tests/testing.h"
 

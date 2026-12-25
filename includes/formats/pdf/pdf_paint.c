@@ -4,7 +4,7 @@
 // or a pattern of tiles. Each tile runs as a content of its own, through a clip to the path
 #include "pdf_page_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the most tiles of one paint
 #define PAGE_TILES 65536LL

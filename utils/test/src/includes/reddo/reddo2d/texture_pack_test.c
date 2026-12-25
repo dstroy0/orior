@@ -5,8 +5,8 @@
 //
 // A turned image has its right edge up. Duplicate padding puts an edge on into the padding, where no whitespace went.
 // With no Premultiply alpha, the colors of a page are straight, and Bleed colors the clear pixels round an image
+#include "../../../../../../includes/graphics/raster/raster_straight.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/raster/raster_straight.h"
 #include "../../../../../../includes/reddo/reddo2d/texture_pack.h"
 #include "../../../ui/cli/cli_check.h"
 

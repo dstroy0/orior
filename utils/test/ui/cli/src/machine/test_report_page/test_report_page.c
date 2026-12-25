@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_report_page.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/machine/report_page.c
+// includes/program/machine/report_page.c
 //
 // A page of a report stays within its limit, and it names the template, the category and the program
-#include "includes/machine/report.h"
+#include "includes/program/machine/report.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_logs[20001];

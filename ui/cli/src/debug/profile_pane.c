@@ -5,10 +5,10 @@
 // report in order on the view's thread. A report of counts takes the place of the last one, and the table comes again
 // from it
 #include "profile_pane.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../text/sort.h"
 
 // the bytes of a count with its word, in the status line of a profile

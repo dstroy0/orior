@@ -7,8 +7,8 @@
 // with the commands that its rows run
 #ifndef NOTEBOOK_EDIT_H
 #define NOTEBOOK_EDIT_H
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/editor/view.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliNotebookEditFocusCfg CliNotebookEditFocusCfg;

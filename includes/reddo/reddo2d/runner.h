@@ -18,7 +18,7 @@
 // cell, the draw shows the part of the view that fits, and the game goes on
 #ifndef REDDO2D_RUNNER_H
 #define REDDO2D_RUNNER_H
-#include "../../compositor/compositor.h"
+#include "../../graphics/compositor/compositor.h"
 #include "../audio/audio_device.h"
 #include "../physics/physics.h"
 #include "play.h"

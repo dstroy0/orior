@@ -9,7 +9,7 @@
 // the loop query alone. Exit 0 where a form came back on every count, 1 where none did, and 2 where the probe could not
 // read the machine file. Given `queries` and a machine file, the probe compiles the questions and puts the queries
 // alone (sass_queries_main)
-#include "../../../../../../includes/error_frame/error_note.h"
+#include "../../../../../../includes/base/error_frame/error_note.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../lstar/protocol/teacher/run_channel.h"

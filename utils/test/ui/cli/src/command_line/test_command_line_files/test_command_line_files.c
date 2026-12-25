@@ -3,17 +3,17 @@
 // test_command_line_files.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/command_line/command_line_files.c
+#include "includes/base/pool/pool.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/develop/toolchains/toolchains.h"
+#include "includes/program/command_line/command_line_internal.h"
+#include "includes/text/json_tree/json_tree.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/code/git.h"
-#include "includes/command_line/command_line_internal.h"
-#include "includes/pool/pool.h"
-#include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/validate.h"
 #include "ui/cli/src/runs/run_file.h"
-#include "includes/runner/runner.h"
-#include "includes/json_tree/json_tree.h"
-#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
-#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what the command printed on its output and on its errors, each line ended by a newline

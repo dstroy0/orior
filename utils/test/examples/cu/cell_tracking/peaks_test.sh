@@ -8,10 +8,10 @@ TOP="$(cd "$TEST/../../../../../examples" && pwd)"
 source "$TOP/cell_tracking/maint/build_stamp.sh"
 source "$TOP/cell_tracking/maint/tessera_build.sh"
 PEAKS="$TOP/cell_tracking/src/peaks"
-NO_ROUNDING="$ENGINE/../../../includes/exact_types/integers"
+NO_ROUNDING="$ENGINE/../../../includes/base/exact_types/integers"
 source "$ENGINE/../../../ui/cli/toolchain_where.sh"
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
-source "$ENGINE/../../../includes/exact_types/exact_types.sh"
+source "$ENGINE/../../../includes/base/exact_types/exact_types.sh"
 build_stamp peaks_test
 
 HOST_FLAGS=()

@@ -3,10 +3,10 @@
 // gui_run.c: the Run pane's rows as the CLI's job runs answer them. The call draws each by its type from the row's
 // texts and flags, and a line in the pieces that its spans cut it into. Also its head: the filter's field, and Start
 // and Stop with the refusal under them. Last, every press, key and text passed to the CLI, which decides what each does
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/messages/messages.h"
 #include "run.h"
 
-#include "../../../includes/runner/job_runs.h"
+#include "../../../includes/develop/runner/job_runs.h"
 
 #define RUN_PLACEHOLDER command_line_message("run-pane.filter-jobs")
 #define RUN_START command_line_message("run-pane.start")

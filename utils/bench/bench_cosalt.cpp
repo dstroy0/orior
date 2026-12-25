@@ -16,7 +16,7 @@
  *       than predicted is a finding. Every table below states the prediction before the measurement.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_hex.h"
 #include "cellularum_laboro/cellularum_laboro.h"

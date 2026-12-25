@@ -3,7 +3,7 @@
 // reader_bar.c: the reader's toolbar row. The buttons go along the row from its start. A line has its own room
 // between two of them. Each item comes from the catalog's job of the reader's menus as the call reads it
 #include "reader_bar.h"
-#include "../../../includes/command_line/reader_menus.h"
+#include "../../../includes/program/command_line/reader_menus.h"
 
 typedef struct
 {

@@ -16,7 +16,7 @@
 // (recording_replay.c)
 #ifndef RECORDING_H
 #define RECORDING_H
-#include "../../../../includes/debug/dap.h"
+#include "../../../../includes/develop/debug/dap.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliRecordingCfg CliRecordingCfg;

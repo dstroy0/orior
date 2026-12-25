@@ -12,7 +12,7 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/dicom_write_check"
 mkdir -p "$OUT/series"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 # the series' zips go through the tree's own zip and DICOM modules, as an ingest reads them
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/dicom_write_check" "$HERE/dicom_write_check.c" \

@@ -4,6 +4,9 @@
 // alone. The state machine is in khw_learn.c.
 #ifndef CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_FRAMES_WIDE_H
 #define CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_FRAMES_WIDE_H
+#include "../../../../../../includes/compute/transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
+#include "../../../../../../includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
+#include "../../../../../../includes/compute/transpiler/transpiler_wide_relation/transpiler_wide_relation_calls.h"
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../../../../../../includes/file_defs/khw/khw_write/khw_write.h"
@@ -11,12 +14,9 @@
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/file_defs/vendor_writer_run.h"
-#include "../../../../../../includes/parsers/line_read.h"
-#include "../../../../../../includes/parsers/who.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
-#include "../../../../../../includes/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
-#include "../../../../../../includes/transpiler/transpiler_wide_relation/transpiler_wide_relation_calls.h"
+#include "../../../../../../includes/text/parsers/line_read.h"
+#include "../../../../../../includes/text/parsers/who.h"
 #include "../../../vendor_bin_layouts/container_layout.h"
 #include "../../../vendor_bin_layouts/nvidia/cubin_safe.h"
 #include "../../../vendor_bin_layouts/nvidia/sass_machine.h"

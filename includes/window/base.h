@@ -11,7 +11,7 @@
 // of the claim or the palette changes (base.c)
 #ifndef BASE_H
 #define BASE_H
-#include "../glass/glass.h"
+#include "../graphics/glass/glass.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "palette.h"

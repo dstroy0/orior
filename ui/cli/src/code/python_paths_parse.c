@@ -3,7 +3,7 @@
 // python_paths_parse.c: an expression read from a script's text as the Python paths reading takes it. That is names,
 // strings, whole numbers, tuples and lists, attributes, calls, indexes and slices, `/` and `+`. The call passes over a
 // keyword argument's name
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/files_internal.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

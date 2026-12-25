@@ -9,7 +9,7 @@
 // test_recording.c: a recorded run stores each line with its frame's depth and values. A stack places each caller at
 // its line. A name's history lists each line that changed it. Steps go over, into, out and back. Continue and reverse
 // continue stop at breakpoints and raises.
-#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/debug/recording_replay.c"
 #include "ui/cli/src/debug/recording_replay_read.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

@@ -13,7 +13,7 @@ OUT="$TOP/build/ed25519"
 mkdir -p "$OUT"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 # the script would otherwise run a program that an earlier build made under the other name, with or without .exe
 rm -f "$OUT/ed25519_check" "$OUT/ed25519_check.exe"
 

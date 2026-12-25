@@ -4,8 +4,8 @@
 // else the first two characters of its type quieter
 #include "explorer.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/editor/view.h"
+#include "../../../includes/develop/editor/view.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/text/text.h"
 
 typedef struct

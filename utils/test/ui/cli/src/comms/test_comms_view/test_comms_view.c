@@ -16,8 +16,8 @@
 //
 // The checks run the eight Comms commands of the catalog by name, and no other. The cases share the one comms layer of
 // the process, and run in order
-#include "includes/comms/comms.h"
-#include "includes/machine/net.h"
+#include "includes/network/comms/comms.h"
+#include "includes/program/machine/net.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_alpha[COMMS_KEY];

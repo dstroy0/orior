@@ -3,9 +3,9 @@
 // archive_zip.c: a zip read and written. The call finds its directory at its end, zip64's among them. Then it reads
 // each central record and its member's name, in UTF-8, in the reader's code page, or else in the old DOS page.
 // Also a member's bytes, stored or deflated, and checked. Last, the zip written anew with one changed member
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "archive_internal.h"
 #include "code_page.h"
 

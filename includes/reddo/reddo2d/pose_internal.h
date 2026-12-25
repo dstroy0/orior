@@ -7,7 +7,7 @@
 // edit.c, edit_chain.c, edit_vertex.c, edit_knot.c, edit_vertex_write.c)
 #ifndef REDDO2D_POSE_INTERNAL_H
 #define REDDO2D_POSE_INTERNAL_H
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "pose.h"
 
 // the words of the bits of the constraints that are active

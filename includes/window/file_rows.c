@@ -3,7 +3,7 @@
 // file_rows.c: the rows of a list of files (file_rows.h). The mark of a file is that of its name or its type. A type
 // with no mark shows its first two characters in the quieter color
 #include "file_rows.h"
-#include "../command_line/command_line_base.h"
+#include "../program/command_line/command_line_base.h"
 #include "../text/text.h"
 #include "glyphs.h"
 #include "icons.h"

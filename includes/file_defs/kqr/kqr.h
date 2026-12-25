@@ -31,7 +31,7 @@
 #ifndef KQR_H
 #define KQR_H
 
-#include "../../parsers/who.h"
+#include "../../text/parsers/who.h"
 // the .kqr's type, the four bytes after the k-file head
 #define KQR_TYPE "KQR\0"
 

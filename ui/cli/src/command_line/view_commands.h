@@ -6,7 +6,7 @@
 // command asks of the zoom and the panes (view_commands.c)
 #ifndef CLI_VIEW_COMMANDS_H
 #define CLI_VIEW_COMMANDS_H
-#include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/program/command_line/commands.h"
 #include "embed_dispatch_layout.h"
 
 // the views that a command opens over the editor: none, a file's changes, a merge's conflicts, a review and

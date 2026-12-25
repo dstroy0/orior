@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_query_write.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runs/query_write.c
+// includes/develop/runs/query_write.c
 //
 // Its cases come from the first suite test_query_words.
 //
@@ -13,12 +13,12 @@
 // The steps run the protocol in order. The cross accepts the base word and no other.
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/learn/tables_internal.h"
-#include "includes/system_calls/query_internal.h"
-#include "includes/system_calls/query_loops.h"
+#include "includes/compute/learn/tables_internal.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void write_set_up(void);
@@ -374,7 +374,7 @@ static const QueryLoopsContextErrMsgPartNs s_test_pairs = {.pairs_pair = pairs_g
 #define query_count_err_msg_internal s_test_read
 #define query_loops_context_err_msg_name_run s_test_runs
 #define query_loops_context_err_msg_part s_test_pairs
-#include "includes/runs/query_write.c"
+#include "includes/develop/runs/query_write.c"
 #undef query_loops_err_msg_context
 #undef query_loops_context_run
 #undef query_count_err_msg_internal

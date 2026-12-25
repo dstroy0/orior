@@ -5,7 +5,7 @@
 #include "../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../../includes/parsers/tree_folder.h"
+#include "../../../../includes/text/parsers/tree_folder.h"
 
 // The rulesets of the lanes, one a language. A process reads each once from its .krs file in
 // src/cu/transpiler/lstar/protocol/table, or in the folder that $CYCLE_RULESETS names. The format is the comment that

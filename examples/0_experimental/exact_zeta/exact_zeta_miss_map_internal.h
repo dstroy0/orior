@@ -7,8 +7,8 @@
  */
 #ifndef EXACT_ZETA_MISS_MAP_INTERNAL_H
 #define EXACT_ZETA_MISS_MAP_INTERNAL_H
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/error_frame/error_note.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "embed_types.h"
 #include "zeta_machine.h"

@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_listings.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/learn/listings.c
+// includes/compute/learn/listings.c
 //
 // Stand-ins take the run's writer, the vendor's listing tool, the disassembler and the pool. The run's table of the
 // engine is a text of the case. The writer gives it for the path `<folder>/engine.tsv` alone
-#include "includes/messages/messages.h"
-#include "includes/system_calls/query_loops.h"
+#include "includes/text/messages/messages.h"
+#include "includes/base/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the folder of the engine's codes, as the stick gives it
@@ -144,7 +144,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define query_count_name_internal s_test_writer
 #define query_path_bytes_size_internal s_test_writer_file
 #define query_name_bytes_internal s_test_append
-#include "includes/learn/listings.c"
+#include "includes/compute/learn/listings.c"
 #undef g_platform_guard
 #undef query_loops_err_msg_context
 #undef query_loops_context_err_msg_name_run

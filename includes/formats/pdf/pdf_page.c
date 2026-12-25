@@ -5,7 +5,7 @@
 // the state of the one that names them. An operator that the reader does not have passes with its operands
 #include "pdf_page_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the operands of one operator
 #define PAGE_OPERANDS 48u

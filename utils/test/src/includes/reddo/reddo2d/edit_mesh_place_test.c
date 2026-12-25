@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_mesh_place_test.c: the check of a place of a mesh in the frame and on its image. The mesh is a square of two
 // triangles, from 100, 100 to 140, 120 in the frame, with an image of 20 by 10
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_mesh_place.h"
 #include "../../../ui/cli/cli_check.h"

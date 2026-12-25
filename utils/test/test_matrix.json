@@ -96,7 +96,7 @@
         "+<cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/*>",
         "+<cu/transpiler/lstar/interface/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>"
+        "+<../includes/text/parsers/*>"
       ],
       "tests": [
         "src/cu/transpiler/lstar/interface"
@@ -109,7 +109,7 @@
         "+<cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/*>",
         "+<cu/transpiler/lstar/interface/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>"
+        "+<../includes/text/parsers/*>"
       ],
       "tests": [
         "src/cu/transpiler/lstar/interface"
@@ -120,7 +120,7 @@
       "script": "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check.sh",
       "src": [
         "+<cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/*>",
-        "+<../includes/parsers/*>"
+        "+<../includes/text/parsers/*>"
       ],
       "tests": [
       ]
@@ -129,9 +129,9 @@
       "desc": "The compiler on the device held to the compiler on the host: layout, each language's instructions as the lane runs and scheduled into states, and the text, byte for byte; then the bootstrap in PTX, C and VHDL.",
       "script": "utils/test/src/cu/engine/rmc/codegen_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<../includes/codecs/crc/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -145,7 +145,7 @@
       "desc": "The alphabet web and the word web read once each and held to what a tree is: a node reaches only nodes below it, a node's children are as many as its precept takes, and a leaf is an operand the word reads.",
       "script": "utils/test/src/cu/engine/rmc/web_check.sh",
       "src": [
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/rmc/*>"
       ],
       "tests": [
@@ -156,7 +156,7 @@
       "desc": "Every ruleset read against its code generator's schema, and sass.krs's forms held to the machine code the cell's probes read back.",
       "script": "utils/test/src/cu/engine/rmc/ruleset_read_test.sh",
       "src": [
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/rmc/*>"
       ],
       "tests": [
@@ -176,27 +176,27 @@
     },
     "tessera_crossing": {
       "desc": "One job through the job interface of tessera: the values and an empty answer cross in, one cooperative launch takes its cells on the device, squares the values, syncs the grid and sums and counts them, decides on the device whether it takes a second cell, and the answer crosses out the host's.",
-      "script": "utils/test/includes/tessera/tessera_crossing_test.sh",
+      "script": "utils/test/includes/compute/tessera/tessera_crossing_test.sh",
       "src": [
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
-        "includes/tessera"
+        "includes/compute/tessera"
       ]
     },
     "daemon": {
       "desc": "The tessera daemon: ledger, frame, measure, job and tessera_run tests.",
-      "script": "utils/test/includes/tessera/run.sh",
+      "script": "utils/test/includes/compute/tessera/run.sh",
       "src": [
         "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<../includes/tessera/*>",
+        "+<../includes/compute/tessera/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "includes/tessera",
-        "includes/tessera"
+        "includes/compute/tessera",
+        "includes/compute/tessera"
       ]
     },
     "atomic_device": {
@@ -243,34 +243,34 @@
       "desc": "double_fields' ribosome, its four functions as one record program swept on the device and run on the host, held 1:1 against double_fields.c on the edges of a double and 4096 drawn words.",
       "script": "utils/test/src/cu/types/integerfloats/double_fields/double_fields_test.sh",
       "src": [
-        "+<../includes/exact_types/integerfloats/double_fields/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integerfloats/double_fields/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "includes/exact_types/integerfloats/double_fields"
+        "includes/base/exact_types/integerfloats/double_fields"
       ]
     },
     "edouble_record": {
       "desc": "",
       "script": "utils/test/src/cu/types/integerfloats/edouble/edouble_record_test.sh",
       "src": [
-        "+<../includes/exact_types/integerfloats/edouble/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integerfloats/edouble/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "includes/exact_types/integerfloats/edouble"
+        "includes/base/exact_types/integerfloats/edouble"
       ]
     },
     "engine_c": {
@@ -279,7 +279,7 @@
       "src": [],
       "tests": [
         "maint/engine",
-        "includes/period",
+        "includes/compute/period",
         "src/cu/engine/analysis/period",
         "src/cu/engine/analysis"
       ]
@@ -288,55 +288,55 @@
       "desc": "Exact division on the device.",
       "script": "utils/test/src/cu/types/integers/exact_divide_test.sh",
       "src": [
-        "+<../includes/exact_types/*>"
+        "+<../includes/base/exact_types/*>"
       ],
       "tests": [
-        "includes/exact_types/integers",
-        "includes/exact_types/integers"
+        "includes/base/exact_types/integers",
+        "includes/base/exact_types/integers"
       ]
     },
     "exact_record": {
       "desc": "",
       "script": "utils/test/src/cu/types/integers/exact_record_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "includes/exact_types/integers"
+        "includes/base/exact_types/integers"
       ]
     },
     "exact_transform": {
       "desc": "The exact transform product.",
       "script": "utils/test/src/cu/types/integers/exact_transform_test.sh",
       "src": [
-        "+<../includes/exact_types/*>"
+        "+<../includes/base/exact_types/*>"
       ],
       "tests": [
-        "includes/exact_types/integers",
-        "includes/exact_types/integers"
+        "includes/base/exact_types/integers",
+        "includes/base/exact_types/integers"
       ]
     },
     "exact_arms": {
       "desc": "",
       "script": "utils/test/src/cu/types/integers/exact_arms_test.sh",
       "src": [
-        "+<../includes/exact_types/*>"
+        "+<../includes/base/exact_types/*>"
       ],
       "tests": [
-        "includes/exact_types/integers"
+        "includes/base/exact_types/integers"
       ]
     },
     "max_tree": {
       "desc": "The max tree.",
       "script": "utils/test/src/cu/engine/nbody/max_tree/run.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/engine/nbody/max_tree/*>"
       ],
       "tests": [
@@ -358,14 +358,14 @@
     },
     "period": {
       "desc": "The period module.",
-      "script": "utils/test/includes/period/period_test.sh",
+      "script": "utils/test/includes/compute/period/period_test.sh",
       "src": [
-        "+<../includes/period/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/compute/period/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "includes/period"
+        "includes/compute/period"
       ]
     },
     "period_record": {
@@ -373,10 +373,10 @@
       "script": "utils/test/src/cu/engine/analysis/period/period_record_test.sh",
       "src": [
         "+<cu/engine/analysis/period/*>",
-        "+<../includes/period/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/compute/period/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -709,9 +709,9 @@
       "desc": "The record bitwise test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_bitwise_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -730,9 +730,9 @@
       "desc": "The record bitwise test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_bitwise_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -752,9 +752,9 @@
       "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: written, read_off, top, counted_forward.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -774,9 +774,9 @@
       "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: floors.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -796,9 +796,9 @@
       "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: counted_inverse.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -818,9 +818,9 @@
       "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: redundant.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -840,9 +840,9 @@
       "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: written, read_off, top, counted_forward.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -863,9 +863,9 @@
       "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: floors.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -886,9 +886,9 @@
       "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: counted_inverse.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -909,9 +909,9 @@
       "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: redundant.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -932,10 +932,10 @@
       "desc": "Each record program's lane as C source, compiled by the host compiler and held to the host oracle. Runs under WSL: Strawberry MinGW cannot link it.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_c_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<../includes/codecs/crc/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -951,9 +951,9 @@
       "desc": "The record coherence test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_coherence_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -972,9 +972,9 @@
       "desc": "The record coherence test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_coherence_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -994,9 +994,9 @@
       "desc": "The record divide test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_divide_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1015,9 +1015,9 @@
       "desc": "The record divide test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_divide_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1037,9 +1037,9 @@
       "desc": "The record gaussian test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_gaussian_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1058,9 +1058,9 @@
       "desc": "The record gaussian test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_gaussian_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1080,9 +1080,9 @@
       "desc": "The record guide test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_guide_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1101,9 +1101,9 @@
       "desc": "The record guide test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_guide_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1123,7 +1123,7 @@
       "desc": "The record machine's host oracle.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1138,9 +1138,9 @@
       "desc": "The record lane test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_lane_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1159,9 +1159,9 @@
       "desc": "The record lane test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_lane_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1181,9 +1181,9 @@
       "desc": "The record sum test: a field summed exactly across lanes on the device, word for word against the host's serial sum and against closed forms; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_sum_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1202,9 +1202,9 @@
       "desc": "",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_sort_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1218,9 +1218,9 @@
       "desc": "The record order test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_order_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1239,9 +1239,9 @@
       "desc": "The record order test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_order_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1261,9 +1261,9 @@
       "desc": "The record speed test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_speed_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1282,9 +1282,9 @@
       "desc": "The record speed test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_speed_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1304,9 +1304,9 @@
       "desc": "The record table test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_table_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1325,9 +1325,9 @@
       "desc": "The record table test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_table_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1349,9 +1349,9 @@
       "src": [
         "+<cu/engine/analysis/tower/*>",
         "+<../includes/codecs/tower/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1373,9 +1373,9 @@
       "src": [
         "+<cu/engine/analysis/tower/*>",
         "+<../includes/codecs/tower/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1396,10 +1396,10 @@
       "script": "src/cu/scaffolding/record_vhdl_test.sh",
       "src": [
         "+<cu/scaffolding/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<../includes/codecs/crc/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1418,9 +1418,9 @@
       "src": [
         "+<cu/engine/analysis/residual/*>",
         "+<cu/engine/analysis/unit_sweep/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
@@ -1435,7 +1435,7 @@
       "script": "utils/test/src/cu/engine/analysis/exact_counts/exact_counts_test.sh",
       "src": [
         "+<cu/engine/analysis/exact_counts/*>",
-        "+<../includes/exact_types/integers/*>"
+        "+<../includes/base/exact_types/integers/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/exact_counts"
@@ -1453,15 +1453,15 @@
     },
     "tessera_device": {
       "desc": "The device's tessera held to the host daemon's ledger, answer for answer.",
-      "script": "utils/test/includes/tessera/tessera_test.sh",
+      "script": "utils/test/includes/compute/tessera/tessera_test.sh",
       "src": [
-        "+<../includes/exact_types/integers/*>",
-        "+<../includes/tessera/*>",
+        "+<../includes/base/exact_types/integers/*>",
+        "+<../includes/compute/tessera/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "includes/tessera",
-        "includes/tessera"
+        "includes/compute/tessera",
+        "includes/compute/tessera"
       ]
     },
     "flatten_paths": {
@@ -1470,7 +1470,7 @@
       "src": [
         "+<cu/engine/nbody/flatten/*>",
         "+<cu/engine/nbody/max_tree/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1482,7 +1482,7 @@
       "script": "utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_paths_test.sh",
       "src": [
         "+<cu/engine/analysis/shift_agreement/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1491,13 +1491,13 @@
     },
     "entropy_history_paths": {
       "desc": "The path of the entropy history on the device, with the engine linked into the program. A seeded volume of flipping bits projects through entropy_history_project. The parity of each voxel holds, the history and the cloud equal the counts of the host flip by flip, and both equal the signum of the device path.",
-      "script": "utils/test/includes/instrument/entropy_history/entropy_history_paths_test.sh",
+      "script": "utils/test/includes/compute/instrument/entropy_history/entropy_history_paths_test.sh",
       "src": [
-        "+<../includes/instrument/entropy_history/*>",
+        "+<../includes/compute/instrument/entropy_history/*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
-        "includes/instrument/entropy_history"
+        "includes/compute/instrument/entropy_history"
       ]
     },
     "box_history_paths": {
@@ -1505,7 +1505,7 @@
       "script": "utils/test/src/cu/engine/nbody/box_history/box_history_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/box_history/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1517,7 +1517,7 @@
       "script": "utils/test/src/cu/engine/render/raster_device_test.sh",
       "src": [
         "+<cu/engine/render/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1529,7 +1529,7 @@
       "script": "utils/test/src/cu/engine/nbody/marginal/marginal_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/marginal/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1541,7 +1541,7 @@
       "script": "utils/test/src/cu/engine/nbody/body_overlap/body_overlap_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/body_overlap/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1550,14 +1550,14 @@
     },
     "noise_detector_paths": {
       "desc": "The paths of the noise detector on the device, with the engine linked into the program at the width of its exact integer. Two seeded volumes hold a fixed pattern, row offsets, noise and a shared drift, stuck pixels, clips and spikes. The flicker, the lines, the neighbors, the clips, the crosstalk, the charge, the structure and the halves read both. Each path writes an answer that is not 0, and the answers of each path equal the signum of its case.",
-      "script": "utils/test/includes/instrument/noise_detector/noise_detector_paths_test.sh",
+      "script": "utils/test/includes/compute/instrument/noise_detector/noise_detector_paths_test.sh",
       "src": [
-        "+<../includes/instrument/noise_detector/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/instrument/noise_detector/*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
-        "includes/instrument/noise_detector"
+        "includes/compute/instrument/noise_detector"
       ]
     },
     "climb_machine_paths": {
@@ -1565,7 +1565,7 @@
       "script": "utils/test/src/cu/engine/nbody/climb_machine/climb_machine_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/climb_machine/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1577,7 +1577,7 @@
       "script": "utils/test/src/cu/engine/nbody/max_tree/max_tree_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/max_tree/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1589,7 +1589,7 @@
       "script": "utils/test/src/cu/engine/nbody/max_tree/max_tree_objects_test.sh",
       "src": [
         "+<cu/engine/nbody/max_tree/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
@@ -1600,14 +1600,14 @@
       "desc": "The codec of the engine from end to end, with the engine linked into the program. A seeded .npy sample is ingested: the lift and the seal run as jobs of the device, the code runs on the host, and the crystal is written, read back and verified. The proof of the set verifies it again, the load gives the samples back, and the bits of a lattice of ints equal the bits of the host's tower and the crystal's code.",
       "script": "utils/test/src/cu/engine/engine_codec_test.sh",
       "src": [
-        "+<../includes/entry/*>",
+        "+<../includes/compute/entry/*>",
         "+<cu/engine/engine_report.cu>",
         "+<cu/engine/analysis/tower/*>",
         "+<../includes/codecs/tower/*>",
         "+<../includes/codecs/kcr/*>",
         "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
@@ -1619,7 +1619,7 @@
       "script": "ui/arto/build_arto.sh",
       "src": [
         "+<../ui/arto/*>",
-        "+<../includes/entry/*>",
+        "+<../includes/compute/entry/*>",
         "+<../includes/formats/*>",
         "+<../includes/codecs/*>",
         "+<../includes/file_defs/krep/*>"
@@ -1682,7 +1682,7 @@
       "src": [
         "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
@@ -1695,7 +1695,7 @@
       "src": [
         "+<cu/engine/analysis/tower/*>",
         "+<../includes/codecs/tower/*>",
-        "+<../includes/tessera/tessera_job.*>",
+        "+<../includes/compute/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
@@ -1718,7 +1718,7 @@
       "script": "utils/test/src/cu/engine/analysis/unit_sweep/unit_sweep_planes_test.sh",
       "src": [
         "+<cu/engine/analysis/unit_sweep/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
@@ -1730,10 +1730,10 @@
       "script": "src/cu/scaffolding/vhdl_construction_set.sh",
       "src": [
         "+<cu/scaffolding/*>",
-        "+<../includes/exact_types/integers/*>",
+        "+<../includes/base/exact_types/integers/*>",
         "+<../includes/codecs/crc/*>",
         "+<cu/transpiler/codegen/*>",
-        "+<../includes/parsers/*>",
+        "+<../includes/text/parsers/*>",
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",

@@ -7,14 +7,14 @@
 // The manifest of the tools is the case's, where it gives one. The search for a tool finds the program that a case
 // names, or is the tree's own. The run of Pipenv or Nix is a stand-in, which records its words and gives the output
 // that a case names. The pool's temporary cells refuse the one that a case names. Each other part is the tree's own
-#include "includes/command_line/command_line_base.h"
-#include "includes/command_line/command_line_base_calls.h"
-#include "includes/pool/pool.h"
-#include "includes/messages/messages.h"
-#include "includes/json_tree/json_tree.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/toolchains/toolchains_internal.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/program/command_line/command_line_base_calls.h"
+#include "includes/text/json_tree/json_tree.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/toolchains/envs.h"
-#include "includes/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

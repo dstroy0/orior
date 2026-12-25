@@ -8,7 +8,7 @@
 // A region draws its rectangle of an image at its place, turned over as its flip says, across the edge of a tile. The
 // flip across the diagonal draws the rows of the rectangle as columns. A region recorded again marks nothing, and one
 // with another tint marks its tile. A region past its image, or with a mode or a flip past its table, records nothing
-#include "../../../../../includes/compositor/compositor.h"
+#include "../../../../../includes/graphics/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
 #define TEST_WIDTH 128u

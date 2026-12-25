@@ -6,8 +6,8 @@
 // the descriptor flags are POSIX, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../callback_cfg/callback_cfg.h"
-#include "../../../system_calls/system_calls.h"
+#include "../../../base/callback_cfg/callback_cfg.h"
+#include "../../../base/system_calls/system_calls.h"
 #include "../../../text/text.h"
 #include "../posix_systems.h"
 

@@ -4,8 +4,8 @@
 // page file gives a table for the first byte and a table for each lead byte. A charmap gives one line for each code,
 // and the call sorts the codes once and makes the blocks from them
 #include "code_page.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "archive_internal.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

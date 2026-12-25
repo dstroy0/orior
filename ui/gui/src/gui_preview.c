@@ -10,7 +10,7 @@
 // Its items draw in the ink that a printed page takes, and each run of text moves its pen at its exact size
 #include "preview.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../cli/src/preview/latex_faces.h"
 #include "../../cli/src/preview/latex_pictures.h"
 

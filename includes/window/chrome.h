@@ -6,7 +6,6 @@
 // glyphs and the palette stay the program's own, and each call takes them from it (chrome.c)
 #ifndef WINDOW_CHROME_H
 #define WINDOW_CHROME_H
-#include "../window_thread/window_thread_calls.h"
 #include "base.h"
 #include "button.h"
 #include "claim.h"

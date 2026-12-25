@@ -4,14 +4,14 @@
 // change each key or press answers. A row positions text alone, and how bright its words and its value are is all that
 // marks it
 #include "preferences.h"
-#include "../glass/glass.h"
+#include "../graphics/glass/glass.h"
 #include "block.h"
 #include "embed_types.h"
 #include "lights.h"
 #include "tab_sizes.h"
 
-#include "../command_line/command_line_base.h"
-#include "../messages/messages.h"
+#include "../program/command_line/command_line_base.h"
+#include "../text/messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the zoom's steps in percent, and the sections' names

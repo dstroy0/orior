@@ -7,9 +7,9 @@
 #include "../preview/preview.h"
 #include "view_layout.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/terminal/terminal_tabs.h"
+#include "../../../../includes/develop/terminal/terminal_tabs.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/window/frame.h"
 
 #define PANES_NONE {SIDE_MENU_NONE, SIDE_MENU_NONE, SIDE_MENU_NONE, 0}

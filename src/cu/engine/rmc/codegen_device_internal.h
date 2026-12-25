@@ -4,8 +4,8 @@
 #ifndef CODEGEN_DEVICE_INTERNAL_H
 #define CODEGEN_DEVICE_INTERNAL_H
 
+#include "../../../../includes/compute/tessera/tessera_job.h"
 #include "../../../../includes/platform/platform_device.h"
-#include "../../../../includes/tessera/tessera_job.h"
 #include "../../engine/analysis/cycle/cycle.h"
 #include "../../engine/analysis/key_schedule/key_schedule.h"
 #include "../../engine/analysis/key_schedule/key_schedule_core.h"

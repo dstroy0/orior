@@ -19,7 +19,7 @@
 #include "../query/query_put.h"
 #include "hadamard_order.h"
 
-#include "../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../includes/base/exact_types/integers/exact_integer.h"
 
 // A clock is any thing that turns over, noisily, now and then. Its turns frame a run, and the program reads the run
 // finely by a count of reads of the clock between turns. The cost of a run is the exact rational

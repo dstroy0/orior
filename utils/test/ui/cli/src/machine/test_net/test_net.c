@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_net.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/machine/net.c
+// includes/program/machine/net.c
 //
 // Its cases come from the first suite test_net.
 //
 // test_net.c: an address's host is read from a URL, an ssh address and a host with a port; localhost names are local;
 // and a folder or file on this machine is a path
-#include "includes/machine/net.h"
+#include "includes/program/machine/net.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the host parsed from `address` is `required`

@@ -26,8 +26,8 @@
 // vim.c, vim.c, vim.c; the view's steps in view.c).
 #ifndef VIM_H
 #define VIM_H
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/machine/state.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/program/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliVimCfg CliVimCfg;

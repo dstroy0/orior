@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_ran.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/runner/ran.c
+// includes/develop/runner/ran.c
 //
 // Its cases come from the first suites test_runner, test_query_tools and test_remote.
 //
@@ -12,12 +12,12 @@
 #include "embed_types.h"
 #include "includes/codecs/blake3/blake3.h"
 #include "includes/codecs/zstd/zstd.h"
-#include "includes/command_line/catalog.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/develop/tools/tools.c"
+#include "includes/program/command_line/catalog.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
-#include "includes/runner/runner.h"
-#include "includes/text/text.h"
-#include "includes/tools/tools.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void runner_set_up(void)

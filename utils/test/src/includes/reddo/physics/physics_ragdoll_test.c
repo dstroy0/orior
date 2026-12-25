@@ -11,7 +11,7 @@
 // A joint limit holds the bone of a joint inside its angles, and a mirrored ragdoll mirrors its limits. The limits of a
 // set of poses are the range of each joint and a margin. A stiff ragdoll stands as its pose stands, and a slack ragdoll
 // falls flat
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics.h"
 #include "../../../ui/cli/cli_check.h"

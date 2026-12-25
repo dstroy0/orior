@@ -3,8 +3,8 @@
 #ifndef DICOM_H
 #define DICOM_H
 
-#include "../../exact_types/integers/exact_integer.h"
-#include "../../ingest/ingest.h"
+#include "../../base/exact_types/integers/exact_integer.h"
+#include "../../base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

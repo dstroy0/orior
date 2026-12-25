@@ -22,7 +22,7 @@
  *       fail.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_bound.h"
 #include "bench_chain_records.h"

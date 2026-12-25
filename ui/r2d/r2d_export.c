@@ -12,7 +12,7 @@
 //
 // The word opens no window. A refusal goes to the standard error as a compiler gives a fault: the path, the line and
 // the reason. The path is that of the settings for a refusal of the settings
-#include "../../includes/command_line/command_line_base_calls.h"
+#include "../../includes/program/command_line/command_line_base_calls.h"
 #include "../../includes/reddo/reddo2d/export.h"
 #include "../../includes/reddo/reddo2d/export_sink.h"
 #include "r2d.h"

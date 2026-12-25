@@ -3,11 +3,11 @@
 // files_search.c: every line in the tree's files that contains a query. The files are what git tracks or would track,
 // or the whole tree where git cannot read it. The sift finds text. A worker on each core that orior's work can take
 // reads the next file into a cell of its size, and searches it there. A regular expression is git's to search
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/code/symbols.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "../code/shape.h"
 #include "../machine/cores.h"

@@ -10,7 +10,7 @@
 // On X11 the check opens a window and sends key events to it from a connection of its own. A key that stays down comes
 // as its press and as presses with their repeat, and its release comes by its bare name. With no display, and on
 // macOS, the check has no window to open, and checks nothing
-#include "../../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../../includes/window/system.h"
 #include "../cli/cli_check.h"
 

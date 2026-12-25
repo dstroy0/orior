@@ -4,7 +4,7 @@
 // calls hold no state (skeleton_value_field.c)
 #ifndef R2D_SKELETON_VALUE_FIELD_H
 #define R2D_SKELETON_VALUE_FIELD_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "skeleton_number.h"
 

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // impero.c: impero, the command line alone, for a machine with no window to open. A command that acts in the
 // window specifies which program opens it
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../machine/host.h"
 #include "../machine/overseer.h"
 #include "../scripts/scripts.h"

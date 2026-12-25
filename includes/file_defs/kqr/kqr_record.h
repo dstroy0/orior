@@ -11,7 +11,7 @@
 #include "../krep/krep_records.h"
 #include "kqr.h"
 
-#include "../../parsers/who.h"
+#include "../../text/parsers/who.h"
 #include "embed_types.h"
 
 #ifdef __cplusplus

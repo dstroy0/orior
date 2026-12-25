@@ -13,7 +13,7 @@
 // inexact division error, on both sides. Both register files are exercised: the 64-limb kernel on signed
 // 160-bit numerators and the 256-limb kernel on 2048-bit numerators. The test is one job on the device's tessera
 // daemon, submitted before its first device work.
-#include "../../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"

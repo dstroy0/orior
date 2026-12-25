@@ -5,11 +5,11 @@
 // among them. The code cuts a run past the row's columns where it wraps. It puts a character cut across two writes
 // together on the stack, and writes an ill-formed one as U+FFFD. A column's place in a row counts its characters, and a
 // sequence among them counts none
-#include "../../../../includes/terminal/xterm.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/utf8/utf8.h"
+#include "../../../../includes/develop/terminal/xterm.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/utf8/utf8.h"
 #include "../editor/pages.h"
 
 // where the read of the output is: in plain text, after an escape, in a control sequence, or in an operating-system

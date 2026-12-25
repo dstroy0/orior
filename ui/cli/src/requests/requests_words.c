@@ -4,8 +4,8 @@
 // `$'...'`. A backslash takes the character after it, and a backslash at the end of a line joins it to the next. A line
 // copied for cmd reads as bash reads it. Each caret takes the character after it as it is, and a caret at the end of a
 // line joins it to the next.
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "requests_internal.h"
 
 typedef struct

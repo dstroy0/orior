@@ -6,7 +6,7 @@
 // - Each line takes the height of the curve.
 // - The inverse transform gives the samples, and the window lowers both ends.
 // - The first half adds to the second half of the block before
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 #include "vorbis_internal.h"
 

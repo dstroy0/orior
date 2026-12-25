@@ -8,11 +8,11 @@
 //
 // test_settings_sync.c: settings travel by a file, are compared before they are applied, and an application is undone;
 // and settings travel by a folder that is a repository and are committed
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/pool/pool.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/git.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/pool/pool.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
-#include "includes/messages/messages.h"
 #include "ui/cli/src/text/sort.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

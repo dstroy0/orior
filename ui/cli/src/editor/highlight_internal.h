@@ -3,7 +3,7 @@
 // highlight_internal.h: a grammar as highlight.c reads it and highlight_line.c colors by it
 #ifndef HIGHLIGHT_INTERNAL_H
 #define HIGHLIGHT_INTERNAL_H
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "embed_dispatch_layout.h"
 #include "highlight.h"
 

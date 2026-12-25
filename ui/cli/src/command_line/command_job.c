@@ -5,10 +5,10 @@
 // The job sets this line as the sink of its own thread's writes to the terminal, and so both go into it. Each flush
 // of the line prints what it holds on the command's printed tab
 #include "command_job.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/terminal/terminal_tabs.h"
+#include "../../../../includes/develop/terminal/terminal_tabs.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "at_terminal.h"
 #include "embed_atomic.h"
 

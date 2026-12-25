@@ -5,7 +5,7 @@
 // Collapse of the Unity editor does. The view of the Console draws the rows (console.c)
 #ifndef R2D_CONSOLE_H
 #define R2D_CONSOLE_H
-#include "../../includes/command_line/command_line_base.h"
+#include "../../includes/program/command_line/command_line_base.h"
 
 // The rows that the Console holds, and the bytes of the text of a row with its 0. The oldest row goes where a new one
 // has no room. A longer text ends with three dots

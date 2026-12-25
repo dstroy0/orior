@@ -15,8 +15,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_scribo.h"
 
-#include "../../../../../../includes/parsers/line_read.h"
-#include "../../../../../../includes/parsers/who.h"
+#include "../../../../../../includes/text/parsers/line_read.h"
+#include "../../../../../../includes/text/parsers/who.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does

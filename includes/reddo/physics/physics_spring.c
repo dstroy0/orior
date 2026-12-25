@@ -3,7 +3,7 @@
 // physics_spring.c: one step of a spring, as PhysicsConstraint.update of the runtimes of Spine steps each of its
 // springs. The force is the wind or the gravity along the spring. The caller finds the damping of one step once for
 // each update, and gives it to each step
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "physics.h"
 
 void physics_spring_stepped(const PhysicsCfg *args)

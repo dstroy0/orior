@@ -3,9 +3,9 @@
 // posix_processes.c: whether a process runs on the POSIX systems, as /proc lists it where the system has /proc. The
 // list of the machine's processes, a process's memory and its program's name are the system's
 // (linux/linux_processes.c, macos/macos_processes.c)
-#include "../../callback_cfg/callback_cfg.h"
-#include "../../system_calls/query_calls.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
 #include "../../text/text.h"
 
 #if !defined(_WIN32)

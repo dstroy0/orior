@@ -6,7 +6,7 @@
 // search without case reads in ASCII case: each character of the text and of the needle goes to its lower case.
 #ifndef SIFT_H
 #define SIFT_H
-#include "../callback_cfg/callback_cfg.h"
+#include "../base/callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct SiftLengthCfg SiftLengthCfg;

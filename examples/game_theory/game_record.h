@@ -17,7 +17,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
-#include "../../includes/exact_types/integers/exact_record/exact_record.h"
+#include "../../includes/base/exact_types/integers/exact_record/exact_record.h"
 #include "cycle.h"
 #include "key_schedule.h"
 #include "keymath.h"

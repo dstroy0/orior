@@ -3,7 +3,7 @@
 // job_workers_test.c: the check of the workers of a job ring. A ring of four places takes many laps of jobs. Each job
 // runs once, and its caller has it back after the wait for its ticket. Then the ring is idle. A second start of the
 // same count starts no thread, and a count past the most stops at the most
-#include "../../../../../includes/job_ring/job_workers.h"
+#include "../../../../../includes/base/job_ring/job_workers.h"
 #include "../cli/cli_check.h"
 
 // the places of the ring as a shift, the jobs of a round, and the rounds

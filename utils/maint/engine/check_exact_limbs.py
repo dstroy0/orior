@@ -172,11 +172,11 @@ def version_lock(out):
     Returns 1 where they agree, 0 where they do not.
     """
     limbs = constant(
-        "includes/exact_types/integers/exact_integer.h",
+        "includes/base/exact_types/integers/exact_integer.h",
         r"#define\s+ORIOR_EXACT_LIMBS\s+(\d+)",
     )
     floor = constant(
-        "includes/exact_types/integers/exact_integer.h",
+        "includes/base/exact_types/integers/exact_integer.h",
         r"#define\s+ORIOR_EXACT_DIGITS\s+(\d+)",
     )
     scale = constant(

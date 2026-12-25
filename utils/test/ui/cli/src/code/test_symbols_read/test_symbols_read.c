@@ -11,9 +11,9 @@
 // read again once it changes; a call's signature is read from the tree; a name's definition in effect is found through
 // includes, conditions and the compilation database's defines; a slice is cut for a view; and a name's usages,
 // definition, completions, hints, spans, bracket pair and call hierarchy are read
-#include "includes/code/symbols.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/code/symbols.h"
 #include "ui/cli/src/code/symbols_tree.h"
-#include "includes/callback_cfg/callback_cfg.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // a declaration written after the others, `name type line` joined by `|`

@@ -3,7 +3,7 @@
 // measured.h: a line that measures the text that goes into it, and stores none of it (measured.c)
 #ifndef MEASURED_H
 #define MEASURED_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliMeasuredPieceCfg CliMeasuredPieceCfg;

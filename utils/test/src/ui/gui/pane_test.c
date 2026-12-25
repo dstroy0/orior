@@ -6,7 +6,7 @@
 //
 // The problems' table draws its own head in place of the pane's head, and the whole head gives the check. Its rows
 // have two heights. A pointer that goes off the side marks no row
-#include "../../../../../includes/command_line/commands.h"
+#include "../../../../../includes/program/command_line/commands.h"
 #include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/explorer.h"

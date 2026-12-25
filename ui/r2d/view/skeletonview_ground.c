@@ -5,7 +5,7 @@
 // has its whole alpha at the foot. A line across and a line down show the origin of the world
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../skeleton/skeleton_ground.h"
 
 // the pixels of a square of the checkers at the scale 100, and the setting that gives them

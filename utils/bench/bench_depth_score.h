@@ -17,7 +17,7 @@
 #ifndef BENCH_DEPTH_SCORE_H
 #define BENCH_DEPTH_SCORE_H
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 
 /** @brief Bits in the word whose Hamming distance the code reads. */
 #define BENCH_DEPTH_WORD_BITS 32.0

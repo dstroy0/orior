@@ -7,7 +7,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 
 // each part's ring, its record settled by the linker over a pool of its own
 #define BLOCK_RING(name_, segments_)                                                                                   \

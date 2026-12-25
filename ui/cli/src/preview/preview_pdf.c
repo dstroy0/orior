@@ -4,7 +4,7 @@
 // layout stores its own, and the path of the file into another. The items' unit is a hundredth of a TeX point
 #include "preview_pdf.h"
 
-#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "latex_pictures.h"
 
 // the gap above each page, as the pages of a LaTeX text have it, and the most pages that the column has

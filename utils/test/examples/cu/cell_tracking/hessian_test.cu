@@ -15,7 +15,7 @@
 // scan calls it. Both find a drawn set's known shift.
 //
 // Malformed requests error. The test is one job on the device's tessera daemon, submitted before its first device work.
-#include "../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "drift.h"

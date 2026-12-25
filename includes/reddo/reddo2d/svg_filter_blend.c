@@ -5,8 +5,8 @@
 // The primitive feComposite puts them together by an operator of Porter and Duff, by lighter, or by arithmetic. The
 // primitive feBlend mixes them by a blend mode of the compositing of the W3C (blend_mode.c). Each mode mixes the colors
 // without their alpha where both pixels have alpha. It keeps each pixel where the other has none
-#include "../../arith/arith.h"
-#include "../../compositor/compositor.h"
+#include "../../base/arith/arith.h"
+#include "../../graphics/compositor/compositor.h"
 #include "blend_mode.h"
 #include "svg_filter_internal.h"
 

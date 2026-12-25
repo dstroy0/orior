@@ -6,10 +6,10 @@
 // A smaller place can take the mean of the pixels that each of its pixels covers
 #include "image.h"
 
-#include "../arith/arith.h"
-#include "../compositor/compositor.h"
+#include "../base/arith/arith.h"
+#include "../graphics/compositor/compositor.h"
+#include "../graphics/raster/raster_smooth.h"
 #include "../platform/platform_pool.h"
-#include "../raster/raster_smooth.h"
 
 #include "memoria_operor/memoria_operor.h"
 

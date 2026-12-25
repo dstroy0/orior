@@ -3,7 +3,7 @@
 // raster_write.c: pages of pixels written as PWG raster, which every IPP Everywhere printer takes, or as Apple's
 // raster, which AirPrint printers take. The call writes each line of pixels with the count of the lines like it that
 // follow. It writes each run of one pixel, or of different ones, with its length
-#include "../../../../includes/arith/arith.h"
+#include "../../../../includes/base/arith/arith.h"
 #include "print.h"
 
 // the bytes of a PWG page's head

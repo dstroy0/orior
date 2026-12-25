@@ -15,7 +15,7 @@
 #ifndef KDM_H
 #define KDM_H
 
-#include "../../parsers/who.h"
+#include "../../text/parsers/who.h"
 #include "../kfile_lines/kfile_lines.h"
 
 #ifdef __cplusplus

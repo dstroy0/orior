@@ -14,9 +14,9 @@
 // the drop. The server and its child run in the server's box, which refuses a write outside it and the network. The
 // server writes a folder that the box lists beside its own. A machine with no Python passes over the cases on a live
 // server
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/pool/pool.h"
-#include "includes/servers/lsp.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/servers/lsp.h"
 #include "ui/cli/src/servers/lsp_internal.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

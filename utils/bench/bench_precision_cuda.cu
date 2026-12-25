@@ -40,7 +40,7 @@
  *       time. Thus the reader can see that launch overhead dominates it.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
 #include "verba_scribo/verba_linea.h"

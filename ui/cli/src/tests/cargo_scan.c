@@ -3,9 +3,9 @@
 // cargo_scan.c: a file of Rust read as the search for tests reads it, off the leaves that its grammar plugin's walk
 // saves. Its tokens are the attributes that mark a test, and the names that declare functions and modules. Also the
 // braces of regions and the ends of statements. Last, the tests and the modules that it contains
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../code/symbols_internal.h"
 #include "../editor/files.h"

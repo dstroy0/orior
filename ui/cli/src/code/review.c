@@ -11,8 +11,8 @@
 //
 // The rows go in one movable cell sized to them. The texts that the rows show go in one movable cell sized to them.
 // Both stay until the review closes
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/reply.h"
 #include "git.h"
 #include "review_internal.h"

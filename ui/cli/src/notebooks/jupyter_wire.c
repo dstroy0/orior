@@ -6,8 +6,8 @@
 //
 // The shell is half duplex, as a kernel serves it: one request is in flight on it at a time. A request made while
 // another is in flight waits in the queue, signed and whole. The call sends it as the reply to the one before it comes.
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/jupyter/jupyter_internal.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/develop/jupyter/jupyter_internal.h"
 #include "../text/digest.h"
 
 // the mark between a message's routing frames and its own. Then the frames of its own: the signature, the header, the

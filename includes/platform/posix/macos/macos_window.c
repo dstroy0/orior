@@ -9,15 +9,15 @@
 // The records of the windows, the surfaces of the pointers and the icon's pixels are this file's own
 #if defined(__APPLE__)
 #define _DARWIN_C_SOURCE
-#include "../../../callback_cfg/callback_cfg.h"
-#include "../../../messages/messages.h"
+#include "../../../base/callback_cfg/callback_cfg.h"
+#include "../../../text/messages/messages.h"
 #include "../../../window/system.h"
-#include "../../../window_thread/window_thread_calls.h"
+#include "../../../window/window_thread/window_thread_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "macos_pad.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../system_calls/system_calls.h"
+#include "../../../base/system_calls/system_calls.h"
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>

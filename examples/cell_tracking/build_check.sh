@@ -32,7 +32,7 @@ esac
 # Each checker is a program of the platform. It takes MMgr's headers and links the platform: the process stage, the
 # pool and the system calls
 source "$TOP/../ui/cli/toolchain_where.sh"
-source "$TOP/../includes/exact_types/exact_types.sh"
+source "$TOP/../includes/base/exact_types/exact_types.sh"
 exact_types_platform_link || exit 1
 for tool in "${TOOLS[@]}"; do
     BINARY="$OUT/$tool$SUFFIX"

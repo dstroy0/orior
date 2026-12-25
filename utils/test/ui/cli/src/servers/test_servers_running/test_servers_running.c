@@ -16,8 +16,8 @@
 // checker. A file names another file in its includes and its imports only. A report of an attribute names it and its
 // class. A completion has the name of the text that it inserts. The check slices a file, one height of a view at a time
 #include "embed_atomic.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/servers/servers_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_events[16][4096];

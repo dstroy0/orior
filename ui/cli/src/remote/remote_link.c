@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_link.c: the session of a link. The ring holds each numbered frame until the other end acknowledges it. The
 // hellos join and resume the session. Each step writes what waits, reads what came and keeps the times (remote.h)
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../machine/overseer.h"
 #include "remote_internal.h"
 

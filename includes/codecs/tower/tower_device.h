@@ -6,7 +6,7 @@
 #ifndef TOWER_DEVICE_H
 #define TOWER_DEVICE_H
 
-#include "../../error_frame/error_frame.h"
+#include "../../base/error_frame/error_frame.h"
 #include "tower_format.h"
 
 #ifdef __cplusplus

@@ -3,7 +3,7 @@
 // palette_test.c: the palette's check. The dark scheme's colors are the stylesheet's under the glare cap. A token's
 // name finds its color. A name that no token has finds the editor's text color. The light scheme keeps each color's
 // contrast with the ground, and puts the tokens of a language on the helix of their concern
-#include "../../../../../includes/arith/arith.h"
+#include "../../../../../includes/base/arith/arith.h"
 #include "../../../../../includes/window/palette.h"
 #include "../../../../../ui/gui/src/wordmark.h"
 #include "../cli/cli_check.h"

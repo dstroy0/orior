@@ -8,8 +8,8 @@
 // line ends at its "\n", and a "\r" before that stays the line's end (edits.c, completions.c).
 #ifndef EDITS_H
 #define EDITS_H
-#include "../edits/edits_calls.h"
-#include "../command_line/command_line_base.h"
+#include "../program/command_line/command_line_base.h"
+#include "edits/edits_calls.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct EditsItemsCfg EditsItemsCfg;

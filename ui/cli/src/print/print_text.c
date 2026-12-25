@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // print_text.c: a file's text printed as a listing, a run a line in the text's color, as a PDF. The PDF goes to a file,
 // or to a printer at an ipp:// address
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "ipp.h"
 #include "print.h"
 

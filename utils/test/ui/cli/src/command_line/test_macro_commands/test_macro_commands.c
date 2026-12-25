@@ -5,12 +5,12 @@
 // ui/cli/src/command_line/macro_commands.c
 //
 // The views, the settings and the menus are the tree's own, with the folder of the settings in a tree of the case
-#include "includes/command_line/command_line.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/editor/document.h"
-#include "includes/editor/view.h"
-#include "includes/messages/messages.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/macro_commands.h"
 #include "ui/cli/src/command_line/view_switches.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

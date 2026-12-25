@@ -3,12 +3,12 @@
 // jupyter.c: a kernel started with a connection file of orior's, with its sockets connected while it starts and its
 // readers on threads of their own. The code references the kernel while it is in use, and lets it go with its last
 // reference
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/jupyter/jupyter_internal.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/jupyter/jupyter_internal.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/reply.h"
 #include "../../../../includes/text/text.h"
 

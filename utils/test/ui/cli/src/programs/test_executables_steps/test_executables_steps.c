@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_executables_steps.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/executables/executables_steps.c
+// includes/develop/executables/executables_steps.c
 //
 // Each case puts a program of one build type in a catalog of its own, its job and then its steps. The case reads the
 // steps back as one line. Whether Meson sets up Visual Studio's environment is a stand-in, which a case names
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/catalog.h"
-#include "includes/messages/messages.h"
-#include "includes/executables/executables_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/executables/executables_internal.h"
+#include "includes/program/command_line/catalog.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -24,7 +24,7 @@ static int vsenv_given(void)
 static const ExecutablesHostNs s_test_host = {.vsenv = vsenv_given};
 
 #define executables_host s_test_host
-#include "includes/executables/executables_steps.c"
+#include "includes/develop/executables/executables_steps.c"
 #undef executables_host
 
 // ---- the catalog ----

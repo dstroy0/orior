@@ -5,8 +5,8 @@
 // ui/cli/src/editor/change_shown.c
 //
 // The text, its view and the text of its last commit are in the tree's own store
-#include "includes/messages/messages.h"
-#include "includes/pool/pool.h"
+#include "includes/base/pool/pool.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/editor/change_shown.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

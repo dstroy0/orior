@@ -3,7 +3,7 @@
 // skeleton_event_field.c: the properties of an event
 #include "skeleton_event_field.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "skeleton_number.h"

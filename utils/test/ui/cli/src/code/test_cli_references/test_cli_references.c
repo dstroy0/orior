@@ -10,10 +10,10 @@
 // line. A file's row closes and opens its references, and a reference's row names its place. The tree finds the
 // definition in effect. A rename writes the name in every file's view, and refuses a new name that is no name. A
 // place on no name gives nothing, and the preview of a place reads the lines around it
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/code/symbols.h"
+#include "includes/develop/editor/view.h"
 #include "ui/cli/src/code/references.h"
-#include "includes/code/symbols.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/editor/view.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_shape_text[] = "#ifndef SHAPE_H\n#define SHAPE_H\nint area(int side);\n#define SIDES 4\n#endif\n";

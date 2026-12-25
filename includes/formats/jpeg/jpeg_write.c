@@ -6,7 +6,7 @@
 // file and on the stack, and takes no cell
 #include "jpeg_write.h"
 
-#include "../../raster/raster_over.h"
+#include "../../graphics/raster/raster_over.h"
 #include "clz/clz.h"
 #include "endian/endian.h"
 #include "jpeg_tables.h"

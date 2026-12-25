@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds one zeta example of this directory on includes/exact_types into build/exact_zeta, then runs it with the
+# Builds one zeta example of this directory on includes/base/exact_types into build/exact_zeta, then runs it with the
 # arguments that follow its name. The compiler is CC where the environment names one, else cc.
 #
 # Run examples/0_experimental/exact_zeta/build_exact_zeta.sh zeros [height] [bits] for the zeros.
@@ -18,7 +18,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 # One folder per platform. A Linux shell and a Windows shell can share this tree, and neither runs the
 # binary of the other.
 OUT="$TOP/build/exact_zeta/$(uname -s | tr "[:upper:]" "[:lower:]")"
@@ -54,7 +54,7 @@ esac
 
 SOURCES=("$HERE/zeta_exact.c" "$HERE/zeta_gram_walk.c" "$HERE/zeta_riemann_siegel.c" "$HERE/zeta_search.c"
     "$HERE/zeta_shuffle.c" "$HERE/zeta_tension.c" "$HERE/zeta_theta.c" "$HERE/zeta_machine.c"
-    "$TOP/includes/arith/arith.c" "${EXACT_TYPES_ARITHMETIC[@]}" "${PLATFORM_PROGRAMS[@]}")
+    "$TOP/includes/base/arith/arith.c" "${EXACT_TYPES_ARITHMETIC[@]}" "${PLATFORM_PROGRAMS[@]}")
 for part in ${PARTS[@]+"${PARTS[@]}"}; do
     SOURCES=("$HERE/${PROGRAM}_$part.c" "${SOURCES[@]}")
 done

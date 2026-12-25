@@ -9,8 +9,8 @@
 //
 // A length of a primitive is in the units of its primitiveUnits, and the transform of the filter takes it to pixels.
 // A sigma below 0 changes nothing, as a sigma of 0 does
-#include "../../arith/arith.h"
-#include "../../compositor/compositor.h"
+#include "../../base/arith/arith.h"
+#include "../../graphics/compositor/compositor.h"
 #include "../../platform/platform_pool.h"
 #include "svg_filter_internal.h"
 

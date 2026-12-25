@@ -5,9 +5,9 @@
 // bakes the text through the store of the sheets, which then gives the size of the image
 #ifndef SKELETON_MESH_CHECK_H
 #define SKELETON_MESH_CHECK_H
-#include "../../../../../includes/arith/arith.h"
-#include "../../../../../includes/command_line/command_line.h"
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/base/arith/arith.h"
+#include "../../../../../includes/develop/editor/view.h"
+#include "../../../../../includes/program/command_line/command_line.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
 #include "../cli/cli_check.h"

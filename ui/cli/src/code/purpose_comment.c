@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // purpose_comment.c: the first comment of a file's text, read with its language's comment marks, joined into its first
 // sentences
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/files_internal.h"
 #include "../toolchains/format.h"

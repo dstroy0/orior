@@ -3,7 +3,7 @@
 // image_test.c: the check of an image drawn into its place. Each step of Smoothing gives the pixels of the scalar
 // reference, raster_smooth.h. A smaller place takes the mean of the pixels that it covers. Keep edges leaves the
 // nearest pixel where that one is not whole
-#include "../../../../../includes/raster/raster_smooth.h"
+#include "../../../../../includes/graphics/raster/raster_smooth.h"
 #include "../../../../../includes/window/image.h"
 #include "../cli/cli_check.h"
 

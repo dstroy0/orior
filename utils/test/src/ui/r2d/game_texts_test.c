@@ -5,7 +5,7 @@
 // The step reads the game again where the view of the map opens, changes or closes. A change in the view of the map
 // that the disk does not hold refuses the game. Thus the play reads the map from its view, and not from the disk. One
 // undo takes the change back, and the game runs again
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../cli/cli_check.h"

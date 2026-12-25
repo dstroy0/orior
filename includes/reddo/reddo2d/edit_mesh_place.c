@@ -3,7 +3,7 @@
 // edit_mesh_place.c: a place of a mesh in the frame, and its place on the image of the mesh
 #include "edit_mesh_place.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 
 // the least area of a triangle that maps a place
 #define PLACE_AREA 0.000001f

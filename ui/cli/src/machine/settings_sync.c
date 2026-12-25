@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_sync.c: the files of orior's own folder that travel, packed and sent to a file or a folder, and read back
 // from one
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/deploy/devcontainer.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/deploy/devcontainer.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../code/git.h"
 #include "settings_sync_internal.h"

@@ -3,7 +3,7 @@
 #ifndef SNAPPY_H
 #define SNAPPY_H
 
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

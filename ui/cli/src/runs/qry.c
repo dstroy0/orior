@@ -3,10 +3,10 @@
 // qry.c: a run read from its shared memory while its writer runs, and from its .qry where none does. Also its records
 // of a name, joined, records appended to it, and the run that the window joins
 #include "qry.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 
 // the code reads what a record contains for at max so many of its bytes, and in whole where it is at max so many. The
 // max records that one read passes. A read of a run of any size takes a bounded capacity, and goes on from where it

@@ -3,8 +3,8 @@
 // test_servers_findings.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/servers/servers_start.c
-#include "includes/pool/pool.h"
-#include "includes/servers/servers_internal.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

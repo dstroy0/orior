@@ -4,7 +4,7 @@
 // under the pointer. The calls hold no state (skeleton_sheet_view.c)
 #ifndef R2D_SKELETON_SHEET_VIEW_H
 #define R2D_SKELETON_SHEET_VIEW_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "skeleton_sheet_key.h"
 
 // The column at the left edge of the view, and the count of columns across it. A count of 0 fits each frame and the end

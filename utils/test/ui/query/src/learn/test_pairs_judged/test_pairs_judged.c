@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_pairs_judged.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/learn/pairs_judged.c
+// includes/compute/learn/pairs_judged.c
 //
 // Its cases come from the first suite test_query_pairs.
 //
@@ -10,11 +10,11 @@
 // targets. The dry carrier's flags come first, as the carrier reads them. The kernel goes before the frame and the
 // pairs. The pairs read their words
 #include "includes/file_defs/kernel_blob/kernel_blob.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/learn/pairs_internal.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/compute/learn/pairs_internal.h"
+#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void judged_set_up(void);
@@ -319,7 +319,7 @@ static const QueryPairsContextNs s_test_host = {.host_answer = host_given};
 #define query_pairs_part_context_dry_internal s_test_tools_words
 #define query_pairs_context_err_msg_run_internal s_test_identity
 #define query_pairs_context_internal s_test_host
-#include "includes/learn/pairs_judged.c"
+#include "includes/compute/learn/pairs_judged.c"
 #undef query_loops_context_run
 #undef query_loops_err_msg_context
 #undef query_loops_context_err_msg_name_run

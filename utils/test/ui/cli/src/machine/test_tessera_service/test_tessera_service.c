@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_tessera_service.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/tessera_service/tessera_service.c
+// includes/compute/tessera_service/tessera_service.c
 //
 // The programs that a job runs, bash's search, orior's own program and the rights of the system are stand-ins. The
 // job that holds the rights is a stand-in too. The tree, the temp folder and the account's file are folders and files
 // of the case
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/tessera_service/tessera_service.h"
-#include "includes/messages/messages.h"
-#include "includes/executables/executables.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/compute/tessera_service/tessera_service.h"
+#include "includes/develop/executables/executables.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -174,7 +174,7 @@ static const PathCapacityNs s_test_own = {.program_own = program_own_given};
 #define raised_held raised_held_given
 #define raised_run raised_run_given
 #define tessera_service_raised raised_given
-#include "includes/tessera_service/tessera_service.c"
+#include "includes/compute/tessera_service/tessera_service.c"
 #undef query_started_internal
 #undef query_process_piece_internal
 #undef query_process_internal
@@ -263,7 +263,7 @@ void setUp(void)
     char folder[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("tessera_service", s_root);
-    cli_unity_folder("tessera_service/includes/tessera/service", folder);
+    cli_unity_folder("tessera_service/includes/compute/tessera/service", folder);
     cli_unity_folder("tessera_temp", s_temporary);
     s_said[0] = '\0';
     s_why = (VerbaLinea){s_why_buf, sizeof(s_why_buf), 0ULL};
@@ -411,7 +411,7 @@ void test_an_install_builds_the_daemon_then_runs_raised_and_says_its_account(voi
     mmgr_line_put(&line, command_line_message("tessera-service.building"));
     mmgr_line_put(&line, "|  $ /bin/bash ");
     mmgr_line_put(&line, s_root);
-    mmgr_line_put(&line, "/includes/tessera/build.sh|start|");
+    mmgr_line_put(&line, "/includes/compute/tessera/build.sh|start|");
     mmgr_line_put(&line, command_line_message("tessera-service.elevating"));
     mmgr_line_put(&line, "|raised-run|/usr/bin/imp|tessera-raised|install|");
     mmgr_line_put(&line, s_root);

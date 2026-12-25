@@ -9,9 +9,9 @@
 // would track. The list of a tree git cannot read is whole, less `.git` and `target`, and it marks nothing
 #ifndef FILES_H
 #define FILES_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/files/files_calls.h"
-#include "../../../../includes/machine/state.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/develop/files/files_calls.h"
+#include "../../../../includes/program/machine/state.h"
 #include "../text/patterns.h"
 #include "embed_dispatch_layout.h"
 

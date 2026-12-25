@@ -4,10 +4,10 @@
 // window marked. Its usage goes in a left column, and what it does wraps beside it. Also the keys of every command that
 // has some, by menu. Then the words that can follow a menu: its commands and its jobs or their subjects. Last, the
 // completion script for bash, zsh, fish or PowerShell, which queries impero itself for the words after the first
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // What the call makes the help into: the widest usage that the left column takes, and where the call writes the help

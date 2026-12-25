@@ -7,9 +7,9 @@
 //
 // An action of a plugin's server carries the plugin's id. Thus that server carries it out (servers_act.c). A server
 // that gets the file as a slice gets the ask about the slice's lines, with the diagnostics on them.
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
+#include "../../../../includes/text/messages/messages.h"
 
 typedef struct
 {

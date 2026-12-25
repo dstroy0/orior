@@ -11,9 +11,9 @@
 #include "../text/sort.h"
 #include "qry.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/files.h"
 #include "embed_atomic.h"

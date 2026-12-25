@@ -3,8 +3,8 @@
 // cli_interface.c: the frames that go through the interface. Each is its bytes' count in four bytes, least first, then
 // its bytes. Also the regions that a frame passes over: what its transfer describes of one, and one taken from what a
 // transfer describes
-#include "../../../../includes/comms/interface_internal.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/network/comms/interface_internal.h"
+#include "../../../../includes/text/messages/messages.h"
 
 int ipc_frame_read(const IpcErrMsgEndCtx *args)
 {

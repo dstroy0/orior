@@ -12,7 +12,7 @@
 // A PNG reads at its own size into a raster through the reader of the window (png.h) (png_art.c)
 #ifndef REDDO2D_PNG_ART_H
 #define REDDO2D_PNG_ART_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"

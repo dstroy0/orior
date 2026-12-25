@@ -11,7 +11,7 @@
 // Outside of Edit Mesh, the selected mesh and each mesh with Wireframe on draw in the same colors
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/window/input_event.h"
 

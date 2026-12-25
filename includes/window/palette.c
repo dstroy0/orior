@@ -4,7 +4,7 @@
 // The bar's text at rest, the large name and what the pointer lights are not. They are on the luminance ladder under
 // the rung of what they serve. A translucent color carries the stylesheet's alpha as a byte of 255
 #include "palette.h"
-#include "../exact_types/integers/exact_integer.h"
+#include "../base/exact_types/integers/exact_integer.h"
 #include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

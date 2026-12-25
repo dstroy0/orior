@@ -36,7 +36,7 @@
  *          object. A result that moves when it changes is about the choice, and not about SHA-256.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_depth_score.h"
 #include "cellularum_laboro/cellularum_laboro.h"

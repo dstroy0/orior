@@ -3,9 +3,9 @@
 // requests_curl.c: the request that a curl line sends, written as a request of a file. The code reads a line copied for
 // cmd, with its lines that end in carets, as cmd reads it. Also the curl line that sends a request, for bash and the
 // shells that read quotes as it does
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../text/base64.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // binary_ld.c: the folders that the Linux loader looks in after a program's own run paths. That is those that
 // /etc/ld.so.conf names and the files it includes, then the system's own library folders
-#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "binary.h"
 

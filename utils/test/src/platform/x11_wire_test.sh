@@ -34,7 +34,7 @@ KEYSYMS="$TOP/build/xorgproto/$COMMIT/keysymdef.h"
 
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$OUT/x11_wire_test" "$HERE/x11_wire_test.c" "$LINUX/x11_wire.c" \
     "$LINUX/x11_wire_requests.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1

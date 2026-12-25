@@ -5,9 +5,9 @@
 // functions one module reads from another
 #ifndef KHW_MACHINE_WRITE_INTERNAL_H
 #define KHW_MACHINE_WRITE_INTERNAL_H
-#include "../../../parsers/line_read.h"
-#include "../../../transpiler/transpiler_cubin_write/transpiler_cubin_write_calls.h"
-#include "../../../transpiler/transpiler_sass_machine/transpiler_sass_machine_calls.h"
+#include "../../../compute/transpiler/transpiler_cubin_write/transpiler_cubin_write_calls.h"
+#include "../../../compute/transpiler/transpiler_sass_machine/transpiler_sass_machine_calls.h"
+#include "../../../text/parsers/line_read.h"
 #include "../../kernel_blob/assembled_blob.h"
 #include "../../kernel_blob/forms_blob.h"
 #include "../../kernel_blob/kernel_blob.h"

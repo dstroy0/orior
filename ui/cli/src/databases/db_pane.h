@@ -11,7 +11,7 @@
 // and the grid adopts it as the step collects it
 #ifndef DB_PANE_H
 #define DB_PANE_H
-#include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/program/command_line/commands.h"
 #include "../command_line/prompt.h"
 #include "db.h"
 #include "embed_dispatch_layout.h"

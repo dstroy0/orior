@@ -2,7 +2,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds proof_boundary_inheritance on the ring of examples/0_experimental/exact_navier_stokes and on
-# includes/exact_types, into build/proof_boundary_inheritance, then runs it. The compiler is CC where CC has a value,
+# includes/base/exact_types, into build/proof_boundary_inheritance, then runs it. The compiler is CC where CC has a value,
 # else cc.
 #
 # Run evidence/proofs/posits/proof_boundary_inheritance/proof_boundary_inheritance.sh with no arguments.
@@ -15,7 +15,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../.." && pwd)"
 RING="$TOP/examples/0_experimental/exact_navier_stokes"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 # One folder per platform. A Linux shell and a Windows shell can share this tree, and neither runs the
 # binary of the other.
 OUT="$TOP/build/proof_boundary_inheritance/$(uname -s | tr "[:upper:]" "[:lower:]")"

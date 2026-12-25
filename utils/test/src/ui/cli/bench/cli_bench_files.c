@@ -3,8 +3,8 @@
 // cli_bench_files.c: the passes of the bench over the files of the tree. Several threads read the corpus at once,
 // through the cells or through the allocator of the system alone. One pass picks the view of the files as a search
 // does, and one searches the tree as the window does
-#include "../../../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../../../includes/code/symbols.h"
+#include "../../../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../../../includes/develop/code/symbols.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../../ui/cli/src/editor/files_internal.h"

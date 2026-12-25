@@ -4,7 +4,7 @@
 // viewport draws with them (skeleton_ground.c)
 #ifndef R2D_SKELETON_GROUND_H
 #define R2D_SKELETON_GROUND_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 
 // The colors: that of the whole background, that of the checkers over it, and that of the gradient over both. Then
 // their count

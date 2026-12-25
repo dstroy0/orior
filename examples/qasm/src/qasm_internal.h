@@ -7,7 +7,7 @@
 
 #include "qasm.h"
 
-#include "../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../includes/base/exact_types/integers/exact_integer.h"
 
 // OpenQASM 2.0 read into gates the record machine runs. Every parameter is represented exactly as a + b pi with a and b
 // exact rationals. A rounded gate's entries are computed at QASM_GUARD_BITS in exact integers, with every

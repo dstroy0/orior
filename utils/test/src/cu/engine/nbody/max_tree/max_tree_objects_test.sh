@@ -50,7 +50,7 @@ while IFS= read -r object; do
 done < "$OBJECTS_LIST"
 
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 # the device objects of the engine, which the device link of the program takes with its objects
 exact_types_split_devices_read "${OBJECTS_LIST%.objects}.devices" || { echo "  build failed: the engine wrote no list of device objects"; exit 1; }
 # the process stage of the platform: main, which calls program_main. The engine holds the rest of the platform

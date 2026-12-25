@@ -33,10 +33,10 @@ TOP="$(cd "$HERE/../../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
 # the program is a program of the platform: it links the process stage, the pool, the system calls and the carcer
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 CUBIN="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
 INTERFACE="$TOP/src/cu/transpiler/lstar/interface"
-KRS_C="$TOP/includes/parsers"
+KRS_C="$TOP/includes/text/parsers"
 OUT="$TOP/build/unprinted"
 mkdir -p "$OUT"
 

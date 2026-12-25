@@ -5,7 +5,7 @@
 // and its gray state from there. The module takes no memory
 #include "gameview_menu.h"
 
-#include "../../../includes/command_line/commands.h"
+#include "../../../includes/program/command_line/commands.h"
 
 // the own rows of the menus begun with the `count` commands `items`, where a "-" is a line between two groups
 static void menu_put(const char *const *items, unsigned int count)

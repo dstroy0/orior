@@ -12,8 +12,8 @@
 // of a ring of its own (keyed.c).
 #ifndef KEYED_H
 #define KEYED_H
-#include "../command_line/command_line_base.h"
-#include "../pool/pool.h"
+#include "../base/pool/pool.h"
+#include "../program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct KeyedKeyAdjacentCfg KeyedKeyAdjacentCfg;

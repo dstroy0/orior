@@ -4,7 +4,7 @@
 // that its caller gives and holds no state (skeleton_curve_drag.c)
 #ifndef R2D_SKELETON_CURVE_DRAG_H
 #define R2D_SKELETON_CURVE_DRAG_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "skeleton_curves.h"
 #include "skeleton_take.h"
 

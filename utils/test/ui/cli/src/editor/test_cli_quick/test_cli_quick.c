@@ -14,10 +14,10 @@
 // `path:line:column` opens the path at the place counted from 0; the keys of a command open the box as the command
 // does; the double Shift opens Quick Open; and the rows asked again while the tree is read retain the chosen row
 // chosen where it is stationary
-#include "includes/code/symbols.h"
-#include "includes/command_line/commands.h"
+#include "includes/develop/code/symbols.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/command_line/commands.h"
 #include "ui/cli/src/editor/quick.h"
-#include "includes/editor/view.h"
 #include "ui/cli/src/machine/recent.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -51,8 +51,8 @@ If all you want is the search kernel, you don't need a build system at all. It i
 
 ```sh
 gcc -std=c11 -Iincludes/orior -Iincludes/exact_types/integers your_program.c \
-    includes/instrument/orior/orior_*.c includes/instrument/orior/scan.c \
-    includes/exact_types/integers/exact_integer_*.c includes/exact_types/integers/arm.c
+    includes/compute/instrument/orior/orior_*.c includes/compute/instrument/orior/scan.c \
+    includes/base/exact_types/integers/exact_integer_*.c includes/base/exact_types/integers/arm.c
 ```
 
 ## The research papers

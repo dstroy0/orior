@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_learn.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/learn/learn.c
+// includes/compute/learn/learn.c
 //
 // Its cases come from the first suite test_query_learn.
 //
@@ -10,8 +10,8 @@
 // carrier's words and the steps' words. The part's files are beside the bridge. The paths that the learn gives to the
 // vendor are native on Windows and on Linux. The learn compiles the stick again only where its text changed
 #include "includes/text/text.h"
-#include "includes/learn/learn_internal.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/compute/learn/learn_internal.h"
+#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void learn_set_up(void);
@@ -308,7 +308,7 @@ static const QueryProcessNs s_test_wait = {.process_wait = wait_given};
 #define query_started_internal s_test_start
 #define query_process_piece_internal s_test_piece
 #define query_process_internal s_test_wait
-#include "includes/learn/learn.c"
+#include "includes/compute/learn/learn.c"
 #undef query_count_name_internal
 #undef query_capacity_root_internal
 #undef query_count_folder_internal

@@ -3,7 +3,7 @@
 // skeleton_value_field.c: the numbers of the transform tools in the toolbar
 #include "skeleton_value_field.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 unsigned int r2d_skeleton_value_field_tool(const R2dSkeletonValueFieldCfg *args)
 {

@@ -8,7 +8,7 @@
 // include this (aseprite.c, aseprite_draw.c)
 #ifndef REDDO2D_ASEPRITE_INTERNAL_H
 #define REDDO2D_ASEPRITE_INTERNAL_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "aseprite.h"
 
 // the flags of the header: the opacity of a layer counts, and the blend mode and the opacity of a group count

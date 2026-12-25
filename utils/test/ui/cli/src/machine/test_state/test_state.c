@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_state.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/machine/state.c
+// includes/program/machine/state.c
 //
 // Its cases come from the first suite test_state.
 //
 // test_state.c: the window's saved entries read back as saved, settings go to settings.json, each theme has its own
 // file, a null entry removes it, and a stored file that cannot be read whole is not saved over
-#include "includes/machine/state.h"
+#include "includes/program/machine/state.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define STATE_ENTRIES 10u

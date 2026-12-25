@@ -7,12 +7,12 @@
 // The server of the file, its answer, the editor's text and the tree are stand-ins. So are orior's completers of a
 // build file and of JSON, and the tree's names. The answers are texts of the case, read as a real request reads them.
 // The pool's temporary cells are a stand-in that refuses the one that a case names
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/code/symbols.h"
+#include "includes/develop/servers/servers_internal.h"
+#include "includes/text/edits.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/schema.h"
-#include "includes/code/symbols.h"
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/servers/servers_internal.h"
-#include "includes/text/edits.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

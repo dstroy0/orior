@@ -3,13 +3,13 @@
 // test_remote_symbols.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/remote/remote_symbols.c
-#include "includes/job_ring/job_ring.h"
+#include "includes/base/job_ring/job_ring.h"
+#include "includes/develop/servers/servers_internal.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // What the test's link answers a message sent, whether the far end answers it at once, and whether its answer reaches

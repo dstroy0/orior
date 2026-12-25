@@ -9,7 +9,7 @@
 // A PNG part is an image at its own size. A group of the art is the box of its covered pixels, which one paint finds.
 // An image that a mesh shows holds the box of the UVs of its meshes too. The pack strips the whitespace round an image,
 // and it keeps that box (export_atlas.c)
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../platform/platform_pool.h"
 
 #include "bake_internal.h"

@@ -4,8 +4,8 @@
 // as a byte. The call takes its places in the order of their lines, then writes the spans in the order of their bytes.
 // It writes those of one span in the order that the caller gave them
 #include "../../../../includes/text/edits.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "sort.h"
 
 // One place of an edit in the order that the call takes them in. It holds its place among the places, and the keys

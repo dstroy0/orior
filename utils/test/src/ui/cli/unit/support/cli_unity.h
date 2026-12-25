@@ -5,10 +5,10 @@
 #ifndef CLI_UNITY_H
 #define CLI_UNITY_H
 
+#include "includes/develop/editor/view.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/text/json_tree/json_tree.h"
 #include "ui/cli/src/builds/builds.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/editor/view.h"
-#include "includes/json_tree/json_tree.h"
 #include "unity.h"
 
 // the size of a NUL-terminated string, no longer than the pool

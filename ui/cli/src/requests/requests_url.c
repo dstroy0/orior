@@ -5,7 +5,7 @@
 #include "embed_types.h"
 #include "requests_internal.h"
 
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 

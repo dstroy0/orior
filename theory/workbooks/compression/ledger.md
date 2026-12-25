@@ -2019,8 +2019,8 @@ The readers of includes/formats and the codecs of includes/codecs took their typ
 
 | commit | new header | its types |
 |---|---|---|
-| e0bfac493 | `includes/error_frame/error_frame.h`, `error_note.h` | the error codes, the module ids, the error frame and its checks, and the note |
-| 519f01127 | `includes/ingest/ingest.h` | the decoders, the file's read and size, the extent, the array read and the side bytes |
+| e0bfac493 | `includes/base/error_frame/error_frame.h`, `error_note.h` | the error codes, the module ids, the error frame and its checks, and the note |
+| 519f01127 | `includes/base/ingest/ingest.h` | the decoders, the file's read and size, the extent, the array read and the side bytes |
 | 71eb725ad | `includes/file_defs/krep/krep_sections.h` | the parent, the stream, the signum, the seal, the history and the bodies |
 | c95940ad0 | `includes/record/record.h` | the program format of the record machine |
 
@@ -2079,17 +2079,17 @@ Each build reads the crystal of the other, and every root of its seal verifies. 
 
 ## The crystal's bridges leave the engine (R3)
 
-The user directed that arto stand alone, with no file of the engine in its build. The program arto linked eight files of src/cu/engine, and the engine calls the same files. Shared code belongs below both of them. This move thus puts the bridges in includes/entry, and the engine includes them from there, as arto does.
+The user directed that arto stand alone, with no file of the engine in its build. The program arto linked eight files of src/cu/engine, and the engine calls the same files. Shared code belongs below both of them. This move thus puts the bridges in includes/compute/entry, and the engine includes them from there, as arto does.
 
 | moved | to |
 |---|---|
-| `engine_{files,zarr,source,listing,seal,crystal,error,no_device}.c`, `engine_crystal.h`, `engine_names.h`, `engine_device.cu` | `includes/entry/entry_*` |
-| the records and calls of the bridges in `engine.h` | `includes/entry/entry.h` |
+| `engine_{files,zarr,source,listing,seal,crystal,error,no_device}.c`, `engine_crystal.h`, `engine_names.h`, `engine_device.cu` | `includes/compute/entry/entry_*` |
+| the records and calls of the bridges in `engine.h` | `includes/compute/entry/entry.h` |
 | `compression_floors.{cu,h}` | `includes/codecs/kcr` |
 | `obsignatio_hash.cu` | `includes/codecs/obsignatio` |
 | `TowerEdge` | `includes/codecs/tower/tower_format.h` |
 | the requests of the tower's device jobs | `includes/codecs/tower/tower_device.h` |
-| `ENGINE_ERROR` | `includes/error_frame/error_frame.h` |
+| `ENGINE_ERROR` | `includes/base/error_frame/error_frame.h` |
 
 The files obsignatio_seal.cu and obsignatio_job.cu stay in the engine. They take their cells through the job cells of tessera, and arto links neither of them.
 
@@ -2190,7 +2190,7 @@ The checks passed. The suites of ksg and of the writer of qry passed with 0 fail
 
 Three files under includes/ still read headers under src/. The user chose to move them to the layer that uses them.
 
-The two readers of the rulesets, codegen_reader.cu and target_parse.cu, read the internal headers of the code generator. Only the engine, the sims and their checks build them. They moved into src/cu/engine/rmc beside those headers. Each build that read them from includes/parsers already read every .cu of rmc. The 39 such builds and two more drop the old path, and the sims name the new one.
+The two readers of the rulesets, codegen_reader.cu and target_parse.cu, read the internal headers of the code generator. Only the engine, the sims and their checks build them. They moved into src/cu/engine/rmc beside those headers. Each build that read them from includes/text/parsers already read every .cu of rmc. The 39 such builds and two more drop the old path, and the sims name the new one.
 
 The third file, form_text.c, is part of the writer of the machine file, a tool of the CLI. The question to the user named it a file of one check. That was wrong. Its sibling files reach the transpiler through the call headers under includes/, and form_text.c now does the same. The declaration of sass_constant_offset_read moved into the call header of the assembler. RUN_COUNT_PLACE moved into a new call header of the run channel.
 
@@ -2325,7 +2325,7 @@ The sift finds a pattern by its anchors, and with no pattern it finds the period
 
 The 17 files of src/cu/engine/nbody/orior move to includes/sift. Its 11 test files move to utils/test/includes/sift, and its unit wrapper to utils/test/includes/unit/sift. A script rewrote each include that resolved to a moved file. Another script rewrote the paths in the build of CMake, the scripts of the benches and the engine, the docs and the workbooks. I read each count first.
 
-The check of the arm families looked for two folders that no longer existed before this move. `check_arm_families.py` read src/engine/nbody/orior and src/engine/arithmetic/no_rounding, and so it could not pass. It now reads includes/sift and includes/exact_types/integers. It also takes the portable arm as scan.c and arm.c, and the device arm as each family's .cu. Both families now name the same 6 sets.
+The check of the arm families looked for two folders that no longer existed before this move. `check_arm_families.py` read src/engine/nbody/orior and src/engine/arithmetic/no_rounding, and so it could not pass. It now reads includes/sift and includes/base/exact_types/integers. It also takes the portable arm as scan.c and arm.c, and the device arm as each family's .cu. Both families now name the same 6 sets.
 
 | check | result |
 |---|---|
@@ -2364,7 +2364,7 @@ The largest language, 2013_Nater, makes 2,470,016 pairs before the count. The pa
 
 The entropy history counts the flips of each bit of each voxel in windows of 11 transitions. It also counts the cloud, the product of the densities of each pair of windows. The count of the flips of a bit tells a drawn plane from a plane of structure. The cloud tells how long a voxel keeps its memory. The catalog of noise reads both. The user asked that each instrument that the engine shares move down to includes/ as the work reaches it.
 
-src/cu/engine/analysis/entropy_history moves to includes/entropy_history, with its test and its unit wrapper beside the others of includes/. Its header took the error frame and the history from the engine's config. It now takes them from includes/error_frame and includes/file_defs/krep. Its body took its cells of the device through the list of tessera_job, and tessera leaves the tree. The body now takes them from the platform calls under that list, in the same order. It gives them back newest first, as the list did.
+src/cu/engine/analysis/entropy_history moves to includes/entropy_history, with its test and its unit wrapper beside the others of includes/. Its header took the error frame and the history from the engine's config. It now takes them from includes/base/error_frame and includes/file_defs/krep. Its body took its cells of the device through the list of tessera_job, and tessera leaves the tree. The body now takes them from the platform calls under that list, in the same order. It gives them back newest first, as the list did.
 
 The host pass of clang-23 checks the 7 files that reach the history. Six of them pass: the history, its wrapper, its test, `engine_history.cu` and the two files of the sim knf_identity. The file `score_sample.cu` of the example of cell tracking fails on `engine_object_reserve`, which b587a2b66 took out of the engine before this move. That find stays open.
 
@@ -2390,14 +2390,14 @@ The CRC of the history of the case is 0xc137c107099f7658, and the CRC of its clo
 
 The instruments of the noise catalog take their cells of the device through tessera's job interface. Those calls sat in src/cu/engine/runtime/daemon, and so each instrument under includes/ reached up into the engine for them. The user asked that tessera move down to includes/, with the instruments that need it. The caller of each instrument then hands it its resources.
 
-The 28 files of tessera and its service move to includes/tessera, and its tests to utils/test/includes/tessera. The seal of src/cu/engine/runtime/obsignatio joins its hash in includes/codecs/obsignatio, with its tests beside the others of includes/. The builds of the engine, the sims and the examples drop the old folder of the seal. The folder of the codec now holds it. tessera.h and tessera_ledger.h took the engine's config. They now take the error frame, the krep types and the bound of a path from includes/.
+The 28 files of tessera and its service move to includes/compute/tessera, and its tests to utils/test/includes/compute/tessera. The seal of src/cu/engine/runtime/obsignatio joins its hash in includes/codecs/obsignatio, with its tests beside the others of includes/. The builds of the engine, the sims and the examples drop the old folder of the seal. The folder of the codec now holds it. tessera.h and tessera_ledger.h took the engine's config. They now take the error frame, the krep types and the bound of a path from includes/.
 
-The config had also given tessera the count of the set bits of a word. That count moves to includes/exact_types/integers/exact_word.h as exact_word_population. Its three callers take it from there, and the engine keeps no copy.
+The config had also given tessera the count of the set bits of a word. That count moves to includes/base/exact_types/integers/exact_word.h as exact_word_population. Its three callers take it from there, and the engine keeps no copy.
 
 | check | result |
 |---|---|
-| the 24 C files of tessera, compiled alone from includes/tessera | 24 of 24 compile |
-| `includes/tessera/build.sh` on the Pi, with no nvcc | tessera_run and tessera_daemon link and publish |
+| the 24 C files of tessera, compiled alone from includes/compute/tessera | 24 of 24 compile |
+| `includes/compute/tessera/build.sh` on the Pi, with no nvcc | tessera_run and tessera_daemon link and publish |
 | the host pass of clang-23 over the 92 modules of the engine build | 92 of 92 pass |
 | the host pass of tessera, the job interface, the seal, orior_scan, the entropy history and the 14 moved test and wrapper files | 20 of 21 pass |
 | tools.c, the service of the CLI and of Linux, and the test of the service | all compile |
@@ -2628,9 +2628,9 @@ The JWST ramp keeps its mean image alone. The sieve ends 7,376,959 bytes under k
 | arto with the counts fixed, and the scratch build of the mean form | both build with no warning |
 | the restores of the 28 runs | each gives every sample back |
 
-## The period moves down to includes/period, with a host body (R6)
+## The period moves down to includes/compute/period, with a host body (R6)
 
-The reader of periodic interference needs the period of each axis, and arto cannot reach into the engine. The user chose to move the period down to includes/period. The period counts the pairs of equal samples at each lag of each axis. A null shuffles each line along one axis, 19 times. The period is the smallest lag whose peak clears the band of the null.
+The reader of periodic interference needs the period of each axis, and arto cannot reach into the engine. The user chose to move the period down to includes/compute/period. The period counts the pairs of equal samples at each lag of each axis. A null shuffles each line along one axis, 19 times. The period is the smallest lag whose peak clears the band of the null.
 
 The shared C, period.c, holds the lattice, the selection, the null, the read, the draw and the printed lines. Two bodies hold the counts and the shuffle. A program links one of them: period_device.cu with a device, and period_host.c with none. The key of each shuffle is one function, which the kernel and the loop of the host both call. The device body takes its cells from the platform calls, and links no part of tessera. The record of the engine stays in src/, in period_record.h and period_record.cu.
 
@@ -2659,7 +2659,7 @@ On these two sets each crystal is larger than its source, by 193,388 and 64,668 
 
 ## The reader of periodic interference over 31 sets (R6)
 
-The reader of catalog row 36 is includes/instrument/noise_catalog/noise_periodic.c. It reads the period of the rows and the period of the columns. For each axis with a period p, the term is the profile of one period. At each phase the profile holds the rounded mean of every sample at that phase, over every frame.
+The reader of catalog row 36 is includes/compute/instrument/noise_catalog/noise_periodic.c. It reads the period of the rows and the period of the columns. For each axis with a period p, the term is the profile of one period. At each phase the profile holds the rounded mean of every sample at that phase, over every frame.
 
 The term is a depth along its axis. It takes the shift of `noise_term_lowest`, as each term of arto -N does. A refusal leaves the field whole.
 
@@ -4359,7 +4359,7 @@ is a variable, and each theorem holds at both widths.
 `readTable_only` says more than the round trip. A table has one form alone, and the read refuses every other form of
 the same values.
 
-The check utils/test/includes/entry/rank_form_check holds the model to the C. It takes entry_listing.c whole and calls
+The check utils/test/includes/compute/entry/rank_form_check holds the model to the C. It takes entry_listing.c whole and calls
 its static functions. 16 checks ran, and 0 failed. They cover 65,536 pairs of words at each width, and the side of
 each count from 1 to 65,536. They also sort 1,024 keys at each width against an insertion sort, and read back the
 table of each. The read refuses a step of 0, a step past the width, and a word past the table.

@@ -4,7 +4,7 @@
 // share of the way that it still has (scroll_ease.c)
 #ifndef WINDOW_SCROLL_EASE_H
 #define WINDOW_SCROLL_EASE_H
-#include "../callback_cfg/callback_cfg.h"
+#include "../base/callback_cfg/callback_cfg.h"
 
 typedef struct ScrollEaseCfg ScrollEaseCfg;
 

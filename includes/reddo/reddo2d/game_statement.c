@@ -4,8 +4,8 @@
 // names. The walk reads the head, the atlases, the maps, the sounds and the objects. It keeps the place of the line of
 // each variable, each instance and each tilemap. After the sort, each of those lines reads again for the name that it
 // gives
-#include "../../arith/arith.h"
-#include "../../font/font_program.h"
+#include "../../base/arith/arith.h"
+#include "../../graphics/font/font_program.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"

@@ -25,7 +25,7 @@
  * @note The classifier runs first on four cases of a type known by construction: the positive controls of
  *       proof_domain_boundaries.py. Only then does it run on the Navier-Stokes objects. Those come from the
  *       ring of examples/0_experimental/exact_navier_stokes, the same ring that its two reports read.
- * @note The arithmetic is exact integers of includes/exact_types, and truth values. A value that is not a
+ * @note The arithmetic is exact integers of includes/base/exact_types, and truth values. A value that is not a
  *       decimal is a pair of integers, numerator over denominator, reduced by their common divisor. Where a
  *       decimal report needs pi, pi is a scaled integer by the formula of Machin.
  * @note Their sets, run here. First, the Taylor coefficients of a solution of (1)-(3) on the unit torus, in
@@ -54,7 +54,7 @@
  *       of integers, or on sets.
  */
 #include "../../../../examples/0_experimental/exact_navier_stokes/torus_fields.h"
-#include "../../../../includes/error_frame/error_note.h"
+#include "../../../../includes/base/error_frame/error_note.h"
 #include "../../../../includes/platform/platform.h"
 #include "embed_types.h"
 

@@ -5,7 +5,7 @@
 // Profile pane's (gui_profile.c)
 #include "containers.h"
 
-#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/messages/messages.h"
 #include "../../cli/src/deploy/containers_pane.h"
 
 typedef struct

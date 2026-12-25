@@ -6,8 +6,8 @@
 
 #include "command_job.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/editor/view.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/command_line.h"
 
 static char s_key[LABEL_MAX_LEN];
 static int s_keyed;

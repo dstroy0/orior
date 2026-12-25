@@ -7,7 +7,7 @@
 // Stand-ins take the language server, its requests and its slices, the store, the clock and the waits. A wait moves the
 // clock or lands a wake, and no case sleeps. The files of a folder of the case, the keys, the JSON and the jobs of the
 // received ring stay the tree's own
-#include "includes/servers/servers_internal.h"
+#include "includes/develop/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space
@@ -311,7 +311,7 @@ static void(servers_emit_file)(const ServersSinkKeyCtx *args);
 #define wake_internal (*(s_tree_own ? &wake_internal : &s_test_wake))
 #define keyed_append (s_tree_own ? keyed_append : store_put_given)
 #include "embed_atomic.h"
-#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
 #define servers_cut_send cut_send_chosen
 #define servers_emit_file(args_) servers_emit_file_source(args_)
 #include "ui/cli/src/servers/servers_changed.c"

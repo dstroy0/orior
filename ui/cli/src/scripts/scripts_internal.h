@@ -4,7 +4,7 @@
 // folder. The host goes in plugin_host, and the state and the answers of each plugin in plugin_state (scripts.c)
 #ifndef SCRIPTS_INTERNAL_H
 #define SCRIPTS_INTERNAL_H
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "scripts.h"
 
 typedef struct

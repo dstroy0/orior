@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_toolchains.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/toolchains/toolchains.c
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/runner/runner.h"
+// includes/develop/toolchains/toolchains.c
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/develop/toolchains/toolchains.h"
+#include "includes/develop/toolchains/toolchains_internal.h"
+#include "includes/program/command_line/command_line_base.h"
 #include "includes/text/text.h"
-#include "includes/toolchains/toolchains.h"
-#include "includes/toolchains/toolchains_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/runs/run_file.h"

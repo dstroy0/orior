@@ -4,7 +4,7 @@
 // no state (skeleton_bone_fact.c)
 #ifndef R2D_SKELETON_BONE_FACT_H
 #define R2D_SKELETON_BONE_FACT_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 
 typedef struct R2dSkeletonBoneFactCfg R2dSkeletonBoneFactCfg;

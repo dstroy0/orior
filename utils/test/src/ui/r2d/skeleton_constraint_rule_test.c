@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_constraint_rule_test.c: the check of the rows of the properties of a constraint, and of the values of a
 // constraint for them, with no editor. The skeleton has a constraint of each kind and one animation
-#include "../../../../../includes/arith/arith.h"
+#include "../../../../../includes/base/arith/arith.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../../../ui/r2d/r2d.h"

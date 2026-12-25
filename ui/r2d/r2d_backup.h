@@ -5,7 +5,7 @@
 // record of the view (r2d_backup.c)
 #ifndef R2D_BACKUP_H
 #define R2D_BACKUP_H
-#include "../../includes/callback_cfg/callback_cfg.h"
+#include "../../includes/base/callback_cfg/callback_cfg.h"
 
 typedef struct R2dBackupCfg R2dBackupCfg;
 

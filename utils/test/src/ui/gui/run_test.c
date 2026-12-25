@@ -9,7 +9,7 @@
 // draws the refusal and starts no run. Stop with no run does nothing. A run's lines show in their spans' colors without
 // the escape bytes, and its end comes last. The pane follows its last row as lines arrive. The wheel scrolls only until
 // the last row fills the panel
-#include "../../../../../includes/runner/job_runs.h"
+#include "../../../../../includes/develop/runner/job_runs.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/run.h"

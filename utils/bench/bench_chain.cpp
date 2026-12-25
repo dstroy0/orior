@@ -16,7 +16,7 @@
  *       would have a preferred region, and mining would start there.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_chain_records.h"
 #include "bench_tally.h"

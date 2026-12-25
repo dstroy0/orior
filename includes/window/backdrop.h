@@ -4,7 +4,7 @@
 // of each, and goes over the ground at a share in percent. The ground keeps its alpha (backdrop.c)
 #ifndef WINDOW_BACKDROP_H
 #define WINDOW_BACKDROP_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct BackdropCfg BackdropCfg;

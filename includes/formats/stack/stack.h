@@ -3,7 +3,7 @@
 #ifndef STACK_H
 #define STACK_H
 
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
 #include "../../platform/platform.h"
 
 #ifdef __cplusplus

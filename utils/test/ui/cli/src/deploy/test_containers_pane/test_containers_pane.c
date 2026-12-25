@@ -7,12 +7,12 @@
 // The pane's job runs on the case's thread, and a stand-in for the tool gives it the output of docker or kubectl.
 // Stand-ins also take the act on a container, the variable's words, the menus and the wakes. The JSON, the ring of the
 // reports and the cells stay the tree's own
-#include "includes/command_line/commands.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/program/command_line/commands.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/deploy/containers.h"
 #include "ui/cli/src/deploy/containers_internal.h"
 #include "ui/cli/src/deploy/containers_pane.h"
-#include "includes/messages/messages.h"
-#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space

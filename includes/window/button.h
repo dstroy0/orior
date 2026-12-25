@@ -9,7 +9,7 @@
 // wobble over BUTTONS_RELEASE_MS (button.c)
 #ifndef WINDOW_BUTTON_H
 #define WINDOW_BUTTON_H
-#include "../glass/bead.h"
+#include "../graphics/glass/bead.h"
 #include "claim.h"
 #include "embed_dispatch_layout.h"
 #include "palette.h"

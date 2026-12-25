@@ -5,7 +5,7 @@
 #include "gameview_play.h"
 #include "viewpanels.h"
 
-#include "../../../includes/command_line/commands.h"
+#include "../../../includes/program/command_line/commands.h"
 #include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 

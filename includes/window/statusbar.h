@@ -11,10 +11,10 @@
 // (statusbar.c)
 #ifndef WINDOW_STATUSBAR_H
 #define WINDOW_STATUSBAR_H
-#include "../../../includes/window/hits.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
+#include "hits.h"
 #include "icons.h"
 #include "palette.h"
 

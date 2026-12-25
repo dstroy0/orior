@@ -7,10 +7,10 @@
 // Each program holds one record. What differs between programs goes through the calls of the record.
 #ifndef WINDOW_PREFERENCES_VIEW_H
 #define WINDOW_PREFERENCES_VIEW_H
-#include "../callback_cfg/callback_cfg.h"
-#include "../command_line/command_line.h"
-#include "../machine/state.h"
-#include "../plugins/plugins.h"
+#include "../base/callback_cfg/callback_cfg.h"
+#include "../program/command_line/command_line.h"
+#include "../program/machine/state.h"
+#include "../program/plugins/plugins.h"
 #include "chrome.h"
 #include "input_event.h"
 #include "pointer.h"

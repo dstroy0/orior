@@ -12,7 +12,7 @@
 
 #include "../kfile_lines/kfile_lines.h"
 
-#include "../../parsers/who.h"
+#include "../../text/parsers/who.h"
 #include "embed_types.h"
 
 #ifdef __cplusplus

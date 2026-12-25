@@ -3,7 +3,7 @@
 // skeleton_frame_outline.c: the finds in the outlines of a frame
 #include "skeleton_frame_outline.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/mesh_source.h"
 
 int r2d_skeleton_frame_outline_imaged(const R2dSkeletonFrameOutlineCfg *args)

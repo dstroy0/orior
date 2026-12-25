@@ -9,10 +9,10 @@
 //
 // The shape is the Containers pane's (containers_pane.c)
 #include "forge_comments.h"
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../text/sort.h"
 

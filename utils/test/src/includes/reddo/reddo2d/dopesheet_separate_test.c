@@ -3,7 +3,7 @@
 // dopesheet_separate_test.c: the check of Separate for the keys of a bone. Separate on gives each key of both a key of
 // X and a key of Y, with its curve. Separate off gives the first text again. Keys of X and of Y at different times
 // join into keys of both, and the pose of the bone stays. A key of one axis leaves the other axis as it is
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"

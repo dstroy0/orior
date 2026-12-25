@@ -13,11 +13,11 @@
 #define _WIN32_WINNT 0x0A00
 #define UNICODE
 #define _UNICODE
-#include "../../callback_cfg/callback_cfg.h"
-#include "../../messages/messages.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../text/messages/messages.h"
 #include "../../window/system.h"
-#include "../../window_thread/window_thread_calls.h"
+#include "../../window/window_thread/window_thread_calls.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "memoria_operor/memoria_operor.h"
 

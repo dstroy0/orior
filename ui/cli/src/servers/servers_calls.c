@@ -8,9 +8,9 @@
 // The call writes a function with its name and what the server reports of it: its file and the span of its name. Also
 // the file that its calls are in, and where each starts. Last, the server's or the tree's own name for it, which comes
 // back to read the level below it.
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/code/symbols.h"
-#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
 
 #include "../../../../includes/text/text.h"
 

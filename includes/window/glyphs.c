@@ -7,13 +7,13 @@
 // same way, and the text draws through it
 #include "glyphs.h"
 
-#include "../arith/arith.h"
+#include "../base/arith/arith.h"
 #include "../platform/owners.h"
 #include "block.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../utf8/utf8.h"
+#include "../text/utf8/utf8.h"
 
 // the bytes retained clear after a face's file, as the reader reads past a table's end by a word
 #define GLYPHS_FILE_SLACK 64ULL

@@ -7,7 +7,7 @@
 // The vector row gives the pixels of the scalar row. The same capsule again marks no tile, and a capsule that moves
 // marks its tiles. A radius below 0 records nothing, and a box with a side past 32767 pixels
 // records nothing
-#include "../../../../../includes/compositor/compositor.h"
+#include "../../../../../includes/graphics/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
 #define TEST_WIDTH 128u

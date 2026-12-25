@@ -14,7 +14,7 @@
 #define PDF_INTERNAL_H
 #include "pdf.h"
 
-#include "../../font/font.h"
+#include "../../graphics/font/font.h"
 #include "../../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

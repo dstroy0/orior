@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_clock.c: the clock of fixed steps. Each call adds the time since the call before, and gives the whole steps
 // in it. The pose and the world both step by it. Thus a spring and a tick of a game see the same time
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "physics.h"
 
 unsigned int physics_clock_steps(const PhysicsCfg *args)

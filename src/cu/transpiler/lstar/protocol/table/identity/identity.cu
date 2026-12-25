@@ -14,7 +14,7 @@
 #include "../../../../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/parsers/who.h"
+#include "../../../../../../../includes/text/parsers/who.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../interface/interface.h"
 #include "../../gate/descent_placed.h"

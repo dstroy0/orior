@@ -9,8 +9,8 @@
 // test_recent.c: the files opened last and the commands run last: a push puts the newest first, a repeat moves to the
 // front, the list stops at CLI_RECENT_MAX, the two lists are apart, an empty entry or one with a line end changes
 // nothing, a list asked for fewer answers its newest, and each list is in orior's folder a line an entry
+#include "includes/program/machine/state.h"
 #include "ui/cli/src/machine/recent.h"
-#include "includes/machine/state.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the folder orior's state is in for this suite, set once before the lists are first read

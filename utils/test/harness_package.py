@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from utils.tools import findroot  # noqa: E402
 
 ROOT = findroot.root()
-VERSION_HEADER = os.path.join(ROOT, "includes", "command_line", "command_line_base.h")
+VERSION_HEADER = os.path.join(ROOT, "includes", "program", "command_line", "command_line_base.h")
 INSTALL_TEXT = (
     "orior: impero (imp) and tabvla (tab)\n"
     "\n"

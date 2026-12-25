@@ -3,9 +3,9 @@
 // image.c: an image drawn into its place on a raster (image.h)
 #include "image.h"
 
-#include "../compositor/compositor.h"
+#include "../graphics/compositor/compositor.h"
+#include "../graphics/raster/raster_smooth.h"
 #include "../platform/platform_pool.h"
-#include "../raster/raster_smooth.h"
 
 void window_image_draw(const WindowImageCfg *args)
 {

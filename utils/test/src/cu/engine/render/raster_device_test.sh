@@ -40,7 +40,7 @@ for one in $ARCHES; do
 done
 
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 # the host arm, its device stubs left out as the device arm is present
 EXACT_TYPES_EXTRA=(-I "$RENDER" -DORIOR_RASTER_HAVE_CUDA=1)
 exact_types_device_platform_link || exit 1

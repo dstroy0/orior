@@ -13,7 +13,7 @@
 //
 // A normal map turned from a lamp takes less of it. A volume lights empty space. A lamp set the same again draws
 // nothing, and a surface with no lamp draws its layers unlit again
-#include "../../../../../includes/compositor/compositor.h"
+#include "../../../../../includes/graphics/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
 #define TEST_WIDTH 64u

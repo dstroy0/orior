@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // krs_write_words.c: the words: a form's parameters named, a word's answers and the word written, a text named, and the
 // folder of a path
-#include "../../../engine/engine_precept_value/engine_precept_value_calls.h"
-#include "../../../engine/engine_precepts/engine_precepts_calls.h"
-#include "../../../parsers/line_read.h"
+#include "../../../compute/engine/engine_precept_value/engine_precept_value_calls.h"
+#include "../../../compute/engine/engine_precepts/engine_precepts_calls.h"
 #include "../../../platform/platform.h"
+#include "../../../text/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "fixed.h"
 #include "krs_write_internal.h"

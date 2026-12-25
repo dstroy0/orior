@@ -16,8 +16,8 @@
 // - Visual Studio's debug runtime.
 #ifndef BINARY_H
 #define BINARY_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBinaryErrMsgCfg CliBinaryErrMsgCfg;

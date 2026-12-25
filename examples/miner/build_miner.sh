@@ -51,7 +51,7 @@ kat)
 esac
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/exact_types/exact_types.sh"
+source "$TOP/includes/base/exact_types/exact_types.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp "miner_$VERSION"
 

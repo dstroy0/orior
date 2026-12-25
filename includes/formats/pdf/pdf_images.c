@@ -5,7 +5,7 @@
 // decodes by jpeg.c
 #include "pdf_internal.h"
 
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../jpeg/jpeg.h"
 
 // the most pixels of an image's side

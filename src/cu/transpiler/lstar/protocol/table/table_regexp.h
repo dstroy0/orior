@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// table_regexp.h: the regular expressions of the table's tools over the regexp module (includes/regexp), in the
+// table_regexp.h: the regular expressions of the table's tools over the regexp module (includes/text/regexp), in the
 // ECMAScript syntax that both read.
 //
 // A pattern reads once into a work state that every read shares. The read then copies the nodes, items and parts
@@ -15,7 +15,7 @@
 #define TABLE_REGEXP_H
 
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/regexp/regexp.h"
+#include "../../../../../../includes/text/regexp/regexp.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -6,7 +6,7 @@
 // (skeleton_audio.c)
 #ifndef R2D_SKELETON_AUDIO_H
 #define R2D_SKELETON_AUDIO_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/audio/audio_device.h"
 #include "../../../includes/reddo/reddo2d/sound_bank.h"
 

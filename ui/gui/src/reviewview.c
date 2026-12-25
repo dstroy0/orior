@@ -4,7 +4,7 @@
 // window of the scroll alone, and finds each by the row height. Also its presses, wheel and keys
 #include "reviewview.h"
 
-#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../cli/src/code/review.h"
 
 typedef struct

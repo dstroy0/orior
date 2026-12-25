@@ -5,7 +5,7 @@
 // (lights.c)
 #ifndef WINDOW_LIGHTS_H
 #define WINDOW_LIGHTS_H
-#include "../glass/bead.h"
+#include "../graphics/glass/bead.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 

@@ -18,7 +18,7 @@
  *       pressure of the erratum, and (10) periodic solution. Last are (11) smooth pressure and velocity, and (7)
  *       bounded energy. On the torus, (7) is the sum of Parseval over the unit cell. The period is 1, along the
  *       unit vectors e_j.
- * @note torus_fields.h states the ring. Every integer is an exact integer of includes/exact_types. The decimal
+ * @note torus_fields.h states the ring. Every integer is an exact integer of includes/base/exact_types. The decimal
  *       viscosity is a numerator at a count of decimal places. Nothing rounds anywhere.
  * @note A derivative multiplies a mode by 2 pi i k_j. A product convolves modes: a linear convolution on Z^3,
  *       with no alias. The Laplacian multiplies by -4 pi^2 |k|^2. The Leray projection removes the gradient part,

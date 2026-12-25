@@ -21,7 +21,7 @@
  *       chaining value at the end, and it cancels in the exclusive-or exactly.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"

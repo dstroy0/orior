@@ -8,7 +8,7 @@
 // more than one scale go into a folder for each scale (atlas_pack.c)
 #ifndef REDDO2D_ATLAS_PACK_H
 #define REDDO2D_ATLAS_PACK_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "pack_settings.h"

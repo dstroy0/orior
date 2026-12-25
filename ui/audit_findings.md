@@ -74,7 +74,7 @@ No code uses these types now.
 - About 240 comments in `ui/` name a lock. Commit 76c9f3583 took out every mutex, but some locks are real:
   `checkers_lock`, `lsp_writer_lock`, `cli_archive_lock` and `cli_validate_lock`. The pass checks each comment
   against the code of its file when it gets to that file.
-- `includes/toolchains/toolchains_chosen.c` says "Under the cache's lock" at lines 375, 398, 454 and 518, and line 31
+- `includes/develop/toolchains/toolchains_chosen.c` says "Under the cache's lock" at lines 375, 398, 454 and 518, and line 31
   says each tool locks the cache. Commit 76c9f3583 took the cache's lock out of that file, and it has no lock now.
 
 ## Strings still to check

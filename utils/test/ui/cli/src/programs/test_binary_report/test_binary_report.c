@@ -6,7 +6,7 @@
 //
 // On Windows, the report names a library that only impero finds, and the copy puts it beside the
 // program
-#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/programs/binary.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

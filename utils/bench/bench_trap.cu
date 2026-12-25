@@ -24,7 +24,7 @@
  *          at the real threshold, and not at this one.
  */
 
-#include "../../includes/arith/arith.h"
+#include "../../includes/base/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"

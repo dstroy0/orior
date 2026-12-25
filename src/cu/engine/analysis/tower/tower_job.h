@@ -7,7 +7,7 @@
 #ifndef TOWER_JOB_H
 #define TOWER_JOB_H
 
-#include "../../../../../includes/tessera/tessera_job.h"
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "tower.h"
 
 // A stage of the tower. `job` is the cell of the record that the device function reads. `coefficients` is the cell of

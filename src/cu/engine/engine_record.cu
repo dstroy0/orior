@@ -4,7 +4,7 @@
 #include "../../../includes/platform/platform.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../includes/tessera/tessera_job.h"
+#include "../../../includes/compute/tessera/tessera_job.h"
 
 extern "C" void engine_percent_of(unsigned long long numerator, unsigned long long denominator,
                                   unsigned long long *percent, unsigned long long *tenth)

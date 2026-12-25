@@ -5,7 +5,7 @@
 // of the Hierarchy as the window does
 #ifndef GAME_PICKS_CHECK_H
 #define GAME_PICKS_CHECK_H
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/tree_rows.h"

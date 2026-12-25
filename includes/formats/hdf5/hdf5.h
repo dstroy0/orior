@@ -3,7 +3,7 @@
 #ifndef HDF5_H
 #define HDF5_H
 
-#include "../../ingest/ingest.h"
+#include "../../base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

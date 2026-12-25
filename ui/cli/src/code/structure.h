@@ -12,7 +12,7 @@
 // far apart
 #ifndef STRUCTURE_H
 #define STRUCTURE_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliStructureCfg CliStructureCfg;

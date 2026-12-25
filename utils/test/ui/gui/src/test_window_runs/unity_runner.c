@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/command_line/command_line.h"
-#include "includes/debug/debug.h"
-#include "includes/debug/debug_pane.h"
-#include "includes/editor/view.h"
-#include "includes/messages/messages.h"
-#include "includes/plugins/plugins.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/develop/debug/debug.h"
+#include "includes/develop/debug/debug_pane.h"
+#include "includes/develop/editor/view.h"
+#include "includes/text/messages/messages.h"
+#include "includes/program/plugins/plugins.h"
 #include "ui/gui/src/dialog_window.h"
 #include "ui/gui/src/window_internal.h"
 

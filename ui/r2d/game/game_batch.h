@@ -5,7 +5,7 @@
 // state, and the state machine is in game_editor.c.
 #ifndef R2D_GAME_BATCH_H
 #define R2D_GAME_BATCH_H
-#include "../../../includes/compositor/compositor.h"
+#include "../../../includes/graphics/compositor/compositor.h"
 #include "game_editor.h"
 #include "game_lens.h"
 

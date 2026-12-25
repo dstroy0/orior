@@ -7,10 +7,10 @@
 #include "save_commands.h"
 #include "view_opens.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/runner/job_runs.h"
-#include "../../../../includes/system_calls/system_calls.h"
+#include "../../../../includes/base/system_calls/system_calls.h"
+#include "../../../../includes/develop/runner/job_runs.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/messages/messages.h"
 
 static int job_is(const char *one, const char *other)
 {

@@ -11,10 +11,10 @@
 // svg_gradient.c, svg_paint.c)
 #ifndef REDDO2D_SVG_H
 #define REDDO2D_SVG_H
-#include "../../font/font.h"
-#include "../../font/font_program.h"
-#include "../../raster/raster.h"
-#include "../../vector/vector.h"
+#include "../../graphics/font/font.h"
+#include "../../graphics/font/font_program.h"
+#include "../../graphics/raster/raster.h"
+#include "../../graphics/vector/vector.h"
 #include "chain.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"

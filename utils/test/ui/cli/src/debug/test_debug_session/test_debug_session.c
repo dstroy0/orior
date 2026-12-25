@@ -3,9 +3,9 @@
 // test_debug_session.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/debug_session.c
-#include "includes/debug/dap_internal.h"
-#include "includes/messages/messages.h"
-#include "includes/pool/pool.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/debug/dap_internal.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -107,8 +107,8 @@ static int(cli_debug_allocs)(const CliDebugFileCtx *args);
 #include "ui/cli/src/debug/debug_session_processes.c"
 #include "ui/cli/src/debug/debug_session_requests.c"
 #undef cli_debug_allocs
-#include "includes/runner/runner.h"
-#include "includes/toolchains/toolchains.h"
+#include "includes/develop/runner/runner.h"
+#include "includes/develop/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/tests/test_runs.h"

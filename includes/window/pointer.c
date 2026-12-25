@@ -4,7 +4,7 @@
 // The call bakes the shapes once into a sheet. The picture goes to the pointer's own surface, or a draw puts it over a
 // raster
 #include "pointer.h"
-#include "../arith/arith.h"
+#include "../base/arith/arith.h"
 
 // a figure of `count_` points with corners rounded by `corner_`, the points after
 #define POINTER_FIGURE(corner_, count_, ...)                                                                           \

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_query_commands.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/command_line/query_commands.c
+// includes/program/command_line/query_commands.c
 //
 // Its cases come from the first suite test_query_words.
 //
@@ -13,12 +13,12 @@
 // The steps run the protocol in order. The cross accepts the base word and no other.
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
-#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_loops.h"
+#include "includes/compute/learn/tables_internal.h"
 #include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/learn/tables_internal.h"
-#include "includes/messages/messages.h"
-#include "includes/system_calls/query_internal.h"
-#include "includes/system_calls/query_loops.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -232,7 +232,7 @@ static const QueryLoopsContextErrMsgNameNs s_test_loops = {.loop_run = loop_give
 #define query_context_err_msg_run_internal s_test_end
 #define query_loops_context_err_msg_name s_test_loops
 #define query_terminal_is terminal_given
-#include "includes/command_line/query_commands.c"
+#include "includes/program/command_line/query_commands.c"
 #undef g_platform_guard
 #undef qry_member_run
 #undef qry_member_append

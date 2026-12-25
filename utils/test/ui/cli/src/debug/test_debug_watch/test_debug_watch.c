@@ -8,8 +8,8 @@
 // the session holds no room for a data breakpoint
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/debug/debug.h"
-#include "includes/messages/messages.h"
+#include "includes/develop/debug/debug.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

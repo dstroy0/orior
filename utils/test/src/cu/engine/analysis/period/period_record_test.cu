@@ -14,7 +14,7 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/analysis/period/period_record.h"
-#include "../../../../../../../includes/period/period_internal.h"
+#include "../../../../../../../includes/compute/period/period_internal.h"
 #include "sim.h"
 
 #include "memoria_operor/memoria_operor.h"

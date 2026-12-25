@@ -4,7 +4,7 @@
 // it pressed or released where the bit changes. A stick takes its dead zone round its middle, as XInput advises.
 // Thus a stick at a slant moves as fast as a stick straight out
 #include "pad.h"
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

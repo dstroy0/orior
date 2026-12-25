@@ -5,13 +5,13 @@
 // depths give the ones it is in before it. Then the read sets out every crumb and its text in one cell with their size.
 // The lines that the crumbs answer for are beside the cell, and a read inside them on the same file reads nothing. A
 // menu's texts are in a cell of their own, with their size
-#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/base/job_ring/job_ring.h"
 #include "crumbs.h"
 #include "embed_types.h"
 
-#include "../../../../includes/code/symbols.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/program/command_line/commands.h"
 #include "../editor/files.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 

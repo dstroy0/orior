@@ -4,7 +4,7 @@
 // state (skeleton_number.c)
 #ifndef R2D_SKELETON_NUMBER_H
 #define R2D_SKELETON_NUMBER_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 
 // the bytes of the text of a number field
 #define R2D_SKELETON_FIELD_BYTES 24u

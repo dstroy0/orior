@@ -6,9 +6,9 @@
 //
 // Most cases read output onto an xterm whose text the document store holds, and read its rows back as units. A few
 // page the text over a file of the case. A stand-in guard refuses a temporary cell of one size
-#include "includes/editor/document.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/terminal/xterm.h"
 #include "ui/cli/src/editor/pages.h"
-#include "includes/terminal/xterm.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
@@ -30,12 +30,12 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 // the source compiled here, with the test's guard
 #define g_platform_guard s_test_guard
 #include "embed_types.h"
-#include "includes/pool/pool.h"
-#include "includes/editor/view.h"
-#include "includes/machine/state.h"
+#include "includes/base/pool/pool.h"
+#include "includes/develop/editor/view.h"
+#include "includes/develop/terminal/shells.h"
+#include "includes/develop/terminal/terminal_tabs.h"
+#include "includes/program/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"
-#include "includes/terminal/shells.h"
-#include "includes/terminal/terminal_tabs.h"
 #include "ui/cli/src/terminal/xterm.c"
 #undef g_platform_guard
 

@@ -10,7 +10,7 @@
 //
 // The cursor's line draws its block's mark. A scroll of the editor moves the preview's top, and no scroll goes back to
 // the editor. A picture of a LaTeX text draws its pixels, whole and cut by the rectangle
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/faces.h"
 #include "../../../../../ui/gui/src/page_faces.h"

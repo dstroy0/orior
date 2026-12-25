@@ -10,7 +10,7 @@
 // Then the atlas. A reserved range finds its glyph by its place, and the hash finds a glyph past it. A run draws at
 // its pens, and the same run again changes nothing. The contrast bands lift the text. A full atlas lets its oldest
 // page go, and keeps the page that a range holds
-#include "../../../../../includes/compositor/compositor.h"
+#include "../../../../../includes/graphics/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
 #define TEST_WIDTH 200u

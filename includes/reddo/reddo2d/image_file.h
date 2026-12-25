@@ -4,7 +4,7 @@
 // folders and the unpacker of an atlas read their images through this (image_file.c)
 #ifndef REDDO2D_IMAGE_FILE_H
 #define REDDO2D_IMAGE_FILE_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"

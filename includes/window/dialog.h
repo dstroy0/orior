@@ -5,7 +5,7 @@
 // holds the buttons at its right. A press, Enter or Escape gives the answer as a change (dialog.c)
 #ifndef WINDOW_DIALOG_H
 #define WINDOW_DIALOG_H
-#include "../glass/glass.h"
+#include "../graphics/glass/glass.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"

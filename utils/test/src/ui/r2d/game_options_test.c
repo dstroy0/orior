@@ -5,7 +5,7 @@
 // together or by their kind, and one that does not show takes no press. The button of an isolation ends it.
 //
 // The state of the Scene goes out as a text. The editor of the same game takes it back after a close
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/input_event.h"

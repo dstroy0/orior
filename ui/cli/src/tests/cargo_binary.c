@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cargo_binary.c: the program that runs a Rust test, built as cargo test builds it, for a debugger to start it. The
 // call reads it from Cargo's own words of the artifacts it made
-#include "../../../../includes/executables/executables.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/executables/executables.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "cargo_report.h"
 #include "cargo_tests.h"
 

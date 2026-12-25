@@ -6,7 +6,7 @@
 // with it. The program's tools come next, each its icon in a button. The controls sit at the right end. The menu bar
 // part draws the titles of the menu bar over it.
 #include "top_menu.h"
-#include "../arith/arith.h"
+#include "../base/arith/arith.h"
 #include "block.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "lights.h"

@@ -4,8 +4,8 @@
 // JSON's values are, a number by its value. Then values shown in a message as serde_json writes them, an object's keys
 // in order, cut short past forty characters. Also a pattern matched as ECMAScript reads one. Last, a number and a
 // string checked against the keywords that bound them
-#include "../../../../includes/arith/arith.h"
-#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/base/arith/arith.h"
+#include "../../../../includes/text/regexp/regexp.h"
 #include "embed_types.h"
 #include "schema_internal.h"
 

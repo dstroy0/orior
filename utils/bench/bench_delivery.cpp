@@ -20,7 +20,7 @@
  *       does.
  */
 
-#include "../../includes/exact_types/integers/exact_integer_api.h"
+#include "../../includes/base/exact_types/integers/exact_integer_api.h"
 #include "../../includes/platform/platform.h"
 #include "sha256_core.h"
 #include "verba_scribo/verba_linea.h"

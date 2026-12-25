@@ -6,7 +6,7 @@
 // the impulses that the step before kept for it. A platform then marks the contacts that pass it.
 //
 // The tables are static at the bounds of the bodies, as a world steps on one thread and each table lives for one step
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 #include "physics_effector.h"
 #include "physics_rigid_internal.h"

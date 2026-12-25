@@ -3,13 +3,13 @@
 // test_servers_panels.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/servers/servers_panels.c
-#include "includes/callback_cfg/callback_cfg.h"
-#include "includes/code/symbols.h"
-#include "includes/command_line/command_line.h"
-#include "includes/editor/document.h"
-#include "includes/editor/view.h"
-#include "includes/plugins/plugins.h"
-#include "includes/servers/servers_internal.h"
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/code/symbols.h"
+#include "includes/develop/editor/document.h"
+#include "includes/develop/editor/view.h"
+#include "includes/develop/servers/servers_internal.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/plugins/plugins.h"
 #include "ui/cli/src/code/references.h"
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

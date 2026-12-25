@@ -3,7 +3,7 @@
 // game_align_test.c: the commands of the menu GameObject that place an instance, in the game editor of r2d. Two of them
 // put the instance at the middle of the Scene, and one of the two takes the turn of the Scene too. One puts the camera
 // at the instance. One puts a parent at the middle of its children. The last one turns the state of the instance round
-#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/tree_rows.h"

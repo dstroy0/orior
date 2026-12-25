@@ -3,8 +3,8 @@
 #ifndef ZARR_H
 #define ZARR_H
 
+#include "../../base/ingest/ingest.h"
 #include "../../codecs/zstd/zstd.h"
-#include "../../ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

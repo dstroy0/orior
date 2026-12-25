@@ -8,7 +8,7 @@
 // paint of the group finds. Two regions of one group take its box from that one paint. The region puts the middle of
 // that box at its place, as Spine puts the middle of an image. A group that is a companion goes with the middle of its
 // own box at that place too. It takes the size of the image that it serves
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"

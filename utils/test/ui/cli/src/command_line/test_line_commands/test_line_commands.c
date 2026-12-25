@@ -6,11 +6,11 @@
 //
 // The breakpoints and the bookmarks are those of the CLI, with no tree to save them in. The view on display is a file
 // in a tree of the case's own under build/. The notices and the guard of the pool are stand-ins
-#include "includes/command_line/command_line.h"
-#include "includes/command_line/commands.h"
-#include "includes/editor/view.h"
-#include "includes/messages/messages.h"
+#include "includes/develop/editor/view.h"
 #include "includes/platform/platform.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/command_line/commands.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/line_commands.h"
 #include "ui/cli/src/debug/breakpoints.h"
 #include "ui/cli/src/editor/bookmarks.h"

@@ -5,7 +5,7 @@
 // edges are bars that a press finds within the reach of a press
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the half width of a bar of an edge in pixels
 #define BOXES_EDGE 1

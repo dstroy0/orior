@@ -10,10 +10,10 @@
 #include "../editor/marks.h"
 #include "../notebooks/notebook_cells.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/messages/messages.h"
 
 // what the commands ask of the window
 static unsigned int s_wish;

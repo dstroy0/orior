@@ -8,13 +8,13 @@
 //
 // test_run_file.c: running a file: a path is quoted for the shell, every run line of the toolchain manifest closes its
 // placeholders, and a language with no run line is refused
-#include "includes/pool/pool.h"
-#include "includes/messages/messages.h"
-#include "ui/cli/src/runs/run_file.h"
-#include "includes/json_tree/json_tree.h"
+#include "includes/base/pool/pool.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/develop/toolchains/toolchains.h"
+#include "includes/text/json_tree/json_tree.h"
+#include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/toolchains/toolchains.h"
-#include "includes/system_calls/query_internal.h"
+#include "ui/cli/src/runs/run_file.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

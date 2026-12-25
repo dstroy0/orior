@@ -3,7 +3,7 @@
 // skeleton_color.c: the colors of the pickers of the skeleton editor
 #include "skeleton_color.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 
 #include "verba_scribo/verba_linea.h"

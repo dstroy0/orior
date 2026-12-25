@@ -8,9 +8,9 @@
 #include "tab_commands.h"
 #include "view_opens.h"
 
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/window/frame.h"
 
 static CliSplit s_split;

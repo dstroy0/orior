@@ -5,7 +5,7 @@
 // (file_rows.c)
 #ifndef WINDOW_FILE_ROWS_H
 #define WINDOW_FILE_ROWS_H
-#include "../raster/raster.h"
+#include "../graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "palette.h"
 #include "tree_rows.h"

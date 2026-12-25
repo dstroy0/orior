@@ -5,7 +5,7 @@
 // a box, and a press on the left half opens it for a typed number
 #include "skeletonview_internal.h"
 
-#include "../../../includes/arith/arith.h"
+#include "../../../includes/base/arith/arith.h"
 
 // the width of the box of a number at the scale 100, for five digits with a point and a sign
 #define SLIDER_BOX 48

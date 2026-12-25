@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spawn_lines.c: a started process's pipe, read until it ends and cut into lines. Each line goes on as it is whole. On
 // every platform this goes through the platform's own read
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 
 // the bytes a read of the pipe takes at a time
 #define SPAWN_LINES_PIECE 4096ULL

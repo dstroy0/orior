@@ -7,13 +7,13 @@
 // The watch reads the folder of git for its index, HEAD, refs and rules and no further. The watch walks a new folder by
 // itself and reports each file in it. Where the system refuses, the watch reads the tree every two seconds instead
 // (watch.c)
-#include "../../../callback_cfg/callback_cfg.h"
-#include "../../../files/files_calls.h"
-#include "../../../job_ring/job_ring.h"
-#include "../../../pool/pool.h"
-#include "../../../symbols/symbols_calls.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../system_calls/system_calls.h"
+#include "../../../base/callback_cfg/callback_cfg.h"
+#include "../../../base/job_ring/job_ring.h"
+#include "../../../base/pool/pool.h"
+#include "../../../base/system_calls/query_calls.h"
+#include "../../../base/system_calls/system_calls.h"
+#include "../../../develop/files/files_calls.h"
+#include "../../../develop/symbols/symbols_calls.h"
 #include "../../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

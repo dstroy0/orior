@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree.c: the tree built
 #include "max_tree.h"
-#include "../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/platform/platform.h"
 #include "max_tree_internal.h"
 

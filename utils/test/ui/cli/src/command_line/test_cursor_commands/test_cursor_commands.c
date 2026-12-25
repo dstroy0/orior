@@ -5,9 +5,9 @@
 // ui/cli/src/command_line/cursor_commands.c
 //
 // The views are the tree's own. The change on display is a stand-in that gives the line that the case says
-#include "includes/command_line/command_line.h"
-#include "includes/editor/view.h"
-#include "includes/messages/messages.h"
+#include "includes/develop/editor/view.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/crumbs.h"
 #include "ui/cli/src/command_line/cursor_commands.h"
 #include "ui/cli/src/editor/change_shown.h"

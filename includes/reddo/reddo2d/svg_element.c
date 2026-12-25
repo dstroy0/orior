@@ -8,7 +8,7 @@
 // An `svg` and a `symbol` set a viewport, and a viewBox maps their units into it as preserveAspectRatio gives. A `use`
 // moves by its x and y, and its frame opens the element that it names (svg_document.c). A resource draws only in its
 // own walk, where it opens at the units of the resource
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "svg_internal.h"
 
 // the kinds of an element in the walk

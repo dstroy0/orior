@@ -11,11 +11,11 @@
 // as a compiler gives a fault (game_editor.c)
 #ifndef R2D_GAME_EDITOR_H
 #define R2D_GAME_EDITOR_H
-#include "../../../includes/arith/arith.h"
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/compositor/compositor.h"
-#include "../../../includes/editor/document.h"
-#include "../../../includes/editor/view.h"
+#include "../../../includes/base/arith/arith.h"
+#include "../../../includes/develop/editor/document.h"
+#include "../../../includes/develop/editor/view.h"
+#include "../../../includes/graphics/compositor/compositor.h"
+#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/reddo/reddo2d/game.h"
 #include "../../../includes/reddo/reddo2d/play.h"
 #include "../../../includes/reddo/reddo2d/runner.h"

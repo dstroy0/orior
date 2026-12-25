@@ -5,9 +5,9 @@
 // first time a caller asks. It writes it back there as a push changes it, a line an entry
 #include "recent.h"
 
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/machine/state.h"
 #include "../../../../includes/text/text.h"
 
 // the key each list has in orior's folder

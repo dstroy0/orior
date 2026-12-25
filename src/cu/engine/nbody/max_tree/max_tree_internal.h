@@ -3,7 +3,7 @@
 // What the max_tree_*.c pieces share: its includes, types and the functions one piece calls in another
 #ifndef MAX_TREE_INTERNAL_H
 #define MAX_TREE_INTERNAL_H
-#include "../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "max_tree.h"
 
 #if defined(__cplusplus)

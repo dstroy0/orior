@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_stick.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/learn/stick.c
+// includes/compute/learn/stick.c
 //
 // Stand-ins take the programs of the stick: the generator, nvcc, cuobjdump, the engine, the readers and the run's
 // writer. A stand-in of a run writes the files that its program would. The tree of the case, its folders and its files
 // stay the tree's own
-#include "includes/messages/messages.h"
-#include "includes/system_calls/query_loops.h"
+#include "includes/text/messages/messages.h"
+#include "includes/base/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space
@@ -209,8 +209,8 @@ static int s_tree_own;
 #define query_count_err_msg_internal (*(s_tree_own ? &query_count_err_msg_internal : &s_test_count))
 #define query_text_internal (*(s_tree_own ? &query_text_internal : &s_test_print))
 #define query_loops_context_folder (*(s_tree_own ? &query_loops_context_folder : &s_test_listings))
-#include "includes/learn/learn_internal.h"
-#include "includes/learn/stick.c"
+#include "includes/compute/learn/learn_internal.h"
+#include "includes/compute/learn/stick.c"
 #undef query_loops_context_folder
 #undef query_loops_context_err_msg_name_run
 #undef query_loops_err_msg_context

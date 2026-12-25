@@ -10,7 +10,7 @@
 //
 // The pane lists a row for each file and one for each comment. A press on a comment's row opens its file at the line
 // where it sits, and the file's row draws its count in a pill
-#include "../../../../../includes/messages/messages.h"
+#include "../../../../../includes/text/messages/messages.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/review_comments.h"
 #include "../../../../../ui/gui/src/comments.h"

@@ -4,9 +4,9 @@
 // /dev/urandom. The folder that TMPDIR or XDG_RUNTIME_DIR names, else one of the user's own, and the tables that their
 // facts share. An event that a started process inherits is Windows' alone. The boot time, the log in of the user, the
 // folders of the fonts and the facts are the system's (linux/linux_system.c, macos/macos_system.c)
-#include "../../pool/pool.h"
-#include "../../system_calls/query_calls.h"
-#include "../../system_calls/system_calls.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
 #include "../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "posix_systems.h"

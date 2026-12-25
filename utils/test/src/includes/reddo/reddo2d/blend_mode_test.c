@@ -4,7 +4,7 @@
 // of the formulas of the W3C and of Aseprite, in bytes. The three modes of Aseprite stay from 0 to 1, and a divide by 0
 // has a value. The modes from hue to luminosity keep the light that they take. A number past the last mode mixes as
 // normal does
-#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/reddo/reddo2d/blend_mode.h"
 #include "../../../ui/cli/cli_check.h"
 

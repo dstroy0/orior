@@ -3,9 +3,9 @@
 // jupyter_readers.c: a kernel's readers, each on a thread of its own. That is its sockets' messages, each a reply
 // passed to the request that waits on it, or received by whoever started the kernel. Also the lines that its process
 // writes of itself
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
-#include "../../../../includes/jupyter/jupyter_internal.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/develop/jupyter/jupyter_internal.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 
 typedef struct
 {

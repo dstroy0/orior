@@ -4,7 +4,7 @@
 #ifndef QASM_CIRCUIT_H
 #define QASM_CIRCUIT_H
 
-#include "../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/engine_config.h"
 

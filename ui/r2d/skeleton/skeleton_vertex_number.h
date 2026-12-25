@@ -4,7 +4,7 @@
 // toolbar. The calls hold no state (skeleton_vertex_number.c)
 #ifndef R2D_SKELETON_VERTEX_NUMBER_H
 #define R2D_SKELETON_VERTEX_NUMBER_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 
 typedef struct R2dSkeletonVertexNumberCfg R2dSkeletonVertexNumberCfg;

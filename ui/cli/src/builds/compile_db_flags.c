@@ -11,8 +11,8 @@
 // Each entry's `-iquote`, `-I`, `/I`, `-isystem` and `-idirafter` words are its include folders. The code makes whole
 // each folder that the entry names from its own folder. Its `-include` and `/FI` words are the files that the compiler
 // includes before its first line. A file that no entry names takes those of the entry nearest it in the tree
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
 

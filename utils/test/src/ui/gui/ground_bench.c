@@ -4,11 +4,11 @@
 // ground at each step of the loop and times each draw. It writes one hash of every raster that it drew. A change to
 // the draw that moves a pixel changes the hash. It also draws each step again with the float dot below, and counts the
 // pixels where the two disagree and by how many levels of 255
-#include "../../../../../includes/arith/arith.h"
+#include "../../../../../includes/base/arith/arith.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/ground.h"
-#include "../../../../../includes/command_line/command_line_base.h"
 #include "embed_types.h"
 #include "test_clock.h"
 

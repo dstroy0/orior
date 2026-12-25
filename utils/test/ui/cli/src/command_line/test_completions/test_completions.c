@@ -12,10 +12,10 @@
 // after the last line as one step, and leaves a text with nothing to change as it is; a replace writes another text
 // over the lines that differ alone, to the text's end where the last lines differ, and nothing where the texts read
 // the same
-#include "includes/pool/pool.h"
+#include "includes/base/pool/pool.h"
+#include "includes/text/edits.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "ui/cli/src/editor/view_tidy.h"
-#include "includes/text/edits.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_key[] = "view_edits_check";

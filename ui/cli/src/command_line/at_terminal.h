@@ -7,7 +7,7 @@
 // command that the window alone can do (at_terminal.c, at_terminal_tests.c)
 #ifndef AT_TERMINAL_H
 #define AT_TERMINAL_H
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliAtTerminalCommandCfg CliAtTerminalCommandCfg;

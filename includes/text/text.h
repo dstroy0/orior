@@ -4,7 +4,7 @@
 // text cut into words at it. Also the count of the characters and UTF-16 units of a text (text.c)
 #ifndef TEXT_H
 #define TEXT_H
-#include "../bounds/bounds.h"
+#include "../base/bounds/bounds.h"
 #include "../mmgr/src/verba_scribo/verba_linea.h"
 #include "embed_dispatch_layout.h"
 

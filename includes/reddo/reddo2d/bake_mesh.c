@@ -9,7 +9,7 @@
 // the bake grow on a text of that tier in the same way (bake_frame.c). After the paint, one cell of the temporary tier
 // takes the text whole. The triangles of each mesh become places of vertices once, in one part of the cell of the bake.
 // The groups that a mesh takes as its normal map and its mask go through the same text
-#include "../../arith/arith.h"
+#include "../../base/arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"

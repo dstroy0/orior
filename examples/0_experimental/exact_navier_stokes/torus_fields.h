@@ -7,7 +7,7 @@
  * @note A field on R^3/Z^3 is a finite sum of modes e^(2 pi i k.x), with k in Z^3. Each mode carries a Laurent
  *       polynomial in pi with Gaussian integer coefficients. The whole field carries one positive integer
  *       denominator.
- * @note Every integer is an OriorExactInteger of includes/exact_types. No float, no rounding. An operation whose
+ * @note Every integer is an OriorExactInteger of includes/base/exact_types. No float, no rounding. An operation whose
  *       value does not fit the width stops the program with a message, and prints no wrong value.
  * @note Pi is a symbol. Pi is transcendental (Lindemann 1882). Thus a Laurent polynomial in pi with integer
  *       coefficients is zero exactly when every coefficient is zero.
@@ -19,7 +19,7 @@
 #ifndef TORUS_FIELDS_H
 #define TORUS_FIELDS_H
 
-#include "../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../includes/platform/platform.h"
 #include "embed_types.h"
 

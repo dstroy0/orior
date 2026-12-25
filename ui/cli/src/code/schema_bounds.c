@@ -3,8 +3,8 @@
 // schema_bounds.c: a number checked against `minimum`, `max`, `exclusiveMinimum`, `exclusiveMaximum` and
 // `multipleOf`, with draft 4's boolean exclusive bounds read beside them. The call reports the last bound that it
 // passes. Also a string checked against `minLength` and `maxLength`, counted in characters, and `pattern`
-#include "../../../../includes/arith/arith.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/base/arith/arith.h"
+#include "../../../../includes/text/messages/messages.h"
 #include "schema_internal.h"
 
 typedef struct

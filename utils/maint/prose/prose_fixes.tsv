@@ -911,25 +911,25 @@ src/cu/engine/prg_sch/README.md	its value is held in a **register**	its value is
 src/cu/engine/prg_sch/README.md	the oracle both are held to.	the oracle both are checked against.
 src/cu/engine/prg_sch/README.md	A mean is that sum held	A mean is that sum taken
 src/cu/engine/prg_sch/README.md	A register's sign is held beside it	A register's sign is stored beside it
-includes/tessera/README.md	once it has held no job for its	once it has had no job for its
-includes/tessera/README.md	wait held over budget	wait withheld over budget
-includes/tessera/README.md	the bytes its process held as it asked	the bytes its process occupied as it asked
-includes/tessera/README.md	**held.** It declared	**withheld.** It declared
-includes/tessera/README.md	**Held.** If the job	**Withheld.** If the job
-includes/tessera/README.md	that peak is held,	that peak is withheld,
-includes/tessera/README.md	is held for its 0.4 s holding time	is withheld for its 0.4 s holding time
-includes/tessera/README.md	- **When held:** `--over	- **When withheld:** `--over
-includes/tessera/README.md	peak is held and asked	peak is withheld and asked
-includes/tessera/README.md	The held rule weighs	The withholding rule weighs
-includes/tessera/README.md	is not held, and wants 950	is not withheld, and wants 950
-includes/tessera/README.md	is held.	is withheld.
-includes/tessera/README.md	- **When held:** `TESSER	- **When withheld:** `TESSER
-includes/tessera/README.md	retained peak is not held	retained peak is not withheld
-includes/tessera/README.md	which held only	which contained only
-includes/tessera/README.md	the host test held 15 checks	the host test ran 15 checks
-includes/tessera/README.md	job test held 25	job test ran 25
-includes/tessera/README.md	The history it left held no record	The history it left contained no record
-includes/tessera/tessera_run_common.c	is -1 and is recorded as no length	is -1, recorded as no length
+includes/compute/tessera/README.md	once it has held no job for its	once it has had no job for its
+includes/compute/tessera/README.md	wait held over budget	wait withheld over budget
+includes/compute/tessera/README.md	the bytes its process held as it asked	the bytes its process occupied as it asked
+includes/compute/tessera/README.md	**held.** It declared	**withheld.** It declared
+includes/compute/tessera/README.md	**Held.** If the job	**Withheld.** If the job
+includes/compute/tessera/README.md	that peak is held,	that peak is withheld,
+includes/compute/tessera/README.md	is held for its 0.4 s holding time	is withheld for its 0.4 s holding time
+includes/compute/tessera/README.md	- **When held:** `--over	- **When withheld:** `--over
+includes/compute/tessera/README.md	peak is held and asked	peak is withheld and asked
+includes/compute/tessera/README.md	The held rule weighs	The withholding rule weighs
+includes/compute/tessera/README.md	is not held, and wants 950	is not withheld, and wants 950
+includes/compute/tessera/README.md	is held.	is withheld.
+includes/compute/tessera/README.md	- **When held:** `TESSER	- **When withheld:** `TESSER
+includes/compute/tessera/README.md	retained peak is not held	retained peak is not withheld
+includes/compute/tessera/README.md	which held only	which contained only
+includes/compute/tessera/README.md	the host test held 15 checks	the host test ran 15 checks
+includes/compute/tessera/README.md	job test held 25	job test ran 25
+includes/compute/tessera/README.md	The history it left held no record	The history it left contained no record
+includes/compute/tessera/tessera_run_common.c	is -1 and is recorded as no length	is -1, recorded as no length
 includes/file_defs/file_defs.sh	among them, so a	among them, and a
 includes/file_defs/kqr/kqr_record/kqr_internal.h	the slots of the table	the buckets of the table
 includes/file_defs/kqr/kqr_record/kqr_record_queries.c	the slot of `identity`	the bucket of `identity`
@@ -940,9 +940,9 @@ includes/file_defs/ksg/ksg.c	as it is stored, so a seal	as it is stored, and a s
 includes/file_defs/ksg/ksg.h	before the counts so a writer	before the counts: a writer
 includes/file_defs/ksg/ksg.h	obsignatio's, so a leaf	obsignatio's, and a leaf
 includes/formats/cfg_json/cfg_json.c	is the one character the two write	is the single character the two write
-includes/parsers/who.c	only grows, so a source	only grows: a source
-includes/exact_types/integers/exact_integer_hash.c	The slot count is	The bucket count is
-includes/exact_types/integers/exact_integer_hash.c	An empty slot takes the entry. A slot already	An empty bucket takes the entry. A bucket already
+includes/text/parsers/who.c	only grows, so a source	only grows: a source
+includes/base/exact_types/integers/exact_integer_hash.c	The slot count is	The bucket count is
+includes/base/exact_types/integers/exact_integer_hash.c	An empty slot takes the entry. A slot already	An empty bucket takes the entry. A bucket already
 src/cu/transpiler/gnascor.md	is held in the low bits	is stored in the low bits
 src/cu/transpiler/gnascor.md	past its bound, not held, or ended	past its bound, not satisfied, or ended
 src/cu/transpiler/gnascor.md	its ask held inside the bound	its ask satisfied inside the bound
@@ -1677,7 +1677,7 @@ utils/test/motion_read.py	    neither, so two such steps	    neither, and two su
 utils/test/motion_report.py	`ease` in grey	`ease` in gray
 utils/test/motion_report.py	A pair the reading held to each other	A pair the reading paired with each other
 utils/test/motion_report.py	to 1.15 so an overshoot	to 1.15 to let an overshoot
-utils/test/includes/tessera/tessera_run_test.sh	0 when it held	0 when it passed
+utils/test/includes/compute/tessera/tessera_run_test.sh	0 when it held	0 when it passed
 utils/test/includes/file_defs/ksg/ksg_check.sh	sealed, held, a relation on line 5 changed and named, and held once more as	sealed, checked, a relation on line 5 changed and named, and checked once more as
 utils/test/includes/file_defs/ksg/ksg_check.sh	the seal approved, held with the approver	the seal approved, checked with the approver
 utils/test/src/cu/types/file_defs/kqr/kqr_check.c	in the text, so a room grows	in the text, and a room grows

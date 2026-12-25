@@ -77,7 +77,7 @@ echo
 echo "  Instruction selection, read off the object file. This grades emission, never behavior."
 echo
 
-ARMS="$ROOT/includes/exact_types/integers"
+ARMS="$ROOT/includes/base/exact_types/integers"
 
 
 # The two arms that also have hardware here. Checked the same way so the grade is comparable, and
@@ -112,10 +112,10 @@ check "sve neoverse" aarch64-linux-gnu-gcc \
     whilelo cmpne ptest ld1w
 
 echo
-echo "  The steering scan arms, includes/instrument/orior/. Same grade and the same two words: emits, never agrees."
+echo "  The steering scan arms, includes/compute/instrument/orior/. Same grade and the same two words: emits, never agrees."
 echo
 
-ENGINE="$ROOT/includes/instrument/orior"
+ENGINE="$ROOT/includes/compute/instrument/orior"
 
 # A scan arm includes orior.h, which includes exact_integer.h. Both directories are on the
 # include path even though a scan arm reads no exact arithmetic.

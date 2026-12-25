@@ -6,11 +6,11 @@
 #if defined(__linux__)
 // O_CLOEXEC is POSIX, outside strict C11
 #endif
-#include "../../../callback_cfg/callback_cfg.h"
-#include "../../../json_tree/json_tree_calls.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../system_calls/system_calls.h"
+#include "../../../base/callback_cfg/callback_cfg.h"
+#include "../../../base/pool/pool.h"
+#include "../../../base/system_calls/query_calls.h"
+#include "../../../base/system_calls/system_calls.h"
+#include "../../../text/json_tree/json_tree_calls.h"
 #include "../../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 

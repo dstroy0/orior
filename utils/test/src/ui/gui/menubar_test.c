@@ -4,7 +4,7 @@
 // menu too long for the window is no taller than the window less 3.5rem, and it scrolls. The wheel over it moves its
 // rows a hundred pixels a notch, no further than its last. The menu scrolls a row marked anew into view, and a menu
 // opened anew is at its first row
-#include "../../../../../includes/command_line/commands.h"
+#include "../../../../../includes/program/command_line/commands.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/menubar.h"
 #include "../../../../../includes/window/top_menu.h"

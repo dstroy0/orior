@@ -5,11 +5,11 @@
 // ui/cli/src/command_line/symbol_commands.c
 //
 // The references and the language servers are stand-ins that keep what they get and give what the case says
-#include "includes/command_line/command_line.h"
-#include "includes/command_line/command_line_base.h"
-#include "includes/editor/view.h"
-#include "includes/messages/messages.h"
-#include "includes/servers/servers.h"
+#include "includes/develop/editor/view.h"
+#include "includes/develop/servers/servers.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/command_line/command_line_base.h"
+#include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/references.h"
 #include "ui/cli/src/command_line/symbol_commands.h"
 #include "ui/cli/src/command_line/view_layout.h"

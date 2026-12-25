@@ -7,7 +7,7 @@
 // A field of flat heights gives flat normals, and a slope leans its normals away. A light gives the pixels of its
 // formula. A normal turned to a light takes more of it, and a flip turns the normals with the region. A lit region
 // draws through the lights of its surface, and a change of the lights draws it again
-#include "../../../../../includes/compositor/compositor.h"
+#include "../../../../../includes/graphics/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
 #define TEST_FIELD_WIDTH 37u

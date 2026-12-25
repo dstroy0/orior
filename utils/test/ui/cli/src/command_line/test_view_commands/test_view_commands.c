@@ -7,9 +7,9 @@
 // A command that a person chose asks for the words that it needs, and one through the door refuses. A setting that a
 // command saves is new once. A command that opens a view over the editor leaves that view once, and none where it
 // refuses
-#include "includes/command_line/command_line.h"
-#include "includes/command_line/saved_setting.h"
-#include "includes/system_calls/query_internal.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/program/command_line/command_line.h"
+#include "includes/program/command_line/saved_setting.h"
 #include "ui/cli/src/command_line/view_commands.h"
 #include "ui/cli/src/command_line/view_layout.h"
 #include "ui/cli/src/editor/quick.h"

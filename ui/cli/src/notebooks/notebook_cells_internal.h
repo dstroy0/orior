@@ -4,10 +4,10 @@
 // That is the model of an open notebook, found by its key, and the settle step that every change of it runs
 #ifndef NOTEBOOK_CELLS_INTERNAL_H
 #define NOTEBOOK_CELLS_INTERNAL_H
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/jupyter/jupyter.h"
+#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/develop/jupyter/jupyter.h"
+#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/text/json_tree/json_tree.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
 #include "notebook_cells.h"

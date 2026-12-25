@@ -4,7 +4,7 @@
 // Spine has it. The calls hold no state (skeleton_separate.c)
 #ifndef R2D_SKELETON_SEPARATE_H
 #define R2D_SKELETON_SEPARATE_H
-#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 
 typedef struct R2dSkeletonSeparateCfg R2dSkeletonSeparateCfg;

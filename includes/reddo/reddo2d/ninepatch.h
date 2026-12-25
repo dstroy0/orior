@@ -5,7 +5,7 @@
 // right give the place of the content (ninepatch.c)
 #ifndef REDDO2D_NINEPATCH_H
 #define REDDO2D_NINEPATCH_H
-#include "../../raster/raster.h"
+#include "../../graphics/raster/raster.h"
 #include "atlas_pack.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"

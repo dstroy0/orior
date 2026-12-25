@@ -9,7 +9,7 @@
 // same oracle on the x86 host. A part that matches x86 here matches the device too. It also checks that a
 // positioned-out program with its registers reused writes the records the unreused one does, and that a zero divisor
 // and an inexact division error on the run.
-#include "../../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"

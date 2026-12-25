@@ -7,10 +7,10 @@
 // A stop is systemctl's. The daemon hears SIGTERM, admits no new job and ends once the jobs that it holds end, and
 // systemctl waits for that (TimeoutStopSec=infinity). The clean removes the daemon's folder through systemctl clean,
 // which acts only on a unit that stopped
-#include "../../../messages/messages.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../tessera_service/tessera_service.h"
+#include "../../../base/pool/pool.h"
+#include "../../../base/system_calls/query_calls.h"
+#include "../../../compute/tessera_service/tessera_service.h"
+#include "../../../text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(__linux__)
