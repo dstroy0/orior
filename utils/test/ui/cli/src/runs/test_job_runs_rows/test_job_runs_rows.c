@@ -4,6 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/runs/job_runs.c
 #include "ui/cli/src/runs/job_runs.c"
+#include "ui/cli/src/runs/job_runs_choice.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the catalog's storage, and the tree a real run runs in

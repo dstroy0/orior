@@ -217,6 +217,7 @@ static void(cli_replay_stopped_send)(const CliRecordingDapReasonCtx *args);
 #define cli_test_runs s_test_runs
 #define cli_replay_stopped_send(args_) cli_replay_stopped_send_source(args_)
 #include "ui/cli/src/debug/recording_replay.c"
+#include "ui/cli/src/debug/recording_replay_read.c"
 #undef cli_replay_stopped_send
 #undef platform_pool_pass_entered
 #undef wake_internal

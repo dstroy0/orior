@@ -11,6 +11,7 @@
 // reverse continue stop at breakpoints and raises
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/debug/recording_replay.c"
+#include "ui/cli/src/debug/recording_replay_read.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // `how` from step `at` goes to `step` for the reason `reason`

@@ -15,21 +15,11 @@
 #include "../../../../includes/text/typed.h"
 #include "debug_internal.h"
 
+#include "debug_pane_answers.h"
+#include "debug_pane_entries.h"
 #include "embed_atomic.h"
 #include "memoria_anularis/memoria_anularis.h"
 
-// `length` bytes of `text` put at the end of the store's text cell with an end after them. The code takes the cell anew
-// at twice the live bytes where they outgrow it. Their offset, DEBUG_PANE_NONE where the cells cannot meet them
-// (debug_pane.c)
-static unsigned long long debug_pane_text_put(const DebugDebugPaneCtx *args);
-// an entry put after the store's last, all zero. The code takes the cell anew at twice its count where the entries
-// outgrow it. Its place, DEBUG_PANE_NO_ENTRY where the cells cannot meet it
-static unsigned int debug_pane_entry_put(const DebugDebugPaneCtx *args);
-// `length` bytes of the store's text at `offset` copied into `text_out` of `capacity` bytes with an end, cut to the
-// capacity
-static void debug_pane_text_read(const DebugDebugPaneCtx *args);
-// the store's cells released, with the store empty
-static void debug_pane_store_empty(const DebugDebugPaneCtx *args);
 // the status line set to `length` bytes of `text`, a failure's where `failed`, in a cell sized to it (debug_pane.c)
 static void debug_pane_status_set(const DebugDebugPaneCtx *args);
 // the status line set to the sentence of the followed session that runs, with its name and its tool
@@ -48,24 +38,6 @@ static void debug_pane_variables_read(const DebugDebugPaneCtx *args);
 static void debug_pane_frames_read(const DebugDebugPaneCtx *args);
 // the followed session let go, with `text` the status line, and every view's rows of it empty
 static void debug_pane_ended(const DebugDebugPaneCtx *args);
-// a path that the adapter wrote, as the JSON string that the pane reads it as. It goes from the tree's top where it is
-// under the tree that `context` carries, else as it came (debug_pane.c)
-static void debug_pane_path_written(const DebugPathWrittenCfg *args);
-struct DebugDebugPaneCtx
-{
-    DebugPaneStore *store;
-    const char *text;
-    unsigned long long length;
-    unsigned int type;
-    int failed;
-    const char *root;
-    unsigned int at;
-    DebugPaneEntry *entry_out;
-    const DebugPaneEntry *entry;
-    unsigned long long offset;
-    char *text_out;
-    unsigned long long capacity;
-};
 
 typedef struct
 {
@@ -105,23 +77,6 @@ static DebugPaneState s_debug_pane;
 #define PANE_ENDED command_line_message("debug-pane.ended")
 #define PANE_ANSWER (1ULL << 20u)
 
-typedef struct
-{
-    const Json *json;
-    unsigned int node;
-    const char *name;
-    unsigned long long *length_out;
-    long long *value;
-    unsigned long long session;
-    const char *event;
-    const char *body;
-    unsigned long long size;
-    const char *root;
-} DebugPaneCtx;
-
-// the views' labels, in the order of DEBUG_VIEW_FRAMES and the rest
-static const char *const s_labels[DEBUG_VIEWS] = {"debug-pane.frames", "debug-pane.variables", "debug-pane.console"};
-
 // the places of the ring of the events as a shift, also the max events in flight
 #define PANE_EVENTS_SHIFT 10u
 
@@ -143,117 +98,6 @@ typedef struct
     unsigned long long body_length;
 } PaneEventHead;
 
-// a movable cell of `size` bytes, taken with the first `length` bytes of `text`'s cell copied in through a cell of this
-// call. The code releases the old cell. The new cell, or NULL where the cells cannot meet it, with the old left as it
-// is
-EMBED_INLINE const CarcerMovableEntry *pane_cell_grown(const DebugPaneCtx *args)
-{
-    const CarcerMovableEntry *const old = (const CarcerMovableEntry *)args->body;
-    const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(args->size, g_debug_pane_owner);
-    if (grown == NULL)
-    {
-        return NULL;
-    }
-    if (args->session != 0ULL)
-    {
-        unsigned char *const copied = g_platform_guard->temporary_buf_alloc(args->session, g_debug_pane_owner);
-        if (copied == NULL)
-        {
-            (void)g_platform_guard->movable_buf_release(grown, g_debug_pane_owner);
-            return NULL;
-        }
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = old, .offset = 0ULL, .dst = copied, .bytes = args->session});
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = copied, .bytes = args->session});
-        g_platform_guard->buf_release(copied, g_debug_pane_owner);
-    }
-    if (old != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(old, g_debug_pane_owner);
-    }
-    return grown;
-}
-
-static unsigned long long debug_pane_text_put(const DebugDebugPaneCtx *args)
-{
-    DebugPaneStore *const store = args->store;
-    const unsigned long long needed = store->used + args->length + 1ULL;
-    if (needed > store->size)
-    {
-        // the old cell rides as the body, the live bytes as the session
-        const unsigned long long size = (needed * 2ULL > 256ULL) ? needed * 2ULL : 256ULL;
-        const CarcerMovableEntry *const grown = EMBED_CALL(pane_cell_grown, DebugPaneCtx, .size = size,
-                                                           .body = (const char *)store->text, .session = store->used);
-        if (grown == NULL)
-        {
-            return DEBUG_PANE_NONE;
-        }
-        store->text = grown;
-        store->size = size;
-    }
-    const unsigned long long at = store->used;
-    const char end = '\0';
-    if (args->length != 0ULL)
-    {
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = store->text, .offset = at, .src = args->text, .bytes = args->length});
-    }
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = store->text, .offset = at + args->length, .src = &end, .bytes = 1ULL});
-    store->used = needed;
-    return at;
-}
-
-static unsigned int debug_pane_entry_put(const DebugDebugPaneCtx *args)
-{
-    DebugPaneStore *const store = args->store;
-    if (store->count == store->capacity)
-    {
-        const unsigned int capacity = (store->capacity != 0u) ? store->capacity * 2u : 16u;
-        const CarcerMovableEntry *const grown =
-            EMBED_CALL(pane_cell_grown, DebugPaneCtx, .size = DEBUG_PANE_ENTRY_AT(capacity),
-                       .body = (const char *)store->entry, .session = DEBUG_PANE_ENTRY_AT(store->count));
-        if (grown == NULL)
-        {
-            return DEBUG_PANE_NO_ENTRY;
-        }
-        store->entry = grown;
-        store->capacity = capacity;
-    }
-    const DebugPaneEntry empty = {0};
-    const unsigned int at = store->count;
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = store->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .src = &empty, .bytes = sizeof(DebugPaneEntry)});
-    store->count += 1u;
-    return at;
-}
-
-static void debug_pane_text_read(const DebugDebugPaneCtx *args)
-{
-    const unsigned long long copied = (args->length < args->capacity) ? args->length : (args->capacity - 1ULL);
-    if (copied != 0ULL)
-    {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = args->store->text, .offset = args->offset, .dst = args->text_out, .bytes = copied});
-    }
-    args->text_out[copied] = '\0';
-}
-
-static void debug_pane_store_empty(const DebugDebugPaneCtx *args)
-{
-    DebugPaneStore *const store = args->store;
-    if (store->entry != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(store->entry, g_debug_pane_owner);
-    }
-    if (store->text != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(store->text, g_debug_pane_owner);
-    }
-    *store = (DebugPaneStore){0};
-}
-
 static void debug_pane_status_set(const DebugDebugPaneCtx *args)
 {
     // the line is its first bytes where it passes the status' size
@@ -266,25 +110,6 @@ static void debug_pane_status_set(const DebugDebugPaneCtx *args)
     s_debug_pane.status[length] = '\0';
     s_debug_pane.status_length = length;
     s_debug_pane.status_failed = args->failed;
-}
-
-// the string member `name` of `node`, its bytes into `length_out`: NULL where it has none
-EMBED_INLINE const char *pane_member(const DebugPaneCtx *args)
-{
-    *args->length_out = 0ULL;
-    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                         .object = args->node, .name = args->name),
-                      .length_pointer = args->length_out);
-}
-
-// the number member `name` of `node` into `value`: 1, or 0 where it has none
-EMBED_INLINE int pane_number(const DebugPaneCtx *args)
-{
-    return EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                         .object = args->node, .name = args->name),
-                      .value = args->value);
 }
 
 // `session` bytes of the session's texts at `size` copied into `body`, a buffer of PATH_MAX_LEN bytes, with an end,
@@ -364,22 +189,22 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
         long long id = 0LL;
         // a session's number is far inside what a signed number counts
         if ((one == JSON_NONE) ||
-            (EMBED_CALL(pane_number, DebugPaneCtx, .json = &json, .node = one, .name = "id", .value = &id) &&
+            (EMBED_CALL(debug_pane_number, DebugPaneCtx, .json = &json, .node = one, .name = "id", .value = &id) &&
              (id == (long long)args->session)))
         {
             unsigned long long name_length = 0ULL;
             unsigned long long tool_length = 0ULL;
             unsigned long long language_length = 0ULL;
             const char *const name = (one != JSON_NONE)
-                                         ? EMBED_CALL(pane_member, DebugPaneCtx, .json = &json, .node = one,
+                                         ? EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = &json, .node = one,
                                                       .name = "name", .length_out = &name_length)
                                          : NULL;
             const char *const tool = (one != JSON_NONE)
-                                         ? EMBED_CALL(pane_member, DebugPaneCtx, .json = &json, .node = one,
+                                         ? EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = &json, .node = one,
                                                       .name = "tool", .length_out = &tool_length)
                                          : NULL;
             const char *const language = (one != JSON_NONE)
-                                             ? EMBED_CALL(pane_member, DebugPaneCtx, .json = &json, .node = one,
+                                             ? EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = &json, .node = one,
                                                           .name = "language", .length_out = &language_length)
                                              : NULL;
             s_debug_pane.step_back =
@@ -421,41 +246,22 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
 }
 
-// the words a stop's reason reads as in the status line, the reason itself where it is none of the adapters' own
-EMBED_INLINE const char *pane_why(const DebugPaneCtx *args)
-{
-    // each stop reason of the protocol, and the catalog ID of its words
-    static const char *const s_reasons[6][2] = {
-        {"breakpoint", "debug-pane.stopped-breakpoint"}, {"step", "debug-pane.stopped-step"},
-        {"pause", "debug-pane.stopped-pause"},           {"exception", "debug-pane.stopped-exception"},
-        {"entry", "debug-pane.stopped-entry"},           {"data breakpoint", "debug-pane.stopped-data-breakpoint"},
-    };
-    for (unsigned int at = 0u; at < 6u; at += 1u)
-    {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_reasons[at][0], .cap = 32ULL}))
-        {
-            return command_line_message(s_reasons[at][1]);
-        }
-    }
-    return args->name;
-}
-
 // a stop of the followed session: its thread, the thread's frames, the first chosen, and the status line, Stopped, why
 // and where. Also the chosen frame's variables, and an exception's text written to the console
 EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
 {
     const Json *const json = args->json;
     long long thread = 0LL;
-    s_debug_pane.has_thread =
-        EMBED_CALL(pane_number, DebugPaneCtx, .json = json, .node = args->node, .name = "threadId", .value = &thread);
+    s_debug_pane.has_thread = EMBED_CALL(debug_pane_number, DebugPaneCtx, .json = json, .node = args->node,
+                                         .name = "threadId", .value = &thread);
     s_debug_pane.thread = thread;
     s_debug_pane.paused = 1;
     s_debug_pane.frame_at = 0u;
     EMBED_CALL(debug_pane_internal.frames_read, DebugDebugPaneCtx, .root = args->root);
     unsigned long long reason_length = 0ULL;
-    const char *const reason = EMBED_CALL(pane_member, DebugPaneCtx, .json = json, .node = args->node, .name = "reason",
-                                          .length_out = &reason_length);
-    const char *const why = EMBED_CALL(pane_why, DebugPaneCtx, .name = (reason != NULL) ? reason : "pause");
+    const char *const reason = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = json, .node = args->node,
+                                          .name = "reason", .length_out = &reason_length);
+    const char *const why = EMBED_CALL(debug_pane_why, DebugPaneCtx, .name = (reason != NULL) ? reason : "pause");
     char sentence[PATH_MAX_LEN + 96u];
     VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
     mmgr_line_put(&line, "Stopped ");
@@ -478,8 +284,8 @@ EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
     EMBED_CALL(debug_pane_internal.status_set, DebugDebugPaneCtx, .text = sentence,
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
     unsigned long long raised_length = 0ULL;
-    const char *const raised = EMBED_CALL(pane_member, DebugPaneCtx, .json = json, .node = args->node, .name = "text",
-                                          .length_out = &raised_length);
+    const char *const raised = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = json, .node = args->node,
+                                          .name = "text", .length_out = &raised_length);
     if ((reason != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "exception", .cap = 16ULL}) &&
         (raised != NULL))
     {
@@ -497,9 +303,9 @@ EMBED_INLINE void pane_output(const DebugPaneCtx *args)
 {
     unsigned long long category_length = 0ULL;
     unsigned long long output_length = 0ULL;
-    const char *const category = EMBED_CALL(pane_member, DebugPaneCtx, .json = args->json, .node = args->node,
+    const char *const category = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = args->json, .node = args->node,
                                             .name = "category", .length_out = &category_length);
-    const char *const output = EMBED_CALL(pane_member, DebugPaneCtx, .json = args->json, .node = args->node,
+    const char *const output = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = args->json, .node = args->node,
                                           .name = "output", .length_out = &output_length);
     const char *const type = (category != NULL) ? category : "stdout";
     if ((output == NULL) || cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "telemetry", .cap = 16ULL}))
@@ -524,8 +330,8 @@ EMBED_INLINE void pane_output(const DebugPaneCtx *args)
 EMBED_INLINE void pane_exited(const DebugPaneCtx *args)
 {
     long long code = 0LL;
-    const int coded = EMBED_CALL(pane_number, DebugPaneCtx, .json = args->json, .node = args->node, .name = "exitCode",
-                                 .value = &code);
+    const int coded = EMBED_CALL(debug_pane_number, DebugPaneCtx, .json = args->json, .node = args->node,
+                                 .name = "exitCode", .value = &code);
     char sentence[PATH_MAX_LEN + 64u];
     VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
     char name[PATH_MAX_LEN];
@@ -786,13 +592,6 @@ void debug_pane_view_set(const DebugPaneViewCfg *args)
     }
 }
 
-const char *debug_pane_label(const DebugPaneViewCfg *args)
-{
-    const char *const label = (args->view < DEBUG_VIEWS) ? command_line_message(s_labels[args->view]) : "";
-    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 256ULL});
-    return label;
-}
-
 // The Debug pane's rows.
 //
 // Frames: the call reads the stopped thread's stack once a stop. Each frame holds its function, its file's name and
@@ -816,76 +615,6 @@ const char *debug_pane_label(const DebugPaneViewCfg *args)
 #define ROWS_FRAMES_NONE command_line_message("debug-pane-rows.frames-none")
 #define ROWS_FRAMES_RUNNING command_line_message("debug-pane-rows.frames-running")
 #define ROWS_VARIABLES_NONE command_line_message("debug-pane-rows.variables-none")
-
-typedef struct
-{
-    const char *root;
-    const char *text;
-    unsigned long long length;
-    unsigned long long extra;
-    long long reference;
-    unsigned int depth;
-    unsigned int at;
-    DebugPaneStore *store;
-    const Json *json;
-    Json *tree;
-    int framed;
-    unsigned int node;
-    const char *name;
-    unsigned long long *length_out;
-    long long *value;
-    DebugPaneEntry *entry_out;
-    DebugPaneRow *row;
-} DebugPaneRowsCtx;
-
-// whether `length` bytes of `text` start a path outside any tree: a root, a drive or a share
-EMBED_INLINE int rows_absolute(const DebugPaneRowsCtx *args)
-{
-    // The call reads the top from the first three bytes of the text, with a terminator. The read stays inside the text.
-    // A drive with no separator after it is no root
-    char head[4] = {0};
-    memor.cpy(&(MemoriaCfg){.dst = head, .src = args->text, .bytes = (args->length < 3ULL) ? args->length : 3ULL});
-    const unsigned long long top = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = head);
-    return (top != 0ULL) && (top != 2ULL);
-}
-
-static void debug_pane_path_written(const DebugPathWrittenCfg *args)
-{
-    const char *const root = (const char *)args->context;
-    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
-    const unsigned long long root_length =
-        (root != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = root, .cap = PATH_MAX_LEN}) : 0ULL;
-    int under = (root_length != 0ULL) && (path_length > root_length + 1ULL);
-    for (unsigned long long at = 0ULL; under && (at < root_length); at += 1ULL)
-    {
-        const char path_byte = (args->path[at] == '\\') ? '/' : args->path[at];
-        const char root_byte = (root[at] == '\\') ? '/' : root[at];
-        under = path_byte == root_byte;
-    }
-    under = under && ((args->path[root_length] == '/') || (args->path[root_length] == '\\'));
-    const unsigned long long from = under ? root_length + 1ULL : 0ULL;
-    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
-               .text_bytes = (const unsigned char *)(args->path + from), .length = path_length - from);
-}
-
-// the string member `name` of `node`, its bytes into `length_out`: NULL where it has none
-EMBED_INLINE const char *rows_member(const DebugPaneRowsCtx *args)
-{
-    *args->length_out = 0ULL;
-    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                         .object = args->node, .name = args->name),
-                      .length_pointer = args->length_out);
-}
-
-// the number member `name` of `node` into `value`: 1, or 0 where it has none
-EMBED_INLINE int rows_number(const DebugPaneRowsCtx *args)
-{
-    return EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                         .object = args->node, .name = args->name),
-                      .value = args->value);
-}
 
 // the order of `length` bytes of `text` against the key of the open set's entry `at`: below 0, 0 or above 0; the key
 // read into this call's bytes
@@ -1026,16 +755,6 @@ EMBED_INLINE void rows_flip(const DebugPaneRowsCtx *args)
         .cell = flipped->entry, .offset = DEBUG_PANE_ENTRY_AT(place), .src = &entry, .bytes = sizeof(DebugPaneEntry)});
 }
 
-// the request's answer, `length` bytes of `text`, read into `tree` in a cell sized to it, the caller's to release:
-// its root, JSON_NONE where it is not JSON
-EMBED_INLINE unsigned int rows_answer_read(const DebugPaneRowsCtx *args)
-{
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->tree,
-                      .text = args->text, .size = args->length, .err_msg = &err_msg, .owner = g_debug_pane_owner);
-}
-
 // the variables of `reference` put after the store's rows at `depth`. Each key is `length` bytes of `text`, a slash and
 // its name. Under each open one go its own, to DEBUG_DEPTH levels
 EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
@@ -1051,10 +770,10 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
     const int answered = s_debug_pane.requests->variables(
         &(DebugOutCfg){.out = &out, .err_msg = &err_msg, .id = s_debug_pane.session, .reference = args->reference});
     Json json = {0};
-    const unsigned int root =
-        (answered && mmgr_line_ok(&out))
-            ? EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at)
-            : JSON_NONE;
+    const unsigned int root = (answered && mmgr_line_ok(&out))
+                                  ? EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json,
+                                               .text = scratch, .length = out.at)
+                                  : JSON_NONE;
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
     for (unsigned int at = 0u; root != JSON_NONE; at += 1u)
     {
@@ -1068,13 +787,13 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
         unsigned long long value_length = 0ULL;
         unsigned long long type_length = 0ULL;
         long long reference = 0LL;
-        const char *const name = EMBED_CALL(rows_member, DebugPaneRowsCtx, .json = &json, .node = one, .name = "name",
-                                            .length_out = &name_length);
-        const char *const value = EMBED_CALL(rows_member, DebugPaneRowsCtx, .json = &json, .node = one, .name = "value",
-                                             .length_out = &value_length);
-        const char *const type = EMBED_CALL(rows_member, DebugPaneRowsCtx, .json = &json, .node = one, .name = "type",
-                                            .length_out = &type_length);
-        (void)EMBED_CALL(rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "reference",
+        const char *const name = EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json, .node = one,
+                                            .name = "name", .length_out = &name_length);
+        const char *const value = EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json, .node = one,
+                                             .name = "value", .length_out = &value_length);
+        const char *const type = EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json, .node = one,
+                                            .name = "type", .length_out = &type_length);
+        (void)EMBED_CALL(debug_pane_rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "reference",
                          .value = &reference);
         char key[ROWS_KEY];
         VerbaLinea key_line = {key, sizeof(key), 0ULL};
@@ -1157,17 +876,17 @@ EMBED_INLINE void rows_watch(const DebugPaneRowsCtx *args)
                                                                                .has_frame = 1,
                                                                                .context_text = "watch"});
     Json json = {0};
-    const unsigned int root =
-        (evaluated && mmgr_line_ok(&out))
-            ? EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at)
-            : JSON_NONE;
+    const unsigned int root = (evaluated && mmgr_line_ok(&out))
+                                  ? EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json,
+                                               .text = scratch, .length = out.at)
+                                  : JSON_NONE;
     unsigned long long value_length = 0ULL;
     unsigned long long type_length = 0ULL;
     const char *const value = (root != JSON_NONE)
-                                  ? EMBED_CALL(rows_member, DebugPaneRowsCtx, .json = &json, .node = root,
+                                  ? EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json, .node = root,
                                                .name = "value", .length_out = &value_length)
                                   : NULL;
-    const char *const type = (root != JSON_NONE) ? EMBED_CALL(rows_member, DebugPaneRowsCtx, .json = &json,
+    const char *const type = (root != JSON_NONE) ? EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json,
                                                               .node = root, .name = "type", .length_out = &type_length)
                                                  : NULL;
     const int failed = value == NULL;
@@ -1201,10 +920,10 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
     const int answered = s_debug_pane.requests->scopes(&(DebugOutErrMsgCfg){
         .out = &out, .err_msg = &err_msg, .id = s_debug_pane.session, .frame = args->reference, .has_frame = 1});
     Json json = {0};
-    const unsigned int root =
-        (answered && mmgr_line_ok(&out))
-            ? EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at)
-            : JSON_NONE;
+    const unsigned int root = (answered && mmgr_line_ok(&out))
+                                  ? EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json,
+                                               .text = scratch, .length = out.at)
+                                  : JSON_NONE;
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
     for (unsigned int at = 0u; root != JSON_NONE; at += 1u)
     {
@@ -1216,9 +935,9 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
         }
         unsigned long long name_length = 0ULL;
         long long reference = 0LL;
-        const char *const name = EMBED_CALL(rows_member, DebugPaneRowsCtx, .json = &json, .node = one, .name = "name",
-                                            .length_out = &name_length);
-        (void)EMBED_CALL(rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "reference",
+        const char *const name = EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json, .node = one,
+                                            .name = "name", .length_out = &name_length);
+        (void)EMBED_CALL(debug_pane_rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "reference",
                          .value = &reference);
         const int expensive = EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = &json,
                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
@@ -1318,10 +1037,10 @@ static void debug_pane_frames_read(const DebugDebugPaneCtx *args)
         mmgr_line_ok(&out))
     {
         const unsigned int threads =
-            EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at);
+            EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at);
         long long thread = 0LL;
         s_debug_pane.has_thread = (threads != JSON_NONE) &&
-                                  EMBED_CALL(rows_number, DebugPaneRowsCtx, .json = &json,
+                                  EMBED_CALL(debug_pane_rows_number, DebugPaneRowsCtx, .json = &json,
                                              .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                                 .json_read = &json, .array = threads, .index = 0u),
                                              .name = "id", .value = &thread);
@@ -1338,10 +1057,10 @@ static void debug_pane_frames_read(const DebugDebugPaneCtx *args)
                                                                                    .thread = s_debug_pane.thread,
                                                                                    .named = debug_pane_path_written,
                                                                                    .context = args->root});
-    const unsigned int root =
-        (answered && mmgr_line_ok(&out))
-            ? EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at)
-            : JSON_NONE;
+    const unsigned int root = (answered && mmgr_line_ok(&out))
+                                  ? EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json,
+                                               .text = scratch, .length = out.at)
+                                  : JSON_NONE;
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
     DebugPaneStore *const frames = &s_debug_pane.frames;
     for (unsigned int at = 0u; root != JSON_NONE; at += 1u)
@@ -1356,12 +1075,14 @@ static void debug_pane_frames_read(const DebugDebugPaneCtx *args)
         unsigned long long path_length = 0ULL;
         long long id = 0LL;
         long long line = 0LL;
-        const char *const name = EMBED_CALL(rows_member, DebugPaneRowsCtx, .json = &json, .node = one, .name = "name",
-                                            .length_out = &name_length);
-        const char *const path = EMBED_CALL(rows_member, DebugPaneRowsCtx, .json = &json, .node = one, .name = "path",
-                                            .length_out = &path_length);
-        (void)EMBED_CALL(rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "id", .value = &id);
-        (void)EMBED_CALL(rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "line", .value = &line);
+        const char *const name = EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json, .node = one,
+                                            .name = "name", .length_out = &name_length);
+        const char *const path = EMBED_CALL(debug_pane_rows_member, DebugPaneRowsCtx, .json = &json, .node = one,
+                                            .name = "path", .length_out = &path_length);
+        (void)EMBED_CALL(debug_pane_rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "id",
+                         .value = &id);
+        (void)EMBED_CALL(debug_pane_rows_number, DebugPaneRowsCtx, .json = &json, .node = one, .name = "line",
+                         .value = &line);
         DebugPaneEntry entry;
         const unsigned int place =
             EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = frames, .text = (name != NULL) ? name : "",
@@ -1738,7 +1459,7 @@ int debug_pane_press(const DebugPaneViewCfg *args)
     EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = frames, .offset = entry.third,
                .length = entry.third_length, .text_out = s_pressed_path, .capacity = sizeof(s_pressed_path));
     if ((entry.third_length == 0ULL) ||
-        EMBED_CALL(rows_absolute, DebugPaneRowsCtx, .text = s_pressed_path, .length = entry.third_length))
+        EMBED_CALL(debug_pane_rows_absolute, DebugPaneRowsCtx, .text = s_pressed_path, .length = entry.third_length))
     {
         return 0;
     }
@@ -1757,13 +1478,6 @@ int debug_pane_press(const DebugPaneViewCfg *args)
 // Each runs on the stopped thread, and a Python session's Step Into goes through the step across. The field takes a
 // watch's expression in Variables, and an expression to evaluate in the chosen frame in Console.
 
-// what a step needs to act: the session stopped, running, stopped and stepping back, a start remembered, or followed
-#define BAR_PAUSED 0u
-#define BAR_RUNNING 1u
-#define BAR_BACK 2u
-#define BAR_LAST 3u
-#define BAR_SESSION 4u
-
 // the bytes of a scratch that an evaluation's answer goes into, and the sentence of an evaluation with no session.
 // Last, the placeholders of the fields
 #define BAR_ANSWER (1ULL << 20u)
@@ -1771,27 +1485,6 @@ int debug_pane_press(const DebugPaneViewCfg *args)
 #define BAR_WATCH command_line_message("debug-pane-bar.watch")
 #define BAR_EVALUATE command_line_message("debug-pane-bar.evaluate")
 #define BAR_ENDED command_line_message("debug-pane.ended")
-
-// A step: its command as the catalog lists it, and what it needs to act. Also the request it sends, NULL for Restart
-// and Stop. The step's label and keys are its catalog row's
-typedef struct
-{
-    const char *command;
-    unsigned int need;
-    const char *how;
-} BarStep;
-
-static const BarStep s_steps[DEBUG_STEPS] = {
-    {"continue", BAR_PAUSED, "continue"},
-    {"pause", BAR_RUNNING, "pause"},
-    {"step-over", BAR_PAUSED, "next"},
-    {"step-into", BAR_PAUSED, "stepIn"},
-    {"step-out", BAR_PAUSED, "stepOut"},
-    {"step-back", BAR_BACK, "stepBack"},
-    {"reverse-continue", BAR_BACK, "reverseContinue"},
-    {"restart-debug", BAR_LAST, NULL},
-    {"stop-debug", BAR_SESSION, NULL},
-};
 
 typedef struct
 {
@@ -1958,17 +1651,6 @@ int debug_pane_run(const DebugPaneBarCfg *args)
     }
     EMBED_CALL(debug_pane_internal.bar_settle, DebugDebugPaneCtx, .root = args->root);
     return 1;
-}
-
-unsigned int debug_pane_named(const DebugPaneBarCfg *args)
-{
-    unsigned int at = 0u;
-    while ((at < DEBUG_STEPS) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = s_steps[at].command, .other = args->name, .cap = LABEL_MAX_LEN}))
-    {
-        at += 1u;
-    }
-    return at;
 }
 
 int debug_pane_step_run(const DebugPaneBarCfg *args)
@@ -2257,27 +1939,6 @@ typedef struct
 } CommandsState;
 static CommandsState s_commands;
 
-typedef struct
-{
-    const char *root;
-    const char *text;
-    unsigned long long length;
-    unsigned int type;
-    const char *name;
-    char *path;
-    const char *const *words;
-    unsigned int line;
-    unsigned int at;
-    VerbaLinea *out;
-    char *value_out;
-    unsigned long long capacity;
-    long long *reference_out;
-    const Json *json;
-    unsigned int node;
-    int on;
-    DebugPaneEntry *entry_out;
-} CommandsCtx;
-
 // `text` with a line end after it written to the console as `type`
 EMBED_INLINE void commands_said(const CommandsCtx *args)
 {
@@ -2345,44 +2006,6 @@ EMBED_INLINE int commands_frame(const CommandsCtx *args)
                                                                   .bytes = sizeof(DebugPaneEntry)});
 }
 
-// a number of `text`, decimal or with a 0x before it, into `reference_out`. 1, or 0 where the text is no number
-EMBED_INLINE int commands_number(const CommandsCtx *args)
-{
-    const char *end = args->text;
-    const unsigned long long value = cellul.to_ulong_in(&(TransfiguroCfg){.src = args->text, .end = &end, .base = 0u});
-    // a count of bytes or a frame's place is far inside a long long
-    *args->reference_out = (long long)value;
-    return (end != args->text) && (*end == '\0');
-}
-
-// the answer of `length` bytes at `text` read as JSON into the tree `out` holds. Its root, JSON_NONE where it is no
-// JSON
-EMBED_INLINE unsigned int commands_answer_read(const CommandsCtx *args)
-{
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = (Json *)args->json,
-                      .text = args->text, .size = args->length, .err_msg = &err_msg, .owner = g_debug_pane_owner);
-}
-
-// the string member `name` of `node` of `json` copied into `value_out` of `capacity` bytes. 1, or 0 where it has none
-EMBED_INLINE int commands_member(const CommandsCtx *args)
-{
-    unsigned long long length = 0ULL;
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                      .object = args->node, .name = args->name),
-                   .length_pointer = &length);
-    if ((text == NULL) || (length >= args->capacity))
-    {
-        return 0;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = args->value_out, .src = text, .bytes = length});
-    args->value_out[length] = '\0';
-    return 1;
-}
-
 // `name` evaluated in the chosen frame. Its value goes into `value_out`, and the address of its bytes into `path` where
 // that is not NULL, empty where it has none. 1, or 0 with the refusal on the console
 EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
@@ -2408,13 +2031,13 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     Json json = {0};
     const unsigned int root =
         (evaluated && mmgr_line_ok(&out))
-            ? EMBED_CALL(commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
+            ? EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
             : JSON_NONE;
     const int valued =
-        (root != JSON_NONE) && EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "value",
-                                          .value_out = args->value_out, .capacity = args->capacity);
+        (root != JSON_NONE) && EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = root,
+                                          .name = "value", .value_out = args->value_out, .capacity = args->capacity);
     if (valued && (args->path != NULL) &&
-        !EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "memory",
+        !EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = root, .name = "memory",
                     .value_out = args->path, .capacity = NAME_MAX_LEN))
     {
         args->path[0] = '\0';
@@ -2451,14 +2074,14 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
     Json json = {0};
     const unsigned int root =
         (read && mmgr_line_ok(&out))
-            ? EMBED_CALL(commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
+            ? EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
             : JSON_NONE;
     long long base = 0LL;
     char address[NAME_MAX_LEN];
     const int addressed = (root != JSON_NONE) &&
-                          EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "address",
-                                     .value_out = address, .capacity = sizeof(address)) &&
-                          EMBED_CALL(commands_number, CommandsCtx, .text = address, .reference_out = &base);
+                          EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = root,
+                                     .name = "address", .value_out = address, .capacity = sizeof(address)) &&
+                          EMBED_CALL(debug_pane_commands_number, CommandsCtx, .text = address, .reference_out = &base);
     const unsigned int bytes = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = root, .name = "bytes");
     unsigned int at = 0u;
@@ -2510,8 +2133,8 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
 EMBED_INLINE int commands_code_written(const CommandsCtx *args)
 {
     Json json = {0};
-    const unsigned int root =
-        EMBED_CALL(commands_answer_read, CommandsCtx, .json = &json, .text = args->text, .length = args->length);
+    const unsigned int root = EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx, .json = &json,
+                                         .text = args->text, .length = args->length);
     unsigned int listed = root;
     char text[DEBUG_ROW_TEXT];
     // a Python function's bytecode is its name, then its instructions
@@ -2542,12 +2165,12 @@ EMBED_INLINE int commands_code_written(const CommandsCtx *args)
                                             .array = listed, .index = at);
         char address[NAME_MAX_LEN];
         char instruction[NAME_MAX_LEN * 4u];
-        if (!EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = one, .name = "address",
+        if (!EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = one, .name = "address",
                         .value_out = address, .capacity = sizeof(address)))
         {
             address[0] = '\0';
         }
-        if (!EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = one, .name = "text",
+        if (!EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = one, .name = "text",
                         .value_out = instruction, .capacity = sizeof(instruction)))
         {
             instruction[0] = '\0';
@@ -2586,18 +2209,20 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
                                                                                   .context = args->root}) &&
                         mmgr_line_ok(&out);
     Json json = {0};
-    const unsigned int root =
-        stacked ? EMBED_CALL(commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
-                : JSON_NONE;
+    const unsigned int root = stacked ? EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx, .json = &json,
+                                                   .text = scratch, .length = out.at)
+                                      : JSON_NONE;
     const unsigned int frame = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                           .array = root, .index = args->at);
     char path[PATH_MAX_LEN];
     char place[NAME_MAX_LEN];
     long long line = 0LL;
-    const int pathed = (frame != JSON_NONE) && EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = frame,
-                                                          .name = "path", .value_out = path, .capacity = sizeof(path));
-    const int placed = (frame != JSON_NONE) && EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = frame,
-                                                          .name = "ip", .value_out = place, .capacity = sizeof(place));
+    const int pathed =
+        (frame != JSON_NONE) && EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = frame,
+                                           .name = "path", .value_out = path, .capacity = sizeof(path));
+    const int placed =
+        (frame != JSON_NONE) && EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = frame,
+                                           .name = "ip", .value_out = place, .capacity = sizeof(place));
     (void)EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = &json,
                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                         .object = frame, .name = "line"),
@@ -2762,8 +2387,8 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
     VerbaLinea list = {listed, sizeof(listed), 0ULL};
     EMBED_CALL(commands_exceptions_written, CommandsCtx, .out = &list);
     Json json = {0};
-    const unsigned int root = mmgr_line_ok(&list) ? EMBED_CALL(commands_answer_read, CommandsCtx, .json = &json,
-                                                               .text = listed, .length = list.at)
+    const unsigned int root = mmgr_line_ok(&list) ? EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx,
+                                                               .json = &json, .text = listed, .length = list.at)
                                                   : JSON_NONE;
     char answer[ERR_MSG_MAX_LEN];
     VerbaLinea out = {answer, sizeof(answer), 0ULL};
@@ -2963,7 +2588,7 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
     Json json = {0};
     const unsigned int root =
         (answered && mmgr_line_ok(&out))
-            ? EMBED_CALL(commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
+            ? EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
             : JSON_NONE;
     unsigned int at = 0u;
     for (; (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -2983,8 +2608,8 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
                                             .object = one, .name = "line"),
                          .value = &line);
         char value[DEBUG_ROW_TEXT];
-        if (!EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = one, .name = "value", .value_out = value,
-                        .capacity = sizeof(value)))
+        if (!EMBED_CALL(debug_pane_commands_member, CommandsCtx, .json = &json, .node = one, .name = "value",
+                        .value_out = value, .capacity = sizeof(value)))
         {
             value[0] = '\0';
         }
@@ -3014,56 +2639,10 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
     return 1;
 }
 
-// the commands of the pane, each with the least words that it takes
-typedef struct
-{
-    const char *name;
-    unsigned int least;
-} CommandsNamed;
-
-static const CommandsNamed s_named[] = {
-    {"step-back", 0u},
-    {"reverse-continue", 0u},
-    {"toggle-exception-breakpoints", 1u},
-    {"stepping", 0u},
-    {"view-binary-data", 1u},
-    {"add-data-breakpoint-at-address", 1u},
-    {"open-disassembly-view", 0u},
-    {"frame-code", 0u},
-    {"variable-retain", 1u},
-    {"variable-compare", 1u},
-    {"break-on-value-change", 1u},
-    {"variable-memory", 1u},
-    {"variable-history", 1u},
-};
-
-// the place of `name` among the pane's commands, the count where it is none of them
-EMBED_INLINE unsigned int commands_named_at(const CommandsCtx *args)
-{
-    unsigned int at = 0u;
-    while ((at < (sizeof(s_named) / sizeof(s_named[0]))) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = s_named[at].name, .other = args->name, .cap = 32ULL}))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-int debug_pane_command_is(const DebugPaneCommandCfg *args)
-{
-    return EMBED_CALL(commands_named_at, CommandsCtx, .name = args->name) < (sizeof(s_named) / sizeof(s_named[0]));
-}
-
-unsigned int debug_pane_command_least(const DebugPaneCommandCfg *args)
-{
-    const unsigned int at = EMBED_CALL(commands_named_at, CommandsCtx, .name = args->name);
-    return (at < (sizeof(s_named) / sizeof(s_named[0]))) ? s_named[at].least : 0u;
-}
-
 int debug_pane_command(const DebugPaneCommandCfg *args)
 {
     const char *const name = args->name;
-    const unsigned int at = EMBED_CALL(commands_named_at, CommandsCtx, .name = name);
+    const unsigned int at = EMBED_CALL(debug_pane_commands_named_at, CommandsCtx, .name = name);
     if (at >= (sizeof(s_named) / sizeof(s_named[0])))
     {
         return 0;
@@ -3092,7 +2671,7 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
     case 5u: {
         long long bytes = (long long)COMMANDS_WATCH_BYTES;
         if ((args->count > 1u) &&
-            (!EMBED_CALL(commands_number, CommandsCtx, .text = args->words[1], .reference_out = &bytes) ||
+            (!EMBED_CALL(debug_pane_commands_number, CommandsCtx, .text = args->words[1], .reference_out = &bytes) ||
              (bytes <= 0LL)))
         {
             return EMBED_CALL(commands_refused, CommandsCtx,
@@ -3146,7 +2725,8 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
                                         .text = command_line_message("debug-pane-commands.line-no-bytecode"));
         }
         long long frame = (long long)s_debug_pane.frame_at;
-        if ((first != NULL) && !EMBED_CALL(commands_number, CommandsCtx, .text = first, .reference_out = &frame))
+        if ((first != NULL) &&
+            !EMBED_CALL(debug_pane_commands_number, CommandsCtx, .text = first, .reference_out = &frame))
         {
             return EMBED_CALL(commands_refused, CommandsCtx,
                               .text = command_line_message("debug-pane-commands.frame-no-number"));

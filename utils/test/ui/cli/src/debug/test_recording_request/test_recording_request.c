@@ -31,6 +31,7 @@ static const DapMessageNs s_test_message = {.send = message_send_given};
 // the source compiled here, with the case's client
 #define dap_message s_test_message
 #include "ui/cli/src/debug/recording_replay.c"
+#include "ui/cli/src/debug/recording_replay_read.c"
 #undef dap_message
 
 // ---- the fixture ----

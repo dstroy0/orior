@@ -4342,3 +4342,13 @@ number	source
 0x10f8	ui/cli/src/comms/cli_comms_serve.h
 0x10f9	ui/cli/src/comms/cli_comms_view.c
 0x10fa	ui/cli/src/comms/cli_comms_view.h
+0x10fb	ui/cli/src/debug/debug_pane_answers.c
+0x10fc	ui/cli/src/debug/debug_pane_answers.h
+0x10fd	ui/cli/src/debug/debug_pane_entries.c
+0x10fe	ui/cli/src/debug/debug_pane_entries.h
+0x10ff	ui/cli/src/debug/recording_replay_read.c
+0x1100	ui/cli/src/debug/recording_replay_read.h
+0x1101	ui/cli/src/runs/job_runs_choice.c
+0x1102	ui/cli/src/runs/job_runs_choice.h
+0x1103	ui/cli/src/databases/db_pane_cells.c
+0x1104	ui/cli/src/databases/db_pane_cells.h

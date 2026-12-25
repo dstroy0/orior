@@ -22,6 +22,7 @@
 
 #include "embed_atomic.h"
 #include "embed_ticket_ring.h"
+#include "job_runs_choice.h"
 #include "memoria_anularis/memoria_anularis.h"
 
 // a group's, a run's or a section's copy written whole into the cell at `at`, with the cell taken where none is there.
@@ -87,28 +88,12 @@ EMBED_TABLE_STORAGE JobRunsInternalNs job_runs_internal EMBED_UNUSED = {
 // the one store, read and written on the view's thread alone (job_runs.c)
 static JobRunsStore s_job_runs_store = {.chosen = CATALOG_NONE, .focus = JOB_RUNS_FILTER};
 
-// each event of a run stored as a report
-static void job_runs_emit(const EachEventCfg *args);
-
 // the sink that a run the pane starts reports to. Its emit stores each event as a report from the run's thread
 // (job_runs.c)
 static const RunSink job_runs_sink = {job_runs_emit, NULL};
 
 // the sentence that refuses a start with no chosen job
 #define JOB_RUNS_NONE_CHOSEN command_line_message("job-runs.no-job-chosen")
-
-// A report on its way: its type, its run, the stream of its line, and its text after the record in its movable
-// cell. For an end, its code where it has one, and whether a stop ended the run
-typedef struct
-{
-    unsigned int type;
-    unsigned int stream;
-    unsigned long long run;
-    unsigned long long length;
-    long long code;
-    int has_code;
-    int stopped;
-} JobRunsReport;
 
 // A group as it stood before the next read of the catalog: its name and whether it stood open
 typedef struct
@@ -127,17 +112,6 @@ static embed_atomic_u32 s_ticket;
 static embed_u32 s_taken;
 static Wake s_room = WAKE_INIT;
 static void (*s_woken)(void);
-
-typedef struct
-{
-    const JobRunsReport *report;
-    const char *text;
-    unsigned int at;
-    unsigned long long run;
-    JobRunsRun *copy;
-    JobRunsRings *rings;
-    JobRunsReport *popped;
-} JobRunsCtx;
 
 static int job_runs_group_write(const JobRunsCellCfg *args)
 {
@@ -194,50 +168,6 @@ EMBED_INLINE unsigned int run_place(const JobRunsCtx *args)
     return store->runs;
 }
 
-// the copy's state written anew from what the run reports: `#n running`, `#n stopped`, `#n exit N` or `#n ended`,
-// the place of the word after the number located beside it
-EMBED_INLINE void state_written(const JobRunsCtx *args)
-{
-    JobRunsRun *const run = args->copy;
-    VerbaLinea line = {run->state, sizeof(run->state), 0ULL};
-    mmgr_line_ch(&line, '#');
-    mmgr_line_decimal(&line, run->run, 1u);
-    mmgr_line_ch(&line, ' ');
-    // the state's bytes are fewer than its array's, far inside an unsigned int
-    run->word_at = (unsigned int)line.at;
-    if (run->live)
-    {
-        mmgr_line_put(&line, "running");
-    }
-    else if (run->stopped)
-    {
-        mmgr_line_put(&line, "stopped");
-    }
-    else if (run->has_code)
-    {
-        mmgr_line_put(&line, "exit ");
-        mmgr_line_put(&line, (run->code < 0LL) ? "-" : "");
-        // the code's magnitude is a long long's, read as unsigned
-        mmgr_line_decimal(&line, (unsigned long long)((run->code < 0LL) ? -run->code : run->code), 1u);
-    }
-    else
-    {
-        mmgr_line_put(&line, "ended");
-    }
-    // the state's bytes are fewer than its array's
-    run->state_length = mmgr_line_ok(&line) ? (unsigned int)line.at : 0u;
-}
-
-// the copy's cells let go: its id, and its set of rings made free where it took one
-EMBED_INLINE void run_cells_released(const JobRunsCtx *args)
-{
-    (void)g_platform_guard->movable_buf_release(args->copy->job_id, g_job_runs_owner);
-    if (args->copy->rings_taken != NULL)
-    {
-        *args->copy->rings_taken = 0u;
-    }
-}
-
 // the run `at` released: its cells let go, its own with them, and each run after it moved up a place. Also the run on
 // show, let go where it was this one
 EMBED_INLINE void run_released(const JobRunsCtx *args)
@@ -247,7 +177,7 @@ EMBED_INLINE void run_released(const JobRunsCtx *args)
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_job_runs_store.run[args->at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
     store->displayed = (store->displayed == run.run) ? 0ULL : store->displayed;
-    EMBED_CALL(run_cells_released, JobRunsCtx, .copy = &run);
+    EMBED_CALL(job_runs_run_cells_released, JobRunsCtx, .copy = &run);
     (void)g_platform_guard->movable_buf_release(store->run[args->at], g_job_runs_owner);
     for (unsigned int from = args->at + 1u; from < store->runs; from += 1u)
     {
@@ -313,7 +243,7 @@ EMBED_INLINE void start_read(const JobRunsCtx *args)
     }
     if ((run.job_id == NULL) || (run.rings == NULL))
     {
-        EMBED_CALL(run_cells_released, JobRunsCtx, .copy = &run);
+        EMBED_CALL(job_runs_run_cells_released, JobRunsCtx, .copy = &run);
         return;
     }
     JobRunsRings *const rings = run.rings;
@@ -336,32 +266,10 @@ EMBED_INLINE void start_read(const JobRunsCtx *args)
     run.job = (store->catalog != NULL)
                   ? EMBED_CALL(catalog_id.find, CatalogIdCfg, .catalog_read = store->catalog, .id = id)
                   : CATALOG_NONE;
-    EMBED_CALL(state_written, JobRunsCtx, .copy = &run);
+    EMBED_CALL(job_runs_state_written, JobRunsCtx, .copy = &run);
     (void)EMBED_CALL(job_runs_cells.run_write, JobRunsCellCfg, .at = store->runs, .run = &run);
     store->runs += 1u;
     store->displayed = ((run.job != CATALOG_NONE) && (run.job == store->chosen)) ? run.run : store->displayed;
-}
-
-// the rings' oldest line released: its bytes consumed from the text ring, its spans' segments and its record's
-// released
-EMBED_INLINE void oldest_released(const JobRunsCtx *args)
-{
-    JobRunsRings *const rings = args->rings;
-    size_t front = 0u;
-    if (!anularis.seg_front(&(AnularisCfg){.ring = &rings->line, .out_index = &front}))
-    {
-        return;
-    }
-    // a segment of the line ring is one line record, positioned at the record's alignment
-    const JobRunsLine *const line =
-        (const JobRunsLine *)(const void *)anularis.seg_at(&(AnularisCfg){.ring = &rings->line, .index = front});
-    anularis.consume(&(AnularisCfg){.ring = &rings->text, .bytes = line->length});
-    rings->text_taken += line->length;
-    for (unsigned int at = 0u; at < line->spans; at += 1u)
-    {
-        anularis.seg_release(&(AnularisCfg){.ring = &rings->span});
-    }
-    anularis.seg_release(&(AnularisCfg){.ring = &rings->line});
 }
 
 // a line of the run `at`. Its text, cut to JOB_RUNS_LINE_MAX bytes, goes through the xterm into its plain bytes and
@@ -387,7 +295,7 @@ EMBED_INLINE void line_read(const JobRunsCtx *args)
             (anularis.vacant(&(AnularisCfg){.ring = &rings->text}) < plain_size) ||
             (anularis.seg_inflight(&(AnularisCfg){.ring = &rings->span}) + count > JOB_RUNS_SPANS_MAX)))
     {
-        EMBED_CALL(oldest_released, JobRunsCtx, .rings = rings);
+        EMBED_CALL(job_runs_oldest_released, JobRunsCtx, .rings = rings);
     }
     const unsigned int start = rings->text_put;
     (void)anularis.put(
@@ -476,7 +384,7 @@ EMBED_INLINE void end_read(const JobRunsCtx *args)
     run.stopped = args->report->stopped;
     run.has_code = args->report->has_code;
     run.code = args->report->code;
-    EMBED_CALL(state_written, JobRunsCtx, .copy = &run);
+    EMBED_CALL(job_runs_state_written, JobRunsCtx, .copy = &run);
     (void)EMBED_CALL(job_runs_cells.run_write, JobRunsCellCfg, .at = args->at, .run = &run);
     EMBED_CALL(runs_retained, JobRunsCtx, .at = args->at);
 }
@@ -494,24 +402,6 @@ void job_runs_begin(const JobRunsWokenCfg *args)
         EMBED_CALL(catalog_cells.take, CatalogCellsCfg, .catalog = &s_job_runs_store.own, .cells = g_job_runs_owner,
                    .jobs_max = LINE_JOBS);
     }
-}
-
-// what a run of the pane reports on its own thread, as a report of the store. Its type and its stream come from the
-// words of the runner
-static void job_runs_emit(const EachEventCfg *args)
-{
-    const RunEvent *const event = args->event;
-    const int stderr_stream =
-        (event->stream != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = event->stream, .other = "stderr", .cap = 8ULL});
-    const int command_stream =
-        (event->stream != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = event->stream, .other = "command", .cap = 8ULL});
-    EMBED_CALL(job_runs_report.store, JobRunsReportCfg,
-               .type = (event->type == RUN_EVENT_START)  ? JOB_RUNS_STARTED
-                       : (event->type == RUN_EVENT_LINE) ? JOB_RUNS_LINE
-                                                         : JOB_RUNS_ENDED,
-               .run = event->run, .job = event->job,
-               .stream = stderr_stream ? JOB_RUN_STDERR : (command_stream ? JOB_RUN_COMMAND : JOB_RUN_STDOUT),
-               .text = event->text, .has_code = event->has_code, .code = event->code, .stopped = event->stopped);
 }
 
 void job_runs_reported(const JobRunsReportCfg *args)
@@ -892,45 +782,6 @@ void job_runs_end(const JobRunsWokenCfg *args)
 // row. Its texts point into the catalog, or into the rows' own buffers. Those hold what the call copied out of the
 // store's cells for the row last read.
 
-// A choice that the pane shows by a label from the message catalog. The value is what the job stores and the command
-// line takes, and the label is the catalog ID of its text
-typedef struct
-{
-    const char *value;
-    const char *label;
-} RowsChoiceLabel;
-
-// the choices with a label, in the byte order of their values for the binary search. A choice of no entry shows its
-// value, as a name that a tool gives does
-static const RowsChoiceLabel s_choice_labels[] = {
-    {"as Go chooses", "job-runs-rows.choice-go-default"},
-    {"build", "job-runs-rows.choice-build"},
-    {"files", "job-runs-rows.choice-one-folder"},
-    {"one file", "job-runs-rows.choice-one-file"},
-    {TRACE_QUIET, "job-runs-rows.choice-quiet"},
-    {"run", "job-runs-rows.choice-run"},
-    {"run as the system runs it", "job-runs-rows.choice-run-system-path"},
-    {"this machine", "job-runs-rows.choice-host"},
-    {TRACE_VERBOSE, "job-runs-rows.choice-verbose"},
-};
-
-typedef struct
-{
-    int write;
-    unsigned int at;
-    unsigned int start;
-    unsigned int count;
-    unsigned int type;
-    unsigned int item;
-    unsigned int flags;
-    unsigned int row_at;
-    unsigned int job;
-    const char *text;
-    unsigned long long length;
-    const char *other;
-    unsigned long long other_length;
-} RowsCtx;
-
 // the group, the run, the line's text and its spans, and the param's value of the row or line last read. The call
 // copies each out of the store's cells, and a reader reads them before the next row
 static JobRunsGroup s_row_group;
@@ -979,13 +830,6 @@ EMBED_INLINE unsigned int run_flags(const RowsCtx *args)
     const int ok = !run.live && !run.stopped && run.has_code && (run.code == 0LL);
     return (run.live ? JOB_RUN_LIVE : 0u) | (ok ? JOB_RUN_OK : 0u) | (failed ? JOB_RUN_FAILED : 0u) |
            ((run.run == store->displayed) ? JOB_RUN_DISPLAYED : 0u);
-}
-
-// whether `type` is one of the param types whose choices are the value itself
-EMBED_INLINE int type_chosen(const RowsCtx *args)
-{
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->text, .other = JOB_RUNS_TYPE_CHOICE, .cap = NAME_MAX_LEN}) ||
-           cellul.eq(&(CatenaFinitaCfg){.src = args->text, .other = JOB_RUNS_TYPE_MANY, .cap = NAME_MAX_LEN});
 }
 
 // the chosen job's sections positioned from `start` from the section `at`, written where `write` is: how many
@@ -1143,58 +987,6 @@ EMBED_INLINE unsigned int section_at(const RowsCtx *args)
     return low;
 }
 
-// whether the `length` bytes at `text` are as one of the words of the `other_length` bytes at `other`, a space
-// between them
-EMBED_INLINE int word_among(const RowsCtx *args)
-{
-    for (unsigned long long at = 0ULL; at < args->other_length;)
-    {
-        // the word's end at the next space, found a word at a time
-        const unsigned long long end =
-            EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->other, .at = at,
-                       .size = args->other_length, .set = " ");
-        if (((end - at) == args->length) &&
-            (memor.cmp(&(MemoriaCfg){.src = args->other + at, .other = args->text, .bytes = args->length}) == 0))
-        {
-            return 1;
-        }
-        at = end + 1ULL;
-    }
-    return 0;
-}
-
-// the label of the choice of the `length` bytes at `text` from the message catalog, or NULL where the choice has none:
-// a binary search of s_choice_labels
-EMBED_INLINE const char *choice_label(const RowsCtx *args)
-{
-    unsigned int low = 0u;
-    unsigned int high = (unsigned int)(sizeof(s_choice_labels) / sizeof(s_choice_labels[0]));
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const char *const value = s_choice_labels[middle].value;
-        const unsigned long long value_length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = NAME_MAX_LEN});
-        const unsigned long long shorter = (value_length < args->length) ? value_length : args->length;
-        // the first different byte orders the two, and else the shorter goes first
-        const embed_iword bytes = memor.cmp(&(MemoriaCfg){.src = value, .other = args->text, .bytes = shorter});
-        const embed_iword order =
-            (bytes != 0) ? bytes : ((value_length < args->length) ? -1 : ((value_length > args->length) ? 1 : 0));
-        if (order == 0)
-        {
-            return command_line_message(s_choice_labels[middle].label);
-        }
-        if (order < 0)
-        {
-            low = middle + 1u;
-        }
-        else
-        {
-            high = middle;
-        }
-    }
-    return NULL;
-}
-
 static void job_runs_sections_settle(const RunnerJobRunsCtx *args)
 {
     (void)args;
@@ -1295,12 +1087,13 @@ int job_runs_row_read(const JobRunsRowCfg *args)
             const unsigned long long choice_length =
                 cellul.len(&(CatenaFinitaCfg){.src = choice, .cap = JOB_RUNS_FIELD_MAX});
             const int chosen =
-                many ? EMBED_CALL(word_among, RowsCtx, .text = choice, .length = choice_length, .other = s_row_value,
-                                  .other_length = length)
+                many ? EMBED_CALL(job_runs_word_among, RowsCtx, .text = choice, .length = choice_length,
+                                  .other = s_row_value, .other_length = length)
                      : ((length == choice_length) &&
                         (memor.cmp(&(MemoriaCfg){.src = s_row_value, .other = choice, .bytes = length}) == 0));
             row->flags |= chosen ? JOB_RUN_CHOSEN : 0u;
-            const char *const label = EMBED_CALL(choice_label, RowsCtx, .text = choice, .length = choice_length);
+            const char *const label =
+                EMBED_CALL(job_runs_choice_label, RowsCtx, .text = choice, .length = choice_length);
             row->text = (label != NULL) ? label : choice;
             row->depth = 3u;
             break;
@@ -1318,7 +1111,7 @@ int job_runs_row_read(const JobRunsRowCfg *args)
         // the value of a choice of one shows its label where it has one
         const int one = cellul.eq(&(CatenaFinitaCfg){.src = param->type, .other = "choice", .cap = NAME_MAX_LEN});
         const char *const label =
-            one ? EMBED_CALL(choice_label, RowsCtx, .text = row->second, .length = row->second_length) : NULL;
+            one ? EMBED_CALL(job_runs_choice_label, RowsCtx, .text = row->second, .length = row->second_length) : NULL;
         if (label != NULL)
         {
             row->second = label;
@@ -1578,7 +1371,7 @@ int job_runs_row_press(const JobRunsRowCfg *args)
         store->focus = item;
         EMBED_CALL(job_runs_internal.sections_settle, RunnerJobRunsCtx, .values = NULL);
         const Param *const param = &store->catalog->param[store->catalog->job[store->chosen].param_first + item];
-        return !EMBED_CALL(type_chosen, RowsCtx, .text = param->type);
+        return !EMBED_CALL(job_runs_type_chosen, RowsCtx, .text = param->type);
     }
     case JOB_RUN_CHOICE:
         EMBED_CALL(job_runs_internal.choice_take, RunnerJobRunsCtx, .param = item,
@@ -1612,17 +1405,6 @@ unsigned int job_runs_follow(const JobRunsScrollCfg *args)
 // The form of the chosen job is one cell, taken at its max as the reader chooses the job. It holds a start for each
 // param and one past the last, then the values' bytes one after another, JOB_RUNS_FIELD_MAX a param. The values
 // after a changed one move in place. A choice of many is a word among the value's words, with a space between them.
-
-typedef struct
-{
-    unsigned int param;
-    const char *bytes;
-    unsigned long long length;
-    const char *type;
-    const char *text;
-    unsigned int text_at;
-    unsigned int *starts;
-} FormCtx;
 
 // the param `param` of the job chosen
 EMBED_INLINE const Param *form_param(const FormCtx *args)
@@ -1692,12 +1474,6 @@ EMBED_INLINE void form_set(const FormCtx *args)
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = store->form, .offset = 0ULL, .src = starts, .bytes = values_at});
-}
-
-// whether `type` is the param type `text`
-EMBED_INLINE int form_type_is(const FormCtx *args)
-{
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = args->text, .cap = NAME_MAX_LEN});
 }
 
 static void job_runs_form_clear(const RunnerJobRunsCtx *args)
@@ -1823,7 +1599,7 @@ static void job_runs_values_fill(const RunnerJobRunsCtx *args)
             continue;
         }
         // each word of a choice of many a value of its own, any other value whole, each with its end
-        const int many = EMBED_CALL(form_type_is, FormCtx, .type = one->type, .text = JOB_RUNS_TYPE_MANY);
+        const int many = EMBED_CALL(job_runs_form_type_is, FormCtx, .type = one->type, .text = JOB_RUNS_TYPE_MANY);
         char field_text[JOB_RUNS_FIELD_MAX];
         for (unsigned long long at = 0ULL; at < length;)
         {
@@ -1854,7 +1630,7 @@ static void job_runs_choice_take(const RunnerJobRunsCtx *args)
     char value[JOB_RUNS_FIELD_MAX];
     const unsigned long long length =
         EMBED_CALL(job_runs_internal.form_value, RunnerJobRunsCtx, .param = args->param, .value_out = value);
-    if (!EMBED_CALL(form_type_is, FormCtx, .type = one->type, .text = JOB_RUNS_TYPE_MANY))
+    if (!EMBED_CALL(job_runs_form_type_is, FormCtx, .type = one->type, .text = JOB_RUNS_TYPE_MANY))
     {
         const int same = (length == choice_length) &&
                          (memor.cmp(&(MemoriaCfg){.src = value, .other = choice, .bytes = length}) == 0);

@@ -22,6 +22,7 @@
 #include "sql.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "db_pane_cells.h"
 #include "embed_atomic.h"
 #include "embed_types.h"
 
@@ -1287,18 +1288,6 @@ int cli_db_pane_step(const CliDbPaneCfg *args)
 #define TREE_NODE_AT(at_) ((unsigned long long)(at_) * sizeof(CliDbPaneNode))
 #define TREE_DISPLAYED_AT(at_) ((unsigned long long)(at_) * sizeof(unsigned int))
 
-typedef struct
-{
-    const Json *json;
-    unsigned int node;
-    unsigned int at;
-    const char *name;
-    const char *table;
-    unsigned long long bytes;
-    char *text_out;
-    unsigned long long capacity;
-} DbPaneTreeCtx;
-
 // the text at `bytes` of the pane's texts copied into `text_out` of `capacity` bytes with its end, cut to the capacity
 EMBED_INLINE void text_read(const DbPaneTreeCtx *args)
 {
@@ -1478,18 +1467,6 @@ static int cli_db_pane_tree_restored(const CliDbPaneCtx *args)
     return job.out;
 }
 
-// the bytes of a string member `name` of the object `node`, 0 where it has none
-EMBED_INLINE unsigned long long member_length(const DbPaneTreeCtx *args)
-{
-    unsigned long long length = 0ULL;
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                      .object = args->node, .name = args->name),
-                   .length_pointer = &length);
-    return (text != NULL) ? length : 0ULL;
-}
-
 // `bytes` bytes of `name` put after the pane's texts in the cell positioned for them with an end: its place
 EMBED_INLINE unsigned long long bytes_put(const DbPaneTreeCtx *args)
 {
@@ -1527,29 +1504,6 @@ EMBED_INLINE unsigned long long member_put(const DbPaneTreeCtx *args)
                       .bytes = (text != NULL) ? length : 0ULL);
 }
 
-// a movable cell of `bytes` bytes, taken with the first `at` bytes of `cell` copied in through a cell of this call. The
-// new cell, or NULL where the cells cannot meet it, with the old left as it is
-EMBED_INLINE const CarcerMovableEntry *cell_grown(const DbPaneTreeCtx *args)
-{
-    const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(args->bytes, g_db_pane_owner);
-    if ((grown == NULL) || (args->at == 0u))
-    {
-        return grown;
-    }
-    unsigned char *const copied = g_platform_guard->temporary_buf_alloc(args->at, g_db_pane_owner);
-    if (copied == NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(grown, g_db_pane_owner);
-        return NULL;
-    }
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = (const CarcerMovableEntry *)args->name, .offset = 0ULL, .dst = copied, .bytes = args->at});
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = copied, .bytes = args->at});
-    g_platform_guard->buf_release(copied, g_db_pane_owner);
-    return grown;
-}
-
 // the nodes and the texts grown by `at` nodes and `bytes` bytes, in movable cells taken anew. 1, or 0 where the cells
 // cannot meet them, with both as they were
 EMBED_INLINE int store_grown(const DbPaneTreeCtx *args)
@@ -1558,10 +1512,10 @@ EMBED_INLINE int store_grown(const DbPaneTreeCtx *args)
     const unsigned long long node_bytes = TREE_NODE_AT(pane->nodes + args->at);
     // the call passes the cells it copies from as the name, and the bytes it copies as the place
     const CarcerMovableEntry *const node =
-        EMBED_CALL(cell_grown, DbPaneTreeCtx, .bytes = node_bytes, .name = (const char *)pane->node,
+        EMBED_CALL(db_pane_cell_grown, DbPaneTreeCtx, .bytes = node_bytes, .name = (const char *)pane->node,
                    .at = (unsigned int)TREE_NODE_AT(pane->nodes));
     const CarcerMovableEntry *const text =
-        (node != NULL) ? EMBED_CALL(cell_grown, DbPaneTreeCtx, .bytes = pane->text_used + args->bytes + 1ULL,
+        (node != NULL) ? EMBED_CALL(db_pane_cell_grown, DbPaneTreeCtx, .bytes = pane->text_used + args->bytes + 1ULL,
                                     .name = (const char *)pane->text, .at = (unsigned int)pane->text_used)
                        : NULL;
     if (text == NULL)
@@ -1644,9 +1598,9 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
     {
         const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                              .array = root, .index = at);
-        bytes += EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "label") +
-                 EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "type") +
-                 EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail") + 3ULL;
+        bytes += EMBED_CALL(db_pane_member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "label") +
+                 EMBED_CALL(db_pane_member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "type") +
+                 EMBED_CALL(db_pane_member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail") + 3ULL;
         const unsigned int path_names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                                    .object = item, .name = "path");
         for (unsigned int name = 0u; (path_names != JSON_NONE) && (name < json.node[path_names].count); name += 1u)
@@ -1697,11 +1651,14 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
         }
         const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                              .array = root, .index = at);
-        node.label_length = EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "label");
+        node.label_length =
+            EMBED_CALL(db_pane_member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "label");
         node.label = EMBED_CALL(member_put, DbPaneTreeCtx, .json = &json, .node = item, .name = "label");
-        node.type_length = EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "type");
+        node.type_length =
+            EMBED_CALL(db_pane_member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "type");
         node.type = EMBED_CALL(member_put, DbPaneTreeCtx, .json = &json, .node = item, .name = "type");
-        node.detail_length = EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail");
+        node.detail_length =
+            EMBED_CALL(db_pane_member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail");
         node.detail = EMBED_CALL(member_put, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail");
         node.leaf = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
@@ -2217,17 +2174,6 @@ static const char *const s_tool_label[CLI_DB_PANE_LAST_TOOL - CLI_DB_PANE_FIRST_
     "db-pane-act.tool-commit",
     "db-pane-act.tool-roll-back"};
 
-// the words of a refusal that ask for a password: PostgreSQL's code for one, MySQL's, and the words both servers use
-static const char *const s_refusal_words[4] = {"28P01", "1045", "password", "authentication"};
-
-typedef struct
-{
-    const CliDbFailure *failure;
-    const char *text;
-    unsigned int at;
-    CliDbOpen *open;
-} DbPaneActCtx;
-
 // the connection `at`'s open one set to `open`, NULL for none. Its transaction's state is as the open one has it, empty
 // for none. The call writes each into the connections cell
 EMBED_INLINE void open_written(const DbPaneActCtx *args)
@@ -2249,25 +2195,6 @@ EMBED_INLINE void open_written(const DbPaneActCtx *args)
                                                                   .offset = CLI_DB_PANE_TRANSACTION_AT(args->at),
                                                                   .src = transaction,
                                                                   .bytes = sizeof(transaction)});
-}
-
-static unsigned int cli_db_pane_head_rows_run(const CliDbPaneHeadCfg *args)
-{
-    (void)args;
-    return CLI_DB_PANE_HEAD_ROWS;
-}
-
-// One cli_db_pane_head_rows as a job: what the caller asks, and what the job gives back
-typedef struct
-{
-    const CliDbPaneHeadCfg *args;
-    unsigned int out;
-} CliDbPaneHeadRowsJob;
-
-static void cli_db_pane_head_rows_job(void *context)
-{
-    CliDbPaneHeadRowsJob *const job = context;
-    job->out = cli_db_pane_head_rows_run(job->args);
 }
 
 unsigned int cli_db_pane_head_rows(const CliDbPaneHeadCfg *args)
@@ -2371,25 +2298,6 @@ const char *cli_db_pane_head_tool(const CliDbPaneHeadCfg *args)
     return job.out;
 }
 
-// whether a failure is the server's refusal of the password
-EMBED_INLINE int refused_password(const DbPaneActCtx *args)
-{
-    int refused = 0;
-    for (unsigned int at = 0u; at < 4u; at += 1u)
-    {
-        refused =
-            refused ||
-            cellul.has(&(CatenaFinitaCfg){.src = args->failure->message,
-                                          .cap = CLI_DB_FIELD,
-                                          .other = s_refusal_words[at],
-                                          .other_cap = 32ULL,
-                                          .ci = 1}) ||
-            cellul.has(&(CatenaFinitaCfg){
-                .src = args->failure->code, .cap = 64ULL, .other = s_refusal_words[at], .other_cap = 32ULL, .ci = 1});
-    }
-    return refused;
-}
-
 // the ask for the password answered: the connection opened again with the password typed
 static void password_answered(const CliPromptCfg *args)
 {
@@ -2434,7 +2342,7 @@ static int cli_db_pane_connected_run(const CliDbPaneCtx *args)
                                        .password = args->text, .failure = &failure);
     if (open == NULL)
     {
-        if (EMBED_CALL(refused_password, DbPaneActCtx, .failure = &failure))
+        if (EMBED_CALL(db_pane_refused_password, DbPaneActCtx, .failure = &failure))
         {
             const char *const connect[1] = {command_line_message(ACT_CONNECT)};
             pane->asking =
@@ -2570,39 +2478,6 @@ void cli_db_pane_action(const CliDbPaneHeadCfg *args)
 {
     CliDbPaneActionJob job = {args};
     cli_db_pane_jobs_run(cli_db_pane_action_job, &job);
-}
-
-// the catalog's ID of each action's command, by the action's number. Stop Reading never acts, and it runs none
-static const char *const s_action_commands[CLI_DB_PANE_LAST_TOOL + 1u] = {
-    [CLI_DB_PANE_PICK] = "db-choose",
-    [CLI_DB_PANE_CONNECT] = "db-connect",
-    [CLI_DB_PANE_NEW] = "db-new",
-    [CLI_DB_PANE_EDIT] = "db-edit",
-    [CLI_DB_PANE_READ] = "db-read-connections",
-    [CLI_DB_PANE_STOP_READING] = "",
-    [CLI_DB_PANE_STOP] = "db-stop",
-    [CLI_DB_PANE_COMMIT] = "db-commit",
-    [CLI_DB_PANE_ROLLBACK] = "db-roll-back",
-};
-
-const char *cli_db_pane_action_command(const CliDbPaneHeadCfg *args)
-{
-    return ((args->which >= CLI_DB_PANE_PICK) && (args->which <= CLI_DB_PANE_LAST_TOOL))
-               ? s_action_commands[args->which]
-               : "";
-}
-
-unsigned int cli_db_pane_action_named(const CliDbPaneHeadCfg *args)
-{
-    for (unsigned int which = CLI_DB_PANE_PICK; which <= CLI_DB_PANE_LAST_TOOL; which += 1u)
-    {
-        if ((s_action_commands[which][0] != '\0') &&
-            cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_action_commands[which], .cap = 32ULL}))
-        {
-            return which;
-        }
-    }
-    return 0u;
 }
 
 // The connection form as the Database pane's rows. Each field is in a cell with the size of its characters.

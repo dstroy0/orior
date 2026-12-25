@@ -16,6 +16,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
+#include "recording_replay_read.h"
 
 typedef struct CliRecordingDapCtx CliRecordingDapCtx;
 typedef struct CliRecordingAtCtx CliRecordingAtCtx;
@@ -23,11 +24,9 @@ typedef struct CliRecordingSerialCtx CliRecordingSerialCtx;
 typedef struct CliRecordingDapJsonCtx CliRecordingDapJsonCtx;
 typedef struct CliRecordingAtFramesCtx CliRecordingAtFramesCtx;
 typedef struct CliRecordingSerialStepCtx CliRecordingSerialStepCtx;
-typedef struct CliRecordingJsonCtx CliRecordingJsonCtx;
 typedef struct CliRecordingCtx CliRecordingCtx;
 typedef struct CliRecordingRelativeCtx CliRecordingRelativeCtx;
 typedef struct CliRecordingHowCtx CliRecordingHowCtx;
-typedef struct CliRecordingPathCtx CliRecordingPathCtx;
 typedef struct CliRecordingDapReasonCtx CliRecordingDapReasonCtx;
 typedef struct CliRecordingIndexCtx CliRecordingIndexCtx;
 
@@ -40,84 +39,6 @@ typedef struct CliRecordingIndexCtx CliRecordingIndexCtx;
 #define CLI_RECORDING_BREAK_LINES 4096u
 #define CLI_RECORDING_NAME_BYTES 4096u
 #define CLI_RECORDING_NO_STEP 0xffffffffu
-
-// A step of the recorded run: where its line record starts in the run's text, its frame, its line, and the depth of
-// its frame
-typedef struct
-{
-    unsigned long long record;
-    unsigned int frame;
-    unsigned int line;
-    unsigned int depth;
-} CliRecordedStep;
-
-// A frame that the recorded run saw: its function's name in the names, its file, the frame that called it, and its
-// thread. Also where its steps start in the steps by frame, and how many it has
-typedef struct
-{
-    unsigned int name;
-    unsigned int file;
-    unsigned int parent;
-    unsigned int thread;
-    unsigned int first;
-    unsigned int count;
-    unsigned int last;
-    int seen;
-} CliRecordedFrame;
-
-// An exception raised: the step that raised it, and its type and message in the names
-typedef struct
-{
-    unsigned int step;
-    unsigned int type;
-    unsigned int message;
-} CliRecordedRaise;
-
-// A recorded run, read from the recorder's lines in its file: its steps, its frames by number, and its steps by frame.
-// Also its files, threads and raises, the names they take, and the lines that the code read them from. Also the
-// program's exit code, and whether the recorder stopped short of the run's end
-//
-// The steps, frames, steps by frame, files, threads, raises, names and the text are parts of one movable cell, `cell`,
-// that the replay owns. Each part is at its place from the cell's start. The code sizes each by a count of the file's
-// lines by type before it reads them. It gives the cell back with the recorded run. Each part's `max` is what the count
-// found. The text's lines end with zero bytes, and each is one text at the place that its step names
-typedef struct
-{
-    char path[PATH_MAX_LEN];
-    const CarcerMovableEntry *cell;
-    unsigned long long text_at;
-    unsigned long long size;
-    unsigned long long steps_at;
-    unsigned int step_count;
-    unsigned int step_max;
-    unsigned long long frames_at;
-    unsigned int frame_max;
-    unsigned long long by_frame_at;
-    unsigned long long files_at;
-    unsigned int file_count;
-    unsigned int file_max;
-    unsigned long long thread_ids_at;
-    unsigned long long thread_names_at;
-    unsigned int thread_count;
-    unsigned int thread_max;
-    unsigned long long raised_at;
-    unsigned int raised_count;
-    unsigned int raised_max;
-    unsigned long long names_at;
-    unsigned int used;
-    unsigned long long names_max;
-    int has_code;
-    long long code;
-    int cut;
-} CliRecording;
-
-// A value a frame's name contains as a step was about to run, the name and the value in a capacity of their own
-typedef struct
-{
-    char name[256];
-    char value[2048];
-    int has;
-} CliRecordedValue;
 
 // Where the replay is and what it stops at: the tree, the program, its Python, the recorded run, and the step. Also the
 // breakpoints by file, and whether it stops at raises
@@ -399,8 +320,6 @@ static void cli_replay_stopped_send(const CliRecordingDapReasonCtx *args);
 static int cli_replay_at_breakpoint(const CliRecordingSerialStepCtx *args);
 // whether a step is at a raise, where raises stop the replay (recording_replay.c)
 static int cli_replay_at_raise(const CliRecordingSerialStepCtx *args);
-// a path as the replay compares it, into `key` (recording_replay.c)
-static void cli_replay_key(const CliRecordingPathCtx *args);
 // the full path of tree path `relative`, into `full` (recording_replay.c)
 static void cli_replay_full(const CliRecordingRelativeCtx *args);
 // the tree path of frame `serial`'s file, into `path_out`, sized PATH_MAX_LEN, `""` where the recorded run saw
@@ -414,8 +333,6 @@ static unsigned int cli_replay_thread(void);
 static const char *cli_replay_go(const CliRecordingHowCtx *args);
 // frame `serial`, written as a stack frame at `step` (recording_replay.c)
 static void cli_replay_frame_write(const CliRecordingSerialStepCtx *args);
-// whether node `id` of `json` is a whole number from 0 below 2^63, with it into `value` (recording_replay.c)
-static int cli_replay_integer(const CliRecordingJsonCtx *args);
 // the frame that `id` names, or the innermost where it names none or one that is not there (recording_replay.c)
 static unsigned int cli_replay_frame_get(const CliRecordingJsonCtx *args);
 
@@ -475,13 +392,6 @@ struct CliRecordingIndexCtx
     unsigned int index;
 };
 
-struct CliRecordingJsonCtx
-{
-    const Json *json;
-    unsigned int id;
-    unsigned long long *value;
-};
-
 struct CliRecordingCtx
 {
     unsigned long long at_u64;
@@ -499,12 +409,6 @@ struct CliRecordingHowCtx
 {
     const char *how;
     unsigned int *step_pointer;
-};
-
-struct CliRecordingPathCtx
-{
-    const char *path;
-    char *key;
 };
 
 struct CliRecordingDapReasonCtx
@@ -664,19 +568,6 @@ EMBED_TABLE_STORAGE CliRecordingJsonNs cli_recording_json_internal EMBED_UNUSED 
 // the replay, one for the process, fixed outside the pool from the first replay begun or recorded run read
 // (recording_replay.c)
 static CliReplay *s_cli_replay;
-
-// a path of the tree as the replay compares it: whole, with one type of slash, and without case on Windows, into `key`
-static void cli_replay_key(const CliRecordingPathCtx *args)
-{
-    VerbaLinea out = {args->key, PATH_MAX_LEN, 0ULL};
-    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &out, .text = args->path, .from = '\\',
-                     .to = '/');
-    if (system_facts()->case_folded)
-    {
-        EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->key, .size = out.at);
-    }
-    mmgr_line_finish(&out);
-}
 
 // the full path of the file at tree path `relative`, joined a part at a time, into `full`
 static void cli_replay_full(const CliRecordingRelativeCtx *args)
@@ -994,28 +885,6 @@ static void cli_replay_frame_write(const CliRecordingSerialStepCtx *args)
 // the frames located at a step, each its number and the step of its line then
 static unsigned int s_stack[512][2];
 
-// whether node `id` of `json` is a whole number at least 0 and below 2^63, and it into `value`
-static int cli_replay_integer(const CliRecordingJsonCtx *args)
-{
-    unsigned long long *value = args->value;
-    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                                        .node = args->id, .type = CFG_JSON_NUMBER)
-                                 ? args->json->text + args->json->node[args->id].text
-                                 : NULL;
-    const unsigned long long length = (text != NULL) ? args->json->node[args->id].length : 0ULL;
-    int whole = (length > 0ULL) && (length <= 19ULL);
-    *value = 0ULL;
-    unsigned long long at = 0ULL;
-    while (whole && (at < length))
-    {
-        // Explicit cast reads the byte as its code point
-        whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]});
-        *value = (*value * 10ULL) + (unsigned long long)(text[at] - '0');
-        at += 1ULL;
-    }
-    return whole && (*value <= 9223372036854775807ULL);
-}
-
 // the frame `id` names, a node of the request's arguments, or the innermost where it names none or one not located
 static unsigned int cli_replay_frame_get(const CliRecordingJsonCtx *args)
 {
@@ -1038,69 +907,12 @@ static unsigned int cli_replay_frame_get(const CliRecordingJsonCtx *args)
 // raises in one movable cell that the replay owns, with the lines they came from. Also what the replay reads of it by
 // index. That is a step, a frame, a step by frame, a file, a thread, a raise, a name and a line record
 
-// The counts that a recorded run's lines give by their types, read off the text before the code reads the lines whole.
-// That is the steps, and the frames by the largest number that a call or a line names. Also the files by the largest
-// number that a file record names, the threads and the raises
-typedef struct
-{
-    unsigned int steps;
-    unsigned int frames;
-    unsigned int files;
-    unsigned int threads;
-    unsigned int raises;
-} ReadCounts;
-
-// the max bytes of one line of the recorded run that the code reads
-#define CLI_RECORDING_LINE_TEXT (1ULL << 20u)
-
-// The tables of a recorded run during its read, in a cell of the read's own, with the text of the lines in another.
-// That is each table's start, and where each stands from the cell's start, which the run's cell keeps. The code writes
-// the tables and the text into the run's movable cell when the read ends
-typedef struct
-{
-    unsigned char *cell;
-    unsigned long long bytes;
-    CliRecordedStep *steps;
-    unsigned int *by_frame;
-    CliRecordedFrame *frames;
-    unsigned int *files;
-    unsigned long long *thread_ids;
-    unsigned int *thread_names;
-    CliRecordedRaise *raised;
-    char *names;
-    char *text;
-    unsigned long long size;
-} ReadWork;
-
 // each thread's stack of frames during the read of a recorded run, in a cell of its own of `s_capacities` frames. Also
 // its depth, and whether it has one. The code gives each cell back once it read the run
 static unsigned int *s_stacks[CLI_RECORDING_THREADS];
 static unsigned int s_capacities[CLI_RECORDING_THREADS];
 static unsigned int s_depths[CLI_RECORDING_THREADS];
 static int s_has_stack[CLI_RECORDING_THREADS];
-
-typedef struct
-{
-    const char *text;
-    unsigned long long size;
-    unsigned long long at;
-    ReadCounts *counts;
-    unsigned char **at_u8s;
-    unsigned long long *part_at;
-    unsigned long long bytes;
-    CliRecording *recording;
-    Json *json;
-    unsigned int record;
-    unsigned int at_u32;
-    int slashed;
-    const char *word_text;
-    unsigned int thread;
-    unsigned int serial;
-    int *found;
-    void *dst;
-    unsigned long long offset;
-    ReadWork *work;
-} RecordingReadCtx;
 
 // the `bytes` of the recorded run's cell at `offset`, read into `dst`, which stays zero where the run has no cell
 EMBED_INLINE void part_read(const RecordingReadCtx *args)
@@ -1187,148 +999,6 @@ static const char *cli_recording_name(const CliRecordingAtFramesCtx *args)
     return out;
 }
 
-// the whole number written at `at` of `size` bytes of `text`, read up to its first character that is no digit. Returns
-// the number, or all ones where the text holds none or it passes an unsigned int
-EMBED_INLINE unsigned int read_digits(const RecordingReadCtx *args)
-{
-    const char *text = args->text;
-    unsigned long long size = args->size;
-    unsigned long long at = args->at;
-    unsigned long long value = 0ULL;
-    unsigned long long digits = 0ULL;
-    unsigned long long end = at;
-    value = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = at, .size = size, .end = &end);
-    digits = end - at;
-    return ((digits == 0ULL) || (value > 0xffffffffULL)) ? 0xffffffffu : (unsigned int)value;
-}
-
-// the counts of `size` bytes of `text`: each line's type is the word its array opens with, and the number after it
-// where the type takes one
-EMBED_INLINE void read_on_count(const RecordingReadCtx *args)
-{
-    const char *text = args->text;
-    unsigned long long size = args->size;
-    ReadCounts *counts = args->counts;
-    static const char *const s_types[5] = {"[\"line\",", "[\"call\",", "[\"file\",", "[\"thread\",", "[\"raise\","};
-    *counts = (ReadCounts){0u, 0u, 0u, 0u, 0u};
-    for (unsigned long long at = 0ULL; at < size;)
-    {
-        const unsigned long long end =
-            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size).stop;
-        for (unsigned int type = 0u; type < 5u; type += 1u)
-        {
-            const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_types[type], .cap = POOL_BYTES});
-            if ((end - at < length) ||
-                (memor.cmp(&(MemoriaCfg){.src = text + at, .other = s_types[type], .bytes = (embed_word)length}) != 0))
-            {
-                continue;
-            }
-            const unsigned int number =
-                EMBED_CALL(read_digits, RecordingReadCtx, .text = text, .size = end, .at = at + length);
-            const unsigned int named = (number == 0xffffffffu) ? 0u : (number + 1u);
-            counts->steps += (type == 0u) ? 1u : 0u;
-            counts->frames = ((type <= 1u) && (named > counts->frames)) ? named : counts->frames;
-            counts->files = ((type == 2u) && (named > counts->files)) ? named : counts->files;
-            counts->threads += (type == 3u) ? 1u : 0u;
-            counts->raises += (type == 4u) ? 1u : 0u;
-            break;
-        }
-        at = end + 1ULL;
-    }
-}
-
-// the next part of the work cell, `bytes` long, taken from `*at`, with its start on a word's boundary. Its place from
-// the cell's start goes into `*part_at`. Returns its start
-EMBED_INLINE void *read_part(const RecordingReadCtx *args)
-{
-    unsigned char **at = args->at_u8s;
-    void *const part = *at;
-    *args->part_at = (unsigned long long)(*at - args->work->cell);
-    *at += (args->bytes + 7ULL) & ~7ULL;
-    return part;
-}
-
-// the work cell taken for the counts of its `size` bytes of `text`, with its parts set into it. The frames and files
-// are zero, and the names are one empty name. The code keeps each part's place on the recorded run. Returns 1, or 0
-// with no tables in the read
-EMBED_INLINE int read_work_alloc(const RecordingReadCtx *args)
-{
-    CliRecording *const recording = args->recording;
-    ReadCounts counts;
-    EMBED_CALL(read_on_count, RecordingReadCtx, .text = args->text, .size = args->size, .counts = &counts);
-    const unsigned long long bytes =
-        ((unsigned long long)counts.steps * (sizeof(CliRecordedStep) + sizeof(unsigned int))) +
-        ((unsigned long long)counts.frames * sizeof(CliRecordedFrame)) +
-        ((unsigned long long)counts.files * sizeof(unsigned int)) +
-        ((unsigned long long)counts.threads * (sizeof(unsigned long long) + sizeof(unsigned int))) +
-        ((unsigned long long)counts.raises * sizeof(CliRecordedRaise)) + args->size + 1ULL + (8ULL * 8ULL);
-    // the tables last the read alone, which writes them into the recording's cell as it ends
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_debug_owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    unsigned char *at = cell;
-    args->work->cell = cell;
-    args->work->bytes = bytes;
-    args->work->steps =
-        EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->steps_at,
-                   .bytes = (unsigned long long)counts.steps * sizeof(CliRecordedStep));
-    recording->step_max = counts.steps;
-    args->work->by_frame =
-        EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->by_frame_at,
-                   .bytes = (unsigned long long)counts.steps * sizeof(unsigned int));
-    args->work->frames =
-        EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->frames_at,
-                   .bytes = (unsigned long long)counts.frames * sizeof(CliRecordedFrame));
-    recording->frame_max = counts.frames;
-    args->work->files =
-        EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->files_at,
-                   .bytes = (unsigned long long)counts.files * sizeof(unsigned int));
-    recording->file_max = counts.files;
-    args->work->thread_ids =
-        EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->thread_ids_at,
-                   .bytes = (unsigned long long)counts.threads * sizeof(unsigned long long));
-    args->work->thread_names = EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at,
-                                          .part_at = &recording->thread_names_at,
-                                          .bytes = (unsigned long long)counts.threads * sizeof(unsigned int));
-    recording->thread_max = counts.threads;
-    args->work->raised =
-        EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at, .part_at = &recording->raised_at,
-                   .bytes = (unsigned long long)counts.raises * sizeof(CliRecordedRaise));
-    recording->raised_max = counts.raises;
-    args->work->names = EMBED_CALL(read_part, RecordingReadCtx, .work = args->work, .at_u8s = &at,
-                                   .part_at = &recording->names_at, .bytes = args->size + 1ULL);
-    recording->names_max = args->size + 1ULL;
-    memor.set(&(MemoriaCfg){
-        .dst = args->work->frames, .val = 0, .bytes = (embed_word)counts.frames * sizeof(CliRecordedFrame)});
-    memor.set(
-        &(MemoriaCfg){.dst = args->work->files, .val = 0, .bytes = (embed_word)counts.files * sizeof(unsigned int)});
-    args->work->names[0] = '\0';
-    recording->used = 1u;
-    return 1;
-}
-
-// the `size` bytes of `text`, one line of the recorded run, read into `json`, a tree sized to it. Returns its array, or
-// JSON_NONE where the line is none or passes the max that a line holds
-EMBED_INLINE unsigned int record_read(const RecordingReadCtx *args)
-{
-    Json *const json = args->json;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea unread = {why, sizeof(why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
-               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int root = (args->size <= CLI_RECORDING_LINE_TEXT)
-                                  ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                               .json = json, .text = args->text, .size = args->size, .nodes_more = 0u,
-                                               .text_more = 0ULL, .err_msg = &unread, .owner = g_debug_owner)
-                                  : JSON_NONE;
-    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = root,
-                      .type = CFG_JSON_ARRAY)
-               ? root
-               : JSON_NONE;
-}
-
 static void cli_recording_record(const CliRecordingCtx *args)
 {
     Json *const json = args->json;
@@ -1354,35 +1024,8 @@ static void cli_recording_record(const CliRecordingCtx *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = recording->cell, .offset = recording->text_at + args->at_u64, .dst = line, .bytes = length});
     line[length] = '\0';
-    *args->record = EMBED_CALL(record_read, RecordingReadCtx, .json = json, .text = line, .size = length);
+    *args->record = EMBED_CALL(replay_record_read, RecordingReadCtx, .json = json, .text = line, .size = length);
     g_platform_guard->buf_release(line, g_debug_owner);
-}
-
-// the whole number at place `at` of a record, 0 where it contains none
-EMBED_INLINE unsigned long long read_number(const RecordingReadCtx *args)
-{
-    const Json *const json = args->json;
-    const unsigned int node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                                         .array = args->record, .index = args->at_u32);
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = node,
-                    .type = CFG_JSON_NUMBER))
-    {
-        return 0ULL;
-    }
-    const char *const text = json->text + json->node[node].text;
-    unsigned long long value = 0ULL;
-    for (unsigned long long character = 0ULL; character < json->node[node].length; character += 1ULL)
-    {
-        const unsigned long long digit = (unsigned long long)(text[character] - '0');
-        // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[character]})) ||
-            (value > (~0ULL - digit) / 10ULL))
-        {
-            return 0ULL;
-        }
-        value = (value * 10ULL) + digit;
-    }
-    return value;
 }
 
 // the text at place `at` of a record put in the names: its place there, the names' first, empty, where it contains none
@@ -1409,23 +1052,12 @@ EMBED_INLINE unsigned int read_by_name(const RecordingReadCtx *args)
     return place;
 }
 
-// whether the text at place `at` of a record is `word`
-EMBED_INLINE int read_type(const RecordingReadCtx *args)
-{
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
-                                      .array = args->record, .index = 0u),
-                   .length_pointer = NULL);
-    return (text != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->word_text, .cap = POOL_BYTES}));
-}
-
 // a call read: the frame stored by its number, its thread's stack grown by it where it is not its top
 EMBED_INLINE void read_call(const RecordingReadCtx *args)
 {
     const CliRecording *const recording = &s_cli_replay->recording;
     const unsigned long long serial =
-        EMBED_CALL(read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
+        EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
     if (serial >= recording->frame_max)
     {
         return;
@@ -1435,11 +1067,11 @@ EMBED_INLINE void read_call(const RecordingReadCtx *args)
     const unsigned int last = frame->seen ? frame->last : CLI_RECORDING_NO_STEP;
     *frame = (CliRecordedFrame){EMBED_CALL(read_by_name, RecordingReadCtx, .work = args->work, .json = args->json,
                                            .record = args->record, .at_u32 = 4u, .slashed = 0),
-                                (unsigned int)EMBED_CALL(read_number, RecordingReadCtx, .json = args->json,
+                                (unsigned int)EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json,
                                                          .record = args->record, .at_u32 = 3u),
-                                (unsigned int)EMBED_CALL(read_number, RecordingReadCtx, .json = args->json,
+                                (unsigned int)EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json,
                                                          .record = args->record, .at_u32 = 2u),
-                                (unsigned int)EMBED_CALL(read_number, RecordingReadCtx, .json = args->json,
+                                (unsigned int)EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json,
                                                          .record = args->record, .at_u32 = 5u),
                                 0u,
                                 count,
@@ -1487,7 +1119,7 @@ EMBED_INLINE void read_line(const RecordingReadCtx *args)
 {
     CliRecording *const recording = &s_cli_replay->recording;
     const unsigned long long serial =
-        EMBED_CALL(read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
+        EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
     if ((serial >= recording->frame_max) || (recording->step_count == recording->step_max))
     {
         recording->cut = recording->cut || (recording->step_count == recording->step_max);
@@ -1508,7 +1140,7 @@ EMBED_INLINE void read_line(const RecordingReadCtx *args)
     frame->last = recording->step_count;
     args->work->steps[recording->step_count] =
         (CliRecordedStep){args->at, (unsigned int)serial,
-                          (unsigned int)EMBED_CALL(read_number, RecordingReadCtx, .json = args->json,
+                          (unsigned int)EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json,
                                                    .record = args->record, .at_u32 = 2u),
                           depth};
     recording->step_count += 1u;
@@ -1519,7 +1151,7 @@ EMBED_INLINE void read_return(const RecordingReadCtx *args)
 {
     const CliRecording *const recording = &s_cli_replay->recording;
     const unsigned long long serial =
-        EMBED_CALL(read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
+        EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
     const unsigned int thread =
         ((serial < recording->frame_max) && args->work->frames[serial].seen) ? args->work->frames[serial].thread : 0u;
     int found = 0;
@@ -1536,7 +1168,7 @@ EMBED_INLINE void read_raise(const RecordingReadCtx *args)
 {
     CliRecording *const recording = &s_cli_replay->recording;
     const unsigned long long serial =
-        EMBED_CALL(read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
+        EMBED_CALL(replay_read_number, RecordingReadCtx, .json = args->json, .record = args->record, .at_u32 = 1u);
     const CliRecordedFrame *const frame = (serial < recording->frame_max) ? &args->work->frames[serial] : NULL;
     unsigned int step;
     if ((frame != NULL) && frame->seen && (frame->last != CLI_RECORDING_NO_STEP))
@@ -1588,14 +1220,6 @@ static void read_stacks_released(void)
     }
 }
 
-// the read's cells given back
-static void read_work_released(const RecordingReadCtx *args)
-{
-    g_platform_guard->buf_release(args->work->cell, g_debug_owner);
-    g_platform_guard->buf_release(args->work->text, g_debug_owner);
-    memor.set(&(MemoriaCfg){.dst = args->work, .val = 0, .bytes = sizeof(*args->work)});
-}
-
 static void cli_recording_let_go(void)
 {
     if (s_cli_replay == NULL)
@@ -1620,10 +1244,10 @@ EMBED_INLINE void read_store(const RecordingReadCtx *args)
 {
     CliRecording *const recording = &s_cli_replay->recording;
     Json *const json = args->json;
-    if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "file"))
+    if (EMBED_CALL(replay_read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "file"))
     {
         const unsigned long long file =
-            EMBED_CALL(read_number, RecordingReadCtx, .json = json, .record = args->record, .at_u32 = 1u);
+            EMBED_CALL(replay_read_number, RecordingReadCtx, .json = json, .record = args->record, .at_u32 = 1u);
         for (; (recording->file_count <= file) && (recording->file_count < recording->file_max);
              recording->file_count += 1u)
         {
@@ -1635,37 +1259,39 @@ EMBED_INLINE void read_store(const RecordingReadCtx *args)
                                                  .record = args->record, .at_u32 = 2u, .slashed = 1);
         }
     }
-    else if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "thread") &&
+    else if (EMBED_CALL(replay_read_type, RecordingReadCtx, .json = json, .record = args->record,
+                        .word_text = "thread") &&
              (recording->thread_count < recording->thread_max))
     {
         args->work->thread_ids[recording->thread_count] =
-            EMBED_CALL(read_number, RecordingReadCtx, .json = json, .record = args->record, .at_u32 = 1u);
+            EMBED_CALL(replay_read_number, RecordingReadCtx, .json = json, .record = args->record, .at_u32 = 1u);
         args->work->thread_names[recording->thread_count] =
             EMBED_CALL(read_by_name, RecordingReadCtx, .work = args->work, .json = json, .record = args->record,
                        .at_u32 = 2u, .slashed = 0);
         recording->thread_count += 1u;
     }
-    else if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "call"))
+    else if (EMBED_CALL(replay_read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "call"))
     {
         read_call(args);
     }
-    else if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "line"))
+    else if (EMBED_CALL(replay_read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "line"))
     {
         read_line(args);
     }
-    else if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "return"))
+    else if (EMBED_CALL(replay_read_type, RecordingReadCtx, .json = json, .record = args->record,
+                        .word_text = "return"))
     {
         read_return(args);
     }
-    else if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "raise"))
+    else if (EMBED_CALL(replay_read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "raise"))
     {
         read_raise(args);
     }
-    else if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "cut"))
+    else if (EMBED_CALL(replay_read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "cut"))
     {
         recording->cut = 1;
     }
-    else if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "end"))
+    else if (EMBED_CALL(replay_read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "end"))
     {
         const unsigned int code = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                              .array = args->record, .index = 1u);
@@ -1687,27 +1313,6 @@ EMBED_INLINE void read_store(const RecordingReadCtx *args)
         recording->has_code = whole && (length > (negative ? 1ULL : 0ULL));
         recording->code = negative ? -value : value;
     }
-}
-
-// the tables and the text, written into one movable cell of the recorded run's, with the text after the tables. Returns
-// 1, or 0 where the code cannot take the cell
-EMBED_INLINE int read_stored(const RecordingReadCtx *args)
-{
-    CliRecording *const recording = args->recording;
-    const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(args->work->bytes + args->work->size + 1ULL, g_debug_owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = args->work->cell, .bytes = args->work->bytes});
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = cell, .offset = args->work->bytes, .src = args->work->text, .bytes = args->work->size + 1ULL});
-    recording->cell = cell;
-    recording->text_at = args->work->bytes;
-    recording->size = args->work->size;
-    return 1;
 }
 
 static void cli_recording_read(const CliRecordingPathCtx *args)
@@ -1744,10 +1349,10 @@ static void cli_recording_read(const CliRecordingPathCtx *args)
     memor.set(&(MemoriaCfg){.dst = text + size, .val = 0, .bytes = FILE_SLACK});
     work.text = text;
     work.size = size;
-    if (!EMBED_CALL(read_work_alloc, RecordingReadCtx, .work = &work, .recording = recording, .text = text,
+    if (!EMBED_CALL(replay_read_work_alloc, RecordingReadCtx, .work = &work, .recording = recording, .text = text,
                     .size = size))
     {
-        EMBED_CALL(read_work_released, RecordingReadCtx, .work = &work);
+        EMBED_CALL(replay_read_work_released, RecordingReadCtx, .work = &work);
         return;
     }
     unsigned long long at = 0ULL;
@@ -1756,7 +1361,7 @@ static void cli_recording_read(const CliRecordingPathCtx *args)
         const TextLine line = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
         Json json;
         const unsigned int record =
-            EMBED_CALL(record_read, RecordingReadCtx, .json = &json, .text = text + at, .size = line.stop - at);
+            EMBED_CALL(replay_record_read, RecordingReadCtx, .json = &json, .text = text + at, .size = line.stop - at);
         if (record != JSON_NONE)
         {
             EMBED_CALL(read_store, RecordingReadCtx, .work = &work, .json = &json, .record = record, .at = at);
@@ -1780,11 +1385,11 @@ static void cli_recording_read(const CliRecordingPathCtx *args)
         work.by_frame[frame->last] = step;
         frame->last += 1u;
     }
-    if (!EMBED_CALL(read_stored, RecordingReadCtx, .work = &work, .recording = recording))
+    if (!EMBED_CALL(replay_read_stored, RecordingReadCtx, .work = &work, .recording = recording))
     {
         cli_recording_let_go();
     }
-    EMBED_CALL(read_work_released, RecordingReadCtx, .work = &work);
+    EMBED_CALL(replay_read_work_released, RecordingReadCtx, .work = &work);
 }
 
 // What the replay requests of the read record of a run. That is a frame's names' values at a step,
@@ -1839,45 +1444,6 @@ EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
     g_platform_guard->buf_release(tree.node, g_debug_owner);
 }
 
-// The values stored as the call reads the steps of a frame: a cell of `capacity` of them for `owner`, and how many
-// there are
-typedef struct
-{
-    CliRecordedValue *values;
-    unsigned int capacity;
-    unsigned int count;
-    const CellOwner *owner;
-} CliRecordedValues;
-
-// a change applied to the values stored: the name's value taken out, and its new one put after the rest where it has
-// one
-static void read_value_append(const EachNameValueCfg *args)
-{
-    CliRecordedValues *const recorded = (CliRecordedValues *)args->context;
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; at < recorded->count; at += 1u)
-    {
-        if (!cellul.eq(&(CatenaFinitaCfg){.src = recorded->values[at].name, .other = args->name, .cap = POOL_BYTES}))
-        {
-            recorded->values[count] = recorded->values[at];
-            count += 1u;
-        }
-    }
-    recorded->count = count;
-    // A name cut short would name another variable. The read keeps no value for a change whose name passes its room. A
-    // value is for display alone, and one past its room shows cut to it
-    const int named = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(recorded->values[0].name)}) <
-                      sizeof(recorded->values[0].name);
-    if ((args->value != NULL) && named && (recorded->count < recorded->capacity))
-    {
-        CliRecordedValue *const put = &recorded->values[recorded->count];
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = put->name, .src = args->name, .cap = sizeof(put->name)});
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = put->value, .src = args->value, .cap = sizeof(put->value)});
-        put->has = 1;
-        recorded->count += 1u;
-    }
-}
-
 static unsigned int cli_recording_values(const CliRecordingAtCtx *args)
 {
     CliRecordedValue **reserved = args->reserved;
@@ -1900,7 +1466,8 @@ static unsigned int cli_recording_values(const CliRecordingAtCtx *args)
         {
             break;
         }
-        EMBED_CALL(read_changes, RecordingValuesCtx, .step = step, .each = read_value_append, .context = &recorded);
+        EMBED_CALL(read_changes, RecordingValuesCtx, .step = step, .each = replay_read_value_append,
+                   .context = &recorded);
     }
     // by name, as a stable sort leaves them
     CliRecordedValue *const values = recorded.values;
@@ -1946,27 +1513,6 @@ static unsigned int cli_recording_stack(const CliRecordingAtFramesCtx *args)
     return count;
 }
 
-// The search of one name's history: the name, whether the step at hand changed it and the value it took
-typedef struct
-{
-    const char *name;
-    int found;
-    char value[2048];
-    int has;
-} CliRecordedNeedle;
-
-static void read_on_find(const EachNameValueCfg *args)
-{
-    CliRecordedNeedle *const needle = (CliRecordedNeedle *)args->context;
-    if (!needle->found && (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = needle->name, .cap = POOL_BYTES})))
-    {
-        needle->found = 1;
-        needle->has = (args->value != NULL);
-        (void)cellul.copy(&(CatenaFinitaCfg){
-            .dst = needle->value, .src = (args->value != NULL) ? args->value : "", .cap = sizeof(needle->value)});
-    }
-}
-
 static void cli_recording_history(const CliRecordingSerialCtx *args)
 {
     void (*each)(const EachStepLineValueCfg *) = args->each;
@@ -1984,7 +1530,7 @@ static void cli_recording_history(const CliRecordingSerialCtx *args)
         EMBED_CALL(read_changes, RecordingValuesCtx,
                    .step = EMBED_CALL(cli_recording_index_internal.by_frame, CliRecordingIndexCtx,
                                       .index = frame.first + index),
-                   .each = read_on_find, .context = &needle);
+                   .each = replay_read_on_find, .context = &needle);
         if (!needle.found)
         {
             continue;
@@ -2371,38 +1917,6 @@ int cli_recording_serve(const DapServeCfg *args)
 
 static unsigned int s_existing[512][2];
 
-typedef struct
-{
-    const Json *json;
-    unsigned int arguments;
-    const char *name;
-    unsigned long long *length;
-    VerbaLinea *body;
-    VerbaLinea *err_msg;
-    Dap *dap;
-    const char *command;
-} RecordingAnswerCtx;
-// a string member of the arguments, its text and length, "" where it is none
-EMBED_INLINE const char *answer_text(const RecordingAnswerCtx *args)
-{
-    const Json *json = args->json;
-    const char *name = args->name;
-    unsigned long long *length = args->length;
-    const unsigned int node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                         .object = args->arguments, .name = name);
-    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                        .node = node, .type = CFG_JSON_STRING)
-                                 ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                              .json_read = json, .node = node, .length_pointer = length)
-                                 : NULL;
-    if (text == NULL)
-    {
-        *length = 0ULL;
-        return "";
-    }
-    return text;
-}
-
 EMBED_INLINE void answer_threads(const RecordingAnswerCtx *args)
 {
     const CliRecording *const recording = &s_cli_replay->recording;
@@ -2506,7 +2020,7 @@ EMBED_INLINE int answer_evaluate(const RecordingAnswerCtx *args)
 {
     const Json *json = args->json;
     unsigned long long length = 0ULL;
-    const char *name = EMBED_CALL(answer_text, RecordingAnswerCtx, .json = json, .arguments = args->arguments,
+    const char *name = EMBED_CALL(replay_answer_text, RecordingAnswerCtx, .json = json, .arguments = args->arguments,
                                   .name = "expression", .length = &length);
     const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = name,
                                                .at = 0ULL, .size = length, .set = " \t\n\r");
@@ -2653,8 +2167,8 @@ EMBED_INLINE void answer_history(const RecordingAnswerCtx *args)
     const Json *json = args->json;
     char name[PATH_MAX_LEN];
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(answer_text, RecordingAnswerCtx, .json = json, .arguments = args->arguments,
-                                        .name = "name", .length = &length);
+    const char *const text = EMBED_CALL(replay_answer_text, RecordingAnswerCtx, .json = json,
+                                        .arguments = args->arguments, .name = "name", .length = &length);
     VerbaLinea needle = {name, sizeof(name), 0ULL};
     mmgr_line_put_n(&needle, text, length);
     mmgr_line_finish(&needle);

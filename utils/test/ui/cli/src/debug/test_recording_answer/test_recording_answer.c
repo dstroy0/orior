@@ -40,6 +40,7 @@ static void(cli_replay_stopped_send)(const CliRecordingDapReasonCtx *args);
 #define dap_message s_test_message
 #define cli_replay_stopped_send(args_) cli_replay_stopped_send_source(args_)
 #include "ui/cli/src/debug/recording_replay.c"
+#include "ui/cli/src/debug/recording_replay_read.c"
 #undef cli_replay_stopped_send
 #undef dap_message
 
