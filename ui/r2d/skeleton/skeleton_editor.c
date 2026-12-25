@@ -38,6 +38,7 @@
 #include "skeleton_graph_store.h"
 #include "skeleton_key_mark.h"
 #include "skeleton_media.h"
+#include "skeleton_physics.h"
 #include "skeleton_plot.h"
 #include "skeleton_separate.h"
 #include "skeleton_sequence.h"
@@ -403,8 +404,8 @@ static R2dSkeletonListsShown skeleton_editor_lists_shown(void);
 // of the drag plus 1, and the Timeline FPS that the drag shows. Then comes the part of a frame that the play is past
 // the frame on show, with the sign of its way. The time of its next step follows.
 //
-// Then come the frames that the play passed since its start, which give the time of its physics, and that physics.
-// Last comes the fps of the text at its last read
+// Then come the frames that the play passed since its start, which give the time of its physics. Last comes the fps of
+// the text at its last read
 typedef struct
 {
     unsigned int speed;
@@ -415,10 +416,17 @@ typedef struct
     int played;
     unsigned long long next_ms;
     double frames;
-    Reddo2dPhysics physics;
     double own;
 } SkeletonPlayback;
 static SkeletonPlayback s_playback = {.speed = 100u, .checks = 1u << R2D_SKELETON_PLAYBACK_INTERPOLATED};
+// The physics of the viewport (skeleton_physics.h). `physics_shown` is 1 where the clock of Simulate gives the pose on
+// show, and the pose bake then draws it. The next two are its tick and the time of the next one. The last brings the
+// constraint `constraint` to rest in the viewport and in the Preview, or each one with REDDO2D_NONE
+static R2dSkeletonPhysics s_physics = {.checks = 1u << R2D_SKELETON_PHYSICS_SIMULATE};
+static int physics_shown(void);
+static int physics_ticked(unsigned long long now_ms);
+static unsigned long long physics_deadline(void);
+static void physics_rested(unsigned int constraint);
 // The place on show in parts of a frame (dopesheet.h), and the parts after its frame. A play counts whole frames. Then
 // the place as a count of frames, and the place of the key `key` of `skeleton`
 static unsigned int skeleton_editor_place(void);
@@ -1759,6 +1767,8 @@ static void skeleton_editor_frame_read(void)
                              .count = REDDO2D_SLOTS, .room = R2D_SKELETON_OUTLINE_VERTICES);
     editor->outline_count = outlined ? editor->head.outlines : 0u;
     editor->pose_serial += 1ULL;
+    // the physics follows a new pose until it is still again
+    s_physics.still = 0u;
     skeleton_editor_changes_followed();
 }
 
@@ -4967,12 +4977,14 @@ static void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_o
         R2dSkeletonConstraintRow *const row = &shown_out->row[at];
         const int named = rule->type == R2D_SKELETON_CONSTRAINT_NAME;
         const int linking = rule->type == R2D_SKELETON_CONSTRAINT_LINK;
+        const int turning = rule->type == R2D_SKELETON_CONSTRAINT_SWITCH;
         *row = (R2dSkeletonConstraintRow){.label = rule->label,
                                           .type = rule->type,
                                           .text = named ? read->names[rule->value] : s_constraint.texts[at],
                                           // a mode is a small whole number, and a check is 1 or 0
-                                          .lit = linking ? (unsigned int)s_constraint.linked
-                                                         : (unsigned int)(read->values[rule->value] > 0.0),
+                                          .lit = linking   ? (unsigned int)s_constraint.linked
+                                                 : turning ? ((s_physics.checks >> rule->value) & 1u)
+                                                           : (unsigned int)(read->values[rule->value] > 0.0),
                                           .state = constraint_state(rule),
                                           .locked = constraint_locked(rule),
                                           .beside = (rule->flags & R2D_CONSTRAINT_BESIDE) != 0u};
@@ -5242,6 +5254,26 @@ int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args)
     if (rule->type == R2D_SKELETON_CONSTRAINT_LINK)
     {
         s_constraint.linked = !s_constraint.linked;
+        return 0;
+    }
+    if (rule->type == R2D_SKELETON_CONSTRAINT_SWITCH)
+    {
+        s_physics.checks ^= 1u << rule->value;
+        physics_rested(REDDO2D_NONE);
+        return 0;
+    }
+    if (rule->type == R2D_SKELETON_CONSTRAINT_KEY)
+    {
+        // Reset takes each selected constraint
+        const unsigned long long picks =
+            (rule->value == R2D_CONSTRAINT_RESET_ALL) ? ~0ULL : skeleton_editor_constraint_picks();
+        for (unsigned int at = 0u; at < s_physics.constraints; at += 1u)
+        {
+            if (((picks >> (at % 64u)) & 1ULL) != 0ULL)
+            {
+                physics_rested(at);
+            }
+        }
         return 0;
     }
     if (constraint_locked(rule))
@@ -13696,7 +13728,12 @@ static int skeleton_editor_advanced(unsigned long long now_ms)
         {
             skeleton_editor_frame_read();
         }
-        return left;
+        const int swings = physics_ticked(now_ms);
+        if (swings)
+        {
+            skeleton_editor_changes_followed();
+        }
+        return left | swings;
     }
     if (now_ms < editor->due_ms)
     {
@@ -13724,15 +13761,16 @@ unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *a
     // the soonest of the times, where each is not 0
     // the sounds of a play that stopped end at once, and the time 1 is long past
     const int sounds = !plays && EMBED_CALL(r2d_skeleton_audio.sounding, R2dSkeletonAudioCfg, .event = 0u);
-    const unsigned long long times[6] = {
+    const unsigned long long times[7] = {
         previewed,
         skeleton_editor_event_deadline(),
         skeleton_editor_picture_deadline(),
         skeleton_editor_outline_deadline(),
         sounds ? 1ULL : 0ULL,
-        EMBED_CALL(r2d_skeleton_toast.deadline, R2dSkeletonToastCfg, .shown_read = &s_toast)};
+        EMBED_CALL(r2d_skeleton_toast.deadline, R2dSkeletonToastCfg, .shown_read = &s_toast),
+        plays ? 0ULL : physics_deadline()};
     unsigned long long soonest = played;
-    for (unsigned int at = 0u; at < 6u; at += 1u)
+    for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         const int sooner = (times[at] != 0ULL) && ((soonest == 0ULL) || (times[at] < soonest));
         soonest = sooner ? times[at] : soonest;
@@ -13795,11 +13833,11 @@ static void play_started(int way, unsigned long long now_ms)
     editor->at = again ? (editor->span.frames - 1u) : editor->at;
     editor->playing = way;
     s_playback.played = 0;
-    // the physics of the play begins at rest
     s_playback.part = 0.0f;
     s_playback.frames = 0.0;
     s_playback.next_ms = now_ms + PLAYBACK_STEP_MS;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_playback.physics, .val = 0, .bytes = sizeof(Reddo2dPhysics));
+    EMBED_CALL(r2d_skeleton_physics.begun, R2dSkeletonPhysicsCfg, .state = &s_physics,
+               .moment = (s_playback.own > 0.0) ? ((double)editor->at / s_playback.own) : 0.0);
     skeleton_editor_frame_read();
     skeleton_editor_event_sounded();
     skeleton_editor_event_passed(now_ms);
@@ -14085,6 +14123,79 @@ static void pose_animated(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, un
     }
 }
 
+static unsigned int physics_mode(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    return EMBED_CALL(r2d_skeleton_physics.mode, R2dSkeletonPhysicsCfg, .state_read = &s_physics,
+                      .animates = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u));
+}
+
+static int physics_shown(void)
+{
+    return physics_mode() == R2D_SKELETON_PHYSICS_CLOCK;
+}
+
+// 1 where the clock of the physics waits. A drag with Compensation works from the pose of its press, and an export
+// takes the pose on show
+static int physics_waits(void)
+{
+    return !physics_shown() || s_compensate.held || s_panes.pane[R2D_SKELETON_PANE_EXPORT].open;
+}
+
+static int physics_ticked(unsigned long long now_ms)
+{
+    return !physics_waits() &&
+           EMBED_CALL(r2d_skeleton_physics.ticked, R2dSkeletonPhysicsCfg, .state = &s_physics, .now_ms = now_ms);
+}
+
+static unsigned long long physics_deadline(void)
+{
+    return physics_waits() ? 0ULL
+                           : EMBED_CALL(r2d_skeleton_physics.deadline, R2dSkeletonPhysicsCfg, .state_read = &s_physics);
+}
+
+// The physics on show taken from the start of the animation of `key` up to its second `moment`, where it is of another
+// frame. Two temporary cells hold the setup pose and the pose of a step, and go back
+static void physics_forwarded(const Reddo2dSkeleton *skeleton, const R2dSkeletonPhysicsKey *key, double moment)
+{
+    if (!EMBED_CALL(r2d_skeleton_physics.wants, R2dSkeletonPhysicsCfg, .state_read = &s_physics, .key = key,
+                    .moment = moment))
+    {
+        return;
+    }
+    Reddo2dPose *const poses = g_platform_guard->temporary_buf_alloc(2u * sizeof(Reddo2dPose), g_skeleton_owner);
+    if (poses != NULL)
+    {
+        pose_animated(skeleton, &poses[0], REDDO2D_NONE, 0.0);
+        EMBED_CALL(r2d_skeleton_physics.forwarded, R2dSkeletonPhysicsCfg, .state = &s_physics, .setup_read = &poses[0],
+                   .pose = &poses[1], .key = key, .moment = moment);
+        g_platform_guard->buf_release(poses, g_skeleton_owner);
+    }
+}
+
+// the world of `pose` with the physics of the viewport, in the animation `animation` or the setup pose
+static void physics_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, unsigned int animation)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int animates = animation != REDDO2D_NONE;
+    const unsigned int mode =
+        EMBED_CALL(r2d_skeleton_physics.mode, R2dSkeletonPhysicsCfg, .state_read = &s_physics, .animates = animates);
+    const R2dSkeletonPhysicsKey key = {.puts = editor->head.puts,
+                                       .skins = s_skins.serial,
+                                       .animation = animation,
+                                       .stepped = (s_playback.checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u};
+    // the frames of an animation are far inside the places of a double
+    const double moment = animates ? (((double)editor->at + (double)s_playback.part) / skeleton->fps) : 0.0;
+    const double frames = s_playback.frames + (double)arith_abs_f32(s_playback.part);
+    if (mode == R2D_SKELETON_PHYSICS_FORWARD)
+    {
+        physics_forwarded(skeleton, &key, moment);
+    }
+    EMBED_CALL(r2d_skeleton_physics.posed, R2dSkeletonPhysicsCfg, .state = &s_physics, .pose = pose, .key = &key,
+               .mode = mode, .way = animates ? editor->playing : 0, .passed = animates ? (frames / skeleton->fps) : 0.0,
+               .moment = moment);
+}
+
 static void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -14110,12 +14221,16 @@ static void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *
         skeleton_editor_sequence_posed(pose);
         skeleton_editor_constraint_posed(pose);
     }
-    // a play between the frames steps its physics, as the bake steps it from frame to frame
-    const int plays = (animation != REDDO2D_NONE) && skeleton_editor_playback_between();
-    const double passed = s_playback.frames + (double)arith_abs_f32(s_playback.part);
-    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose, .physics = plays ? &s_playback.physics : NULL,
-               .physics_mode = plays ? REDDO2D_PHYSICS_UPDATE : REDDO2D_PHYSICS_NONE,
-               .time = plays ? (passed / skeleton->fps) : 0.0);
+    physics_posed(skeleton, pose, animation);
+}
+
+// the pose of `skeleton` on show, which takes the step of the clock of the physics
+static Reddo2dPose *pose_shown_made(const Reddo2dSkeleton *skeleton)
+{
+    s_physics.shows = 1;
+    Reddo2dPose *const pose = skeleton_editor_pose_made(skeleton);
+    s_physics.shows = 0;
+    return pose;
 }
 
 // the timeline of both of each tool
@@ -14221,7 +14336,7 @@ static void pose_bones_kept(const Reddo2dSkeleton *skeleton, const Reddo2dPose *
 static void pose_bones_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
-    Reddo2dPose *const pose = skeleton_editor_pose_made(skeleton);
+    Reddo2dPose *const pose = pose_shown_made(skeleton);
     if (pose == NULL)
     {
         return;
@@ -14256,7 +14371,7 @@ static int pose_sheet_drawn(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     const Reddo2dSkeleton *const skeleton = &editor->pose_sheet.skeleton;
-    Reddo2dPose *const pose = skeleton_editor_pose_made(skeleton);
+    Reddo2dPose *const pose = pose_shown_made(skeleton);
     if (pose == NULL)
     {
         return 0;
@@ -14454,8 +14569,10 @@ static int ghosts_poses(float frame)
     const SkeletonEditor *const editor = &s_skeleton_editor;
     const int stepped = ((s_playback.checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u) != 0u;
     const int skins = editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN);
-    return stepped || skins || skeleton_editor_skinned() || (s_skins.count != 0u) || skeleton_editor_slots_hidden() ||
-           ghosts_boned() || (frame != arith_floor_f32(frame)) || (frame >= (float)editor->span.frames);
+    // a ghost shows no physics, and the bake of the servers has it
+    return stepped || skins || (s_physics.sprung != 0ULL) || skeleton_editor_skinned() || (s_skins.count != 0u) ||
+           skeleton_editor_slots_hidden() || ghosts_boned() || (frame != arith_floor_f32(frame)) ||
+           (frame >= (float)editor->span.frames);
 }
 
 // The pose bake open for the ghosts, begun where it is not. 1 where it is open
@@ -15076,7 +15193,7 @@ static void skeleton_editor_changes_followed(void)
     // A pose bake of an older put of the file reads the text again. With Hide viewport skin bones off, each bone is
     // active, and the pose bake shows the attachments of the skin bones
     const int posing = changes || skeleton_editor_skinned() || (s_skins.count != 0u) ||
-                       skeleton_editor_playback_posing() || skeleton_editor_mesh_viewed() ||
+                       skeleton_editor_playback_posing() || physics_shown() || skeleton_editor_mesh_viewed() ||
                        skeleton_editor_slots_hidden() || skeleton_editor_picture_viewed() ||
                        (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
     // the ghosts keep the pose bake open where they show poses that the bake does not have
@@ -15813,8 +15930,18 @@ static void preview_read(void)
     }
     preview_names_found();
     preview_posed();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &preview->physics, .val = 0u, .bytes = sizeof(Reddo2dPhysics));
+    EMBED_CALL(r2d_skeleton_physics.rested, R2dSkeletonPhysicsCfg, .physics = &preview->physics,
+               .constraint = REDDO2D_NONE);
     preview->first = 0u;
+}
+
+static void physics_rested(unsigned int constraint)
+{
+    EMBED_CALL(r2d_skeleton_physics.rested, R2dSkeletonPhysicsCfg, .state = &s_physics, .physics = &s_physics.physics,
+               .constraint = constraint);
+    EMBED_CALL(r2d_skeleton_physics.rested, R2dSkeletonPhysicsCfg, .physics = &s_preview.physics,
+               .constraint = constraint);
+    skeleton_editor_frame_read();
 }
 
 static int skeleton_editor_previewed(unsigned long long now_ms)
@@ -19126,6 +19253,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     SkeletonEditor *const editor = &s_skeleton_editor;
     skeleton_editor_skins_followed(skeleton);
     s_playback.own = skeleton->fps;
+    EMBED_CALL(r2d_skeleton_physics.followed, R2dSkeletonPhysicsCfg, .state = &s_physics, .skeleton_read = skeleton);
     // the tree takes the place of the active skin plus 1, and 0 for none
     const unsigned int skin = skeleton_editor_skin_of(skeleton);
     const unsigned int active = (skin != REDDO2D_NONE) ? (skin + 1u) : 0u;

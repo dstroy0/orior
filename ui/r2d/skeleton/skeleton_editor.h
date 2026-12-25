@@ -2077,7 +2077,9 @@ EMBED_TABLE_STORAGE R2dSkeletonFilesNs r2d_skeleton_files EMBED_UNUSED = {
 };
 
 // A press on the row `at` of the properties of the picked constraint: a check, the word `to` of a choice, Match, or
-// Link sliders. 1 where the text changed (skeleton_editor.c). The next three are in that file too
+// Link sliders. Reset and Reset All bring the physics of the viewport and of the Preview to rest. Simulate and
+// Deterministic turn how the viewport takes the physics. 1 where the text changed (skeleton_editor.c). The next three
+// are in that file too
 int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args);
 // The bones or the target of the name in the row `at`. The bones become the selection. The answer is the line of the
 // first one from 1, 0 for none

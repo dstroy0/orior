@@ -806,9 +806,19 @@ rotate mix. Global of a physics constraint takes the value from the skeleton.
 
 In setup mode a change writes the statement of the constraint, and a value at its default has no key there. In animate
 mode a value with a timeline takes a change that no key holds. Its key button, `K` and Auto Key key each value of the
-timeline. Reset of a physics constraint has a key button alone, and so has Reset All, which keys
-each physics constraint. The wheel moves the rows where the Inspector has no room
-for them.
+timeline. The wheel moves the rows where the Inspector has no room for them.
+
+Reset brings the selected physics constraints to rest in the viewport and in the Preview. Reset All does so for each
+physics constraint. The key button of each of the two puts a `reset` key.
+
+Simulate and Deterministic say how the viewport shows the physics, and the text does not hold them.
+
+- With Simulate, the physics goes on in time, in setup mode too. It follows a play, a drag and a new frame.
+- With Deterministic, animate mode shows the physics of a play from the frame 0 to the frame on show. Thus a frame
+  has one pose. A long animation takes more time for each frame.
+- With no Simulate, animate mode does the same, and setup mode shows no physics.
+
+The ghosts show no physics.
 
 New IK Constraint, New Transform Constraint, New Path Constraint and New Physics Constraint stand in the Inspector for
 the selected bones in setup mode (`skeleton_editor.c`). The next press on a bone, in the tree or in the viewport,

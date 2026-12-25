@@ -8,6 +8,7 @@
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/text/text.h"
+#include "skeleton_physics.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -132,10 +133,15 @@ static const R2dSkeletonConstraintRule s_physics_rows[] = {
     {"Reset", R2D_SKELETON_CONSTRAINT_KEY, R2D_CONSTRAINT_RESET_ONE, NULL, 1.0, 0.0, 0.0, 0.0, 0.0,
      REDDO2D_TIMELINE_RESET, R2D_CONSTRAINT_BUTTON},
     {"Reset All", R2D_SKELETON_CONSTRAINT_KEY, R2D_CONSTRAINT_RESET_ALL, NULL, 1.0, 0.0, 0.0, 0.0, 0.0,
-     REDDO2D_TIMELINE_RESET, R2D_CONSTRAINT_BUTTON}};
+     REDDO2D_TIMELINE_RESET, R2D_CONSTRAINT_BUTTON},
+    {"Simulate", R2D_SKELETON_CONSTRAINT_SWITCH, R2D_SKELETON_PHYSICS_SIMULATE, NULL, 1.0, 0.0, 1.0, 1.0, 0.0,
+     REDDO2D_NONE, 0u},
+    {"Deterministic", R2D_SKELETON_CONSTRAINT_SWITCH, R2D_SKELETON_PHYSICS_DETERMINISTIC, NULL, 1.0, 0.0, 1.0, 1.0, 0.0,
+     REDDO2D_NONE, R2D_CONSTRAINT_BESIDE}};
 
 #define CONSTRAINT_COUNT(rows_) ((unsigned int)(sizeof(rows_) / sizeof((rows_)[0])))
-_Static_assert(CONSTRAINT_COUNT(s_transform_rows) <= R2D_SKELETON_CONSTRAINT_ROWS,
+_Static_assert((CONSTRAINT_COUNT(s_transform_rows) <= R2D_SKELETON_CONSTRAINT_ROWS) &&
+                   (CONSTRAINT_COUNT(s_physics_rows) <= R2D_SKELETON_CONSTRAINT_ROWS),
                "skeleton_constraint_rule.c: the rows of each kind fit the record on show");
 
 // the rows of each kind of constraint, and their count, in the order of REDDO2D_CONSTRAINT_*
@@ -347,7 +353,8 @@ int r2d_skeleton_constraint_rule_locked(const R2dSkeletonConstraintRuleCfg *args
 {
     const R2dSkeletonConstraintRule *const rule = args->rule;
     const int timed = (rule->timeline != REDDO2D_NONE) && args->animates;
-    const int shows = (rule->type == R2D_SKELETON_CONSTRAINT_NAME) || (rule->type == R2D_SKELETON_CONSTRAINT_LINK);
+    const int shows = (rule->type == R2D_SKELETON_CONSTRAINT_NAME) || (rule->type == R2D_SKELETON_CONSTRAINT_LINK) ||
+                      (rule->type == R2D_SKELETON_CONSTRAINT_SWITCH);
     return !shows && (args->setup ? (rule->type == R2D_SKELETON_CONSTRAINT_KEY) : !timed);
 }
 

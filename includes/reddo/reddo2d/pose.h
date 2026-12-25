@@ -212,6 +212,7 @@ struct Reddo2dPoseCfg
     unsigned int room;
     float *box_out;
     Reddo2dPhysics *physics;
+    Reddo2dPhysics *physics_out;
     unsigned int physics_mode;
     Reddo2dTrackEntry *track;
     double start;
@@ -311,20 +312,27 @@ double reddo2d_track_stepped(const Reddo2dPoseCfg *args);
 // The play of `track` moved to the time `time` as Spine fast forwards its physics. The physics steps from the start of
 // the play at the highest FPS of the physics constraints. Thus the pose at a time is the same for each count of the
 // calls before it. The pose between two steps takes a copy of the state, and the state stays at the step before. The
-// answer is that of `stepped`. One play takes the calls of one of the two alone
+// answer is that of `stepped`. One play takes the calls of one of the two alone.
+//
+// The physics at `time` goes into `physics_out` where it is not NULL
 double reddo2d_track_forwarded(const Reddo2dPoseCfg *args);
+// The constraints of the reset keys of the animation `animation` after the second `start` up to the second `stop`, each
+// brought to rest in `physics` at the time `time`. A `stop` before `start` goes past the end and on from 0
+void reddo2d_track_resets(const Reddo2dPoseCfg *args);
 
 typedef struct
 {
     void (*begun)(const Reddo2dPoseCfg *args);
     double (*stepped)(const Reddo2dPoseCfg *args);
     double (*forwarded)(const Reddo2dPoseCfg *args);
+    void (*resets)(const Reddo2dPoseCfg *args);
 } Reddo2dTrackNs;
-EMBED_TABLE_LAYOUT(Reddo2dTrackNs, begun, stepped, forwarded);
+EMBED_TABLE_LAYOUT(Reddo2dTrackNs, begun, stepped, forwarded, resets);
 EMBED_TABLE_STORAGE Reddo2dTrackNs reddo2d_track EMBED_UNUSED = {
     .begun = reddo2d_track_begun,
     .stepped = reddo2d_track_stepped,
     .forwarded = reddo2d_track_forwarded,
+    .resets = reddo2d_track_resets,
 };
 
 #endif

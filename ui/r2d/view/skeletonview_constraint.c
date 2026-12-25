@@ -137,9 +137,15 @@ static int constraint_property_laid(const SkeletonviewCtx *args)
             EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = shown->row[after].label);
         width = (width - next - gap) / 2;
     }
-    const int shows = (row->type != R2D_SKELETON_CONSTRAINT_KEY) && (width > 0);
-    parts[CONSTRAINT_MAIN] = shows ? (Rect){left, line.y, width, line.height} : (Rect){0, 0, 0, 0};
-    return left + (shows ? (width + gap) : 0);
+    if (row->type == R2D_SKELETON_CONSTRAINT_KEY)
+    {
+        // the label of Reset is its button
+        const int own = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = row->label);
+        parts[CONSTRAINT_MAIN] = (Rect){args->start, line.y, own, line.height};
+        return left;
+    }
+    parts[CONSTRAINT_MAIN] = (width > 0) ? (Rect){left, line.y, width, line.height} : (Rect){0, 0, 0, 0};
+    return left + ((width > 0) ? (width + gap) : 0);
 }
 
 void skeletonview_constraint_laid(const SkeletonviewCtx *args)
@@ -343,7 +349,7 @@ void skeletonview_constraint_draw(const SkeletonviewCtx *args)
             EMBED_CALL(constraint_number_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .at = at,
                        .rect = parts[CONSTRAINT_MAIN]);
         }
-        else if (parts[CONSTRAINT_MAIN].width > 0)
+        else if ((parts[CONSTRAINT_MAIN].width > 0) && (row->type != R2D_SKELETON_CONSTRAINT_KEY))
         {
             const Rect name = parts[CONSTRAINT_MAIN];
             const int pad =

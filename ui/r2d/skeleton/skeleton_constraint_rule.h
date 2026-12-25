@@ -12,8 +12,8 @@
 typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 
 // The types of a row of the properties of a constraint. They are a name of a bone or a `slot`, a check, a number, a
-// choice of words, and a button. Then come the key button of Reset, and Link sliders. The most rows of a constraint
-// follow, and the most words of a choice
+// choice of words, and a button. Then come the button of Reset with its key button, Link sliders, and a check of the
+// viewport, which the text does not hold. The most rows of a constraint follow, and the most words of a choice
 #define R2D_SKELETON_CONSTRAINT_NAME 0u
 #define R2D_SKELETON_CONSTRAINT_CHECK 1u
 #define R2D_SKELETON_CONSTRAINT_NUMBER 2u
@@ -21,6 +21,7 @@ typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 #define R2D_SKELETON_CONSTRAINT_ACT 4u
 #define R2D_SKELETON_CONSTRAINT_KEY 5u
 #define R2D_SKELETON_CONSTRAINT_LINK 6u
+#define R2D_SKELETON_CONSTRAINT_SWITCH 7u
 #define R2D_SKELETON_CONSTRAINT_ROWS 20u
 #define R2D_SKELETON_CONSTRAINT_CHOICES 4u
 

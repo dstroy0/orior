@@ -92,6 +92,13 @@ static void track_resets_passed(const Reddo2dSkeleton *skeleton, const Reddo2dAn
     }
 }
 
+void reddo2d_track_resets(const Reddo2dPoseCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    track_resets_passed(skeleton, &skeleton->animations[args->animation], args->physics, args->start, args->stop,
+                        args->time);
+}
+
 double reddo2d_track_stepped(const Reddo2dPoseCfg *args)
 {
     Reddo2dTrackEntry *const track = args->track;
@@ -104,7 +111,7 @@ double reddo2d_track_stepped(const Reddo2dPoseCfg *args)
                               : ((ahead < animation->duration) ? ahead : animation->duration);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->pose, .src = args->pose_read, .bytes = sizeof(Reddo2dPose));
     EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = args->pose,
-               .animation = track->animation, .time = time);
+               .animation = track->animation, .time = time, .stepped = args->stepped);
     if (args->physics != NULL)
     {
         track_resets_passed(skeleton, animation, args->physics, track->last, time, track->track_time);
@@ -134,7 +141,12 @@ double reddo2d_track_forwarded(const Reddo2dPoseCfg *args)
     const double rate = (args->physics != NULL) ? track_rate(args->pose_read->skeleton) : 0.0;
     if (!(rate > 0.0))
     {
-        return reddo2d_track_stepped(args);
+        const double plain = reddo2d_track_stepped(args);
+        if ((args->physics != NULL) && (args->physics_out != NULL))
+        {
+            *args->physics_out = *args->physics;
+        }
+        return plain;
     }
     Reddo2dPoseCfg step = *args;
     const double last = args->time + TRACK_FORGIVEN;
@@ -148,14 +160,18 @@ double reddo2d_track_forwarded(const Reddo2dPoseCfg *args)
         track->steps += 1u;
         step.time = (double)track->steps / rate;
     }
-    if (here)
-    {
-        return time;
-    }
     Reddo2dPhysics physics = *args->physics;
-    Reddo2dTrackEntry between = *track;
-    step.physics = &physics;
-    step.track = &between;
-    step.time = args->time;
-    return reddo2d_track_stepped(&step);
+    if (!here)
+    {
+        Reddo2dTrackEntry between = *track;
+        step.physics = &physics;
+        step.track = &between;
+        step.time = args->time;
+        time = reddo2d_track_stepped(&step);
+    }
+    if (args->physics_out != NULL)
+    {
+        *args->physics_out = physics;
+    }
+    return time;
 }

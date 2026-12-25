@@ -9718,6 +9718,89 @@ static int constraint_typed(Work *work, const WindowFrame *frame, const char *la
     return key_typed(work, frame, "Enter");
 }
 
+// the place down of the bone `bone` on show
+static float bone_down(unsigned int bone)
+{
+    return shown_read().bones[bone].y0;
+}
+
+// the steps of the view `key` at its deadlines, up to `most` of them or until it has none. 1 where it has none
+static int steps_ended(const char *key, unsigned int most)
+{
+    unsigned long long due = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = key);
+    for (unsigned int at = 0u; (at < most) && (due != 0ULL); at += 1u)
+    {
+        (void)stepped_at(key, due);
+        due = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = key);
+    }
+    return due == 0ULL;
+}
+
+// Simulate and Deterministic of a physics constraint, as Spine gives them. A bone falls in the viewport until the
+// physics is still. Reset lets it fall again. Deterministic shows the physics of a play from the frame 0
+static void simulate_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_swing[] = "skeleton swing\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 48 64\n"
+                                  "fps 10\n"
+                                  "bone root\n"
+                                  "bone root.arm length 20\n"
+                                  "physics sway bone root.arm y 1 gravity 10 damping 0.8\n"
+                                  "animation fall\n"
+                                  "time 0\n"
+                                  "root.translate(px 0 0)\n"
+                                  "time 1\n"
+                                  "root.translate(px 0 0)\n"
+                                  "end\n";
+    file_written("skel/swing.skeleton", s_swing);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/swing.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/swing.skeleton", s_swing, 1ULL);
+    (void)editor_stepped(key, "skel/swing.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "sway"));
+    drawn(raster, work, frame, palette);
+    cli_check((shown_read().constraint.row[constraint_row("Simulate")].lit == 1u) &&
+                  (shown_read().constraint.row[constraint_row("Deterministic")].lit == 0u),
+              "a physics constraint has Simulate on and Deterministic off");
+    const float rest = bone_down(0u);
+    cli_check(steps_ended(key, 4000u) && ((bone_down(1u) - rest) > 9.9f) && ((bone_down(1u) - rest) < 10.1f),
+              "the bone falls in setup mode until the physics is still");
+    cli_check((constraint_pressed(work, frame, "Reset", 0u) == (int)WORK_TAKEN) && (bone_down(1u) == rest) &&
+                  steps_ended(key, 4000u) && ((bone_down(1u) - rest) > 9.9f),
+              "Reset brings the bone to rest, and it falls again");
+    (void)constraint_pressed(work, frame, "Simulate", 0u);
+    cli_check((bone_down(1u) == rest) && steps_ended(key, 1u), "setup mode with no Simulate shows no physics");
+
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "fall"));
+    float places[2][10];
+    for (unsigned int stepped = 0u; stepped < 2u; stepped += 1u)
+    {
+        // the first way takes the frames of the bake, and the second one the poses of the text
+        for (unsigned int at = 0u; at < 10u; at += 1u)
+        {
+            EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = stepped ? (9u - at) : at);
+            places[stepped][stepped ? (9u - at) : at] = bone_down(1u);
+        }
+        EMBED_CALL(r2d_skeleton_playback.checked, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PLAYBACK_STEPPED);
+    }
+    int same = 1;
+    for (unsigned int at = 0u; at < 10u; at += 1u)
+    {
+        const float off = places[0][at] - places[1][at];
+        same = same && (off < 0.001f) && (off > -0.001f);
+    }
+    cli_check(same && (places[0][9] > (rest + 5.0f)), "each frame has one physics from the frame 0, in each order");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "sway"));
+    drawn(raster, work, frame, palette);
+    (void)constraint_pressed(work, frame, "Simulate", 0u);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // The properties of a constraint of each kind, as Spine gives them. Setup mode writes them into the statement. Animate
 // mode holds a value with a timeline as a change, and a key button and K key it
 static void constraints_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
@@ -10913,6 +10996,7 @@ int program_main(int word_count, char **words)
     draw_order_checked(&raster, &work, &frame, palette);
     events_checked(&raster, &work, &frame, palette);
     constraints_checked(&raster, &work, &frame, palette);
+    simulate_checked(&raster, &work, &frame, palette);
     choose_checked(&raster, &work, &frame, palette);
     settings_checked(&raster, &work, &frame, palette);
     bone_shape_checked(&raster, &work, &frame, palette);
