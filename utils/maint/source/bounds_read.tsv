@@ -64,8 +64,8 @@ ui/cli/src/comms/cli_comms.c	cli_comms_listen_run	place.pattern	args->channel	1	
 ui/cli/src/comms/cli_comms.c	comms_traffic_get	made.name	args->channel	1	bounded	28ba2f838131e19d	the send and the transfer, its two callers, check the channel with comms_channel_fits first
 ui/cli/src/comms/interface_client.c	ipc_next	args->channel_out	entry->channel	1	bounded	e86c2741a46ee518	the entry's channel is a bounded line of NAME_MAX_LEN, and the contract and its one caller give that room
 ui/cli/src/comms/interface_client.c	ipc_next	args->from	entry->from	1	bounded	07492503d88674bb	the entry's from is a bounded line of NAME_MAX_LEN, and the contract and its one caller give that room
-ui/cli/src/comms/cli_comms.c	serve_recv	entry->channel	args->channel	1	bounded	7d2417d44918decc	the comms' send refuses a channel past a name's room before it calls a listener
-ui/cli/src/comms/cli_comms.c	serve_recv	entry->from	args->from	1	bounded	60f87e834a0b0ac2	from is the sender's name, a part's name of NAME_MAX_LEN
+ui/cli/src/comms/cli_comms_serve.c	serve_recv	entry->channel	args->channel	1	bounded	7d2417d44918decc	the comms' send refuses a channel past a name's room before it calls a listener
+ui/cli/src/comms/cli_comms_serve.c	serve_recv	entry->from	args->from	1	bounded	60f87e834a0b0ac2	from is the sender's name, a part's name of NAME_MAX_LEN
 ui/cli/src/comms/cli_comms.c	cli_ipc_open_run	args->address	s_ipc_served.address	1	bounded	6c4df229472cb0bb	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
 ui/cli/src/comms/cli_comms.c	cli_ipc_open_run	args->address	s_ipc_served.address	2	bounded	6e330dc8a0a10415	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
 ui/cli/src/databases/db_open.c	cli_db_connect	open->root	args->root	1	bounded	aeec6dbace93fff4	open->root is PATH_MAX_LEN, and the root comes from the window's tree root, a PATH_MAX_LEN room

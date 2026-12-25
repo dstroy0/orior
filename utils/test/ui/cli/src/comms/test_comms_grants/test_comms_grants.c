@@ -9,6 +9,10 @@
 #include "includes/comms/comms.h"
 #include "includes/transfer/transfer.h"
 #include "ui/cli/src/comms/cli_comms.c"
+#include "ui/cli/src/comms/cli_comms_command.c"
+#include "ui/cli/src/comms/cli_comms_grants.c"
+#include "ui/cli/src/comms/cli_comms_serve.c"
+#include "ui/cli/src/comms/cli_comms_view.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

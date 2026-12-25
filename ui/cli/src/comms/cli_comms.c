@@ -23,6 +23,10 @@
 #include "../../../../includes/text/text.h"
 #include "../requests/requests.h"
 
+#include "cli_comms_command.h"
+#include "cli_comms_grants.h"
+#include "cli_comms_serve.h"
+#include "cli_comms_view.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
@@ -143,22 +147,6 @@ void comms_end(void)
     comms_run(cli_comms_end_job, &call);
 }
 
-typedef struct
-{
-    const char *key;
-    const char *const *required;
-    unsigned int count;
-    const CommsPart *part;
-    unsigned int from;
-    unsigned int granted_count;
-    const char *channel;
-    unsigned int traffic_at;
-    const char *from_name;
-    const char *body;
-    unsigned long long size;
-    unsigned int part_at;
-    int refused;
-} CommsCtx;
 // the place of the part of `key`, COMMS_PARTS where it is no part's. The caller runs in a job of the comms
 EMBED_INLINE unsigned int comms_part_get(const CommsCtx *args)
 {
@@ -176,27 +164,6 @@ EMBED_INLINE unsigned int comms_part_get(const CommsCtx *args)
         }
     }
     return COMMS_PARTS;
-}
-
-// whether `channel` is within one of `part`'s grants from `from`, `granted_count` of them
-EMBED_INLINE int comms_granted(const CommsCtx *args)
-{
-    int granted = 0;
-    for (unsigned int grant = 0u; (grant < args->granted_count) && !granted; grant += 1u)
-    {
-        char outer[NAME_MAX_LEN];
-        outer[0] = '\0';
-        if ((args->part->grants != NULL) && ((args->from + grant) < args->part->listens + args->part->send_grants))
-        {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = args->part->grants,
-                                    .offset = (unsigned long long)(args->from + grant) * NAME_MAX_LEN,
-                                    .dst = outer,
-                                    .bytes = NAME_MAX_LEN});
-        }
-        granted = EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = args->channel, .outer = outer);
-    }
-    return granted;
 }
 
 static int cli_comms_register_run(const CommsNameCfg *args)
@@ -350,21 +317,6 @@ int comms_register_persistent(const CommsNameCfg *args)
     CliCommsJobCommsRegisterPersistent call = {args, 0};
     comms_run(cli_comms_register_persistent_job, &call);
     return call.result;
-}
-
-// the first of `required`, `count` of them, that no grant of `part` from `from`, `granted_count` of them, contains
-// within it. NULL where a grant holds each
-EMBED_INLINE const char *comms_beyond(const CommsCtx *args)
-{
-    for (unsigned int at = 0u; at < args->count; at += 1u)
-    {
-        if (!EMBED_CALL(comms_granted, CommsCtx, .part = args->part, .from = args->from,
-                        .granted_count = args->granted_count, .channel = args->required[at]))
-        {
-            return args->required[at];
-        }
-    }
-    return NULL;
 }
 
 static int cli_comms_register_under_run(const CommsNameCfg *args)
@@ -641,13 +593,6 @@ int comms_name_get(const CommsKeyCfg *args)
     CliCommsJobCommsNameGet call = {args, 0};
     comms_run(cli_comms_name_get_job, &call);
     return call.result;
-}
-
-// whether `channel` fits a channel's room. A channel comes off the wire from any part that joined, and every record of
-// the comms holds a channel in a name's room
-EMBED_INLINE int comms_channel_fits(const char *channel)
-{
-    return cellul.len(&(CatenaFinitaCfg){.src = channel, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN;
 }
 
 static int cli_comms_listen_run(const CommsChannelCfg *args)
@@ -1085,284 +1030,7 @@ void comms_transfer(const CommsChannelBytesCfg *args)
 // The catalog's Comms commands run by name. Each runs on the request that the shown view's cursor is
 // in, where it takes one. Thus the window reaches all of them through one entry
 
-// what a command chooses: the view it shows, or none
-#define COMMAND_NO_VIEW 0xffffffffu
-
-// A command of the Comms pane: its name, and the view of the pane it shows, COMMAND_NO_VIEW for none
-typedef struct
-{
-    const char *name;
-    unsigned int view;
-} CommsCommand;
-
-// The shown view: its key and its path, each a copy out of the views table in a buffer of the record's own. NULL where
-// no view shows. Also its cursor's line
-typedef struct
-{
-    const char *key;
-    const char *path;
-    unsigned long long line;
-    char key_text[NAME_MAX_LEN];
-    char path_text[PATH_MAX_LEN];
-} CommsShown;
-
-static const CommsCommand s_commands[] = {
-    {"send-request", COMMS_VIEW_REQUESTS},
-    {"copy-as-curl", COMMAND_NO_VIEW},
-    {"private-environment", COMMAND_NO_VIEW},
-    {"network", COMMS_VIEW_NETWORK},
-    {"network-off", COMMAND_NO_VIEW},
-    {"report-issue", COMMS_VIEW_REPORT},
-    {"remote-rejoin", COMMAND_NO_VIEW},
-    {"remote-copy-address", COMMAND_NO_VIEW},
-    {"input", COMMAND_NO_VIEW},
-    {"comms-channels", COMMS_VIEW_CHANNELS},
-    {"comms-requests", COMMS_VIEW_REQUESTS},
-    {"comms-refresh", COMMAND_NO_VIEW},
-    {"switch-environment", COMMAND_NO_VIEW},
-};
-
-// The environment of the Requests view that the word `<number>` names, 0 for none and 1 for the first. A word that is
-// not a number, or a number past the last environment, chooses nothing
-EMBED_INLINE void command_environment(const CommsCommandCfg *args)
-{
-    if (args->count == 0u)
-    {
-        return;
-    }
-    const char *const word = args->words[0];
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN});
-    unsigned long long end = 0ULL;
-    const unsigned long long number =
-        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
-    if ((size == 0ULL) || (end != size) || (number > (unsigned long long)(0xffffffffu - CLI_REQUESTS_CHOICE_ENV)))
-    {
-        return;
-    }
-    // the number is less than an unsigned int counts past the first environment's choice, and the pane refuses a
-    // number past its last environment
-    EMBED_CALL(cli_requests_pane.env, CliRequestsPaneCfg, .at = CLI_REQUESTS_CHOICE_ENV + (unsigned int)number);
-}
-
-// The input of the fonts that sends the macros of text entry. Its word turns on the input of that name, or `off` turns
-// it off. A notice says the input that is on. With no word, the notice also names the inputs of the loaded fonts
-EMBED_INLINE void command_input(const CommsCommandCfg *args)
-{
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if ((args->count != 0u) &&
-        !EMBED_CALL(plugins_font.input_choose, PluginsFontCfg, .name = args->words[0], .err_msg = &err_msg))
-    {
-        if (mmgr_line_finish(&err_msg) != 0ULL)
-        {
-            notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        }
-        return;
-    }
-    char on[FONT_PROGRAM_NAME];
-    char names[ERR_MSG_MAX_LEN];
-    VerbaLinea listed = {names, sizeof(names), 0ULL};
-    EMBED_CALL(plugins_font.inputs, PluginsFontCfg, .err_msg = &listed, .name_out = on);
-    (void)mmgr_line_finish(&listed);
-    command_line_message_put(&(MessageCfg){.id = (args->count != 0u) ? "plugins-font.input-on" : "plugins-font.inputs",
-                                           .out = &err_msg,
-                                           .names = (const char *const[]){"name", "names"},
-                                           .values = (const char *const[]){on, names},
-                                           .count = 2u});
-    if (mmgr_line_finish(&err_msg) != 0ULL)
-    {
-        notice_post(&(NoticesCfg){.text = why, .failed = 0});
-    }
-}
-
-typedef struct
-{
-    const char *path;
-    VerbaLinea *out;
-    CommsShown *displayed_out;
-} CommsCommandCtx;
-
-// the shown view's key, its path and its cursor's line into `displayed_out`. 1, or 0 where no view shows
-EMBED_INLINE int command_displayed(const CommsCommandCtx *args)
-{
-    CommsShown *const displayed_out = args->displayed_out;
-    const int displayed = editor_view_displayed();
-    if (displayed < 0)
-    {
-        return 0;
-    }
-    // the view displayed is among the views: its key and path copied into the displayed record's own buffers
-    const int named =
-        editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_out->key_text}) &&
-        view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_out->path_text});
-    displayed_out->key = named ? displayed_out->key_text : NULL;
-    displayed_out->path = named ? displayed_out->path_text : NULL;
-    Position cursor = {0ULL, 0ULL};
-    const int placed = (displayed_out->key != NULL) && EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg,
-                                                                  .key = displayed_out->key, .cursor = &cursor);
-    displayed_out->line = cursor.line;
-    return placed && (displayed_out->path != NULL);
-}
-
-// the reader's private environment file beside the file at `path`, written into `out` as its path in the tree. The call
-// makes it where none is. 1, or 0 where it could not
-EMBED_INLINE int command_private(const CommsCommandCtx *args)
-{
-    char written[PATH_MAX_LEN + 8u];
-    VerbaLinea quoted = {written, sizeof(written), 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_requests_text_table.private_init, CliRequestsTextCfg, .root = command_line_root(),
-                    .path = args->path, .out = &quoted, .err_msg = &err_msg) ||
-        !mmgr_line_ok(&quoted))
-    {
-        return 0;
-    }
-    // the call writes the path as a JSON string, with its characters read through a tree of this call alone
-    Json read = {0};
-    const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &read, .text = written,
-                   .size = quoted.at, .err_msg = &err_msg, .owner = g_comms_owner);
-    unsigned long long length = 0ULL;
-    const char *const characters = (root != JSON_NONE)
-                                       ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                    .json_read = &read, .node = root, .length_pointer = &length)
-                                       : NULL;
-    if (characters != NULL)
-    {
-        (void)mmgr_line_put_n(args->out, characters, length);
-    }
-    g_platform_guard->buf_release(read.node, g_comms_owner);
-    return characters != NULL;
-}
-
-int comms_command_run(const CommsCommandCfg *args)
-{
-    unsigned int found = sizeof(s_commands) / sizeof(s_commands[0]);
-    for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
-    {
-        found =
-            cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_commands[at].name, .cap = 32ULL}) ? at : found;
-    }
-    if (found == sizeof(s_commands) / sizeof(s_commands[0]))
-    {
-        return 0;
-    }
-    const CommsCommand *const command = &s_commands[found];
-    const char *const root = command_line_root();
-    // a view chosen, or the layer listed again, reads the layer at once
-    if (command->view != COMMAND_NO_VIEW)
-    {
-        EMBED_CALL(comms_pane.choose, CommsPaneCfg, .view = command->view);
-        (void)EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = root, .displayed = 1, .force = 1);
-        *args->displayed_out = 1;
-    }
-    CommsShown displayed = {NULL, NULL, 0ULL};
-    const int on_view = EMBED_CALL(command_displayed, CommsCommandCtx, .displayed_out = &displayed);
-    switch (found)
-    {
-    case 0u:
-        if (on_view)
-        {
-            (void)EMBED_CALL(cli_requests_pane.send, CliRequestsPaneCfg, .root = root, .path = displayed.path,
-                             .key = displayed.key, .line = displayed.line);
-        }
-        return 1;
-    case 1u:
-        if (on_view)
-        {
-            (void)EMBED_CALL(cli_requests_pane.curl, CliRequestsPaneCfg, .root = root, .path = displayed.path,
-                             .key = displayed.key, .line = displayed.line, .out = args->clipboard);
-        }
-        return 1;
-    case 2u:
-        if (on_view)
-        {
-            (void)EMBED_CALL(command_private, CommsCommandCtx, .path = displayed.path, .out = args->open_out);
-        }
-        return 1;
-    case 4u: {
-        // on or off by its word, else turned from what it is
-        const char *const first_word = (args->count != 0u) ? args->words[0] : "";
-        const int on = cellul.eq(&(CatenaFinitaCfg){.src = first_word, .other = "on", .cap = 8ULL});
-        const int off = cellul.eq(&(CatenaFinitaCfg){.src = first_word, .other = "off", .cap = 8ULL});
-        EMBED_CALL(machine_net.disable, NetCfg, .off = on || (!off && !net_is_disable()));
-        return 1;
-    }
-    case 8u:
-        EMBED_CALL(command_input, CommsCommandCfg, .words = args->words, .count = args->count);
-        return 1;
-    case 11u:
-        (void)EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = root, .displayed = 1, .force = 1);
-        *args->displayed_out = 1;
-        return 1;
-    case 12u:
-        EMBED_CALL(command_environment, CommsCommandCfg, .words = args->words, .count = args->count);
-        return 1;
-    default:
-        return 1;
-    }
-}
-
 // What a grant names: whether it grants a channel, and whether one grant lies within another
-
-int comms_grants(const CommsGrantCfg *args)
-{
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = args->grant, .other = "*", .cap = POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->grant, .other = args->channel, .cap = POOL_BYTES})))
-    {
-        return 1;
-    }
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->grant, .cap = POOL_BYTES});
-    // a grant ending in a slash and a star names every channel under the name before it
-    if ((length < 2u) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = args->grant + length - 2u, .other = "/*", .cap = POOL_BYTES})))
-    {
-        return 0;
-    }
-    const embed_word under = length - 2u;
-    return EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->channel, .other_pointer = args->grant,
-                      .size = under) &&
-           (args->channel[under] == '/');
-}
-
-int comms_within(const CommsInnerCfg *args)
-{
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->outer, .other = "*", .cap = POOL_BYTES}))
-    {
-        return 1;
-    }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->inner, .other = "*", .cap = POOL_BYTES}))
-    {
-        return 0;
-    }
-    char inner_under[NAME_MAX_LEN];
-    char outer_under[NAME_MAX_LEN];
-    const embed_word inner_length = cellul.len(&(CatenaFinitaCfg){.src = args->inner, .cap = POOL_BYTES});
-    const embed_word outer_length = cellul.len(&(CatenaFinitaCfg){.src = args->outer, .cap = POOL_BYTES});
-    const int inner_all =
-        (inner_length >= 2u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->inner + inner_length - 2u, .other = "/*", .cap = POOL_BYTES}));
-    const int outer_all =
-        (outer_length >= 2u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->outer + outer_length - 2u, .other = "/*", .cap = POOL_BYTES}));
-    if (inner_all && !outer_all)
-    {
-        return 0;
-    }
-    if (!inner_all)
-    {
-        return EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = args->outer, .channel = args->inner);
-    }
-    VerbaLinea inner_line = {inner_under, sizeof(inner_under), 0ULL};
-    mmgr_line_put_n(&inner_line, args->inner, inner_length - 2u);
-    mmgr_line_finish(&inner_line);
-    VerbaLinea outer_line = {outer_under, sizeof(outer_under), 0ULL};
-    mmgr_line_put_n(&outer_line, args->outer, outer_length - 2u);
-    mmgr_line_finish(&outer_line);
-    return (cellul.eq(&(CatenaFinitaCfg){.src = inner_under, .other = outer_under, .cap = POOL_BYTES})) ||
-           EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = args->outer, .channel = inner_under);
-}
 
 // The Comms pane as the window reads it. The Channels view lists every part, and every channel that
 // carried or refused a message, each list by name. The CLI writes them as items into one cell. The cell holds the
@@ -1380,33 +1048,6 @@ int comms_within(const CommsInnerCfg *args)
 #define COMMS_COUNTING 64u
 // the bytes of one value in a row's message: a count with its word, or a list of grants or listeners
 #define COMMS_SEGMENT ERR_MSG_MAX_LEN
-
-// An item of the Channels view: its type, and the part's or the channel's place in the layer's tables. Also its name,
-// status and detail as offsets into the text, with their bytes. Last, the first of its messages, how many are under it,
-// and whether it refused a message
-typedef struct
-{
-    unsigned int type;
-    unsigned int index;
-    unsigned long long name;
-    unsigned long long name_length;
-    unsigned long long status;
-    unsigned long long status_length;
-    unsigned long long detail;
-    unsigned long long detail_length;
-    unsigned int message_first;
-    unsigned int messages;
-    int refused;
-} CommsItem;
-
-// A message stored under a channel opened: its sender and its body as offsets into the text and their bytes
-typedef struct
-{
-    unsigned long long from;
-    unsigned long long from_length;
-    unsigned long long body;
-    unsigned long long body_length;
-} CommsMessage;
 
 // The Channels view: its one movable cell. In it are the places of the items, and of the row that each item's row is
 // at, with one more than the items. Also the places of the messages and of the texts, each read out by copy. Then how
@@ -1437,80 +1078,6 @@ typedef struct
 } CommsPane;
 
 static CommsPane s_pane = {.current = COMMS_NONE, .current_row = -1};
-
-typedef struct
-{
-    VerbaLinea *line;
-    unsigned int *order;
-    unsigned int parts;
-    unsigned int channels;
-    CommsItem *item;
-    CommsMessage *message;
-    unsigned int messages_max;
-    unsigned int *messages_out;
-    unsigned long long offset;
-    unsigned long long count;
-    const char *word;
-    const char *words;
-    const CommsPart *part;
-    unsigned int grants_from;
-    unsigned int grants_count;
-    const char *channel;
-    unsigned int at;
-    unsigned int key;
-    char *name_out;
-} CommsViewCtx;
-
-// a counting line's bytes taken and let go, its flushed count the bytes of every text written to it
-static int comms_counted(void *context, const char *bytes, size_t size)
-{
-    (void)context;
-    (void)bytes;
-    (void)size;
-    return 1;
-}
-
-// the place the next text of `line` starts at: the bytes it passed on and those it has
-EMBED_INLINE unsigned long long comms_place(const CommsViewCtx *args)
-{
-    return args->line->flushed + args->line->at;
-}
-
-// `count` written in its message: the message `word` where the count is one, else the message `words`
-EMBED_INLINE void comms_plural(const CommsViewCtx *args)
-{
-    command_line_message_put(&(MessageCfg){.id = (args->count == 1ULL) ? args->word : args->words,
-                                           .out = args->line,
-                                           .number_names = (const char *const[]){"count"},
-                                           .numbers = (const unsigned long long[]){args->count},
-                                           .number_count = 1u});
-}
-
-// `part`'s grants from `grants_from`, `grants_count` of them, written joined by a comma, the word nothing where there
-// are none
-EMBED_INLINE void comms_grants_put(const CommsViewCtx *args)
-{
-    if (args->grants_count == 0u)
-    {
-        mmgr_line_put(args->line, command_line_message("comms-view.nothing"));
-        return;
-    }
-    for (unsigned int at = 0u; at < args->grants_count; at += 1u)
-    {
-        char grant[NAME_MAX_LEN];
-        grant[0] = '\0';
-        if ((args->part->grants != NULL) && ((args->grants_from + at) < args->part->listens + args->part->send_grants))
-        {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = args->part->grants,
-                                    .offset = (unsigned long long)(args->grants_from + at) * NAME_MAX_LEN,
-                                    .dst = grant,
-                                    .bytes = NAME_MAX_LEN});
-        }
-        mmgr_line_put(args->line, (at != 0u) ? ", " : "");
-        mmgr_line_put(args->line, grant);
-    }
-}
 
 // the parts that listen on `channel`, written once each, with a comma between them. The words no part where none does
 EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
@@ -1956,11 +1523,6 @@ EMBED_INLINE unsigned int comms_item_under(const CommsViewCtx *args)
     return low;
 }
 
-void comms_pane_begin(const CommsPaneCfg *args)
-{
-    EMBED_CALL(cli_requests_pane.begin, CliRequestsPaneCfg, .woken = args->woken);
-}
-
 static int cli_comms_pane_step_run(const CommsPaneCfg *args)
 {
     int listed = 0;
@@ -2318,27 +1880,9 @@ const char *comms_pane_summary(const CommsPaneCfg *args)
     return job.out;
 }
 
-const char *comms_pane_label(const CommsPaneCfg *args)
-{
-    static const char *const s_labels[COMMS_READ] = {"comms.channels", "comms.requests", "comms.network",
-                                                     "comms.report", "comms.refresh"};
-    const unsigned int place = args->at - COMMS_CHOOSE;
-    const char *const label =
-        ((args->at >= COMMS_CHOOSE) && (place < COMMS_READ)) ? command_line_message(s_labels[place]) : "";
-    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 256ULL});
-    return label;
-}
-
 // The interface's container side. That is the processes that join, each in a place of its own. Each
 // has a thread that reads what it asks and a thread that sends it what it gets. The messages on its channels go in a
 // queue between them. A body past the capacity of a queued message goes in a region of the transfer layer
-
-// the channel `channel` listened on for the joined process: 1, or 0 with why given (cli_comms.c)
-static int comms_ipc_listen_request(const IpcServeChannelCfg *args);
-// a refusal answered, `size` bytes of why: 1, or 0 where its end is broken (cli_comms.c)
-static int comms_ipc_reject(const IpcServeErrorCfg *args);
-// an answer of `size` bytes passed to the writer of its end: 1, or 0 where its end is broken (cli_comms.c)
-static int comms_ipc_answer(const IpcServeCfg *args);
 
 // what a joined process requests, a frame at a time, answered until its end breaks (cli_comms.c)
 static void comms_ipc_requests_serve(const IpcServeCfg *args);
@@ -2387,163 +1931,6 @@ static embed_atomic_u32 s_place_ticket;
 // the listener that the interface joins through
 static IpcListener s_listener;
 
-typedef struct
-{
-    IpcJoined *joined;
-    const char *bytes;
-    unsigned long long size;
-    const char *why;
-    IpcEntry *entry;
-    const char *key;
-    const char *name;
-} InterfaceServeCtx;
-// an answer passed to the writer of the process's end, once the one before it went: 1, or 0 where its end is broken
-EMBED_INLINE int serve_answer(const InterfaceServeCtx *args)
-{
-    IpcJoined *const joined = args->joined;
-    for (;;)
-    {
-        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &joined->queue_wake);
-        if (EMBED_ATOMIC_LOAD(&joined->sending) == 0u)
-        {
-            return 0;
-        }
-        if (EMBED_ATOMIC_LOAD(&joined->answer_waits) == 0u)
-        {
-            break;
-        }
-        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &joined->queue_wake, .seen = seen);
-    }
-    const unsigned long long size = (args->size < IPC_SERVE_ANSWER) ? args->size : IPC_SERVE_ANSWER;
-    memor.cpy(&(MemoriaCfg){.dst = joined->answer, .src = args->bytes, .bytes = (embed_word)size});
-    joined->answer_size = size;
-    EMBED_ATOMIC_STORE(&joined->answer_waits, 1u);
-    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &joined->queue_wake);
-    return 1;
-}
-
-// a refusal answered, with the reason given
-EMBED_INLINE int serve_reject(const InterfaceServeCtx *args)
-{
-    char answer[ERR_MSG_MAX_LEN + 8u];
-    VerbaLinea out = {answer, sizeof(answer), 0ULL};
-    mmgr_line_ch(&out, IPC_TYPE_REFUSED);
-    mmgr_line_put_n(&out, args->why, args->size);
-    return EMBED_CALL(serve_answer, InterfaceServeCtx, .joined = args->joined, .bytes = out.out, .size = out.at);
-}
-
-// A message on a channel that the process listens on, which any thread puts in its queue. The code takes a ticket and
-// gets its position before it writes and pushes the entry. Returns 1, 0 where the process no longer exists, or -1
-// where every position is in flight
-static int serve_recv(const CommsRecvCfg *args)
-{
-    unsigned long long size = args->size;
-    IpcJoined *const joined = (IpcJoined *)args->context;
-    if (EMBED_ATOMIC_LOAD(&joined->read_state) == 0u)
-    {
-        return 0;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    Region region;
-    const int has_region = (size > IPC_ENTRY_BODY);
-    if (has_region && !EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &region,
-                                  .bytes = args->body, .size = size, .err_msg = &err_msg))
-    {
-        return -1;
-    }
-    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&joined->claimed, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
-    IpcEntry *const entry = &joined->entries[ticket & (IPC_ENTRIES - 1u)];
-    // Explicit cast carries the entry's address as the pass's entry
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)entry;
-    embed_word seen = 0u;
-    // the queue grants the position once it sends and releases the entry a lap before it. This thread sleeps on the
-    // queue's wake until then. The code lets go a message that comes once a thread of the place ended
-    for (;;)
-    {
-        const unsigned int room = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &joined->queue_wake);
-        if (ticket_order_room(&joined->ring, ticket) &&
-            EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &joined->turnstiles, address,
-                       &joined->ring, stamp, &seen))
-        {
-            break;
-        }
-        if (EMBED_ATOMIC_LOAD(&joined->going) != 2u)
-        {
-            if (has_region)
-            {
-                EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &region);
-            }
-            return -1;
-        }
-        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &joined->queue_wake, .seen = room);
-    }
-    memor.cpy(&(MemoriaCfg){.dst = entry->channel,
-                            .src = args->channel,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->channel, .cap = POOL_BYTES}) + 1u});
-    memor.cpy(&(MemoriaCfg){.dst = entry->from,
-                            .src = args->from,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = POOL_BYTES}) + 1u});
-    entry->size = size;
-    entry->has_region = has_region;
-    if (has_region)
-    {
-        entry->region = region;
-    }
-    else
-    {
-        memor.cpy(&(MemoriaCfg){.dst = entry->body, .src = args->body, .bytes = (embed_word)size});
-    }
-    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &joined->turnstiles, address,
-                     &joined->ring, stamp, entry, &seen);
-    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &joined->queue_wake);
-    return 1;
-}
-
-// a queued message sent to the process, through the transfer layer where its body is long: 1, or 0 where it did not go
-EMBED_INLINE int serve_send(const InterfaceServeCtx *args)
-{
-    char head[NAME_MAX_LEN * 3u + 512u];
-    VerbaLinea prefix = {head, sizeof(head), 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int inline_body = (args->entry->size <= TRANSFER_SMALL);
-    const char *const body = args->entry->has_region ? (const char *)args->entry->region.view : args->entry->body;
-    mmgr_line_ch(&prefix, IPC_TYPE_MESSAGE);
-    mmgr_line_put(&prefix, args->entry->channel);
-    mmgr_line_ch(&prefix, '\0');
-    mmgr_line_put(&prefix, args->entry->from);
-    mmgr_line_ch(&prefix, '\0');
-    mmgr_line_ch(&prefix, inline_body ? IPC_BODY_INLINE : IPC_BODY_TRANSFER);
-    if (!inline_body &&
-        !EMBED_CALL(ipc_err_msg_region_internal.dispatch, IpcErrMsgRegionCtx, .region = &args->entry->region,
-                    .has_to = args->joined->has_peer, .to = args->joined->peer, .out = &prefix, .err_msg = &err_msg))
-    {
-        return 0;
-    }
-    if (!mmgr_line_ok(&prefix))
-    {
-        return 0;
-    }
-    const unsigned long long size = prefix.at + (inline_body ? args->entry->size : 0ULL);
-    const unsigned char length[4] = {(unsigned char)(size & 0xffu), (unsigned char)((size >> 8u) & 0xffu),
-                                     (unsigned char)((size >> 16u) & 0xffu), (unsigned char)((size >> 24u) & 0xffu)};
-    const int sent =
-        EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end, .bytes_read = length,
-                   .size = sizeof(length), .region = inline_body ? NULL : &args->entry->region) &&
-        EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end, .bytes_read = prefix.out,
-                   .size = prefix.at, .region = NULL) &&
-        (!inline_body || EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end,
-                                    .bytes_read = body, .size = args->entry->size, .region = NULL));
-    if (sent && !inline_body)
-    {
-        EMBED_CALL(comms_channel_bytes.transfer, CommsChannelBytesCfg, .channel = args->entry->channel,
-                   .bytes = args->entry->size);
-    }
-    return sent;
-}
-
 // a thread's end in the process's place: the last of the two lets the end go and gives the place back
 EMBED_INLINE void serve_thread_end(const InterfaceServeCtx *args)
 {
@@ -2554,15 +1941,6 @@ EMBED_INLINE void serve_thread_end(const InterfaceServeCtx *args)
     }
     EMBED_CALL(ipc_internal.close, IpcCtx, .end = &args->joined->end);
     ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[args->joined->place]);
-}
-
-// the end of the process, which takes no more messages: the code lets its reader go, and writes no more
-EMBED_INLINE void serve_end_broken(const InterfaceServeCtx *args)
-{
-    EMBED_ATOMIC_STORE(&args->joined->sending, 0u);
-    EMBED_ATOMIC_STORE(&args->joined->read_state, 0u);
-    EMBED_CALL(ipc_internal.shut, IpcCtx, .end = &args->joined->end);
-    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &args->joined->queue_wake);
 }
 
 // the end's one writer. It sends the answer that waits and the queued messages to the process, one at a time. That goes
@@ -2580,7 +1958,7 @@ static void serve_drain(void *context)
                 !EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &joined->end, .bytes = joined->answer,
                             .size = joined->answer_size, .region = NULL))
             {
-                EMBED_CALL(serve_end_broken, InterfaceServeCtx, .joined = joined);
+                EMBED_CALL(comms_serve_end_broken, InterfaceServeCtx, .joined = joined);
             }
             EMBED_ATOMIC_STORE(&joined->answer_waits, 0u);
             EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &joined->queue_wake);
@@ -2597,9 +1975,9 @@ static void serve_drain(void *context)
         {
             IpcEntry *const entry = job;
             if ((EMBED_ATOMIC_LOAD(&joined->sending) != 0u) &&
-                !EMBED_CALL(serve_send, InterfaceServeCtx, .joined = joined, .entry = entry))
+                !EMBED_CALL(comms_serve_send, InterfaceServeCtx, .joined = joined, .entry = entry))
             {
-                EMBED_CALL(serve_end_broken, InterfaceServeCtx, .joined = joined);
+                EMBED_CALL(comms_serve_end_broken, InterfaceServeCtx, .joined = joined);
             }
             if (entry->has_region)
             {
@@ -2619,50 +1997,6 @@ static void serve_drain(void *context)
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &joined->queue_wake, .seen = seen);
     }
     EMBED_CALL(serve_thread_end, InterfaceServeCtx, .joined = joined);
-}
-
-// whether the process at the other end may take the key's part. That is a persistent part's key from any process, else
-// only the process that the key went to or one under it. The code refuses it where it may not
-EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
-{
-    const char *key = args->key;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    unsigned int supplied = 0u;
-    if (EMBED_CALL(comms_process.is_persistent, CommsProcessCfg, .key = key))
-    {
-        return 1;
-    }
-    if (!EMBED_CALL(comms_key_process.process_get, CommsKeyProcessCfg, .key = key, .process_pointer = &supplied))
-    {
-        command_line_message_put(&(MessageCfg){.id = "interface-serve.key-given-no-process",
-                                               .out = &err_msg,
-                                               .names = (const char *const[]){"name"},
-                                               .values = (const char *const[]){args->name},
-                                               .count = 1u});
-        (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = args->joined, .why = err_msg.out,
-                         .size = err_msg.at);
-        return 0;
-    }
-    unsigned int count = 0u;
-    Process *const parents =
-        EMBED_CALL(container_container.processes_alloc, ContainerCfg, .owner = g_ipc_owner, .count_pointer = &count);
-    const int under =
-        args->joined->has_peer &&
-        ((args->joined->peer == supplied) || EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = supplied,
-                                                        .id = args->joined->peer, .parents = parents, .count = count));
-    g_platform_guard->buf_release(parents, g_ipc_owner);
-    if (!under)
-    {
-        command_line_message_put(&(MessageCfg){.id = "interface-serve.key-given-another-process",
-                                               .out = &err_msg,
-                                               .names = (const char *const[]){"name"},
-                                               .values = (const char *const[]){args->name},
-                                               .count = 1u});
-        (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = args->joined, .why = err_msg.out,
-                         .size = err_msg.at);
-    }
-    return under;
 }
 
 // A joined process served. Its first frame names its key, and each frame after asks to listen or to send, until its end
@@ -2696,16 +2030,17 @@ static void serve_read(void *context)
         if (!EMBED_CALL(comms_key.name_get, CommsKeyCfg, .key = joined->key, .name_out = name))
         {
             const char *const unknown = command_line_message("interface-serve.unknown-key");
-            (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = joined, .why = unknown,
+            (void)EMBED_CALL(comms_serve_reject, InterfaceServeCtx, .joined = joined, .why = unknown,
                              .size = cellul.len(&(CatenaFinitaCfg){.src = unknown, .cap = ERR_MSG_MAX_LEN}));
         }
-        else if (EMBED_CALL(serve_may_join, InterfaceServeCtx, .joined = joined, .key = joined->key, .name = name))
+        else if (EMBED_CALL(comms_serve_may_join, InterfaceServeCtx, .joined = joined, .key = joined->key,
+                            .name = name))
         {
             char answer[NAME_MAX_LEN + 8u];
             VerbaLinea out = {answer, sizeof(answer), 0ULL};
             mmgr_line_ch(&out, IPC_TYPE_ANSWER);
             mmgr_line_put(&out, name);
-            if (EMBED_CALL(serve_answer, InterfaceServeCtx, .joined = joined, .bytes = out.out, .size = out.at))
+            if (EMBED_CALL(comms_serve_answer, InterfaceServeCtx, .joined = joined, .bytes = out.out, .size = out.at))
             {
                 // the requests take a pass of their own for each frame, and none while they read
                 platform_pool_pass_left(&pass);
@@ -2868,88 +2203,8 @@ int ipc_open(const IpcAddressCfg *args)
     return job.out;
 }
 
-static int comms_ipc_listen_request(const IpcServeChannelCfg *args)
-{
-    const char *channel = args->channel;
-    VerbaLinea *err_msg = args->err_msg;
-    unsigned int listener = 0u;
-    if (args->joined->listens == IPC_LISTENS)
-    {
-        mmgr_line_put(err_msg, command_line_message("interface-serve.process-listens-max-32"));
-        return 0;
-    }
-    if (!EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = args->joined->key, .channel = channel, .queued = 1,
-                    .recv = serve_recv, .context = args->joined, .listener = &listener, .err_msg = err_msg))
-    {
-        return 0;
-    }
-    args->joined->listeners[args->joined->listens] = listener;
-    args->joined->listens += 1u;
-    return 1;
-}
-
-static int comms_ipc_reject(const IpcServeErrorCfg *args)
-{
-    return EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = args->joined, .why = args->why, .size = args->size);
-}
-
-static int comms_ipc_answer(const IpcServeCfg *args)
-{
-    return EMBED_CALL(serve_answer, InterfaceServeCtx, .joined = args->joined, .bytes = args->bytes,
-                      .size = args->size);
-}
-
 // What a joined process requests of the interface, a frame at a time. It is to listen on a
 // channel, or to send a body on one. The body is in the frame or, where it is long, in the region passed over with it
-
-typedef struct
-{
-    IpcJoined *joined;
-    const char *channel;
-    const char *rest;
-    unsigned long long size;
-    unsigned long long *delivered;
-    unsigned long long *moved;
-    VerbaLinea *err_msg;
-} InterfaceRequestsCtx;
-
-// `size` bytes of `rest` read: a byte that says where the body is, and then the body or its transfer. The call sends
-// the body, and puts how many received it into `delivered`. It puts the bytes that a region moved into `moved`. 1, or 0
-// with why
-EMBED_INLINE int request_send(const InterfaceRequestsCtx *args)
-{
-    VerbaLinea *err_msg = args->err_msg;
-    *args->moved = 0ULL;
-    if (args->size == 0ULL)
-    {
-        mmgr_line_put(err_msg, command_line_message("interface-requests.frame-names-where-body"));
-        return 0;
-    }
-    if (args->rest[0] == IPC_BODY_TRANSFER)
-    {
-        unsigned long long region_length = 0ULL;
-        unsigned long long handle = 0ULL;
-        Region region;
-        if (!EMBED_CALL(ipc_err_msg_size_internal.transfer, IpcErrMsgSizeCtx, .transfer = args->rest + 1,
-                        .size = args->size - 1ULL, .length_pointer = &region_length, .handle_pointer = &handle,
-                        .err_msg = err_msg) ||
-            !EMBED_CALL(ipc_err_msg_internal.transferred_over, IpcErrMsgCtx, .end = &args->joined->end,
-                        .length = region_length, .handle = handle, .has_from = args->joined->has_peer,
-                        .from = args->joined->peer, .region_out = &region, .err_msg = err_msg))
-        {
-            return 0;
-        }
-        const int sent = EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = args->joined->key,
-                                    .channel = args->channel, .body = (const char *)region.view, .size = region.length,
-                                    .delivered = args->delivered, .err_msg = err_msg);
-        *args->moved = sent ? region.length : 0ULL;
-        EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &region);
-        return sent;
-    }
-    return EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = args->joined->key,
-                      .channel = args->channel, .body = args->rest + 1, .size = args->size - 1ULL,
-                      .delivered = args->delivered, .err_msg = err_msg);
-}
 
 static void comms_ipc_requests_serve(const IpcServeCfg *args)
 {
@@ -2997,7 +2252,7 @@ static void comms_ipc_requests_serve(const IpcServeCfg *args)
         {
             unsigned long long delivered = 0ULL;
             unsigned long long moved = 0ULL;
-            done = EMBED_CALL(request_send, InterfaceRequestsCtx, .joined = args->joined, .channel = frame + 1,
+            done = EMBED_CALL(comms_request_send, InterfaceRequestsCtx, .joined = args->joined, .channel = frame + 1,
                               .rest = frame + channel_end, .size = size - channel_end, .delivered = &delivered,
                               .moved = &moved, .err_msg = &err_msg);
             if (done && (moved > 0ULL))

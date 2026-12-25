@@ -4334,3 +4334,11 @@ number	source
 0x10f0	ui/cli/src/servers/servers_paths.h
 0x10f1	ui/cli/src/servers/servers_quiet.c
 0x10f2	ui/cli/src/servers/servers_quiet.h
+0x10f3	ui/cli/src/comms/cli_comms_command.c
+0x10f4	ui/cli/src/comms/cli_comms_command.h
+0x10f5	ui/cli/src/comms/cli_comms_grants.c
+0x10f6	ui/cli/src/comms/cli_comms_grants.h
+0x10f7	ui/cli/src/comms/cli_comms_serve.c
+0x10f8	ui/cli/src/comms/cli_comms_serve.h
+0x10f9	ui/cli/src/comms/cli_comms_view.c
+0x10fa	ui/cli/src/comms/cli_comms_view.h
