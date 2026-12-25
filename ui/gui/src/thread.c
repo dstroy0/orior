@@ -10,6 +10,7 @@
 #include "dialog_window.h"
 #include "floated_raster.h"
 #include "gui_chrome.h"
+#include "gui_preferences.h"
 
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/command_line/command_line_base.h"
@@ -585,7 +586,7 @@ static void view_event(const ViewThreadCtx *args)
         {
             EMBED_CALL(gui_window_floated.close, GuiWindowCfg, .window = window);
         }
-        else if (window->preferences_view.preferences.displayed)
+        else if (gui_preferences_record.state()->preferences.displayed)
         {
             EMBED_CALL(gui_window_table.preferences_close, GuiWindowCfg, .window = window);
         }
@@ -615,7 +616,7 @@ static void view_event(const ViewThreadCtx *args)
             s_view.floated_opened = 0;
             break;
         }
-        window->preferences_view.preferences.displayed = 0;
+        gui_preferences_record.closed();
         s_view.preferences_opened = 0;
         break;
     case CLI_VIEW_EVENT_CLOSED:
@@ -766,17 +767,17 @@ static void view_events_take(void)
 static void view_preferences_follow(void)
 {
     WindowWindow *const window = &s_view.window;
-    if (window->preferences_view.preferences.displayed && !s_view.preferences_opened)
+    if (gui_preferences_record.state()->preferences.displayed && !s_view.preferences_opened)
     {
         CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_OPEN, .surface = VIEW_PREFERENCES};
-        EMBED_CALL(window_preferences_view.want, WindowPreferencesViewCfg, .view = &window->preferences_view,
-                   .system_scale = window->system_scale, .width_out = &order.width, .height_out = &order.height);
+        EMBED_CALL(gui_preferences.want, WindowPreferencesViewCfg, .system_scale = window->system_scale,
+                   .width_out = &order.width, .height_out = &order.height);
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.preferences_opened = 1;
         }
     }
-    else if (!window->preferences_view.preferences.displayed && s_view.preferences_opened)
+    else if (!gui_preferences_record.state()->preferences.displayed && s_view.preferences_opened)
     {
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_CLOSE, .surface = VIEW_PREFERENCES};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
@@ -785,7 +786,7 @@ static void view_preferences_follow(void)
             s_view.presenting_preferences = 0;
         }
     }
-    if (s_view.preferences_opened && window->preferences_view.pending && !s_view.presenting_preferences)
+    if (s_view.preferences_opened && gui_preferences_record.state()->pending && !s_view.presenting_preferences)
     {
         EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = window);
         const Raster *const preferences_raster = EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg);
@@ -808,7 +809,7 @@ static void view_preferences_follow(void)
             }
             else
             {
-                window->preferences_view.pending = 1;
+                gui_preferences_record.owed();
             }
         }
     }
@@ -1038,11 +1039,11 @@ static void view_pointer_follow(void)
         surface = VIEW_DIALOG;
         scale = dialog->dialog.scale;
     }
-    else if (window->preferences_view.pointer.shown && window->preferences_view.preferences.displayed)
+    else if (gui_preferences_record.state()->pointer.shown && gui_preferences_record.state()->preferences.displayed)
     {
-        record = &window->preferences_view.pointer;
+        record = gui_preferences_record.pointer();
         surface = VIEW_PREFERENCES;
-        scale = window->preferences_view.preferences.scale;
+        scale = gui_preferences_record.state()->preferences.scale;
     }
     else if (window->floated_pointer.shown && EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window))
     {

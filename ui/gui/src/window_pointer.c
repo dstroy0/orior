@@ -91,6 +91,7 @@
 #include "explorer.h"
 #include "git.h"
 #include "gui_chrome.h"
+#include "gui_preferences.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -229,8 +230,7 @@ int window_shift(const GuiWindowCtx *args)
 
 void window_preferences_hits_called(const GuiWindowHitsCfg *args)
 {
-    EMBED_CALL(window_preferences_view.hits, WindowPreferencesViewCfg, .view_read = &args->window->preferences_view,
-               .hits = args->hits);
+    EMBED_CALL(gui_preferences.hits, WindowPreferencesViewCfg, .hits = args->hits);
 }
 
 unsigned int window_preferences_hit_called(const GuiWindowInputCfg *args)

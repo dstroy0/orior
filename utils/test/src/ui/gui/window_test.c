@@ -51,6 +51,7 @@
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/floated_raster.h"
 #include "../../../../../ui/gui/src/gui_chrome.h"
+#include "../../../../../ui/gui/src/gui_preferences.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
 #include "../../../../../ui/gui/src/run.h"
@@ -1807,10 +1808,11 @@ static void bar_tools_checked(void)
               "the rest on the Preferences tool names it with its keys");
     pressed_with(x, y, BUTTON_LEFT);
     released_with(x, y, BUTTON_LEFT);
-    cli_check(s_window.preferences_view.preferences.displayed, "a press on the Preferences tool opens Preferences");
+    cli_check(gui_preferences_record.state()->preferences.displayed,
+              "a press on the Preferences tool opens Preferences");
     EMBED_CALL(gui_window_table.preferences_close, GuiWindowCfg, .window = &s_window);
     stepped();
-    cli_check(!s_window.preferences_view.preferences.displayed, "Preferences closed again");
+    cli_check(!gui_preferences_record.state()->preferences.displayed, "Preferences closed again");
     const Rect editor = s_window.frame.editor;
     moved(editor.x + (editor.width / 2), editor.y + (editor.height / 2));
     cli_check(gui_chrome_record.state()->top_menu_tool_pointed == TOP_MENU_TOOL_NONE,
@@ -1936,11 +1938,12 @@ static void floated_window_checked(void)
 static void preferences_window_checked(void)
 {
     key_pressed("Ctrl+,");
-    cli_check(s_window.preferences_view.preferences.displayed, "Ctrl+, opens Preferences");
+    cli_check(gui_preferences_record.state()->preferences.displayed, "Ctrl+, opens Preferences");
     EMBED_CALL(gui_window_width.preferences_resize, GuiWindowWidthCfg, .window = &s_window, .width = 900u,
                .height = 700u, .system_scale = SCALE_ONE);
-    cli_check((s_window.preferences_view.preferences.width == 900u) &&
-                  (s_window.preferences_view.preferences.height == 700u) && s_window.preferences_view.pending &&
+    cli_check((gui_preferences_record.state()->preferences.width == 900u) &&
+                  (gui_preferences_record.state()->preferences.height == 700u) &&
+                  gui_preferences_record.state()->pending &&
                   (EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg)->pixels != NULL),
               "Preferences sized by the system owes a frame and has its raster");
     EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = &s_window);
@@ -1952,11 +1955,12 @@ static void preferences_window_checked(void)
                 ->pixels[((at / 900u) * EMBED_CALL(window_preferences_view.raster, WindowPreferencesViewCfg)->width) +
                          (at % 900u)];
     }
-    cli_check(!s_window.preferences_view.pending && (drawn != 0u), "Preferences drawn into its raster owes no frame");
+    cli_check(!gui_preferences_record.state()->pending && (drawn != 0u),
+              "Preferences drawn into its raster owes no frame");
     const Rect close = EMBED_CALL(window_preferences_row.close_rect, WindowPreferencesRowCfg,
-                                  .preferences_read = &s_window.preferences_view.preferences);
+                                  .preferences_read = &gui_preferences_record.state()->preferences);
     const Rect second = EMBED_CALL(window_preferences_palette_values.section_rect, WindowPreferencesPaletteValuesCfg,
-                                   .preferences_read = &s_window.preferences_view.preferences, .at = 1u);
+                                   .preferences_read = &gui_preferences_record.state()->preferences, .at = 1u);
     cli_check((EMBED_CALL(cli_window_input.preferences_hit, GuiWindowInputCfg, .window_read = &s_window,
                           .input = &(Input){.x = 450, .y = 1}) == HIT_TOP) &&
                   (EMBED_CALL(cli_window_input.preferences_hit, GuiWindowInputCfg, .window_read = &s_window,
@@ -1975,14 +1979,15 @@ static void preferences_window_checked(void)
     EMBED_CALL(gui_window_input_type.preferences_input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_UP, .x = x, .y = y, .button = BUTTON_LEFT});
     stepped();
-    cli_check(s_window.preferences_view.preferences.section == 1u,
+    cli_check(gui_preferences_record.state()->preferences.section == 1u,
               "a press on the second section's tab shows that section");
-    cli_check(s_window.preferences_view.pointer.shown, "the pointer over Preferences shows on Preferences' surface");
+    cli_check(gui_preferences_record.state()->pointer.shown,
+              "the pointer over Preferences shows on Preferences' surface");
     EMBED_CALL(gui_window_table.preferences_close, GuiWindowCfg, .window = &s_window);
     stepped();
-    cli_check(!s_window.preferences_view.preferences.displayed, "Preferences closed again");
+    cli_check(!gui_preferences_record.state()->preferences.displayed, "Preferences closed again");
     // a closed window sends no leave: the close itself takes its pointer off, and the main window's pointer follows
-    cli_check(!s_window.preferences_view.pointer.shown, "Preferences closed takes its pointer off with it");
+    cli_check(!gui_preferences_record.state()->pointer.shown, "Preferences closed takes its pointer off with it");
 }
 
 // the inputs the window's own pointer drove, each taken as the view's thread takes the system's own
@@ -4190,14 +4195,14 @@ static void sql_run_checked(void)
 static void zoom_checked(void)
 {
     (void)asked("zoom-reset", NULL);
-    const unsigned int start = s_window.preferences_view.values.zoom_step;
+    const unsigned int start = gui_preferences_record.state()->values.zoom_step;
     key_pressed("Ctrl+=");
-    cli_check(s_window.preferences_view.values.zoom_step == start + 1u, "Ctrl+= zooms in a step");
+    cli_check(gui_preferences_record.state()->values.zoom_step == start + 1u, "Ctrl+= zooms in a step");
     key_pressed("Ctrl+-");
     key_pressed("Ctrl+-");
-    cli_check(s_window.preferences_view.values.zoom_step == start - 1u, "Ctrl+- zooms out a step");
+    cli_check(gui_preferences_record.state()->values.zoom_step == start - 1u, "Ctrl+- zooms out a step");
     cli_check(asked("zoom-reset", NULL) &&
-                  (s_window.preferences_view.values.zoom_step == WINDOW_PREFERENCE_ZOOM_DEFAULT_STEP),
+                  (gui_preferences_record.state()->values.zoom_step == WINDOW_PREFERENCE_ZOOM_DEFAULT_STEP),
               "zoom-reset sets the zoom back to its default");
 }
 

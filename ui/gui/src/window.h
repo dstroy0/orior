@@ -119,9 +119,8 @@ typedef struct
 // the last frame drawn, and whether its ink alone changed. A draw of the caret again over the frame pays for that,
 // with no frame whole. Then the busy circle, with whether its stage alone changed.
 //
-// Then the pointer drawn on the main window, with whether its move alone owes a draw. Then the pointers drawn on
-// Preferences' window and the dialog's. Then Preferences, what its rows are at, and the palette of the window's own
-// they change. Then the scale the system gave, and the zoom lays the frame out at a share of it.
+// Then the pointer drawn on the main window, with whether its move alone owes a draw. Then the palette of the window's
+// own, which Preferences changes. Then the scale the system gave, and the zoom lays the frame out at a share of it.
 //
 // Then the tabs' beads. Then the tree's name, the last part of its folder. Then whether the editor takes the keys, and
 // whether the window must close. Then what orior takes in RAM, and the time of its next
@@ -160,8 +159,6 @@ typedef struct WindowWindow
     // the same for each time that a command asked to minimize the window
     unsigned int displays_moved;
     unsigned int minimized_asked;
-    // Preferences, with its window's rasters and pointer
-    WindowPreferencesView preferences_view;
     unsigned int display_width;
     unsigned int display_height;
     // the tab displayed when the tabs row last moved to show it
