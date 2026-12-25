@@ -39,6 +39,13 @@ R2dSkeletonSheetView r2d_skeleton_sheet_view_fitted(const R2dSkeletonSheetViewCf
 // pointer. Where `loops` is 1, a place past the animation is one of its next turn
 unsigned int r2d_skeleton_sheet_view_place(const R2dSkeletonSheetViewCfg *args);
 
+// The kept box of a drag of a box into `box_out`: its left, its top, its right and its foot. The drag goes from the row
+// `rows[0]` to the row `rows[1]`, and its keys from the frame `ends[0]` to `ends[1]`. The box covers whole rows of the
+// `row_count` rows
+void r2d_skeleton_sheet_view_boxed(const R2dSkeletonSheetViewCfg *args);
+// the kept box `box_out` scaled in time by `factor` from the frame `pivot`
+void r2d_skeleton_sheet_view_scaled(const R2dSkeletonSheetViewCfg *args);
+
 struct R2dSkeletonSheetViewCfg
 {
     R2dSkeletonSheetView view;
@@ -53,6 +60,12 @@ struct R2dSkeletonSheetViewCfg
     int loops;
     const R2dSkeletonSheetKey *keys;
     unsigned int key_count;
+    float rows[2];
+    float ends[2];
+    unsigned int row_count;
+    double pivot;
+    double factor;
+    float *box_out;
 };
 
 typedef struct
@@ -65,8 +78,10 @@ typedef struct
     R2dSkeletonSheetView (*followed)(const R2dSkeletonSheetViewCfg *args);
     R2dSkeletonSheetView (*fitted)(const R2dSkeletonSheetViewCfg *args);
     unsigned int (*place)(const R2dSkeletonSheetViewCfg *args);
+    void (*boxed)(const R2dSkeletonSheetViewCfg *args);
+    void (*scaled)(const R2dSkeletonSheetViewCfg *args);
 } R2dSkeletonSheetViewNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonSheetViewNs, shown, put, zoomed, slid, share, followed, fitted, place);
+EMBED_TABLE_LAYOUT(R2dSkeletonSheetViewNs, shown, put, zoomed, slid, share, followed, fitted, place, boxed, scaled);
 EMBED_TABLE_STORAGE R2dSkeletonSheetViewNs r2d_skeleton_sheet_view EMBED_UNUSED = {
     .shown = r2d_skeleton_sheet_view_shown,
     .put = r2d_skeleton_sheet_view_put,
@@ -76,6 +91,8 @@ EMBED_TABLE_STORAGE R2dSkeletonSheetViewNs r2d_skeleton_sheet_view EMBED_UNUSED 
     .followed = r2d_skeleton_sheet_view_followed,
     .fitted = r2d_skeleton_sheet_view_fitted,
     .place = r2d_skeleton_sheet_view_place,
+    .boxed = r2d_skeleton_sheet_view_boxed,
+    .scaled = r2d_skeleton_sheet_view_scaled,
 };
 
 #endif

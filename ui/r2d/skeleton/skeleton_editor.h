@@ -481,36 +481,6 @@ typedef struct
     const char *names[R2D_SKELETON_EVENT_NAMES];
 } R2dSkeletonEventShown;
 
-// A row of the properties of a constraint on show: its label, its type and its text. `lit` is 1 for a check that is on,
-// and for a choice it is the place of its word. `state` is the state of its key button, one of
-// R2D_SKELETON_EDITOR_KEY_*.
-//
-// `global` is 0 for a row with no check Global, 1 for the check off, and 2 for it on. `locked` is 1 where the row takes
-// no change, and `beside` where it shares the line of the row before it. `words` are those of a choice, NULL past the
-// last
-typedef struct
-{
-    const char *label;
-    unsigned int type;
-    const char *text;
-    unsigned int lit;
-    unsigned int state;
-    unsigned int global;
-    int locked;
-    int beside;
-    // 1 for a name with a pencil, 2 for one with a pencil and a button that clears it, and else 0
-    unsigned int edits;
-    const char *const *words;
-} R2dSkeletonConstraintRow;
-
-// The properties of the picked constraint. A selected region or mesh gives the rows of its sequence there
-// (skeleton_editor.c). There are 0 rows for each other selection
-typedef struct
-{
-    unsigned int rows;
-    R2dSkeletonConstraintRow row[R2D_SKELETON_CONSTRAINT_ROWS];
-} R2dSkeletonConstraintShown;
-
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar
 // (skeleton_value_field.h). Last come the digits of a field of the bar, and the bytes of the text of a field with its

@@ -19,6 +19,9 @@ typedef struct
     int world;
 } R2dSkeletonVertexPaste;
 
+// The vertices of the attachment that the `slot` `slot` shows in the pose `pose_read`, into `vertices_out`. 1, or 0 for
+// no attachment, a region, or an attachment with no vertex
+int r2d_skeleton_vertex_number_taken(const R2dSkeletonVertexNumberCfg *args);
 // The numbers of the attachment whose vertices `vertices_read` has in the pose `pose_read`, into `drag_out`. Its place
 // is the centroid of the vertices with a bit in `picks_read`. With NULL or no bit, it is that of the hull of a mesh, or
 // of all the vertices of another attachment. A whole mesh has the turn and the scale of its statement with `setup`
@@ -34,6 +37,8 @@ void r2d_skeleton_vertex_number_pasted(const R2dSkeletonVertexNumberCfg *args);
 struct R2dSkeletonVertexNumberCfg
 {
     const Reddo2dPose *pose_read;
+    unsigned int slot;
+    Reddo2dEditVertices *vertices_out;
     const Reddo2dEditVertices *vertices_read;
     const unsigned long long *picks_read;
     int setup;
@@ -49,12 +54,14 @@ struct R2dSkeletonVertexNumberCfg
 
 typedef struct
 {
+    int (*taken)(const R2dSkeletonVertexNumberCfg *args);
     int (*read)(const R2dSkeletonVertexNumberCfg *args);
     int (*moved)(const R2dSkeletonVertexNumberCfg *args);
     void (*pasted)(const R2dSkeletonVertexNumberCfg *args);
 } R2dSkeletonVertexNumberNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonVertexNumberNs, read, moved, pasted);
+EMBED_TABLE_LAYOUT(R2dSkeletonVertexNumberNs, taken, read, moved, pasted);
 EMBED_TABLE_STORAGE R2dSkeletonVertexNumberNs r2d_skeleton_vertex_number EMBED_UNUSED = {
+    .taken = r2d_skeleton_vertex_number_taken,
     .read = r2d_skeleton_vertex_number_read,
     .moved = r2d_skeleton_vertex_number_moved,
     .pasted = r2d_skeleton_vertex_number_pasted,

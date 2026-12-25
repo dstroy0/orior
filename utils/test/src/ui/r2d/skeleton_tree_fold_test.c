@@ -119,6 +119,68 @@ static void lists_checked(void)
     cli_check(shows(0u, 1, (const unsigned int[]){3u}, 1u), "a search leaves the rows that match");
 }
 
+// the call on the row `at` of the rows of this check
+static R2dSkeletonTreeFoldCfg row_of(unsigned int at)
+{
+    return (R2dSkeletonTreeFoldCfg){.rows_out = s_rows, .count = s_count, .places_read = s_places, .at = at};
+}
+
+static void turns_checked(void)
+{
+    const R2dSkeletonFolds none = {{NULL}, {0u}};
+    rows_put("arm");
+    rows_made(&none, 0);
+    R2dSkeletonTreeFoldCfg turn = row_of(0u);
+    r2d_skeleton_tree_fold.turned(&turn);
+    cli_check((s_rows[0].closed == 1u) && (s_rows[2].closed == 0u), "a press on an arrow closes its row alone");
+    turn.every = 1;
+    r2d_skeleton_tree_fold.turned(&turn);
+    r2d_skeleton_tree_fold.turned(&turn);
+    cli_check((s_rows[0].closed == 1u) && (s_rows[2].closed == 1u) && (s_rows[3].closed == 0u),
+              "with each row under it, a row with none under it has no arrow to close");
+    turn = row_of(3u);
+    r2d_skeleton_tree_fold.revealed(&turn);
+    cli_check((s_rows[0].closed == 0u) && (s_rows[2].closed == 0u), "a row on show has each row over it open");
+    turn = row_of(2u);
+    turn.closing = 1u;
+    r2d_skeleton_tree_fold.chosen(&turn);
+    cli_check((s_rows[0].closed == 0u) && (s_rows[2].closed == 1u), "a close takes the row of the selection");
+    turn.at = s_count;
+    r2d_skeleton_tree_fold.chosen(&turn);
+    cli_check((s_rows[0].closed == 1u) && (s_rows[4].closed == 1u), "with no selection it takes each row");
+    s_rows[3].matched = 1u;
+    turn = row_of(0u);
+    r2d_skeleton_tree_fold.matched(&turn);
+    cli_check((s_rows[0].closed == 0u) && (s_rows[2].closed == 0u) && (s_rows[4].closed == 1u),
+              "the rows over a match open, and the others stay");
+    static const unsigned int s_shown[3] = {0u, 2u, 5u};
+    turn = (R2dSkeletonTreeFoldCfg){.seen_read = s_shown, .seen = 3u, .at = 2u};
+    cli_check(r2d_skeleton_tree_fold.place(&turn) == 1u, "a row on show has its place");
+    turn.at = 3u;
+    cli_check(r2d_skeleton_tree_fold.place(&turn) == 2u, "another row has the place of the next one");
+}
+
+static void dots_checked(void)
+{
+    const R2dSkeletonFolds none = {{NULL}, {0u}};
+    rows_put("arm");
+    rows_made(&none, 0);
+    R2dSkeletonTreeFoldCfg turn = row_of(2u);
+    turn.every = 1;
+    r2d_skeleton_tree_fold.dotted(&turn);
+    cli_check((s_rows[2].viewport == R2D_SKELETON_TREE_DOT_OFF) && (s_rows[3].viewport == R2D_SKELETON_TREE_DOT_OFF) &&
+                  (s_rows[1].viewport == R2D_SKELETON_TREE_DOT_ON),
+              "a dot takes the dots under it");
+    static const unsigned long long s_hidden[REDDO2D_SLOTS / 64u] = {2ULL};
+    turn.hidden_read = s_hidden;
+    r2d_skeleton_tree_fold.drawn(&turn);
+    cli_check((s_rows[5].viewport == R2D_SKELETON_TREE_DOT_OFF) && (s_rows[6].viewport == R2D_SKELETON_TREE_DOT_ON),
+              "a hidden `slot` has its dot off under Draw Order");
+    r2d_skeleton_tree_fold.undotted(&turn);
+    cli_check((s_rows[2].viewport == R2D_SKELETON_TREE_DOT_ON) && (s_rows[4].viewport == R2D_SKELETON_TREE_DOT_NONE),
+              "each dot goes on, and a row with no dot gets none");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -126,5 +188,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(1u << 26u);
     states_checked();
     lists_checked();
+    turns_checked();
+    dots_checked();
     return cli_on_check();
 }

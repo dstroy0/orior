@@ -80,6 +80,20 @@ int r2d_skeleton_curve_drag_handled(const R2dSkeletonCurveDragCfg *args);
 // as on the screen. A handle with no length gives 1, and its pointer stays
 double r2d_skeleton_curve_drag_length(const R2dSkeletonCurveDragCfg *args);
 
+// The drag `drag_out` begun at the frame `x` and the value `y` over the take `take_read`. The cursor of the text is at
+// `cursor`, NULL where the view gives none
+void r2d_skeleton_curve_drag_begun(const R2dSkeletonCurveDragCfg *args);
+// The key of the press found among the curves of the drag `drag_out`, for its snaps. It is the key `at` of the
+// `key_count` keys, and a place past them is no key. In a copy, `twins_read` has the place of the twin of each key of
+// the take, and each curve of the drag goes to its twin. It is NULL for a move
+void r2d_skeleton_curve_drag_anchored(const R2dSkeletonCurveDragCfg *args);
+// The handle `side` of the key `at` taken into the drag `drag_out`, 0 for the handle out of its key. `row` is the row
+// of its curve, and `entry` the place of its key in the take. With `separates` at 1, Alt is down at the press
+void r2d_skeleton_curve_drag_gripped(const R2dSkeletonCurveDragCfg *args);
+// The line from 0 of the cursor of the text after a write of the drag `drag`. It is that of its key, or its place
+// against the body
+unsigned long long r2d_skeleton_curve_drag_line(const R2dSkeletonCurveDragCfg *args);
+
 struct R2dSkeletonCurveDragCfg
 {
     const R2dSkeletonGraphRow *rows;
@@ -94,6 +108,17 @@ struct R2dSkeletonCurveDragCfg
     double factor;
     const float *plot;
     float *pointer;
+    R2dSkeletonCurveDrag *drag_out;
+    float x;
+    float y;
+    const Position *cursor;
+    unsigned int key_count;
+    unsigned int at;
+    const unsigned int *twins_read;
+    unsigned int row;
+    unsigned int entry;
+    unsigned int side;
+    int separates;
 };
 
 typedef struct
@@ -102,13 +127,21 @@ typedef struct
     int (*risen)(const R2dSkeletonCurveDragCfg *args);
     int (*handled)(const R2dSkeletonCurveDragCfg *args);
     double (*length)(const R2dSkeletonCurveDragCfg *args);
+    void (*begun)(const R2dSkeletonCurveDragCfg *args);
+    void (*anchored)(const R2dSkeletonCurveDragCfg *args);
+    void (*gripped)(const R2dSkeletonCurveDragCfg *args);
+    unsigned long long (*line)(const R2dSkeletonCurveDragCfg *args);
 } R2dSkeletonCurveDragNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonCurveDragNs, kept, risen, handled, length);
+EMBED_TABLE_LAYOUT(R2dSkeletonCurveDragNs, kept, risen, handled, length, begun, anchored, gripped, line);
 EMBED_TABLE_STORAGE R2dSkeletonCurveDragNs r2d_skeleton_curve_drag EMBED_UNUSED = {
     .kept = r2d_skeleton_curve_drag_kept,
     .risen = r2d_skeleton_curve_drag_risen,
     .handled = r2d_skeleton_curve_drag_handled,
     .length = r2d_skeleton_curve_drag_length,
+    .begun = r2d_skeleton_curve_drag_begun,
+    .anchored = r2d_skeleton_curve_drag_anchored,
+    .gripped = r2d_skeleton_curve_drag_gripped,
+    .line = r2d_skeleton_curve_drag_line,
 };
 
 #endif

@@ -8,6 +8,7 @@
 #include "../../../includes/reddo/reddo2d/pose.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "skeleton_key_state.h"
+#include "skeleton_number.h"
 
 typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 
@@ -99,6 +100,36 @@ typedef struct
     unsigned long long reset;
 } R2dSkeletonConstraintRead;
 
+// A row of the properties of a constraint on show: its label, its type and its text. `lit` is 1 for a check that is on,
+// and for a choice it is the place of its word. `state` is the state of its key button, one of
+// R2D_SKELETON_EDITOR_KEY_*.
+//
+// `global` is 0 for a row with no check Global, 1 for the check off, and 2 for it on. `locked` is 1 where the row takes
+// no change, and `beside` where it shares the line of the row before it. `words` are those of a choice, NULL past the
+// last
+typedef struct
+{
+    const char *label;
+    unsigned int type;
+    const char *text;
+    unsigned int lit;
+    unsigned int state;
+    unsigned int global;
+    int locked;
+    int beside;
+    // 1 for a name with a pencil, 2 for one with a pencil and a button that clears it, and else 0
+    unsigned int edits;
+    const char *const *words;
+} R2dSkeletonConstraintRow;
+
+// The properties of the picked constraint. A selected region or mesh gives the rows of its sequence there
+// (skeleton_editor.c). There are 0 rows for each other selection
+typedef struct
+{
+    unsigned int rows;
+    R2dSkeletonConstraintRow row[R2D_SKELETON_CONSTRAINT_ROWS];
+} R2dSkeletonConstraintShown;
+
 // The rules of the kind of the read into `rules_out`, a table of R2D_SKELETON_CONSTRAINT_ROWS, and their count. A rule
 // for two bones, or for one bone, stays out where the constraint has the other count
 unsigned int r2d_skeleton_constraint_rule_ruled(const R2dSkeletonConstraintRuleCfg *args);
@@ -134,6 +165,21 @@ int r2d_skeleton_constraint_rule_offset(const R2dSkeletonConstraintRuleCfg *args
 // the key of the check Global of the value `at` of a physics constraint, from its inertia on
 const char *r2d_skeleton_constraint_rule_global_word(const R2dSkeletonConstraintRuleCfg *args);
 
+// The values `change` of each constraint put on `pose_out`, for each timeline with a bit in the word of the constraint
+// of `changed_read`
+void r2d_skeleton_constraint_rule_posed(const R2dSkeletonConstraintRuleCfg *args);
+
+// The rows of the read `read_from` for the view, into `shown_out`. `texts` has the number of each of the `rules` rules,
+// and `links` is Link sliders. `changed` has the timelines with a change, and `switches` a bit for each check of the
+// viewport. `limited` is 1 where a spring of the constraint is at its limit. `named` is the name whose pencil takes the
+// next press, R2D_CONSTRAINT_NAMES for none
+void r2d_skeleton_constraint_rule_rowed(const R2dSkeletonConstraintRuleCfg *args);
+// the values of the timelines of the bits `changed` of the read `read_from`, into `amounts_out`
+void r2d_skeleton_constraint_rule_amounts(const R2dSkeletonConstraintRuleCfg *args);
+// The copied values `copied` that a change can take put into the read `read_out` in animate mode. The answer has a bit
+// for each timeline with a value that differs
+unsigned int r2d_skeleton_constraint_rule_pasted(const R2dSkeletonConstraintRuleCfg *args);
+
 struct R2dSkeletonConstraintRuleCfg
 {
     const Reddo2dSkeleton *skeleton_read;
@@ -158,6 +204,17 @@ struct R2dSkeletonConstraintRuleCfg
     unsigned int *count_out;
     double *values_out;
     char *text_out;
+    Reddo2dPose *pose_out;
+    const unsigned int *changed_read;
+    const float (*change)[REDDO2D_CONSTRAINT_VALUES];
+    const char (*texts)[R2D_SKELETON_FIELD_BYTES];
+    unsigned int switches;
+    unsigned int limited;
+    unsigned int named;
+    R2dSkeletonConstraintShown *shown_out;
+    float *amounts_out;
+    const double *copied;
+    R2dSkeletonConstraintRead *read_out;
 };
 
 typedef struct
@@ -175,9 +232,13 @@ typedef struct
     unsigned int (*linked)(const R2dSkeletonConstraintRuleCfg *args);
     int (*offset)(const R2dSkeletonConstraintRuleCfg *args);
     const char *(*global_word)(const R2dSkeletonConstraintRuleCfg *args);
+    void (*posed)(const R2dSkeletonConstraintRuleCfg *args);
+    void (*rowed)(const R2dSkeletonConstraintRuleCfg *args);
+    void (*amounts)(const R2dSkeletonConstraintRuleCfg *args);
+    unsigned int (*pasted)(const R2dSkeletonConstraintRuleCfg *args);
 } R2dSkeletonConstraintRuleNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonConstraintRuleNs, ruled, first, read, scale, bounded, locked, state, words, valued,
-                   worded, linked, offset, global_word);
+                   worded, linked, offset, global_word, posed, rowed, amounts, pasted);
 EMBED_TABLE_STORAGE R2dSkeletonConstraintRuleNs r2d_skeleton_constraint_rule EMBED_UNUSED = {
     .ruled = r2d_skeleton_constraint_rule_ruled,
     .first = r2d_skeleton_constraint_rule_first,
@@ -192,6 +253,10 @@ EMBED_TABLE_STORAGE R2dSkeletonConstraintRuleNs r2d_skeleton_constraint_rule EMB
     .linked = r2d_skeleton_constraint_rule_linked,
     .offset = r2d_skeleton_constraint_rule_offset,
     .global_word = r2d_skeleton_constraint_rule_global_word,
+    .posed = r2d_skeleton_constraint_rule_posed,
+    .rowed = r2d_skeleton_constraint_rule_rowed,
+    .amounts = r2d_skeleton_constraint_rule_amounts,
+    .pasted = r2d_skeleton_constraint_rule_pasted,
 };
 
 #endif

@@ -450,3 +450,115 @@ const char *r2d_skeleton_constraint_rule_global_word(const R2dSkeletonConstraint
 {
     return s_global_words[args->at];
 }
+
+void r2d_skeleton_constraint_rule_posed(const R2dSkeletonConstraintRuleCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->pose_out->skeleton;
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        for (unsigned int line = 0u; line < R2D_CONSTRAINT_TIMELINES; line += 1u)
+        {
+            unsigned int count = 0u;
+            const unsigned int first = EMBED_CALL(r2d_skeleton_constraint_rule_first, R2dSkeletonConstraintRuleCfg,
+                                                  .kind = skeleton->constraints[at].kind,
+                                                  .timeline = REDDO2D_TIMELINE_MIX + line, .count_out = &count);
+            const int own = ((args->changed_read[at] >> line) & 1u) != 0u;
+            for (unsigned int value = first; own && (value < (first + count)); value += 1u)
+            {
+                args->pose_out->constraint[at][value] = args->change[at][value];
+            }
+        }
+    }
+}
+
+// the row of the view for the rule `rule` at the place `at`
+static R2dSkeletonConstraintRow rule_row(const R2dSkeletonConstraintRuleCfg *args, unsigned int at)
+{
+    const R2dSkeletonConstraintRule *const rule = args->rules_read[at];
+    const R2dSkeletonConstraintRead *const read = args->read_from;
+    R2dSkeletonConstraintRuleCfg own = *args;
+    own.rule = rule;
+    const int named = rule->type == R2D_SKELETON_CONSTRAINT_NAME;
+    const int linking = rule->type == R2D_SKELETON_CONSTRAINT_LINK;
+    const int turning = rule->type == R2D_SKELETON_CONSTRAINT_SWITCH;
+    const int numbered = rule->type == R2D_SKELETON_CONSTRAINT_NUMBER;
+    R2dSkeletonConstraintRow row = {.label = rule->label,
+                                    .type = rule->type,
+                                    .text = named ? read->names[rule->value] : args->texts[at],
+                                    // a mode is a small whole number, and a check is 1 or 0
+                                    .lit = linking   ? (unsigned int)args->links
+                                           : turning ? ((args->switches >> rule->value) & 1u)
+                                                     : (unsigned int)(read->values[rule->value] > 0.0),
+                                    .state = r2d_skeleton_constraint_rule_state(&own),
+                                    .locked = r2d_skeleton_constraint_rule_locked(&own),
+                                    .beside = (rule->flags & R2D_CONSTRAINT_BESIDE) != 0u};
+    if (numbered)
+    {
+        // the label of a number shines for the limit alone
+        const int limits = (read->kind == REDDO2D_CONSTRAINT_PHYSICS) && (rule->value == REDDO2D_PHYSICS_LIMIT);
+        row.lit = limits ? args->limited : 0u;
+    }
+    if (named && args->setup)
+    {
+        const int clears = (rule->value == R2D_CONSTRAINT_CHILD) && (read->links == 2u);
+        row.edits = clears ? 2u : 1u;
+        // the pencil of the mode on now is lit
+        row.lit = (rule->value == args->named) ? 1u : 0u;
+    }
+    if (rule->type == R2D_SKELETON_CONSTRAINT_WORDS)
+    {
+        row.lit = (unsigned int)read->values[rule->value];
+        own.text = 0;
+        row.words = r2d_skeleton_constraint_rule_words(&own);
+    }
+    if ((rule->flags & R2D_CONSTRAINT_GLOBAL) != 0u)
+    {
+        const unsigned int value = REDDO2D_PHYSICS_INERTIA_GLOBAL + (rule->value - REDDO2D_PHYSICS_INERTIA);
+        row.global = (read->values[value] != 0.0) ? 2u : 1u;
+    }
+    return row;
+}
+
+void r2d_skeleton_constraint_rule_rowed(const R2dSkeletonConstraintRuleCfg *args)
+{
+    *args->shown_out = (R2dSkeletonConstraintShown){.rows = args->rules};
+    for (unsigned int at = 0u; at < args->rules; at += 1u)
+    {
+        args->shown_out->row[at] = rule_row(args, at);
+    }
+}
+
+void r2d_skeleton_constraint_rule_amounts(const R2dSkeletonConstraintRuleCfg *args)
+{
+    for (unsigned int line = 0u; line < R2D_CONSTRAINT_TIMELINES; line += 1u)
+    {
+        unsigned int count = 0u;
+        const unsigned int first =
+            EMBED_CALL(r2d_skeleton_constraint_rule_first, R2dSkeletonConstraintRuleCfg, .kind = args->read_from->kind,
+                       .timeline = REDDO2D_TIMELINE_MIX + line, .count_out = &count);
+        const int own = ((args->changed >> line) & 1u) != 0u;
+        for (unsigned int value = first; own && (value < (first + count)); value += 1u)
+        {
+            // a value of a constraint is far inside the range of a float
+            args->amounts_out[value] = (float)args->read_from->values[value];
+        }
+    }
+}
+
+unsigned int r2d_skeleton_constraint_rule_pasted(const R2dSkeletonConstraintRuleCfg *args)
+{
+    double *const values = args->read_out->values;
+    // a value with no timeline belongs to setup mode
+    unsigned int bits = 0u;
+    for (unsigned int row = 0u; row < args->rules; row += 1u)
+    {
+        R2dSkeletonConstraintRuleCfg own = *args;
+        own.rule = args->rules_read[row];
+        const unsigned int value = own.rule->value;
+        const int takes = r2d_skeleton_constraint_rule_valued(&own) && !r2d_skeleton_constraint_rule_locked(&own) &&
+                          (args->copied[value] != values[value]);
+        bits |= takes ? R2D_CONSTRAINT_BIT(own.rule->timeline) : 0u;
+        values[value] = takes ? args->copied[value] : values[value];
+    }
+    return bits;
+}

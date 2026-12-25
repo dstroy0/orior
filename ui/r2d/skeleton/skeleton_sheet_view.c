@@ -105,3 +105,24 @@ unsigned int r2d_skeleton_sheet_view_place(const R2dSkeletonSheetViewCfg *args)
     const unsigned int asked = (unsigned int)arith_min_f32(args->fine ? between : snapped, (float)args->most * parts);
     return args->loops ? (asked % (args->frames * REDDO2D_DOPESHEET_PARTS)) : asked;
 }
+
+void r2d_skeleton_sheet_view_boxed(const R2dSkeletonSheetViewCfg *args)
+{
+    float *const box = args->box_out;
+    box[0] = args->ends[0];
+    box[1] = arith_floor_f32(arith_max_f32(arith_min_f32(args->rows[0], args->rows[1]), 0.0f));
+    box[2] = args->ends[1];
+    // the rows of the Dopesheet are far inside the places of a float
+    box[3] = arith_min_f32(arith_ceil_f32(arith_max_f32(args->rows[0], args->rows[1])), (float)args->row_count);
+}
+
+void r2d_skeleton_sheet_view_scaled(const R2dSkeletonSheetViewCfg *args)
+{
+    float *const box = args->box_out;
+    // a frame of an animation is far inside the places of a float
+    const float one = (float)(args->pivot + (((double)box[0] - args->pivot) * args->factor));
+    const float other = (float)(args->pivot + (((double)box[2] - args->pivot) * args->factor));
+    // a scale by a negative factor turns the box round
+    box[0] = arith_min_f32(one, other);
+    box[2] = arith_max_f32(one, other);
+}

@@ -206,3 +206,123 @@ unsigned int r2d_skeleton_tree_fold_listed(const R2dSkeletonTreeFoldCfg *args)
     }
     return fold_part_listed(args, groups, args->count, seen);
 }
+
+unsigned int r2d_skeleton_tree_fold_place(const R2dSkeletonTreeFoldCfg *args)
+{
+    unsigned int place = 0u;
+    while ((place < args->seen) && (args->seen_read[place] != args->at))
+    {
+        place += 1u;
+    }
+    if (place < args->seen)
+    {
+        return place;
+    }
+    place = 0u;
+    while ((place < args->seen) && (args->seen_read[place] < args->at))
+    {
+        place += 1u;
+    }
+    return place;
+}
+
+void r2d_skeleton_tree_fold_matched(const R2dSkeletonTreeFoldCfg *args)
+{
+    // for each depth, 1 where a row at it or under it matches, between here and the last row over it
+    unsigned int below[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0u};
+    for (unsigned int at = args->count; at > 0u; at -= 1u)
+    {
+        R2dSkeletonTreeRow *const row = &args->rows_out[at - 1u];
+        const unsigned int depth = fold_depth(row);
+        row->closed &= below[depth + 1u] ^ 1u;
+        below[depth] |= below[depth + 1u] | row->matched;
+        below[depth + 1u] = 0u;
+    }
+}
+
+void r2d_skeleton_tree_fold_turned(const R2dSkeletonTreeFoldCfg *args)
+{
+    R2dSkeletonTreeRow *const rows = args->rows_out;
+    if ((args->at >= args->count) || (rows[args->at].parent == 0u))
+    {
+        return;
+    }
+    const unsigned int closed = (rows[args->at].closed == 0u) ? 1u : 0u;
+    const unsigned int depth = rows[args->at].depth;
+    rows[args->at].closed = closed;
+    for (unsigned int at = args->at + 1u; args->every && (at < args->count) && (rows[at].depth > depth); at += 1u)
+    {
+        rows[at].closed = rows[at].parent & closed;
+    }
+}
+
+void r2d_skeleton_tree_fold_chosen(const R2dSkeletonTreeFoldCfg *args)
+{
+    unsigned int taken = (args->at < args->count) ? 1u : 0u;
+    for (unsigned int at = 0u; args->among && (at < args->count); at += 1u)
+    {
+        taken |= args->rows_out[at].selected;
+    }
+    const int whole = args->every || (taken == 0u);
+    // the depth of the row that takes the rows under it along, and a depth past each row for none
+    unsigned int over = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        R2dSkeletonTreeRow *const row = &args->rows_out[at];
+        over = (row->depth <= over) ? REDDO2D_NONE : over;
+        const int chosen = whole || (at == args->at) || (args->among && (row->selected != 0u));
+        const int under = over != REDDO2D_NONE;
+        const int stays = whole && (args->closing == 0u) && (row->kind == REDDO2D_TREE_SKIN);
+        row->closed = ((chosen || under) && !stays) ? (row->parent & args->closing) : row->closed;
+        over = (chosen && !under) ? row->depth : over;
+    }
+}
+
+void r2d_skeleton_tree_fold_revealed(const R2dSkeletonTreeFoldCfg *args)
+{
+    // each row over it that is less deep than the last parent found is its next parent
+    unsigned int depth = args->rows_out[args->at].depth;
+    for (unsigned int at = args->at; at > 0u; at -= 1u)
+    {
+        R2dSkeletonTreeRow *const over = &args->rows_out[at - 1u];
+        const int parent = over->depth < depth;
+        over->closed = (parent && (over->out == 0u)) ? 0u : over->closed;
+        depth = parent ? over->depth : depth;
+    }
+}
+
+void r2d_skeleton_tree_fold_dotted(const R2dSkeletonTreeFoldCfg *args)
+{
+    R2dSkeletonTreeRow *const rows = args->rows_out;
+    const unsigned int state =
+        (rows[args->at].viewport == R2D_SKELETON_TREE_DOT_ON) ? R2D_SKELETON_TREE_DOT_OFF : R2D_SKELETON_TREE_DOT_ON;
+    const unsigned int depth = rows[args->at].depth;
+    rows[args->at].viewport = state;
+    for (unsigned int at = args->at + 1u; args->every && (at < args->count) && (rows[at].depth > depth); at += 1u)
+    {
+        const int dotted = rows[at].viewport != R2D_SKELETON_TREE_DOT_NONE;
+        rows[at].viewport = dotted ? state : R2D_SKELETON_TREE_DOT_NONE;
+    }
+}
+
+void r2d_skeleton_tree_fold_undotted(const R2dSkeletonTreeFoldCfg *args)
+{
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const int dotted = args->rows_out[at].viewport != R2D_SKELETON_TREE_DOT_NONE;
+        args->rows_out[at].viewport = dotted ? R2D_SKELETON_TREE_DOT_ON : R2D_SKELETON_TREE_DOT_NONE;
+    }
+}
+
+void r2d_skeleton_tree_fold_drawn(const R2dSkeletonTreeFoldCfg *args)
+{
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const unsigned int place = args->places_read[at];
+        if ((args->rows_out[at].kind == REDDO2D_TREE_DRAWN) && (place < REDDO2D_SLOTS))
+        {
+            const int off = ((args->hidden_read[place / 64u] >> (place % 64u)) & 1ULL) != 0ULL;
+            args->rows_out[at].viewport = off ? R2D_SKELETON_TREE_DOT_OFF : R2D_SKELETON_TREE_DOT_ON;
+        }
+    }
+}

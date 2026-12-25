@@ -44,6 +44,27 @@ void r2d_skeleton_tree_fold_filtered(const R2dSkeletonTreeFoldCfg *args);
 // stands with the rows under it in the draw order, the one in front first. The groups follow
 unsigned int r2d_skeleton_tree_fold_listed(const R2dSkeletonTreeFoldCfg *args);
 
+// The place of the row `at` among the `seen` rows on show at `seen_read`. A row that is not on show has the place of
+// the next row after it
+unsigned int r2d_skeleton_tree_fold_place(const R2dSkeletonTreeFoldCfg *args);
+// each closed row of `rows_out` over a match of the search opened
+void r2d_skeleton_tree_fold_matched(const R2dSkeletonTreeFoldCfg *args);
+// The arrow of the row `at` turned. With `every` at 1, each row under it takes the same state
+void r2d_skeleton_tree_fold_turned(const R2dSkeletonTreeFoldCfg *args);
+// The rows of the selection closed where `closing` is 1, and else opened, each with the rows under it. They are the row
+// `at`, and with `among` at 1 each selected one. With `every` at 1, or with none of them, each row is one of them. An
+// opening of each row leaves the skins as they are
+void r2d_skeleton_tree_fold_chosen(const R2dSkeletonTreeFoldCfg *args);
+// each row over the row `at` opened, but for one that a filter takes out
+void r2d_skeleton_tree_fold_revealed(const R2dSkeletonTreeFoldCfg *args);
+// The visibility dot of the row `at` turned. With `every` at 1, each row under it with a dot takes the same state. The
+// row has a dot
+void r2d_skeleton_tree_fold_dotted(const R2dSkeletonTreeFoldCfg *args);
+// each visibility dot turned on
+void r2d_skeleton_tree_fold_undotted(const R2dSkeletonTreeFoldCfg *args);
+// the dot of each `slot` under Draw Order from the bits `hidden_read` of the hidden slots
+void r2d_skeleton_tree_fold_drawn(const R2dSkeletonTreeFoldCfg *args);
+
 struct R2dSkeletonTreeFoldCfg
 {
     const R2dSkeletonTreeRow *rows_read;
@@ -56,6 +77,13 @@ struct R2dSkeletonTreeFoldCfg
     int matching;
     unsigned int *seen_out;
     const CellOwner *owner;
+    const unsigned int *seen_read;
+    unsigned int seen;
+    unsigned int at;
+    int every;
+    int among;
+    unsigned int closing;
+    const unsigned long long *hidden_read;
 };
 
 typedef struct
@@ -65,14 +93,31 @@ typedef struct
     void (*put)(const R2dSkeletonTreeFoldCfg *args);
     void (*filtered)(const R2dSkeletonTreeFoldCfg *args);
     unsigned int (*listed)(const R2dSkeletonTreeFoldCfg *args);
+    unsigned int (*place)(const R2dSkeletonTreeFoldCfg *args);
+    void (*matched)(const R2dSkeletonTreeFoldCfg *args);
+    void (*turned)(const R2dSkeletonTreeFoldCfg *args);
+    void (*chosen)(const R2dSkeletonTreeFoldCfg *args);
+    void (*revealed)(const R2dSkeletonTreeFoldCfg *args);
+    void (*dotted)(const R2dSkeletonTreeFoldCfg *args);
+    void (*undotted)(const R2dSkeletonTreeFoldCfg *args);
+    void (*drawn)(const R2dSkeletonTreeFoldCfg *args);
 } R2dSkeletonTreeFoldNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeFoldNs, taken, ended, put, filtered, listed);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeFoldNs, taken, ended, put, filtered, listed, place, matched, turned, chosen, revealed,
+                   dotted, undotted, drawn);
 EMBED_TABLE_STORAGE R2dSkeletonTreeFoldNs r2d_skeleton_tree_fold EMBED_UNUSED = {
     .taken = r2d_skeleton_tree_fold_taken,
     .ended = r2d_skeleton_tree_fold_ended,
     .put = r2d_skeleton_tree_fold_put,
     .filtered = r2d_skeleton_tree_fold_filtered,
     .listed = r2d_skeleton_tree_fold_listed,
+    .place = r2d_skeleton_tree_fold_place,
+    .matched = r2d_skeleton_tree_fold_matched,
+    .turned = r2d_skeleton_tree_fold_turned,
+    .chosen = r2d_skeleton_tree_fold_chosen,
+    .revealed = r2d_skeleton_tree_fold_revealed,
+    .dotted = r2d_skeleton_tree_fold_dotted,
+    .undotted = r2d_skeleton_tree_fold_undotted,
+    .drawn = r2d_skeleton_tree_fold_drawn,
 };
 
 #endif

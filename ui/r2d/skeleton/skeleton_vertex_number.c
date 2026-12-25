@@ -14,6 +14,17 @@
 // the least determinant or scale that a number divides by
 #define VERTICES_SMALL 0.0001f
 
+int r2d_skeleton_vertex_number_taken(const R2dSkeletonVertexNumberCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->pose_read->skeleton;
+    const unsigned int at =
+        (args->slot < skeleton->count.slots) ? args->pose_read->slots[args->slot].attachment : REDDO2D_NONE;
+    return (at != REDDO2D_NONE) && (skeleton->attachments[at].type != REDDO2D_ATTACHMENT_REGION) &&
+           EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = args->pose_read, .slot = args->slot,
+                      .vertices_out = args->vertices_out) &&
+           (args->vertices_out->vertices != 0u);
+}
+
 int r2d_skeleton_vertex_number_read(const R2dSkeletonVertexNumberCfg *args)
 {
     static const unsigned long long s_none[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};

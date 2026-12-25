@@ -97,6 +97,19 @@ void r2d_skeleton_bone_change_slots_parented(const R2dSkeletonBoneChangeCfg *arg
                .line = made ? skeleton->slots[args->slot].line : 0u);
 }
 
+int r2d_skeleton_bone_change_slots_picked(const R2dSkeletonBoneChangeCfg *args)
+{
+    int held = 0;
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const int slot = REDDO2D_SKELETON_KIND(args->nodes_read[at]) == REDDO2D_SKELETON_SLOT;
+        const unsigned int place = REDDO2D_SKELETON_INDEX(args->nodes_read[at]) % REDDO2D_SLOTS;
+        args->picks_out[place / 64u] |= (slot ? 1ULL : 0ULL) << (place % 64u);
+        held = held || slot;
+    }
+    return held;
+}
+
 int r2d_skeleton_bone_change_slotted(const R2dSkeletonBoneChangeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
