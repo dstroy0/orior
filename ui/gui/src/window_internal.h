@@ -224,21 +224,4 @@ typedef struct
 } GuiWindowCtx;
 void window_text(const InputHandlerCfg *args);
 
-// The presses in a row counted at the press `input`. A press within the time of a double press of the last, and near
-// its place, counts up. Each other press counts 1
-EMBED_INLINE void window_clicks_counted(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const Input *const input = args->input;
-    const unsigned long long now_ms = clock_milliseconds();
-    const int adjacent = ((input->x - window->clicked_x) <= GUI_CLICK_ADJACENT) &&
-                         ((window->clicked_x - input->x) <= GUI_CLICK_ADJACENT) &&
-                         ((input->y - window->clicked_y) <= GUI_CLICK_ADJACENT) &&
-                         ((window->clicked_y - input->y) <= GUI_CLICK_ADJACENT);
-    window->clicks = (now_ms <= window->double_click_deadline_ms) && adjacent ? window->clicks + 1u : 1u;
-    window->double_click_deadline_ms = now_ms + GUI_DOUBLE_CLICK_MS;
-    window->clicked_x = input->x;
-    window->clicked_y = input->y;
-}
-
 #endif

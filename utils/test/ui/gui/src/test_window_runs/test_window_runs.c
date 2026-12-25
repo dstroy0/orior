@@ -34,8 +34,7 @@ static void called(const char *word)
 // whether `text` holds `part`
 static int holds(const char *text, const char *part)
 {
-    return cellul.has(
-        &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
+    return cellul.has(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
 }
 
 // the last notice's text
@@ -206,6 +205,12 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
 #include "ui/gui/src/window.c"
+#include "ui/gui/src/window_frame.c"
+#include "ui/gui/src/window_menus.c"
+#include "ui/gui/src/window_panes.c"
+#include "ui/gui/src/window_pointer.c"
+#include "ui/gui/src/window_settings.c"
+#include "ui/gui/src/window_texts.c"
 #undef notice_post
 #undef editor_view_displayed
 #undef view_path_at

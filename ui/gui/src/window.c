@@ -109,8 +109,14 @@
 #include "runs.h"
 #include "search.h"
 #include "structure.h"
+#include "window_frame.h"
 #include "window_ground.h"
 #include "window_internal.h"
+#include "window_menus.h"
+#include "window_panes.h"
+#include "window_pointer.h"
+#include "window_settings.h"
+#include "window_texts.h"
 
 // the bar's tools, left to right, and how many
 static const TopMenuTool s_top_menu_tools[] = {
@@ -121,18 +127,14 @@ static const TopMenuTool s_top_menu_tools[] = {
 };
 static const unsigned int s_top_menu_tools_count = sizeof(s_top_menu_tools) / sizeof(s_top_menu_tools[0]);
 
-// The calls that one file makes into another. The file that defines each one describes it
-static const Tool *window_tool(const GuiWindowCtx *args);
 static const GuiPaneTable *window_pane_table(const GuiWindowCtx *args);
 static GuiPane *window_pane(const GuiWindowCtx *args);
-static const GuiPane *window_pane_read(const GuiWindowCtx *args);
 static const GuiPaneTable *window_foot_table(const GuiWindowCtx *args);
 static GuiPane *window_foot_pane(const GuiWindowCtx *args);
 static const GuiPane *window_foot_pane_read(const GuiWindowCtx *args);
 static const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
 static const GuiPaneTable *window_right_table(const GuiWindowCtx *args);
 static GuiPane *window_right_pane(const GuiWindowCtx *args);
-static const GuiPane *window_right_pane_read(const GuiWindowCtx *args);
 static const GuiPaneTable *window_floated_table(const GuiWindowCtx *args);
 static void window_floated_set(const GuiWindowCtx *args);
 static int window_floated_terminal(const GuiWindowCtx *args);
@@ -169,22 +171,15 @@ static void window_tokens_load(const GuiWindowCtx *args);
 static void window_view_take(const GuiWindowCtx *args);
 static void window_damage_add(const GuiWindowCtx *args);
 static void window_scroll_to(const GuiWindowCtx *args);
-static int window_autoscroll_past(const GuiWindowCtx *args);
 static void window_view_resize(const GuiWindowCtx *args);
-static void window_autohide_layout(const GuiWindowCtx *args);
 static void window_autohide(const GuiWindowCtx *args);
-static int window_side_show(const GuiWindowCtx *args);
 static void window_terminal(const GuiWindowCtx *args);
 static void window_side(const GuiWindowCtx *args);
 static void window_sides_positioned(const GuiWindowCtx *args);
 static void window_menus_close(const GuiWindowCtx *args);
 static void window_motion_layout(const GuiWindowCtx *args);
 static unsigned int window_caret_color(const GuiWindowCtx *args);
-static int window_caret_cover(const GuiWindowCtx *args);
-static int window_is(const GuiWindowCtx *args);
-static unsigned int window_words_split(const GuiWindowCtx *args);
 static void window_theme_colored(const GuiWindowCtx *args);
-static void window_setting_save(const GuiWindowCtx *args);
 static void window_settings_layout(const GuiWindowCtx *args);
 static void window_preferences_toggle(const GuiWindowCtx *args);
 // Preferences begun over the window's glyphs, palette and chrome. 1, or 0 where its lattice has no place
@@ -196,19 +191,11 @@ static void window_palette_rebuild(const GuiWindowCtx *args);
 static void window_themes_read(const GuiWindowCtx *args);
 // what the commands of the themes and of the scheme asked of the window (window.c)
 static void window_theme_wish_done(const GuiWindowCtx *args);
-// the hints that the window's switches ask the panels for (window.c)
-static void window_hints_want(const GuiWindowCtx *args);
-// The chosen theme's image over the editor's ground and the ground of its split, in the raster's clip. The base draws
-// first, and the frame keeps both as its base (window.c)
-static void window_theme_image_draw(const GuiWindowCtx *args);
 static int window_setting_on(const GuiWindowCtx *args);
-static unsigned int window_tool_named(const GuiWindowCtx *args);
 static int window_displayed_place(const GuiWindowCtx *args);
 // the step of the models of the notebooks, and the view that follows the tab on display
 static void window_notebook_follow(const GuiWindowCtx *args);
 static void window_margin_step(const GuiWindowCtx *args);
-static void window_joined_notice(const GuiWindowCtx *args);
-static void window_failed_notice(const GuiWindowCtx *args);
 // the file that the window's start setting names, opened as the window starts
 static void window_file_started(const GuiWindowCtx *args);
 static int window_trust_ask(const GuiWindowCtx *args);
@@ -216,7 +203,6 @@ static void window_trust_answered(const GuiWindowCtx *args);
 static void window_rights_ask(const GuiWindowCtx *args);
 static void window_rights_answered(const GuiWindowCtx *args);
 static void window_plugin_opened(const GuiWindowCtx *args);
-static void window_plugin_colors_answered(const GuiWindowCtx *args);
 static void window_plugin_chrome(const GuiWindowCtx *args);
 static void window_plugin_panels(const GuiWindowCtx *args);
 // The paints of the grounds of `window` that ended, shown in the step of each pass, each with a frame owed. The end of
@@ -241,10 +227,6 @@ static void window_pane_opened(const GuiWindowCtx *args);
 static void window_comments_step(const GuiWindowCtx *args);
 static void window_tool_toggle(const GuiWindowCtx *args);
 static void window_panes_follow(const GuiWindowCtx *args);
-static void window_session_save(const GuiWindowCtx *args);
-static int window_tool_shown(const GuiWindowCtx *args);
-static void window_menus_fill(const char *name);
-static int window_name_among(const GuiWindowCtx *args);
 static int window_item_disabled(const CommandLineItem *item);
 static int window_item_checked(const CommandLineItem *item);
 static void window_reader_menus_read(const GuiWindowCtx *args);
@@ -253,28 +235,21 @@ static void window_rename_accepted(const GuiWindowCtx *args);
 static int window_command_run(const GuiWindowCtx *args);
 static int window_command_named(const char *command, const char *const *words, unsigned int count);
 static void window_bar_tool_pressed(const GuiWindowCtx *args);
-static const char *window_command_keys(const GuiWindowCtx *args);
 static void window_menu_chosen(const GuiWindowCtx *args);
 static void window_quick_chosen(const GuiWindowCtx *args);
 static void window_hand_track(const GuiWindowCtx *args);
 static void window_glide_step(const GuiWindowCtx *args);
 static int window_pointer_drive(const GuiWindowCtx *args);
 static void window_hit_read(const GuiWindowCtx *args);
-static int window_terminal_grip(const GuiWindowCtx *args);
-static int window_preview_grip(const GuiWindowCtx *args);
 static void window_pointer_track(const GuiWindowCtx *args);
-static int window_shift(const GuiWindowCtx *args);
 static void window_menus_away(const GuiWindowCtx *args);
 static unsigned int window_terminal_hit(const GuiWindowCtx *args);
 static void window_view_scroll(const GuiWindowCtx *args);
 static void window_key_take(const GuiWindowCtx *args);
-static GuiStatus window_status_read(const GuiWindowCtx *args);
-static void window_editor_bar_numbers(const GuiWindowCtx *args);
 static void window_editor_bar_layout(const GuiWindowCtx *args);
 static void window_tabs_bar_numbers(const GuiWindowCtx *args);
 static void window_tabs_bar_layout(const GuiWindowCtx *args);
 static void window_tabs_follow(const GuiWindowCtx *args);
-static int window_editor_menu(const GuiWindowCtx *args);
 
 // The box of the command `name` opened for the words after the first. The first word stays before what the reader
 // types. 1 where the box opened
@@ -285,9 +260,6 @@ static void window_layout_taken(const GuiWindowCtx *args);
 
 // A press on the label of the group of the tab `at`, which folds or unfolds the group
 static void window_group_press(const GuiWindowCtx *args);
-
-// The label's menu as the menus' own rows: Fold, Rename, Ungroup and Close. 1, or 0 where the tab `at` has no group
-static int window_group_menu(const GuiWindowCtx *args);
 
 // The window, which the menus' answers and the walk's threads reach. Then whether the walk colored a line since the
 // window last took the frame, set on the walk's threads. Last, what wakes the view's thread
@@ -490,16 +462,6 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
 }
 
-// The tool whose pane the side shows, NULL where none. Then its table of pane, NULL where it has none. Last, the
-// pane's own state, one state for each tool
-static const Tool *window_tool(const GuiWindowCtx *args)
-{
-    // the tool displayed is among the tools, which are fewer than the pane states
-    return (args->window_read->chrome.side_menu.panes->displayed >= 0)
-               ? &cli_view_tools[args->window_read->chrome.side_menu.panes->displayed]
-               : NULL;
-}
-
 static const GuiPaneTable *window_pane_table(const GuiWindowCtx *args)
 {
     const Tool *const tool = window_tool(args);
@@ -512,14 +474,6 @@ static GuiPane *window_pane(const GuiWindowCtx *args)
     return &args->window->panes[(args->window->chrome.side_menu.panes->displayed >= 0)
                                     ? (unsigned int)args->window->chrome.side_menu.panes->displayed
                                     : 0u];
-}
-
-static const GuiPane *window_pane_read(const GuiWindowCtx *args)
-{
-    // the tool displayed is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->displayed >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->displayed
-                                         : 0u];
 }
 
 // The footer tool whose pane is in the panel at the work's foot, NULL where none is. Then its foot table. Last, the
@@ -557,14 +511,6 @@ static GuiPane *window_right_pane(const GuiWindowCtx *args)
     return &args->window->panes[(args->window->chrome.side_menu.panes->right >= 0)
                                     ? (unsigned int)args->window->chrome.side_menu.panes->right
                                     : 0u];
-}
-
-static const GuiPane *window_right_pane_read(const GuiWindowCtx *args)
-{
-    // the tool is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->right >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->right
-                                         : 0u];
 }
 
 static GuiPane *window_foot_pane(const GuiWindowCtx *args)
@@ -650,16 +596,6 @@ static int window_table_displayed(const GuiWindowCtx *args)
 {
     return ((window_pane_table(args) == args->table_read) && !args->window_read->chrome.side_menu.panes->collapsed) ||
            (window_foot_table(args) == args->table_read) || (window_right_table(args) == args->table_read);
-}
-
-// the rows the editor shows, and the columns
-EMBED_INLINE unsigned int window_rows(const GuiWindowCtx *args)
-{
-    const int line_height = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE,
-                                       .scale = args->window_read->frame.scale);
-    const int rows = (line_height > 0) ? args->window_read->frame.editor.height / line_height : 0;
-    // the count takes in rows only where there is capacity for them
-    return (rows > 0) ? (unsigned int)rows : 0u;
 }
 
 EMBED_INLINE unsigned int window_columns(const GuiWindowCtx *args)
@@ -1257,17 +1193,6 @@ EMBED_INLINE int window_scroll_toward(const GuiWindowCtx *args)
     return 1;
 }
 
-// The pixels of the autoscroll's distance `distance` past GUI_AUTOSCROLL_REST_PIXELS, its sign kept: 0 inside them
-static int window_autoscroll_past(const GuiWindowCtx *args)
-{
-    const int distance = args->x;
-    if (distance > GUI_AUTOSCROLL_REST_PIXELS)
-    {
-        return distance - GUI_AUTOSCROLL_REST_PIXELS;
-    }
-    return (distance < -GUI_AUTOSCROLL_REST_PIXELS) ? (distance + GUI_AUTOSCROLL_REST_PIXELS) : 0;
-}
-
 // One step of the autoscroll at a frame. The pointer's distance from the press point, down and across apart, past
 // GUI_AUTOSCROLL_REST_PIXELS, sets the speed each way: GUI_AUTOSCROLL_PIXELS_A_SECOND for each pixel. The scroll goes
 // toward the side of the press point the pointer is on, by the time since the last step. The scroll's own step eases
@@ -1478,13 +1403,6 @@ void gui_window_autohide_layout(const GuiWindowAutohideCfg *args)
     window_frames_given();
 }
 
-static void window_autohide_layout(const GuiWindowCtx *args)
-{
-    WindowWindow *window = args->window;
-    EMBED_CALL(gui_window_autohide.autohide_layout, GuiWindowAutohideCfg, .window = window,
-               .time_ms = clock_milliseconds());
-}
-
 // The claim made, as the editor takes the keys, or let go, as they leave it. It is never made while the switch is off.
 // The strip's switch makes a claim of the strip alone at all other times
 static void window_autohide(const GuiWindowCtx *args)
@@ -1494,14 +1412,6 @@ static void window_autohide(const GuiWindowCtx *args)
                                        .frame = &window->frame, .palette = window->palette, .menubar = &window->menubar,
                                        .glyphs = &window->glyphs, .on = args->on, .time_ms = clock_milliseconds()) ||
                             args->window->pending;
-}
-
-// Whether the side is in the work now. It is where the side_menu's tool on display has the side pane as its window, and
-// the pane is open. It is also where its width is the width it slides away at
-static int window_side_show(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(window_sides.is, SidesCfg, .sides_read = &args->window_read->chrome.sides,
-                      .side_menu_read = &args->window_read->chrome.side_menu, .time_ms = clock_milliseconds());
 }
 
 // The terminal read again of its tabs, and the work's inside laid out again with its panel at its foot. The panel is
@@ -1735,26 +1645,6 @@ static unsigned int window_caret_color(const GuiWindowCtx *args)
     return (((now_ms - begun_ms) % GUI_CARET_BLINK_PERIOD_MS) < (GUI_CARET_BLINK_PERIOD_MS / 2ULL)) ? 255u : 0u;
 }
 
-// The deadline at which the caret's ink next changes. While the input rest runs, it is the end of the blink's first
-// half. After the rest, it is the end of the half of the blink the caret is in. It is 0 while the editor lacks the
-// keys, or while no cursor is. It is also 0 while the system asks for less motion, or another window has the keys.
-EMBED_INLINE unsigned long long window_caret_deadline_ms(const GuiWindowCtx *args)
-{
-    const unsigned long long now_ms = clock_milliseconds();
-    const unsigned long long begun_ms = args->window_read->caret_blink_start_ms;
-    const unsigned long long half_ms = GUI_CARET_BLINK_PERIOD_MS / 2ULL;
-    if (!args->window_read->editing || (args->window_read->editor.frame == NULL) ||
-        args->window_read->chrome.motion_still || args->window_read->blurred)
-    {
-        return 0ULL;
-    }
-    if (now_ms < begun_ms)
-    {
-        return begun_ms + half_ms;
-    }
-    return now_ms + half_ms - ((now_ms - begun_ms) % half_ms);
-}
-
 static void window_tick_called(const GuiWindowCfg *args)
 {
     // the autoscroll moves the scroll first, then the editor's scroll steps once a frame, whatever turned or dragged it
@@ -1838,43 +1728,6 @@ void gui_window_tick(const GuiWindowCfg *args)
     window_frames_given();
 }
 
-// whether a panel or a menu lies over `caret`, which stops the caret from a draw over them
-static int window_caret_cover(const GuiWindowCtx *args)
-{
-    if ((args->window_read->hover.panel != NULL) &&
-        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window_read->hover.rect,
-                                       .other = args->caret)))
-    {
-        return 1;
-    }
-    if ((args->window_read->suggest.panel != NULL) &&
-        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window_read->suggest.rect,
-                                       .other = args->caret)))
-    {
-        return 1;
-    }
-    if ((args->window_read->signature.panel != NULL) &&
-        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                       .one = args->window_read->signature.rect, .other = args->caret)))
-    {
-        return 1;
-    }
-    const unsigned int levels = menus_levels();
-    for (unsigned int level = 0u; (level < levels) && (level < MENUBAR_MENU_LEVELS); level += 1u)
-    {
-        if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                        .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                           .one = args->window_read->menubar.menu_rect[level], .other = args->caret)))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 static void window_flip_called(const GuiWindowCfg *args)
 {
     args->window->displayed = args->window->raster;
@@ -1930,19 +1783,6 @@ static unsigned int s_timeout_source = GUI_WINDOW_WAKES;
 unsigned int gui_window_timeout_source(void)
 {
     return s_timeout_source;
-}
-
-// a stage from now while the window's own pointer or a hand glides, and 0 while none glides
-EMBED_INLINE unsigned long long window_glide_due_ms(const GuiWindowCtx *args)
-{
-    for (unsigned int hand = 0u; hand <= WINDOW_HANDS; hand += 1u)
-    {
-        if (args->window_read->glide[hand].active)
-        {
-            return clock_milliseconds() + GUI_STAGE_MS;
-        }
-    }
-    return 0ULL;
 }
 
 static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args)
@@ -2155,13 +1995,6 @@ static void window_bar_tool_pressed(const GuiWindowCtx *args)
         return;
     }
     (void)window_command_named(s_top_menu_tools[args->at].name, NULL, 0u);
-}
-
-// the keys of the catalog row of the command `name`, empty where no row is or the row has no keys
-static const char *window_command_keys(const GuiWindowCtx *args)
-{
-    CommandLineItem item;
-    return ((args->name[0] != '\0') && menus_named(&(MenusCfg){.name = args->name, .item = &item})) ? item.keys : "";
 }
 
 // a menu's choice: the menus laid out again and, `on` where the reader chose an item, the `item`'s command run with
@@ -3193,6 +3026,23 @@ EMBED_INLINE void window_floated_part_right_press(const GuiWindowCtx *args)
     }
 }
 
+// The presses in a row counted at the press `input`. A press within the time of a double press of the last, and near
+// its place, counts up. Each other press counts 1
+EMBED_INLINE void window_clicks_counted(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    const Input *const input = args->input;
+    const unsigned long long now_ms = clock_milliseconds();
+    const int adjacent = ((input->x - window->clicked_x) <= GUI_CLICK_ADJACENT) &&
+                         ((window->clicked_x - input->x) <= GUI_CLICK_ADJACENT) &&
+                         ((input->y - window->clicked_y) <= GUI_CLICK_ADJACENT) &&
+                         ((window->clicked_y - input->y) <= GUI_CLICK_ADJACENT);
+    window->clicks = (now_ms <= window->double_click_deadline_ms) && adjacent ? window->clicks + 1u : 1u;
+    window->double_click_deadline_ms = now_ms + GUI_DOUBLE_CLICK_MS;
+    window->clicked_x = input->x;
+    window->clicked_y = input->y;
+}
+
 // A press of the left button on the view holds it until the release, and each move goes to it. A press on the preview
 // goes to the preview
 static void window_floated_part_press(const InputHandlerCfg *args)
@@ -3343,23 +3193,6 @@ static void window_group_press(const GuiWindowCtx *args)
             .name = "group-fold", .words = words, .count = 1u, .root = command_line_root(), .ran_out = &answer});
         args->window->pending = 1;
     }
-}
-
-static int window_group_menu(const GuiWindowCtx *args)
-{
-    static const char *const s_items[] = {"group-fold", "group-rename", "group-ungroup", "group-close"};
-    // the rows run with the group's name, copied into the window thread's own buffer, which is while the menu is
-    static char s_menu_group[VIEW_GROUP];
-    if (!view_group_at(&(ViewAtCfg){.at = args->at, .group_out = s_menu_group}) || (s_menu_group[0] == '\0'))
-    {
-        return 0;
-    }
-    menus_own_begin();
-    for (unsigned int each = 0u; each < sizeof(s_items) / sizeof(s_items[0]); each += 1u)
-    {
-        (void)menus_own_named(&(MenusCfg){.command = s_items[each], .item_args = s_menu_group});
-    }
-    return 1;
 }
 
 // The input of the pointer and of the keys, which goes to the part of the window that it is for.
@@ -3999,33 +3832,6 @@ EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
     }
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
     window->pending = 1;
-}
-
-// The file as a grid of lines by cells, and the editor's view a window on it. Along one of its scrollbars, down or
-// `on` across: the grid's whole, the part the view shows and the first line or cell column in view. The grid's width
-// is the widest line the view showed, and no less than the cells in view after the first
-static void window_editor_bar_numbers(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window_read;
-    const ViewFrame *const frame = window->editor.frame;
-    *args->total_out = 0ULL;
-    *args->displayed_out = 0ULL;
-    *args->first_out = 0ULL;
-    if (frame == NULL)
-    {
-        return;
-    }
-    if (args->on)
-    {
-        const unsigned long long reach = frame->left + window->columns;
-        *args->total_out = (frame->widest > reach) ? frame->widest : reach;
-        *args->displayed_out = window->columns;
-        *args->first_out = frame->left;
-        return;
-    }
-    *args->total_out = frame->lines;
-    *args->displayed_out = window->rows;
-    *args->first_out = frame->top;
 }
 
 // the editor's scrollbar down `on` 0 or across `on` 1 arranged where the frame puts it: the one across runs under
@@ -4989,84 +4795,6 @@ static void window_focus(const InputHandlerCfg *args)
     args->window->preferences_view.pending = 1;
 }
 
-// The menu of the tab at `at` built as the menus' own rows, as tabs.js gives it. The rows are Close, Close others,
-// Close All, a line and Copy path, and one tab alone has no Close others. Returns 1, or 0 where no view is at `at`
-EMBED_INLINE int window_tab_menu(const GuiWindowCtx *args)
-{
-    // the rows run with the view's key, copied into the window thread's own buffer, which is while the menu does
-    static char s_menu_key[NAME_MAX_LEN];
-    const char *const key = s_menu_key;
-    if (!editor_view_key(&(ViewAtCfg){.at = args->at, .key_out = s_menu_key}))
-    {
-        return 0;
-    }
-    // the rows the list's Tab popup gives, each run with the view's key
-    menus_own_begin();
-    return menus_popup(&(MenusCfg){.word = "tab", .item_args = key});
-}
-
-// The side_menu's menu built as the menus' own rows from the catalog's items. On the tool `at`, these are Dock a Tool
-// Window, An Icon on the Strip and Open a Pane, each run with the tool's name. Off the tools, An Icon on the Strip asks
-// for a tool's name, and so brings back an icon that the strip hides
-EMBED_INLINE int window_strip_menu(const GuiWindowCtx *args)
-{
-    static const char *const s_items[] = {"tool-dock", "strip-icon", "pane-open"};
-    menus_own_begin();
-    if (args->at >= cli_view_tools_count)
-    {
-        return menus_own_named(&(MenusCfg){.command = "strip-icon", .item_args = ""});
-    }
-    for (unsigned int each = 0u; each < sizeof(s_items) / sizeof(s_items[0]); each += 1u)
-    {
-        (void)menus_own_named(&(MenusCfg){.command = s_items[each], .item_args = cli_view_tools[args->at].name});
-    }
-    return 1;
-}
-
-// The editor's menu built as the menus' own rows from the catalog's items. First Go to Definition, Peek Definition,
-// Find All References, Rename Symbol, Select All Occurrences, Quick Fix and Format Document. Then a line, and Cut, Copy
-// and Paste. Then a line, and Select All, Find, Replace and Go to Line/Column. Then a line, and Save and the Command
-// Palette. Returns 1, or 0 where no view is on display
-static int window_editor_menu(const GuiWindowCtx *args)
-{
-    static const char *const s_items[] = {"definition",
-                                          "peek-definition",
-                                          "find-all-references",
-                                          "rename",
-                                          "all-occurrences",
-                                          "quick-fix",
-                                          "format",
-                                          "-",
-                                          "cut",
-                                          "copy",
-                                          "paste",
-                                          "-",
-                                          "select-all",
-                                          "find",
-                                          "replace",
-                                          "line",
-                                          "-",
-                                          "save",
-                                          "palette"};
-    if (args->window_read->editor.frame == NULL)
-    {
-        return 0;
-    }
-    menus_own_begin();
-    for (unsigned int at = 0u; at < sizeof(s_items) / sizeof(s_items[0]); at += 1u)
-    {
-        if (s_items[at][0] == '-')
-        {
-            menus_own_line();
-        }
-        else
-        {
-            (void)menus_own_named(&(MenusCfg){.command = s_items[at], .item_args = ""});
-        }
-    }
-    return 1;
-}
-
 // The system's gesture for a menu. The open menus close first, and the menu of what is at the pointer opens there. No
 // menu opens on an open menu. The terminal's panel gives its own for every place on it. Then a tab's, the side_menu's,
 // the editor's, and the displayed pane's table's for a row of it or for the pane off its rows
@@ -5234,13 +4962,6 @@ void window_text(const InputHandlerCfg *args)
     servers_panels_text(&(ServersPanelsCfg){.text = args->input->text, .length = args->input->size});
     EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &typed, .edited = 1);
     EMBED_CALL(window_panels_take, GuiWindowCtx, .window = window);
-}
-
-// The mouse's own motion while the window reads raw input, added up for the door's read. The window's parts take no
-// relative motion, and a game's surface reads it
-static void window_relative(const InputHandlerCfg *args)
-{
-    cli_door_commands_moved(args->input->x, args->input->y);
 }
 
 // what answers each table of input, in the main window and in Preferences' window
@@ -5989,65 +5710,6 @@ static void window_hit_read(const GuiWindowCtx *args)
     }
 }
 
-// The compass of the autoscroll for the pointer at x, y. It is at rest inside the rest pixels each way. Else it is the
-// compass with the arrow lit the way the pointer lies from the press point.
-//
-// A way is one of eight. A distance across less than 0.414 of the distance down is north or south. That figure is the
-// tangent of an eighth of a half turn. The same test the other way gives east or west, and any other way is a diagonal
-EMBED_INLINE unsigned int window_autoscroll_compass(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window_read;
-    const int across = EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = args->x - window->autoscroll_x);
-    const int down = EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = args->y - window->autoscroll_y);
-    if ((across == 0) && (down == 0))
-    {
-        return POINTER_MOVE;
-    }
-    // a pointer's distance from the press point is a few thousand pixels at the most, far inside an int
-    const long long wide = (across < 0) ? -(long long)across : (long long)across;
-    const long long tall = (down < 0) ? -(long long)down : (long long)down;
-    if ((wide * 1000LL) <= (tall * 414LL))
-    {
-        return (down < 0) ? POINTER_GLIDE_N : POINTER_GLIDE_S;
-    }
-    if ((tall * 1000LL) <= (wide * 414LL))
-    {
-        return (across < 0) ? POINTER_GLIDE_W : POINTER_GLIDE_E;
-    }
-    if (down < 0)
-    {
-        return (across < 0) ? POINTER_GLIDE_NW : POINTER_GLIDE_NE;
-    }
-    return (across < 0) ? POINTER_GLIDE_SW : POINTER_GLIDE_SE;
-}
-
-// Return 1 if the pixel at x, y is on the terminal's top edge, which drags its height. The edge is the panel's top
-// line and the grip's reach on each side of it.
-static int window_terminal_grip(const GuiWindowCtx *args)
-{
-    const WindowFrame *const frame = &args->window_read->frame;
-    const int reach =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TERMINAL_GRIP, .scale = frame->scale);
-    return !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->terminal) &&
-           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                      .rect = (Rect){frame->terminal.x, frame->terminal.y - reach, frame->terminal.width, 2 * reach},
-                      .x = args->x, .y = args->y);
-}
-
-// Return 1 if the pixel at x, y is on the left edge of the preview beside the text, which drags its width. The edge is
-// the preview's left line and the grip's reach on each side of it.
-static int window_preview_grip(const GuiWindowCtx *args)
-{
-    const WindowFrame *const frame = &args->window_read->frame;
-    const int reach =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PREVIEW_GRIP, .scale = frame->scale);
-    return (frame->preview_mode == FRAME_PREVIEW_BESIDE) &&
-           !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->preview) &&
-           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                      .rect = (Rect){frame->preview.x - reach, frame->preview.y, 2 * reach, frame->preview.height},
-                      .x = args->x, .y = args->y);
-}
-
 // The pointer's shape on the main window at x, y. The compass while the autoscroll runs, and the shape of the
 // border, a corner or a control where the pixel is on one. Then a drag's own shape. The arrow left and right shows
 // while a drag moves a table's column line, and the beam while a drag moves the editor's choice.
@@ -6146,38 +5808,12 @@ static void window_pointer_track(const GuiWindowCtx *args)
                      .shape = shape, .shown = args->on);
 }
 
-static int window_pointer_surface_called(const GuiWindowPointerCfg *args)
-{
-    Pointer *const pointer = args->pointer;
-    const Input *const input = args->input;
-    if (input->type == INPUT_LEFT)
-    {
-        return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = pointer->x,
-                          .y = pointer->y, .shape = pointer->shape, .shown = 0);
-    }
-    const int placed = (input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) || (input->type == INPUT_UP) ||
-                       (input->type == INPUT_WHEEL);
-    if (!placed)
-    {
-        return 0;
-    }
-    const unsigned int border = EMBED_CALL(gui_chrome.pointer_shape, GuiChromeCfg, .hit = args->hit);
-    return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = input->x, .y = input->y,
-                      .shape = (border != POINTER_SHAPES) ? border : POINTER_ARROW, .shown = 1);
-}
-
 int gui_window_pointer_surface(const GuiWindowPointerCfg *args)
 {
     window_frames_taken();
     const int answer = window_pointer_surface_called(args);
     window_frames_given();
     return answer;
-}
-
-// whether Shift is down on the input
-static int window_shift(const GuiWindowCtx *args)
-{
-    return (args->input->mods & MOD_SHIFT) != 0u;
 }
 
 // The right button pressed or the wheel turned at x, y. Away from the open menus it closes them, as menu.js closes them
@@ -6217,38 +5853,6 @@ static void window_view_scroll(const GuiWindowCtx *args)
 // This file
 // gives it the calls of the window. It applies each setting as it changes, and reads the settings that orior's folder
 // saved.
-
-// whether `name` is `key`
-static int window_is(const GuiWindowCtx *args)
-{
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->key, .cap = LABEL_MAX_LEN});
-}
-
-static unsigned int window_words_split(const GuiWindowCtx *args)
-{
-    VerbaLinea line = {args->value_out, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&line, args->name);
-    const unsigned long long length = mmgr_line_finish(&line);
-    char *const end = args->value_out + length;
-    char *word = args->value_out;
-    unsigned int count = 0u;
-    while ((word < end) && (count < GUI_WINDOW_WORDS))
-    {
-        // The word lies inside the copy, and the search stops at the copy's end. The call takes the byte found as its
-        // offset from the word, which the call may write
-        const char *const found = cellul.chr(&(CatenaFinitaCfg){
-            .src = word, .cap = (unsigned long long)(end - word), .byte = (unsigned char)args->byte});
-        char *const stop = (found != NULL) ? (word + (found - word)) : end;
-        *stop = '\0';
-        if (stop != word)
-        {
-            args->words_out[count] = word;
-            count += 1u;
-        }
-        word = stop + 1;
-    }
-    return count;
-}
 
 // The box of the question that a command asked and no view shows yet. Its label names the words, and its empty field
 // shows an example of them. Enter runs the command with the words typed, a space between two of them
@@ -6663,12 +6267,6 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window->pending = 1;
 }
 
-// the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
-static void window_setting_save(const GuiWindowCtx *args)
-{
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->key, .value = args->value);
-}
-
 // The frame laid out again at the zoom and the palette, with the system's scale and the window's size kept. A color or
 // a zoom reaches the ground, the frame and the view through it
 EMBED_INLINE void window_preferences_layout(const GuiWindowCtx *args)
@@ -6948,25 +6546,11 @@ void gui_window_preferences_resize(const GuiWindowWidthCfg *args)
     window_frames_given();
 }
 
-static void window_preferences_hits_called(const GuiWindowHitsCfg *args)
-{
-    EMBED_CALL(gui_preferences_view.hits, GuiPreferencesViewCfg, .view_read = &args->window->preferences_view,
-               .hits = args->hits);
-}
-
 void gui_window_preferences_hits(const GuiWindowHitsCfg *args)
 {
     window_frames_taken();
     window_preferences_hits_called(args);
     window_frames_given();
-}
-
-static unsigned int window_preferences_hit_called(const GuiWindowInputCfg *args)
-{
-    Rect client[WINDOW_HIT_CLIENTS];
-    ViewHits hits = {.client = client};
-    EMBED_CALL(gui_window_table.preferences_hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
-    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
 }
 
 unsigned int gui_window_preferences_hit(const GuiWindowInputCfg *args)
@@ -7014,23 +6598,6 @@ void gui_window_preferences_given(const GuiWindowCfg *args)
     window_frames_taken();
     window_preferences_given_called(args);
     window_frames_given();
-}
-
-// The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
-// without one. It goes into its setting and takes effect at once. A tool view opens the side_menu tool it names. It
-// closes the tool where the tool shows.
-//
-// The place of the side_menu tool named `name`, the count where none is
-static unsigned int window_tool_named(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->name);
-}
-
-static void window_hints_want(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window;
-    servers_panels_hints_want(&(ServersPanelsCfg){.hints = (window->type_hints ? HINTS_TYPES : 0u) |
-                                                           (window->parameter_hints ? HINTS_PARAMETERS : 0u)});
 }
 
 // The displayed view's file under the tree into `value_out`, sized for PATH_MAX_LEN, and its cursor's line from 0
@@ -7081,26 +6648,6 @@ static void window_margin_step(const GuiWindowCtx *args)
         editor->margin = width;
     }
     args->window->pending = 1;
-}
-
-// a notice of the message with the ID `key`, with `name` in its place {name}. The notice is a failure where `on` is 1
-static void window_joined_notice(const GuiWindowCtx *args)
-{
-    char said[ERR_MSG_MAX_LEN + 256u];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
-    command_line_message_put(&(MessageCfg){.id = args->key,
-                                           .out = &line,
-                                           .names = (const char *const[]){"name"},
-                                           .values = (const char *const[]){args->name},
-                                           .count = 1u});
-    (void)mmgr_line_finish(&line);
-    notice_post(&(NoticesCfg){.text = said, .failed = args->on});
-}
-
-// a notice of the failure with the message ID `key`, with why, `name`, in its place {name}
-static void window_failed_notice(const GuiWindowCtx *args)
-{
-    EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = args->key, .name = args->name, .on = 1);
 }
 
 // The file that ORIOR_FILE names, opened in `window` as it starts. Open in New Window starts the window with it
@@ -8089,51 +7636,6 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
                .palette = args->window->palette, .frame = frame, .pointed = -1);
 }
 
-// what the status bar shows, from the view displayed, the editor's frame as last taken, the notices and the window's
-// own
-static GuiStatus window_status_read(const GuiWindowCtx *args)
-{
-    const ViewFrame *const displayed = args->window_read->editor.frame;
-    const int at = editor_view_displayed();
-    // the view displayed is among the views: its path copied into the window thread's own buffer, which the status
-    // reads
-    static char s_status_path[PATH_MAX_LEN];
-    char key[NAME_MAX_LEN];
-    const int named = (at >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)at, .path_out = s_status_path}) &&
-                      editor_view_key(&(ViewAtCfg){.at = (unsigned int)at, .key_out = key});
-    // the notice on show: its first line copied into the window thread's own buffer, which the status reads
-    static char s_status_notice[PATH_MAX_LEN];
-    const int noticed = notice_displayed(&(NoticesCfg){.text_out = s_status_notice});
-    const Position none = {0ULL, 0ULL};
-    const Position cursor = (displayed != NULL) ? displayed->cursor : none;
-    const Position anchor = (displayed != NULL) ? displayed->anchor : none;
-    // the layout that the CLI holds, copied into the record that the bar draws from
-    static GuiStatusLayout s_status_layout;
-    const CliStatusLayout *const layout = cli_view_layout_status();
-    _Static_assert(sizeof(s_status_layout.order) == sizeof(layout->order), "the bar has the items of the CLI's layout");
-    memor.cpy(&(MemoriaCfg){.dst = s_status_layout.order, .src = layout->order, .bytes = sizeof(layout->order)});
-    s_status_layout.hidden = layout->hidden;
-    return (GuiStatus){named ? s_status_path : "",
-                       displayed != NULL,
-                       cursor.line,
-                       cursor.col,
-                       anchor.line,
-                       anchor.col,
-                       named && EMBED_CALL(editor_document.crlf, DocumentCfg, .key = key),
-                       (displayed != NULL) ? displayed->indent_tabs : -1,
-                       (displayed != NULL) ? displayed->indent_size : 4u,
-                       args->window_read->memory_bytes,
-                       noticed ? s_status_notice : "",
-                       command_line_notice_failed(),
-                       notices_focused(),
-                       notices_waiting(),
-                       &s_status_layout,
-                       args->window_read->plugin_badge,
-                       gui_status_items,
-                       gui_status_items_count,
-                       NULL};
-}
-
 // The view drawn: the tabs row, the editor with the map beside it, and the side where one is on display. Each goes on
 // the ground where the base put it, and the panels go over them
 EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
@@ -8463,46 +7965,11 @@ Rect gui_window_damage_draw(const GuiWindowCfg *args)
     return answer;
 }
 
-static void window_hits_called(const GuiWindowHitsCfg *args)
-{
-    const WindowWindow *const window = args->window;
-    const WindowFrame *const frame = &window->frame;
-    ViewHits *const hits = args->hits;
-    // the menu bar's titles and its open menus are the client's, not the caption's
-    unsigned int clients = 0u;
-    for (unsigned int at = 0u; at < window->menubar.titles; at += 1u)
-    {
-        hits->client[clients] = window->menubar.title[at].rect;
-        clients += 1u;
-    }
-    const unsigned int levels = menus_levels();
-    for (unsigned int level = 0u; (level < levels) && (level < MENUBAR_MENU_LEVELS); level += 1u)
-    {
-        hits->client[clients] = window->menubar.menu_rect[level];
-        clients += 1u;
-    }
-    hits->clients = clients;
-    // the window's sizes, the controls, the eye, the bar's tools and the caption
-    EMBED_CALL(gui_chrome.hits, GuiChromeCfg, .chrome_read = &window->chrome, .frame_read = frame, .hits = hits,
-               .time_ms = clock_milliseconds());
-    // the reader's toolbar row is the client's, its buttons and the room between them
-    hits->client[hits->clients] = frame->reader_bar;
-    hits->clients += 1u;
-}
-
 void gui_window_hits(const GuiWindowHitsCfg *args)
 {
     window_frames_taken();
     window_hits_called(args);
     window_frames_given();
-}
-
-static unsigned int window_hit_called(const GuiWindowInputCfg *args)
-{
-    Rect client[WINDOW_HIT_CLIENTS];
-    ViewHits hits = {.client = client};
-    EMBED_CALL(gui_window_table.hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
-    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
 }
 
 unsigned int gui_window_hit(const GuiWindowInputCfg *args)
@@ -8568,20 +8035,6 @@ static void window_menus_positioned(const GuiWindowCtx *args)
     EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &args->window->menubar,
                .glyphs = &args->window->glyphs, .frame = &args->window->frame);
     args->window->pending = 1;
-}
-
-// the session of the views saved in orior's folder, and the side_menu's group where the tool displayed has the side
-static void window_session_save(const GuiWindowCtx *args)
-{
-    view_session_save(&(ViewAtCfg){.root = command_line_root()});
-    const int tool = args->window->chrome.side_menu.panes->displayed;
-    // the tool displayed is among the tools
-    if ((tool >= 0) &&
-        (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window->chrome.side_menu,
-                    .at = (unsigned int)tool) == TOOL_DOCK_LEFT))
-    {
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_GROUP_KEY, .value = cli_view_tools[tool].name);
-    }
 }
 
 // another view displayed, or none: the panels hidden, its frame built, the editor let go of the keys where none is, the
@@ -8862,53 +8315,6 @@ static void window_tool_toggle(const GuiWindowCtx *args)
     window_panes_follow(args);
 }
 
-// whether the pane of the tool `at` shows in the main window
-static int window_tool_shown(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = args->at);
-}
-
-// The menus' rows for a list's `fill` row, built as the part's own rows. The tool windows' rows open each tool that has
-// a window, with its mark where it shows. Each row has the tool's own label. The CLI builds the macros' rows
-static void window_menus_fill(const char *name)
-{
-    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "tool-windows", .cap = 32ULL}))
-    {
-        for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
-        {
-            if (!cli_view_tools[at].menu)
-            {
-                menus_own_row(
-                    &(MenusCfg){.item = &(CommandLineItem){.label = command_line_message(cli_view_tools[at].label),
-                                                           .command = "pane-open",
-                                                           .keys = EMBED_CALL(window_command_keys, GuiWindowCtx,
-                                                                              .name = cli_view_tools[at].command),
-                                                           .args = cli_view_tools[at].name,
-                                                           .needs = "",
-                                                           .checks = "tool-shown"}});
-            }
-        }
-        return;
-    }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "macros", .cap = 32ULL}))
-    {
-        cli_macro_commands_rows();
-    }
-}
-
-// whether `name` is among `count` names
-static int window_name_among(const GuiWindowCtx *args)
-{
-    for (unsigned int at = 0u; at < args->count; at += 1u)
-    {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->words[at], .cap = LABEL_MAX_LEN}))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 // whether the file on display opens as the language `name`, by the table of the plugins
 EMBED_INLINE int window_displayed_language(const GuiWindowCtx *args)
 {
@@ -9116,9 +8522,6 @@ static int window_item_checked(const CommandLineItem *item)
 // The themes. The CLI holds them and runs their commands (command_line/theme_commands.h). The window draws the theme
 // that shows over the colors of the scheme and of the settings, with its image behind the editor
 
-// the most bytes of the palette's colors as a plugin reads them, with the end
-#define GUI_WINDOW_COLORS_TEXT (1ULL << 16u)
-
 // The PNG file at `name` read into the raster of the theme's image. The raster sits in its part of the window's block,
 // at most the largest monitor's size. 1, or 0 with a notice of why and the raster's pixels as they were
 EMBED_INLINE int window_theme_image_read(const GuiWindowCtx *args)
@@ -9187,23 +8590,6 @@ EMBED_INLINE void window_theme_image_follow(const GuiWindowCtx *args)
         VerbaLinea path = {window->theme_image_path, sizeof(window->theme_image_path), 0ULL};
         mmgr_line_put(&path, image);
         (void)mmgr_line_finish(&path);
-    }
-}
-
-static void window_theme_image_draw(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const CliTheme *const theme = cli_theme_commands_displayed();
-    if ((theme == NULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = theme->image, .other = window->theme_image_path, .cap = CLI_THEME_IMAGE}))
-    {
-        return;
-    }
-    const Rect places[2] = {window->frame.editor, window->frame.split};
-    for (unsigned int at = 0u; at < 2u; at += 1u)
-    {
-        EMBED_CALL(window_backdrop.draw, BackdropCfg, .raster = window->raster, .image = &window->theme_image,
-                   .place = places[at], .percent = theme->image_share);
     }
 }
 
@@ -9391,61 +8777,6 @@ static void window_plugin_panels(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
         }
-    }
-}
-
-// The calls of theme.colors that wait, answered with the palette's named colors. The answer is a JSON object of each
-// name and its color as `#rrggbb`, or `#rrggbbaa` where the color is not opaque. The tokens of the displayed language
-// stay out. Where the text has no cell or does not fit, the answer is null
-static void window_plugin_colors_answered(const GuiWindowCtx *args)
-{
-    if (cli_scripts_window_colors_asked() == 0u)
-    {
-        return;
-    }
-    const Palette *const palette = args->window->palette;
-    PlatformText out;
-    platform_text_begun(&out, GUI_WINDOW_COLORS_TEXT, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long length = 0ULL;
-    if (out.cell != NULL)
-    {
-        mmgr_line_ch(&out.line, '{');
-        const unsigned int count = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette);
-        int written = 0;
-        for (unsigned int at = 0u; at < count; at += 1u)
-        {
-            char name[LABEL_MAX];
-            EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = at, .name = name,
-                       .size = sizeof(name));
-            if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "token.", .cap = LABEL_MAX}))
-            {
-                continue;
-            }
-            char value[16];
-            EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .size = sizeof(value),
-                       .color = EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = palette, .at = at),
-                       .text = value, .alpha_always = 0);
-            if (written)
-            {
-                mmgr_line_ch(&out.line, ',');
-            }
-            written = 1;
-            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out.line,
-                       .text_bytes = (const unsigned char *)name,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LABEL_MAX}));
-            mmgr_line_ch(&out.line, ':');
-            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out.line,
-                       .text_bytes = (const unsigned char *)value,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = sizeof(value)}));
-        }
-        mmgr_line_ch(&out.line, '}');
-        length = mmgr_line_finish(&out.line);
-    }
-    EMBED_CALL(cli_scripts_window.colors_answered, CliScriptsWindowCfg, .colors = (length != 0ULL) ? out.cell : "null",
-               .colors_length = (length != 0ULL) ? length : 4ULL);
-    if (out.cell != NULL)
-    {
-        platform_text_ended(&out);
     }
 }
 

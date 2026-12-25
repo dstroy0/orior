@@ -1,0 +1,269 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// window_frame.c: the calls of window_frame.h, with the steps that only they take
+#include "window_frame.h"
+#include "../../../includes/arith/arith.h"
+#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/command_line/command_line.h"
+#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/command_line/command_line_base_calls.h"
+#include "../../../includes/command_line/reader_menus.h"
+#include "../../../includes/comms/comms.h"
+#include "../../../includes/debug/debug_pane.h"
+#include "../../../includes/editor/document.h"
+#include "../../../includes/font/font_input.h"
+#include "../../../includes/formats/png/png.h"
+#include "../../../includes/install/install.h"
+#include "../../../includes/json_tree/json_tree.h"
+#include "../../../includes/machine/reach.h"
+#include "../../../includes/machine/report.h"
+#include "../../../includes/machine/settings.h"
+#include "../../../includes/machine/state.h"
+#include "../../../includes/messages/messages.h"
+#include "../../../includes/plugins/plugins.h"
+#include "../../../includes/pool/pool.h"
+#include "../../../includes/runner/job_runs.h"
+#include "../../../includes/text/reply.h"
+#include "../../../includes/text/text.h"
+#include "../../../includes/window/backdrop.h"
+#include "../../../includes/window/controls.h"
+#include "../../../includes/window/lights.h"
+#include "../../../includes/window/top_menu.h"
+#include "../../cli/src/builds/builds.h"
+#include "../../cli/src/builds/maven.h"
+#include "../../cli/src/builds/maven_internal.h"
+#include "../../cli/src/code/crumbs.h"
+#include "../../cli/src/code/diff_view.h"
+#include "../../cli/src/code/forge_comments.h"
+#include "../../cli/src/code/git.h"
+#include "../../cli/src/code/line_history.h"
+#include "../../cli/src/code/merge_view.h"
+#include "../../cli/src/code/references.h"
+#include "../../cli/src/code/review.h"
+#include "../../cli/src/code/review_comments.h"
+#include "../../cli/src/command_line/command_job.h"
+#include "../../cli/src/command_line/pane_commands.h"
+#include "../../cli/src/command_line/view_commands.h"
+#include "../../cli/src/command_line/view_opens.h"
+#include "../../cli/src/command_line/view_settings.h"
+#include "../../cli/src/command_line/view_switches.h"
+#include "../../cli/src/comms/link.h"
+#include "../../cli/src/comms/macro.h"
+#include "../../cli/src/comms/sessions.h"
+#include "../../cli/src/databases/db_grid.h"
+#include "../../cli/src/databases/db_pane.h"
+#include "../../cli/src/debug/breakpoints.h"
+#include "../../cli/src/debug/profile_pane.h"
+#include "../../cli/src/deploy/containers_pane.h"
+#include "../../cli/src/editor/bookmarks.h"
+#include "../../cli/src/editor/code_page.h"
+#include "../../cli/src/editor/definitions.h"
+#include "../../cli/src/editor/document_changes.h"
+#include "../../cli/src/editor/files.h"
+#include "../../cli/src/editor/history.h"
+#include "../../cli/src/editor/marks.h"
+#include "../../cli/src/editor/view_edits.h"
+#include "../../cli/src/editor/view_tidy.h"
+#include "../../cli/src/machine/overseer.h"
+#include "../../cli/src/machine/settings_sync.h"
+#include "../../cli/src/machine/trust.h"
+#include "../../cli/src/notebooks/notebook_cells.h"
+#include "../../cli/src/notebooks/notebook_edit.h"
+#include "../../cli/src/notebooks/notebook_kernel.h"
+#include "../../cli/src/plugins/templates.h"
+#include "../../cli/src/preview/latex_export.h"
+#include "../../cli/src/preview/preview.h"
+#include "../../cli/src/remote/remote_views.h"
+#include "../../cli/src/runs/qry.h"
+#include "../../cli/src/scripts/scripts.h"
+#include "../../cli/src/tests/testing.h"
+#include "../../cli/src/toolchains/format.h"
+#include "change_peek.h"
+#include "changes.h"
+#include "comms.h"
+#include "crumbs.h"
+#include "dbgrid.h"
+#include "definitions.h"
+#include "diffview.h"
+#include "explorer.h"
+#include "faces.h"
+#include "git.h"
+#include "gutter.h"
+#include "mergeview.h"
+#include "notebook.h"
+#include "pages.h"
+#include "plugin_panels.h"
+#include "preview.h"
+#include "printform.h"
+#include "quick.h"
+#include "reader_bar.h"
+#include "reference_peek.h"
+#include "reviewview.h"
+#include "run.h"
+#include "runs.h"
+#include "search.h"
+#include "structure.h"
+#include "window.h"
+#include "window_ground.h"
+#include "window_internal.h"
+#include "window_menus.h"
+#include "window_panes.h"
+#include "window_pointer.h"
+#include "window_settings.h"
+#include "window_texts.h"
+
+// the rows the editor shows, and the columns
+unsigned int window_rows(const GuiWindowCtx *args)
+{
+    const int line_height = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE,
+                                       .scale = args->window_read->frame.scale);
+    const int rows = (line_height > 0) ? args->window_read->frame.editor.height / line_height : 0;
+    // the count takes in rows only where there is capacity for them
+    return (rows > 0) ? (unsigned int)rows : 0u;
+}
+
+// The deadline at which the caret's ink next changes. While the input rest runs, it is the end of the blink's first
+// half. After the rest, it is the end of the half of the blink the caret is in. It is 0 while the editor lacks the
+// keys, or while no cursor is. It is also 0 while the system asks for less motion, or another window has the keys.
+unsigned long long window_caret_deadline_ms(const GuiWindowCtx *args)
+{
+    const unsigned long long now_ms = clock_milliseconds();
+    const unsigned long long begun_ms = args->window_read->caret_blink_start_ms;
+    const unsigned long long half_ms = GUI_CARET_BLINK_PERIOD_MS / 2ULL;
+    if (!args->window_read->editing || (args->window_read->editor.frame == NULL) ||
+        args->window_read->chrome.motion_still || args->window_read->blurred)
+    {
+        return 0ULL;
+    }
+    if (now_ms < begun_ms)
+    {
+        return begun_ms + half_ms;
+    }
+    return now_ms + half_ms - ((now_ms - begun_ms) % half_ms);
+}
+
+// whether a panel or a menu lies over `caret`, which stops the caret from a draw over them
+int window_caret_cover(const GuiWindowCtx *args)
+{
+    if ((args->window_read->hover.panel != NULL) &&
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window_read->hover.rect,
+                                       .other = args->caret)))
+    {
+        return 1;
+    }
+    if ((args->window_read->suggest.panel != NULL) &&
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window_read->suggest.rect,
+                                       .other = args->caret)))
+    {
+        return 1;
+    }
+    if ((args->window_read->signature.panel != NULL) &&
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                       .one = args->window_read->signature.rect, .other = args->caret)))
+    {
+        return 1;
+    }
+    const unsigned int levels = menus_levels();
+    for (unsigned int level = 0u; (level < levels) && (level < MENUBAR_MENU_LEVELS); level += 1u)
+    {
+        if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                        .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                           .one = args->window_read->menubar.menu_rect[level], .other = args->caret)))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The file as a grid of lines by cells, and the editor's view a window on it. Along one of its scrollbars, down or
+// `on` across: the grid's whole, the part the view shows and the first line or cell column in view. The grid's width
+// is the widest line the view showed, and no less than the cells in view after the first
+void window_editor_bar_numbers(const GuiWindowCtx *args)
+{
+    const WindowWindow *const window = args->window_read;
+    const ViewFrame *const frame = window->editor.frame;
+    *args->total_out = 0ULL;
+    *args->displayed_out = 0ULL;
+    *args->first_out = 0ULL;
+    if (frame == NULL)
+    {
+        return;
+    }
+    if (args->on)
+    {
+        const unsigned long long reach = frame->left + window->columns;
+        *args->total_out = (frame->widest > reach) ? frame->widest : reach;
+        *args->displayed_out = window->columns;
+        *args->first_out = frame->left;
+        return;
+    }
+    *args->total_out = frame->lines;
+    *args->displayed_out = window->rows;
+    *args->first_out = frame->top;
+}
+
+// what the status bar shows, from the view displayed, the editor's frame as last taken, the notices and the window's
+// own
+GuiStatus window_status_read(const GuiWindowCtx *args)
+{
+    const ViewFrame *const displayed = args->window_read->editor.frame;
+    const int at = editor_view_displayed();
+    // the view displayed is among the views: its path copied into the window thread's own buffer, which the status
+    // reads
+    static char s_status_path[PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    const int named = (at >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)at, .path_out = s_status_path}) &&
+                      editor_view_key(&(ViewAtCfg){.at = (unsigned int)at, .key_out = key});
+    // the notice on show: its first line copied into the window thread's own buffer, which the status reads
+    static char s_status_notice[PATH_MAX_LEN];
+    const int noticed = notice_displayed(&(NoticesCfg){.text_out = s_status_notice});
+    const Position none = {0ULL, 0ULL};
+    const Position cursor = (displayed != NULL) ? displayed->cursor : none;
+    const Position anchor = (displayed != NULL) ? displayed->anchor : none;
+    // the layout that the CLI holds, copied into the record that the bar draws from
+    static GuiStatusLayout s_status_layout;
+    const CliStatusLayout *const layout = cli_view_layout_status();
+    _Static_assert(sizeof(s_status_layout.order) == sizeof(layout->order), "the bar has the items of the CLI's layout");
+    memor.cpy(&(MemoriaCfg){.dst = s_status_layout.order, .src = layout->order, .bytes = sizeof(layout->order)});
+    s_status_layout.hidden = layout->hidden;
+    return (GuiStatus){named ? s_status_path : "",
+                       displayed != NULL,
+                       cursor.line,
+                       cursor.col,
+                       anchor.line,
+                       anchor.col,
+                       named && EMBED_CALL(editor_document.crlf, DocumentCfg, .key = key),
+                       (displayed != NULL) ? displayed->indent_tabs : -1,
+                       (displayed != NULL) ? displayed->indent_size : 4u,
+                       args->window_read->memory_bytes,
+                       noticed ? s_status_notice : "",
+                       command_line_notice_failed(),
+                       notices_focused(),
+                       notices_waiting(),
+                       &s_status_layout,
+                       args->window_read->plugin_badge,
+                       gui_status_items,
+                       gui_status_items_count,
+                       NULL};
+}
+
+void window_theme_image_draw(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    const CliTheme *const theme = cli_theme_commands_displayed();
+    if ((theme == NULL) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = theme->image, .other = window->theme_image_path, .cap = CLI_THEME_IMAGE}))
+    {
+        return;
+    }
+    const Rect places[2] = {window->frame.editor, window->frame.split};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        EMBED_CALL(window_backdrop.draw, BackdropCfg, .raster = window->raster, .image = &window->theme_image,
+                   .place = places[at], .percent = theme->image_share);
+    }
+}
