@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // side_menu.h: the tool side_menu down the left edge of the window, with one icon for each tool window.
 //
-// The top group goes down from the head of the side_menu: Explorer, Search, Structure, Commit and the more menu. The
-// foot group goes up from its foot: Run, Debug, Terminal, Profile, Containers, Database, Comms, Problems, Tests, Git
-// and Runs. Each tool is a bead of water on the glass of the side_menu over its icon. The side_menu draws the icon of
+// The program gives the tools. The top group goes down from the head of the side_menu, and the foot group goes up from
+// its foot. Each tool is a bead of water on the glass of the side_menu over its icon. The side_menu draws the icon of
 // a window that shows in signal, and the icon under the pointer bright. A press on a tool flattens its bead, and the
 // release springs it back (side_menu.c)
 #ifndef WINDOW_STRIP_H

@@ -114,18 +114,18 @@ int program_main(int word_count, char **words)
                   same(frame.tabs, SIDE_MENU_WIDTH + 1, TOP_MENU_HEIGHT + 2 + TABS_GAP,
                        1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3, 31),
               "the side taken away gives the tabs row its capacity back");
-    cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.definitions),
+    cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.column),
               "no definitions column is in the work until it is displayed");
-    EMBED_CALL(frame_displayed.definitions, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    cli_check(same(frame.definitions, 1440 - FRAME_GAP - 2 - DEFINITIONS_WIDTH, TOP_MENU_HEIGHT + 2, DEFINITIONS_WIDTH,
+    EMBED_CALL(frame_displayed.column, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    cli_check(same(frame.column, 1440 - FRAME_GAP - 2 - FRAME_COLUMN_WIDTH, TOP_MENU_HEIGHT + 2, FRAME_COLUMN_WIDTH,
                    920 - TOP_MENU_HEIGHT - STATUS_HEIGHT - 3),
               "the definitions displayed are a column at the inside's right, the inside's height");
     cli_check(same(frame.tabs, SIDE_MENU_WIDTH + 1, TOP_MENU_HEIGHT + 2 + TABS_GAP,
-                   1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3 - DEFINITIONS_WIDTH, 31) &&
-                  (frame.map.x + frame.map.width == frame.definitions.x),
+                   1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3 - FRAME_COLUMN_WIDTH, 31) &&
+                  (frame.map.x + frame.map.width == frame.column.x),
               "the tabs row and the map's column end at the definitions' left");
-    EMBED_CALL(frame_displayed.definitions, FrameDisplayedCfg, .frame = &frame, .displayed = 0);
-    cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.definitions) &&
+    EMBED_CALL(frame_displayed.column, FrameDisplayedCfg, .frame = &frame, .displayed = 0);
+    cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.column) &&
                   same(frame.tabs, SIDE_MENU_WIDTH + 1, TOP_MENU_HEIGHT + 2 + TABS_GAP,
                        1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3, 31),
               "the definitions taken away give the tabs row its capacity back");

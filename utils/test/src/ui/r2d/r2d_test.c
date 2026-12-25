@@ -19,6 +19,7 @@
 // command, and a press off the menus closes them. In animate mode the status bar shows the animation and its frame at
 // its right
 #include "../../../../../includes/machine/reach.h"
+#include "../../../../../includes/window/bar_mark.h"
 #include "../../../../../includes/window/claim.h"
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../includes/window/faces.h"
@@ -288,8 +289,7 @@ static void r2d_tips_checked(R2d *r2d)
                   "a rest on a control shows its name over it");
     }
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, 8);
-    const Rect eye =
-        EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = clock_milliseconds());
+    const Rect eye = EMBED_CALL(window_bar_mark.rect, BarMarkCfg, .frame = &r2d->frame);
     cli_check(r2d_tip_shows(r2d, "orior", eye), "a rest on the eye shows the name of the program over it");
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
     cli_check(!tip->displayed, "off the bar, the tip goes");
@@ -636,7 +636,7 @@ static void r2d_menus_checked(R2d *r2d)
 // time. 1, or 0 where the toolbar has no such button
 static int r2d_button_found(R2d *r2d, const char *command, Input *place)
 {
-    const Rect row = r2d->frame.reader_bar;
+    const Rect row = r2d->frame.tool_row;
     for (int x = row.x; x < (row.x + row.width); x += 1)
     {
         Rect button;

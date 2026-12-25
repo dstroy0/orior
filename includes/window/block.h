@@ -26,7 +26,7 @@ typedef struct BlockFramebufferCfg BlockFramebufferCfg;
 //     draws into.
 //   - the glyph cells, the busy indicator and the faces span theirs.
 //   - the lattice has a segment for each of its LATTICE_SLOTS lattices, and the faces one a face.
-//   - the work parts hold the float coverage that a glyph, an icon or the cut of the wordmark draws in before its
+//   - the work parts hold the float coverage that a glyph or an icon draws in before its
 //     bytes. They also hold the row counts that a polygon fill keeps.
 //   - the bead part holds the own three groups of beads of the toolkit, a segment each. Those are the beads of the side
 //     menu, of the top menu and of the controls.
@@ -37,13 +37,10 @@ typedef struct BlockFramebufferCfg BlockFramebufferCfg;
 #define BLOCK_PARTS_OWN(part_)
 #endif
 #define BLOCK_PARTS(part_)                                                                                             \
-    part_(FRAMES, 2u) part_(BACKGROUND, 2u) part_(PREFERENCES, 1u) part_(PREFERENCES_GROUND, 2u) part_(DIALOG, 1u)     \
-        part_(DIALOG_GROUND, 2u) part_(FLOATED, 1u) part_(BASE_RETAINED, 1u) part_(WORDMARK_UNDER, 1u)                 \
-            part_(WORDMARK_NAME, 1u) part_(WORDMARK_FLIGHT, 1u) part_(WORDMARK_WORK, 1u) part_(ICONS, 2u)              \
-                part_(ICON_COVERS, 1u) part_(ICON_WORK, 1u) part_(FILL_WORK, 1u) part_(GLYPH_TABLES, 1u)               \
-                    part_(GLYPH_CELLS, 3u) part_(GLYPH_MASKS, 1u) part_(GLYPH_WORK, 1u) part_(FACES, 23u)              \
-                        part_(CONTROLS, 1u) part_(BEAD, 3u) part_(BUSY, 2u) part_(STAGES, 1u) part_(LATTICE, 8u)       \
-                            part_(BASE_TILES, 1u) BLOCK_PARTS_OWN(part_)
+    part_(FRAMES, 2u) part_(BACKGROUND, 2u) part_(BASE_RETAINED, 1u) part_(ICONS, 2u) part_(ICON_COVERS, 1u)           \
+        part_(ICON_WORK, 1u) part_(FILL_WORK, 1u) part_(GLYPH_TABLES, 1u) part_(GLYPH_CELLS, 3u)                       \
+            part_(GLYPH_MASKS, 1u) part_(GLYPH_WORK, 1u) part_(FACES, 23u) part_(CONTROLS, 1u) part_(BEAD, 3u)         \
+                part_(BUSY, 2u) part_(STAGES, 1u) part_(LATTICE, 8u) part_(BASE_TILES, 1u) BLOCK_PARTS_OWN(part_)
 #define BLOCK_PART_NAMED(name_, segments_) BLOCK_##name_,
 enum
 {

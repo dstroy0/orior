@@ -23,9 +23,9 @@ Rect gui_reader_bar_button(const GuiReaderBarCfg *args)
     const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_GAP, .scale = scale);
     const int line =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_LINE, .scale = scale);
-    int x = frame->reader_bar.x +
+    int x = frame->tool_row.x +
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_START, .scale = scale);
-    const int y = frame->reader_bar.y + ((frame->reader_bar.height - side) / 2);
+    const int y = frame->tool_row.y + ((frame->tool_row.height - side) / 2);
     CommandLineItem item;
     const char *icon = "";
     for (unsigned int at = 0u; at < args->at; at += 1u)
@@ -38,7 +38,7 @@ Rect gui_reader_bar_button(const GuiReaderBarCfg *args)
     }
     // the button's own item: a line has no button, and a row that does not show has none
     const int shown =
-        (frame->reader_bar.height > 0) &&
+        (frame->tool_row.height > 0) &&
         EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = args->at, .item = &item, .icon_out = &icon) &&
         !item.line;
     return shown ? (Rect){x, y, side, side} : (Rect){x, y, 0, 0};
@@ -47,7 +47,7 @@ Rect gui_reader_bar_button(const GuiReaderBarCfg *args)
 unsigned int gui_reader_bar_hit(const GuiReaderBarCfg *args)
 {
     const unsigned int count = EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u);
-    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->reader_bar, .x = args->x,
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->tool_row, .x = args->x,
                     .y = args->y))
     {
         return count;
@@ -82,7 +82,7 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
         EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = drawn->raster, .mask_bits = mask_bits,
                    .x = args->button.x + ((args->button.width - (int)icon_side) / 2),
                    .y = args->button.y + ((args->button.height - (int)icon_side) / 2), .color = args->color,
-                   .clip = drawn->frame->reader_bar);
+                   .clip = drawn->frame->tool_row);
         return;
     }
     const char *const named = (args->icon[0] != '\0') ? args->icon : args->item->label;
@@ -97,13 +97,13 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
     (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster, .face = FACE_HEAD_BOLD,
                      .size = size, .x_f32 = (float)args->button.x + (((float)args->button.width - measured) / 2.0f),
                      .y = baseline, .text = character, .length = 1ULL, .color = args->color,
-                     .clip = drawn->frame->reader_bar);
+                     .clip = drawn->frame->tool_row);
 }
 
 void gui_reader_bar_draw(const GuiReaderBarCfg *args)
 {
     const WindowFrame *const frame = args->frame;
-    if (frame->reader_bar.height <= 0)
+    if (frame->tool_row.height <= 0)
     {
         return;
     }
@@ -130,7 +130,7 @@ void gui_reader_bar_draw(const GuiReaderBarCfg *args)
                 EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_BUTTON, .scale = scale);
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                        .rect = (Rect){button.x + (line_room / 2),
-                                      frame->reader_bar.y + ((frame->reader_bar.height - side) / 2), one, side},
+                                      frame->tool_row.y + ((frame->tool_row.height - side) / 2), one, side},
                        .color = args->palette->line);
             continue;
         }

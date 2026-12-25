@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// scroll_ease.h: the ease of a scroll, for the editor of tabvla and the lists of r2d. At each frame a scroll goes a
+// scroll_ease.h: the ease of a scroll, for an editor or a list. At each frame a scroll goes a
 // share of the way that it still has (scroll_ease.c)
 #ifndef WINDOW_SCROLL_EASE_H
 #define WINDOW_SCROLL_EASE_H

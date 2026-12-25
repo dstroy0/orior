@@ -8,13 +8,13 @@
 // name, stays whole and fades. From then on the eye is alone in the bar. It sits free at the top left of the window
 // while the claim holds. With the bar and the side_menu both away, it shrinks out toward its own top left. A press on
 // either opens the repository of orior (wordmark.c)
-#ifndef WINDOW_WORDMARK_H
-#define WINDOW_WORDMARK_H
+#ifndef GUI_WORDMARK_H
+#define GUI_WORDMARK_H
+#include "../../../includes/window/frame.h"
+#include "../../../includes/window/glyphs.h"
+#include "../../../includes/window/icons.h"
+#include "../../../includes/window/palette.h"
 #include "embed_dispatch_layout.h"
-#include "frame.h"
-#include "glyphs.h"
-#include "icons.h"
-#include "palette.h"
 
 typedef struct WordmarkFrameCfg WordmarkFrameCfg;
 typedef struct WordmarkReadCfg WordmarkReadCfg;
@@ -104,8 +104,18 @@ typedef struct
     Raster under;
 } Wordmark;
 
-// the wordmark made with no eye in the bar and nothing located; and every cell of its given back
+// the places of the colors of the wordmark among those that the program adds to the palette
+#define WORDMARK_COLOR_NAME 0u
+#define WORDMARK_COLOR_EYE 1u
+#define WORDMARK_COLOR_CUT 2u
+#define WORDMARK_COLORS 3u
+// those colors added to the palette, before the program makes its first palette
+void wordmark_colors(const WordmarkStillCfg *args);
+// The wordmark made with no eye in the bar and nothing located. Then its pictures let go. Then its state, to read. A
+// program has one wordmark, and wordmark.c keeps it
 void wordmark_init(const WordmarkStillCfg *args);
+void wordmark_end(const WordmarkStillCfg *args);
+const Wordmark *wordmark_state(const WordmarkStillCfg *args);
 // a request for less motion, or its end. With the request, TABVLA is whole with the name, and the pane leaves with no
 // flight. A flight under way then ends with the eye home, and the code keeps nothing of the name
 void wordmark_still(const WordmarkStillCfg *args);
@@ -134,9 +144,7 @@ int wordmark_holds(const WordmarkFrameCfg *args);
 struct WordmarkFrameCfg
 {
     unsigned long long now_ms;
-    Wordmark *wordmark;
     const WindowFrame *frame;
-    const Wordmark *wordmark_read;
     const Palette *palette;
     Raster *raster;
     int x;
@@ -146,7 +154,6 @@ struct WordmarkFrameCfg
 struct WordmarkReadCfg
 {
     unsigned long long now_ms;
-    const Wordmark *wordmark_read;
     int *down;
     unsigned int *opacity;
 };
@@ -159,20 +166,25 @@ struct WordmarkGlyphsCfg
 
 struct WordmarkStillCfg
 {
-    Wordmark *wordmark;
     int still;
 };
 
 typedef struct
 {
+    void (*colors)(const WordmarkStillCfg *args);
     void (*init)(const WordmarkStillCfg *args);
+    void (*end)(const WordmarkStillCfg *args);
+    const Wordmark *(*state)(const WordmarkStillCfg *args);
     void (*still)(const WordmarkStillCfg *args);
     void (*land)(const WordmarkStillCfg *args);
     void (*tree_read)(const WordmarkStillCfg *args);
 } WordmarkStillNs;
-EMBED_TABLE_LAYOUT(WordmarkStillNs, init, still, land, tree_read);
+EMBED_TABLE_LAYOUT(WordmarkStillNs, colors, init, end, state, still, land, tree_read);
 EMBED_TABLE_STORAGE WordmarkStillNs wordmark_still_table EMBED_UNUSED = {
+    .colors = wordmark_colors,
     .init = wordmark_init,
+    .end = wordmark_end,
+    .state = wordmark_state,
     .still = wordmark_still,
     .land = wordmark_land,
     .tree_read = wordmark_tree_read,

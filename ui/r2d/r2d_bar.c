@@ -16,6 +16,7 @@
 #include "../../includes/system_calls/query_calls.h"
 #include "../../includes/system_calls/system_calls.h"
 #include "../../includes/text/text.h"
+#include "../../includes/window/bar_mark.h"
 #include "../../includes/window/block.h"
 #include "../../includes/window/chrome.h"
 #include "../../includes/window/controls.h"
@@ -212,7 +213,7 @@ Rect r2d_toolbar_button(const WindowFrame *frame, unsigned int at)
     const int buttons = (int)TOOLBAR_BUTTONS;
     const int start = ((int)frame->width - (buttons * side) - ((buttons - 1) * gap)) / 2;
     // a place among the buttons is far inside what an int represents
-    return (Rect){start + ((int)at * (side + gap)), frame->reader_bar.y + ((frame->reader_bar.height - side) / 2), side,
+    return (Rect){start + ((int)at * (side + gap)), frame->tool_row.y + ((frame->tool_row.height - side) / 2), side,
                   side};
 }
 
@@ -334,7 +335,7 @@ int r2d_middle_of(int from, unsigned int over, unsigned int size)
     return from + (((int)over - (int)size) / 2);
 }
 
-R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y, unsigned long long now_ms)
+R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y)
 {
     static const char *const s_control_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
     const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = r2d);
@@ -357,12 +358,11 @@ R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y, unsigned long long now_m
         place.label = command_line_message(s_control_labels[control]);
         place.anchor = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = control);
     }
-    else if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg,
-                        .wordmark_read = EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg),
-                        .frame = &r2d->frame, .x = x, .y = y, .now_ms = now_ms))
+    else if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                        .rect = EMBED_CALL(window_bar_mark.rect, BarMarkCfg, .frame = &r2d->frame), .x = x, .y = y))
     {
         place.label = "orior";
-        place.anchor = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = now_ms);
+        place.anchor = EMBED_CALL(window_bar_mark.rect, BarMarkCfg, .frame = &r2d->frame);
     }
     else
     {

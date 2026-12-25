@@ -8,7 +8,7 @@
 #include "atlas_internal.h"
 #include "compositor_internal.h"
 
-#include "../platform/platform.h"
+#include "../job_ring/job_workers.h"
 
 // the alignment of the parts of a block, in bytes: a cache line
 #define COMPOSITOR_ALIGN 64ULL
@@ -1379,18 +1379,18 @@ typedef struct
     const Raster *raster;
 } CompositorShare;
 
-// one worker of a compose: what it shares with the others, its own lane, and its thread
+// one worker of a compose: what it shares with the others, and its own lane
 typedef struct
 {
     CompositorShare *share;
     CompositorLane *lane;
-    PlatformWorker thread;
 } CompositorWorker;
 
-// one worker: the next tile from the counter, until the tiles run out
-static void compositor_worker_run(void *supplied)
+// One worker, a job of the ring: the next tile from the counter, until the tiles run out. The answer is always 1, and
+// the thread stays for the next job
+static int compositor_worker_run(void *supplied)
 {
-    // Explicit cast takes the pointer that the compose gave as the worker that it holds until the thread ends
+    // Explicit cast takes the pointer that the compose gave as the worker that it holds until the job ends
     const CompositorWorker *const worker = (const CompositorWorker *)supplied;
     CompositorShare *const share = worker->share;
     for (;;)
@@ -1398,18 +1398,25 @@ static void compositor_worker_run(void *supplied)
         const embed_u32 at = EMBED_ATOMIC_ADD_32(&share->next, 1u);
         if (at >= share->count)
         {
-            return;
+            return 1;
         }
         EMBED_CALL(compositor_cell_made, CompositorCtx, .compositor = share->compositor, .surface = share->surface,
                    .raster = share->raster, .lane = worker->lane, .cell = share->compositor->made_cell[at]);
     }
 }
 
-// The first `count` tiles of the list made into the raster. The tiles of a lit surface go over the workers, one for
-// each lane, and the caller is one of them. A surface with no lamp costs less than a thread, and the caller makes its
-// tiles alone. A thread that the system refuses leaves its share to the others.
+// the ring of the tiles as a shift, 2^6 places. A compose pushes COMPOSITOR_LANES - 1 jobs at most
+#define COMPOSITOR_JOBS_SHIFT 6u
+
+// the workers of each compose of the program, and the places of their ring
+static EmbedTicketRingSlot s_tile_jobs[1u << COMPOSITOR_JOBS_SHIFT];
+static JobWorkers s_tile_workers = JOB_WORKERS_INIT(compositor_worker_run, s_tile_jobs, COMPOSITOR_JOBS_SHIFT);
+
+// The first `count` tiles of the list made into the raster. The tiles of a lit surface go over the workers of the ring,
+// one for each lane, and the caller is one of them. The caller makes the tiles of a surface with no lamp alone. A
+// thread that the system refuses leaves its share to the others.
 //
-// Each thread ends before the call returns. Thus no thread reads the raster, the block or the room after the caller
+// Each job ends before the call returns. Thus no worker reads the raster, the block or the room after the caller
 // has them back. Then the times of the lanes go into the profile, each step as the mean of the workers. No worker takes
 // longer than the call, and thus the steps are never more than the time of the frame
 static void compositor_cells_made(const CompositorCtx *args)
@@ -1422,8 +1429,11 @@ static void compositor_cells_made(const CompositorCtx *args)
                              .surface = args->surface,
                              .raster = args->raster};
     const embed_u32 lanes = (args->surface->lamp_layers != 0u) ? compositor->lanes : 1u;
-    const embed_u32 workers = (lanes < args->count) ? lanes : args->count;
+    const embed_u32 asked = (lanes < args->count) ? lanes : args->count;
+    const embed_u32 helpers = (asked > 1u) ? job_workers_started(&s_tile_workers, asked - 1u) : 0u;
+    const embed_u32 workers = ((helpers + 1u) < asked) ? (helpers + 1u) : asked;
     CompositorWorker worker[COMPOSITOR_LANES];
+    embed_u32 ticket[COMPOSITOR_LANES];
     for (embed_u32 at = 0u; at < workers; at += 1u)
     {
         CompositorLane *const lane = &compositor->lane[at];
@@ -1433,15 +1443,15 @@ static void compositor_cells_made(const CompositorCtx *args)
     }
     for (embed_u32 at = 1u; at < workers; at += 1u)
     {
-        (void)platform_worker_started(&worker[at].thread, compositor_worker_run, &worker[at]);
+        ticket[at] = job_workers_push(&s_tile_workers, &worker[at]);
     }
     if (workers != 0u)
     {
-        compositor_worker_run(&worker[0]);
+        (void)compositor_worker_run(&worker[0]);
     }
     for (embed_u32 at = 1u; at < workers; at += 1u)
     {
-        platform_worker_joined(&worker[at].thread);
+        job_workers_waited(&s_tile_workers, ticket[at]);
     }
     unsigned long long spent[COMPOSITOR_PROFILE_STEPS] = {0ULL};
     for (embed_u32 at = 0u; (at < workers) && (profile != NULL); at += 1u)

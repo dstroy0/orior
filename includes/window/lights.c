@@ -37,8 +37,8 @@ unsigned int lights_placed(const LightsCfg *args)
 unsigned int window_lights(const LightsCfg *args)
 {
     const WindowFrame *const frame = args->frame;
-    // the key light over the wordmark's eye: the middle of the side menu's width across and of the top menu's height
+    // the key light over the mark in the bar: the middle of the side menu's width across and of the top menu's height
     // down
-    return EMBED_CALL(lights_placed, LightsCfg, .lights = args->lights,
-                      .key_x = (double)frame->side_menu.width / 2.0, .key_y = (double)frame->top_menu.height / 2.0);
+    return EMBED_CALL(lights_placed, LightsCfg, .lights = args->lights, .key_x = (double)frame->side_menu.width / 2.0,
+                      .key_y = (double)frame->top_menu.height / 2.0);
 }

@@ -521,6 +521,9 @@ static int game_tree_follows(unsigned int index);
 // Then it holds the runner, and whether the runner holds a game. Then it holds the room of the last view in the pixels
 // of the window, and whether the next view draws the frame. Then it holds the refusal and its bytes.
 //
+// `cell_refused` is 1 where the pool had no cell for the game. `retried` is 1 where the last step read the game again
+// for that reason alone.
+//
 // The Hierarchy holds the selection (game_editor.h), and `selected` is the instance of that selection. Then it holds
 // the room of the world whose rows the Hierarchy holds. Then it holds the kind and the index of the row that the next
 // read of the text selects. The kind is R2D_GAME_EDITOR_NONE for none. After them it holds the scale that
@@ -534,6 +537,8 @@ typedef struct
     char path[PATH_MAX_LEN];
     unsigned long long serial;
     unsigned int read;
+    unsigned int cell_refused;
+    unsigned int retried;
     Reddo2dRunner runner;
     unsigned int running;
     unsigned int width;
@@ -665,7 +670,12 @@ static void editor_refused(const char *path, unsigned int line, unsigned int ans
     const size_t length = mmgr_line_finish(&text);
     // a refusal is at most R2D_GAME_EDITOR_REFUSAL_BYTES, which an unsigned int holds
     s_editor.refusal_length = (unsigned int)length;
-    EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = s_editor.refusal, .length = length);
+    s_editor.cell_refused = (answer == REDDO2D_NO_CELL) ? 1u : 0u;
+    // the console has the refusal of the first read, and a read again for the same reason adds no line
+    if ((s_editor.cell_refused == 0u) || (s_editor.retried == 0u))
+    {
+        EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = s_editor.refusal, .length = length);
+    }
 }
 
 // the marks of a game that no longer runs taken back, with the cell of its frame
@@ -688,6 +698,7 @@ static void editor_ended(void)
     }
     editor_stopped();
     s_editor.refusal_length = 0u;
+    s_editor.cell_refused = 0u;
 }
 
 // The rows of the Hierarchy read from the game, for the room of the world. Where the game no longer has the
@@ -907,7 +918,10 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
         return 0;
     }
     const int again = game_play_again(&(GamePlayCfg){.runner = NULL});
-    if (!again && (s_editor.read != 0u) && (marks.serial == s_editor.serial) &&
+    const int same = marks.serial == s_editor.serial;
+    // a game that the pool had no cell for reads again at each step, until the pool has the cells
+    s_editor.retried = (same && (s_editor.cell_refused != 0u)) ? 1u : 0u;
+    if (!again && (s_editor.retried == 0u) && (s_editor.read != 0u) && same &&
         !game_texts_changed(&(GameTextsCfg){.play_read = &s_editor.runner.play}))
     {
         EMBED_CALL(audio.stated, AudioCfg, .mixer = &s_editor.runner.mixer,
@@ -919,7 +933,7 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.path, .src = args->path, .cap = PATH_MAX_LEN);
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_text_read,
                      .context = NULL);
-    return 1;
+    return (s_editor.retried == 0u) || (s_editor.cell_refused == 0u);
 }
 
 // The view of the Scene of the call `args` into the editor, by the camera. The answer is its whole scale

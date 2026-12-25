@@ -9,11 +9,12 @@
 // how far it bends. Thus a frame of the flight is integers along the rows where the name has ink
 #include "wordmark.h"
 
-#include "../arith/arith.h"
-#include "block.h"
+#include "../../../includes/arith/arith.h"
+#include "../../../includes/window/bar_mark.h"
+#include "../../../includes/window/block.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "claim.h"
+#include "../../../includes/window/claim.h"
 
 // the em's clamp(3rem, 7vw, 5.5rem) in the page's pixels and hundredths of the window's width
 #define WORDMARK_EM_MIN 48
@@ -36,16 +37,6 @@
 #define WORDMARK_EYE_BOX_TALL 252.2f
 #define WORDMARK_EYE_LINE 2.2f
 #define WORDMARK_BAR_EYE_LINE 6.75f
-
-// the square of the eye in the bar, in the pixels of the page. Its side is thirty-two of the forty-two of the bar,
-// fitted to its box and scaled to the height of the bar.
-//
-// Its place, where the claim does not move it: across, the padding of the bar less the width of the rule. Down, half
-// of what the eye leaves of the inside of the bar, less the share of the fit at its top, scaled the same
-#define WORDMARK_BAR_EYE_SIDE 32.0f
-#define WORDMARK_BAR_EYE_SIDE_WORDS 2097152LL
-#define WORDMARK_BAR_EYE_LEFT_WORDS 489104LL
-#define WORDMARK_BAR_EYE_TOP_WORDS 609485LL
 
 // incised.js on a cap height of 10. The half width of a cut where the stylus goes in and at its tail. The box round the
 // word, and how far it is out from the capitals. The most steps of a cut, and the points that a stroke passes
@@ -97,6 +88,24 @@ static int s_slides[WORDMARK_SLIDE_STAGES];
 static unsigned char s_fades[WORDMARK_FADE_STAGES];
 static int s_curves_created;
 
+// the wordmark, as the program has one
+static Wordmark s_wordmark;
+
+// The colors that the wordmark adds to the palette, in the order of WORDMARK_COLOR_*. The large name is on the rung
+// of 86 of the ladder. The eye is `--bar-mark` on the rung of 88. The cuts are `--deep` at 80% with black, and
+// their OKLCH lightness by 1.15
+static const TokenColor s_wordmark_colors[WORDMARK_COLORS] = {
+    {"wordmark.foreground", FORMATS_RGB(0xd7u, 0xd6u, 0xdfu)},
+    {"wordmark.eye", FORMATS_RGB(0xdcu, 0xddu, 0xecu)},
+    {"wordmark.incised", FORMATS_RGB(0x11u, 0x10u, 0x2bu)},
+};
+
+void wordmark_colors(const WordmarkStillCfg *args)
+{
+    (void)args;
+    EMBED_CALL(palette_program.colors, PaletteProgramCfg, .colors = s_wordmark_colors, .count = WORDMARK_COLORS);
+}
+
 static void wordmark_curves_init(void)
 {
     if (s_curves_created)
@@ -142,12 +151,12 @@ static void wordmark_curves_init(void)
 
 void wordmark_init(const WordmarkStillCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->wordmark, .val = 0, .bytes = sizeof(*args->wordmark)});
+    (void)args;
+    memor.set(&(MemoriaCfg){.dst = &s_wordmark, .val = 0, .bytes = sizeof(s_wordmark)});
 }
 
 typedef struct
 {
-    Wordmark *wordmark;
     float pixels;
     const WindowFrame *frame;
     unsigned int em;
@@ -170,7 +179,6 @@ typedef struct
     unsigned int passes;
     const Palette *palette;
     int share;
-    const Wordmark *wordmark_read;
     int footer;
     int *read_at;
     int *side_share;
@@ -196,51 +204,76 @@ typedef struct
     unsigned int *end_pointer;
 } WordmarkCtx;
 
+void wordmark_end(const WordmarkStillCfg *args)
+{
+    (void)args;
+    s_wordmark.flight_first = NULL;
+    s_wordmark.flight_span = NULL;
+    s_wordmark.flight_cover = NULL;
+    s_wordmark.row_sum = NULL;
+    s_wordmark.text_color = NULL;
+    s_wordmark.row = NULL;
+    s_wordmark.name.cover = NULL;
+    s_wordmark.under.pixels = NULL;
+    s_wordmark.under.width = 0u;
+    s_wordmark.under.height = 0u;
+    s_wordmark.created_em = 0u;
+    s_wordmark.positioned_width = 0u;
+}
+
+const Wordmark *wordmark_state(const WordmarkStillCfg *args)
+{
+    (void)args;
+    return &s_wordmark;
+}
+
 void wordmark_still(const WordmarkStillCfg *args)
 {
     int still = args->still;
-    args->wordmark->still = still;
+    s_wordmark.still = still;
     if (!still)
     {
         return;
     }
-    args->wordmark->fade_in_finished = 1;
-    if (args->wordmark->exit_start_ms != 0ULL)
+    s_wordmark.fade_in_finished = 1;
+    if (s_wordmark.exit_start_ms != 0ULL)
     {
-        args->wordmark->exit_start_ms = 0ULL;
-        args->wordmark->pours = 0;
-        args->wordmark->home = 1;
-        args->wordmark->flight_first = NULL;
-        args->wordmark->flight_span = NULL;
-        args->wordmark->flight_cover = NULL;
-        args->wordmark->row_sum = NULL;
-        args->wordmark->text_color = NULL;
-        args->wordmark->row = NULL;
-        args->wordmark->name.cover = NULL;
-        args->wordmark->under.pixels = NULL;
-        args->wordmark->under.width = 0u;
-        args->wordmark->under.height = 0u;
-        args->wordmark->created_em = 0u;
-        args->wordmark->positioned_width = 0u;
+        s_wordmark.exit_start_ms = 0ULL;
+        s_wordmark.pours = 0;
+        s_wordmark.home = 1;
+        s_wordmark.flight_first = NULL;
+        s_wordmark.flight_span = NULL;
+        s_wordmark.flight_cover = NULL;
+        s_wordmark.row_sum = NULL;
+        s_wordmark.text_color = NULL;
+        s_wordmark.row = NULL;
+        s_wordmark.name.cover = NULL;
+        s_wordmark.under.pixels = NULL;
+        s_wordmark.under.width = 0u;
+        s_wordmark.under.height = 0u;
+        s_wordmark.created_em = 0u;
+        s_wordmark.positioned_width = 0u;
     }
 }
 
 void wordmark_are(const WordmarkFrameCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
-    args->wordmark->exists = 1;
-    args->wordmark->visible_start_ms = now_ms;
-    args->wordmark->fade_in_finished = args->wordmark->still;
+    s_wordmark.exists = 1;
+    s_wordmark.visible_start_ms = now_ms;
+    s_wordmark.fade_in_finished = s_wordmark.still;
 }
 
 void wordmark_land(const WordmarkStillCfg *args)
 {
-    args->wordmark->home = 1;
+    (void)args;
+    s_wordmark.home = 1;
 }
 
 void wordmark_tree_read(const WordmarkStillCfg *args)
 {
-    args->wordmark->tree_read = 1;
+    (void)args;
+    s_wordmark.tree_read = 1;
 }
 
 // a size in pixels rounded to a whole pixel; every place here is far inside what an int represents
@@ -352,8 +385,8 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
     const unsigned int width = (unsigned int)args->place->name.width + end;
     const unsigned int height = (unsigned int)args->place->name.height;
     const unsigned long long pixels = (unsigned long long)width * height;
-    const unsigned long long sums = (unsigned long long)width * sizeof(*args->wordmark->row_sum);
-    const unsigned long long colors = (unsigned long long)height * sizeof(*args->wordmark->text_color);
+    const unsigned long long sums = (unsigned long long)width * sizeof(*s_wordmark.row_sum);
+    const unsigned long long colors = (unsigned long long)height * sizeof(*s_wordmark.text_color);
     // the mask, its row, its sums and its colors lie in the wordmark's name part of the block
     unsigned int *const cell = (unsigned int *)(void *)EMBED_CALL(
         block_part.span, BlockPartCfg, .part = BLOCK_WORDMARK_NAME, .bytes = sums + colors + width + pixels);
@@ -361,11 +394,11 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
     {
         return 0;
     }
-    args->wordmark->row_sum = cell;
-    args->wordmark->text_color = (unsigned short (*)[2])(cell + width);
-    args->wordmark->row = (unsigned char *)cell + sums + colors;
-    args->wordmark->name = (RasterMask){width, height, 0, 0, args->wordmark->row + width};
-    memor.set(&(MemoriaCfg){.dst = args->wordmark->name.cover, .val = 0, .bytes = pixels});
+    s_wordmark.row_sum = cell;
+    s_wordmark.text_color = (unsigned short (*)[2])(cell + width);
+    s_wordmark.row = (unsigned char *)cell + sums + colors;
+    s_wordmark.name = (RasterMask){width, height, 0, 0, s_wordmark.row + width};
+    memor.set(&(MemoriaCfg){.dst = s_wordmark.name.cover, .val = 0, .bytes = pixels});
     // the word on the baseline its line sets it on, centered on the box
     const float ascent = EMBED_CALL(glyphs_face.ascent, GlyphsFaceCfg, .face = FACE_HEAD_BOLD, .size = args->place->em);
     const float descent =
@@ -382,7 +415,7 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
             .character = (unsigned int)(unsigned char)s_word[at], .size = args->place->em, .advance = &advance);
         if ((character != NULL) && (character->cover != NULL))
         {
-            EMBED_CALL(wordmark_layout_in, WordmarkCtx, .into = &args->wordmark->name, .from = character,
+            EMBED_CALL(wordmark_layout_in, WordmarkCtx, .into = &s_wordmark.name, .from = character,
                        .x = EMBED_CALL(wordmark_round, WordmarkCtx, .pixels = pen) + character->left,
                        .y = baseline - character->top);
         }
@@ -402,7 +435,7 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
     {
         const float over = (WORDMARK_EYE_BOX_WIDE - WORDMARK_EYE_BOX_TALL) * fit / 2.0f;
         EMBED_CALL(
-            wordmark_layout_in, WordmarkCtx, .into = &args->wordmark->name, .from = logo,
+            wordmark_layout_in, WordmarkCtx, .into = &s_wordmark.name, .from = logo,
             .x = EMBED_CALL(wordmark_round, WordmarkCtx, .pixels = ((float)args->place->name.width - side) / 2.0f),
             .y = EMBED_CALL(wordmark_round, WordmarkCtx,
                             .pixels = ((WORDMARK_WORD_TALL + WORDMARK_GAP) * size) +
@@ -411,7 +444,7 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
     // each row's ink, its first inked column and the column past its last: a frame's work is what lies between
     for (unsigned int row = 0u; row < height; row += 1u)
     {
-        const unsigned char *const cover = &args->wordmark->name.cover[row * width];
+        const unsigned char *const cover = &s_wordmark.name.cover[row * width];
         // a row's width is far inside what an unsigned int counts
         const unsigned int first =
             (unsigned int)EMBED_CALL(memor.run, MemoriaCfg, .src = cover, .bytes = width, .val = 0u);
@@ -419,8 +452,8 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
             width - (unsigned int)EMBED_CALL(memor.run_last, MemoriaCfg, .src = cover + first, .bytes = width - first,
                                              .val = 0u);
         // a column of the mask is below 2^16
-        args->wordmark->text_color[row][0] = (unsigned short)first;
-        args->wordmark->text_color[row][1] = (unsigned short)inner_end;
+        s_wordmark.text_color[row][0] = (unsigned short)first;
+        s_wordmark.text_color[row][1] = (unsigned short)inner_end;
     }
     return 1;
 }
@@ -560,8 +593,8 @@ EMBED_INLINE int wordmark_under_init(const WordmarkCtx *args)
     // the cut's coverage floats and its three byte planes lie in the wordmark's work part of the block
     float *const floats = (float *)(void *)EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_WORDMARK_WORK,
                                                       .bytes = (pixels * sizeof(*floats)) + (3ULL * pixels));
-    if ((floats == NULL) || !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &args->wordmark->under,
-                                        .width = width, .height = height, .part = BLOCK_WORDMARK_UNDER))
+    if ((floats == NULL) || !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &s_wordmark.under, .width = width,
+                                        .height = height, .part = BLOCK_WORDMARK_UNDER))
     {
         return 0;
     }
@@ -594,13 +627,14 @@ EMBED_INLINE int wordmark_under_init(const WordmarkCtx *args)
                .passes = 2u * drop * drop);
     const RasterMask cuts_mask = {width, height, 0, 0, cuts};
     const RasterMask shade_mask = {width, height, 0, 0, shade};
-    EMBED_CALL(raster_xy.stenciled_over, RasterXYCfg, .picture = &args->wordmark->under, .mask_bits = &shade_mask,
-               .x = 0, .y = -bevel_drop, .color = args->palette->lifted);
-    EMBED_CALL(raster_xy.stenciled_over, RasterXYCfg, .picture = &args->wordmark->under, .mask_bits = &cuts_mask,
-               .x = 0, .y = bevel_drop,
-               .color = (args->palette->open_text & 0x00ffffffu) | ((Color)WORDMARK_LIP_ALPHA << 24u));
-    EMBED_CALL(raster_xy.stenciled_over, RasterXYCfg, .picture = &args->wordmark->under, .mask_bits = &cuts_mask,
-               .x = 0, .y = 0, .color = args->palette->incised);
+    EMBED_CALL(raster_xy.stenciled_over, RasterXYCfg, .picture = &s_wordmark.under, .mask_bits = &shade_mask, .x = 0,
+               .y = -bevel_drop, .color = args->palette->lifted);
+    EMBED_CALL(raster_xy.stenciled_over, RasterXYCfg, .picture = &s_wordmark.under, .mask_bits = &cuts_mask, .x = 0,
+               .y = bevel_drop,
+               .color =
+                   (args->palette->program[WORDMARK_COLOR_NAME] & 0x00ffffffu) | ((Color)WORDMARK_LIP_ALPHA << 24u));
+    EMBED_CALL(raster_xy.stenciled_over, RasterXYCfg, .picture = &s_wordmark.under, .mask_bits = &cuts_mask, .x = 0,
+               .y = 0, .color = args->palette->program[WORDMARK_COLOR_CUT]);
     return 1;
 }
 
@@ -610,69 +644,66 @@ EMBED_INLINE int wordmark_under_init(const WordmarkCtx *args)
 static int wordmark_pictures_init(const WordmarkCtx *args)
 {
     const Rect inside = args->frame->inside;
-    if ((args->wordmark->positioned_width == args->frame->width) && (args->wordmark->positioned_inside.x == inside.x) &&
-        (args->wordmark->positioned_inside.y == inside.y) &&
-        (args->wordmark->positioned_inside.width == inside.width) &&
-        (args->wordmark->positioned_inside.height == inside.height))
+    if ((s_wordmark.positioned_width == args->frame->width) && (s_wordmark.positioned_inside.x == inside.x) &&
+        (s_wordmark.positioned_inside.y == inside.y) && (s_wordmark.positioned_inside.width == inside.width) &&
+        (s_wordmark.positioned_inside.height == inside.height))
     {
         return 1;
     }
     const unsigned int em = wordmark_em(args);
     WordmarkPosition place;
-    if (args->wordmark->created_em != em)
+    if (s_wordmark.created_em != em)
     {
-        args->wordmark->row_sum = NULL;
-        args->wordmark->text_color = NULL;
-        args->wordmark->row = NULL;
-        args->wordmark->name.cover = NULL;
-        args->wordmark->under.pixels = NULL;
-        args->wordmark->under.width = 0u;
-        args->wordmark->under.height = 0u;
-        args->wordmark->created_em = 0u;
-        args->wordmark->positioned_width = 0u;
+        s_wordmark.row_sum = NULL;
+        s_wordmark.text_color = NULL;
+        s_wordmark.row = NULL;
+        s_wordmark.name.cover = NULL;
+        s_wordmark.under.pixels = NULL;
+        s_wordmark.under.width = 0u;
+        s_wordmark.under.height = 0u;
+        s_wordmark.created_em = 0u;
+        s_wordmark.positioned_width = 0u;
         const int read = EMBED_CALL(window_glyphs.head_bold_read, GlyphsCfg);
         const float word_width = EMBED_CALL(wordmark_word_width, WordmarkCtx, .em = em);
         EMBED_CALL(wordmark_position_get, WordmarkCtx, .frame = args->frame, .em = em, .word_width = word_width,
                    .position_out = &place);
-        const int named = EMBED_CALL(wordmark_name_init, WordmarkCtx, .wordmark = args->wordmark, .place = &place,
-                                     .word_width = word_width);
+        const int named = EMBED_CALL(wordmark_name_init, WordmarkCtx, .place = &place, .word_width = word_width);
         if (read)
         {
             EMBED_CALL(window_glyphs.head_bold_free, GlyphsCfg);
         }
-        if (!named || !EMBED_CALL(wordmark_under_init, WordmarkCtx, .wordmark = args->wordmark,
-                                  .palette = args->palette, .frame = args->frame, .place = &place))
+        if (!named || !EMBED_CALL(wordmark_under_init, WordmarkCtx, .palette = args->palette, .frame = args->frame,
+                                  .place = &place))
         {
-            args->wordmark->row_sum = NULL;
-            args->wordmark->text_color = NULL;
-            args->wordmark->row = NULL;
-            args->wordmark->name.cover = NULL;
-            args->wordmark->under.pixels = NULL;
-            args->wordmark->under.width = 0u;
-            args->wordmark->under.height = 0u;
-            args->wordmark->created_em = 0u;
-            args->wordmark->positioned_width = 0u;
+            s_wordmark.row_sum = NULL;
+            s_wordmark.text_color = NULL;
+            s_wordmark.row = NULL;
+            s_wordmark.name.cover = NULL;
+            s_wordmark.under.pixels = NULL;
+            s_wordmark.under.width = 0u;
+            s_wordmark.under.height = 0u;
+            s_wordmark.created_em = 0u;
+            s_wordmark.positioned_width = 0u;
             return 0;
         }
-        args->wordmark->created_em = em;
-        args->wordmark->word_width = word_width;
+        s_wordmark.created_em = em;
+        s_wordmark.word_width = word_width;
     }
     else
     {
         EMBED_CALL(wordmark_position_get, WordmarkCtx, .frame = args->frame, .em = em,
-                   .word_width = args->wordmark->word_width, .position_out = &place);
+                   .word_width = s_wordmark.word_width, .position_out = &place);
     }
     // the mask's sides are far inside what an int represents
-    args->wordmark->from =
-        (Rect){place.name.x, place.name.y, (int)args->wordmark->name.width, (int)args->wordmark->name.height};
-    args->wordmark->under_box = place.under;
+    s_wordmark.from = (Rect){place.name.x, place.name.y, (int)s_wordmark.name.width, (int)s_wordmark.name.height};
+    s_wordmark.under_box = place.under;
     const int reach =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORDMARK_REACH, .scale = args->frame->scale);
-    args->wordmark->under_x = place.under.x - reach;
-    args->wordmark->under_y = place.under.y - reach;
-    args->wordmark->rise = place.rise;
-    args->wordmark->positioned_width = args->frame->width;
-    args->wordmark->positioned_inside = inside;
+    s_wordmark.under_x = place.under.x - reach;
+    s_wordmark.under_y = place.under.y - reach;
+    s_wordmark.rise = place.rise;
+    s_wordmark.positioned_width = args->frame->width;
+    s_wordmark.positioned_inside = inside;
     return 1;
 }
 
@@ -700,7 +731,7 @@ EMBED_INLINE int wordmark_smooth(const WordmarkCtx *args)
 // name, and how far it bends, into `read_at` and `side_share`. Each has room for the foot and two
 EMBED_INLINE void wordmark_funnel_layout(const WordmarkCtx *args)
 {
-    const float high = (float)args->wordmark_read->from.height;
+    const float high = (float)s_wordmark.from.height;
     const float reach = (float)args->footer;
     const float shortens = (((float)args->footer - high) > 1.0f) ? (float)args->footer - high : 1.0f;
     const float offset = shortens * (1.0f - WORDMARK_TIP_ROW) / 2.0f;
@@ -732,10 +763,10 @@ void wordmark_under_at(const WordmarkReadCfg *args)
     unsigned int *opacity = args->opacity;
     *down = 0;
     *opacity = 0u;
-    if (args->wordmark_read->exists)
+    if (s_wordmark.exists)
     {
-        const unsigned long long through = now_ms - args->wordmark_read->visible_start_ms;
-        if (args->wordmark_read->still || (through >= WORDMARK_FADE_IN_DELAY_MS + WORDMARK_FADE_IN_MS))
+        const unsigned long long through = now_ms - s_wordmark.visible_start_ms;
+        if (s_wordmark.still || (through >= WORDMARK_FADE_IN_DELAY_MS + WORDMARK_FADE_IN_MS))
         {
             *opacity = 255u;
         }
@@ -746,18 +777,18 @@ void wordmark_under_at(const WordmarkReadCfg *args)
         }
         return;
     }
-    if (args->wordmark_read->exit_start_ms == 0ULL)
+    if (s_wordmark.exit_start_ms == 0ULL)
     {
         return;
     }
-    const unsigned long long through = now_ms - args->wordmark_read->exit_start_ms;
+    const unsigned long long through = now_ms - s_wordmark.exit_start_ms;
     if (through < WORDMARK_SLIDE_MS)
     {
-        *down = args->wordmark_read->under_down[through / WORDMARK_FRAME_MS];
+        *down = s_wordmark.under_down[through / WORDMARK_FRAME_MS];
         *opacity = 255u;
         return;
     }
-    *down = args->wordmark_read->rise;
+    *down = s_wordmark.rise;
     const unsigned long long fades = WORDMARK_SLIDE_MS + WORDMARK_FADE_OUT_DELAY_MS;
     if (through < fades)
     {
@@ -774,7 +805,7 @@ void wordmark_under_at(const WordmarkReadCfg *args)
 EMBED_INLINE int wordmark_bar_logo_side(const WordmarkCtx *args)
 {
     return EMBED_CALL(wordmark_round, WordmarkCtx,
-                      .pixels = (WORDMARK_BAR_EYE_SIDE * (float)args->frame->scale) / (float)SCALE_ONE);
+                      .pixels = (BAR_MARK_SIDE * (float)args->frame->scale) / (float)SCALE_ONE);
 }
 
 // each stage of the flight, made once. The result is 1, or 0 where the call cannot take a cell or the funnel has no
@@ -784,84 +815,83 @@ EMBED_INLINE int wordmark_flight_init(const WordmarkCtx *args);
 int wordmark_tick(const WordmarkFrameCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
-    if (args->wordmark->exists)
+    if (s_wordmark.exists)
     {
-        const unsigned long long through = now_ms - args->wordmark->visible_start_ms;
-        if (args->wordmark->tree_read && (through >= WORDMARK_MIN_VISIBLE_MS))
+        const unsigned long long through = now_ms - s_wordmark.visible_start_ms;
+        if (s_wordmark.tree_read && (through >= WORDMARK_MIN_VISIBLE_MS))
         {
             // the pane leaves. The view comes back under the name, and the name goes to the foot of the bar under the
             // eye. With less motion on, it is home at once
-            args->wordmark->exists = 0;
-            if (args->wordmark->still || !EMBED_CALL(wordmark_pictures_init, WordmarkCtx, .wordmark = args->wordmark,
-                                                     .palette = args->palette, .frame = args->frame))
+            s_wordmark.exists = 0;
+            if (s_wordmark.still ||
+                !EMBED_CALL(wordmark_pictures_init, WordmarkCtx, .palette = args->palette, .frame = args->frame))
             {
-                args->wordmark->home = 1;
-                args->wordmark->row_sum = NULL;
-                args->wordmark->text_color = NULL;
-                args->wordmark->row = NULL;
-                args->wordmark->name.cover = NULL;
-                args->wordmark->under.pixels = NULL;
-                args->wordmark->under.width = 0u;
-                args->wordmark->under.height = 0u;
-                args->wordmark->created_em = 0u;
-                args->wordmark->positioned_width = 0u;
+                s_wordmark.home = 1;
+                s_wordmark.row_sum = NULL;
+                s_wordmark.text_color = NULL;
+                s_wordmark.row = NULL;
+                s_wordmark.name.cover = NULL;
+                s_wordmark.under.pixels = NULL;
+                s_wordmark.under.width = 0u;
+                s_wordmark.under.height = 0u;
+                s_wordmark.created_em = 0u;
+                s_wordmark.positioned_width = 0u;
                 return 1;
             }
             const Rect logo = wordmark_frame.logo_square(args);
-            args->wordmark->exit_start_ms = now_ms;
-            args->wordmark->tip_y = args->frame->top_menu.y + args->frame->top_menu.height;
-            args->wordmark->tip_left = logo.x;
-            args->wordmark->tip_right = logo.x + EMBED_CALL(wordmark_bar_logo_side, WordmarkCtx, .frame = args->frame);
+            s_wordmark.exit_start_ms = now_ms;
+            s_wordmark.tip_y = args->frame->top_menu.y + args->frame->top_menu.height;
+            s_wordmark.tip_left = logo.x;
+            s_wordmark.tip_right = logo.x + EMBED_CALL(wordmark_bar_logo_side, WordmarkCtx, .frame = args->frame);
             wordmark_curves_init();
             for (unsigned int stage = 0u; stage < WORDMARK_SLIDE_STAGES; stage += 1u)
             {
                 // a share of the way up, rounded, is far inside what a short represents
-                const long long way = (long long)s_slides[stage] * (long long)args->wordmark->rise;
-                args->wordmark->under_down[stage] =
+                const long long way = (long long)s_slides[stage] * (long long)s_wordmark.rise;
+                s_wordmark.under_down[stage] =
                     (short)((way + ((way < 0LL) ? -(FIXED_ONE / 2) : (FIXED_ONE / 2))) / FIXED_ONE);
             }
             // the width of the window is the width of the frame, which the flight cuts to
-            args->wordmark->pours = EMBED_CALL(wordmark_flight_init, WordmarkCtx, .wordmark = args->wordmark,
-                                               .raster_width = args->frame->width);
-            args->wordmark->home = !args->wordmark->pours;
-            if (!args->wordmark->pours)
+            s_wordmark.pours = EMBED_CALL(wordmark_flight_init, WordmarkCtx, .raster_width = args->frame->width);
+            s_wordmark.home = !s_wordmark.pours;
+            if (!s_wordmark.pours)
             {
-                args->wordmark->row_sum = NULL;
-                args->wordmark->text_color = NULL;
-                args->wordmark->row = NULL;
-                args->wordmark->name.cover = NULL;
+                s_wordmark.row_sum = NULL;
+                s_wordmark.text_color = NULL;
+                s_wordmark.row = NULL;
+                s_wordmark.name.cover = NULL;
             }
             return 1;
         }
-        const int pending = !args->wordmark->fade_in_finished;
-        args->wordmark->fade_in_finished = through >= WORDMARK_FADE_IN_DELAY_MS + WORDMARK_FADE_IN_MS;
+        const int pending = !s_wordmark.fade_in_finished;
+        s_wordmark.fade_in_finished = through >= WORDMARK_FADE_IN_DELAY_MS + WORDMARK_FADE_IN_MS;
         return pending;
     }
-    if (args->wordmark->exit_start_ms == 0ULL)
+    if (s_wordmark.exit_start_ms == 0ULL)
     {
         return 0;
     }
-    const unsigned long long through = now_ms - args->wordmark->exit_start_ms;
-    if (args->wordmark->pours && (through >= WORDMARK_FLIGHT_MS))
+    const unsigned long long through = now_ms - s_wordmark.exit_start_ms;
+    if (s_wordmark.pours && (through >= WORDMARK_FLIGHT_MS))
     {
-        args->wordmark->pours = 0;
-        args->wordmark->home = 1;
-        args->wordmark->flight_first = NULL;
-        args->wordmark->flight_span = NULL;
-        args->wordmark->flight_cover = NULL;
+        s_wordmark.pours = 0;
+        s_wordmark.home = 1;
+        s_wordmark.flight_first = NULL;
+        s_wordmark.flight_span = NULL;
+        s_wordmark.flight_cover = NULL;
     }
     if (through >= WORDMARK_SLIDE_MS + WORDMARK_FADE_OUT_DELAY_MS + WORDMARK_FADE_OUT_MS)
     {
-        args->wordmark->exit_start_ms = 0ULL;
-        args->wordmark->row_sum = NULL;
-        args->wordmark->text_color = NULL;
-        args->wordmark->row = NULL;
-        args->wordmark->name.cover = NULL;
-        args->wordmark->under.pixels = NULL;
-        args->wordmark->under.width = 0u;
-        args->wordmark->under.height = 0u;
-        args->wordmark->created_em = 0u;
-        args->wordmark->positioned_width = 0u;
+        s_wordmark.exit_start_ms = 0ULL;
+        s_wordmark.row_sum = NULL;
+        s_wordmark.text_color = NULL;
+        s_wordmark.row = NULL;
+        s_wordmark.name.cover = NULL;
+        s_wordmark.under.pixels = NULL;
+        s_wordmark.under.width = 0u;
+        s_wordmark.under.height = 0u;
+        s_wordmark.created_em = 0u;
+        s_wordmark.positioned_width = 0u;
     }
     return 1;
 }
@@ -869,26 +899,26 @@ int wordmark_tick(const WordmarkFrameCfg *args)
 unsigned long long wordmark_next_deadline_ms(const WordmarkReadCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
-    if (args->wordmark_read->exists)
+    if (s_wordmark.exists)
     {
-        if (!args->wordmark_read->fade_in_finished)
+        if (!s_wordmark.fade_in_finished)
         {
             return now_ms + WORDMARK_FRAME_MS;
         }
-        if (!args->wordmark_read->tree_read)
+        if (!s_wordmark.tree_read)
         {
             return 0ULL;
         }
-        return args->wordmark_read->visible_start_ms + WORDMARK_MIN_VISIBLE_MS;
+        return s_wordmark.visible_start_ms + WORDMARK_MIN_VISIBLE_MS;
     }
-    return (args->wordmark_read->exit_start_ms != 0ULL) ? now_ms + WORDMARK_FRAME_MS : 0ULL;
+    return (s_wordmark.exit_start_ms != 0ULL) ? now_ms + WORDMARK_FRAME_MS : 0ULL;
 }
 
 // the ink's extent across the name's rows from `from_row` to before `to_row`, widened into `from_pointer` and
 // `end_pointer`
 EMBED_INLINE void wordmark_rows_ink(const WordmarkCtx *args)
 {
-    const unsigned short (*const text_color)[2] = (const unsigned short (*)[2])args->wordmark_read->text_color;
+    const unsigned short (*const text_color)[2] = (const unsigned short (*)[2])s_wordmark.text_color;
     for (int row = args->from_row; row < args->to_row; row += 1)
     {
         if (text_color[row][0] < text_color[row][1])
@@ -906,7 +936,7 @@ EMBED_INLINE void wordmark_rows_ink(const WordmarkCtx *args)
 // `from_x` to before `end_x`. The result is the coverage of the row from `from_x`
 EMBED_INLINE const unsigned char *wordmark_rows_blend(const WordmarkCtx *args)
 {
-    Wordmark *const wordmark = args->wordmark;
+    Wordmark *const wordmark = &s_wordmark;
     const unsigned short (*const text_color)[2] = (const unsigned short (*)[2])wordmark->text_color;
     const unsigned int width = wordmark->name.width;
     const int first = args->first_fixed;
@@ -957,16 +987,16 @@ static void wordmark_stage_walk(const WordmarkCtx *args)
         (args->part > WORDMARK_STARTS)
             ? (((long long)(args->part - WORDMARK_STARTS) * FIXED_ONE) / (FIXED_ONE - WORDMARK_STARTS))
             : 0LL;
-    const int left = args->wordmark->from.x;
-    const int right = args->wordmark->from.x + args->wordmark->from.width;
-    const int high = args->wordmark->from.height;
-    const int footer = args->wordmark->from.y + args->wordmark->from.height - args->wordmark->tip_y;
+    const int left = s_wordmark.from.x;
+    const int right = s_wordmark.from.x + s_wordmark.from.width;
+    const int high = s_wordmark.from.height;
+    const int footer = s_wordmark.from.y + s_wordmark.from.height - s_wordmark.tip_y;
     // the name's top row's place at this moment, in rows with sixteen bits of fraction, is far inside what an int
     // represents
     const int top_row = ((footer - high) * FIXED_ONE) - (int)(((rising * rising) >> 16) * (long long)(footer + high));
     const int high_words = high * FIXED_ONE;
-    const unsigned int width = args->wordmark->name.width;
-    const unsigned short (*const text_color)[2] = (const unsigned short (*)[2])args->wordmark->text_color;
+    const unsigned int width = s_wordmark.name.width;
+    const unsigned short (*const text_color)[2] = (const unsigned short (*)[2])s_wordmark.text_color;
     for (int y = 0; y <= footer; y += 1)
     {
         const int first = args->read_at_read[y] - top_row;
@@ -997,14 +1027,14 @@ static void wordmark_stage_walk(const WordmarkCtx *args)
             from_x = text_color[nearest][0];
             end_x = text_color[nearest][1];
             // the row and column lie inside the mask
-            cover = &args->wordmark->name.cover[((unsigned int)nearest * width) + from_x];
+            cover = &s_wordmark.name.cover[((unsigned int)nearest * width) + from_x];
         }
         else
         {
             // the rows that land on it: the ink's extent across them
             from_x = width;
-            EMBED_CALL(wordmark_rows_ink, WordmarkCtx, .wordmark_read = args->wordmark, .from_row = from_row,
-                       .to_row = to_row, .from_pointer = &from_x, .end_pointer = &end_x);
+            EMBED_CALL(wordmark_rows_ink, WordmarkCtx, .from_row = from_row, .to_row = to_row, .from_pointer = &from_x,
+                       .end_pointer = &end_x);
         }
         if (from_x >= end_x)
         {
@@ -1012,14 +1042,13 @@ static void wordmark_stage_walk(const WordmarkCtx *args)
         }
         if (!one_row && (args->span != NULL))
         {
-            cover = EMBED_CALL(wordmark_rows_blend, WordmarkCtx, .wordmark = args->wordmark, .from_row = from_row,
-                               .to_row = to_row, .first_fixed = first, .last_fixed = last, .from_x = from_x,
-                               .end_x = end_x);
+            cover = EMBED_CALL(wordmark_rows_blend, WordmarkCtx, .from_row = from_row, .to_row = to_row,
+                               .first_fixed = first, .last_fixed = last, .from_x = from_x, .end_x = end_x);
         }
         const long long bend = (forming * (long long)args->side_share_read[y]) >> 16;
         // the sides' places by sixteen bits of fraction are words: a window is far narrower than their range
-        const long long start = ((long long)left * FIXED_ONE) + ((long long)(args->wordmark->tip_left - left) * bend);
-        const long long end = ((long long)right * FIXED_ONE) + ((long long)(args->wordmark->tip_right - right) * bend);
+        const long long start = ((long long)left * FIXED_ONE) + ((long long)(s_wordmark.tip_left - left) * bend);
+        const long long end = ((long long)right * FIXED_ONE) + ((long long)(s_wordmark.tip_right - right) * bend);
         const long long across = end - start;
         const int row_left = (int)(start + ((across * from_x) / width));
         const int row_right = (int)(start + ((across * end_x) / width));
@@ -1035,7 +1064,7 @@ static void wordmark_stage_walk(const WordmarkCtx *args)
         }
         if (args->span != NULL)
         {
-            args->span[*spans] = (WordmarkSpan){args->wordmark->tip_y + y, x, count, *covers};
+            args->span[*spans] = (WordmarkSpan){s_wordmark.tip_y + y, x, count, *covers};
         }
         *spans += 1u;
         *covers += count;
@@ -1055,7 +1084,7 @@ EMBED_INLINE int wordmark_stage_part(const WordmarkCtx *args)
 // 0 where the call cannot take a cell or the funnel has no length
 EMBED_INLINE int wordmark_flight_init(const WordmarkCtx *args)
 {
-    const int footer = args->wordmark->from.y + args->wordmark->from.height - args->wordmark->tip_y;
+    const int footer = s_wordmark.from.y + s_wordmark.from.height - s_wordmark.tip_y;
     if (footer < 1)
     {
         return 0;
@@ -1072,14 +1101,13 @@ EMBED_INLINE int wordmark_flight_init(const WordmarkCtx *args)
     }
     int *const read_at = tables;
     int *const side_share = tables + entries;
-    EMBED_CALL(wordmark_funnel_layout, WordmarkCtx, .wordmark_read = args->wordmark, .footer = footer,
-               .read_at = read_at, .side_share = side_share);
+    EMBED_CALL(wordmark_funnel_layout, WordmarkCtx, .footer = footer, .read_at = read_at, .side_share = side_share);
     unsigned int spans = 0u;
     unsigned int covers = 0u;
     for (unsigned int stage = 0u; stage < WORDMARK_FLIGHT_STAGES; stage += 1u)
     {
-        EMBED_CALL(wordmark_stage_walk, WordmarkCtx, .wordmark = args->wordmark, .read_at_read = read_at,
-                   .side_share_read = side_share, .part = EMBED_CALL(wordmark_stage_part, WordmarkCtx, .stage = stage),
+        EMBED_CALL(wordmark_stage_walk, WordmarkCtx, .read_at_read = read_at, .side_share_read = side_share,
+                   .part = EMBED_CALL(wordmark_stage_part, WordmarkCtx, .stage = stage),
                    .raster_width = args->raster_width, .span = NULL, .cover_out = NULL, .spans = &spans,
                    .covers = &covers);
     }
@@ -1093,24 +1121,24 @@ EMBED_INLINE int wordmark_flight_init(const WordmarkCtx *args)
     {
         return 0;
     }
-    args->wordmark->flight_first = cell;
-    args->wordmark->flight_span = (WordmarkSpan *)(cell + WORDMARK_FLIGHT_STAGES + 1u);
-    args->wordmark->flight_cover = (unsigned char *)cell + first_bytes + span_bytes;
+    s_wordmark.flight_first = cell;
+    s_wordmark.flight_span = (WordmarkSpan *)(cell + WORDMARK_FLIGHT_STAGES + 1u);
+    s_wordmark.flight_cover = (unsigned char *)cell + first_bytes + span_bytes;
     spans = 0u;
     covers = 0u;
     for (unsigned int stage = 0u; stage < WORDMARK_FLIGHT_STAGES; stage += 1u)
     {
-        args->wordmark->flight_first[stage] = spans;
-        EMBED_CALL(wordmark_stage_walk, WordmarkCtx, .wordmark = args->wordmark, .read_at_read = read_at,
-                   .side_share_read = side_share, .part = EMBED_CALL(wordmark_stage_part, WordmarkCtx, .stage = stage),
-                   .raster_width = args->raster_width, .span = args->wordmark->flight_span,
-                   .cover_out = args->wordmark->flight_cover, .spans = &spans, .covers = &covers);
+        s_wordmark.flight_first[stage] = spans;
+        EMBED_CALL(wordmark_stage_walk, WordmarkCtx, .read_at_read = read_at, .side_share_read = side_share,
+                   .part = EMBED_CALL(wordmark_stage_part, WordmarkCtx, .stage = stage),
+                   .raster_width = args->raster_width, .span = s_wordmark.flight_span,
+                   .cover_out = s_wordmark.flight_cover, .spans = &spans, .covers = &covers);
     }
-    args->wordmark->flight_first[WORDMARK_FLIGHT_STAGES] = spans;
-    args->wordmark->row_sum = NULL;
-    args->wordmark->text_color = NULL;
-    args->wordmark->row = NULL;
-    args->wordmark->name.cover = NULL;
+    s_wordmark.flight_first[WORDMARK_FLIGHT_STAGES] = spans;
+    s_wordmark.row_sum = NULL;
+    s_wordmark.text_color = NULL;
+    s_wordmark.row = NULL;
+    s_wordmark.name.cover = NULL;
     return 1;
 }
 
@@ -1123,115 +1151,69 @@ EMBED_INLINE void wordmark_stage_layout(const WordmarkCtx *args)
     // the stage is one of the stages, far fewer than an int counts
     const unsigned int stage =
         (reached >= WORDMARK_FLIGHT_STAGES) ? WORDMARK_FLIGHT_STAGES - 1u : (unsigned int)reached;
-    for (unsigned int at = args->wordmark_read->flight_first[stage]; at < args->wordmark_read->flight_first[stage + 1u];
-         at += 1u)
+    for (unsigned int at = s_wordmark.flight_first[stage]; at < s_wordmark.flight_first[stage + 1u]; at += 1u)
     {
-        const WordmarkSpan *const span = &args->wordmark_read->flight_span[at];
+        const WordmarkSpan *const span = &s_wordmark.flight_span[at];
         EMBED_CALL(raster_xy_color_count.span_layout, RasterXYColorCountCfg, .raster = raster, .x = span->x,
-                   .y = span->y, .cover = &args->wordmark_read->flight_cover[span->cover], .count = span->count,
-                   .color = color);
+                   .y = span->y, .cover = &s_wordmark.flight_cover[span->cover], .count = span->count, .color = color);
     }
 }
 
 void wordmark_draw(const WordmarkFrameCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
-    if (!args->wordmark->exists && (args->wordmark->exit_start_ms == 0ULL))
+    if (!s_wordmark.exists && (s_wordmark.exit_start_ms == 0ULL))
     {
         return;
     }
-    if (args->wordmark->exists && !EMBED_CALL(wordmark_pictures_init, WordmarkCtx, .wordmark = args->wordmark,
-                                              .palette = args->palette, .frame = args->frame))
+    if (s_wordmark.exists &&
+        !EMBED_CALL(wordmark_pictures_init, WordmarkCtx, .palette = args->palette, .frame = args->frame))
     {
         return;
     }
     int down = 0;
     unsigned int opacity = 0u;
-    EMBED_CALL(wordmark_reads.under_at, WordmarkReadCfg, .wordmark_read = args->wordmark, .now_ms = args->now_ms,
-               .down = &down, .opacity = &opacity);
-    EMBED_CALL(raster_x.picture_layout, RasterXCfg, .raster = args->raster, .picture_read = &args->wordmark->under,
-               .x = args->wordmark->under_x, .y = args->wordmark->under_y + down, .opacity = opacity);
-    if (args->wordmark->exists)
+    EMBED_CALL(wordmark_reads.under_at, WordmarkReadCfg, .now_ms = args->now_ms, .down = &down, .opacity = &opacity);
+    EMBED_CALL(raster_x.picture_layout, RasterXCfg, .raster = args->raster, .picture_read = &s_wordmark.under,
+               .x = s_wordmark.under_x, .y = s_wordmark.under_y + down, .opacity = opacity);
+    if (s_wordmark.exists)
     {
         // the raster's sides are far inside what an int represents
-        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster,
-                   .mask_bits = &args->wordmark->name, .x = args->wordmark->from.x, .y = args->wordmark->from.y,
-                   .color = args->palette->open_text,
+        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .mask_bits = &s_wordmark.name,
+                   .x = s_wordmark.from.x, .y = s_wordmark.from.y, .color = args->palette->program[WORDMARK_COLOR_NAME],
                    .clip = (Rect){0, 0, (int)args->raster->width, (int)args->raster->height});
     }
-    else if (args->wordmark->pours)
+    else if (s_wordmark.pours)
     {
-        EMBED_CALL(wordmark_stage_layout, WordmarkCtx, .wordmark_read = args->wordmark, .raster = args->raster,
-                   .color = args->palette->open_text, .through = now_ms - args->wordmark->exit_start_ms);
+        EMBED_CALL(wordmark_stage_layout, WordmarkCtx, .raster = args->raster,
+                   .color = args->palette->program[WORDMARK_COLOR_NAME], .through = now_ms - s_wordmark.exit_start_ms);
     }
 }
 
 Rect wordmark_logo_square(const WordmarkFrameCfg *args)
 {
-    const long long scale = args->frame->scale;
-    const long long claim = args->frame->claim.claim;
-    const long long inset_sum = (long long)args->frame->claim.inset_top + (long long)args->frame->claim.inset_left;
-    // the share of the side saved, a number of FIXED_ONE: the claim takes it, the head's and the left's insets give
-    // it back
-    const long long shrunk = FIXED_ONE - ((claim * (FIXED_ONE - inset_sum)) / FIXED_ONE);
-    long long saved;
-    if (shrunk < 0LL)
-    {
-        saved = 0LL;
-    }
-    else if (shrunk > FIXED_ONE)
-    {
-        saved = FIXED_ONE;
-    }
-    else
-    {
-        saved = shrunk;
-    }
-    const long long gap = (long long)FRAME_GAP * claim;
-    // the sizes in the page's pixels by sixteen bits of fraction, each rounded to a whole pixel, far inside what an int
-    // represents
-    const int side =
-        (int)((((((WORDMARK_BAR_EYE_SIDE_WORDS * scale) / SCALE_ONE) * saved) / FIXED_ONE) + (FIXED_ONE / 2)) /
-              FIXED_ONE);
-    return (Rect){(int)(((((WORDMARK_BAR_EYE_LEFT_WORDS + gap) * scale) / SCALE_ONE) + (FIXED_ONE / 2)) / FIXED_ONE),
-                  (int)(((((WORDMARK_BAR_EYE_TOP_WORDS + gap) * scale) / SCALE_ONE) + (FIXED_ONE / 2)) / FIXED_ONE),
-                  side, side};
+    return EMBED_CALL(window_bar_mark.rect, BarMarkCfg, .frame = args->frame);
 }
 
 void wordmark_logo_draw(const WordmarkFrameCfg *args)
 {
-    if (!args->wordmark_read->home)
+    if (s_wordmark.home)
     {
-        return;
-    }
-    const Rect square = wordmark_frame.logo_square(args);
-    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = square))
-    {
-        return;
-    }
-    // the square's side is positive where it is not empty
-    const unsigned int side = (unsigned int)square.width;
-    const RasterMask *const logo = EMBED_CALL(window_icons.icon, IconsCfg, .name = "eye", .size = side,
-                                              .stroke = (WORDMARK_BAR_EYE_LINE * (float)side) / WORDMARK_EYE_BOX_WIDE);
-    if ((logo != NULL) && (logo->cover != NULL))
-    {
-        // the raster's sides are far inside what an int represents
-        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .mask_bits = logo,
-                   .x = square.x, .y = square.y, .color = args->palette->top_menu_mark,
-                   .clip = (Rect){0, 0, (int)args->raster->width, (int)args->raster->height});
+        EMBED_CALL(window_bar_mark.draw, BarMarkCfg, .frame = args->frame, .raster = args->raster, .name = "eye",
+                   .line = WORDMARK_BAR_EYE_LINE / WORDMARK_EYE_BOX_WIDE,
+                   .color = args->palette->program[WORDMARK_COLOR_EYE]);
     }
 }
 
 int wordmark_holds(const WordmarkFrameCfg *args)
 {
-    if (args->wordmark_read->exists)
+    if (s_wordmark.exists)
     {
-        return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->wordmark_read->from, .x = args->x,
+        return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_wordmark.from, .x = args->x,
                           .y = args->y) ||
-               EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->wordmark_read->under_box,
-                          .x = args->x, .y = args->y);
+               EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_wordmark.under_box, .x = args->x,
+                          .y = args->y);
     }
-    return args->wordmark_read->home &&
-           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = wordmark_frame.logo_square(args),
-                      .x = args->x, .y = args->y);
+    return s_wordmark.home && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                                         .rect = wordmark_frame.logo_square(args), .x = args->x, .y = args->y);
 }

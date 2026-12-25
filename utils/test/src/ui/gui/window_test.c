@@ -55,6 +55,7 @@
 #include "../../../../../ui/gui/src/run.h"
 #include "../../../../../ui/gui/src/theme_image.h"
 #include "../../../../../ui/gui/src/window.h"
+#include "../../../../../ui/gui/src/wordmark.h"
 #include "../cli/cli_check.h"
 #include "embed_types.h"
 #include "test_clock.h"
@@ -2958,17 +2959,17 @@ static void reader_menus_checked(void)
                   same(tool.command, "save") && same(icon, "S"),
               "the toolbar holds its item with its icon");
     const WindowFrame *const frame = &s_window.frame;
-    cli_check(frame->reader_bar_shown && (frame->reader_bar.height > 0) &&
-                  (frame->reader_bar.y == frame->top_menu.y + frame->top_menu.height) &&
-                  (frame->work.y >= frame->reader_bar.y + frame->reader_bar.height),
+    cli_check(frame->tool_row_shown && (frame->tool_row.height > 0) &&
+                  (frame->tool_row.y == frame->top_menu.y + frame->top_menu.height) &&
+                  (frame->work.y >= frame->tool_row.y + frame->tool_row.height),
               "the toolbar's row shows under the bar's titles, and the work starts under it");
     const Rect button = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = frame, .at = 0u);
     cli_check((button.width > 0) &&
                   (EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = frame, .x = button.x + (button.width / 2),
                               .y = button.y + (button.height / 2)) == 0u),
               "a press on the row's button finds its item");
-    cli_check(asked("toolbar", "off") && !frame->reader_bar_shown && (frame->reader_bar.height == 0) &&
-                  asked("toolbar", "on") && frame->reader_bar_shown,
+    cli_check(asked("toolbar", "off") && !frame->tool_row_shown && (frame->tool_row.height == 0) &&
+                  asked("toolbar", "on") && frame->tool_row_shown,
               "View, Toolbar hides the row and shows it again");
     reader_menus_written("{\"menus\": [");
     cli_check(command_line_notice_failed(), "a file that is no JSON says why");
@@ -2976,7 +2977,7 @@ static void reader_menus_checked(void)
               "and orior's menus stay");
     reader_menus_written(NULL);
     cli_check((menu_titles() == before) && (bar_title_at("Run") < before) &&
-                  (EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u) == 0u) && !frame->reader_bar_shown,
+                  (EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u) == 0u) && !frame->tool_row_shown,
               "with no file, orior's menus are back and the toolbar's row goes");
     // the file that File, Menus and Toolbar opens in the reader's own program, which a check does not start
     char path[PATH_MAX_LEN];
@@ -4476,7 +4477,7 @@ static void file_checked(void)
                                         ? ", terminal keys"
                                         : ", editor keys");
         mmgr_line_put(&edited_line, s_window.editing ? ", editing" : ", not editing");
-        mmgr_line_put(&edited_line, EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists
+        mmgr_line_put(&edited_line, EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists
                                         ? ", name's pane up"
                                         : ", name's pane down");
         char notice[PATH_MAX_LEN] = "";
@@ -5462,14 +5463,14 @@ int program_main(int word_count, char **words)
     // flight of the name to the bar and its fade end, so that no check starts while the name still owes frames.
     Wake pause = WAKE_INIT;
     const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
-    while ((EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists ||
-            (EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exit_start_ms != 0ULL)) &&
+    while ((EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists ||
+            (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exit_start_ms != 0ULL)) &&
            (clock_milliseconds() < last_ms))
     {
         stepped();
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
     }
-    cli_check(!EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists,
+    cli_check(!EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists,
               "the name's pane leaves once the tree is read");
     // the place past the folder's last slash of either type, 0 where it has none
     const unsigned long long past_slash =

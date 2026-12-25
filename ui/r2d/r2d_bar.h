@@ -140,8 +140,8 @@ typedef struct
     int beside;
 } R2dTipPlace;
 
-// the tip of the place x, y of the window of `r2d` at the time `now_ms`
-R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y, unsigned long long now_ms);
+// the tip of the place x, y of the window of `r2d`
+R2dTipPlace r2d_tip_place(const R2d *r2d, int x, int y);
 
 // The tools of the strip that show as on. These are the tool of the mode, the tool of the view at the foot and the
 // tool at the right. Each is SIDE_MENU_NONE where none is on. Then one bit for each floating window that is open

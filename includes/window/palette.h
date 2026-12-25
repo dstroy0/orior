@@ -19,9 +19,10 @@ typedef struct PaletteOwnBarPercentCfg PaletteOwnBarPercentCfg;
 typedef struct PaletteLengthCfg PaletteLengthCfg;
 typedef struct PaletteSizeColorCfg PaletteSizeColorCfg;
 typedef struct PaletteCfg PaletteCfg;
+typedef struct PaletteProgramCfg PaletteProgramCfg;
 
-// The schemes: the dark one, and the light one that the call computes from it. Then the colors of the mark of a file in
-// the explorer, --t1 to --t8. The most bytes of a name or a title that the window reads
+// The schemes: the dark one, and the light one that the call computes from it. Then the colors of the mark of a file,
+// --t1 to --t8. The most bytes of a name or a title that the window reads
 #define LABEL_MAX 4096u
 #define SCHEME_DARK 0u
 #define SCHEME_LIGHT 1u
@@ -29,6 +30,8 @@ typedef struct PaletteCfg PaletteCfg;
 #define WINDOW_MARKS 8u
 // the terminal's colors a shell names by number, --t0 to --t15
 #define TERMINAL_COLORS 16u
+// the most colors that a program adds to the palette
+#define PALETTE_PROGRAM_COLORS 8u
 
 // A token's color: the name its grammar gives it, and the color
 typedef struct
@@ -54,8 +57,7 @@ typedef struct
 //   - the ground of the tool of the side_menu whose window shows, the signal at a share.
 //   - the ground of the side pane, the ink at half.
 //   - the error, warning and note colors of a diagnostic.
-//   - the color of the large name, and that of the eye in the bar.
-//   - the shade under a raised thing, and the color of the cuts of TABVLA.
+//   - the shade under a raised thing.
 //   - the ash, burn and fire of a fuse, and the white of its hottest core.
 //   - the line of the work down its right and along its foot, and the thin line down its left.
 //   - the quiet text of the status bar.
@@ -66,6 +68,7 @@ typedef struct
 //     third.
 //   - the eight colors of the mark of a file.
 //   - the sixteen colors of the terminal, --t0 to --t15.
+//   - the colors that the program adds, in the order of its table.
 //   - the tokens of the language of the displayed file, `token_count` of them. The palette of its grammar plugin
 //     gives the colors of its token names, none in the scheme.
 typedef struct
@@ -116,10 +119,7 @@ typedef struct
     Color error;
     Color warning;
     Color note;
-    Color open_text;
-    Color top_menu_mark;
     Color lifted;
-    Color incised;
     Color fuse_ash;
     Color fuse_burn;
     Color fuse_fire;
@@ -145,6 +145,7 @@ typedef struct
     Color lattice[3];
     Color mark[WINDOW_MARKS];
     Color terminal[TERMINAL_COLORS];
+    Color program[PALETTE_PROGRAM_COLORS];
     const TokenColor *token;
     unsigned int token_count;
 } Palette;
@@ -163,6 +164,10 @@ typedef struct
     unsigned int scheme;
 } PaletteOwn;
 
+// The colors that the program adds: `count` of `colors`, each with its name and its color in the dark scheme. The table
+// lasts as long as the program. At most PALETTE_PROGRAM_COLORS go in. The call comes before the first palette, and each
+// palette then has them after the colors of the window
+void palette_program_colors(const PaletteProgramCfg *args);
 // The dark palette, which each scheme starts from. A layout reads it, as each scheme has the same names. A color of a
 // scheme comes from palette_scheme_color or from an own palette
 const Palette *window_palette(const PaletteCfg *args);
@@ -298,6 +303,21 @@ struct PaletteCfg
     unsigned int scheme;
     PaletteOwn *own;
     unsigned int at;
+};
+
+struct PaletteProgramCfg
+{
+    const TokenColor *colors;
+    unsigned int count;
+};
+
+typedef struct
+{
+    void (*colors)(const PaletteProgramCfg *args);
+} PaletteProgramNs;
+EMBED_TABLE_LAYOUT(PaletteProgramNs, colors);
+EMBED_TABLE_STORAGE PaletteProgramNs palette_program EMBED_UNUSED = {
+    .colors = palette_program_colors,
 };
 
 typedef struct

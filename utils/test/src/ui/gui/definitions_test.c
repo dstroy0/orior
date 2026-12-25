@@ -80,7 +80,7 @@ int program_main(int word_count, char **words)
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(frame_displayed.definitions, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    EMBED_CALL(frame_displayed.column, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
     char root[PATH_MAX_LEN];
     cli_check(EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = root), "the check runs in orior's tree");
 
@@ -128,11 +128,9 @@ int program_main(int word_count, char **words)
                .palette = palette, .title = "Definitions", .tree = "", .cursor_line = 1ULL);
     const Rect key_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = key_row);
-    cli_check((key_rect.x == frame.definitions.x) &&
-                  (key_rect.y + key_rect.height <= frame.definitions.y + frame.definitions.height),
+    cli_check((key_rect.x == frame.column.x) && (key_rect.y + key_rect.height <= frame.column.y + frame.column.height),
               "the key's row is in the definitions' column");
-    const unsigned int edge_at =
-        ((unsigned int)(frame.definitions.y + 40) * raster.width) + (unsigned int)frame.definitions.x;
+    const unsigned int edge_at = ((unsigned int)(frame.column.y + 40) * raster.width) + (unsigned int)frame.column.x;
     cli_check((raster.pixels[edge_at] != 0u) && (raster.pixels[edge_at] != raster.pixels[edge_at + 3u]),
               "the column's edge line is at its left");
     unsigned int drawn = 0u;
@@ -158,7 +156,7 @@ int program_main(int word_count, char **words)
                   (hit_row == key_row),
               "a press on the key's row lands on it");
     cli_check(!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
-                          .x = key_rect.x + 20, .y = frame.definitions.y + 10, .row_pointer = &hit_row),
+                          .x = key_rect.x + 20, .y = frame.column.y + 10, .row_pointer = &hit_row),
               "a press on the group's title lands on no row");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(
@@ -169,7 +167,7 @@ int program_main(int word_count, char **words)
 
     const int head_y =
         EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame) - (GUI_PANE_CHOICE + GUI_PANE_BOX);
-    const int head_x = frame.definitions.x + 40;
+    const int head_x = frame.column.x + 40;
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .x = head_x,
                          .y = head_y + (GUI_PANE_CHOICE / 2)) == GUI_DEFINITIONS_WRITE,
               "a press on the head's first row lands on Write");

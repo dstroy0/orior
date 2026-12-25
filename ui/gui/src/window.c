@@ -125,6 +125,7 @@
 #include "window_pointer.h"
 #include "window_settings.h"
 #include "window_texts.h"
+#include "wordmark.h"
 
 // the bar's tools, left to right, and how many
 static const TopMenuTool s_top_menu_tools[] = {
@@ -301,6 +302,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
         mmgr_line_put(err_msg, command_line_message("window.cannot-reserve-memory-block"));
         return 0;
     }
+    EMBED_CALL(wordmark_still_table.colors, WordmarkStillCfg);
     cli_theme_commands_open();
     // the reader's plugins folder kept open as one of the program's own files until the window ends
     plugins_watch_start();
@@ -314,6 +316,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     cli_view_panes_begin();
     cli_file_commands_begin();
     s_window_panes = *cli_view_panes();
+    EMBED_CALL(wordmark_still_table.init, WordmarkStillCfg);
     if (!EMBED_CALL(window_chrome.begin, WindowChromeCfg, .chrome = &args->window->chrome, .tools = cli_view_tools,
                     .tools_count = cli_view_tools_count, .panes = cli_view_panes_sides(),
                     .time_ms = clock_milliseconds()))
@@ -424,6 +427,7 @@ void gui_window_end(const GuiWindowCfg *args)
     s_window = NULL;
     // no paint draws into a ground as the window lets its rasters go
     EMBED_CALL(window_chrome.end, WindowChromeCfg, .chrome = &window->chrome, .time_ms = clock_milliseconds());
+    EMBED_CALL(wordmark_still_table.end, WordmarkStillCfg);
     EMBED_CALL(gui_dialog_window.free, DialogWindowCfg);
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_icons.end, IconsCfg);
@@ -441,7 +445,7 @@ void gui_window_end(const GuiWindowCfg *args)
 // button draws anew as a job starts and ends
 static void window_definitions_follow(const GuiWindowCtx *args)
 {
-    if (!args->window->frame.definitions_displayed)
+    if (!args->window->frame.column_displayed)
     {
         return;
     }
@@ -471,7 +475,7 @@ static void window_definitions_follow(const GuiWindowCtx *args)
 static void window_definitions_shown(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    EMBED_CALL(frame_displayed.definitions, FrameDisplayedCfg, .frame = &window->frame, .displayed = args->on);
+    EMBED_CALL(frame_displayed.column, FrameDisplayedCfg, .frame = &window->frame, .displayed = args->on);
     if (window->chrome.stage != NULL)
     {
         window->chrome.stages_stale = 1;
@@ -1465,6 +1469,7 @@ static void window_motion_layout(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     EMBED_CALL(window_chrome.motion, WindowChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
                .palette = window->palette, .menubar = &window->menubar, .time_ms = clock_milliseconds());
+    EMBED_CALL(wordmark_still_table.still, WordmarkStillCfg, .still = window->chrome.motion_still);
     EMBED_CALL(busy_still_table.still, BusyStillCfg, .still = window->chrome.motion_still);
     EMBED_CALL(window_preferences_view.paused, WindowPreferencesViewCfg,
                .on = !window->preferences_view.preferences.displayed || window->chrome.lattice_frozen);
@@ -1557,6 +1562,9 @@ static void window_tick_called(const GuiWindowCfg *args)
         EMBED_CALL(window_sides_positioned, GuiWindowCtx, .window = args->window);
     }
     args->window->pending = ((chrome & WINDOW_CHROME_OWED) != 0u) || args->window->pending;
+    args->window->pending = EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .palette = args->window->palette,
+                                       .frame = &args->window->frame, .now_ms = now_ms) ||
+                            args->window->pending;
     // Preferences' own ground while its window shows
     if (args->window->preferences_view.preferences.displayed)
     {
@@ -1571,7 +1579,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
     // view does not draw. A caret under the circle owes the frame whole, as neither knows where the other lies
     const int caret_changed =
-        !EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists &&
+        !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
         (EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window) != args->window->caret_color);
     const Busy *const busy = EMBED_CALL(window_busy.state, BusyCfg);
     const int busy_stepped =
@@ -1671,7 +1679,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
             ? EMBED_CALL(window_preferences_view.deadline_ms, WindowPreferencesViewCfg)
             : 0ULL,
         EMBED_CALL(gui_dialog_window.deadline_ms, DialogWindowCfg),
-        chrome[WINDOW_CHROME_WAKE_WORDMARK],
+        EMBED_CALL(wordmark_reads.next_deadline_ms, WordmarkReadCfg, .now_ms = now_ms),
         EMBED_CALL(window_caret_deadline_ms, GuiWindowCtx, .window_read = window),
         chrome[WINDOW_CHROME_WAKE_SIDES],
         // the circle's clock stops while the window is off screen, and a wake from a module's thread starts it as any
@@ -1975,7 +1983,7 @@ EMBED_INLINE void window_floated_frame(const WindowFloatedCtx *args)
     frame->inside = client;
     frame->side = client;
     frame->terminal = client;
-    frame->definitions = client;
+    frame->column = client;
     frame->right = client;
     frame->side_share = FIXED_ONE;
     frame->terminal_share = FIXED_ONE;
@@ -3131,7 +3139,7 @@ static void window_wheel(const InputHandlerCfg *args)
 {
     WindowWindow *window = args->window;
     // while the name's pane is no view takes the wheel
-    if (EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists)
+    if (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists)
     {
         return;
     }
@@ -3176,9 +3184,8 @@ static void window_wheel(const InputHandlerCfg *args)
         return;
     }
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
-    if ((definitions != NULL) &&
-        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.definitions, .x = args->input->x,
-                   .y = args->input->y))
+    if ((definitions != NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.column,
+                                            .x = args->input->x, .y = args->input->y))
     {
         const int moved =
             EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS,
@@ -4035,10 +4042,13 @@ static void window_move(const InputHandlerCfg *args)
     }
     // The claim, the strip's marks and the side pane's waits follow the pointer. The side pane's preview that the
     // pointer left goes back
+    const unsigned long long now_ms = clock_milliseconds();
+    const Rect mark =
+        EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &window->frame, .now_ms = now_ms);
     const unsigned int chrome =
         EMBED_CALL(window_chrome.move, WindowChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
                    .palette = window->palette, .menubar = &window->menubar, .menu_open = menus_levels() > 0u,
-                   .x = args->input->x, .y = args->input->y, .time_ms = clock_milliseconds());
+                   .mark = mark, .x = args->input->x, .y = args->input->y, .time_ms = now_ms);
     window->pending = ((chrome & WINDOW_CHROME_OWED) != 0u) || window->pending;
     if ((chrome & WINDOW_CHROME_SIDES) != 0u)
     {
@@ -4333,13 +4343,13 @@ static void window_key(const InputHandlerCfg *args)
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
     notices_key(&(NoticesCfg){.name = args->input->name, .editing = window->editing});
     // the input of the fonts takes its keys while it composes, before any part of the window
-    if (!EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists &&
+    if (!EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
         EMBED_CALL(window_input_keyed, GuiWindowCtx, .window = window, .name = args->input->name))
     {
         return;
     }
     EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = args->input->name,
-               .on = EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists);
+               .on = EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists);
 }
 
 // The keys gone to another window: the menus open close, and the caret stands still until the keys come back.
@@ -4464,7 +4474,7 @@ void window_text(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     notices_input();
     // while the name's pane is no view takes the text. The text of the key that ended a chord goes nowhere
-    if (EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists || window->chord_ended)
+    if (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists || window->chord_ended)
     {
         window->chord_ended = 0;
         return;
@@ -6360,11 +6370,11 @@ EMBED_INLINE void window_wordmark_read(const GuiWindowCtx *args)
     }
     if (same)
     {
-        EMBED_CALL(window_chrome_wordmark_table.land, WindowChromeCfg);
+        EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg);
     }
     else
     {
-        EMBED_CALL(window_chrome_wordmark_table.are, WindowChromeCfg, .time_ms = clock_milliseconds());
+        EMBED_CALL(wordmark_frame.are, WordmarkFrameCfg, .now_ms = clock_milliseconds());
     }
     char text[GUI_WINDOW_LOGON_MAX_LEN + 32u];
     VerbaLinea now = {text, sizeof(text), 0ULL};
@@ -6494,10 +6504,10 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
     // the pane in sight collapses a rest after the window begins, where the pointer never comes to it
     EMBED_CALL(window_sides.settle, SidesCfg, .sides = &window->chrome.sides, .time_ms = clock_milliseconds());
-    if (EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists &&
-        !EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->tree_read)
+    if (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
+        !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->tree_read)
     {
-        EMBED_CALL(window_chrome_wordmark_table.tree_read, WindowChromeCfg);
+        EMBED_CALL(wordmark_still_table.tree_read, WordmarkStillCfg);
     }
     window->pending = 1;
 }
@@ -7070,10 +7080,11 @@ static void window_draw_called(const GuiWindowCfg *args)
     }
     // The base: the lattice, the glass sheet about the work, the grounds of the work's parts and the panes that slid
     // in. While the large name is there, the view does not draw and the lattice shows through the work
-    const int view_displayed = !EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists;
+    const int view_displayed = !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists;
     const unsigned long long now_ms = clock_milliseconds();
-    const int based_anew = EMBED_CALL(window_chrome.ground, WindowChromeCfg, .chrome = &args->window->chrome,
-                                      .frame_read = frame, .palette = palette, .raster = raster, .time_ms = now_ms);
+    const int based_anew =
+        EMBED_CALL(window_chrome.ground, WindowChromeCfg, .chrome = &args->window->chrome, .frame_read = frame,
+                   .palette = palette, .raster = raster, .work_hidden = !view_displayed, .time_ms = now_ms);
     // the theme's image over the editor's ground, where the base drew anew and the view shows
     if (view_displayed && based_anew)
     {
@@ -7099,14 +7110,16 @@ static void window_draw_called(const GuiWindowCfg *args)
                              : TOP_MENU_TOOL_NONE,
                .focused = !(args->window->preferences_view.preferences.displayed &&
                             args->window->preferences_view.preferences.focused),
-               .status = &status, .time_ms = now_ms);
+               .status = &status, .work_hidden = !view_displayed, .time_ms = now_ms);
     EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .palette = palette,
                .pointed = args->window->reader_bar_pointed);
     EMBED_CALL(window_menubar_glyphs_frame.titles_draw, WindowMenubarGlyphsFrameCfg,
                .menubar_read = &args->window->menubar, .raster = raster, .palette = palette, .frame = frame);
     // the large name as it is or goes, the funnel over the whole window, and the eye over the bar and the side_menu
-    EMBED_CALL(window_chrome.wordmark, WindowChromeCfg, .chrome = &args->window->chrome, .frame_read = frame,
-               .palette = palette, .raster = raster, .time_ms = now_ms);
+    EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .raster = raster, .palette = palette, .frame = frame,
+               .now_ms = now_ms);
+    EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .raster = raster, .palette = palette, .frame = frame,
+               .now_ms = now_ms);
     // the menus open go over every part, and the tip over them
     EMBED_CALL(window_menubar_glyphs_frame.menus_draw, WindowMenubarGlyphsFrameCfg,
                .menubar_read = &args->window->menubar, .raster = raster, .palette = palette, .frame = frame);
@@ -7610,11 +7623,11 @@ static void window_reader_bar_follow(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const int shown =
         (EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u) != 0u) && !window->frame.toolbar_hidden;
-    if (shown == window->frame.reader_bar_shown)
+    if (shown == window->frame.tool_row_shown)
     {
         return;
     }
-    EMBED_CALL(frame_displayed.reader_bar, FrameDisplayedCfg, .frame = &window->frame, .displayed = shown);
+    EMBED_CALL(frame_displayed.tool_row, FrameDisplayedCfg, .frame = &window->frame, .displayed = shown);
     window->reader_bar_pointed = -1;
     // a slide under way takes stages made from the frame as it is now
     window->chrome.stages_stale = 1;

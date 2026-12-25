@@ -119,6 +119,7 @@
 #include "window_panes.h"
 #include "window_pointer.h"
 #include "window_texts.h"
+#include "wordmark.h"
 
 // What the pixel at x, y is on, written into `hit`: its hit, and its place among the rows. In the editor, it is its row
 // and cell
@@ -184,15 +185,14 @@ void window_hit_read(const GuiWindowCtx *args)
         return;
     }
     input->index = 0u;
-    if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg,
-                   .wordmark_read = EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg),
-                   .frame = &window->frame, .x = x, .y = y, .now_ms = clock_milliseconds()))
+    if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg, .frame = &window->frame, .x = x, .y = y,
+                   .now_ms = clock_milliseconds()))
     {
         input->hit = GUI_HIT_WORDMARK;
         return;
     }
     // the rest of the name's pane takes a press to no view
-    if (EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists &&
+    if (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.work, .x = x, .y = y))
     {
         return;
@@ -269,7 +269,7 @@ void window_hit_read(const GuiWindowCtx *args)
     // a row is the row's
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
     if ((definitions != NULL) &&
-        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.definitions, .x = x, .y = y))
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.column, .x = x, .y = y))
     {
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = definitions,
                                   .pane_number = GUI_PANE_DEFINITIONS, .frame = &window->frame, .x = x, .y = y);

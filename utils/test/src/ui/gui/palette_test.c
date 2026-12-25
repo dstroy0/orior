@@ -5,6 +5,7 @@
 // contrast with the ground, and puts the tokens of a language on the helix of their concern
 #include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/window/palette.h"
+#include "../../../../../ui/gui/src/wordmark.h"
 #include "../cli/cli_check.h"
 
 // the named color called `required`: whether one has the name and its color is `color`
@@ -61,8 +62,8 @@ static const Color s_tokens_dark[] = {
 // the contrast of `color` with `ground`, in tenths
 static unsigned int contrast_with(Color color, Color ground)
 {
-    return EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = color,
-                      .back = ground, .background_fill = ground);
+    return EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = color, .back = ground,
+                      .background_fill = ground);
 }
 
 // The C plugin's tokens put on the helix of the scheme of `own`, and checked. A token of more contrast with the dark
@@ -331,8 +332,7 @@ static void light_scheme_checked(const Palette *dark)
     cli_check((RED_OF(ground) > 0xe8u) && (GREEN_OF(ground) > 0xe8u) && (BLUE_OF(ground) > 0xe8u),
               "the dark ground turns to a ground near white");
     const Color grey = window_palette_light(FORMATS_RGB(0x40u, 0x40u, 0x40u));
-    cli_check((RED_OF(grey) == GREEN_OF(grey)) && (GREEN_OF(grey) == BLUE_OF(grey)) &&
-                  (RED_OF(grey) > 0x80u),
+    cli_check((RED_OF(grey) == GREEN_OF(grey)) && (GREEN_OF(grey) == BLUE_OF(grey)) && (RED_OF(grey) > 0x80u),
               "a dark grey turns to a light grey, with no hue");
     cli_check(ALPHA_OF(window_palette_light(RGBA(0x10u, 0x20u, 0x30u, 0x33u))) == 0x33u, "the alpha stays");
     const Color signal = window_palette_light(dark->signal);
@@ -359,6 +359,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
+    EMBED_CALL(wordmark_still_table.colors, WordmarkStillCfg);
     const Palette *const dark = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     cli_check(dark->background_fill == FORMATS_RGB(0x13u, 0x13u, 0x31u), "the dark ground is the stylesheet's --bg");
     cli_check(dark->text == FORMATS_RGB(0xdfu, 0xdfu, 0xf0u),
@@ -413,8 +414,8 @@ int program_main(int word_count, char **words)
     cli_check(named_is(dark, "breadcrumb.separator", dark->top_menu_path) &&
                   named_is(dark, "statusBar.foreground", dark->status_text),
               "the status bar's text and the marks between its crumbs");
-    cli_check(named_is(dark, "wordmark.foreground", dark->open_text) &&
-                  named_is(dark, "wordmark.eye", dark->top_menu_mark),
+    cli_check(named_is(dark, "wordmark.foreground", dark->program[WORDMARK_COLOR_NAME]) &&
+                  named_is(dark, "wordmark.eye", dark->program[WORDMARK_COLOR_EYE]),
               "the large name and the eye");
     cli_check(named_is(dark, "editor.background", dark->editor_background) &&
                   named_is(dark, "editor.foreground", dark->editor_text),
@@ -497,24 +498,24 @@ int program_main(int word_count, char **words)
                          .current = 0u, .color_pointer = &read_color) &&
                   (read_color == RGBA(0x12u, 0xa4u, 0xefu, 0x33u)),
               "eight with their own, with or without the mark");
-    cli_check(!EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "#12a4e", .length = 6ULL,
-                          .current = 0u, .color_pointer = &read_color) &&
+    cli_check(!EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "#12a4e", .length = 6ULL, .current = 0u,
+                          .color_pointer = &read_color) &&
                   !EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "#12a4eg", .length = 7ULL,
                               .current = 0u, .color_pointer = &read_color) &&
-                  !EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "", .length = 0ULL,
-                              .current = 0u, .color_pointer = &read_color),
+                  !EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "", .length = 0ULL, .current = 0u,
+                              .color_pointer = &read_color),
               "and what is no color is refused");
     // contrast in whole tenths of a ratio, rounded down, as WCAG 2 measures it
     const Color white = FORMATS_RGB(0xffu, 0xffu, 0xffu);
     const Color black = FORMATS_RGB(0u, 0u, 0u);
-    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = white,
-                         .back = black, .background_fill = black) == 210u,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = white, .back = black,
+                         .background_fill = black) == 210u,
               "white on black is 21:1");
-    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = black,
-                         .back = white, .background_fill = white) == 210u,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = black, .back = white,
+                         .background_fill = white) == 210u,
               "and black on white the same");
-    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = black,
-                         .back = black, .background_fill = black) == 10u,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = black, .back = black,
+                         .background_fill = black) == 10u,
               "a color on itself is 1:1");
     cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg,
                          .foreground_color = FORMATS_RGB(0x77u, 0x77u, 0x77u), .back = white,
@@ -524,9 +525,8 @@ int program_main(int word_count, char **words)
                          .foreground_color = RGBA(0xffu, 0xffu, 0xffu, 0x80u), .back = black,
                          .background_fill = black) == 53u,
               "a translucent color is positioned over what is under it");
-    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg,
-                         .foreground_color = dark->editor_text, .back = dark->editor_background,
-                         .background_fill = dark->background_fill) == 136u,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = dark->editor_text,
+                         .back = dark->editor_background, .background_fill = dark->background_fill) == 136u,
               "a translucent ground is positioned over the window's");
     // the colors checked for text, each named with the color under it
     unsigned int tenths = 0u;
@@ -548,8 +548,8 @@ int program_main(int word_count, char **words)
         foreground_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "editor.foreground", .cap = sizeof(name)})
                             ? at
                             : foreground_at;
-        low_count += (unsigned int)EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark,
-                                              .at = at, .tenths = &tenths, .under = under, .size = sizeof(under));
+        low_count += (unsigned int)EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = at,
+                                              .tenths = &tenths, .under = under, .size = sizeof(under));
     }
     cli_check(low_count == 1u, "one of the dark scheme's colors is under the least");
     cli_check(comment_at == colors_named, "the scheme names no token: a comment's color is a plugin's");
@@ -561,8 +561,8 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = foreground_at,
                           .tenths = &tenths, .under = under, .size = sizeof(under)),
               "the editor's text is over the least");
-    cli_check(!EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = 0u,
-                          .tenths = &tenths, .under = under, .size = sizeof(under)),
+    cli_check(!EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = 0u, .tenths = &tenths,
+                          .under = under, .size = sizeof(under)),
               "a color that is no text is not checked");
     static PaletteOwn dim;
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &dim, .scheme = SCHEME_DARK);
@@ -581,12 +581,10 @@ int program_main(int word_count, char **words)
                   cellul.eq(&(CatenaFinitaCfg){.src = under, .other = "window.background", .cap = sizeof(under)}),
               "a color made dim goes under the least on the window's background");
     char ratio[16];
-    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 28u, .text = ratio,
-               .size = sizeof(ratio));
+    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 28u, .text = ratio, .size = sizeof(ratio));
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = ratio, .other = "2.8:1", .cap = sizeof(ratio)}),
               "a contrast reads as its ratio");
-    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 210u, .text = ratio,
-               .size = sizeof(ratio));
+    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 210u, .text = ratio, .size = sizeof(ratio));
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = ratio, .other = "21.0:1", .cap = sizeof(ratio)}), "and the max");
     cli_check((dark->fuse_ash == FORMATS_RGB(50u, 18u, 98u)) && (dark->fuse_burn == FORMATS_RGB(94u, 40u, 166u)) &&
                   (dark->fuse_fire == FORMATS_RGB(148u, 94u, 232u)),
@@ -609,14 +607,14 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "comment",
                          .length = 7ULL) == FORMATS_RGB(0x6eu, 0x6bu, 0x99u),
               "comment finds the plugin's comment");
-    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens,
-                         .name_read = "operator.memory", .length = 15ULL) == FORMATS_RGB(0xf2u, 0x9bu, 0xb0u),
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "operator.memory",
+                         .length = 15ULL) == FORMATS_RGB(0xf2u, 0x9bu, 0xb0u),
               "a dotted name the plugin colors finds its own color");
     cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "keyword.bold",
                          .length = 12ULL) == FORMATS_RGB(0xa4u, 0x8cu, 0xffu),
               "a dotted name takes its head's color");
-    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens,
-                         .name_read = "keyword.foreground.1", .length = 20ULL) == FORMATS_RGB(0xa4u, 0x8cu, 0xffu),
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "keyword.foreground.1",
+                         .length = 20ULL) == FORMATS_RGB(0xa4u, 0x8cu, 0xffu),
               "and through every dot to the head the plugin colors");
     cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "nothing.known",
                          .length = 13ULL) == dark->editor_text,
@@ -624,23 +622,23 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "keywords",
                          .length = 8ULL) == dark->editor_text,
               "a name no token has is the editor's text");
-    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "",
-                         .length = 0ULL) == dark->editor_text,
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "", .length = 0ULL) ==
+                  dark->editor_text,
               "an empty name is the editor's text");
     cli_check(ALPHA_OF(dark->line) < 0xffu, "the line color is translucent");
     cli_check((dark->lattice[0] == FORMATS_RGB(0x6fu, 0xdcu, 0xb4u)) &&
                   (dark->lattice[2] == FORMATS_RGB(0xb4u, 0x9cu, 0xffu)),
               "the lattice's colors are the stylesheet's --lattice-1 to --lattice-3");
-    cli_check(dark->open_text == FORMATS_RGB(0xd7u, 0xd6u, 0xdfu),
+    cli_check(dark->program[WORDMARK_COLOR_NAME] == FORMATS_RGB(0xd7u, 0xd6u, 0xdfu),
               "the large name is on the ladder's rung of 86, under the text's 89");
     cli_check(dark->top_menu_text == FORMATS_RGB(0xd7u, 0xd6u, 0xdfu),
               "the bar's resting text is on the rung of 86, under the text's 89");
     cli_check(dark->top_menu_bright == FORMATS_RGB(0xe0u, 0xdfu, 0xe8u),
               "what the pointer lights is on the rung of 89, under the operators' 90");
-    cli_check(dark->top_menu_mark == FORMATS_RGB(0xdcu, 0xddu, 0xecu),
+    cli_check(dark->program[WORDMARK_COLOR_EYE] == FORMATS_RGB(0xdcu, 0xddu, 0xecu),
               "the eye in the bar is --bar-mark on the rung of 88");
     cli_check(dark->lifted == RGBA(0x08u, 0x06u, 0x1eu, 0x73u), "the shade is the stylesheet's --lifted");
-    cli_check(dark->incised == FORMATS_RGB(0x11u, 0x10u, 0x2bu),
+    cli_check(dark->program[WORDMARK_COLOR_CUT] == FORMATS_RGB(0x11u, 0x10u, 0x2bu),
               "the cuts are --deep at 80% with black, its lightness by 1.15");
     light_scheme_checked(dark);
     reach_checked();

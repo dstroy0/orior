@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // work.h: the one host of the views that go over the editor in its place: a compare, a merge, a review. One table of
 // hooks for each view, one open at a time. It draws in the editor rectangle of the frame in place of the editor, its
-// map and the underline of the problems. While it is open it takes the presses, the wheel, the keys and the text
+// map and the underlines of its text. While it is open it takes the presses, the wheel, the keys and the text
 // there, and Escape closes it. The own state of the host is the open table and the rows scrolled off its top (work.c)
 #ifndef WINDOW_WORK_H
 #define WINDOW_WORK_H

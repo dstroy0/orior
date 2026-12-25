@@ -180,7 +180,7 @@ EMBED_INLINE Rect pane_region(const PaneCtx *args)
     const unsigned int part = EMBED_CALL(pane_part, PaneCtx, .table = args->table);
     if (part == PANE_PART_DEFINITIONS)
     {
-        return args->frame->definitions;
+        return args->frame->column;
     }
     if (part == PANE_PART_RIGHT)
     {

@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// bake_lane.c: the lanes of a bake, which draw its frames at the same time, each on a thread of its own. A lane is a
-// copy of the bake with its own pose, physics, track, frame, layer, clip and vertices. It has the raster and the frames
-// of the companions of its own too. The art, the regions and the records of the frames are those of the bake.
+// bake_lane.c: the lanes of a bake, which draw its frames at the same time, each a job of the workers of a ring. A lane
+// is a copy of the bake with its own pose, physics, track, frame, layer, clip and vertices. It has the raster and the
+// frames of the companions of its own too. The art, the regions and the records of the frames are those of the bake.
 //
 // Each lane steps the pose of every frame, as the physics of a frame needs the frames before it. A lane draws only the
 // frames whose place modulo the count of the lanes is its own place. Thus no two lanes write one record or one place
 // of a page, and the frames are the same at each count of lanes
+#include "../../job_ring/job_workers.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -28,8 +29,8 @@ typedef struct
     embed_atomic_u32 ends;
 } LanePass;
 
-// A lane on its thread. It holds its pass, its bake, and its place. Then come its answer, and the place of the frame
-// that refused
+// A lane as a job. It holds its pass, its bake, and its place. Then come its answer, and the place of the frame that
+// refused
 typedef struct
 {
     LanePass *pass;
@@ -37,7 +38,6 @@ typedef struct
     BakeLane lane;
     unsigned int answer;
     unsigned int refused_at;
-    PlatformWorker worker;
 } LaneRun;
 
 // The bytes of the room of the paints of a lane, whole words of 8 bytes. The paints are those of the art and those of
@@ -133,8 +133,9 @@ unsigned int bake_lane_asked(const Bake *bake, const BakeLane *lane)
     return REDDO2D_STOPPED;
 }
 
-// a lane run from its first frame to its last. A refusal ends the other lanes at that frame
-static void lane_ran(void *context)
+// A lane run from its first frame to its last. A refusal ends the other lanes at that frame. The answer is always 1,
+// and the worker that ran the lane stays for the next job
+static int lane_ran(void *context)
 {
     // Explicit cast reads the context as the lane that the start gave
     LaneRun *const run = (LaneRun *)context;
@@ -145,9 +146,17 @@ static void lane_ran(void *context)
     {
         lane_ends_at(&run->pass->ends, run->refused_at);
     }
+    return 1;
 }
 
-// The pass of `count` lanes run, the first on the thread of the call. A lane whose thread the system refuses runs on
+// the ring of the lanes as a shift, 2^5 places. A pass pushes BAKE_LANES - 1 lanes at most
+#define LANE_JOBS_SHIFT 5u
+
+// the workers of each bake of the program, and the places of their ring
+static EmbedTicketRingSlot s_lane_jobs[1u << LANE_JOBS_SHIFT];
+static JobWorkers s_lane_workers = JOB_WORKERS_INIT(lane_ran, s_lane_jobs, LANE_JOBS_SHIFT);
+
+// The pass of `count` lanes run, the first on the thread of the call. A lane with no worker to run it runs on
 // the thread of the call after the first. The answer is REDDO2D_READ, or the refusal of the lane whose frame came
 // first. A lane that only stopped gives its answer where no lane has a refusal
 static unsigned int lanes_ran(Bake *const *lanes, LanePass *pass)
@@ -162,20 +171,25 @@ static unsigned int lanes_ran(Bake *const *lanes, LanePass *pass)
         runs[at].bake = lanes[at];
         runs[at].lane = (BakeLane){at, pass->count, pass->page, pass->page_raster, &pass->ends};
     }
-    for (unsigned int at = 1u; at < pass->count; at += 1u)
+    const embed_u32 helpers = (pass->count > 1u) ? job_workers_started(&s_lane_workers, pass->count - 1u) : 0u;
+    embed_u32 ticket[BAKE_LANES];
+    for (unsigned int at = 1u; (at < pass->count) && (at <= helpers); at += 1u)
     {
-        (void)platform_worker_started(&runs[at].worker, lane_ran, &runs[at]);
+        ticket[at] = job_workers_push(&s_lane_workers, &runs[at]);
     }
-    lane_ran(&runs[0]);
+    (void)lane_ran(&runs[0]);
     unsigned int answer = runs[0].answer;
     unsigned int first = runs[0].refused_at;
     for (unsigned int at = 1u; at < pass->count; at += 1u)
     {
-        if (runs[at].worker.running == 0)
+        if (at <= helpers)
         {
-            lane_ran(&runs[at]);
+            job_workers_waited(&s_lane_workers, ticket[at]);
         }
-        platform_worker_joined(&runs[at].worker);
+        else
+        {
+            (void)lane_ran(&runs[at]);
+        }
         const LaneRun *const run = &runs[at];
         const int refused = (run->answer != REDDO2D_READ) && (run->answer != REDDO2D_STOPPED);
         const int whole = (answer == REDDO2D_READ) || (answer == REDDO2D_STOPPED);

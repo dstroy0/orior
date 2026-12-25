@@ -108,6 +108,7 @@
 #include "window_internal.h"
 #include "window_menus.h"
 #include "window_texts.h"
+#include "wordmark.h"
 
 // The pixels of the autoscroll's distance `distance` past GUI_AUTOSCROLL_REST_PIXELS, its sign kept: 0 inside them
 int window_autoscroll_past(const GuiWindowCtx *args)
@@ -260,10 +261,14 @@ void window_hits_called(const GuiWindowHitsCfg *args)
     }
     hits->clients = clients;
     // the window's sizes, the controls, the eye, the bar's tools and the caption
+    const unsigned long long now_ms = clock_milliseconds();
+    const Rect mark = EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->home
+                          ? EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = frame, .now_ms = now_ms)
+                          : (Rect){0, 0, 0, 0};
     EMBED_CALL(window_chrome.hits, WindowChromeCfg, .chrome_read = &window->chrome, .frame_read = frame, .hits = hits,
-               .time_ms = clock_milliseconds());
+               .mark = mark, .time_ms = now_ms);
     // the reader's toolbar row is the client's, its buttons and the room between them
-    hits->client[hits->clients] = frame->reader_bar;
+    hits->client[hits->clients] = frame->tool_row;
     hits->clients += 1u;
 }
 

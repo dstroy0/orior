@@ -135,10 +135,15 @@ static WorkCfg pointer_at(int x, int y, unsigned int mods)
     return event;
 }
 
-// the step of the editor, which reads a changed text
+// the step of the editor, which reads a changed text. A game that it refuses fails the check with the reason
 static void stepped(void)
 {
     (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path);
+    const R2dGameEditorShown shown = shown_read();
+    if (shown.refusal_length != 0u)
+    {
+        cli_check(0, shown.refusal);
+    }
 }
 
 // A drag of the left button with `mods` from `x0`, `y0` of the frame to `x1`, `y1`, through the middle of the two. The
@@ -358,6 +363,29 @@ static void scale_checked(void)
               "a drag of the middle changes both scales");
 }
 
+// Each drag writes records of the undo over the cells of the game, and the read after it takes the game again. The
+// drags go on past the cells of the persistent tier, and the game stays on show
+#define RELOAD_DRAGS 400u
+static void reload_checked(void)
+{
+    (void)key_sent("E");
+    selected(HERO);
+    const int ring = gizmo_read().ring;
+    const R2dGameEditorHandle hero = handle_read(HERO);
+    unsigned int framed = 0u;
+    for (unsigned int at = 0u; at < RELOAD_DRAGS; at += 1u)
+    {
+        const int moved = dragged(hero.x + ring, hero.y, hero.x, hero.y - ring, 0u);
+        framed += (moved && (shown_read().framed != 0u)) ? 1u : 0u;
+    }
+    cli_check(framed == RELOAD_DRAGS, "the game stays on show through drags that read it again each time");
+    for (unsigned int at = 0u; (at < RELOAD_DRAGS) && !view_holds(s_game); at += 1u)
+    {
+        (void)undone();
+    }
+    cli_check(view_holds(s_game), "the undo takes back each of the drags");
+}
+
 // Rect moves an edge or a corner of the box, with the other side still. The box of the hero goes from 156, 82 to 164,
 // 98
 static void rect_checked(void)
@@ -458,6 +486,35 @@ static void view_checked(void)
     (void)key_sent("W");
 }
 
+// The room of the persistent tier taken whole, in cells from 64 MiB down to 4 KiB. The game that opens then has no cell
+// and is off show. After the cells go back, the next step reads the game again with no change of its text
+#define ROOM_CELLS 128u
+static void room_checked(void)
+{
+    static unsigned char *s_cells[ROOM_CELLS];
+    unsigned int taken = 0u;
+    EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
+    for (size_t bytes = (size_t)64u << 20u; (bytes >= 4096u) && (taken < ROOM_CELLS);)
+    {
+        s_cells[taken] = g_platform_guard->persistent_buf_alloc(bytes, g_checks_owner);
+        bytes = (s_cells[taken] == NULL) ? (bytes / 2u) : bytes;
+        taken += (s_cells[taken] == NULL) ? 0u : 1u;
+    }
+    const R2dGameEditorCfg view = {.key = s_check.key, .path = s_check.path};
+    (void)r2d_game_editor.opened(&view);
+    (void)r2d_game_editor.step(&view);
+    const R2dGameEditorShown refused = shown_read();
+    cli_check((refused.framed == 0u) && (refused.refusal_length != 0u), "a game with no cell is a refusal");
+    for (unsigned int at = 0u; at < taken; at += 1u)
+    {
+        g_platform_guard->buf_release(s_cells[at], g_checks_owner);
+    }
+    cli_check(r2d_game_editor.step(&view) != 0, "the step after the cells come back is a change");
+    const R2dGameEditorShown shown = shown_read();
+    cli_check((shown.framed != 0u) && (shown.refusal_length == 0u), "the game is on show again");
+    cli_check(r2d_game_editor.step(&view) == 0, "the step after that changes nothing");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -502,10 +559,12 @@ int program_main(int word_count, char **words)
     move_checked();
     rotate_checked();
     scale_checked();
+    reload_checked();
     rect_checked();
     center_checked();
     barred_checked();
     view_checked();
+    room_checked();
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     return cli_on_check();
 }

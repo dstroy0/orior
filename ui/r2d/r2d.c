@@ -24,6 +24,7 @@
 #include "../../includes/system_calls/query_calls.h"
 #include "../../includes/system_calls/system_calls.h"
 #include "../../includes/text/text.h"
+#include "../../includes/window/bar_mark.h"
 #include "../../includes/window/block.h"
 #include "../../includes/window/chrome.h"
 #include "../../includes/window/controls.h"
@@ -61,6 +62,12 @@
 #include "view/projectview.h"
 #include "view/skeletonview.h"
 #include "view/viewpanels.h"
+
+// the line of the eye in the bar, as a share of its side
+#define R2D_MARK_LINE (6.75f / 255.2f)
+
+// the color that r2d adds to the palette: that of the eye in the bar, on the rung of 88 of the ladder
+static const TokenColor s_mark_color = {"wordmark.eye", FORMATS_RGB(0xdcu, 0xddu, 0xecu)};
 
 // 1 where the reader cannot choose `item` in r2d. No menu has it, or it works on the other kind of file.
 // Else the selection of the game gives it no use
@@ -329,6 +336,7 @@ static int r2d_parts_taken(R2d *r2d)
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
     }
     EMBED_CALL(window_icons.init, IconsCfg, .shapes = r2d_icons, .shapes_count = R2D_ICONS_COUNT);
+    EMBED_CALL(palette_program.colors, PaletteProgramCfg, .colors = &s_mark_color, .count = 1u);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &r2d->palette_own, .scheme = SCHEME_DARK);
     r2d->palette = &r2d->palette_own.colors;
     if (!EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = r2d))
@@ -649,11 +657,8 @@ static void r2d_drawn(R2d *r2d)
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
     }
     EMBED_CALL(r2d_chrome_ground, R2dCfg, .r2d = r2d);
-    if (!EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg)->exists)
-    {
-        EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = r2d->raster,
-                   .palette = r2d->palette);
-    }
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = r2d->raster,
+               .palette = r2d->palette);
     EMBED_CALL(r2d_chrome_parts, R2dCfg, .r2d = r2d);
     EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->system, .raster = r2d->raster,
                .border_active = r2d->palette->signal, .border_inactive = r2d->palette->line);
@@ -1137,10 +1142,9 @@ static int r2d_chrome_begun(const R2dCfg *args)
     // the claim takes no edge: the bar, the strip and the status bar stay, as in the Unity editor
     r2d->chrome.autohide_wanted = 0;
     r2d->chrome.strip_edge = 0;
-    EMBED_CALL(window_chrome_wordmark_table.land, WindowChromeCfg);
     r2d->frame.single_view = 1;
     // the row of the toolbar stands under the titles from the first size on
-    r2d->frame.reader_bar_shown = 1;
+    r2d->frame.tool_row_shown = 1;
     EMBED_CALL(r2d_toolbar_moved, R2dCfg, .r2d = r2d);
     r2d->frame.top_menu_tools_count = 0u;
     EMBED_CALL(window_menubar.init, WindowMenubarCfg, .menubar = &r2d->menubar);
@@ -1213,10 +1217,12 @@ static unsigned int r2d_chrome_hit(const R2dCfg *args)
     ViewHits hits = {.client = client,
                      .clients = EMBED_CALL(r2d_menus_clients, R2dReadCfg, .r2d = args->r2d, .rects_out = client)};
     // the row of the toolbar is the client's too, as in tab
-    client[hits.clients] = r2d->frame.reader_bar;
+    client[hits.clients] = r2d->frame.tool_row;
     hits.clients += 1u;
+    const unsigned long long now_ms = clock_milliseconds();
     EMBED_CALL(window_chrome.hits, WindowChromeCfg, .chrome_read = &r2d->chrome, .frame_read = &r2d->frame,
-               .hits = &hits, .time_ms = clock_milliseconds());
+               .hits = &hits, .mark = EMBED_CALL(window_bar_mark.rect, BarMarkCfg, .frame = &r2d->frame),
+               .time_ms = now_ms);
     return EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = args->input->x,
                       .y = args->input->y);
 }
@@ -1510,7 +1516,7 @@ static void r2d_chrome_tip_cleared(const R2dCfg *args)
 static void r2d_tip_pointed(R2d *r2d, int x, int y)
 {
     const unsigned long long now_ms = clock_milliseconds();
-    const R2dTipPlace place = r2d_tip_place(r2d, x, y, now_ms);
+    const R2dTipPlace place = r2d_tip_place(r2d, x, y);
     r2d->owed = EMBED_CALL(tip_pointer.point, TipPointCfg, .label = place.label, .keys = place.keys,
                            .anchor = place.anchor, .beside = place.beside, .time_ms = now_ms) ||
                 r2d->owed;
@@ -1528,10 +1534,12 @@ static void r2d_chrome_moved(const R2dCfg *args)
         r2d->owed = 1;
         return;
     }
+    const unsigned long long now_ms = clock_milliseconds();
+    const Rect mark = EMBED_CALL(window_bar_mark.rect, BarMarkCfg, .frame = &r2d->frame);
     const unsigned int bits =
         EMBED_CALL(window_chrome.move, WindowChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
-                   .palette = r2d->palette, .menubar = &r2d->menubar, .menu_open = menus_levels() > 0u,
-                   .x = args->input->x, .y = args->input->y, .time_ms = clock_milliseconds());
+                   .palette = r2d->palette, .menubar = &r2d->menubar, .menu_open = menus_levels() > 0u, .mark = mark,
+                   .x = args->input->x, .y = args->input->y, .time_ms = now_ms);
     r2d->owed = ((bits & WINDOW_CHROME_OWED) != 0u) || r2d->owed;
     // a menu that is open, or a title, has no tip
     if ((menus_levels() != 0u) || EMBED_CALL(r2d_menus_holds, R2dReadCfg, .r2d = r2d, .input = args->input))
@@ -1585,8 +1593,8 @@ static void r2d_chrome_parts(const R2dCfg *args)
     EMBED_CALL(window_menubar_glyphs_frame.titles_draw, WindowMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
                .raster = r2d->raster, .palette = r2d->palette, .frame = &r2d->frame);
     r2d_toolbar_drawn(args);
-    EMBED_CALL(window_chrome.wordmark, WindowChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
-               .palette = r2d->palette, .raster = r2d->raster, .time_ms = now_ms);
+    EMBED_CALL(window_bar_mark.draw, BarMarkCfg, .frame = &r2d->frame, .raster = r2d->raster, .name = "eye",
+               .line = R2D_MARK_LINE, .color = r2d->palette->program[0]);
     // the open menus go over every part, and the tip over them
     EMBED_CALL(window_menubar_glyphs_frame.menus_draw, WindowMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
                .raster = r2d->raster, .palette = r2d->palette, .frame = &r2d->frame);

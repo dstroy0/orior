@@ -11,7 +11,7 @@
 #include "../job_ring/job_ring.h"
 #include "../system_calls/system_calls.h"
 
-// the grounds that paint: the window's own, Preferences' and the dialog's
+// the grounds that paint: that of the window, and those of two windows that it owns
 #define WINDOW_GROUNDS 3u
 
 // what a paint's record holds: no paint, a paint that waits, a paint that runs, and a paint that ended

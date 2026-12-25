@@ -5,10 +5,10 @@
 // window's width, a failure's in the fail color. Silence goes beside it, quieter.
 //
 // At its right go the items that the program gives it, in the order of its layout, each shown or hidden. Each item is
-// of a kind that the bar draws itself, or of the host's kind, whose text the program writes. In tab, from the left,
-// they are the badges of the script plugins while one sets a badge, and what orior holds in RAM. Then Do Not Disturb
-// while it holds the notices, with how many wait. Then the editor's line while a file shows: the cursor as line and
-// column, and the selection. Last, the line ends, the encoding, the indentation and the lock (statusbar.c)
+// of a kind that the bar draws itself, or of the host's kind, whose text the program writes. The
+// kinds of the bar are the bytes in RAM, and Do Not Disturb while it holds the notices, with how many wait. Then the
+// cursor as line and column, and the selection. Last, the line ends, the encoding, the indentation and the lock
+// (statusbar.c)
 #ifndef WINDOW_STATUSBAR_H
 #define WINDOW_STATUSBAR_H
 #include "../../../includes/window/hits.h"
@@ -79,7 +79,7 @@ typedef struct
 // What the bar shows: the shown file's path from the tree's top, empty for none. Also whether the editor has a cursor,
 // its line and column from 0, and the anchor that the selection runs from. Then whether the file's lines end in a
 // carriage return and a newline, and the indentation and its step. The indentation is tabs 1, spaces 0, or -1 where
-// nothing set it. Then the bytes that orior holds in RAM, 0 where no reading came.
+// nothing set it. Then the bytes that the program holds in RAM, 0 where no reading came.
 //
 // Then the notice's first line, empty for none, and whether it is a failure's. Then whether Do Not Disturb holds the
 // notices, and how many wait on it. Then where the items go, NULL for the bar as it starts. Then the plugins' badges,

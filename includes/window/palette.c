@@ -15,7 +15,7 @@
 // The dark scheme. The tokens of a language go on its helix under the glare cap, PALETTE_GLARE. The editor text and
 // the chrome stay under the operators' rung, the top of the ladder, and thus under that cap too.
 //
-// `--fg`, `--bar-bright` and `--bar-mark` are the top band of the ladder. Each keeps the hue and chroma of the
+// `--fg` and `--bar-bright` are the top band of the ladder. Each keeps the hue and chroma of the
 // stylesheet. Its CIE L* from 85.9 up to 91 maps on to 85.9 up to 89.2. The colors, in order:
 //   - `--bg`, `--surface`, `--well` and `--deep`.
 //   - `--fg`, `--fg-2`, `--fg-3` and `--line`.
@@ -28,8 +28,7 @@
 //   - `--ed-same`, `--ed-widget-line`, `--ed-match` and `--ed-match-on`.
 //   - `--ed-mini-sel`, `--ed-mini-match`, `--ed-mini-slider` and `--ed-mini-slider-on`.
 //   - `--plasma-dusk`, `--fuse-fire`, `--bar-signal` at 18%, and `--ink` at 50%.
-//   - `--ed-error`, `--ed-warning`, `--ed-note`, `--open-fg`, `--bar-mark` and `--lifted`.
-//   - the color that the rule of `.wordmark-under` makes: `--deep` at 80% with black, and its OKLCH lightness by 1.15.
+//   - `--ed-error`, `--ed-warning`, `--ed-note` and `--lifted`.
 //   - `--fuse-ash`, `--fuse-burn`, `--fuse-fire`, and the white that the plasma of the page lights its core with.
 //   - `--link` at 65% of each channel for the right and foot lines of the work, and `--signal` at 35% for its left
 //     line.
@@ -41,7 +40,7 @@
 //     glint is white at 70%, and its shadow black at 35%.
 //   - `--lattice-1` to `--lattice-3`.
 //   - `--t1` to `--t8`, and `--t0` to `--t15`.
-static const Palette s_dark = {
+static Palette s_dark = {
     FORMATS_RGB(0x13u, 0x13u, 0x31u),
     FORMATS_RGB(0x1cu, 0x19u, 0x40u),
     FORMATS_RGB(0x1bu, 0x1bu, 0x3du),
@@ -88,10 +87,7 @@ static const Palette s_dark = {
     FORMATS_RGB(0xffu, 0x6bu, 0x81u),
     FORMATS_RGB(0xe8u, 0xc4u, 0x6au),
     FORMATS_RGB(0x7au, 0xa2u, 0xf7u),
-    FORMATS_RGB(0xd7u, 0xd6u, 0xdfu),
-    FORMATS_RGB(0xdcu, 0xddu, 0xecu),
     RGBA(0x08u, 0x06u, 0x1eu, 0x73u),
-    FORMATS_RGB(0x11u, 0x10u, 0x2bu),
     FORMATS_RGB(50u, 18u, 98u),
     FORMATS_RGB(94u, 40u, 166u),
     FORMATS_RGB(148u, 94u, 232u),
@@ -124,9 +120,24 @@ static const Palette s_dark = {
      FORMATS_RGB(0xffu, 0xb3u, 0xc1u), FORMATS_RGB(0x9fu, 0xe3u, 0xc8u), FORMATS_RGB(0xffu, 0xe3u, 0xa8u),
      FORMATS_RGB(0xb5u, 0xd1u, 0xffu), FORMATS_RGB(0xd2u, 0xc4u, 0xffu), FORMATS_RGB(0xa8u, 0xecu, 0xf5u),
      FORMATS_RGB(0xffu, 0xffu, 0xffu)},
+    {0u},
     NULL,
     0u,
 };
+
+// the table of the colors that the program adds, and how many the palette takes
+static const TokenColor *s_program;
+static unsigned int s_program_count;
+
+void palette_program_colors(const PaletteProgramCfg *args)
+{
+    s_program = args->colors;
+    s_program_count = (args->count < PALETTE_PROGRAM_COLORS) ? args->count : PALETTE_PROGRAM_COLORS;
+    for (unsigned int at = 0u; at < s_program_count; at += 1u)
+    {
+        s_dark.program[at] = s_program[at].color;
+    }
+}
 
 const Palette *window_palette(const PaletteCfg *args)
 {
@@ -242,8 +253,6 @@ static const PaletteNamed s_named[] = {
     PALETTE_NAMED("toolbar.hoverForeground", top_menu_bright),
     PALETTE_NAMED("statusBar.foreground", status_text),
     PALETTE_NAMED("breadcrumb.separator", top_menu_path),
-    PALETTE_NAMED("wordmark.foreground", open_text),
-    PALETTE_NAMED("wordmark.eye", top_menu_mark),
     PALETTE_NAMED("tab.activeBackground", tab_background),
     PALETTE_NAMED("tab.inactiveBackground", tab_inactive),
     PALETTE_NAMED("editor.background", editor_background),
@@ -301,7 +310,6 @@ static const PaletteNamed s_named[] = {
     PALETTE_NAMED("statusDot.failed", dot_failed),
     PALETTE_NAMED("side_menu.activeBackground", side_menu_on),
     PALETTE_NAMED("sideBar.background", side_background),
-    PALETTE_NAMED("wordmark.incised", incised),
     PALETTE_NAMED("fuse.core", fuse_core),
     PALETTE_NAMED_AT("terminal.ansiBlack", terminal, 0ULL),
     PALETTE_NAMED_AT("terminal.ansiRed", terminal, 1ULL),
@@ -322,9 +330,23 @@ static const PaletteNamed s_named[] = {
 };
 #define PALETTE_NAMED_COUNT ((unsigned int)(sizeof(s_named) / sizeof(s_named[0])))
 
+// the colors with a name before the tokens: those of the window, then those of the program
+EMBED_INLINE unsigned int palette_fixed(void)
+{
+    return PALETTE_NAMED_COUNT + s_program_count;
+}
+
+// where the named color `at` lies in the palette, `at` under palette_fixed
+EMBED_INLINE unsigned long long palette_offset(unsigned int at)
+{
+    return (at < PALETTE_NAMED_COUNT)
+               ? s_named[at].offset
+               : (offsetof(Palette, program) + ((unsigned long long)(at - PALETTE_NAMED_COUNT) * sizeof(Color)));
+}
+
 unsigned int palette_color_count(const PaletteLengthCfg *args)
 {
-    return PALETTE_NAMED_COUNT + args->palette->token_count;
+    return palette_fixed() + args->palette->token_count;
 }
 
 void palette_color_name(const PaletteAtCfg *args)
@@ -334,10 +356,14 @@ void palette_color_name(const PaletteAtCfg *args)
     {
         mmgr_line_put(&line, s_named[args->at].name);
     }
+    else if (args->at < palette_fixed())
+    {
+        mmgr_line_put(&line, s_program[args->at - PALETTE_NAMED_COUNT].name);
+    }
     else
     {
         mmgr_line_put(&line, "token.");
-        mmgr_line_put(&line, args->palette->token[args->at - PALETTE_NAMED_COUNT].name);
+        mmgr_line_put(&line, args->palette->token[args->at - palette_fixed()].name);
     }
     (void)mmgr_line_finish(&line);
 }
@@ -362,19 +388,24 @@ EMBED_INLINE Color palette_at(const PaletteCtx *args)
 
 Color palette_color_get(const PaletteAtCfg *args)
 {
-    if (args->at < PALETTE_NAMED_COUNT)
+    if (args->at < palette_fixed())
     {
-        return EMBED_CALL(palette_at, PaletteCtx, .palette = args->palette, .offset = s_named[args->at].offset);
+        return EMBED_CALL(palette_at, PaletteCtx, .palette = args->palette, .offset = palette_offset(args->at));
     }
-    return args->palette->token[args->at - PALETTE_NAMED_COUNT].color;
+    return args->palette->token[args->at - palette_fixed()].color;
 }
 
 void palette_color_set(const PaletteOwnCfg *args)
 {
     Color color = args->color;
+    if (args->at >= palette_fixed())
+    {
+        args->own->token[args->at - palette_fixed()].color = color;
+        return;
+    }
     if (args->at >= PALETTE_NAMED_COUNT)
     {
-        args->own->token[args->at - PALETTE_NAMED_COUNT].color = color;
+        args->own->colors.program[args->at - PALETTE_NAMED_COUNT] = color;
         return;
     }
     *(Color *)(void *)((unsigned char *)&args->own->colors + s_named[args->at].offset) = color;
@@ -821,7 +852,7 @@ static unsigned int palette_shell_radius(const PaletteShell *shell, unsigned int
 // the luminance that the depth names, depth^3. Where sRGB does not hold the color there, a binary search of the steps
 // finds the most chroma that it holds
 static Color palette_shell(unsigned int depth, unsigned int hue, embed_u64 share_top, embed_u64 share_bottom,
-                              unsigned int room, Color alpha_of)
+                           unsigned int room, Color alpha_of)
 {
     static const OriorExactInteger light_whole = PALETTE_EXACT(10000ULL, 1);
     PaletteShell shell;
@@ -956,7 +987,7 @@ static int palette_lift_checked(Color color, unsigned int ceiling)
 // the gray at room 0. Where the gray fails too, a binary search of the depth finds the most depth whose gray passes,
 // from black at depth 0. Black passes each ceiling. Thus the answer always passes the check
 static Color palette_shell_checked(unsigned int depth, unsigned int hue, embed_u64 share_top, embed_u64 share_bottom,
-                                      unsigned int ceiling, Color alpha_of)
+                                   unsigned int ceiling, Color alpha_of)
 {
     const unsigned int room = ceiling - depth;
     Color placed = palette_shell(depth, hue, share_top, share_bottom, room, alpha_of);
@@ -1532,7 +1563,7 @@ void palette_tokens_place(const PaletteOwnCfg *args)
 Color palette_scheme_color(const PaletteCfg *args)
 {
     const unsigned long long offset =
-        (args->at < PALETTE_NAMED_COUNT) ? s_named[args->at].offset : offsetof(Palette, editor_text);
+        (args->at < palette_fixed()) ? palette_offset(args->at) : offsetof(Palette, editor_text);
     const Color dark = EMBED_CALL(palette_at, PaletteCtx, .palette = &s_dark, .offset = offset);
     return ((args->scheme == SCHEME_LIGHT) && !palette_kept(offset)) ? window_palette_light(dark) : dark;
 }
@@ -1542,8 +1573,7 @@ Color palette_scheme_color(const PaletteCfg *args)
 // does not count
 EMBED_INLINE unsigned int palette_light(const PaletteCtx *args)
 {
-    const unsigned int weighed = (2126u * s_linear[RED_OF(args->color)]) +
-                                 (7152u * s_linear[GREEN_OF(args->color)]) +
+    const unsigned int weighed = (2126u * s_linear[RED_OF(args->color)]) + (7152u * s_linear[GREEN_OF(args->color)]) +
                                  (722u * s_linear[BLUE_OF(args->color)]);
     return ((weighed / 10000u) * 20u) + 65535u;
 }
@@ -1607,19 +1637,19 @@ EMBED_INLINE int palette_low(const PaletteCtx *args)
 
 int palette_color_low(const PaletteAtSizeCfg *args)
 {
-    if (args->at >= PALETTE_NAMED_COUNT)
+    if (args->at >= palette_fixed())
     {
         return EMBED_CALL(palette_low, PaletteCtx, .palette = args->palette,
-                          .foreground_color = args->palette->token[args->at - PALETTE_NAMED_COUNT].color,
+                          .foreground_color = args->palette->token[args->at - palette_fixed()].color,
                           .back = offsetof(Palette, editor_background), .tenths = args->tenths, .under = args->under,
                           .size = args->size);
     }
     for (unsigned int pair = 0u; pair < (unsigned int)(sizeof(s_contrasts) / sizeof(s_contrasts[0])); pair += 1u)
     {
-        if ((s_contrasts[pair].foreground_color == s_named[args->at].offset) &&
+        if ((s_contrasts[pair].foreground_color == palette_offset(args->at)) &&
             EMBED_CALL(palette_low, PaletteCtx, .palette = args->palette,
                        .foreground_color = EMBED_CALL(palette_at, PaletteCtx, .palette = args->palette,
-                                                      .offset = s_named[args->at].offset),
+                                                      .offset = palette_offset(args->at)),
                        .back = s_contrasts[pair].back, .tenths = args->tenths, .under = args->under,
                        .size = args->size))
         {

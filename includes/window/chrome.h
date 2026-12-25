@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // chrome.h: the parts of a window round its view. First come the lattice's ground and the base of each frame, and the
 // claim that takes the edges away. Then come the strip down the left and the side pane. Last come the beads of the bar
-// and of the controls, and the wordmark. Each program that draws such a window holds one record of them. The frame, the
+// and of the controls. Each program that draws such a window holds one record of them. The frame, the
 // glyphs and the palette stay the program's own, and each call takes them from it (chrome.c)
 #ifndef WINDOW_CHROME_H
 #define WINDOW_CHROME_H
@@ -19,11 +19,10 @@
 #include "stages.h"
 #include "statusbar.h"
 #include "top_menu.h"
-#include "wordmark.h"
 
 typedef struct WindowChromeCfg WindowChromeCfg;
 
-// The chrome. It holds the base every frame starts from. chrome.c keeps the lattice's ground under it and the wordmark.
+// The chrome. It holds the base every frame starts from. chrome.c keeps the lattice's ground under it.
 // It also keeps the base that the last whole frame put down.
 //
 // Then the claim, and whether its slides or the beads ran at the last tick. Then the stages of the movement, the stage
@@ -71,17 +70,16 @@ typedef struct
 #define WINDOW_CHROME_SIDES 8u
 
 // The places of the chrome's deadlines. They are the claim's, the next stage of the slides and the next draw of the
-// ground. Then the wordmark's, the waits of the side pane, and the next stage of the beads. 0 is no deadline
+// ground. Then the waits of the side pane, and the next stage of the beads. 0 is no deadline
 #define WINDOW_CHROME_WAKE_CLAIM 0u
 #define WINDOW_CHROME_WAKE_SLIDE 1u
 #define WINDOW_CHROME_WAKE_GROUND 2u
-#define WINDOW_CHROME_WAKE_WORDMARK 3u
-#define WINDOW_CHROME_WAKE_SIDES 4u
-#define WINDOW_CHROME_WAKE_BEAD 5u
-#define WINDOW_CHROME_WAKES 6u
+#define WINDOW_CHROME_WAKE_SIDES 3u
+#define WINDOW_CHROME_WAKE_BEAD 4u
+#define WINDOW_CHROME_WAKES 5u
 
 // The chrome begun: the strip with the tools `tools`, `tools_count` of them, the side, the panel, the claim at
-// `time_ms`, the wordmark, the ground and the beads. The strip shows the panes of `panes`, which last as long as the
+// `time_ms`, the ground and the beads. The strip shows the panes of `panes`, which last as long as the
 // chrome. The chrome is all zero before the call. 1, or 0 where the ground has no place
 int window_chrome_begin(const WindowChromeCfg *args);
 // The chrome let go: the ground's paint settled, and each of its parts let go. The block's parts stay the program's
@@ -105,17 +103,9 @@ int window_chrome_over(const WindowChromeCfg *args);
 void window_chrome_motion(const WindowChromeCfg *args);
 // the window on the screen where `on` is 1, and off it where 0: the lattice's clock stands still while it is off
 void window_chrome_shown(const WindowChromeCfg *args);
-// The wordmark of the chrome, to read
-const Wordmark *window_chrome_wordmark_read(const WindowChromeCfg *args);
-// The eye home at once
-void window_chrome_wordmark_land(const WindowChromeCfg *args);
-// The pane displayed, with the name on it from `time_ms`
-void window_chrome_wordmark_are(const WindowChromeCfg *args);
-// The tree read: the pane leaves once its least time is past
-void window_chrome_wordmark_tree_read(const WindowChromeCfg *args);
 // The paint of the lattice's ground shown where it ended. 1 where it showed, and the window then owes a frame
 int window_chrome_ground_shown(const WindowChromeCfg *args);
-// One tick at the menu's state `menu_open`: the claim, the side's waits, the wordmark, the ground and the beads. The
+// One tick at the menu's state `menu_open`: the claim, the side's waits, the ground and the beads. The
 // beads of `buttons_more_read` move with those of the chrome. The bits of WINDOW_CHROME_OWED and the rest
 unsigned int window_chrome_tick(const WindowChromeCfg *args);
 // the chrome's deadlines into `deadlines_out`, WINDOW_CHROME_WAKES of them, with the beads of `buttons_more_read`
@@ -129,8 +119,6 @@ void window_chrome_panes(const WindowChromeCfg *args);
 // `title` and the tools `top_tools`, the controls, and the status bar of `status`. The outline takes the signal where
 // `focused`
 void window_chrome_parts(const WindowChromeCfg *args);
-// the large name as it is or goes, and the eye over the bar and the strip
-void window_chrome_wordmark(const WindowChromeCfg *args);
 // The chrome's part of `hits`: the sizes, the border, the controls, the eye, the bar's tools and the caption. The
 // clients go after those that `hits` holds
 void window_chrome_hits(const WindowChromeCfg *args);
@@ -156,6 +144,8 @@ unsigned int window_chrome_move(const WindowChromeCfg *args);
 void window_chrome_leave(const WindowChromeCfg *args);
 // a release: each bead that a press flattened springs back, with those of `buttons_more`
 void window_chrome_release(const WindowChromeCfg *args);
+// `mark` is where the program has a mark of its own in the bar, empty for none. `work_hidden` is 1 while the program
+// draws no view in the work, and the lattice shows through it
 struct WindowChromeCfg
 {
     WindowChrome *chrome;
@@ -185,6 +175,8 @@ struct WindowChromeCfg
     int scale;
     int on;
     int menu_open;
+    int work_hidden;
+    Rect mark;
     int x;
     int y;
     int at;
@@ -208,7 +200,6 @@ typedef struct
     int (*ground)(const WindowChromeCfg *args);
     void (*panes)(const WindowChromeCfg *args);
     void (*parts)(const WindowChromeCfg *args);
-    void (*wordmark)(const WindowChromeCfg *args);
     void (*hits)(const WindowChromeCfg *args);
     unsigned int (*hit_of)(const WindowChromeCfg *args);
     unsigned int (*pointer_shape)(const WindowChromeCfg *args);
@@ -220,8 +211,8 @@ typedef struct
     void (*release)(const WindowChromeCfg *args);
 } WindowChromeNs;
 EMBED_TABLE_LAYOUT(WindowChromeNs, begin, end, taken, resized, layout, claim, over, motion, shown, tick, deadlines,
-                   ground, panes, parts, wordmark, hits, hit_of, pointer_shape, top_band, press, tool_press, move,
-                   leave, release);
+                   ground, panes, parts, hits, hit_of, pointer_shape, top_band, press, tool_press, move, leave,
+                   release);
 EMBED_TABLE_STORAGE WindowChromeNs window_chrome EMBED_UNUSED = {
     .begin = window_chrome_begin,
     .end = window_chrome_end,
@@ -237,7 +228,6 @@ EMBED_TABLE_STORAGE WindowChromeNs window_chrome EMBED_UNUSED = {
     .ground = window_chrome_ground,
     .panes = window_chrome_panes,
     .parts = window_chrome_parts,
-    .wordmark = window_chrome_wordmark,
     .hits = window_chrome_hits,
     .hit_of = window_chrome_hit_of,
     .pointer_shape = window_chrome_pointer_shape,
@@ -265,21 +255,6 @@ typedef struct
 EMBED_TABLE_LAYOUT(WindowChromeGroundNs, shown);
 EMBED_TABLE_STORAGE WindowChromeGroundNs window_chrome_ground_table EMBED_UNUSED = {
     .shown = window_chrome_ground_shown,
-};
-
-typedef struct
-{
-    const Wordmark *(*read)(const WindowChromeCfg *args);
-    void (*land)(const WindowChromeCfg *args);
-    void (*are)(const WindowChromeCfg *args);
-    void (*tree_read)(const WindowChromeCfg *args);
-} WindowChromeWordmarkNs;
-EMBED_TABLE_LAYOUT(WindowChromeWordmarkNs, read, land, are, tree_read);
-EMBED_TABLE_STORAGE WindowChromeWordmarkNs window_chrome_wordmark_table EMBED_UNUSED = {
-    .read = window_chrome_wordmark_read,
-    .land = window_chrome_wordmark_land,
-    .are = window_chrome_wordmark_are,
-    .tree_read = window_chrome_wordmark_tree_read,
 };
 
 #endif

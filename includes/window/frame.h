@@ -29,14 +29,14 @@ typedef struct FramePixelsCfg FramePixelsCfg;
 //   - how far their row ends from the right end of the bar. That is the gap of the frame, and the right edge of the
 //     close control is then on the right edge of the work.
 #define TOP_MENU_HEIGHT 42
-// the height of the reader's toolbar row under the bar's titles, in the pixels of the page
-#define READER_BAR_HEIGHT 32
+// the height of the row of tools under the bar's titles, in the pixels of the page
+#define TOOL_ROW_HEIGHT 32
 #define STATUS_HEIGHT 22
 #define SIDE_MENU_WIDTH 47
 #define FRAME_GAP 8
 #define SIDE_WIDTH 304
-// the width of the definitions' column at the right of the inside, in the pixels of the page
-#define DEFINITIONS_WIDTH 420
+// the width of the column at the right of the inside, in the pixels of the page
+#define FRAME_COLUMN_WIDTH 420
 #define TABS_HEIGHT 31
 // the pixels between the work's border line and the tabs row under it: the beads stay clear of the line
 #define TABS_GAP 3
@@ -202,15 +202,14 @@ typedef struct
 //     it.
 //   - the split of the editor, one of FRAME_SPLIT_*, and whether the editor takes the second half, with the
 //     rectangle of the other half. The other half has none while the split is off.
-//   - whether the definitions show, with the rectangle of their column at the right of the inside. The column has no
-//     width while they do not show.
-//   - whether the side at the right shows, with its rectangle left of the definitions' column. It has no width while
+//   - whether the column at the right of the inside shows, with its rectangle. It has no width while it does not show.
+//   - whether the side at the right shows, with its rectangle left of the column. It has no width while
 //     it does not show.
 //   - whether the frame hides the bar's tools. Hidden tools have no width, and the tree's name ends at the controls.
 //   - how many tools the program gives the bar, set before the first layout. The layout puts in at most
 //     TOP_MENU_TOOLS of them. With none, the tools have no width, as hidden tools have.
-//   - whether the reader's toolbar shows, a row under the bar's titles, with its rectangle. The bar then slides as
-//     the titles' row and the toolbar's row together. The row has no height while it does not show.
+//   - whether the row of tools shows under the bar's titles, with its rectangle. The bar then slides as the two rows
+//     together. The row has no height while it does not show.
 //   - whether the frame hides the controls, as the system's title bar holds its own. A hidden control has no width
 //     and no pane, and no point is on it. The bar's tools then go to the right end of the bar.
 //   - the side_menu's tools whose icons the frame hides, one bit for each tool at its place. A hidden tool's button has
@@ -237,14 +236,14 @@ typedef struct
     int split_mode;
     int split_second;
     Rect split;
-    int definitions_displayed;
-    Rect definitions;
+    int column_displayed;
+    Rect column;
     int right_displayed;
     Rect right;
     int toolbar_hidden;
     unsigned int top_menu_tools_count;
-    int reader_bar_shown;
-    Rect reader_bar;
+    int tool_row_shown;
+    Rect tool_row;
     int controls_hidden;
     unsigned int strip_hidden;
     int solo;
@@ -317,20 +316,20 @@ void frame_preview(const FrameDisplayedCfg *args);
 // The work's inside positioned again with the editor's split `displayed`, one of FRAME_SPLIT_*. Where `second` is
 // 1, the editor takes the right or the lower half, and the other half is the split's
 void frame_split(const FrameDisplayedCfg *args);
-// The work's inside positioned again with the definitions shown where `displayed` is 1. Their column takes
-// DEFINITIONS_WIDTH at the right of the inside, above the panel of the terminal. The tabs row, the editor and the
+// The work's inside positioned again with the column at the right shown where `displayed` is 1. It takes
+// FRAME_COLUMN_WIDTH at the right of the inside, above the panel of the terminal. The tabs row, the editor and the
 // map go to the left of it
-void frame_definitions(const FrameDisplayedCfg *args);
+void frame_column(const FrameDisplayedCfg *args);
 // The work's inside positioned again with the side at the right shown where `displayed` is 1. It takes SIDE_WIDTH
-// left of the definitions' column, above the panel of the terminal. The tabs row, the editor and the map go to the
+// left of the column, above the panel of the terminal. The tabs row, the editor and the map go to the
 // left of it
 void frame_right(const FrameDisplayedCfg *args);
 // the parts positioned again with the bar's tools shown where `displayed` is 1, else hidden
 void frame_toolbar(const FrameDisplayedCfg *args);
 // the parts positioned again with the window's controls shown where `displayed` is 1, else hidden
 void frame_controls(const FrameDisplayedCfg *args);
-// the parts positioned again with the reader's toolbar row shown under the bar's titles where `displayed` is 1
-void frame_reader_bar(const FrameDisplayedCfg *args);
+// the parts positioned again with the row of tools shown under the bar's titles where `displayed` is 1
+void frame_tool_row(const FrameDisplayedCfg *args);
 // the parts positioned again with the tabs down the side where `displayed` is 1, else in the row above the editor
 void frame_tabs_down(const FrameDisplayedCfg *args);
 // the parts positioned again with `displayed`, one of FRAME_SOLO_*, as the part that takes the whole inside
@@ -406,26 +405,26 @@ typedef struct
     void (*terminal)(const FrameDisplayedCfg *args);
     void (*preview)(const FrameDisplayedCfg *args);
     void (*split)(const FrameDisplayedCfg *args);
-    void (*definitions)(const FrameDisplayedCfg *args);
+    void (*column)(const FrameDisplayedCfg *args);
     void (*right)(const FrameDisplayedCfg *args);
     void (*toolbar)(const FrameDisplayedCfg *args);
     void (*controls)(const FrameDisplayedCfg *args);
-    void (*reader_bar)(const FrameDisplayedCfg *args);
+    void (*tool_row)(const FrameDisplayedCfg *args);
     void (*tabs_down)(const FrameDisplayedCfg *args);
     void (*solo)(const FrameDisplayedCfg *args);
 } FrameDisplayedNs;
-EMBED_TABLE_LAYOUT(FrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls, reader_bar,
+EMBED_TABLE_LAYOUT(FrameDisplayedNs, side, terminal, preview, split, column, right, toolbar, controls, tool_row,
                    tabs_down, solo);
 EMBED_TABLE_STORAGE FrameDisplayedNs frame_displayed EMBED_UNUSED = {
     .side = frame_side,
     .terminal = frame_terminal,
     .preview = frame_preview,
     .split = frame_split,
-    .definitions = frame_definitions,
+    .column = frame_column,
     .right = frame_right,
     .toolbar = frame_toolbar,
     .controls = frame_controls,
-    .reader_bar = frame_reader_bar,
+    .tool_row = frame_tool_row,
     .tabs_down = frame_tabs_down,
     .solo = frame_solo,
 };

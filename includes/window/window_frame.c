@@ -194,22 +194,22 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     {
         side = args->side_width;
     }
-    // the definitions' column at the right, no wider than what the side leaves
-    const int definitions_whole =
-        (args->frame->definitions_displayed && !solo)
-            ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = DEFINITIONS_WIDTH, .scale = scale)
+    // the column at the right, no wider than what the side leaves
+    const int column_most =
+        (args->frame->column_displayed && !solo)
+            ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = FRAME_COLUMN_WIDTH, .scale = scale)
             : 0;
-    const int definitions = (definitions_whole < inner_width - side) ? definitions_whole : (inner_width - side);
-    // the side at the right, left of the definitions, no wider than what the side and the definitions leave. In solo it
+    const int column_width = (column_most < inner_width - side) ? column_most : (inner_width - side);
+    // the side at the right, left of the column, no wider than what the side and the column leave. In solo it
     // takes the whole inside
     const int right_whole =
         (args->frame->right_displayed && !solo)
             ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SIDE_WIDTH, .scale = scale)
             : 0;
-    const int right_room = inner_width - side - definitions;
+    const int right_room = inner_width - side - column_width;
     const int right_part = (right_whole < right_room) ? right_whole : ((right_room > 0) ? right_room : 0);
     const int right = solo_right ? ((inner_width > 0) ? inner_width : 0) : right_part;
-    const int rest = inner_width - side - definitions - right;
+    const int rest = inner_width - side - column_width - right;
     const int map_whole =
         single ? 0 : EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = MAP_WIDTH, .scale = scale);
     const int map_width = EMBED_CALL(frame_share, FrameCtx,
@@ -235,10 +235,10 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     args->frame->inside =
         (Rect){args->frame->work.x + pad_left, args->frame->work.y + pad_top, inner_width, inside_height};
     args->frame->side = (Rect){args->frame->inside.x, args->frame->inside.y, side, inner_height};
-    args->frame->definitions = (Rect){args->frame->inside.x + inner_width - definitions, args->frame->inside.y,
-                                      definitions, (definitions > 0) ? inner_height : 0};
-    args->frame->right = (Rect){args->frame->inside.x + inner_width - definitions - right, args->frame->inside.y, right,
-                                (right > 0) ? inner_height : 0};
+    args->frame->column = (Rect){args->frame->inside.x + inner_width - column_width, args->frame->inside.y,
+                                 column_width, (column_width > 0) ? inner_height : 0};
+    args->frame->right = (Rect){args->frame->inside.x + inner_width - column_width - right, args->frame->inside.y,
+                                right, (right > 0) ? inner_height : 0};
     // the pane, drawn up and toward the left by the share of its way gone. It keeps its own size the whole way, at the
     // part of its opacity that stays
     const int away = args->frame->side_away;
@@ -409,13 +409,12 @@ static void frame_layout(const FrameCtx *args)
     const int pixel_height = (int)args->frame->height;
     const int top_menu_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_HEIGHT, .scale = scale);
-    // the reader's toolbar row under the titles, where it shows. The bar is the titles' row and the toolbar's
+    // the row of tools under the titles, where it shows. The bar is the titles' row and the row of tools
     // together, and it slides as one
-    const int reader_bar_height =
-        args->frame->reader_bar_shown
-            ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = READER_BAR_HEIGHT, .scale = scale)
-            : 0;
-    const int bar_height = top_menu_height + reader_bar_height;
+    const int tool_row_height = args->frame->tool_row_shown ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                                         .pixels = TOOL_ROW_HEIGHT, .scale = scale)
+                                                            : 0;
+    const int bar_height = top_menu_height + tool_row_height;
     const int status_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = STATUS_HEIGHT, .scale = scale);
     const int side_menu_width =
@@ -424,7 +423,7 @@ static void frame_layout(const FrameCtx *args)
     const int gap_autohide = EMBED_CALL(frame_share, FrameCtx, .share = c, .pixels = gap);
     const int gap_left = EMBED_CALL(frame_share, FrameCtx, .share = c_left, .pixels = gap);
     // the bar. Its top margin runs from none to the height of the bar above the window. As the claim reveals the head,
-    // the margin is the gap below it. Its sides are in by the gap at the right, and by the corner of the wordmark and
+    // the margin is the gap below it. Its sides are in by the gap at the right, and by the corner of the mark and
     // two gaps at the left
     const int top_menu_y = EMBED_CALL(
         frame_share, FrameCtx, .share = c,
@@ -437,8 +436,8 @@ static void frame_layout(const FrameCtx *args)
                   EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->lag_top, .pixels = bar_height));
     const int top_menu_x = EMBED_CALL(frame_share, FrameCtx, .share = c, .pixels = side_menu_width + (2 * gap));
     args->frame->top_menu = (Rect){top_menu_x, top_menu_y, pixel_width - top_menu_x - gap_autohide, top_menu_height};
-    args->frame->reader_bar =
-        (Rect){top_menu_x, top_menu_y + top_menu_height, args->frame->top_menu.width, reader_bar_height};
+    args->frame->tool_row =
+        (Rect){top_menu_x, top_menu_y + top_menu_height, args->frame->top_menu.width, tool_row_height};
     // the row of the frame. It runs from the foot of the bar to the head of the status bar. The part of the head that
     // came in before its inset pulls the top up. The part of the foot pulls the bottom down in the same way.
     //
@@ -469,7 +468,7 @@ static void frame_layout(const FrameCtx *args)
                    .pixels = EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->lag_bottom,
                                         .pixels = status_height));
     args->frame->status = (Rect){gap_autohide, status_y, pixel_width - (2 * gap_autohide), status_height};
-    // the side_menu. It sits below the corner of the wordmark, however far the bar came in. It slides off to the left
+    // the side_menu. It sits below the corner of the mark, however far the bar came in. It slides off to the left
     // until the claim reveals the left. The work follows it back as the claim takes the inset of the left
     const int side_menu_y =
         frame_top + gap_autohide +
@@ -573,7 +572,7 @@ static void frame_layout(const FrameCtx *args)
                 (args->frame->editor_bar.height > moved) ? args->frame->editor_bar.height - moved : 0;
         }
     }
-    // the slats. The slats of the head and the left span from the edge of the work, and the corner of the wordmark has
+    // the slats. The slats of the head and the left span from the edge of the work, and the corner of the mark has
     // theirs. The slat of the foot spans from the ends of the status bar.
     //
     // Each slat spans from the place of its part to the place at the lagged number. The pane stretches as a bead does.
@@ -759,9 +758,9 @@ void frame_split(const FrameDisplayedCfg *args)
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void frame_definitions(const FrameDisplayedCfg *args)
+void frame_column(const FrameDisplayedCfg *args)
 {
-    args->frame->definitions_displayed = args->displayed;
+    args->frame->column_displayed = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
@@ -783,9 +782,9 @@ void frame_controls(const FrameDisplayedCfg *args)
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void frame_reader_bar(const FrameDisplayedCfg *args)
+void frame_tool_row(const FrameDisplayedCfg *args)
 {
-    args->frame->reader_bar_shown = args->displayed;
+    args->frame->tool_row_shown = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 

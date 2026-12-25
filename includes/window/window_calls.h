@@ -17,7 +17,6 @@
 #include "../window/side_menu.h"
 #include "../window/sides.h"
 #include "../window/tip.h"
-#include "../window/wordmark.h"
 #include "embed_dispatch_layout.h"
 
 // The resize border's width in the page's pixels. Then the rectangles a map of what a pixel is on holds: each title,

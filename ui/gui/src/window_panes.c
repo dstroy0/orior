@@ -198,7 +198,7 @@ unsigned int window_foot_pane_number(const GuiWindowCtx *args)
 // The Definitions pane's table where its column shows, NULL where it does not
 const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args)
 {
-    return args->window_read->frame.definitions_displayed ? gui_definitions_pane_table() : NULL;
+    return args->window_read->frame.column_displayed ? gui_definitions_pane_table() : NULL;
 }
 
 // the table of the tool in the floated window, NULL where no tool floats
