@@ -149,6 +149,11 @@ static void packer_checked(void)
 static void values_checked(void)
 {
     begun(REDDO2D_FORMAT_GIF);
+    const int noned = row_of("None") != R2D_SKELETON_EXPORT_ROWS;
+    pressed("Skins");
+    pressed("None");
+    cli_check(!noned && text_is("Skins", "All") && (s_settings.skin_none == 1u),
+              "all skins can go out with the skeleton that has none");
     cli_check(text_is("Animations", "Current") && (row_of("Animation") == R2D_SKELETON_EXPORT_ROWS),
               "the current animation needs no name");
     pressed("Animations");

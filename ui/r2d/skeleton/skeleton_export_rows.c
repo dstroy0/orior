@@ -87,6 +87,13 @@ static const ExportRow s_rows[] = {
      .when = EXPORT_AT(skin_type),
      .when_is = REDDO2D_EXPORT_SINGLE,
      .room = EXPORT_ALL_IN(skin)},
+    // the skeleton with no skin goes out after all of its skins
+    {.label = "None",
+     .line = "Skins",
+     .formats = EXPORT_IMAGES,
+     .place = EXPORT_AT(skin_none),
+     .when = EXPORT_AT(skin_type),
+     .when_is = REDDO2D_EXPORT_ALL},
     {.label = "Output type",
      .form = R2D_SKELETON_EXPORT_CHOICE,
      .formats = EXPORT_WHOLE | EXPORT_BIT(REDDO2D_FORMAT_PSD),

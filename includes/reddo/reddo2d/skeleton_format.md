@@ -1530,7 +1530,8 @@ Spine has no inline shapes. With Pack, a region of inline shapes goes out as an 
 With no Pack, such a region is a refusal.
 
 **Images and video.** Export type is the frames of animations, or the current pose. Animations and Skins are the current
-one, all of them, or a single one from the list under its field. Output type makes one file, a file for each animation
+one, all of them, or a single one from the list under its field. With all skins, None adds the skeleton with no skin.
+Output type makes one file, a file for each animation
 or a file for each frame. An output of more files is the start of each path, and the names of the skin, the animation
 and the frame follow it.
 
