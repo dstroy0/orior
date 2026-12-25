@@ -7461,6 +7461,77 @@ static void ghosts_slid(Work *work, const WindowFrame *frame, unsigned int at, f
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
 }
 
+// the pixel `x`, `y` of the layer of Highlight attachments, 0 where it has none
+static Color highlight_pixel(unsigned int x, unsigned int y)
+{
+    const R2dSheetFrame layer = shown_read().highlight;
+    Color pixel = 0u;
+    const int held =
+        r2d_skeleton_editor_row(&(WindowImageRowCfg){.page = layer.page, .x = x, .y = y, .width = 1u, .out = &pixel});
+    return held ? pixel : 0u;
+}
+
+// 1 where the layer of Highlight attachments covers the box `x`, `y`, `width`, `height` of the frame
+static int highlight_covers(int x, int y, unsigned int width, unsigned int height)
+{
+    const R2dSheetFrame layer = shown_read().highlight;
+    return (layer.offset_x == x) && (layer.offset_y == y) && (layer.width == width) && (layer.height == height);
+}
+
+// Highlight attachments of Spine: the edge of the image under the pointer shows, and so does that of the selected image
+static void highlight_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_marquee[] = "skeleton marquee\n"
+                                    "x -8\n"
+                                    "y -8\n"
+                                    "size 16 16\n"
+                                    "fps 2\n"
+                                    "bone root\n"
+                                    "slot root.near attachment near\n"
+                                    "slot root.far attachment far color ffffff00\n"
+                                    "skin default\n"
+                                    "attachment root.near.near region x -4\n"
+                                    "rect -2 -2 4 4 color ff0000ff\n"
+                                    "end\n"
+                                    "attachment root.far.far region x 4\n"
+                                    "rect -2 -2 4 4 color 00ff00ff\n"
+                                    "end\n"
+                                    "end\n";
+    file_written("skel/marquee.skeleton", s_marquee);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/marquee.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/marquee.skeleton", s_marquee, 1ULL);
+    (void)editor_stepped(key, "skel/marquee.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    arm_pointed(work, frame, 0.0f, 6.0f);
+    cli_check(highlight_covers(0, 0, 0u, 0u), "no edge shows with the pointer off each image and no selection");
+    arm_pointed(work, frame, -4.0f, 1.0f);
+    cli_check(highlight_covers(0, 4, 8u, 8u), "the edge of the image under the pointer shows");
+    cli_check((highlight_pixel(2u, 2u) == 0xa0a0a0a0u) && (highlight_pixel(5u, 4u) == 0xa0a0a0a0u) &&
+                  (highlight_pixel(3u, 3u) == 0u) && (highlight_pixel(1u, 2u) == 0u),
+              "the edge is one pixel round the image, inside it");
+    arm_pointed(work, frame, 0.0f, 6.0f);
+    cli_check(highlight_covers(0, 0, 0u, 0u), "the edge goes with the pointer");
+    (void)arm_pressed(work, frame, 4.0f, 1.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    arm_pointed(work, frame, 0.0f, 6.0f);
+    cli_check((shown_read().shape_slot == 1u) && highlight_covers(8, 4, 8u, 8u) &&
+                  (highlight_pixel(2u, 2u) == 0xffffffffu),
+              "the edge of the selected image shows, also where its slot is clear");
+    arm_pointed(work, frame, -4.0f, 1.0f);
+    cli_check(highlight_covers(0, 4, 16u, 8u) && (highlight_pixel(2u, 2u) == 0xa0a0a0a0u) &&
+                  (highlight_pixel(10u, 2u) == 0xffffffffu),
+              "the selected image and the image under the pointer show their edges at once");
+    setting_put(R2D_SKELETON_SETTING_HIGHLIGHT, 0);
+    cli_check(highlight_covers(0, 0, 0u, 0u), "with Highlight attachments off, no edge shows");
+    setting_put(R2D_SKELETON_SETTING_HIGHLIGHT, 1);
+    cli_check(highlight_covers(0, 4, 16u, 8u), "with Highlight attachments on, the edges show again");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // The `Ghosting` view of Spine. The box of the skeleton moves one unit to the right in each frame, and so the place of
 // a ghost tells its frame
 static void ghosts_checked(Work *work, const WindowFrame *frame)
@@ -11512,10 +11583,16 @@ static void mesh_deform_checked(Raster *raster, Work *work, const WindowFrame *f
               "in animate mode, a drag of a vertex deforms the mesh with no key");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     (void)editor_stepped(key, path);
+    // the edge of the selected mesh would cover the pixel
+    setting_put(R2D_SKELETON_SETTING_HIGHLIGHT, 0);
     drawn(raster, work, frame, palette);
     const Rect box = arm_box(frame);
     cli_check(pixel_at(raster, arm_pixel(box, 5.3f), arm_row(box, 4.3f)) == 0xffff0000u,
               "the viewport shows the image on the new vertices");
+    setting_put(R2D_SKELETON_SETTING_HIGHLIGHT, 1);
+    drawn(raster, work, frame, palette);
+    cli_check(pixel_at(raster, arm_pixel(box, 5.3f), arm_row(box, 4.3f)) != 0xffff0000u,
+              "the edge of the selected mesh shows on the new vertices");
     cli_check((shown_read().vertex_deforms != NULL) && (shown_read().vertex_deforms[0] == 4ULL),
               "the vertex off its setup pose has a mark");
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = R2D_SKELETONVIEW_VIEWPORT,
@@ -12028,6 +12105,7 @@ int program_main(int word_count, char **words)
     playback_checked(&work, &frame);
     tint_checked(&work, &frame);
     ghosts_checked(&work, &frame);
+    highlight_checked(&work, &frame);
     metrics_checked(&work, &frame);
     export_checked(&work, &frame);
     timeline_checked(&raster, &work, &frame, palette);

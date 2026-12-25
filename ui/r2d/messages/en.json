@@ -81,6 +81,8 @@
     "menu.preferences.spine.hide-skin-bones": "Hide skin bones and constraints",
     "menu.preferences.spine.hide-skin-names": "Hide skin names",
     "menu.preferences.spine.hide-viewport-skin-bones": "Hide viewport skin bones",
+    "menu.preferences.spine.highlight-attachments": "Highlight attachments",
+    "menu.preferences.spine.highlight-smoothing": "Highlight smoothing",
     "menu.preferences.spine.keep-edges": "Smoothing: Keep edges",
     "menu.preferences.spine.middle-mouse-pans": "Middle mouse pans",
     "menu.preferences.spine.missing-images": "Missing images",

@@ -21,6 +21,8 @@
 #define OUTLINES_STEPS 16u
 // the pixels of the crosshair of the origin of Rotate and Scale, across and down, at the scale 100
 #define OUTLINES_ORIGIN 21
+// the step of Smoothing of the edges of Highlight attachments, the whole mix of the nearest pixels
+#define OUTLINES_SMOOTH 10u
 
 // a color 0xRRGGBBAA of an attachment as a color of the raster, alpha first
 static Color outlines_color(unsigned int color)
@@ -170,9 +172,41 @@ int skeletonview_slot_picked(const SkeletonviewCtx *args)
            (((picks[args->at / 64u] >> (args->at % 64u)) & 1ULL) != 0ULL);
 }
 
+// the edges of Highlight attachments, smooth or by their nearest pixels
+static void outlines_highlight(const SkeletonviewCtx *args)
+{
+    const SkeletonviewLaid *const laid = args->laid;
+    const R2dSheetFrame *const layer = &args->shown->highlight;
+    if ((layer->width == 0u) || (layer->height == 0u))
+    {
+        return;
+    }
+    const int smooth =
+        EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_HIGHLIGHT_SMOOTH);
+    // the offsets and the sides of the layer are a few thousand pixels, far inside a float
+    const Rect place = {
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)layer->offset_x,
+                   .start = laid->box.x),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)layer->offset_y,
+                   .start = laid->box.y),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)layer->width, .start = 0),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)layer->height, .start = 0)};
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
+    {
+        window_image.draw(&(WindowImageCfg){.raster = args->work->raster,
+                                            .place = place,
+                                            .clip = laid->viewport,
+                                            .source = {layer->page, 0u, 0u, layer->width, layer->height},
+                                            .smoothing = smooth ? RASTER_SMOOTHED(OUTLINES_SMOOTH) : 0u,
+                                            .means = 1,
+                                            .row = r2d_skeleton_editor_row});
+    }
+}
+
 void skeletonview_outlines_draw(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
+    outlines_highlight(args);
     // the places that the editor holds take the place of the outline of the selection
     const int renewed = shown->shape_places != NULL;
     const unsigned int option = (R2D_SKELETON_OPTION_OTHERS * R2D_SKELETON_OPTION_COLUMNS) + R2D_SKELETON_OPTION_SHOW;

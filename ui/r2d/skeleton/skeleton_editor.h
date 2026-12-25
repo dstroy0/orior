@@ -164,8 +164,10 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_SETTING_EDGES 23u
 #define R2D_SKELETON_SETTING_MISSING 24u
 #define R2D_SKELETON_SETTING_BACKFACE 25u
-#define R2D_SKELETON_SETTINGS 26u
-#define R2D_SKELETON_SETTINGS_FIRST 0x16BCF43u
+#define R2D_SKELETON_SETTING_HIGHLIGHT 26u
+#define R2D_SKELETON_SETTING_HIGHLIGHT_SMOOTH 27u
+#define R2D_SKELETON_SETTINGS 28u
+#define R2D_SKELETON_SETTINGS_FIRST 0xD6BCF43u
 
 // the kept boxes of the Dopesheet at most
 #define R2D_SKELETON_SHEET_BOXES 8u
@@ -974,6 +976,7 @@ typedef struct
     R2dSkeletonListsShown lists;
     R2dSkeletonPlaybackShown playback;
     R2dSkeletonGhostsShown ghosts;
+    R2dSheetFrame highlight;
     R2dSkeletonMetricsShown metrics;
     R2dSkeletonOutlineShown outline;
     // the Export pane

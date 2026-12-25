@@ -205,6 +205,8 @@
             { "label": "menu.preferences.spine.smoothing", "command": "smoothing", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.anisotropic-filtering", "command": "anisotropic-filtering", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.keep-edges", "command": "keep-edges", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.highlight-attachments", "command": "highlight-attachments", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.highlight-smoothing", "command": "highlight-smoothing", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.missing-images", "command": "missing-images", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.middle-mouse-pans", "command": "middle-mouse-pans", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.zoom-to-mouse", "command": "zoom-to-mouse", "args": "[on|off]", "setting": true },

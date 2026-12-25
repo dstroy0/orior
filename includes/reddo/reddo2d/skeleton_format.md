@@ -1402,6 +1402,9 @@ picture is black. A bake to files, a game and an export refuse such a skeleton.
 With Backface culling, the viewport does not draw a region or a triangle of a mesh that shows its back. A scale below 0
 turns an image to its back.
 
+With Highlight attachments, the edge of each selected image and of the image under the pointer shows over the frame.
+With Highlight smoothing off, that edge shows its pixels where the viewport is larger than the frame.
+
 Three settings are the colors of the viewport, each as six or eight hex digits: Background, Background: Checkers and
 Background: Gradient. The last two digits of eight are the alpha, and an alpha of 0 hides that part. The gradient is
 clear at the top of the viewport and has its whole alpha at the foot. A setting with no color takes one from the theme.

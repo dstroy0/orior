@@ -41,6 +41,7 @@
 #include "skeleton_frame_outline.h"
 #include "skeleton_graph_row.h"
 #include "skeleton_graph_store.h"
+#include "skeleton_highlight.h"
 #include "skeleton_key_mark.h"
 #include "skeleton_key_type.h"
 #include "skeleton_media.h"
@@ -337,6 +338,8 @@ typedef struct
 #define SKELETON_EDITOR_PICTURE_PAGE (REDDO2D_PAGES + 2u)
 // the page of a frame that names the images of the ghosts, after the page of the image preview
 #define SKELETON_EDITOR_GHOST_PAGE (REDDO2D_PAGES + 3u)
+// the page of a frame that names the edges of Highlight attachments, after the page of the ghosts
+#define SKELETON_EDITOR_HIGHLIGHT_PAGE (REDDO2D_PAGES + 4u)
 
 // The image preview of the tree. `node` is the node of the row `row` under the pointer, REDDO2D_NONE where the row has
 // no image. `rest_ms` is the end of its rest, 0 for none. `showing` is 1 from the end of a rest until the pointer goes
@@ -467,6 +470,14 @@ static void skeleton_editor_exporter_followed(void);
 // drag of a slider. The last two are the color `at` of `Ghosting`, 0xRRGGBBAA, and that color put at `color`
 static void skeleton_editor_ghosts_followed(void);
 static int skeleton_editor_ghosts_posing(void);
+// The edges of Highlight attachments made again where the selection, the pointer or the pose changed. Next is 1 while
+// they need the pose bake to stay open. Then come the edges drawn in the pose bake from `pose`, with 1 where they drew.
+// Last are a row of their layer, and the layer as the view shows it (skeleton_editor.c)
+static void skeleton_editor_highlight_followed(void);
+static int skeleton_editor_highlight_posing(void);
+static int skeleton_editor_highlight_drawn(Reddo2dPose *pose);
+static int skeleton_editor_highlight_row(const WindowImageRowCfg *args);
+static R2dSheetFrame skeleton_editor_highlight_shown(void);
 static R2dSkeletonGhostsShown skeleton_editor_ghosts_shown(void);
 static int skeleton_editor_ghosts_row(const WindowImageRowCfg *args);
 static void skeleton_editor_ghosts_released(void);
@@ -1911,6 +1922,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_picks_states();
     skeleton_editor_constraint_picks_states();
     skeleton_editor_ghosts_followed();
+    skeleton_editor_highlight_followed();
     skeleton_editor_metrics_followed();
     skeleton_editor_exporter_followed();
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -1944,6 +1956,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .lists = skeleton_editor_lists_shown(),
         .playback = skeleton_editor_playback_shown(),
         .ghosts = skeleton_editor_ghosts_shown(),
+        .highlight = skeleton_editor_highlight_shown(),
         .metrics = skeleton_editor_metrics_shown(),
         .exporter = skeleton_editor_exporter_shown(),
         .outline = skeleton_editor_outline_shown(),
@@ -2026,7 +2039,9 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_ANISOTROPIC),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_EDGES),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_MISSING),
-                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_BACKFACE)},
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_BACKFACE),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_HIGHLIGHT),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_HIGHLIGHT_SMOOTH)},
         .bones_shown = s_skeleton_editor.bones_viewed,
         .field_open = s_skeleton_editor.field_open,
         .field = s_skeleton_editor.field,
@@ -2180,6 +2195,10 @@ int r2d_skeleton_editor_row(const WindowImageRowCfg *args)
     if (args->page == SKELETON_EDITOR_GHOST_PAGE)
     {
         return skeleton_editor_ghosts_row(args);
+    }
+    if (args->page == SKELETON_EDITOR_HIGHLIGHT_PAGE)
+    {
+        return skeleton_editor_highlight_row(args);
     }
     if (args->page != SKELETON_EDITOR_POSED_PAGE)
     {
@@ -15705,6 +15724,8 @@ static int pose_sheet_drawn(void)
     skeleton_editor_hidden_posed(pose);
     skeleton_editor_mesh_posed(skeleton, pose);
     pose_bones_kept(skeleton, pose);
+    // the edges of the images draw first, as the pose bake then keeps the frame on show
+    (void)skeleton_editor_highlight_drawn(pose);
     // the outlines on show stay those of the attachments with no preview
     skeleton_editor_picture_posed(skeleton, pose);
     unsigned int line = 0u;
@@ -15725,23 +15746,285 @@ static int pose_sheet_drawn(void)
     return answer == REDDO2D_READ;
 }
 
-// The bones on show posed from the changes or in the active skin. The pose bake begins where it is not open, and its
-// frame shows. Else, or where the pose bake does not begin, the bones come from a read of the text of the view
-static void pose_bones_posed(void)
+// the pose bake begun from the text of the view where it is not open. 1 where it is open
+static int pose_sheet_opened(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    editor->pose_serial += 1ULL;
     if (editor->pose_sheet.pose_bake.cell == NULL)
     {
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = skeleton_editor_mesh_text,
                          .context = NULL);
         editor->posed_puts = editor->head.puts;
     }
-    editor->posed = (editor->pose_sheet.pose_bake.cell != NULL) && pose_sheet_drawn();
+    return editor->pose_sheet.pose_bake.cell != NULL;
+}
+
+// The bones on show posed from the changes or in the active skin. The pose bake begins where it is not open, and its
+// frame shows. Else, or where the pose bake does not begin, the bones come from a read of the text of the view
+static void pose_bones_posed(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    editor->pose_serial += 1ULL;
+    editor->posed = pose_sheet_opened() && pose_sheet_drawn();
     if (!editor->posed)
     {
         skeleton_editor_text_used(editor->key, pose_bones_put, NULL, NULL);
     }
+}
+
+// Highlight attachments of Spine (skeleton_highlight.c). The edge of each selected image and of the image under the
+// pointer stands on one layer. The pose bake paints each of these images alone, in the pose on show. The layer changes
+// only where its images or the pose do.
+//
+// The layer is on the persistent tier, as the draw reads it between two changes
+
+_Static_assert(R2D_SKELETON_HIGHLIGHT_WORDS == R2D_SKELETON_SLOT_WORDS,
+               "skeleton_editor.c: the highlight has a bit for each slot of the selection");
+
+// The pose on show. First come the puts of the file, the count of the poses, that of the changes and that of the skins.
+// Then come the hidden slots, the mode, the frame and the animation, the count of the outlines, and whether the images
+// show
+typedef struct
+{
+    unsigned long long puts;
+    unsigned long long poses;
+    unsigned long long changes;
+    unsigned long long skins;
+    SkeletonHidden hidden;
+    unsigned int mode;
+    unsigned int at;
+    unsigned int first;
+    unsigned int frames;
+    unsigned int outlines;
+    unsigned int imaged;
+} HighlightPose;
+
+// what the last look for an image took: the pose, the selection, and the pointer with its place
+typedef struct
+{
+    HighlightPose pose;
+    unsigned long long picks[R2D_SKELETON_SLOT_WORDS];
+    unsigned int lead;
+    unsigned int points;
+    float point[2];
+} HighlightLook;
+
+// what the layer shows: the pose, its slots, and the `slot` under the pointer
+typedef struct
+{
+    HighlightPose pose;
+    unsigned long long slots[R2D_SKELETON_SLOT_WORDS];
+    unsigned long long hovered;
+} HighlightKey;
+
+typedef struct
+{
+    HighlightLook look;
+    HighlightKey key;
+    unsigned int hovered;
+    int sheeted;
+    R2dSkeletonGhostLayer layer;
+    size_t room;
+} SkeletonHighlight;
+
+static SkeletonHighlight s_highlight = {.hovered = REDDO2D_NONE};
+
+// 1 where the edges can show. Edit Mesh and the image preview have pictures of their own in the pose bake
+static int highlight_wanted(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    return skeleton_editor_setting_on(R2D_SKELETON_SETTING_HIGHLIGHT) && editor->framed &&
+           (editor->outline_count != 0u) && !skeleton_editor_mesh_viewed() && !skeleton_editor_picture_viewed();
+}
+
+static int skeleton_editor_highlight_posing(void)
+{
+    return s_highlight.sheeted && highlight_wanted();
+}
+
+// the layer with no image, which the next image draws again
+static void highlight_cleared(void)
+{
+    s_highlight.layer = (R2dSkeletonGhostLayer){.pixels = s_highlight.layer.pixels};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_highlight.key, .val = 0, .bytes = sizeof(s_highlight.key));
+}
+
+// the pose on show into `out`, whose bytes are clear
+static void highlight_pose_read(HighlightPose *out)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    out->puts = editor->head.puts;
+    out->poses = editor->pose_serial;
+    out->changes = editor->change_serial;
+    out->skins = s_skins.serial;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out->hidden, .src = &s_hidden, .bytes = sizeof(s_hidden));
+    out->mode = editor->mode;
+    out->at = skeleton_editor_place();
+    out->first = editor->span.first;
+    out->frames = editor->span.frames;
+    out->outlines = editor->outline_count;
+    // a truth is 0 or 1
+    out->imaged = (unsigned int)skeleton_editor_option_on(R2D_SKELETON_OPTION_IMAGES, R2D_SKELETON_OPTION_SHOW);
+}
+
+// the `slot` of the selection, REDDO2D_NONE for none
+static unsigned int highlight_lead(void)
+{
+    return (s_skeleton_editor.shape != 0u) ? (s_skeleton_editor.shape - 1u) : REDDO2D_NONE;
+}
+
+// room for the pixels of `layer`, which are then clear. 1, or 0 where the pool gives no larger cell
+static int highlight_layer_taken(R2dSkeletonGhostLayer *layer)
+{
+    const size_t room = (size_t)layer->width * layer->height;
+    layer->pixels = s_highlight.layer.pixels;
+    if (room > s_highlight.room)
+    {
+        Color *const cell = g_platform_guard->persistent_buf_alloc(room * sizeof(Color), g_skeleton_owner);
+        if (cell == NULL)
+        {
+            return 0;
+        }
+        if (layer->pixels != NULL)
+        {
+            g_platform_guard->buf_release(layer->pixels, g_skeleton_owner);
+        }
+        layer->pixels = cell;
+        s_highlight.layer.pixels = cell;
+        s_highlight.room = room;
+    }
+    if (room != 0u)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = layer->pixels, .val = 0, .bytes = room * sizeof(Color));
+    }
+    return 1;
+}
+
+static int skeleton_editor_highlight_drawn(Reddo2dPose *pose)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    HighlightKey key;
+    // the compare reads each byte, and so the bytes between the parts are clear too
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    highlight_pose_read(&key.pose);
+    key.hovered = s_highlight.hovered;
+    const int chosen =
+        highlight_wanted() &&
+        EMBED_CALL(r2d_skeleton_highlight.chosen, R2dSkeletonHighlightCfg, .outlines_read = editor->outlines,
+                   .count = editor->outline_count, .lead = highlight_lead(), .hovered = s_highlight.hovered,
+                   .picks_read = skeleton_editor_picks_held() ? editor->slot_picks : NULL, .slots_out = key.slots);
+    if (!chosen)
+    {
+        highlight_cleared();
+        return 0;
+    }
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &s_highlight.key, .bytes = sizeof(key)) == 0)
+    {
+        return 0;
+    }
+    highlight_cleared();
+    R2dSkeletonGhostLayer layer = {0};
+    EMBED_CALL(r2d_skeleton_highlight.laid, R2dSkeletonHighlightCfg, .outlines_read = editor->outlines,
+               .count = editor->outline_count, .places_read = editor->outline_places, .slots_read = key.slots,
+               .width = editor->head.width, .height = editor->head.height, .layer_out = &layer);
+    if ((layer.width == 0u) || (layer.height == 0u) || !highlight_layer_taken(&layer))
+    {
+        return 0;
+    }
+    if (EMBED_CALL(r2d_skeleton_highlight.drawn, R2dSkeletonHighlightCfg, .sheet = &editor->pose_sheet, .pose = pose,
+                   .slots_read = key.slots, .hovered = s_highlight.hovered, .layer = &layer, .owner = g_skeleton_owner))
+    {
+        s_highlight.layer = layer;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_highlight.key, .src = &key, .bytes = sizeof(key));
+    }
+    return 1;
+}
+
+// the pointer where it can take an image: on no bone, with no drag and no play. NULL for none
+static const R2dSkeletonEditorCfg *highlight_pointer(void)
+{
+    const R2dSkeletonEditorCfg *const pointer = skeleton_editor_bone_pointer();
+    const int rests = (pointer != NULL) && (s_skeleton_editor.playing == 0) && !skeleton_editor_bone_held();
+    return (rests && (r2d_skeleton_editor_press(pointer) == 0ULL)) ? pointer : NULL;
+}
+
+static void skeleton_editor_highlight_followed(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (!highlight_wanted())
+    {
+        highlight_cleared();
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_highlight.look, .val = 0, .bytes = sizeof(s_highlight.look));
+        return;
+    }
+    const R2dSkeletonEditorCfg *const pointer = highlight_pointer();
+    HighlightLook look;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &look, .val = 0, .bytes = sizeof(look));
+    highlight_pose_read(&look.pose);
+    look.lead = highlight_lead();
+    look.points = (pointer != NULL) ? 1u : 0u;
+    look.point[0] = (pointer != NULL) ? pointer->x : 0.0f;
+    look.point[1] = (pointer != NULL) ? pointer->y : 0.0f;
+    const unsigned long long *const picks = skeleton_editor_picks_held() ? editor->slot_picks : NULL;
+    if (picks != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = look.picks, .src = picks, .bytes = sizeof(look.picks));
+    }
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &look, .other = &s_highlight.look, .bytes = sizeof(look)) == 0)
+    {
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_highlight.look, .src = &look, .bytes = sizeof(look));
+    s_highlight.hovered = REDDO2D_NONE;
+    unsigned long long slots[R2D_SKELETON_SLOT_WORDS];
+    const int near =
+        (pointer != NULL) && EMBED_CALL(r2d_skeleton_highlight.near, R2dSkeletonHighlightCfg,
+                                        .outlines_read = editor->outlines, .count = editor->outline_count,
+                                        .places_read = editor->outline_places, .x = pointer->x, .y = pointer->y);
+    const int picked = EMBED_CALL(r2d_skeleton_highlight.chosen, R2dSkeletonHighlightCfg,
+                                  .outlines_read = editor->outlines, .count = editor->outline_count, .lead = look.lead,
+                                  .hovered = REDDO2D_NONE, .picks_read = picks, .slots_out = slots);
+    // the pose bake opens only for an image that can show its edge
+    const Reddo2dSkeleton *const skeleton = &editor->pose_sheet.skeleton;
+    Reddo2dPose *const pose = ((near || picked) && pose_sheet_opened()) ? skeleton_editor_pose_made(skeleton) : NULL;
+    if (pose == NULL)
+    {
+        highlight_cleared();
+        return;
+    }
+    s_highlight.sheeted = 1;
+    skeleton_editor_hidden_posed(pose);
+    s_highlight.hovered = near ? skeleton_editor_image_found(skeleton, pose, pointer->x, pointer->y) : REDDO2D_NONE;
+    const int painted = skeleton_editor_highlight_drawn(pose);
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
+    // the edges drew in the pose bake, and the frame on show draws there again
+    if (painted && editor->posed)
+    {
+        editor->posed = pose_sheet_drawn();
+    }
+}
+
+static int skeleton_editor_highlight_row(const WindowImageRowCfg *args)
+{
+    const R2dSkeletonGhostLayer *const layer = &s_highlight.layer;
+    const int inside =
+        (args->y < layer->height) && (args->x <= layer->width) && (args->width <= (layer->width - args->x));
+    if (inside)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out,
+                   .src = layer->pixels + ((size_t)args->y * layer->width) + args->x,
+                   .bytes = (size_t)args->width * sizeof(Color));
+    }
+    return inside;
+}
+
+static R2dSheetFrame skeleton_editor_highlight_shown(void)
+{
+    return (R2dSheetFrame){.page = SKELETON_EDITOR_HIGHLIGHT_PAGE,
+                           .width = s_highlight.layer.width,
+                           .height = s_highlight.layer.height,
+                           .offset_x = s_highlight.layer.x,
+                           .offset_y = s_highlight.layer.y};
 }
 
 // The `Ghosting` view of Spine. A ghost is a pose of the active animation at another time, drawn under the skeleton or
@@ -15899,18 +16182,11 @@ static int ghosts_poses(float frame)
            (frame >= (float)editor->span.frames);
 }
 
-// The pose bake open for the ghosts, begun where it is not. 1 where it is open
+// the pose bake open for the ghosts, begun where it is not. 1 where it is open
 static int ghosts_sheet_begun(void)
 {
-    SkeletonEditor *const editor = &s_skeleton_editor;
-    if (editor->pose_sheet.pose_bake.cell == NULL)
-    {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = skeleton_editor_mesh_text,
-                         .context = NULL);
-        editor->posed_puts = editor->head.puts;
-    }
     s_ghosts.sheeted = 1;
-    return editor->pose_sheet.pose_bake.cell != NULL;
+    return pose_sheet_opened();
 }
 
 // The pose at the frame `frame` in the pose bake, with no slots but those of the bones of the ghosts. The frame draws
@@ -16520,8 +16796,8 @@ static void skeleton_editor_changes_followed(void)
                        skeleton_editor_playback_posing() || physics_shown() || skeleton_editor_mesh_viewed() ||
                        skeleton_editor_slots_hidden() || skeleton_editor_picture_viewed() ||
                        (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
-    // the ghosts keep the pose bake open where they show poses that the bake does not have
-    const int kept = posing || skeleton_editor_ghosts_posing();
+    // the ghosts keep the pose bake open where they show poses that the bake does not have, and so do the edges
+    const int kept = posing || skeleton_editor_ghosts_posing() || skeleton_editor_highlight_posing();
     if (!kept || ((editor->posed_puts != editor->head.puts) && !skeleton_editor_mesh_still()))
     {
         pose_sheet_ended();

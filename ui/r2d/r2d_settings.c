@@ -78,7 +78,9 @@ static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
                                                                 "spine.anisotropic-filtering",
                                                                 "spine.keep-edges",
                                                                 "spine.missing-images",
-                                                                "spine.backface-culling"};
+                                                                "spine.backface-culling",
+                                                                "spine.highlight-attachments",
+                                                                "spine.highlight-smoothing"};
 
 const char *r2d_spine_key(unsigned int at)
 {
