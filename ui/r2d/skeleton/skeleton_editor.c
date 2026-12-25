@@ -420,10 +420,12 @@ typedef struct
 } SkeletonPlayback;
 static SkeletonPlayback s_playback = {.speed = 100u, .checks = 1u << R2D_SKELETON_PLAYBACK_INTERPOLATED};
 // The physics of the viewport (skeleton_physics.h). `physics_shown` is 1 where the clock of Simulate gives the pose on
-// show, and the pose bake then draws it. The next two are its tick and the time of the next one. The last brings the
-// constraint `constraint` to rest in the viewport and in the Preview, or each one with REDDO2D_NONE
+// show, and the pose bake then draws it. Then comes a bit for each constraint with a spring that failed. The next two
+// are the tick and the time of the next one. The last brings the constraint `constraint` to rest in the viewport and in
+// the Preview, or each one with REDDO2D_NONE
 static R2dSkeletonPhysics s_physics = {.checks = 1u << R2D_SKELETON_PHYSICS_SIMULATE};
 static int physics_shown(void);
+static unsigned long long physics_failed(void);
 static int physics_ticked(unsigned long long now_ms);
 static unsigned long long physics_deadline(void);
 static void physics_rested(unsigned int constraint);
@@ -4171,10 +4173,10 @@ static unsigned int skeleton_editor_choose_offered(void)
     {
         count += (unsigned int)skeleton_editor_bone_picked(bone);
     }
-    // an ik takes two bones at most, and a physics constraint takes one. The bone on show stands for no selection
-    return (1u << REDDO2D_CONSTRAINT_TRANSFORM) | (1u << REDDO2D_CONSTRAINT_PATH) |
-           ((count <= 2u) ? (1u << REDDO2D_CONSTRAINT_IK) : 0u) |
-           ((count <= 1u) ? (1u << REDDO2D_CONSTRAINT_PHYSICS) : 0u);
+    // An ik takes two bones at most, and each bone gets a physics constraint of its own. The bone on show stands for no
+    // selection
+    return (1u << REDDO2D_CONSTRAINT_TRANSFORM) | (1u << REDDO2D_CONSTRAINT_PATH) | (1u << REDDO2D_CONSTRAINT_PHYSICS) |
+           ((count <= 2u) ? (1u << REDDO2D_CONSTRAINT_IK) : 0u);
 }
 
 // a press of the mode on show, on the constraint of the properties or on a new one, with no place yet
@@ -4272,8 +4274,17 @@ unsigned int r2d_skeleton_choose_begun(const R2dSkeletonEditorCfg *args)
     {
         return 0u;
     }
-    R2dSkeletonChooseRead read = choose_read_begun();
-    const unsigned int line = choose_put(args->key, &read);
+    // the constraints go in the order of the bones, a parent before its children, as one step of undo
+    unsigned int line = 0u;
+    for (unsigned int at = 0u; at < s_choose.list.count; at += 1u)
+    {
+        s_choose.mode = R2D_SKELETON_CHOOSE_NEW;
+        R2dSkeletonChooseRead read = choose_read_begun();
+        read.single = at;
+        read.run.drag = (line != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+        const unsigned int own = choose_put(args->key, &read);
+        line = (own != 0u) ? own : line;
+    }
     s_choose.mode = R2D_SKELETON_CHOOSE_NONE;
     return line;
 }
@@ -4978,6 +4989,8 @@ static void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_o
         const int named = rule->type == R2D_SKELETON_CONSTRAINT_NAME;
         const int linking = rule->type == R2D_SKELETON_CONSTRAINT_LINK;
         const int turning = rule->type == R2D_SKELETON_CONSTRAINT_SWITCH;
+        const int limits = (read->kind == REDDO2D_CONSTRAINT_PHYSICS) && !turning &&
+                           (rule->type == R2D_SKELETON_CONSTRAINT_NUMBER) && (rule->value == REDDO2D_PHYSICS_LIMIT);
         *row = (R2dSkeletonConstraintRow){.label = rule->label,
                                           .type = rule->type,
                                           .text = named ? read->names[rule->value] : s_constraint.texts[at],
@@ -4988,6 +5001,13 @@ static void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_o
                                           .state = constraint_state(rule),
                                           .locked = constraint_locked(rule),
                                           .beside = (rule->flags & R2D_CONSTRAINT_BESIDE) != 0u};
+        // the label of a number shines for the limit alone
+        row->lit = (rule->type == R2D_SKELETON_CONSTRAINT_NUMBER) ? 0u : row->lit;
+        if (limits)
+        {
+            row->lit = (unsigned int)EMBED_CALL(r2d_skeleton_physics.limited, R2dSkeletonPhysicsCfg,
+                                                .state_read = &s_physics, .constraint = read->constraint);
+        }
         if (named && (s_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP))
         {
             const int clears = (rule->value == R2D_CONSTRAINT_CHILD) && (read->links == 2u);
@@ -5264,9 +5284,13 @@ int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args)
     }
     if (rule->type == R2D_SKELETON_CONSTRAINT_KEY)
     {
+        if (rule->value == R2D_CONSTRAINT_RESET_ALL)
+        {
+            physics_rested(REDDO2D_NONE);
+            return 0;
+        }
         // Reset takes each selected constraint
-        const unsigned long long picks =
-            (rule->value == R2D_CONSTRAINT_RESET_ALL) ? ~0ULL : skeleton_editor_constraint_picks();
+        const unsigned long long picks = skeleton_editor_constraint_picks();
         for (unsigned int at = 0u; at < s_physics.constraints; at += 1u)
         {
             if (((picks >> (at % 64u)) & 1ULL) != 0ULL)
@@ -13728,10 +13752,16 @@ static int skeleton_editor_advanced(unsigned long long now_ms)
         {
             skeleton_editor_frame_read();
         }
+        const unsigned long long failed = physics_failed();
         const int swings = physics_ticked(now_ms);
         if (swings)
         {
             skeleton_editor_changes_followed();
+        }
+        // a spring that fails puts a warning beside its constraint in the tree
+        if (physics_failed() != failed)
+        {
+            skeleton_editor_tree_read();
         }
         return left | swings;
     }
@@ -14128,6 +14158,11 @@ static unsigned int physics_mode(void)
     const SkeletonEditor *const editor = &s_skeleton_editor;
     return EMBED_CALL(r2d_skeleton_physics.mode, R2dSkeletonPhysicsCfg, .state_read = &s_physics,
                       .animates = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u));
+}
+
+static unsigned long long physics_failed(void)
+{
+    return EMBED_CALL(r2d_skeleton_physics.failed, R2dSkeletonPhysicsCfg, .state_read = &s_physics);
 }
 
 static int physics_shown(void)
@@ -15942,6 +15977,7 @@ static void physics_rested(unsigned int constraint)
     EMBED_CALL(r2d_skeleton_physics.rested, R2dSkeletonPhysicsCfg, .physics = &s_preview.physics,
                .constraint = constraint);
     skeleton_editor_frame_read();
+    skeleton_editor_tree_read();
 }
 
 static int skeleton_editor_previewed(unsigned long long now_ms)
@@ -19325,6 +19361,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     int in_skin = 0;
     Reddo2dWarnings warnings;
     EMBED_CALL(reddo2d_warning.read, Reddo2dWarningCfg, .skeleton_read = skeleton, .warnings_out = &warnings);
+    warnings.constraints |= physics_failed();
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
         in_skin = (rows[at].kind == REDDO2D_TREE_SKIN) || (in_skin && (rows[at].depth > 1u));

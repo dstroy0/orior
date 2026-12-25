@@ -26,8 +26,11 @@ typedef struct
 
 // The read of one press. First come its run, the setup pose, its mode, and the list of the bones. The press can put a
 // bone into the list or take one out. Then come the line of the statement that it is on, 0 for none, and its place,
-// with `placed` 1 in the viewport. Then come the kind, the constraint, its bones and its target by their places in the
-// tables. Last are whether the press makes a bone, and whether the text takes the change
+// with `placed` 1 in the viewport.
+//
+// Then come the kind, the constraint, its bones and its target by their places in the
+// tables. `single` is the place in the list of the one bone of a new physics constraint. Last are whether the press
+// makes a bone, and whether the text takes the change
 typedef struct
 {
     R2dSkeletonRun run;
@@ -43,6 +46,7 @@ typedef struct
     unsigned int bones[REDDO2D_BONES];
     unsigned int count;
     unsigned int target;
+    unsigned int single;
     int grows;
     int taken;
 } R2dSkeletonChooseRead;

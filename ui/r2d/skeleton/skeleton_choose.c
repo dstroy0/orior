@@ -272,6 +272,11 @@ void r2d_skeleton_choose_made(const Reddo2dSkeleton *skeleton, void *context)
         return;
     }
     const int physics = news && (read->kind == REDDO2D_CONSTRAINT_PHYSICS);
+    if (physics)
+    {
+        read->bones[0] = read->bones[read->single];
+        read->count = 1u;
+    }
     if ((physics || choose_pressed(skeleton, read)) && (read->count != 0u))
     {
         choose_statement_put(skeleton, read);

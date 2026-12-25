@@ -145,12 +145,23 @@ static void moves_checked(void)
     (void)played(0.0, 1.0);
     s_setup.x = 10.0f;
     (void)played(1.0 + (1.0 / 60.0), 1.0 + (1.0 / 60.0));
-    cli_check(arm()->world_x > 8.0f, "the limit holds the first move");
+    cli_check((arm()->world_x > 8.0f) && (s_physics.constraints[0].limited == 1u), "the limit holds the first move");
     (void)read_of(text_of(" rotate 1 gravity 100 damping 0.9", CHECK_IDLE));
     begun();
     (void)played(0.0, 5.0);
     cli_check((arm()->c > 0.1f) && place_near(arm()->world_y, 0.0, 1e-4),
               "gravity turns the bone down about its place");
+}
+
+static void failures_checked(void)
+{
+    cli_check(read_of(text_of(" y 1 gravity 10 damping 1 strength 5000 fps 5", CHECK_IDLE)) == REDDO2D_READ,
+              "a spring too strong for its steps reads");
+    begun();
+    (void)played(0.0, 20.0);
+    const float place = arm()->world_y;
+    cli_check((s_physics.constraints[0].failed == 1u) && (place < 2.0e9f) && (place > -2.0e9f),
+              "a spring that leaves the range of its numbers comes to rest");
 }
 
 static void starts_checked(void)
@@ -224,5 +235,6 @@ int program_main(int word_count, char **words)
     starts_checked();
     resets_checked();
     forwards_checked();
+    failures_checked();
     return cli_on_check();
 }

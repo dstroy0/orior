@@ -10001,8 +10001,16 @@ static void choose_checked(Raster *raster, Work *work, const WindowFrame *frame,
     bones_selected(work, frame, "arm", "hand");
     drawn(raster, work, frame, palette);
     cli_check(shown_read().constraint_kinds == ((1u << REDDO2D_CONSTRAINT_IK) | (1u << REDDO2D_CONSTRAINT_TRANSFORM) |
-                                                (1u << REDDO2D_CONSTRAINT_PATH)),
-              "two bones have New for each kind but physics");
+                                                (1u << REDDO2D_CONSTRAINT_PATH) | (1u << REDDO2D_CONSTRAINT_PHYSICS)),
+              "two bones have New for each kind");
+    cli_check((pressed(work, frame, R2D_SKELETONVIEW_CHOOSE + REDDO2D_CONSTRAINT_PHYSICS) == (int)WORK_EDITED) &&
+                  view_holds(key, "physics physics bone root.arm\nphysics ") &&
+                  view_holds(key, " bone root.arm.hand\n"),
+              "New Physics Constraint gives each bone a constraint of its own, a parent first");
+    arm_undone(work, frame, key);
+    cli_check(!view_holds(key, "\nphysics "), "one undo takes both back");
+    bones_selected(work, frame, "arm", "hand");
+    drawn(raster, work, frame, palette);
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_CHOOSE + REDDO2D_CONSTRAINT_IK) == (int)WORK_TAKEN) &&
                   (shown_read().choosing == R2D_SKELETON_CHOOSE_NEW),
               "New IK Constraint waits for its target");

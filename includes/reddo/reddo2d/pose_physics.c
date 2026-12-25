@@ -13,6 +13,8 @@
 // the turn of a whole circle, and its inverse
 #define PHYSICS_CIRCLE (2.0f * (float)ARITH_PI)
 #define PHYSICS_CIRCLE_INVERSE (1.0f / PHYSICS_CIRCLE)
+// the end of the range of an offset and of a speed of a spring
+#define PHYSICS_FAR 1.0e9f
 
 // The values of one update: the weights of the springs, the limit of a move, and the mix. Then the step and the
 // count of whole steps, and the damping, the strength, the mass, the wind and the gravity of one step
@@ -41,6 +43,23 @@ static float physics_limited(float value, float limit)
     return (value > limit) ? limit : ((value < -limit) ? -limit : value);
 }
 
+// 1 where `value` passes `limit` on either side
+static unsigned int physics_passes(float value, float limit)
+{
+    return (unsigned int)((value > limit) | (value < -limit));
+}
+
+// The spring `spring` brought to rest where its numbers leave their range. Too few steps a second for a strong spring
+// make each swing larger than the one before. 1 where it was so
+static unsigned int physics_spring_held(PhysicsSpring *spring)
+{
+    // a number that is no number is not inside the range either
+    const int inside = (arith_abs_f32(spring->offset) < PHYSICS_FAR) && (arith_abs_f32(spring->velocity) < PHYSICS_FAR);
+    spring->offset = inside ? spring->offset : 0.0f;
+    spring->velocity = inside ? spring->velocity : 0.0f;
+    return inside ? 0u : 1u;
+}
+
 // one step of the spring `spring` under the force `force`
 static void physics_spring_put(PhysicsSpring *spring, const PhysicsUpdate *update, float force)
 {
@@ -63,15 +82,19 @@ void pose_physics_reset(Reddo2dPhysicsConstraint *state, double time)
 static void physics_moved(Reddo2dPhysicsConstraint *state, const PhysicsUpdate *update, Reddo2dPoseBone *bone,
                           float inertia, float limit)
 {
-    state->x.offset += physics_limited((state->ux - bone->world_x) * inertia, limit);
+    const float across = (state->ux - bone->world_x) * inertia;
+    const float down = (state->uy - bone->world_y) * inertia;
+    state->limited |= physics_passes(across, limit) | physics_passes(down, limit);
+    state->x.offset += physics_limited(across, limit);
     state->ux = bone->world_x;
-    state->y.offset += physics_limited((state->uy - bone->world_y) * inertia, limit);
+    state->y.offset += physics_limited(down, limit);
     state->uy = bone->world_y;
     for (unsigned int each = 0u; each < update->steps; each += 1u)
     {
         physics_spring_put(&state->x, update, update->wind * update->reference);
         physics_spring_put(&state->y, update, -update->gravity * update->reference);
     }
+    state->failed |= physics_spring_held(&state->x) | physics_spring_held(&state->y);
     bone->world_x += state->x.offset * update->mix * update->weight_x;
     bone->world_y += state->y.offset * update->mix * update->weight_y;
 }
@@ -82,6 +105,8 @@ static void physics_turned(Reddo2dPhysicsConstraint *state, const PhysicsUpdate 
                            float length, float inertia, float limit)
 {
     const float turn = arith_atan2_f32(bone->c, bone->a);
+    state->limited |=
+        physics_passes(state->cx - bone->world_x, limit) | physics_passes(state->cy - bone->world_y, limit);
     const float dx = physics_limited(state->cx - bone->world_x, limit);
     const float dy = physics_limited(state->cy - bone->world_y, limit);
     const float mix_turn = (update->weight_rotate + update->weight_shear) * update->mix;
@@ -103,6 +128,7 @@ static void physics_turned(Reddo2dPhysicsConstraint *state, const PhysicsUpdate 
         cos = arith_cos_f32(angle);
         sin = arith_sin_f32(angle);
     }
+    state->failed |= physics_spring_held(&state->scale) | physics_spring_held(&state->rotate);
 }
 
 // the bone `bone` turned and scaled by the offsets of the turn and the scale springs of `state`
@@ -178,6 +204,7 @@ void pose_physics_applied(Reddo2dPose *pose, unsigned int constraint_at, unsigne
                             ? 0.0f
                             : (float)((pose->time > state->last_time) ? (pose->time - state->last_time) : 0.0);
     PhysicsUpdate update = physics_update_of(pose, values, state, (state->reset != 0u) ? 0.0f : delta);
+    state->limited = (mode == REDDO2D_PHYSICS_POSE) ? state->limited : 0u;
     state->last_time = (mode == REDDO2D_PHYSICS_POSE) ? state->last_time : pose->time;
     if (mode == REDDO2D_PHYSICS_POSE)
     {

@@ -818,12 +818,12 @@ Simulate and Deterministic say how the viewport shows the physics, and the text 
   has one pose. A long animation takes more time for each frame.
 - With no Simulate, animate mode does the same, and setup mode shows no physics.
 
-The ghosts show no physics.
+The ghosts show no physics. The label Limit shines while the limit holds a move.
 
 New IK Constraint, New Transform Constraint, New Path Constraint and New Physics Constraint stand in the Inspector for
 the selected bones in setup mode (`skeleton_editor.c`). The next press on a bone, in the tree or in the viewport,
 is the target. A path constraint takes a `slot` or a path, and a physics constraint has no target. An ik takes one bone,
-or a bone and its child.
+or a bone and its child. Each selected bone gets a physics constraint of its own.
 
 A press in empty space makes a new bone there as the target. For an ik, a press on a constrained bone makes the target
 at the tip of that bone. The new bone and the constraint undo as one step. A target is not
@@ -854,6 +854,7 @@ warning stands beside the icon of a bone, an attachment or a constraint whose po
 | a path constraint with Chain Scale | its bones have different parents, and the first is not the parent of the others |
 | a physics constraint | each of X, Y, Rotation, Scale X and Shear X is 0 |
 | a physics constraint | Rotation, Scale X or Shear X is over 0, and the bone has no length |
+| a physics constraint | a spring left the range of its numbers in the viewport, up to the next Reset |
 
 A selected path has a handle for each path constraint whose target it is. The handle is at the position of the
 constraint, in the color of its first bone. A drag of the handle changes the position. Past the ends of an open path the position

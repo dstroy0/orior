@@ -25,6 +25,8 @@ typedef struct R2dSkeletonPhysicsCfg R2dSkeletonPhysicsCfg;
 
 // the milliseconds between two steps of the display
 #define R2D_SKELETON_PHYSICS_STEP_MS 16ULL
+// the seconds that the label Limit shines after a move past the limit
+#define R2D_SKELETON_PHYSICS_LIMIT 0.4
 
 // What a fast forward belongs to: the puts of the file, the changes of the skins, the animation, and Stepped
 typedef struct
@@ -43,7 +45,9 @@ typedef struct
 //
 // The clock counts seconds in `time`, and `stepped` is its time at the last step. `passed` has the seconds of the play
 // at that step, and `moment` the second of the animation there. The time of the last tick follows, then the ticks that
-// moved nothing. `shows` is 1 while the pose on show takes its step
+// moved nothing. `shows` is 1 while the pose on show takes its step.
+//
+// `limit_end` is the time of the clock where the label Limit of each constraint goes dark
 typedef struct
 {
     unsigned int checks;
@@ -62,6 +66,7 @@ typedef struct
     unsigned long long last_ms;
     unsigned int still;
     int shows;
+    double limit_end[REDDO2D_CONSTRAINTS];
 } R2dSkeletonPhysics;
 
 // The constraints of `skeleton_read` taken into `state`. The physics comes to rest where they are other ones than
@@ -87,6 +92,10 @@ void r2d_skeleton_physics_forwarded(const R2dSkeletonPhysicsCfg *args);
 // play goes the way `way`, 1 or -1, its step is the time since `passed` of the step before. A play forward brings the
 // constraint of each reset key that it passes to rest
 void r2d_skeleton_physics_posed(const R2dSkeletonPhysicsCfg *args);
+// 1 where the constraint `constraint` had a move past its limit a moment ago
+int r2d_skeleton_physics_limited(const R2dSkeletonPhysicsCfg *args);
+// a bit for each constraint with a spring that left the range of its numbers
+unsigned long long r2d_skeleton_physics_failed(const R2dSkeletonPhysicsCfg *args);
 
 struct R2dSkeletonPhysicsCfg
 {
@@ -117,8 +126,11 @@ typedef struct
     int (*wants)(const R2dSkeletonPhysicsCfg *args);
     void (*forwarded)(const R2dSkeletonPhysicsCfg *args);
     void (*posed)(const R2dSkeletonPhysicsCfg *args);
+    int (*limited)(const R2dSkeletonPhysicsCfg *args);
+    unsigned long long (*failed)(const R2dSkeletonPhysicsCfg *args);
 } R2dSkeletonPhysicsNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonPhysicsNs, followed, mode, rested, begun, ticked, deadline, wants, forwarded, posed);
+EMBED_TABLE_LAYOUT(R2dSkeletonPhysicsNs, followed, mode, rested, begun, ticked, deadline, wants, forwarded, posed,
+                   limited, failed);
 EMBED_TABLE_STORAGE R2dSkeletonPhysicsNs r2d_skeleton_physics EMBED_UNUSED = {
     .followed = r2d_skeleton_physics_followed,
     .mode = r2d_skeleton_physics_mode,
@@ -129,6 +141,8 @@ EMBED_TABLE_STORAGE R2dSkeletonPhysicsNs r2d_skeleton_physics EMBED_UNUSED = {
     .wants = r2d_skeleton_physics_wants,
     .forwarded = r2d_skeleton_physics_forwarded,
     .posed = r2d_skeleton_physics_posed,
+    .limited = r2d_skeleton_physics_limited,
+    .failed = r2d_skeleton_physics_failed,
 };
 
 #endif

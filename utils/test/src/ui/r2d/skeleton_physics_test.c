@@ -144,6 +144,31 @@ static void clock_checked(void)
               "Reset brings the constraint to rest, and the clock goes on");
 }
 
+static void limits_checked(void)
+{
+    // the first step takes the place of the bone, and then the root jumps far past the limit of a step
+    s_state.time += 0.016;
+    (void)shown_at(R2D_SKELETON_PHYSICS_CLOCK, 0, 0.0, 0.0);
+    s_setup.bones[0].local.x += 4000.0f;
+    s_state.time += 0.016;
+    (void)shown_at(R2D_SKELETON_PHYSICS_CLOCK, 0, 0.0, 0.0);
+    cli_check(
+        EMBED_CALL(r2d_skeleton_physics.limited, R2dSkeletonPhysicsCfg, .state_read = &s_state, .constraint = 0u) != 0,
+        "Limit shines where it holds a move");
+    s_state.time += 1.0;
+    cli_check(
+        EMBED_CALL(r2d_skeleton_physics.limited, R2dSkeletonPhysicsCfg, .state_read = &s_state, .constraint = 0u) == 0,
+        "it goes dark after a moment");
+    s_state.physics.constraints[0].failed = 1u;
+    cli_check(EMBED_CALL(r2d_skeleton_physics.failed, R2dSkeletonPhysicsCfg, .state_read = &s_state) == 1ULL,
+              "a constraint whose spring failed has its bit");
+    s_setup.bones[0].local.x -= 4000.0f;
+    EMBED_CALL(r2d_skeleton_physics.rested, R2dSkeletonPhysicsCfg, .state = &s_state, .physics = &s_state.physics,
+               .constraint = REDDO2D_NONE);
+    cli_check(EMBED_CALL(r2d_skeleton_physics.failed, R2dSkeletonPhysicsCfg, .state_read = &s_state) == 0ULL,
+              "Reset takes the failure away");
+}
+
 static void play_checked(void)
 {
     EMBED_CALL(r2d_skeleton_physics.begun, R2dSkeletonPhysicsCfg, .state = &s_state, .moment = 0.0);
@@ -182,6 +207,7 @@ int program_main(int word_count, char **words)
     cli_check(skeleton_made(), "the skeleton of the check reads");
     modes_checked();
     clock_checked();
+    limits_checked();
     play_checked();
     forward_checked();
     return cli_on_check();

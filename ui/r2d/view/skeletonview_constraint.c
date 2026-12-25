@@ -343,8 +343,10 @@ void skeletonview_constraint_draw(const SkeletonviewCtx *args)
                        .rect = parts[CONSTRAINT_MAIN], .text = row->label, .lit = row->lit);
             continue;
         }
-        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = label, .text = row->label);
-        if (row->type == R2D_SKELETON_CONSTRAINT_NUMBER)
+        const int numbers = row->type == R2D_SKELETON_CONSTRAINT_NUMBER;
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = label, .text = row->label,
+                   .lit = numbers ? (unsigned long long)row->lit : 0ULL);
+        if (numbers)
         {
             EMBED_CALL(constraint_number_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .at = at,
                        .rect = parts[CONSTRAINT_MAIN]);

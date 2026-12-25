@@ -171,6 +171,29 @@ static void physics_stepped(const R2dSkeletonPhysicsCfg *args)
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = args->pose, .physics = &state->physics,
                .physics_mode = REDDO2D_PHYSICS_UPDATE, .time = state->time);
     state->still = physics_rests(state) ? (state->still + 1u) : 0u;
+    for (unsigned int at = 0u; at < state->constraints; at += 1u)
+    {
+        const int held = state->physics.constraints[at].limited != 0u;
+        state->limit_end[at] = held ? (state->time + R2D_SKELETON_PHYSICS_LIMIT) : state->limit_end[at];
+    }
+}
+
+int r2d_skeleton_physics_limited(const R2dSkeletonPhysicsCfg *args)
+{
+    const R2dSkeletonPhysics *const state = args->state_read;
+    return (args->constraint < REDDO2D_CONSTRAINTS) && (state->mode == R2D_SKELETON_PHYSICS_CLOCK) &&
+           (state->time < state->limit_end[args->constraint]);
+}
+
+unsigned long long r2d_skeleton_physics_failed(const R2dSkeletonPhysicsCfg *args)
+{
+    unsigned long long failed = 0ULL;
+    for (unsigned int at = 0u; at < args->state_read->constraints; at += 1u)
+    {
+        // the record holds 1 or 0
+        failed |= (unsigned long long)args->state_read->physics.constraints[at].failed << (at % 64u);
+    }
+    return failed & args->state_read->sprung;
 }
 
 void r2d_skeleton_physics_posed(const R2dSkeletonPhysicsCfg *args)

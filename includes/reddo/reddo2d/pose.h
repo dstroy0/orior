@@ -81,8 +81,11 @@ typedef struct
 
 // The state of one physics constraint from one update to the next, as PhysicsConstraint of Spine keeps it. It holds
 // its clock and its springs of x, y, turn and scale. Then come the place of its bone at the update before, its place
-// after that update, and the tip of the bone after it. Last are the time of the update before, and whether the next
-// update starts from rest
+// after that update, and the tip of the bone after it. Then come the time of the update before, and whether the next
+// update starts from rest.
+//
+// `limited` is 1 where the last update had a move past the limit. `failed` is 1 from the time that a spring left the
+// range of its numbers, up to the next reset
 typedef struct
 {
     PhysicsClock clock;
@@ -98,6 +101,8 @@ typedef struct
     float ty;
     double last_time;
     unsigned int reset;
+    unsigned int limited;
+    unsigned int failed;
 } Reddo2dPhysicsConstraint;
 
 // the state of each physics constraint of a skeleton, in the order of the table of constraints
