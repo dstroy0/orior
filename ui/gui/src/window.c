@@ -121,6 +121,7 @@
 #include "theme_image.h"
 #include "window_bars.h"
 #include "window_draw.h"
+#include "window_floated.h"
 #include "window_frame.h"
 #include "window_hits.h"
 #include "window_internal.h"
@@ -141,7 +142,6 @@ static const TopMenuTool s_top_menu_tools[] = {
 static const unsigned int s_top_menu_tools_count = sizeof(s_top_menu_tools) / sizeof(s_top_menu_tools[0]);
 
 static void window_floated_set(const GuiWindowCtx *args);
-static int window_floated_terminal(const GuiWindowCtx *args);
 static void window_floated_layout(const GuiWindowCtx *args);
 // The view over the editor and the preview in the floated window (window.c). First the host of the views
 // over the main window's editor: the window's host, or a host with no view while the view floats. Then the part `at`,
@@ -150,8 +150,6 @@ static void window_floated_layout(const GuiWindowCtx *args);
 static Work *window_work_here(const GuiWindowCtx *args);
 static void window_autohide_layout(const GuiWindowCtx *args);
 static void window_floated_part_set(const GuiWindowCtx *args);
-static void window_floated_part_frame(const GuiWindowCtx *args);
-static void window_floated_part_draw(const GuiWindowCtx *args);
 static void window_floated_part_input(const GuiWindowCtx *args);
 // the main window's answer to a key and to typed text, as the floated window passes them on (window.c)
 static void window_key(const InputHandlerCfg *args);
@@ -1913,8 +1911,6 @@ static void window_comments_step(const GuiWindowCtx *args)
     args->window->pending = 1;
 }
 
-// The layout of the status bar
-
 // The floated tool's system window on the view's thread. View, Open Tool Window in a Window, moves
 // one tool's pane out of the main window into a window of its own. The pane keeps its state, and draws through its
 // table into this window's raster. Each input goes to the pane as the main window sends it to the side's pane.
@@ -1922,100 +1918,18 @@ static void window_comments_step(const GuiWindowCtx *args)
 // A row that opens a file opens it in the main window. The close mark or the system's close puts the tool back in the
 // main window. The view opens and closes the system window as the tool floats and goes back (thread.c)
 
-// The client's size that the window opens at, in the page's pixels. Then the close mark's box and its two diagonals'
-// side, in the page's pixels
-#define GUI_FLOATED_WIDTH 380u
-#define GUI_FLOATED_HEIGHT 640u
-#define GUI_FLOATED_CLOSE_BOX 28
-#define GUI_FLOATED_CLOSE_SIDE 9
-
-typedef struct
-{
-    const WindowWindow *window_read;
-    WindowFrame *frame_out;
-    int pixels;
-} WindowFloatedCtx;
-
-// `pixels` of the page at the floated window's scale
-EMBED_INLINE int window_floated_pixels(const WindowFloatedCtx *args)
-{
-    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels,
-                      .scale = args->window_read->floated_scale);
-}
-
-// whether the floated tool is the terminal
-static int window_floated_terminal(const GuiWindowCtx *args)
-{
-    (void)args;
-    const int at = cli_view_panes()->floated;
-    // the floated tool is among the tools
-    return (at >= 0) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = "terminal", .cap = NAME_MAX_LEN});
-}
-
-// The frame that the pane draws and reads its input in: the client whole, as the side, the panel and the column. The
-// pane is all the way in, and its colors are whole. The terminal is under the title row, its tabs' head over its
-// screens
-EMBED_INLINE void window_floated_frame(const WindowFloatedCtx *args)
-{
-    const WindowWindow *const window = args->window_read;
-    WindowFrame *const frame = args->frame_out;
-    memor.set(&(MemoriaCfg){.dst = frame, .val = 0, .bytes = sizeof(*frame)});
-    frame->width = window->floated_width;
-    frame->height = window->floated_height;
-    frame->scale = window->floated_scale;
-    // a client's sides are far inside what an int represents
-    const Rect client = {0, 0, (int)window->floated_width, (int)window->floated_height};
-    frame->inside = client;
-    frame->side = client;
-    frame->terminal = client;
-    frame->column = client;
-    frame->right = client;
-    frame->side_share = FIXED_ONE;
-    frame->terminal_share = FIXED_ONE;
-    if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window))
-    {
-        const int title =
-            EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = GUI_PANE_SIDE_HEAD);
-        const int head = EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window,
-                                    .pixels = (2 * TERMINAL_LINE) + TERMINAL_STRIP);
-        const int below = (client.height > title) ? (client.height - title) : 0;
-        frame->terminal = (Rect){0, title, client.width, below};
-        frame->terminal_views =
-            (Rect){0, title + ((below > head) ? head : below), client.width, (below > head) ? (below - head) : 0};
-        frame->terminal_height = below;
-    }
-}
-
 // The floated window's frame made again, as its size, its scale or its tool changes. The terminal's screens pass their
 // columns and rows on where the frame moved them
 static void window_floated_layout(const GuiWindowCtx *args)
 {
     EMBED_CALL(window_floated_frame, WindowFloatedCtx, .window_read = args->window,
                .frame_out = &args->window->floated_frame);
-    EMBED_CALL(window_floated_part_frame, GuiWindowCtx, .window = args->window);
+    EMBED_CALL(window_floated_part_frame, WindowFloatedCtx, .window_read = args->window,
+               .frame_out = &args->window->floated_frame);
     if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = args->window))
     {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
     }
-}
-
-// the close mark's box, at the right end of the pane's title row
-EMBED_INLINE Rect window_floated_close_rect(const WindowFloatedCtx *args)
-{
-    const int box = EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = args->window_read,
-                               .pixels = GUI_FLOATED_CLOSE_BOX);
-    const int head = EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = args->window_read,
-                                .pixels = GUI_PANE_SIDE_HEAD);
-    // a client's side is far inside what an int represents
-    return (Rect){(int)args->window_read->floated_width - box, (head - box) / 2, box, box};
-}
-
-// the table and the pane of the floated tool, NULL for the table where no tool floats
-EMBED_INLINE unsigned int window_floated_pane_number(void)
-{
-    // the floated tool is among the tools
-    return 1u + ((cli_view_panes()->floated >= 0) ? (unsigned int)cli_view_panes()->floated : 0u);
 }
 
 // the tool `at` in a window of its own, or none where `at` is cli_view_tools_count
@@ -2023,15 +1937,6 @@ static void window_floated_set(const GuiWindowCtx *args)
 {
     EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = args->at);
     window_panes_follow(args);
-}
-
-void gui_window_floated_want(const GuiWindowDialogWantCfg *args)
-{
-    const int scale = args->scale;
-    *args->width_pointer = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                    .pixels = (int)GUI_FLOATED_WIDTH, .scale = scale);
-    *args->height_pointer = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                     .pixels = (int)GUI_FLOATED_HEIGHT, .scale = scale);
 }
 
 static void window_floated_resize_called(const GuiWindowWidthCfg *args)
@@ -2048,113 +1953,6 @@ static void window_floated_resize_called(const GuiWindowWidthCfg *args)
     EMBED_CALL(window_floated_layout, GuiWindowCtx, .window = window);
     (void)EMBED_CALL(gui_floated_raster.fit, FloatedRasterCfg, .width = width, .height = height,
                      .width_max = window->display_width, .height_max = window->display_height);
-}
-
-void gui_window_floated_hits(const GuiWindowHitsCfg *args)
-{
-    const WindowWindow *const window = args->window;
-    ViewHits *const hits = args->hits;
-    hits->width = window->floated_width;
-    hits->height = window->floated_height;
-    hits->border = EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = BORDER);
-    hits->minimize = (Rect){0, 0, 0, 0};
-    hits->maximize = (Rect){0, 0, 0, 0};
-    hits->close = (Rect){0, 0, 0, 0};
-    // the close mark takes its presses, and the rest of the pane's title row moves the window
-    hits->client[0] = EMBED_CALL(window_floated_close_rect, WindowFloatedCtx, .window_read = window);
-    hits->clients = 1u;
-    // a client's side is far inside what an int represents
-    hits->caption = (Rect){
-        0, 0, (int)window->floated_width,
-        EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = GUI_PANE_SIDE_HEAD)};
-}
-
-unsigned int gui_window_floated_hit(const GuiWindowInputCfg *args)
-{
-    Rect client[WINDOW_HIT_CLIENTS];
-    ViewHits hits = {.client = client};
-    EMBED_CALL(gui_window_floated.hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
-    return EMBED_CALL(window_chrome.hit_of, WindowChromeCfg, .hits_read = &hits, .x = args->input->x,
-                      .y = args->input->y);
-}
-
-// the terminal's title row, its name in the face of a pane's head, and its tabs and screens under it
-EMBED_INLINE void window_floated_terminal_draw(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const WindowFrame *const frame = &window->floated_frame;
-    // the caller drew no floated tool below 0, and the read keeps the place inside the tools as
-    // window_floated_pane_number does
-    const unsigned int tool = (cli_view_panes()->floated >= 0) ? (unsigned int)cli_view_panes()->floated : 0u;
-    const char *const title = command_line_message(cli_view_tools[tool].label);
-    const int head =
-        EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = GUI_PANE_SIDE_HEAD);
-    const unsigned int size = (unsigned int)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window,
-                                                       .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE);
-    (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg,
-        .raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg), .face = FACE_HEAD, .size = size,
-        .x_f32 = (float)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = 15),
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = 0,
-                        .pixel_height = head),
-        .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = 64ULL}),
-        .color = window->palette->text_2, .clip = frame->inside);
-    EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .frame = frame,
-               .raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg), .palette = window->palette);
-}
-
-static void window_floated_draw_called(const GuiWindowCfg *args)
-{
-    WindowWindow *const window = args->window;
-    Raster *const raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg);
-    window->floated_pending = 0;
-    const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
-    const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
-    const int part = cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL;
-    // a floated tool is among the tools, and the draw below names it by its place
-    if ((raster->pixels == NULL) || (!part && ((cli_view_panes()->floated < 0) || ((table == NULL) && !terminal))))
-    {
-        return;
-    }
-    const WindowFrame *const frame = &window->floated_frame;
-    const Palette *const palette = window->palette;
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = frame->inside,
-               .color = palette->surface);
-    if (part)
-    {
-        EMBED_CALL(window_floated_part_draw, GuiWindowCtx, .window = window);
-    }
-    else if (terminal)
-    {
-        EMBED_CALL(window_floated_terminal_draw, GuiWindowCtx, .window = window);
-    }
-    else
-    {
-        // the tool's place, read past the test above
-        const unsigned int tool = (unsigned int)cli_view_panes()->floated;
-        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = window_floated_pane_number(),
-                   .frame = frame, .raster = raster, .palette = palette,
-                   .title = command_line_message(cli_view_tools[tool].label),
-                   .tree = (window->title != NULL) ? window->title : "",
-                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
-                                      ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
-                                      : 0ULL);
-    }
-    // the close mark: two diagonals in the middle of its box, brighter under the pointer
-    const Rect close = EMBED_CALL(window_floated_close_rect, WindowFloatedCtx, .window_read = window);
-    const int side =
-        EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = GUI_FLOATED_CLOSE_SIDE);
-    const int left = close.x + ((close.width - side) / 2);
-    const int top = close.y + ((close.height - side) / 2);
-    const Color color = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = close,
-                                   .x = window->floated_pointer.x, .y = window->floated_pointer.y) &&
-                                window->floated_pointer.shown
-                            ? palette->hover
-                            : palette->text_2;
-    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = left, .y0 = top, .x1 = left + side,
-               .y1 = top + side, .color = color);
-    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = left + side, .y0 = top, .x1 = left,
-               .y1 = top + side, .color = color);
 }
 
 static void window_floated_close_called(const GuiWindowCfg *args)
@@ -2420,7 +2218,8 @@ void gui_window_floated_resize(const GuiWindowWidthCfg *args)
 void gui_window_floated_draw(const GuiWindowCfg *args)
 {
     window_frames_taken();
-    window_floated_draw_called(args);
+    args->window->floated_pending = 0;
+    EMBED_CALL(window_floated_draw, GuiWindowCtx, .window_read = args->window);
     window_frames_given();
 }
 
@@ -2456,21 +2255,6 @@ int gui_window_floated_open(const GuiWindowCfg *args)
     return (cli_view_panes()->floated != SIDE_MENU_NONE) || (cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL);
 }
 
-// The view or the preview takes the client under the title row, as the editor's rect and the preview's rect. The
-// preview shows as it shows beside the text
-static void window_floated_part_frame(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    WindowFrame *const frame = &window->floated_frame;
-    const int title = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PANE_SIDE_HEAD,
-                                 .scale = window->floated_scale);
-    const int below = (frame->inside.height > title) ? (frame->inside.height - title) : 0;
-    const Rect part = {0, title, frame->inside.width, below};
-    frame->editor = part;
-    frame->preview = part;
-    frame->preview_mode = FRAME_PREVIEW_BESIDE;
-}
-
 static Work *window_work_here(const GuiWindowCtx *args)
 {
     return (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &args->window->work;
@@ -2486,51 +2270,6 @@ static void window_floated_part_set(const GuiWindowCtx *args)
 {
     EMBED_CALL(cli_view_panes_table.part, CliViewPanesCfg, .part = args->at, .now_ms = clock_milliseconds());
     window_panes_follow(args);
-}
-
-// The title row: the name of the tab on display, in the face of a pane's head, as the floated terminal names itself
-EMBED_INLINE void window_floated_part_title(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const int displayed = editor_view_displayed();
-    char path[PATH_MAX_LEN];
-    // the view on display is not negative, as tested
-    const char *const name =
-        (displayed >= 0) ? view_name_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) : NULL;
-    if (name == NULL)
-    {
-        return;
-    }
-    const int head = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PANE_SIDE_HEAD,
-                                .scale = window->floated_scale);
-    // a text size is far inside an int and stays positive at any scale
-    const unsigned int size =
-        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE,
-                                 .scale = window->floated_scale);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg,
-                     .raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg), .face = FACE_HEAD, .size = size,
-                     .x_f32 = (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 15,
-                                                .scale = window->floated_scale),
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = 0,
-                                     .pixel_height = head),
-                     .text = name, .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = PATH_MAX_LEN}),
-                     .color = window->palette->text_2, .clip = window->floated_frame.inside);
-}
-
-// the title row, then the view over the editor or the preview under it
-static void window_floated_part_draw(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    Raster *const raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg);
-    EMBED_CALL(window_floated_part_title, GuiWindowCtx, .window = window);
-    if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
-    {
-        EMBED_CALL(window_work.draw, WorkCfg, .work_read = &args->window->work, .frame = &window->floated_frame,
-                   .raster = raster, .palette = window->palette);
-        return;
-    }
-    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .palette = window->palette,
-               .frame = &window->floated_frame);
 }
 
 // The answer of the view to an input. Where the view moved the cursor of the tab's view, or changed its text, the
@@ -7255,7 +6994,8 @@ static void window_panes_follow(const GuiWindowCtx *args)
         EMBED_CALL(window_floated_frame, WindowFloatedCtx, .window_read = window, .frame_out = &window->floated_frame);
         if (now.part != CLI_VIEW_FLOATED_TOOL)
         {
-            EMBED_CALL(window_floated_part_frame, GuiWindowCtx, .window = window);
+            EMBED_CALL(window_floated_part_frame, WindowFloatedCtx, .window_read = window,
+                       .frame_out = &window->floated_frame);
         }
         window->floated_pending = 1;
     }
