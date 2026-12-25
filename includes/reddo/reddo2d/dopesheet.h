@@ -401,6 +401,9 @@ struct Reddo2dDopesheetCfg
     Reddo2dDopesheetEntry *partner;
     const Reddo2dDopesheetEntry *pasted;
     int (*key_kept)(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
+    // two keys in the order of their times (dopesheet_clean.c)
+    const Reddo2dKey *from_read;
+    const Reddo2dKey *to_read;
     const char *record;
     double loop_from;
     double loop_to;
@@ -500,14 +503,19 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetConstraintNs reddo2d_dopesheet_constraint EM
 // last. Where no key goes, `out` stays empty. The answer is 1, or 0 where a cell or `out` has no room
 // (dopesheet_clean.c)
 int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args);
+// 1 where the pose changes from the key `from_read` of `skeleton_read` to the key `to_read`, the next one of its
+// timeline. 0 where the two keys have one value, or where the timeline has no curve and thus no transition
+int reddo2d_dopesheet_joined(const Reddo2dDopesheetCfg *args);
 
 typedef struct
 {
     int (*cleaned)(const Reddo2dDopesheetCfg *args);
+    int (*joined)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetCleanNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetCleanNs, cleaned);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetCleanNs, cleaned, joined);
 EMBED_TABLE_STORAGE Reddo2dDopesheetCleanNs reddo2d_dopesheet_clean EMBED_UNUSED = {
     .cleaned = reddo2d_dopesheet_cleaned,
+    .joined = reddo2d_dopesheet_joined,
 };
 
 // Timeline FPS of Spine: the text of `skeleton_read`, the `length` bytes at `text`, put onto `out` with the fps `fps`.

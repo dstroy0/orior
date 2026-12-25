@@ -1158,8 +1158,9 @@ of several types at one frame of the overview or of a bone are white. A selected
 to its next key takes the color of the ring. A curve of the Graph has the color of its keys. The curves of a color key
 take the red, the green and the blue that they key.
 
-A line joins two keys of a timeline. The line is straight for linear, dotted for stepped, and bent for bezier. An
-expanded row stays expanded at each new bake.
+A line joins two keys of a timeline whose values change. The line is straight for linear, dotted for stepped, and bent
+for bezier. Two keys with one value have no line, and neither do keys with no transition, such as Attach. An expanded
+row stays expanded at each new bake.
 
 A press on the ruler shows its frame. A press on a key selects it, shows its frame, and puts the cursor on its statement.
 A press on a key of the overview or of a record selects each key under it, as in Spine.
@@ -1209,7 +1210,8 @@ the press turns the dot of its row, and each other dot stays. A press on a name 
 key of the plot selects the item of the key.
 
 Frame fits the plot to the selected keys, and Auto fits it to each curve on show at each read. The wheel zooms the plot
-round the pointer. A right drag pans it, and Alt with a right drag zooms each axis apart.
+round the pointer. A right drag pans it, and Alt with a right drag zooms each axis apart. A right drag of
+the names pans the rows up and down.
 
 A press on a key of the plot selects it and shows its frame. With Ctrl the press adds the key to the selection, or
 takes it out. The Graph and the Dopesheet share one selection. A drag in empty room of the plot draws a box, and the box
@@ -1547,7 +1549,8 @@ key at its time has another curve, the pasted key takes a curve of its own.
 
 The wheel over the ruler of the Dopesheet zooms its frames round the pointer. The view shows 2 frames at least. At most
 it shows 100 frames, or two times each frame of a longer animation. The wheel over the rows scrolls them. A right drag pans the frames left and
-right and the rows up and down, as Spine pans them.
+right and the rows up and down, as Spine pans them. Alt with a right drag to the right zooms in, and to the left it
+zooms out.
 
 Current in the bar is lit while it is on. While it is on, the frames
 follow the frame on show in a playback. Where that frame leaves the view, it goes to its left edge.

@@ -91,7 +91,9 @@ int skeletonview_sheet_dragged(const SkeletonviewCtx *args)
 {
     const SkeletonviewPlotPlace share =
         EMBED_CALL(sheet_share, SkeletonviewCtx, .work = args->work, .laid = args->laid);
-    return EMBED_CALL(r2d_skeleton_sheet.panned, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value);
+    return ((args->work->mods & MOD_ALT) != 0u)
+               ? EMBED_CALL(r2d_skeleton_sheet.stretched, R2dSkeletonEditorCfg, .x = share.frame)
+               : EMBED_CALL(r2d_skeleton_sheet.panned, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value);
 }
 
 unsigned int skeletonview_sheet_step(const SkeletonviewCtx *args)

@@ -25,7 +25,7 @@ R2dSkeletonSheetView r2d_skeleton_sheet_view_shown(const R2dSkeletonSheetViewCfg
 // the view with the count `across` of columns from `from` on
 R2dSkeletonSheetView r2d_skeleton_sheet_view_put(const R2dSkeletonSheetViewCfg *args);
 // The view after `turns` turns of the wheel, with the column `column` under the pointer at its place. A turn above 0
-// zooms out
+// zooms out, and a drag gives a part of a turn
 R2dSkeletonSheetView r2d_skeleton_sheet_view_zoomed(const R2dSkeletonSheetViewCfg *args);
 // the view with its middle at its place, zoomed to the share `share` of the slider of the Timeline pane
 R2dSkeletonSheetView r2d_skeleton_sheet_view_slid(const R2dSkeletonSheetViewCfg *args);
@@ -48,7 +48,7 @@ struct R2dSkeletonSheetViewCfg
     float across;
     float column;
     float share;
-    int turns;
+    float turns;
     int fine;
     int loops;
     const R2dSkeletonSheetKey *keys;

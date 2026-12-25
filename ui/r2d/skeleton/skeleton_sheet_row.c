@@ -50,6 +50,23 @@ static unsigned int row_key_item(const Reddo2dSkeleton *skeleton, const Reddo2dK
     return EMBED_CALL(reddo2d_dopesheet_row.line, Reddo2dDopesheetRowCfg, .skeleton_read = skeleton, .row = &row);
 }
 
+void r2d_skeleton_sheet_row_joined(const R2dSkeletonSheetRowCfg *args)
+{
+    const Reddo2dKey *const table = args->skeleton_read->keys;
+    for (unsigned int row = 0u; row < args->count; row += 1u)
+    {
+        const Reddo2dDopesheetRow *const from = &args->rows_read[row];
+        const unsigned int last = (from->kind == REDDO2D_DOPESHEET_TIMELINE) ? (from->first + from->keys) : from->first;
+        for (unsigned int at = from->first; at + 1u < last; at += 1u)
+        {
+            // the answer is 1 or 0
+            args->keys_out[at].joins = (unsigned int)EMBED_CALL(
+                reddo2d_dopesheet_clean.joined, Reddo2dDopesheetCfg, .skeleton_read = args->skeleton_read,
+                .from_read = &table[args->keys_read[at].key], .to_read = &table[args->keys_read[at + 1u].key]);
+        }
+    }
+}
+
 void r2d_skeleton_sheet_row_keyed(const R2dSkeletonSheetRowCfg *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)

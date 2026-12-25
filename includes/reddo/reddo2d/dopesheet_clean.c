@@ -443,6 +443,13 @@ static int clean_body_put(const Reddo2dDopesheetCfg *args, CleanWalk *walk, unsi
     return written;
 }
 
+int reddo2d_dopesheet_joined(const Reddo2dDopesheetCfg *args)
+{
+    const unsigned int curves = EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg,
+                                           .skeleton_read = args->skeleton_read, .key_read = args->from_read);
+    return (curves != 0u) && !clean_same(args->skeleton_read, args->from_read, args->to_read);
+}
+
 int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;

@@ -1189,6 +1189,9 @@ void r2d_skeleton_sheet_pan_held(const R2dSkeletonEditorCfg *args);
 // The Dopesheet of the hold moved with the pointer to the place `x`, `y`, as the right drag of Spine pans it. The
 // columns move left and right, and the rows by whole rows up and down. 1, or 0 with no hold
 int r2d_skeleton_sheet_panned(const R2dSkeletonEditorCfg *args);
+// The columns of the hold zoomed round the place of the press, as Alt with the right drag of Spine zooms them. The move
+// of the pointer to `x` gives the zoom, and a move to the right zooms in. 1, or 0 with no hold
+int r2d_skeleton_sheet_stretched(const R2dSkeletonEditorCfg *args);
 // Current of Spine turned on or off. While it is on, the columns of the Dopesheet follow the frame on show in a
 // playback
 void r2d_skeleton_sheet_current_turned(const R2dSkeletonEditorCfg *args);
@@ -1372,6 +1375,7 @@ typedef struct
     void (*zoomed)(const R2dSkeletonEditorCfg *args);
     void (*pan_held)(const R2dSkeletonEditorCfg *args);
     int (*panned)(const R2dSkeletonEditorCfg *args);
+    int (*stretched)(const R2dSkeletonEditorCfg *args);
     void (*current_turned)(const R2dSkeletonEditorCfg *args);
     void (*setting_turned)(const R2dSkeletonEditorCfg *args);
     void (*setting_set)(const R2dSkeletonEditorCfg *args);
@@ -1379,8 +1383,8 @@ typedef struct
     int (*edged)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonSheetNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted,
-                   shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, current_turned, setting_turned,
-                   setting_set, setting, edged);
+                   shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, stretched, current_turned,
+                   setting_turned, setting_set, setting, edged);
 EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
     .framed = r2d_skeleton_sheet_framed,
     .expanded = r2d_skeleton_sheet_expanded,
@@ -1397,6 +1401,7 @@ EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
     .zoomed = r2d_skeleton_sheet_zoomed,
     .pan_held = r2d_skeleton_sheet_pan_held,
     .panned = r2d_skeleton_sheet_panned,
+    .stretched = r2d_skeleton_sheet_stretched,
     .current_turned = r2d_skeleton_sheet_current_turned,
     .setting_turned = r2d_skeleton_sheet_setting_turned,
     .setting_set = r2d_skeleton_sheet_setting_set,
@@ -1525,13 +1530,15 @@ void r2d_skeleton_graph_zoomed(const R2dSkeletonEditorCfg *args);
 // the first row of the Graph on show set to `at`, no further than its last row
 void r2d_skeleton_graph_scrolled(const R2dSkeletonEditorCfg *args);
 // A press of the right button at the place `x`, `y` begins a hold of the plot. A place is a share of the plot, across
-// from its left and up from its foot. The hold ends at the release of the editor (r2d_skeleton_editor.released)
+// from its left and up from its foot. With `on`, the hold is that of the names, and `row_place` is the place down them
+// in rows. The hold ends at the release of the editor (r2d_skeleton_editor.released)
 void r2d_skeleton_graph_held(const R2dSkeletonEditorCfg *args);
-// The plot of the hold moved with the pointer to the place `x`, `y`, as the right drag of Spine pans it. 1, or 0 with
-// no hold
+// The plot of the hold moved with the pointer to the place `x`, `y`, as the right drag of Spine pans it. A hold of the
+// names moves the rows by whole rows to `row_place`. 1, or 0 with no hold
 int r2d_skeleton_graph_panned(const R2dSkeletonEditorCfg *args);
 // The plot of the hold zoomed round the place of the press, as Alt with the right drag of Spine zooms it. Each axis
-// zooms by the move of the pointer along it, and a move to the right or up zooms in. 1, or 0 with no hold
+// zooms by the move of the pointer along it, and a move to the right or up zooms in. A hold of the names moves the rows
+// as `panned` does. 1, or 0 with no hold
 int r2d_skeleton_graph_stretched(const R2dSkeletonEditorCfg *args);
 // A press on the key `at` of the Graph. It selects the key and shows its frame, as a press in the Dopesheet does. With
 // `adds` the key joins the selection, or leaves it. The answer is the line of its statement from 1, 0 for no key

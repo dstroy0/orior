@@ -37,6 +37,9 @@ void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args);
 // The `count` keys at `keys_read` of `skeleton_read` into `keys_out`. The `lines` sorted lines at `lines_read` are
 // those of the selected keys
 void r2d_skeleton_sheet_row_keyed(const R2dSkeletonSheetRowCfg *args);
+// The lines between the keys at `keys_out` of each of the `count` rows at `rows_read`, whose keys are at `keys_read`. A
+// line shows only between keys of a timeline whose values change (dopesheet.h)
+void r2d_skeleton_sheet_row_joined(const R2dSkeletonSheetRowCfg *args);
 
 struct R2dSkeletonSheetRowCfg
 {
@@ -55,11 +58,13 @@ typedef struct
 {
     void (*made)(const R2dSkeletonSheetRowCfg *args);
     void (*keyed)(const R2dSkeletonSheetRowCfg *args);
+    void (*joined)(const R2dSkeletonSheetRowCfg *args);
 } R2dSkeletonSheetRowNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonSheetRowNs, made, keyed);
+EMBED_TABLE_LAYOUT(R2dSkeletonSheetRowNs, made, keyed, joined);
 EMBED_TABLE_STORAGE R2dSkeletonSheetRowNs r2d_skeleton_sheet_row EMBED_UNUSED = {
     .made = r2d_skeleton_sheet_row_made,
     .keyed = r2d_skeleton_sheet_row_keyed,
+    .joined = r2d_skeleton_sheet_row_joined,
 };
 
 #endif

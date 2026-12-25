@@ -375,8 +375,12 @@ EMBED_INLINE void sheet_keys_draw(const SkeletonviewCtx *args)
     const R2dSkeletonSheetRow *const row = &shown->sheet[args->at];
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_KEY);
     const unsigned int last = row->first + row->keys;
-    for (unsigned int at = row->first; (row->kind == REDDO2D_DOPESHEET_TIMELINE) && (at + 1u < last); at += 1u)
+    for (unsigned int at = row->first; at + 1u < last; at += 1u)
     {
+        if (shown->keys[at].joins == 0u)
+        {
+            continue;
+        }
         EMBED_CALL(sheet_curve_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid, .at = at,
                    .rect = args->rect);
     }

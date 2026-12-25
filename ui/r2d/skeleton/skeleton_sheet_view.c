@@ -7,7 +7,7 @@
 
 // The zoom of one turn of the wheel, and the most turns that one call takes. Then the fewest columns across the view
 #define SHEET_ZOOM 1.1f
-#define SHEET_TURNS 64
+#define SHEET_TURNS 64.0f
 #define SHEET_LEAST 2.0f
 // The columns of an animation with one frame, which has no length of its own. Then the most columns across the view: a
 // count of them at least, and a count of times each column of the animation
@@ -50,10 +50,9 @@ R2dSkeletonSheetView r2d_skeleton_sheet_view_put(const R2dSkeletonSheetViewCfg *
 R2dSkeletonSheetView r2d_skeleton_sheet_view_zoomed(const R2dSkeletonSheetViewCfg *args)
 {
     const R2dSkeletonSheetView had = r2d_skeleton_sheet_view_shown(args);
-    const int turns =
-        (args->turns < -SHEET_TURNS) ? -SHEET_TURNS : ((args->turns > SHEET_TURNS) ? SHEET_TURNS : args->turns);
+    const float turns = arith_clamp_f32(args->turns, -SHEET_TURNS, SHEET_TURNS);
     // a turn down zooms out, and thus it puts more columns across the view
-    const float asked = had.across * arith_pow_f32(SHEET_ZOOM, (float)turns);
+    const float asked = had.across * arith_pow_f32(SHEET_ZOOM, turns);
     const float across = arith_clamp_f32(asked, SHEET_LEAST, sheet_most(args));
     return sheet_kept(args, args->column - ((args->column - had.from) * (across / had.across)), across);
 }

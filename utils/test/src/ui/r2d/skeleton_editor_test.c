@@ -607,8 +607,16 @@ static void right_drag_checked(Work *work, const WindowFrame *frame, Rect plot, 
     const unsigned int name = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
                                          .x = frame->editor.x + 60, .y = plot.y + 2);
     cli_check(EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .index = name,
-                         .x = frame->editor.x + 60, .y = plot.y + 2) == WORK_PASSED,
-              "a right press on the names passes on to the menu");
+                         .x = frame->editor.x + 60, .y = plot.y + 2) == WORK_TAKEN,
+              "the names of the Graph take a press of the right button");
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .x = frame->editor.x + 60,
+                     .y = plot.y + 2 - R2D_SKELETONVIEW_ROW);
+    const unsigned int first = shown_read().graph_first;
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .x = frame->editor.x + 60,
+                     .y = plot.y + 2);
+    cli_check((first == 1u) && (shown_read().graph_first == 0u) && near(shown_read().plot[0], shown.plot[0]),
+              "a right drag of the names pans the rows, and the plot stays");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
 }
 
 // the press `index` at the place `x`, `y`, with the modifier keys `mods` and `clicks` presses in a row
@@ -1613,6 +1621,18 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, const char 
     (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .x = ruler_x, .y = row_y);
     cli_check((panned == from) && (shown_read().sheet_first == 0u) && (shown_read().sheet_from == from),
               "a drag back puts the columns and the rows back, and a move after the release pans nothing");
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .index = R2D_SKELETONVIEW_SHEET,
+                     .x = middle_x, .y = row_y);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .x = middle_x - (width / 16), .y = row_y,
+                     .mods = MOD_ALT);
+    const float wider = shown_read().sheet_across;
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .x = middle_x, .y = row_y,
+                     .mods = MOD_ALT);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    // a sixteenth of the width is one turn of the wheel
+    cli_check((wider > 2.18f) && (wider < 2.21f) && near(shown_read().sheet_across, 2.0f) &&
+                  near(shown_read().sheet_from, from),
+              "Alt with a right drag to the left zooms the columns out, and a drag back puts them back");
     const int bar_y = sheet_y + R2D_SKELETONVIEW_GAP + 1;
     int found = 0;
     view_looked(work, frame);
@@ -11508,7 +11528,7 @@ static void graph_dots_checked(Work *work, const WindowFrame *frame)
                                   "bone root.post length 8\nanimation sway\ntime 0\nroot.post.rotate(deg 0)\n"
                                   "root.post.translate(px 0 0)\nroot.post.scale(1 1)\ntime 1\n"
                                   "root.post.rotate(deg 9)\nroot.post.translate(px 3 5)\n"
-                                  "root.post.scale(2 3)\nend\n";
+                                  "root.post.scale(2 3)\ntime 2\nroot.post.rotate(deg 9)\nend\n";
     file_written("skel/porch.skeleton", s_porch);
     char key_text[NAME_MAX_LEN];
     const char *const key = view_opened("skel/porch.skeleton", key_text);
@@ -11545,6 +11565,13 @@ static void graph_dots_checked(Work *work, const WindowFrame *frame)
     cli_check(graph_dots(REDDO2D_TIMELINE_TRANSLATE, &row) == rotate,
               "a right press turns the dot of a property, and each other dot stays");
     (void)pressed(work, frame, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_DOPESHEET);
+    EMBED_CALL(r2d_skeleton_sheet.expanded, R2dSkeletonEditorCfg, .at = 1u);
+    const R2dSkeletonEditorShown sheet = shown_read();
+    const R2dSkeletonSheetRow *const turned = &sheet.sheet[2];
+    cli_check((sheet.sheet_rows == 5u) && (turned->timeline == REDDO2D_TIMELINE_ROTATE) && (turned->keys == 3u) &&
+                  (sheet.keys[turned->first].joins == 1u) && (sheet.keys[turned->first + 1u].joins == 0u) &&
+                  (sheet.keys[sheet.sheet[0].first].joins == 0u),
+              "a line joins two keys of a property whose values change, and the overview has no line");
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);

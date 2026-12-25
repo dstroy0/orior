@@ -405,6 +405,55 @@ static void stepped_checked(void)
               "with `stepped` each key holds up to the next one");
 }
 
+// 1 where a line joins the key `at` of the animation to the key `next`
+static int joined(unsigned int at, unsigned int next)
+{
+    return EMBED_CALL(reddo2d_dopesheet_clean.joined, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                      .from_read = &s_skeleton.keys[at], .to_read = &s_skeleton.keys[next]);
+}
+
+// A line joins two keys where the pose changes from the one to the other
+static void joined_checked(void)
+{
+    static const char s_joins[] = "animation nod\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 10)\n"
+                                  "root.a.attachment(box)\n"
+                                  "time 1\n"
+                                  "root.rotate(deg 10)\n"
+                                  "root.a.attachment(box)\n"
+                                  "time 2\n"
+                                  "root.rotate(deg 40)\n"
+                                  "end\n";
+    const unsigned int head = (unsigned int)sizeof(s_head) - 1u;
+    s_length = head + (unsigned int)sizeof(s_joins) - 1u;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = s_head, .cap = CHECK_TEXT);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text + head, .src = s_joins, .cap = CHECK_TEXT - head);
+    const int read = text_read();
+    unsigned int turns[3] = {0u};
+    unsigned int shows[2] = {0u};
+    unsigned int turn = 0u;
+    unsigned int show = 0u;
+    for (unsigned int at = 0u; read && (at < s_skeleton.count.keys); at += 1u)
+    {
+        const unsigned int timeline = s_skeleton.keys[at].timeline;
+        if ((timeline == REDDO2D_TIMELINE_ROTATE) && (turn < 3u))
+        {
+            turns[turn] = at;
+            turn += 1u;
+        }
+        if ((timeline == REDDO2D_TIMELINE_ATTACHMENT) && (show < 2u))
+        {
+            shows[show] = at;
+            show += 1u;
+        }
+    }
+    cli_check(read && (turn == 3u) && (show == 2u), "the keys of the joins read");
+    cli_check(!joined(turns[0], turns[1]) && joined(turns[1], turns[2]),
+              "a line joins two keys with two values, and no line joins two keys with one value");
+    cli_check(!joined(shows[0], shows[1]), "no line joins keys that have no transition");
+}
+
 int program_main(int count, char **words)
 {
     (void)count;
@@ -415,5 +464,6 @@ int program_main(int count, char **words)
     placed_checked();
     rate_checked();
     stepped_checked();
+    joined_checked();
     return cli_on_check();
 }

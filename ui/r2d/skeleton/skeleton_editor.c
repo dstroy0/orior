@@ -292,6 +292,9 @@ typedef struct
     float plot[4];
     int graph_auto;
     int plot_hold;
+    int rows_hold;
+    float rows_pressed;
+    unsigned int graph_first_held;
     float plot_held[4];
     float plot_pressed[2];
     int plot_boxing;
@@ -6712,6 +6715,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     skeleton_editor_paths_new_released();
     skeleton_editor_mesh_released();
     s_skeleton_editor.plot_hold = 0;
+    s_skeleton_editor.rows_hold = 0;
     s_skeleton_editor.sheet_hold = 0;
     skeleton_editor_timeline_released();
     EMBED_CALL(r2d_skeleton_audio.released, R2dSkeletonAudioCfg, .event = 0u);
@@ -15240,7 +15244,26 @@ void r2d_skeleton_graph_held(const R2dSkeletonEditorCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->plot_held, .src = editor->plot, .bytes = sizeof(editor->plot));
     editor->plot_pressed[0] = args->x;
     editor->plot_pressed[1] = args->y;
-    editor->plot_hold = 1;
+    editor->rows_pressed = args->row_place;
+    editor->graph_first_held = editor->graph_first;
+    editor->rows_hold = args->on != 0;
+    editor->plot_hold = args->on == 0;
+}
+
+// the rows of the Graph moved with the pointer to `place`, in rows down the names
+static void graph_rows_panned(float place)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    // a move of the pointer is a few hundred rows at most, far inside a long long
+    const long long steps = -(long long)arith_round_f32(place - editor->rows_pressed);
+    const unsigned int asked = EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = editor->graph,
+                                          .count = editor->graph_rows, .at = editor->graph_first_held, .steps = steps);
+    // past the last name, the row of the last name stays the first one on show
+    editor->graph_first =
+        (asked < editor->graph_rows)
+            ? asked
+            : EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = editor->graph,
+                         .count = editor->graph_rows, .at = asked, .steps = -1LL);
 }
 
 int r2d_skeleton_graph_panned(const R2dSkeletonEditorCfg *args)
@@ -15252,7 +15275,11 @@ int r2d_skeleton_graph_panned(const R2dSkeletonEditorCfg *args)
         editor->plot[axis] =
             editor->plot_held[axis] - ((places[axis] - editor->plot_pressed[axis]) * editor->plot_held[axis + 2u]);
     }
-    return editor->plot_hold;
+    if (editor->rows_hold)
+    {
+        graph_rows_panned(args->row_place);
+    }
+    return editor->plot_hold || editor->rows_hold;
 }
 
 int r2d_skeleton_graph_stretched(const R2dSkeletonEditorCfg *args)
@@ -15270,7 +15297,11 @@ int r2d_skeleton_graph_stretched(const R2dSkeletonEditorCfg *args)
         editor->plot[axis] = pressed - (editor->plot_pressed[axis] * room);
         editor->plot[axis + 2u] = room;
     }
-    return editor->plot_hold;
+    if (editor->rows_hold)
+    {
+        graph_rows_panned(args->row_place);
+    }
+    return editor->plot_hold || editor->rows_hold;
 }
 
 static void skeleton_editor_plot_swept(float frame, float value)
@@ -18371,6 +18402,8 @@ static void sheet_rows_put(const Reddo2dSkeleton *skeleton, unsigned int animati
     EMBED_CALL(r2d_skeleton_sheet_row.keyed, R2dSkeletonSheetRowCfg, .skeleton_read = skeleton, .keys_read = keys,
                .count = keys_count, .lines_read = editor->selection, .lines = editor->selections,
                .keys_out = editor->keys);
+    EMBED_CALL(r2d_skeleton_sheet_row.joined, R2dSkeletonSheetRowCfg, .skeleton_read = skeleton, .rows_read = rows,
+               .keys_read = keys, .count = rows_count, .keys_out = editor->keys);
     EMBED_CALL(r2d_skeleton_key_type.mixed, R2dSkeletonKeyTypeCfg, .rows_read = editor->sheet, .rows = rows_count,
                .keys_out = editor->keys, .keys = keys_count, .owner = g_skeleton_owner);
     editor->sheet_rows = rows_count;
@@ -18698,7 +18731,8 @@ void r2d_skeleton_sheet_zoomed(const R2dSkeletonEditorCfg *args)
 {
     R2dSkeletonSheetViewCfg read = sheet_view_read();
     read.column = args->x;
-    read.turns = args->rows;
+    // the wheel turns by a few rows at once, far inside the places of a float
+    read.turns = (float)args->rows;
     sheet_view_put(r2d_skeleton_sheet_view.zoomed(&read));
 }
 
@@ -18826,6 +18860,20 @@ int r2d_skeleton_sheet_panned(const R2dSkeletonEditorCfg *args)
     // the first row lies between 0 and the last row, inside an unsigned int
     EMBED_CALL(r2d_skeleton_sheet.scrolled, R2dSkeletonEditorCfg, .at = (first < 0LL) ? 0u : (unsigned int)first);
     return 1;
+}
+
+int r2d_skeleton_sheet_stretched(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (editor->sheet_hold)
+    {
+        R2dSkeletonSheetViewCfg read = sheet_view_read();
+        read.view = (R2dSkeletonSheetView){.from = editor->sheet_held[0], .across = editor->sheet_held[1]};
+        read.column = editor->sheet_held[0] + (editor->sheet_pressed[0] * editor->sheet_held[1]);
+        read.turns = (editor->sheet_pressed[0] - args->x) * PLOT_STRETCH;
+        sheet_view_put(r2d_skeleton_sheet_view.zoomed(&read));
+    }
+    return editor->sheet_hold;
 }
 
 void r2d_skeleton_sheet_current_turned(const R2dSkeletonEditorCfg *args)

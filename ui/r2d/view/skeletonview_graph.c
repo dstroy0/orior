@@ -141,6 +141,13 @@ EMBED_INLINE SkeletonviewPlotPlace graph_share(const SkeletonviewCtx *args)
                                    (float)(plot.y + plot.height - args->work->y) / down};
 }
 
+// the place y of `work` in rows down from the top of the names
+EMBED_INLINE float graph_row_place(const SkeletonviewCtx *args)
+{
+    // a place in the view is a few thousand pixels, far inside a float
+    return (float)(args->work->y - args->laid->names.y) / (float)((args->laid->row > 0) ? args->laid->row : 1);
+}
+
 unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -149,6 +156,12 @@ unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args)
     {
         EMBED_CALL(r2d_skeleton_graph.dotted, R2dSkeletonEditorCfg, .at = work->index - R2D_SKELETONVIEW_DOTS,
                    .adds = 1);
+        return WORK_TAKEN;
+    }
+    // a right drag of the names pans the rows up and down, as in Spine
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->laid->names, .x = work->x, .y = work->y))
+    {
+        EMBED_CALL(r2d_skeleton_graph.held, R2dSkeletonEditorCfg, .on = 1, .row_place = graph_row_place(args));
         return WORK_TAKEN;
     }
     if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->laid->keys, .x = work->x, .y = work->y))
@@ -182,8 +195,10 @@ int skeletonview_graph_dragged(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const SkeletonviewPlotPlace share = EMBED_CALL(graph_share, SkeletonviewCtx, .work = work, .laid = args->laid);
     return ((work->mods & MOD_ALT) != 0u)
-               ? EMBED_CALL(r2d_skeleton_graph.stretched, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value)
-               : EMBED_CALL(r2d_skeleton_graph.panned, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value);
+               ? EMBED_CALL(r2d_skeleton_graph.stretched, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value,
+                            .row_place = graph_row_place(args))
+               : EMBED_CALL(r2d_skeleton_graph.panned, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value,
+                            .row_place = graph_row_place(args));
 }
 
 // `value` put onto `line` with `places` places after the point, GRAPH_PLACES at most
