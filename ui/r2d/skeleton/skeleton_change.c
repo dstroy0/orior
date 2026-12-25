@@ -122,7 +122,11 @@ void r2d_skeleton_change_order(const Reddo2dSkeleton *skeleton, void *context)
     unsigned int order[REDDO2D_CONSTRAINTS] = {0u};
     const int resets = change->moved == REDDO2D_NONE;
     int ordered = count != 0u;
-    if (resets)
+    if (resets && (change->folder != NULL))
+    {
+        constraint_order_foldered(skeleton, change->folder, order);
+    }
+    else if (resets)
     {
         constraint_order_settled(skeleton, order);
     }

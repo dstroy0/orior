@@ -44,12 +44,14 @@ typedef struct
 } R2dSkeletonChangeBones;
 
 // A new order of the constraints: its run, the constraint that moves, and the one that it goes before. The last one is
-// REDDO2D_NONE for the end of the list. Both are REDDO2D_NONE for Reset
+// REDDO2D_NONE for the end of the list. Both are REDDO2D_NONE for Reset. `folder` is then the path of the folder that
+// Reset takes, with its last slash, and NULL for each constraint
 typedef struct
 {
     R2dSkeletonRun run;
     unsigned int moved;
     unsigned int before;
+    const char *folder;
 } R2dSkeletonChangeOrder;
 
 // An edit of the `count` sorted nodes at `nodes` of the kinds that take it. The node of the lead row of the selection

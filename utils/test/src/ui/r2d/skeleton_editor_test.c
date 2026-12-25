@@ -9814,6 +9814,73 @@ static int folder_deep(unsigned int kind, const char *name, unsigned int depth)
     return (row < shown_read().rows) && (shown_read().tree[row].depth == depth);
 }
 
+// a press of the middle button on the folder `name` of the tree, with `clicks` presses in a row, and its release
+static unsigned int folder_gathered(Work *work, const WindowFrame *frame, const char *name, unsigned int clicks)
+{
+    const unsigned int index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_FOLDER, name);
+    int x = 0;
+    int y = 0;
+    const int found = part_found(work, frame, index, &x, &y);
+    const unsigned int answer = found ? EMBED_CALL(window_work.middle_press, WorkCfg, .work = work, .frame = frame,
+                                                   .index = index, .x = x, .y = y, .clicks = clicks)
+                                      : WORK_NOTHING;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    return answer;
+}
+
+// 1 where the selection has the event `name`
+static int event_taken(const char *name)
+{
+    return shown_read().tree[tree_row_found(REDDO2D_TREE_EVENT, name)].taken != 0u;
+}
+
+// The middle button on a folder, and Reset of the order of the constraints in one
+static void drawer_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_drawer[] = "skeleton drawer\n"
+                                   "x -8\n"
+                                   "y -8\n"
+                                   "size 32 32\n"
+                                   "fps 10\n"
+                                   "bone root\n"
+                                   "bone root.arm length 8\n"
+                                   "bone root.aim\n"
+                                   "event step\n"
+                                   "event attacks/hit\n"
+                                   "event attacks/heavy/slam\n"
+                                   "event attacks/swing\n"
+                                   "ik legs/reach bones root.arm target root.aim order 0\n"
+                                   "ik near bones root.arm target root.aim order 1\n"
+                                   "transform legs/lead bones root.aim target root order 2\n";
+    file_written("skel/drawer.skeleton", s_drawer);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/drawer.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/drawer.skeleton", s_drawer, 1ULL);
+    (void)editor_stepped(key, "skel/drawer.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    drawn(raster, work, frame, palette);
+    (void)loom_pressed(work, frame, REDDO2D_TREE_EVENT, "step", 1u);
+    cli_check((folder_gathered(work, frame, "attacks", 1u) == WORK_CURSOR) && event_taken("attacks/hit") &&
+                  event_taken("attacks/swing") && !event_taken("attacks/heavy/slam") && !event_taken("step"),
+              "a press of the middle button on a folder selects the records in it");
+    cli_check((folder_gathered(work, frame, "attacks", 2u) == WORK_CURSOR) && event_taken("attacks/hit") &&
+                  event_taken("attacks/swing") && event_taken("attacks/heavy/slam"),
+              "a double press selects the records of its folders too");
+    (void)loom_pressed(work, frame, REDDO2D_TREE_FOLDER, "legs", 1u);
+    cli_check((pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "ik legs/reach bones root.arm target root.aim order 2\n") &&
+                  view_holds(key, "ik near bones root.arm target root.aim order 1\n") &&
+                  view_holds(key, "transform legs/lead bones root.aim target root order 0\n"),
+              "Reset of a folder of constraints changes the order in the folder");
+    cli_check((shown_read().picked_row < shown_read().rows) &&
+                  (shown_read().tree[shown_read().picked_row].kind == REDDO2D_TREE_FOLDER),
+              "and the folder stays the pick");
+    arm_undone(work, frame, key);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // The folders of the tree, as Spine has them. New Folder, Rename, Duplicate and Delete each change the names of the
 // records in the folder. A drag puts a record into another folder, and a new record goes into the picked one
 static void folders_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
@@ -11286,6 +11353,7 @@ int program_main(int word_count, char **words)
     constraints_checked(&raster, &work, &frame, palette);
     simulate_checked(&raster, &work, &frame, palette);
     folders_checked(&raster, &work, &frame, palette);
+    drawer_checked(&raster, &work, &frame, palette);
     wardrobe_checked(&raster, &work, &frame, palette);
     choose_checked(&raster, &work, &frame, palette);
     settings_checked(&raster, &work, &frame, palette);

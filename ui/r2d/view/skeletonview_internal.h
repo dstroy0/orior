@@ -635,6 +635,9 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args);
 // The press on the row `at` of the tree. Set Parent and Add to Skin take it while one of them is on. Else it picks the
 // row and puts the cursor on its statement
 unsigned int skeletonview_row_press(const SkeletonviewCtx *args);
+// The press of the middle button on the row `at` of the tree. On a folder it selects the records in it, and a double
+// press selects those of its folders too. WORK_PASSED for another row (skeletonview_outlines.c)
+unsigned int skeletonview_row_middle_press(const SkeletonviewCtx *args);
 // The tree shows the row of the bone at the cursor of the text `key`. A press in the viewport does this, as the
 // Hierarchy of Unity shows a pick of the Scene. The closed rows over it open, and the tree scrolls to it where it is
 // out of view (skeletonview_bones.c)

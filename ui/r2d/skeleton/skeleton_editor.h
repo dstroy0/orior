@@ -1790,6 +1790,9 @@ void r2d_skeleton_tree_closed(const R2dSkeletonEditorCfg *args);
 // The answer is the line from 1 that the cursor of the text takes, or 0 for an empty selection (skeleton_editor.c)
 unsigned int r2d_skeleton_tree_added(const R2dSkeletonEditorCfg *args);
 unsigned int r2d_skeleton_tree_ranged(const R2dSkeletonEditorCfg *args);
+// The records of the folder of the row `at` as the new selection. With `every` at 1 those of the folders in it go in
+// too. The answer is the line from 1 that the cursor of the text takes, or 0 where the row has none (skeleton_editor.c)
+unsigned int r2d_skeleton_tree_gathered(const R2dSkeletonEditorCfg *args);
 // The selection ended. The active animation stays, and it is then not the selection (skeleton_editor.c)
 void r2d_skeleton_tree_deselected(const R2dSkeletonEditorCfg *args);
 // The nodes of the type `at` of R2D_SKELETON_RELATED_* that the selection belongs to or uses, as the new selection. The
@@ -1813,14 +1816,15 @@ typedef struct
     void (*closed)(const R2dSkeletonEditorCfg *args);
     unsigned int (*added)(const R2dSkeletonEditorCfg *args);
     unsigned int (*ranged)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*gathered)(const R2dSkeletonEditorCfg *args);
     void (*deselected)(const R2dSkeletonEditorCfg *args);
     unsigned int (*linked)(const R2dSkeletonEditorCfg *args);
     int (*exported)(const R2dSkeletonEditorCfg *args);
     int (*foldered)(const R2dSkeletonEditorCfg *args);
     int (*dropped)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonTreeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, deselected, linked, exported,
-                   foldered, dropped);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, gathered, deselected, linked,
+                   exported, foldered, dropped);
 EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .opened = r2d_skeleton_tree_opened,
     .turned = r2d_skeleton_tree_turned,
@@ -1828,6 +1832,7 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .closed = r2d_skeleton_tree_closed,
     .added = r2d_skeleton_tree_added,
     .ranged = r2d_skeleton_tree_ranged,
+    .gathered = r2d_skeleton_tree_gathered,
     .deselected = r2d_skeleton_tree_deselected,
     .linked = r2d_skeleton_tree_linked,
     .exported = r2d_skeleton_tree_exported,
@@ -2091,7 +2096,7 @@ int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args);
 // The constraint of the row `at` under Constraints put into the gap over the row `to`, in setup mode. The row after the
 // last one of the group is the end of the list. The constraint goes into the folder of the gap, and `part` is the depth
 // of the pointer there (skeleton_folder.h). 1 where the text changed (skeleton_editor.c). The next one is Reset, in
-// that file too
+// that file too. With a folder as the pick, Reset takes the constraints of the folder alone
 int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args);
 // Copy of the settings of the picked constraint, 1 where there is one. With `on` 0 the copy goes, as another copy is

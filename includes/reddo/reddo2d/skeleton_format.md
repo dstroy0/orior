@@ -900,6 +900,9 @@ a slash makes a folder in a folder. The other edits of a folder work on each rec
 | Duplicate | copies the records into a new folder, where they keep their names |
 | Delete | deletes the records |
 | New Skin, New Event, New Animation | puts the new record into the folder |
+| Reset | puts the constraints of the folder in the order that fits them, in setup mode |
+
+A press of the middle button on a folder selects the records in it. A double press selects those of its folders too.
 
 A drag puts a skin, an event, an animation or a folder onto a folder, or onto a record in it. A drop on the group takes
 it out of its folders. A constraint goes into the gap that shows a line. At the end of a folder the gap is in the folder,

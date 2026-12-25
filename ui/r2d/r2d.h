@@ -161,6 +161,7 @@ typedef struct
     unsigned int held;
     R2dSkeletonEditorShown shown;
     unsigned int clicks;
+    unsigned int clicked_button;
     int clicked_x;
     int clicked_y;
     unsigned long long double_click_deadline_ms;

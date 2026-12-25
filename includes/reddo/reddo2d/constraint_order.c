@@ -6,6 +6,7 @@
 // their order
 #include "constraint_order.h"
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 // a constraint and its `order`, for the sort
@@ -112,6 +113,36 @@ void constraint_order_settled(const Reddo2dSkeleton *skeleton, unsigned int *ord
         const unsigned int next = (ready != REDDO2D_NONE) ? ready : first;
         order_out[put] = now[next];
         left &= ~(1ULL << next);
+    }
+}
+
+// 1 where the constraint `constraint` of `skeleton` stands in the folder `folder`
+static int constraint_foldered(const Reddo2dSkeleton *skeleton, unsigned int constraint, const char *folder)
+{
+    return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = skeleton->constraints[constraint].name, .other = folder,
+                      .cap = REDDO2D_CHAIN_BYTES) != EMBED_FALSE;
+}
+
+void constraint_order_foldered(const Reddo2dSkeleton *skeleton, const char *folder, unsigned int *order_out)
+{
+    const unsigned int count = skeleton->count.constraints;
+    unsigned int settled[REDDO2D_CONSTRAINTS];
+    constraint_order_read(skeleton, order_out);
+    constraint_order_settled(skeleton, settled);
+    // both orders have the same constraints of the folder, and thus each place of one has an entry of the other
+    unsigned int next = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (!constraint_foldered(skeleton, order_out[at], folder))
+        {
+            continue;
+        }
+        while ((next < count) && !constraint_foldered(skeleton, settled[next], folder))
+        {
+            next += 1u;
+        }
+        order_out[at] = (next < count) ? settled[next] : order_out[at];
+        next += 1u;
     }
 }
 

@@ -12,6 +12,9 @@ void constraint_order_read(const Reddo2dSkeleton *skeleton, unsigned int *order_
 // The order that Reset gives. A constraint goes after each one that moves its target, or a bone over one of its bones.
 // Constraints with no such tie keep their order
 void constraint_order_settled(const Reddo2dSkeleton *skeleton, unsigned int *order_out);
+// The order that Reset gives to the constraints of the folder `folder`, a path with its last slash. They share the
+// places that they have now, and each other constraint keeps its place
+void constraint_order_foldered(const Reddo2dSkeleton *skeleton, const char *folder, unsigned int *order_out);
 // The constraint `moved` put before the constraint `before` in the `count` ones of `order`, at the end for one that is
 // not there. 1, or 0 where `order` does not hold `moved`
 int constraint_order_moved(unsigned int *order, unsigned int count, unsigned int moved, unsigned int before);

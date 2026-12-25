@@ -1246,6 +1246,7 @@ static void folder_gap_read(const R2dSkeletonEditorCfg *args, char *path);
 static int folder_dragged(const char *key, const unsigned int *nodes, unsigned int count, const char *from,
                           const char *to, int moved);
 static int folder_picked(void);
+static void folder_path_picked(unsigned int records, const char *path);
 static unsigned int fold_place(unsigned int row);
 // The pick of the row `at` of the tree: a bone or a constraint, or none (skeleton_editor.c)
 static void skeleton_editor_link_picked(unsigned int at);
@@ -5632,8 +5633,19 @@ unsigned int r2d_skeleton_constraint_noted(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args)
 {
-    R2dSkeletonChangeOrder ordered = {.moved = REDDO2D_NONE, .before = REDDO2D_NONE};
-    return ordered_put(args->key, &ordered);
+    const int folder = folder_picked();
+    char path[REDDO2D_CHAIN_BYTES] = "";
+    if (folder)
+    {
+        folder_path(s_skeleton_editor.folder_row, path);
+    }
+    R2dSkeletonChangeOrder ordered = {.moved = REDDO2D_NONE, .before = REDDO2D_NONE, .folder = folder ? path : NULL};
+    const int changed = ordered_put(args->key, &ordered);
+    if (folder && changed)
+    {
+        folder_path_picked(REDDO2D_TREE_CONSTRAINT, path);
+    }
+    return changed;
 }
 
 // Several constraints as the selection, as in Spine. The last one in shows its properties, and a paste of settings goes
@@ -13526,6 +13538,47 @@ unsigned int r2d_skeleton_tree_ranged(const R2dSkeletonEditorCfg *args)
     return rows_led(from, lead);
 }
 
+unsigned int r2d_skeleton_tree_gathered(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((args->at >= editor->rows) || (editor->tree[args->at].kind != REDDO2D_TREE_FOLDER))
+    {
+        return 0u;
+    }
+    const unsigned int depth = editor->tree[args->at].depth;
+    unsigned int *const nodes =
+        g_platform_guard->temporary_buf_alloc(((size_t)editor->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
+    if (nodes == NULL)
+    {
+        return 0u;
+    }
+    unsigned int count = 0u;
+    unsigned int first = editor->rows;
+    for (unsigned int row = args->at + 1u; (row < editor->rows) && (editor->tree[row].depth > depth); row += 1u)
+    {
+        const int goes = (editor->tree[row].kind == editor->tree[args->at].records) &&
+                         (args->every || (editor->tree[row].depth == (depth + 1u)));
+        nodes[count] = tree_row_node(row);
+        first = (goes && (count == 0u)) ? row : first;
+        count += goes ? 1u : 0u;
+    }
+    unsigned int line = 0u;
+    if (count != 0u)
+    {
+        const unsigned int lead = rows_lead_kept();
+        picks_emptied();
+        skeleton_editor_rows_emptied();
+        s_constraint_picks.picks = 0ULL;
+        skeleton_editor_nodes_put(nodes,
+                                  EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = nodes,
+                                             .count = count, .owner = g_skeleton_owner),
+                                  1);
+        line = rows_led(first, lead);
+    }
+    g_platform_guard->buf_release(nodes, g_skeleton_owner);
+    return line;
+}
+
 // Find and replace of Spine over the names of the nodes, or over the paths of the images. Each change of the pane finds
 // the matches again from the text of the view (skeleton_replace.c)
 
@@ -18341,7 +18394,11 @@ static unsigned int skeleton_editor_properties(void)
             [REDDO2D_TREE_SKIN] = R2D_SKELETON_PROPERTIES_SKINS,
             [REDDO2D_TREE_EVENT] = R2D_SKELETON_PROPERTIES_EVENTS,
             [REDDO2D_TREE_ANIMATION] = R2D_SKELETON_PROPERTIES_ANIMATIONS};
-        return s_folders[editor->tree[editor->folder_row].records % REDDO2D_TREE_KINDS];
+        const unsigned int records = editor->tree[editor->folder_row].records;
+        // Reset of a folder of constraints is an edit of setup mode
+        return ((records == REDDO2D_TREE_CONSTRAINT) && (editor->mode == R2D_SKELETON_EDITOR_SETUP))
+                   ? R2D_SKELETON_PROPERTIES_CONSTRAINTS
+                   : s_folders[records % REDDO2D_TREE_KINDS];
     }
     if (editor->group_picked == REDDO2D_TREE_SKINS)
     {

@@ -701,15 +701,18 @@ static int r2d_closed(R2d *r2d)
     return 1;
 }
 
-// The presses in a row counted at the press `input`. A press within the time of a double press of the last, and near
-// its place, counts up. Each other press counts 1. The count copies the one of tab (ui/gui/src/window_internal.h)
+// The presses in a row counted at the press `input`. A press of the button of the last one counts up within the time of
+// a double press and near its place. Each other press counts 1. The count copies the one of tab
+// (ui/gui/src/window_internal.h)
 static void r2d_clicks_counted(R2d *r2d, const Input *input)
 {
     const unsigned long long now_ms = clock_milliseconds();
     const int adjacent =
         ((input->x - r2d->clicked_x) <= R2D_CLICK_ADJACENT) && ((r2d->clicked_x - input->x) <= R2D_CLICK_ADJACENT) &&
         ((input->y - r2d->clicked_y) <= R2D_CLICK_ADJACENT) && ((r2d->clicked_y - input->y) <= R2D_CLICK_ADJACENT);
-    r2d->clicks = ((now_ms <= r2d->double_click_deadline_ms) && adjacent) ? (r2d->clicks + 1u) : 1u;
+    const int again = adjacent && (input->button == r2d->clicked_button);
+    r2d->clicks = ((now_ms <= r2d->double_click_deadline_ms) && again) ? (r2d->clicks + 1u) : 1u;
+    r2d->clicked_button = input->button;
     r2d->double_click_deadline_ms = now_ms + R2D_DOUBLE_CLICK_MS;
     r2d->clicked_x = input->x;
     r2d->clicked_y = input->y;
@@ -755,9 +758,10 @@ static void r2d_pressed(R2d *r2d, const Input *input)
     }
     if (input->button == BUTTON_MIDDLE)
     {
+        r2d_clicks_counted(r2d, input);
         const unsigned int answer =
             EMBED_CALL(window_work.middle_press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .index = index,
-                       .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
+                       .x = input->x, .y = input->y, .mods = input->mods, .clicks = r2d->clicks);
         r2d->held = (answer != WORK_PASSED) ? R2D_HELD_MIDDLE : R2D_HELD_NONE;
         return;
     }

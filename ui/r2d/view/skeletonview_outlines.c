@@ -308,6 +308,26 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args)
     return EMBED_CALL(keyed, R2dSkeletonEditorCfg, .key = shown->key, .at = row) ? WORK_EDITED : WORK_TAKEN;
 }
 
+unsigned int skeletonview_row_middle_press(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    // the modes that take a row for themselves keep the selection
+    if ((args->at >= shown->rows) || (shown->tree[args->at].kind != REDDO2D_TREE_FOLDER) ||
+        (shown->skin_adding != 0u) || (shown->parenting != 0u) || (shown->weights.mode != R2D_SKELETON_WEIGHTS_IDLE))
+    {
+        return WORK_PASSED;
+    }
+    const unsigned int line =
+        EMBED_CALL(r2d_skeleton_tree.gathered, R2dSkeletonEditorCfg, .at = args->at, .every = args->work->clicks >= 2u);
+    if (line == 0u)
+    {
+        return WORK_TAKEN;
+    }
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);
+    return WORK_CURSOR;
+}
+
 unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;

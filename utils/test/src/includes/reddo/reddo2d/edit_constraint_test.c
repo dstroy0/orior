@@ -157,6 +157,19 @@ static void order_checked(void)
               "constraints apply by `order`, and one with no `order` has 0");
     cli_check(read && (settled[0] == 1u) && (settled[1] == 0u) && (settled[2] == 2u),
               "Reset puts a constraint after those that move its target or a bone over its bones");
+    static const char s_foldered[] =
+        CHECK_HEAD "ik legs/a bones root.arm target \"far goal\" order 0\ntransform legs/b bones \"far goal\" "
+                   "target root order 2\nphysics c bone root.arm.palm order 1\n" CHECK_TAIL;
+    const int nested = text_read(s_foldered, sizeof(s_foldered) - 1u);
+    if (nested)
+    {
+        constraint_order_foldered(&s_skeleton, "legs/", now);
+        constraint_order_foldered(&s_skeleton, "arms/", settled);
+    }
+    cli_check(nested && (now[0] == 1u) && (now[1] == 2u) && (now[2] == 0u),
+              "Reset of a folder changes the places of its constraints alone");
+    cli_check(nested && (settled[0] == 0u) && (settled[1] == 2u) && (settled[2] == 1u),
+              "Reset of a folder with no constraint changes nothing");
     static const unsigned int s_reset[3] = {1u, 0u, 2u};
     static const unsigned int s_lines[3] = {0u, 1u, 2u};
     static const unsigned int s_twice[3] = {1u, 1u, 2u};

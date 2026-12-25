@@ -825,12 +825,18 @@ static void skeletonview_pointed(const WorkCfg *args)
                .at = inside ? 1u : 0u);
 }
 
-// a press of the middle button in the viewport begins a box, as in Spine, and the view passes it elsewhere
+// A press of the middle button in the viewport begins a box, as in Spine. On a folder of the tree it selects the
+// records in it. The view passes it elsewhere
 static unsigned int skeletonview_middle_press(const WorkCfg *args)
 {
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    if ((args->index >= R2D_SKELETONVIEW_ROWS) && (args->index < R2D_SKELETONVIEW_SHEET))
+    {
+        return EMBED_CALL(skeletonview_row_middle_press, SkeletonviewCtx, .work = args, .shown = &shown,
+                          .at = args->index - R2D_SKELETONVIEW_ROWS);
+    }
     return EMBED_CALL(skeletonview_viewport_boxed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
 }
 
