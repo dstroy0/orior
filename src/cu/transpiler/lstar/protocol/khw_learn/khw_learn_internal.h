@@ -5,18 +5,18 @@
 // from another.
 #ifndef KHW_LEARN_INTERNAL_H
 #define KHW_LEARN_INTERNAL_H
+#include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../../../../../../includes/file_defs/khw/khw_write/khw_write.h"
+#include "../../../../../../includes/file_defs/krf/krf.h"
+#include "../../../../../../includes/file_defs/ksc/ksc.h"
+#include "../../../vendor_bin_layouts/container_layout.h"
 #include "../gate/survivors.h"
 #include "../order/scheduler.h"
 #include "../query/answer_read.h"
 #include "../teacher/run_channel.h"
+#include "endian/endian.h"
 #include "frame_relation.h"
 #include "wide_relation.h"
-#include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
-#include "../../../../../../includes/file_defs/krf/krf.h"
-#include "../../../../../../includes/file_defs/ksc/ksc.h"
-#include "../../../vendor_bin_layouts/container_layout.h"
-#include "endian/endian.h"
 
 // the max places a kernel's code contains, and the bytes of one instruction
 #define KHW_PLACES 256u
@@ -327,11 +327,11 @@ int khw_krs_form_added(const char *ruleset, size_t size, const char *fixed, size
 int khw_forms_composed(const char *ruleset, size_t size, const char *fixed, size_t fixed_size,
                        const KhwComposedForm *forms, unsigned int form_count, char (*texts)[KHW_COMPOSED_TEXT_BYTES],
                        unsigned int text_count);
-// The texts `texts`, `count` of them, assembled by the vendor's writer against the gate's file, as the identity has
-// them assembled (identity/assembled.cu). The code of each goes in pieces[text], and its count of places in
-// places[text]. The result is 1, or 0 where the writer did not assemble every text, or a text passes
+// The texts `texts`, `count` of them, assembled by the vendor's writer `writer` against the gate's file, as the
+// identity has them assembled (identity/assembled.cu). The code of each goes in pieces[text], and its count of places
+// in places[text]. The result is 1, or 0 where the writer did not assemble every text, or a text passes
 // KHW_COMPOSED_PLACES
-int khw_texts_assembled(char (*texts)[KHW_COMPOSED_TEXT_BYTES], unsigned int count,
+int khw_texts_assembled(const KhwVendorWriter *writer, char (*texts)[KHW_COMPOSED_TEXT_BYTES], unsigned int count,
                         unsigned char (*pieces)[KHW_COMPOSED_PLACES * KHW_INSTRUCTION], unsigned int *places);
 // the texts of a stale question from the forms of `ruleset` and the fixed registers of `fixed`, each in
 // texts[KhwStaleText]. The result is 1, or 0 where a form does not fill or a text passes its room

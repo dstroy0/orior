@@ -34,18 +34,6 @@
 #include "verba_scribo/verba_scribo.h"
 #include "wide_relation.h"
 
-// the path that the program writes the file to, and the part named in it. Then the container layout and the table of
-// the vendor that the writer of the vendor gets, and the writer of the vendor itself
-static const char *s_path;
-
-static const char *s_part;
-
-static const char *s_layout;
-
-static const char *s_mnemonics;
-
-static const char *s_machine_writer;
-
 void khw_run_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int last,
                    unsigned long long value);
 

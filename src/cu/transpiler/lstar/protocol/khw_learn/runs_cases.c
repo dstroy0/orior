@@ -250,13 +250,14 @@ int khw_run_answer(const char *ksc, const char *question, unsigned long long *va
     return answered;
 }
 
-// The writer of the vendor, run through the interface in `mode` (vendor_writer_run.h). It gets the part, the file to
-// write, the container layout, the table of the vendor and the answers file.
+// The writer of the vendor in `writer`, run through the interface in `mode` (vendor_writer_run.h). It gets the part,
+// the file to write, the container layout, the table of the vendor and the answers file.
 // Its output goes to the run as KHW_MACHINE_NAME. A clean run records what the mode left at the machine file
 // (khw_machine_arranged). The result is 1 where it ended clean
-int khw_vendor_run(const char *mode, const char *answers)
+int khw_vendor_run(const KhwVendorWriter *writer, const char *mode, const char *answers)
 {
-    const char *const command[] = {s_machine_writer, s_part, s_path, s_layout, s_mnemonics, answers, mode, NULL};
+    const char *const command[] = {writer->machine_writer, writer->part, writer->path, writer->layout,
+                                   writer->mnemonics,      answers,      mode,         NULL};
     const int clean = vendor_writer_run(command, KHW_MACHINE_NAME, "khw_write", mode);
     if (clean)
     {

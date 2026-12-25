@@ -88,6 +88,11 @@ static int khw_forms_work_written(void);
 static int khw_forms_left_written(const KhwLeft *left, unsigned int count);
 static unsigned int khw_forms_read(const char *name);
 
+// the texts that the writer of the vendor gets, from the command line. Then the layout table of the instruction word,
+// whose fields the .ksc of the part gets (sass_nvidia.tsv)
+static KhwVendorWriter s_writer;
+static const char *s_fields;
+
 // the forms the part answered for, each with the relation it answered
 static KhwAnswered s_named[KHW_FORMS];
 
@@ -249,12 +254,12 @@ static int khw_learn_run(int count, char **word)
         }
         return 2;
     }
-    s_part = word[1];
-    s_path = word[2];
-    s_layout = word[3];
-    s_mnemonics = word[4];
+    s_writer.part = word[1];
+    s_writer.path = word[2];
+    s_writer.layout = word[3];
+    s_writer.mnemonics = word[4];
     s_fields = word[5];
-    s_machine_writer = word[6];
+    s_writer.machine_writer = word[6];
     // [<rounds>]. Two options serve a dry run away from the part:
     //   - [--position <n>] gives the position whose questions go to the disassembler of the vendor;
     //   - [--forms <name>] gives the blob of the run that holds the forms that a prior run learned. The program starts
@@ -377,11 +382,11 @@ static int khw_learn_run(int count, char **word)
     // the carrier reads the questions of every round against them. The machine file that the pass finds is kept first.
     // A pass that finds none writes the first one. A pass whose run did not take the found file stops, because its
     // final run would lose the forms of that file
-    if (khw_machine_kept(s_path) < 0)
+    if (khw_machine_kept(s_writer.path) < 0)
     {
         return 1;
     }
-    if (!khw_vendor_run("gate", KHW_FORMS_NAME))
+    if (!khw_vendor_run(&s_writer, "gate", KHW_FORMS_NAME))
     {
         return 1;
     }
@@ -400,12 +405,13 @@ static int khw_learn_run(int count, char **word)
     // R beside the machine file, its .kqr. Thus the program puts no question to the part again that the part answered
     char record[1024];
     const size_t stem =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_path, .cap = PLATFORM_TEXT_TO_TERMINATOR) -
-        (((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_path, .cap = PLATFORM_TEXT_TO_TERMINATOR) > 4u) &&
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_writer.path, .cap = PLATFORM_TEXT_TO_TERMINATOR) -
+        (((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_writer.path, .cap = PLATFORM_TEXT_TO_TERMINATOR) > 4u) &&
           (EMBED_CALL(
               cellul.eq, CatenaFinitaCfg,
-              .src = s_path +
-                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_path, .cap = PLATFORM_TEXT_TO_TERMINATOR) - 4u,
+              .src = s_writer.path +
+                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_writer.path, .cap = PLATFORM_TEXT_TO_TERMINATOR) -
+                     4u,
               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".khw", .ci = EMBED_FALSE)))
              ? 4u
              : 0u);
@@ -413,7 +419,7 @@ static int khw_learn_run(int count, char **word)
     char reach[1024];
     {
         VerbaLinea buffer_line = mmgr_line_over(reach, sizeof(reach));
-        mmgr_line_put_max(&buffer_line, s_path, (size_t)((int)stem));
+        mmgr_line_put_max(&buffer_line, s_writer.path, (size_t)((int)stem));
         mmgr_line_put(&buffer_line, ".ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -423,7 +429,7 @@ static int khw_learn_run(int count, char **word)
         mmgr_line_put(&buffer_line, reach);
         (void)mmgr_line_finish(&buffer_line);
     }
-    khw_fields_written(reach);
+    khw_fields_written(reach, s_fields);
     if (!run_channel_registers_past(reach))
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -436,11 +442,11 @@ static int khw_learn_run(int count, char **word)
     }
     {
         VerbaLinea buffer_line = mmgr_line_over(record, sizeof(record));
-        mmgr_line_put_max(&buffer_line, s_path, (size_t)((int)stem));
+        mmgr_line_put_max(&buffer_line, s_writer.path, (size_t)((int)stem));
         mmgr_line_put(&buffer_line, ".kqr");
         (void)mmgr_line_finish(&buffer_line);
     }
-    if (!run_channel_record(record, s_part, "khw_write"))
+    if (!run_channel_record(record, s_writer.part, "khw_write"))
     {
         run_channel_close();
         return 1;
@@ -656,7 +662,7 @@ static int khw_learn_run(int count, char **word)
             char krs_path[1024];
             {
                 VerbaLinea buffer_line = mmgr_line_over(krs_path, sizeof(krs_path));
-                mmgr_line_put_max(&buffer_line, s_path, (size_t)((int)stem));
+                mmgr_line_put_max(&buffer_line, s_writer.path, (size_t)((int)stem));
                 mmgr_line_put(&buffer_line, ".krs");
                 (void)mmgr_line_finish(&buffer_line);
             }
@@ -676,18 +682,18 @@ static int khw_learn_run(int count, char **word)
             char ksc_path[1024];
             {
                 VerbaLinea buffer_line = mmgr_line_over(ksc_path, sizeof(ksc_path));
-                mmgr_line_put_max(&buffer_line, s_path, (size_t)((int)stem));
+                mmgr_line_put_max(&buffer_line, s_writer.path, (size_t)((int)stem));
                 mmgr_line_put(&buffer_line, ".ksc");
                 (void)mmgr_line_finish(&buffer_line);
             }
-            if (!khw_answers_written() || !khw_vendor_run("costs", KHW_FORMS_NAME))
+            if (!khw_answers_written() || !khw_vendor_run(&s_writer, "costs", KHW_FORMS_NAME))
             {
                 run_channel_close();
                 return 1;
             }
             const unsigned int timed = khw_costs_queried(ksc_path);
             run_channel_close();
-            if (!khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
+            if (!khw_answers_written() || !khw_vendor_run(&s_writer, "final", KHW_FORMS_NAME))
             {
                 return 1;
             }
@@ -749,7 +755,7 @@ static int khw_learn_run(int count, char **word)
         khw_plan_passed("registers", settings);
         const unsigned int fields_turned = khw_fields_registers(s_forms, placed);
         run_channel_close();
-        if (!khw_forms_work_written() || !khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
+        if (!khw_forms_work_written() || !khw_answers_written() || !khw_vendor_run(&s_writer, "final", KHW_FORMS_NAME))
         {
             return 1;
         }
@@ -760,7 +766,7 @@ static int khw_learn_run(int count, char **word)
             mmgr_line_put(output_line, " form(s) classified, ");
             mmgr_line_decimal(output_line, s_query_count, 1u);
             mmgr_line_put(output_line, " queries; ");
-            mmgr_line_put(output_line, s_path);
+            mmgr_line_put(output_line, s_writer.path);
             mmgr_line_put(output_line, " names what the part has answered for");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -919,7 +925,7 @@ static int khw_learn_run(int count, char **word)
     }
     run_channel_close();
     // the forms the part answered written out, and the vendor's writer run once more to name them and arrange the file
-    if (!khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "final", KHW_FORMS_NAME))
     {
         return 1;
     }
@@ -940,11 +946,11 @@ static int khw_learn_run(int count, char **word)
 int program_main(int count, char **word)
 {
     const int ended = khw_learn_run(count, word);
-    if (!khw_machine_settled(s_path))
+    if (!khw_machine_settled(s_writer.path))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  khw_write: ");
-        mmgr_line_put(output_line, s_path);
+        mmgr_line_put(output_line, s_writer.path);
         mmgr_line_put(output_line, " could not be filed again as the pass found it");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -3874,7 +3880,7 @@ static int khw_branch_composed(const char *ruleset, size_t ruleset_size, const c
         platform_line_out_ended();
         return 0;
     }
-    if (!khw_texts_assembled(s_texts, KHW_BRANCH_TEXTS, s_branch_piece, s_branch_places))
+    if (!khw_texts_assembled(&s_writer, s_texts, KHW_BRANCH_TEXTS, s_branch_piece, s_branch_places))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  branch: the vendor's writer did not assemble the texts (" ASSEMBLED_BLOB_REASON
@@ -4015,7 +4021,7 @@ static int khw_branch_run(const char *ksc_path, const char *krs_path, const char
         s_names += 1u;
         named += 1u;
     }
-    if (!khw_answers_written() || !khw_vendor_run("costs", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "costs", KHW_FORMS_NAME))
     {
         s_names = working;
         run_channel_close();
@@ -4027,7 +4033,7 @@ static int khw_branch_run(const char *ksc_path, const char *krs_path, const char
     s_names = working;
     // where the part answered as the `measuring_stick` says, the final mode writes the branch form
     const int put = agreed && khw_branch_named();
-    if (!khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "final", KHW_FORMS_NAME))
     {
         return 1;
     }
@@ -4144,7 +4150,7 @@ static unsigned int khw_costs_queried(const char *path)
     unsigned long long machine_size = 0ULL;
     char machine_name[QRY_NAME_MAX_LEN + 1u];
     const size_t named =
-        qry_member_file_name(s_path, machine_name, sizeof(machine_name))
+        qry_member_file_name(s_writer.path, machine_name, sizeof(machine_name))
             ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_name, .cap = PLATFORM_TEXT_TO_TERMINATOR)
             : 0u;
     unsigned long long read_at = 0ULL;
@@ -4163,7 +4169,7 @@ static unsigned int khw_costs_queried(const char *path)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  khw_write: the run carried no ");
-            mmgr_line_put(output_line, s_path);
+            mmgr_line_put(output_line, s_writer.path);
             mmgr_line_put(output_line, " in, and no form is timed");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -4399,7 +4405,7 @@ int khw_kernel_read(void)
         return 0;
     }
     const unsigned long long before = qry_member_rings_settled();
-    if (!khw_vendor_run("kernel", KERNEL_BLOB_NAME))
+    if (!khw_vendor_run(&s_writer, "kernel", KERNEL_BLOB_NAME))
     {
         return 0;
     }
@@ -5504,7 +5510,7 @@ static int khw_late_composed(const char *ruleset, size_t ruleset_size, const cha
         platform_line_out_ended();
         return 0;
     }
-    if (!khw_texts_assembled(s_texts, KHW_LATE_TEXTS, s_late_piece, s_late_places))
+    if (!khw_texts_assembled(&s_writer, s_texts, KHW_LATE_TEXTS, s_late_piece, s_late_places))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  late: the vendor's writer did not assemble the texts of ");
@@ -5614,7 +5620,7 @@ static int khw_late_run(const char *ksc_path, const char *krs_path, const char *
         s_names += 1u;
         named += 1u;
     }
-    if (!khw_answers_written() || !khw_vendor_run("costs", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "costs", KHW_FORMS_NAME))
     {
         s_names = working;
         run_channel_close();
@@ -5623,7 +5629,7 @@ static int khw_late_run(const char *ksc_path, const char *krs_path, const char *
     const unsigned int rows = khw_late_queried(ksc_path, krs_path, schema_path);
     run_channel_close();
     s_names = working;
-    if (!khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "final", KHW_FORMS_NAME))
     {
         return 1;
     }
@@ -5738,7 +5744,7 @@ static int khw_reach_composed(const char *ruleset, size_t ruleset_size, const ch
         platform_line_out_ended();
         return 0;
     }
-    if (!khw_texts_assembled(s_texts, KHW_REACH_TEXTS, s_reach_piece, s_reach_places))
+    if (!khw_texts_assembled(&s_writer, s_texts, KHW_REACH_TEXTS, s_reach_piece, s_reach_places))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  reach: the vendor's writer did not assemble the question that names ");
@@ -5920,7 +5926,7 @@ static int khw_reach_run(const char *ksc_path, const char *krs_path, const char 
         s_names += 1u;
         named += 1u;
     }
-    if (!khw_answers_written() || !khw_vendor_run("costs", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "costs", KHW_FORMS_NAME))
     {
         s_names = working;
         run_channel_close();
@@ -5929,7 +5935,7 @@ static int khw_reach_run(const char *ksc_path, const char *krs_path, const char 
     const unsigned int rows = khw_reach_queried(ksc_path, krs_path, schema_path, below);
     run_channel_close();
     s_names = working;
-    if (!khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "final", KHW_FORMS_NAME))
     {
         return 1;
     }
@@ -6110,7 +6116,7 @@ static unsigned int khw_stale_queried(const char *path, const char *krs_path, co
         platform_line_out_ended();
         return 0u;
     }
-    if (!khw_texts_assembled(s_texts, KHW_STALE_TEXTS, s_stale_piece, s_stale_places))
+    if (!khw_texts_assembled(&s_writer, s_texts, KHW_STALE_TEXTS, s_stale_piece, s_stale_places))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  stale: the vendor's writer did not assemble the texts (" ASSEMBLED_BLOB_REASON
@@ -6232,7 +6238,7 @@ static int khw_stale_run(const char *ksc_path, const char *krs_path, const char 
     // file from it, as the costs pass leaves it
     const unsigned int working = s_names;
     const unsigned int named = khw_stale_forms_named();
-    if (!khw_answers_written() || !khw_vendor_run("costs", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "costs", KHW_FORMS_NAME))
     {
         s_names = working;
         run_channel_close();
@@ -6241,7 +6247,7 @@ static int khw_stale_run(const char *ksc_path, const char *krs_path, const char 
     const unsigned int rows = khw_stale_queried(ksc_path, krs_path, schema_path);
     run_channel_close();
     s_names = working;
-    if (!khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
+    if (!khw_answers_written() || !khw_vendor_run(&s_writer, "final", KHW_FORMS_NAME))
     {
         return 1;
     }

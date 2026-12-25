@@ -134,7 +134,19 @@ typedef struct
 static const char *const s_anchor_text[] = {LADDER_ANCHORS(LADDER_TEXT)};
 
 #undef LADDER_TEXT
-int khw_vendor_run(const char *mode, const char *answers);
+
+// The texts that the writer of the vendor gets. These are the writer itself, the part and the path of the machine
+// file. Then the container layout and the table of the vendor. The program holds them and passes them to each call
+typedef struct
+{
+    const char *machine_writer;
+    const char *part;
+    const char *path;
+    const char *layout;
+    const char *mnemonics;
+} KhwVendorWriter;
+
+int khw_vendor_run(const KhwVendorWriter *writer, const char *mode, const char *answers);
 
 // The machine file at `path` as the pass finds it, kept before the file of the gate takes its place. In a run, the
 // call also appends it to the run as KHW_FOUND_NAME. The result is 1, or 0 where neither the run nor the disk holds

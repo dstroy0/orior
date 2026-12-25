@@ -214,7 +214,7 @@ int khw_forms_composed(const char *ruleset, size_t size, const char *fixed, size
     return composed;
 }
 
-int khw_texts_assembled(char (*texts)[KHW_COMPOSED_TEXT_BYTES], unsigned int count,
+int khw_texts_assembled(const KhwVendorWriter *writer, char (*texts)[KHW_COMPOSED_TEXT_BYTES], unsigned int count,
                         unsigned char (*pieces)[KHW_COMPOSED_PLACES * KHW_INSTRUCTION], unsigned int *places)
 {
     static unsigned long long s_call = 0ULL;
@@ -239,7 +239,7 @@ int khw_texts_assembled(char (*texts)[KHW_COMPOSED_TEXT_BYTES], unsigned int cou
     if (!fits ||
         (qry_member_append(ASSEMBLED_BLOB_TEXTS_NAME, s_passed, (unsigned long long)passed_size, QRY_ORDINARY) ==
          0ULL) ||
-        !khw_vendor_run("assemble", ASSEMBLED_BLOB_TEXTS_NAME))
+        !khw_vendor_run(writer, "assemble", ASSEMBLED_BLOB_TEXTS_NAME))
     {
         return 0;
     }

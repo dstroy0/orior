@@ -165,18 +165,18 @@ void khw_branch_written(const char *path, const char *question, const char *row)
 
 // The operand fields of the part, written to the .ksc of the part at `path` as `field <name> <first> <bits>`. The
 // register walk and the predicate walk read them there (orior_klq_identity). They are every field row of the layout
-// table `s_fields` of the instruction word (sass_nvidia.tsv, container_layout.h), the places that the assembler fills.
+// table `fields` of the instruction word (sass_nvidia.tsv, container_layout.h), the places that the assembler fills.
 // The call lets go every `field` line that the file had, and keeps the rest. It passes the file whole to the writer
 // of the run (ksc.h). A table that does not read leaves the file as it is
-void khw_fields_written(const char *path)
+void khw_fields_written(const char *path, const char *fields)
 {
     static ContainerLayout s_table;
-    if (!container_layout_read(&s_table, s_fields))
+    if (!container_layout_read(&s_table, fields))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  khw_write: ");
-            mmgr_line_put(output_line, s_fields);
+            mmgr_line_put(output_line, fields);
             mmgr_line_put(output_line, " gives no fields, and ");
             mmgr_line_put(output_line, path);
             mmgr_line_put(output_line, " retains those it contains");

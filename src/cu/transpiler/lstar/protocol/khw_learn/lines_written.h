@@ -33,10 +33,6 @@
 #include "verba_scribo/verba_scribo.h"
 #include "wide_relation.h"
 
-// the layout of the instruction word, and the fields that the .ksc of the part gets (sass_nvidia.tsv). Then the .ksc
-// beside the machine file, which stores the answers of the part to the walks
-static const char *s_fields;
-
 // The runs of a memory seed. The reader of the listing (orior_sass_listing_seeds) writes them after the two words of
 // the seed: `<L|S> <address first> <address bits> <offset first> <offset bits> <named low> <named high>`. The reader
 // learned them from the text of the compiler's listing against its encodings. An offset of 0 bits is no run. `access`
@@ -73,7 +69,7 @@ void khw_branch_word(unsigned long long distance, unsigned long long *low, unsig
 // the call lets go go in the .krf beside it, as khw_late_written records its own
 void khw_branch_written(const char *path, const char *question, const char *row);
 
-void khw_fields_written(const char *path);
+void khw_fields_written(const char *path, const char *fields);
 
 // The runs at `*cursor` into `memory`. The return is 1, or 0 with `access` '\0' where the line carries none or a run
 // lies past the two words
