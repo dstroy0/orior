@@ -22,6 +22,8 @@ typedef struct
     const Reddo2dExportSettings *settings;
     unsigned int task;
     const char *refusal;
+    const char *warnings;
+    unsigned int warnings_count;
 } R2dSkeletonExporterShown;
 
 typedef struct R2dSkeletonExporterCfg R2dSkeletonExporterCfg;

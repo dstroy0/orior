@@ -30,9 +30,15 @@ typedef struct Reddo2dSpineWriteCfg Reddo2dSpineWriteCfg;
 // each member has a line of its own, as Pretty print of Spine gives it. `data_format` is one of the formats
 // above. Where `essential` is 1, the values that the ruleset marks as `nonessential` stay out.
 //
+// Where `notes_out` is not NULL, a thing that the version does not hold stays out. One note goes on that text for each
+// name of a record, as `<line>: <text>`. `newest_read` is then the ruleset of the newest version, for the defaults
+// (spine_write_lost.c).
+//
+//
 // The names and the order of the keys take cells of the temporary tier from `owner`, and give them back before the call
 // returns. The answer is REDDO2D_READ, or one of these refusals:
-// - REDDO2D_UNKNOWN for a thing that the version does not hold, and for a key that the ruleset leaves open.
+// - REDDO2D_UNKNOWN for a region of inline shapes. With a NULL `notes_out` it is also for a thing that the version does
+//   not hold.
 // - REDDO2D_TWICE for two bones or two `slot` records whose whole chains give one name.
 // - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES.
 // - REDDO2D_WORD_COUNT for a path with no `lengths`, which Spine needs.
@@ -60,6 +66,8 @@ struct Reddo2dSpineWriteCfg
     int pretty;
     unsigned int data_format;
     int essential;
+    const Reddo2dRules *newest_read;
+    PlatformText *notes_out;
 };
 
 typedef struct

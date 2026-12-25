@@ -26,6 +26,14 @@ typedef struct Reddo2dExportCfg Reddo2dExportCfg;
 // With `pretty` at 1, each member of the JSON has its line. `data_format` is the format of the JSON. `essential` at 1
 // leaves out the values that only the editor of Spine reads (spine_write.h).
 //
+// `version` is the version of Spine that reads the JSON, one of the places of the settings (export_settings.h). A
+// binary is one of the newest version. An older version does not hold each thing of the skeleton, and such a thing
+// stays out.
+//
+// Where `notes_out` is not NULL, the export puts its warnings on it, one on each line as `<line>: <text>`. A warning
+// names a thing that the version does not hold, or a mesh with an internal vertex outside of its hull.
+//
+//
 // A region with no `width` or no `height` takes that of its image, as Spine needs both. A group of the art has the size
 // of its covered pixels. Where `pack` is 1, the images of the attachments go on the pages `<skeleton>.png`,
 // `<skeleton>2.png` and so on, with `<skeleton>.atlas` beside them. The colors of a page carry their alpha.
@@ -74,6 +82,8 @@ struct Reddo2dExportCfg
     int pretty;
     unsigned int data_format;
     int essential;
+    unsigned int version;
+    PlatformText *notes_out;
     const char *extension;
     Reddo2dSheet *sheet;
     const CellOwner *owner;

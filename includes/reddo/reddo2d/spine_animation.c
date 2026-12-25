@@ -13,6 +13,16 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "spine_internal.h"
 
+// The degrees of a round, and the most rounds between two keys. Last is the part of a round that the runtimes of Spine
+// add before the cast of the rounds
+#define SPINE_ROUND 360.0
+#define SPINE_ROUNDS_MOST 16384.0
+#define SPINE_ROUND_HALF 0.499999999996
+
+// the values of the curves of a key, as below
+static unsigned int spine_channels_read(SpineImport *import, const SpineKey *key, unsigned int node, double *values,
+                                        unsigned int *count);
+
 // The records that a group of timelines has as its targets. It holds the type of the group in the ruleset, and the
 // table of its records. The timelines of the draw order, of the attachments and of the events have walks of their own
 typedef struct
@@ -61,10 +71,34 @@ static unsigned int spine_key_added(SpineImport *import, const SpineKey *key)
     return answer;
 }
 
+// whether the keys `model` are angles of a version that turns the shorter way round. Its curves are parts of the step
+static embed_bool spine_wound(const SpineImport *import, const SpineKey *model)
+{
+    const SpineRules rules = spine_record_rules(import, spine_ruled(import, "key", NULL));
+    const Reddo2dRule *const form = spine_rule_found(rules, "curve");
+    return (model->timeline == REDDO2D_TIMELINE_ROTATE) && (form != NULL) && (form->kind == REDDO2D_RULE_SHARE);
+}
+
+// The degrees that the angle `angle` takes on after the angle `before`, so that the two are the shorter way apart. It
+// is the sum of the runtimes of Spine, whose way is from -180 up to 180. A way of more turns than that sum holds takes
+// none
+static double spine_turn(double before, double angle)
+{
+    const double turns = (angle - before) / SPINE_ROUND;
+    if ((turns >= SPINE_ROUNDS_MOST) || (turns <= -SPINE_ROUNDS_MOST))
+    {
+        return 0.0;
+    }
+    // the sum is above 0 and below twice SPINE_ROUNDS_MOST, and the cast cuts its part of a round
+    return -((SPINE_ROUNDS_MOST - (double)(int)((SPINE_ROUNDS_MOST + SPINE_ROUND_HALF) - turns)) * SPINE_ROUND);
+}
+
 // The keys of the array `array`, each with its next key and with the other values of `model`. The answer is
 // REDDO2D_READ, or a refusal
 static unsigned int spine_keys_added(SpineImport *import, unsigned int array, const SpineKey *model)
 {
+    const embed_bool wound = spine_wound(import, model);
+    double turn = 0.0;
     const unsigned int count = spine_count(import, array);
     unsigned int element = array + 1u;
     unsigned int answer = REDDO2D_READ;
@@ -73,7 +107,19 @@ static unsigned int spine_keys_added(SpineImport *import, unsigned int array, co
         SpineKey key = *model;
         key.node = element;
         key.next = ((at + 1u) < count) ? import->tokens[element].next : 0u;
-        answer = spine_key_added(import, &key);
+        key.turns[0] = turn;
+        if (wound && (key.next != 0u))
+        {
+            double angle[REDDO2D_CURVES] = {0.0};
+            double next[REDDO2D_CURVES] = {0.0};
+            unsigned int read = 0u;
+            answer = spine_channels_read(import, &key, key.node, angle, &read);
+            answer = (answer == REDDO2D_READ) ? spine_channels_read(import, &key, key.next, next, &read) : answer;
+            // the turn of the key is in its angle, and this sum gives the turn of the next key
+            turn = spine_turn(angle[0], next[0]);
+        }
+        key.turns[1] = turn;
+        answer = (answer == REDDO2D_READ) ? spine_key_added(import, &key) : answer;
         element = import->tokens[element].next;
     }
     return answer;
@@ -378,6 +424,7 @@ static unsigned int spine_channels_read(SpineImport *import, const SpineKey *key
         }
         *count += channels;
     }
+    values[0] += (key->timeline == REDDO2D_TIMELINE_ROTATE) ? key->turns[(node == key->next) ? 1u : 0u] : 0.0;
     const embed_bool mixed = (key->timeline == REDDO2D_TIMELINE_MIX) &&
                              (import->records[SPINE_CONSTRAINTS][key->target].kind == REDDO2D_CONSTRAINT_TRANSFORM);
     // A mix of y takes the mix of x as the key gives it, and so the mask comes after each read. A mix of a property

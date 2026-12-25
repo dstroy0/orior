@@ -22,6 +22,11 @@
 #define EXPORTER_RUNS 1u
 #define EXPORTER_ENDED 2u
 
+// the bytes of the warnings of an export, and the bytes and the lines of them on show at most
+#define EXPORTER_NOTES 1048576u
+#define EXPORTER_WARNING_BYTES 2048u
+#define EXPORTER_WARNINGS 8u
+
 // the ends of the paths of the settings files, and the bytes of such a file at most
 static const char s_settings_end[] = ".json";
 static const char s_settings_name[] = ".export.json";
@@ -29,8 +34,9 @@ static const char s_settings_name[] = ".export.json";
 
 // The state. First come the settings of each format, the format on show, and the skeleton with its view and its folder.
 // Then comes the task: its kind, its settings and its place in the text, and the path that a picker gives. Then come
-// the sheet of its refusal, the worker and the state of the task. Last are the refusal of the last task, the text of
-// the field, and whether an export ran
+// the sheet of its refusal, the worker and the state of the task. The refusal of the last task and the warnings of the
+// last export follow, with the count of the lines of the warnings. Last are the text of the field, and whether an
+// export ran
 typedef struct
 {
     Reddo2dExportSettings settings[REDDO2D_FORMATS];
@@ -55,6 +61,8 @@ typedef struct
     PlatformWorker worker;
     embed_atomic_word state;
     char refusal[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
+    char warnings[EXPORTER_WARNING_BYTES];
+    unsigned int warnings_count;
     char text[REDDO2D_ART_PATH];
     unsigned int ran;
 } SkeletonExporter;
@@ -129,7 +137,10 @@ void r2d_skeleton_exporter_shown(const R2dSkeletonExporterCfg *args)
     *args->shown_out = (R2dSkeletonExporterShown){
         .settings = &s_exporter.settings[s_exporter.format],
         .task = (exporter_state() != EXPORTER_IDLE) ? s_exporter.task : R2D_SKELETON_EXPORTER_NONE,
-        .refusal = s_exporter.refusal};
+        .refusal = s_exporter.refusal,
+        // the worker writes the warnings, and they are on show once the task ended
+        .warnings = s_exporter.warnings,
+        .warnings_count = (exporter_state() == EXPORTER_IDLE) ? s_exporter.warnings_count : 0u};
 }
 
 void r2d_skeleton_exporter_formatted(const R2dSkeletonExporterCfg *args)
@@ -184,6 +195,33 @@ void r2d_skeleton_exporter_defaulted(const R2dSkeletonExporterCfg *args)
     exporter_defaults_put(s_exporter.format, s_exporter.settings[s_exporter.format].output);
 }
 
+// The first lines of the warnings `notes` kept for the dialog, EXPORTER_WARNINGS of them at most, each of them whole
+static void exporter_warnings_kept(PlatformText *notes)
+{
+    const char *const bytes = platform_text_bytes(notes);
+    const size_t size = (bytes != NULL) ? (size_t)platform_text_size(notes) : 0u;
+    size_t kept = 0u;
+    s_exporter.warnings_count = 0u;
+    while ((kept < size) && (s_exporter.warnings_count < EXPORTER_WARNINGS))
+    {
+        const char *const end =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes + kept, .cap = size - kept, .byte = '\n');
+        // the end lies after the bytes that are kept
+        const size_t next = (end != NULL) ? ((size_t)(end - bytes) + 1u) : size;
+        if (next >= sizeof(s_exporter.warnings))
+        {
+            break;
+        }
+        kept = next;
+        s_exporter.warnings_count += 1u;
+    }
+    if (kept != 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_exporter.warnings, .src = bytes, .bytes = kept);
+    }
+    s_exporter.warnings[kept] = '\0';
+}
+
 // The export of the task over the `length` bytes at `text`, with the current pose `pose` or NULL. Its answer goes into
 // the state
 static void exporter_exported(const char *text, unsigned int length, const Reddo2dPose *pose)
@@ -196,11 +234,16 @@ static void exporter_exported(const char *text, unsigned int length, const Reddo
         exporter->answer = REDDO2D_UNWRITTEN;
         return;
     }
-    exporter->answer = EMBED_CALL(
-        reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = length, .folder = exporter->folder,
-        .out = exporter->run.output, .settings_read = &exporter->run, .animation = exporter->animation,
-        .skin = exporter->skin, .pins_read = exporter->pins, .pins = exporter->pins_count, .pose_read = pose,
-        .sheet = &exporter->sheet, .owner = EXPORTER_OWNER, .line_out = &exporter->line, .step_out = &exporter->step);
+    PlatformText notes;
+    platform_text_begun(&notes, EXPORTER_NOTES, (unsigned int)EXPORTER_OWNER->place, PLATFORM_TIER_MOVABLE);
+    exporter->answer =
+        EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = length, .folder = exporter->folder,
+                   .out = exporter->run.output, .settings_read = &exporter->run, .animation = exporter->animation,
+                   .skin = exporter->skin, .pins_read = exporter->pins, .pins = exporter->pins_count, .pose_read = pose,
+                   .sheet = &exporter->sheet, .owner = EXPORTER_OWNER, .line_out = &exporter->line,
+                   .step_out = &exporter->step, .notes_out = &notes);
+    exporter_warnings_kept(&notes);
+    platform_text_ended(&notes);
 }
 
 // the text of the view exported, inside the call that reads the text
@@ -218,6 +261,7 @@ static void exporter_worked(void *context)
     if (exporter->task == R2D_SKELETON_EXPORTER_EXPORT)
     {
         exporter->answer = REDDO2D_UNREAD;
+        exporter->warnings_count = 0u;
         exporter->line = 0u;
         exporter->step = REDDO2D_SHEET_SKELETON;
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = exporter->key, .each = exporter_text_read);

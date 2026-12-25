@@ -349,8 +349,9 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
     spine_write_closed(write, '}');
 }
 
-// The skins, each with the attachments of each `slot`. The attachments go in the order of skin, `slot` and name, and a
-// placeholder has no skin and comes after each of them
+// The skins, each with the attachments of each `slot`. A ruleset with no name of a skin in its record has the skins as
+// the members of an object, each with its `slot` records alone. The attachments go in the order of skin, `slot` and
+// name, and a placeholder has no skin and comes after each of them
 static void spine_skins_put(SpineWrite *write)
 {
     const Reddo2dSkeleton *const skeleton = write->skeleton;
@@ -360,7 +361,9 @@ static void spine_skins_put(SpineWrite *write)
     {
         return;
     }
-    spine_write_opened(write, write->rules->records[record].at, '[');
+    const int listed = EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules, .record = record,
+                                  .key = "chain") != REDDO2D_NONE;
+    spine_write_opened(write, write->rules->records[record].at, listed ? '[' : '{');
     unsigned int at = 0u;
     for (unsigned int skin = 0u; (write->answer == REDDO2D_READ) && (skin < skeleton->count.skins); skin += 1u)
     {
@@ -373,10 +376,17 @@ static void spine_skins_put(SpineWrite *write)
                                               {"transform", links, count},
                                               {"path", links, count},
                                               {"physics", links, count}}};
-        spine_write_opened(write, NULL, '{');
-        spine_write_record_put(write, record, &source);
+        spine_write_opened(write, listed ? NULL : skeleton->skins[skin].name, '{');
+        if (listed)
+        {
+            spine_write_record_put(write, record, &source);
+        }
+        else if (count != 0u)
+        {
+            spine_write_lost(write, "skin", "bones");
+        }
         const int filled = (at < skeleton->count.attachments) && (skeleton->attachments[at].skin == skin);
-        if (filled)
+        if (filled && listed)
         {
             spine_write_opened(write, write->rules->records[held].at, '{');
         }
@@ -400,11 +410,14 @@ static void spine_skins_put(SpineWrite *write)
         if (filled)
         {
             spine_write_closed(write, '}');
+        }
+        if (filled && listed)
+        {
             spine_write_closed(write, '}');
         }
         spine_write_closed(write, '}');
     }
-    spine_write_closed(write, ']');
+    spine_write_closed(write, listed ? ']' : '}');
 }
 
 // The events, each as the member of its name
@@ -450,6 +463,8 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
         return REDDO2D_NO_CELL;
     }
     SpineWrite write = {.skeleton = skeleton,
+                        .newest = args->newest_read,
+                        .notes = (args->notes_out != NULL) ? &args->notes_out->line : NULL,
                         .data_format = args->data_format,
                         .essential = args->essential,
                         .pretty = args->pretty,

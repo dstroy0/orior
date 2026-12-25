@@ -5,7 +5,10 @@
 // animation in that order, and a walk of the runs of it opens and closes the brackets.
 //
 // A key takes a curve to the next key of its timeline. A curve of its own has its handles in times and values. The
-// curve of its `time` has them as parts of the step, and the write gives each its time and its value
+// curve of its `time` has them as parts of the step, and the write gives each its time and its value.
+//
+// A version before 4.0 has one curve for each key, as parts of the step. A key whose values move by one such curve
+// keeps it. A key whose values have curves that differ has none in such a version
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_write_internal.h"
@@ -23,6 +26,15 @@
 // the type of the timelines of each group in the ruleset
 static const char *const s_groups[SPINE_GROUPS] = {"bone",    "slot",       "ik",        "transform", "path",
                                                    "physics", "attachment", "draworder", "event"};
+
+// the numbers of a curve, and the most that two curves of one shape differ by, in parts of the step
+#define SPINE_CURVE_NUMBERS 4u
+#define SPINE_CURVE_NEAR 0.001
+// the count of the places of a part of a step from 0 to 1, and the greatest part that takes such a place
+#define SPINE_CURVE_PLACES 100000.0
+#define SPINE_CURVE_MOST 1000000.0
+// the most degrees between two keys that a version before 4.0 turns by. It takes the shorter way round past them
+#define SPINE_TURN 180.0
 
 // a key of the sort: its group, its place among the keys, and the key
 typedef struct
@@ -136,6 +148,108 @@ static void spine_time_put(SpineWrite *write, double time)
     spine_key_rows_put(write, &source);
 }
 
+// whether `one` and `other` are nearer than SPINE_CURVE_NEAR
+static int spine_near(double one, double other)
+{
+    const double apart = one - other;
+    return (apart <= SPINE_CURVE_NEAR) && (apart >= -SPINE_CURVE_NEAR);
+}
+
+// The part `share` of a step at the place nearest to it. A handle is a float, and its part differs in the last digits
+// from the part that it came from. The place takes those digits off, and a curve is the same after each trip
+static double spine_placed_share(double share)
+{
+    if ((share >= SPINE_CURVE_MOST) || (share <= -SPINE_CURVE_MOST))
+    {
+        return share;
+    }
+    // the product is far inside a long long, and the cast cuts its part of a place
+    const long long places = (long long)((share * SPINE_CURVE_PLACES) + ((share < 0.0) ? -0.5 : 0.5));
+    return (double)places / SPINE_CURVE_PLACES;
+}
+
+// The curve of `key` to `next` as parts of the step, into the four numbers of `shares`. The `curves` values of the key
+// go from `from` to `to`. The answer is 1, or 0 where one such curve does not give each value. A value that does not
+// move takes each curve, but its handles must not move it
+static int spine_curve_shared(const Reddo2dKey *key, const Reddo2dKey *next, unsigned int curves, const float *from,
+                              const float *to, double *shares)
+{
+    const double step = next->time - key->time;
+    int shared = step > 0.0;
+    int found = key->owned == 0u;
+    for (unsigned int at = 0u; at < SPINE_CURVE_NUMBERS; at += 1u)
+    {
+        // a linear curve, where no value of the key moves
+        shares[at] = found ? (double)key->bezier[at] : ((at < 2u) ? 0.0 : 1.0);
+    }
+    for (unsigned int channel = 0u; (key->owned != 0u) && shared && (channel < curves); channel += 1u)
+    {
+        const double begin = (double)from[channel];
+        const double way = (double)to[channel] - begin;
+        const float *const handles = key->handles[channel];
+        if (spine_near(way, 0.0))
+        {
+            shared = spine_near((double)handles[1], begin) && spine_near((double)handles[3], begin);
+            continue;
+        }
+        for (unsigned int at = 0u; at < SPINE_CURVE_NUMBERS; at += 1u)
+        {
+            const double handle = (double)handles[at];
+            const double share = ((at % 2u) == 0u) ? ((handle - key->time) / step) : ((handle - begin) / way);
+            shared = shared && (!found || spine_near(share, shares[at]));
+            shares[at] = found ? shares[at] : spine_placed_share(share);
+        }
+        found = 1;
+    }
+    return shared;
+}
+
+// The curve `shares` as the member of the rule `rule` of the record `record`. It is a list of its four numbers. Where
+// the record has a row for the second one, it is the first of them, with a member for each other one
+static void spine_shares_put(SpineWrite *write, unsigned int record, unsigned int rule, const double *shares)
+{
+    const char *const member = write->rules->rules[rule].member;
+    const int apart = EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules, .record = record,
+                                 .key = "1") != REDDO2D_NONE;
+    if (apart)
+    {
+        const SpineWriteText name = spine_key_named("", member);
+        const SpineSource source = {.value = shares, .given = (1u << SPINE_CURVE_NUMBERS) - 1u};
+        spine_write_member(write, name.text, name.length);
+        spine_write_number(write, shares[0]);
+        spine_key_rows_put(write, &source);
+        return;
+    }
+    spine_write_opened(write, member, '[');
+    for (unsigned int at = 0u; at < SPINE_CURVE_NUMBERS; at += 1u)
+    {
+        spine_write_member(write, NULL, 0u);
+        spine_write_number(write, shares[at]);
+    }
+    spine_write_closed(write, ']');
+}
+
+// The turn from `key` to `next` checked, where the ruleset has curves that are parts of the step. A version before 4.0
+// turns the shorter way round
+static void spine_turn_checked(SpineWrite *write, const Reddo2dKey *key, const Reddo2dKey *next)
+{
+    const double way =
+        ((key->timeline == REDDO2D_TIMELINE_ROTATE) && (next != NULL)) ? (next->value[0] - key->value[0]) : 0.0;
+    if ((way <= SPINE_TURN) && (way >= -SPINE_TURN))
+    {
+        return;
+    }
+    const unsigned int record = spine_write_record(write, "key", NULL, NULL);
+    const unsigned int rule = (record == REDDO2D_NONE)
+                                  ? REDDO2D_NONE
+                                  : EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules,
+                                               .record = record, .key = "curve");
+    if ((rule != REDDO2D_NONE) && (write->rules->rules[rule].kind == REDDO2D_RULE_SHARE))
+    {
+        spine_write_lost(write, "turn", "rotate");
+    }
+}
+
 // The curve of `key` to the next key `next` of its timeline, whose rows begin at `first`, `count` of them. A last key
 // has no curve, and a linear curve goes out as none
 static void spine_curve_put(SpineWrite *write, const Reddo2dKey *key, const Reddo2dKey *next, unsigned int first,
@@ -155,11 +269,9 @@ static void spine_curve_put(SpineWrite *write, const Reddo2dKey *key, const Redd
                                   ? REDDO2D_NONE
                                   : EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules,
                                                .record = record, .key = "curve");
-    // a ruleset of the form `share` holds no handles of a time and a value
-    const int held = (rule != REDDO2D_NONE) && (write->rules->rules[rule].kind == REDDO2D_RULE_ABSOLUTE);
-    spine_write_refused(write, !held, REDDO2D_UNKNOWN);
-    if (!held)
+    if (rule == REDDO2D_NONE)
     {
+        spine_write_lost(write, "key", "curve");
         return;
     }
     const char *const member = write->rules->rules[rule].member;
@@ -173,6 +285,17 @@ static void spine_curve_put(SpineWrite *write, const Reddo2dKey *key, const Redd
     }
     (void)EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = write->skeleton, .key_read = next,
                      .values_out = to, .end = 1);
+    if (write->rules->rules[rule].kind == REDDO2D_RULE_SHARE)
+    {
+        double shares[SPINE_CURVE_NUMBERS];
+        if (spine_curve_shared(key, next, curves, from, to, shares))
+        {
+            spine_shares_put(write, record, rule, shares);
+            return;
+        }
+        spine_write_lost(write, "key", "curve");
+        return;
+    }
     spine_write_opened(write, member, '[');
     for (unsigned int channel = 0u; channel < curves; channel += 1u)
     {
@@ -246,12 +369,13 @@ static void spine_keys_put(SpineWrite *write, SpineRun run, unsigned int timelin
         spine_time_put(write, key->time);
         spine_write_rows(write, timeline + 1u, count, &source);
         spine_curve_put(write, key, next, timeline + 1u, count);
+        spine_turn_checked(write, key, next);
         spine_write_closed(write, '}');
     }
 }
 
 // The rule of the timeline of `key` in the record of its group, with the count of its rows into `count`. A ruleset with
-// none is a refusal, and the place is then REDDO2D_NONE
+// none leaves the timeline out as spine_write_lost gives it, and the place is then REDDO2D_NONE
 static unsigned int spine_timeline_found(SpineWrite *write, unsigned int group, const Reddo2dKey *key,
                                          unsigned int *count)
 {
@@ -264,7 +388,10 @@ static unsigned int spine_timeline_found(SpineWrite *write, unsigned int group, 
     const char *const verb = EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = key->timeline);
     const unsigned int timeline = EMBED_CALL(reddo2d_rules.timeline, Reddo2dRulesCfg, .rules_read = write->rules,
                                              .record = record, .key = verb, .count_out = count);
-    spine_write_refused(write, timeline == REDDO2D_NONE, REDDO2D_UNKNOWN);
+    if (timeline == REDDO2D_NONE)
+    {
+        spine_write_lost(write, s_groups[group], verb);
+    }
     return timeline;
 }
 
@@ -309,9 +436,10 @@ static void spine_record_timelines(SpineWrite *write, SpineRun run, const char *
         const SpineRun timed = {rest.keys, spine_run_shared(rest, 1)};
         unsigned int rows = 0u;
         const unsigned int timeline = spine_timeline_found(write, timed.keys[0].group, timed.keys[0].key, &rows);
+        at += timed.count;
         if (timeline == REDDO2D_NONE)
         {
-            return;
+            continue;
         }
         const char *const member = write->rules->rules[timeline].member;
         const int direct = member[0] == '\0';
@@ -323,7 +451,6 @@ static void spine_record_timelines(SpineWrite *write, SpineRun run, const char *
         spine_write_opened(write, direct ? name : member, '[');
         spine_keys_put(write, timed, timeline, rows);
         spine_write_closed(write, ']');
-        at += timed.count;
     }
     if (open)
     {

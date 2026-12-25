@@ -22,11 +22,25 @@ typedef struct
     unsigned int place;
 } SpineName;
 
+// the most things that one export leaves out with a note
+#define SPINE_WRITE_LOST 64u
+
+// a thing that an export leaves out: its record in the ruleset and its word
+typedef struct
+{
+    const char *table;
+    const char *word;
+} SpineWriteLost;
+
 // An export: the skeleton, the ruleset, and the line of the JSON. `first` is 1 where the next member is the first of
 // its bracket. Then come the names of the bones and of the `slot` records. Last are the line of the record that it
 // writes, and the first refusal.
+//
 // `data_format` is one of the formats REDDO2D_DATA_JSON to REDDO2D_DATA_MINIMAL. `essential` is 1 where the values that
 // the ruleset marks as `nonessential` stay out.
+//
+// `notes` is the line of the notes, NULL for an export that refuses what the version does not hold. `newest` is the
+// ruleset of the newest version. `lost` has each thing that has its note, with their count.
 //
 // Where `pretty` is 1, each member has a line of its own, with a tab for each bracket round it. `depth` is the count of
 // the open brackets. `nested` is 1 where the last element of the open bracket is a bracket. A list of numbers stays on
@@ -41,6 +55,10 @@ typedef struct
     const SpineName *slots;
     unsigned int line;
     unsigned int answer;
+    const Reddo2dRules *newest;
+    VerbaLinea *notes;
+    SpineWriteLost lost[SPINE_WRITE_LOST];
+    unsigned int lost_count;
     unsigned int data_format;
     int essential;
     int pretty;
@@ -95,6 +113,15 @@ typedef struct
 
 // the refusal `answer` kept where `refused` holds and no refusal came before it
 void spine_write_refused(SpineWrite *write, int refused, unsigned int answer);
+// The thing `word` of the record `table` left out, with one note at the line of the record that the write is at. An
+// export with no notes refuses it (spine_write_lost.c)
+void spine_write_lost(SpineWrite *write, const char *table, const char *word);
+// 1 where the value `value` of the key `key` of the record `record` is its default in the newest version
+int spine_write_rested(const SpineWrite *write, unsigned int record, const char *key, double value);
+// a note for each text of `source` that the record `record` has no row for, and that the newest version has one for
+void spine_write_texts_checked(SpineWrite *write, unsigned int record, const SpineSource *source);
+// the value `value` of reddo2d in the units of the file, by the sign and the scale of `rule`
+double spine_write_turned(const Reddo2dRule *rule, double value);
 // The member `name` begun, or an element where `name` is NULL: the comma before it, and its name of `length` bytes
 void spine_write_member(SpineWrite *write, const char *name, unsigned int length);
 // the member `name` begun as above, and its bracket `bracket` opened
@@ -106,8 +133,8 @@ void spine_write_closed(SpineWrite *write, char bracket);
 void spine_write_string(SpineWrite *write, const char *text, unsigned int length);
 // the number `number` in the fewest digits that a float reads back whole
 void spine_write_number(SpineWrite *write, double number);
-// The place of the record `name` of the ruleset at the member `at` with the type `type`. A ruleset with none is a
-// refusal, and the place is then REDDO2D_NONE
+// The place of the record `name` of the ruleset at the member `at` with the type `type`. A ruleset with none leaves the
+// record out as spine_write_lost gives it, and the place is then REDDO2D_NONE
 unsigned int spine_write_record(SpineWrite *write, const char *name, const char *at, const char *type);
 // the rows of the record `record` of the ruleset put from `source`, but the rows of its timelines
 void spine_write_record_put(SpineWrite *write, unsigned int record, const SpineSource *source);

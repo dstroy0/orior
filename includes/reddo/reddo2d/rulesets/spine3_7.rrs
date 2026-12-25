@@ -216,12 +216,12 @@ record skin at skins
 # key has its time first and its curve last
 record animation at animations
 record key
-row time time number default 0
+row time time number default 0 always true
 curve curve share
 
 record timelines at bones type bone
 timeline rotate rotate curves 1
-row angle 0 number negate true default 0
+row angle 0 number negate true default 0 always true
 timeline translate translate curves 2
 row x 0 number default 0
 row y 1 number negate true default 0
@@ -259,7 +259,7 @@ row scaleMix 3 number default 1
 row scaleMix 4 number default 1
 row shearMix 5 number default 1
 
-record timelines at path or paths type path
+record timelines at paths or path type path
 timeline position position curves 1
 row position 0 number default 0
 timeline spacing spacing curves 1

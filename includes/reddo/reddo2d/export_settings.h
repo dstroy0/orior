@@ -56,6 +56,10 @@ typedef struct Reddo2dExportSettingsCfg Reddo2dExportSettingsCfg;
 #define REDDO2D_ENCODING_RLE 3u
 #define REDDO2D_ENCODING_ZLIB 4u
 
+// The versions of Spine that the export writes as a JSON, from the newest one. The place of a version is its
+// number: 4.2, 4.1, 4.0, 3.8, 3.7, 3.6 and 3.5
+#define REDDO2D_EXPORT_VERSIONS 7u
+
 // the most scales of the packer, and the bytes of the text of a suffix or of an extension
 #define REDDO2D_PACK_SCALES 8u
 #define REDDO2D_SETTING_BYTES 32u
@@ -123,6 +127,7 @@ typedef struct
     unsigned int pack_source;
     unsigned int pack_target;
     unsigned int warnings;
+    unsigned int version;
     unsigned int export_type;
     unsigned int skeleton_type;
     char skeleton[REDDO2D_CHAIN_BYTES];

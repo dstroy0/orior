@@ -15,6 +15,8 @@
 #define EXPORT_LABEL 120
 #define EXPORT_BUTTON 84
 #define EXPORT_COLUMNS 2u
+// the bytes of a warning on show at most
+#define EXPORT_WARNING_BYTES 512u
 // the bytes of the value of a setting on show
 #define EXPORT_BYTES 256u
 
@@ -48,10 +50,11 @@ void skeletonview_export_laid(const SkeletonviewCtx *args)
     unsigned int rows[R2D_SKELETON_EXPORT_ROWS];
     const unsigned int count = export_rows(args, rows);
     const unsigned int height = export_height(count);
-    // the settings are a few dozen, far inside an int
+    const unsigned int warnings = args->shown->exporter.warnings_count;
+    // the settings are a few dozen and the warnings a few, far inside an int
     const Rect content = EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
                                     .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_EXPORT,
-                                    .rect = {0, 0, width, ((int)height + 4) * step});
+                                    .rect = {0, 0, width, ((int)height + 4 + (int)warnings) * step});
     int named = 0;
     for (unsigned int format = 0u; format < REDDO2D_FORMATS; format += 1u)
     {
@@ -192,6 +195,26 @@ static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int
     export_box_draw(args, value, text, R2D_SKELETON_FIELD_EXPORT + row);
 }
 
+// the warnings of the last export, a row for each from the row `rect` down
+static void export_warnings_draw(const SkeletonviewCtx *args, Rect rect)
+{
+    const WorkCfg *const work = args->work;
+    const R2dSkeletonExporterShown *const exporter = &args->shown->exporter;
+    const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
+    const char *at = exporter->warnings;
+    for (unsigned int row = 0u; row < exporter->warnings_count; row += 1u)
+    {
+        const size_t length =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = EXPORT_WARNING_BYTES, .other = "\n");
+        // a row is one of a few, far inside an int
+        const Rect line = {rect.x, rect.y + ((int)row * (rect.height + gap)), rect.width, rect.height};
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = line, .x = line.x, .text = at,
+                   .length = length, .color = work->palette->warning);
+        // each warning of the text ends with a line end
+        at += length + 1u;
+    }
+}
+
 void skeletonview_export_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -237,4 +260,6 @@ void skeletonview_export_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = said, .x = said.x, .text = exporter->refusal,
                .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = exporter->refusal, .cap = PATH_MAX_LEN),
                .color = work->palette->error);
+    const int refused = exporter->refusal[0] != '\0';
+    export_warnings_draw(args, (Rect){said.x, said.y + (refused ? (said.height + gap) : 0), said.width, said.height});
 }

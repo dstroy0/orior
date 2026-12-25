@@ -10,16 +10,17 @@
 #include "spine_write_internal.h"
 
 // The forms of a member: a number, a truth, a text, a word of a list, a color, and the settings of the packer. Then
-// come the lists: numbers, texts and words
+// come a version of Spine, and the lists: numbers, texts and words
 #define SETTING_NUMBER 0u
 #define SETTING_TRUTH 1u
 #define SETTING_TEXT 2u
 #define SETTING_WORD 3u
 #define SETTING_COLOR 4u
 #define SETTING_PACKER 5u
-#define SETTING_NUMBERS 6u
-#define SETTING_TEXTS 7u
-#define SETTING_WORDS 8u
+#define SETTING_VERSION 6u
+#define SETTING_NUMBERS 7u
+#define SETTING_TEXTS 8u
+#define SETTING_WORDS 9u
 
 // the bits of the formats that have a member
 #define SETTING_BIT(format_) (1u << (format_))
@@ -76,6 +77,7 @@ static const char *const s_classes[REDDO2D_FORMATS] = {"export-json", "export-bi
 static const char *const s_short_classes[] = {"json", "binary"};
 
 static const char *const s_data_formats[] = {"JSON", "JavaScript", "Minimal"};
+static const char *const s_versions[REDDO2D_EXPORT_VERSIONS] = {"4.2", "4.1", "4.0", "3.8", "3.7", "3.6", "3.5"};
 static const char *const s_pack_sources[] = {"attachments", "imagefolders"};
 static const char *const s_pack_targets[] = {"single", "perskeleton"};
 static const char *const s_export_types[] = {"animation", "pose"};
@@ -96,6 +98,7 @@ static const char *const s_packings[] = {"rectangles", "polygons"};
 
 #define SETTING_LIST(words_) {(words_), SPINE_ROWS(words_)}
 static const SettingWords s_data_words = SETTING_LIST(s_data_formats);
+static const SettingWords s_version_words = SETTING_LIST(s_versions);
 static const SettingWords s_source_words = SETTING_LIST(s_pack_sources);
 static const SettingWords s_target_words = SETTING_LIST(s_pack_targets);
 static const SettingWords s_type_words = SETTING_LIST(s_export_types);
@@ -163,6 +166,11 @@ static const SettingRow s_rows[] = {
     SETTING_WORD_AT(SETTING_DATA, "packSource", pack_source, s_source_words),
     SETTING_WORD_AT(SETTING_DATA, "packTarget", pack_target, s_target_words),
     SETTING_AT(SETTING_TRUTH, SETTING_DATA, "warnings", warnings),
+    {.name = "version",
+     .form = SETTING_VERSION,
+     .formats = SETTING_BIT(REDDO2D_FORMAT_JSON),
+     .place = offsetof(Reddo2dExportSettings, version),
+     .words = &s_version_words},
     SETTING_WORD_AT(SETTING_ENCODED, "encoding", encoding, s_encoding_words),
     SETTING_AT(SETTING_NUMBER, SETTING_CODED, "compression", compression),
     SETTING_AT(SETTING_NUMBER, SETTING_GIF, "colors", colors),
@@ -342,6 +350,35 @@ static unsigned int setting_word_read(SpineImport *import, unsigned int node, co
     return REDDO2D_UNKNOWN;
 }
 
+// The version of the token `node` as its place among `words`, by the major and the minor number before its patch. A
+// version after the newest one is the newest one. The answer is REDDO2D_READ, or a refusal
+static unsigned int setting_version_read(SpineImport *import, unsigned int node, const SettingWords *words,
+                                         unsigned int *place)
+{
+    char word[SETTING_WORD_BYTES];
+    const unsigned int answer = spine_text(import, node, NULL, SPINE_TEXT, word, SETTING_WORD_BYTES);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    for (unsigned int at = 0u; at < words->count; at += 1u)
+    {
+        const char *const version = words->words[at];
+        // a version of the list is one digit, a dot and one digit
+        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = word, .other = version, .cap = SETTING_WORD_BYTES) &&
+            ((word[3] == '.') || (word[3] == '\0')))
+        {
+            *place = at;
+            return REDDO2D_READ;
+        }
+    }
+    const char *end = NULL;
+    const double number = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = word, .end = &end);
+    const double newest = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = words->words[0], .end = &end);
+    *place = 0u;
+    return (number > newest) ? REDDO2D_READ : REDDO2D_UNKNOWN;
+}
+
 // The channel `share`, from 0 to 1, as a byte. A share outside 0 to 1 takes the end near it
 static unsigned int setting_channel(double share)
 {
@@ -455,6 +492,9 @@ static unsigned int setting_rows_read(SpineImport *import, unsigned int object, 
             break;
         case SETTING_WORD:
             answer = setting_word_read(import, node, row->words->words, row->words->count, (unsigned int *)place);
+            break;
+        case SETTING_VERSION:
+            answer = setting_version_read(import, node, row->words, (unsigned int *)place);
             break;
         case SETTING_COLOR:
             answer = setting_color_read(import, node, (Color *)place);
@@ -621,7 +661,7 @@ static void setting_rows_put(SpineWrite *write, const SettingTable *table, unsig
         {
             setting_quoted(write, (const char *)place, row->room);
         }
-        else if (row->form == SETTING_WORD)
+        else if ((row->form == SETTING_WORD) || (row->form == SETTING_VERSION))
         {
             setting_quoted(write, row->words->words[*(const unsigned int *)place], SETTING_WORD_BYTES);
         }

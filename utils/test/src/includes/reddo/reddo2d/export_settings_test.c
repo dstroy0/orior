@@ -72,6 +72,19 @@ static int again(void)
     return whole;
 }
 
+static void version_checked(void)
+{
+    static const char s_old[] = "{\"class\":\"export-json\",\"version\":\"3.8.99\",\"warnings\":false}";
+    static const char s_late[] = "{\"class\":\"export-json\",\"version\":\"4.9.01\"}";
+    static const char s_before[] = "{\"class\":\"export-json\",\"version\":\"2.1.27\"}";
+    cli_check((settings_read(s_old, &s_settings) == REDDO2D_READ) && (s_settings.version == 3u) &&
+                  (s_settings.warnings == 0u) && (again() != 0) && (s_again.version == 3u),
+              "a version reads by its first two numbers, and is written back");
+    cli_check((settings_read(s_late, &s_settings) == REDDO2D_READ) && (s_settings.version == 0u),
+              "a version after the newest one is the newest one");
+    cli_check(settings_read(s_before, &s_settings) == REDDO2D_UNKNOWN, "a version before 3.5 is a refusal");
+}
+
 static void written_checked(void)
 {
     cli_check(again() && (s_again.scale == 50.0) && same(s_again.output, "out/run-") && (s_again.pack == 1u) &&
@@ -120,6 +133,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     read_checked();
     written_checked();
+    version_checked();
     words_checked();
     return cli_on_check();
 }

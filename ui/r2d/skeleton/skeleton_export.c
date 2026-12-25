@@ -24,7 +24,7 @@
 #define EXPORT_DIGITS 15u
 #define EXPORT_NUMBER_BYTES 32u
 // the words of a choice at most
-#define EXPORT_WORDS 5u
+#define EXPORT_WORDS REDDO2D_EXPORT_VERSIONS
 
 // A row: its label, its form, the bits of its formats, and the place of its setting in the record. `moves` is 1 for a
 // row of an export of animations. `when` is the place of the setting that the row needs, and `when_is` its value. With
@@ -62,10 +62,16 @@ static const ExportRow s_rows[] = {
      .formats = EXPORT_BIT(REDDO2D_FORMAT_JSON),
      .place = EXPORT_AT(data_format),
      .words = {"JSON", "JavaScript", "Minimal"}},
+    {.label = "Version",
+     .form = R2D_SKELETON_EXPORT_CHOICE,
+     .formats = EXPORT_BIT(REDDO2D_FORMAT_JSON),
+     .place = EXPORT_AT(version),
+     .words = {"4.2", "4.1", "4.0", "3.8", "3.7", "3.6", "3.5"}},
     {.label = "Nonessential data", .formats = EXPORT_DATA, .place = EXPORT_AT(nonessential)},
     {.label = "Pretty print", .formats = EXPORT_BIT(REDDO2D_FORMAT_JSON), .place = EXPORT_AT(pretty)},
     {.label = "Animation clean up", .formats = EXPORT_DATA, .place = EXPORT_AT(clean)},
     {.label = "Pack", .formats = EXPORT_DATA, .place = EXPORT_AT(pack)},
+    {.label = "Warnings", .formats = EXPORT_DATA, .place = EXPORT_AT(warnings)},
     {.label = "Export type",
      .form = R2D_SKELETON_EXPORT_CHOICE,
      .formats = EXPORT_IMAGES,

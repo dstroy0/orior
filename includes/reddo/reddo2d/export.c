@@ -15,8 +15,13 @@
 #define EXPORT_DATA_BYTES (256ULL << 20u)
 // the bytes that Clean Up adds at most: new keys of the draw order in place of those that go
 #define EXPORT_CLEAN_ADDS (1u << 16u)
-// the ruleset of the version of Spine that the export writes
-#define EXPORT_RULES "spine4_2"
+// the rulesets of the versions of Spine that the export writes, in the order of their places in the settings
+static const char *const s_rulesets[] = {"spine4_2", "spine4_1", "spine4_0", "spine3_8",
+                                         "spine3_7", "spine3_6", "spine3_5"};
+_Static_assert((sizeof(s_rulesets) / sizeof(s_rulesets[0])) == REDDO2D_EXPORT_VERSIONS,
+               "export.c: each version of the settings must have its ruleset");
+// the bytes of the warnings of an export at most
+#define EXPORT_NOTES_BYTES (1ULL << 20u)
 
 unsigned int export_file_written(const Reddo2dExportCfg *args, const char *name, const char *end, const void *bytes,
                                  unsigned long long size)
@@ -81,17 +86,35 @@ static unsigned int export_cleaned(const Reddo2dExportCfg *args, char **cell_out
     return answer;
 }
 
-// The skeleton of the sheet written onto `data` in the form of `args`, by the ruleset that comes with the program. The
-// answer is REDDO2D_READ, or a refusal of the ruleset or of the writer
-static unsigned int export_data_made(const Reddo2dExportCfg *args, PlatformText *data)
+// The ruleset `name` that comes with the program read into `rules`, with its cell into `cell`. The answer is
+// REDDO2D_READ or a refusal
+static unsigned int export_rules_read(const Reddo2dExportCfg *args, const char *name, Reddo2dRules *rules, void **cell)
+{
+    unsigned int line = 0u;
+    return EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = name, .rules = rules, .owner = args->owner,
+                      .cell_out = cell, .line_out = &line);
+}
+
+// The skeleton of the sheet written onto `data` in the form of `args`, by the ruleset of its version. An older version
+// puts its notes on `notes`. The answer is REDDO2D_READ, or a refusal of a ruleset or of the writer
+static unsigned int export_data_made(const Reddo2dExportCfg *args, PlatformText *data, PlatformText *notes)
 {
     Reddo2dRules rules;
+    Reddo2dRules newest;
     void *cell = NULL;
-    unsigned int line = 0u;
-    unsigned int answer = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = EXPORT_RULES, .rules = &rules,
-                                     .owner = args->owner, .cell_out = &cell, .line_out = &line);
+    void *newest_cell = NULL;
+    // a binary is one of the newest version, and a place past the versions is the newest one
+    const int written = (args->form == REDDO2D_EXPORT_JSON) && (args->version < REDDO2D_EXPORT_VERSIONS);
+    const unsigned int version = written ? args->version : 0u;
+    unsigned int answer = export_rules_read(args, s_rulesets[version], &rules, &cell);
     if (answer != REDDO2D_READ)
     {
+        return answer;
+    }
+    answer = (version != 0u) ? export_rules_read(args, s_rulesets[0], &newest, &newest_cell) : answer;
+    if (answer != REDDO2D_READ)
+    {
+        g_platform_guard->buf_release(cell, args->owner);
         return answer;
     }
     const Reddo2dSpineWriteCfg write = {.skeleton_read = &args->sheet->skeleton,
@@ -100,17 +123,23 @@ static unsigned int export_data_made(const Reddo2dExportCfg *args, PlatformText 
                                         .pretty = args->pretty,
                                         .data_format = args->data_format,
                                         .essential = args->essential,
+                                        .newest_read = (version != 0u) ? &newest : NULL,
+                                        .notes_out = (version != 0u) ? notes : NULL,
                                         .owner = args->owner,
                                         .line_out = args->line_out};
     answer = (args->form == REDDO2D_EXPORT_BINARY) ? reddo2d_spine_write.packed(&write)
                                                    : reddo2d_spine_write.written(&write);
+    if (newest_cell != NULL)
+    {
+        g_platform_guard->buf_release(newest_cell, args->owner);
+    }
     g_platform_guard->buf_release(cell, args->owner);
     return answer;
 }
 
-// The skeleton of `args` read and exported onto `data`. Where `files` is 1, its pages and its data go to their files.
-// The cells of the sheet stay for the caller. The answer is REDDO2D_READ or a refusal
-static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText *data, int files)
+// The skeleton of `args` read and exported onto `data`, with its warnings onto `notes`. Where `files` is 1, its pages
+// and its data go to their files. The cells of the sheet stay for the caller. The answer is REDDO2D_READ or a refusal
+static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText *data, PlatformText *notes, int files)
 {
     Reddo2dSheet *const sheet = args->sheet;
     ExportImages found = {NULL, 0u};
@@ -126,7 +155,11 @@ static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText
     }
     *args->step_out = (answer == REDDO2D_READ) ? REDDO2D_SHEET_BAKE : *args->step_out;
     answer = (imaged && (answer == REDDO2D_READ)) ? export_images_found(args, &found) : answer;
-    answer = (answer == REDDO2D_READ) ? export_data_made(args, data) : answer;
+    if (answer == REDDO2D_READ)
+    {
+        export_meshes_noted(&sheet->skeleton, notes);
+        answer = export_data_made(args, data, notes);
+    }
     answer = ((answer == REDDO2D_READ) && files && (args->pack != 0u)) ? export_packed(args, &found) : answer;
     if ((answer == REDDO2D_READ) && files)
     {
@@ -148,7 +181,9 @@ static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText
 unsigned int reddo2d_export_data(const Reddo2dExportCfg *args)
 {
     PlatformText data;
+    PlatformText notes;
     platform_text_begun(&data, EXPORT_DATA_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&notes, EXPORT_NOTES_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
     char *cleaned = NULL;
     Reddo2dExportCfg each = *args;
     unsigned int answer = REDDO2D_READ;
@@ -161,19 +196,29 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args)
         each.text = cleaned;
         EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = args->sheet, .owner = args->owner);
     }
-    answer = (answer == REDDO2D_READ) ? export_sheet_made(&each, &data, 1) : answer;
+    answer = (answer == REDDO2D_READ) ? export_sheet_made(&each, &data, &notes, 1) : answer;
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = args->sheet, .owner = args->owner);
-    if ((cleaned != NULL) && (answer != REDDO2D_READ) && (*args->line_out != 0u))
+    const int refused = (answer != REDDO2D_READ) && (*args->line_out != 0u);
+    const int noted = (args->notes_out != NULL) && (platform_text_size(&notes) != 0ULL);
+    if ((cleaned != NULL) && (refused || noted))
     {
-        // the line of a refusal is a line of the text of the caller, which has each key
+        // the line of a refusal and of a warning is a line of the text of the caller, which has each key
         platform_text_reset(&data);
-        (void)export_sheet_made(args, &data, 0);
+        platform_text_reset(&notes);
+        (void)export_sheet_made(args, &data, &notes, 0);
         EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = args->sheet, .owner = args->owner);
     }
     if (cleaned != NULL)
     {
         g_platform_guard->buf_release(cleaned, args->owner);
     }
+    const char *const warnings = (args->notes_out != NULL) ? platform_text_bytes(&notes) : NULL;
+    if (warnings != NULL)
+    {
+        // the warnings are EXPORT_NOTES_BYTES at most, which a size holds
+        (void)mmgr_line_put_n(&args->notes_out->line, warnings, (size_t)platform_text_size(&notes));
+    }
+    platform_text_ended(&notes);
     platform_text_ended(&data);
     return answer;
 }
@@ -190,6 +235,8 @@ unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args)
         each.pretty = settings->pretty != 0u;
         each.data_format = settings->data_format;
         each.essential = settings->nonessential == 0u;
+        each.version = settings->version;
+        each.notes_out = (settings->warnings != 0u) ? args->notes_out : NULL;
         each.extension = settings->extension;
         return reddo2d_export_data(&each);
     }

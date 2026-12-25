@@ -187,7 +187,10 @@ unsigned int spine_write_record(SpineWrite *write, const char *name, const char 
 {
     const unsigned int record = EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = write->rules,
                                            .name = name, .at = at, .type = type);
-    spine_write_refused(write, record == REDDO2D_NONE, REDDO2D_UNKNOWN);
+    if (record == REDDO2D_NONE)
+    {
+        spine_write_lost(write, "record", (type != NULL) ? type : name);
+    }
     return record;
 }
 
@@ -227,8 +230,7 @@ static int spine_write_value(const SpineSource *source, const char *word, double
     return 1;
 }
 
-// The value `value` of reddo2d in the units of the file, by the sign and the scale of `rule`
-static double spine_write_turned(const Reddo2dRule *rule, double value)
+double spine_write_turned(const Reddo2dRule *rule, double value)
 {
     const int negated = rule->negate == REDDO2D_RULE_NEGATED;
     if (rule->kind == REDDO2D_RULE_TRUTH)
@@ -236,6 +238,27 @@ static double spine_write_turned(const Reddo2dRule *rule, double value)
         return ((value != 0.0) != (negated != 0)) ? 1.0 : 0.0;
     }
     return (negated ? -value : value) * rule->scale;
+}
+
+// Whether the rule `at` has the member of the row before it, from `first` on. An older version has one member for two
+// values of reddo2d. It takes the first of the two, and two values that differ are a thing that it does not hold
+static int spine_write_twin(SpineWrite *write, unsigned int first, unsigned int at, const SpineSource *source)
+{
+    const Reddo2dRule *const rule = &write->rules->rules[at];
+    const Reddo2dRule *const before = (at > first) ? (rule - 1) : rule;
+    if ((before == rule) || (before->statement != REDDO2D_RULE_ROW) || !spine_write_same(before->member, rule->member))
+    {
+        return 0;
+    }
+    double values[2] = {0.0, 0.0};
+    int given = 0;
+    const int valued = spine_write_value(source, before->key, &values[0], &given) &&
+                       spine_write_value(source, rule->key, &values[1], &given);
+    if (valued && (values[0] != values[1]))
+    {
+        spine_write_lost(write, "twin", rule->member);
+    }
+    return 1;
 }
 
 // The text of the key `word` of `source`, NULL where it has none
@@ -450,7 +473,7 @@ void spine_write_rows(SpineWrite *write, unsigned int first, unsigned int count,
             spine_write_refused(write, valued || held, REDDO2D_UNKNOWN);
             continue;
         }
-        if (rule->statement != REDDO2D_RULE_ROW)
+        if ((rule->statement != REDDO2D_RULE_ROW) || spine_write_twin(write, first, at, source))
         {
             continue;
         }
@@ -475,7 +498,7 @@ void spine_write_rows(SpineWrite *write, unsigned int first, unsigned int count,
 
 // Each value that the source gives checked against the record `record`. Two keys can name one value, such as `inherit`
 // and `transform`, and a rule for one of them is enough. A value with no rule is open in the ruleset, and the export
-// refuses it
+// leaves it out as spine_write_lost gives it
 static void spine_write_open_checked(SpineWrite *write, unsigned int record, const SpineSource *source)
 {
     unsigned int valued = 0u;
@@ -493,7 +516,19 @@ static void spine_write_open_checked(SpineWrite *write, unsigned int record, con
             ruled |= ((rule != REDDO2D_NONE) || sequence) ? (1u << key->place) : 0u;
         }
     }
-    spine_write_refused(write, (source->given & valued & ~ruled) != 0u, REDDO2D_UNKNOWN);
+    unsigned int open = source->given & valued & ~ruled;
+    for (unsigned int at = 0u; (open != 0u) && (at < source->keys_count); at += 1u)
+    {
+        const StatementKey *const key = &source->keys[at];
+        const unsigned int bit = (key->type <= STATEMENT_WORD) ? (1u << key->place) : 0u;
+        const int rested = ((open & bit) != 0u) && (write->notes != NULL) &&
+                           spine_write_rested(write, record, key->word, source->value[key->place]);
+        if (((open & bit) != 0u) && !rested)
+        {
+            spine_write_lost(write, write->rules->records[record].name, key->word);
+        }
+        open &= ~bit;
+    }
 }
 
 void spine_write_record_put(SpineWrite *write, unsigned int record, const SpineSource *source)
@@ -510,6 +545,7 @@ void spine_write_record_put(SpineWrite *write, unsigned int record, const SpineS
         count += 1u;
     }
     spine_write_open_checked(write, record, source);
+    spine_write_texts_checked(write, record, source);
     spine_write_rows(write, rows->first_rule, count, source);
 }
 

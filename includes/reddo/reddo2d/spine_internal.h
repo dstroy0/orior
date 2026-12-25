@@ -52,10 +52,14 @@ typedef struct
 // records of its timeline.
 //
 // Then comes the node of the skin of a deform key. Each node is 0 where the key has none. Last are the place of the
-// rule of its timeline in the ruleset, and the count of the rows after that rule
+// rule of its timeline in the ruleset, and the count of the rows after that rule.
+//
+// `turns` is the degrees that the angle of the key and that of the next key take on. A version before 4.0 turns the
+// shorter way round between two keys, and reddo2d turns by the difference of their angles
 typedef struct
 {
     double time;
+    double turns[2];
     unsigned int walk;
     unsigned int timeline;
     unsigned int node;

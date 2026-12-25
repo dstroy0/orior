@@ -27,6 +27,8 @@ static const R2dExportWord s_words[] = {
     {"binary", REDDO2D_FORMAT_BINARY, 0u},
     {"binary+pack", REDDO2D_FORMAT_BINARY, 1u},
 };
+// the bytes of the warnings of an export at most
+#define R2D_EXPORT_NOTES 1048576u
 #define R2D_EXPORT_WORDS (sizeof(s_words) / sizeof(s_words[0]))
 
 // 1 where the word `one` is `other`
@@ -78,6 +80,35 @@ static int export_refused(const char *path, const Reddo2dSheet *sheet, unsigned 
     return 1;
 }
 
+// Each warning of the export on the text `notes` said for the file at `path`, a line each. A warning is a line
+// `<line>: <text>` (export.h)
+static void export_warned(const char *path, PlatformText *notes)
+{
+    const char *const bytes = platform_text_bytes(notes);
+    const size_t size = (bytes != NULL) ? (size_t)platform_text_size(notes) : 0u;
+    size_t at = 0u;
+    while (at < size)
+    {
+        const char *const end =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes + at, .cap = size - at, .byte = '\n');
+        // the end lies inside the text, at or after the start of the line
+        const size_t length = (end != NULL) ? (size_t)(end - (bytes + at)) : (size - at);
+        char said[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
+        VerbaLinea line = mmgr_line_over(said, sizeof(said));
+        mmgr_line_put(&line, path);
+        mmgr_line_ch(&line, ':');
+        const size_t digits =
+            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = bytes + at, .cap = length, .other = "0123456789");
+        (void)mmgr_line_put_n(&line, bytes + at, digits);
+        mmgr_line_put(&line, ": warning");
+        (void)mmgr_line_put_n(&line, bytes + at + digits, length - digits);
+        mmgr_line_ch(&line, '\n');
+        (void)mmgr_line_finish(&line);
+        EMBED_CALL(r2d_said, R2dCfg, .text = said);
+        at += length + 1u;
+    }
+}
+
 // The skeleton at `path` exported by `settings` into the folder `out`, made where it is not there. The answer is 0, or
 // 1 for a refusal
 static int export_written(const char *path, const char *out, const Reddo2dExportSettings *settings)
@@ -96,12 +127,17 @@ static int export_written(const char *path, const char *out, const Reddo2dExport
     }
     unsigned int line = 0u;
     unsigned int step = REDDO2D_SHEET_SKELETON;
+    PlatformText notes;
+    platform_text_begun(&notes, R2D_EXPORT_NOTES, (unsigned int)R2D_EXPORT_OWNER->place, PLATFORM_TIER_MOVABLE);
     // the text is under 64 MiB, as the read checks, and fits an unsigned int
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = (unsigned int)got,
                               .folder = folder, .out = out, .settings_read = settings, .skin = REDDO2D_NONE,
-                              .sheet = &s_sheet, .owner = R2D_EXPORT_OWNER, .line_out = &line, .step_out = &step)
+                              .sheet = &s_sheet, .owner = R2D_EXPORT_OWNER, .line_out = &line, .step_out = &step,
+                              .notes_out = &notes)
                  : answer;
+    export_warned(path, &notes);
+    platform_text_ended(&notes);
     if (text != NULL)
     {
         g_platform_guard->buf_release(text, R2D_EXPORT_OWNER);

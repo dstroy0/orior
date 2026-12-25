@@ -7510,9 +7510,9 @@ static void export_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
                                   "end\n"
                                   "animation slide\n"
                                   "time 0\n"
-                                  "root.translate(px 0 0)\n"
+                                  "root.translate(px 0 0) curve bezier 0.25 0 0.75 4 0.5 0 0.75 4\n"
                                   "time 1\n"
-                                  "root.translate(px 4 0)\n"
+                                  "root.translate(px 4 4)\n"
                                   "end\n";
     file_written("skel/moved.skeleton", s_moved);
     char key_text[NAME_MAX_LEN];
@@ -7534,6 +7534,21 @@ static void export_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)pressed(work, frame, glyphs, run);
     cli_check(export_ended() && (export_bytes("moved.json") != 0ULL) && (export_bytes("moved.atlas") != 0ULL),
               "Export writes the JSON into the output folder");
+    cli_check(shown_read().exporter.warnings_count == 0u, "the newest version holds each thing of the skeleton");
+    // the version 3.8 stands three words after the newest one
+    (void)pressed(work, frame, glyphs, export_row("Version"));
+    (void)pressed(work, frame, glyphs, export_row("Version"));
+    (void)pressed(work, frame, glyphs, export_row("Version"));
+    (void)pressed(work, frame, glyphs, run);
+    cli_check(export_ended() && (shown_read().exporter.warnings_count == 1u) &&
+                  (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = shown_read().exporter.warnings, .cap = 256u,
+                              .other = "15: ", .other_len = 4u) == shown_read().exporter.warnings),
+              "an older version that does not hold a curve shows a warning at its line");
+    // a press on a check past the last row draws the pane with its warning
+    (void)pressed(work, frame, glyphs, export_row("Warnings"));
+    (void)pressed(work, frame, glyphs, run);
+    cli_check(export_ended() && (shown_read().exporter.warnings_count == 0u),
+              "with Warnings off, the export shows none");
 
     (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_EXPORT_FORMAT + REDDO2D_FORMAT_GIF);
     cli_check(shown_read().exporter.settings->format == REDDO2D_FORMAT_GIF, "a press on a format shows its settings");
