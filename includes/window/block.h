@@ -36,7 +36,7 @@ typedef struct BlockFramebufferCfg BlockFramebufferCfg;
 #ifndef BLOCK_PARTS_OWN
 #define BLOCK_PARTS_OWN(part_)
 #endif
-#define BLOCK_PARTS(part_)                                                                                         \
+#define BLOCK_PARTS(part_)                                                                                             \
     part_(FRAMES, 2u) part_(BACKGROUND, 2u) part_(PREFERENCES, 1u) part_(PREFERENCES_GROUND, 2u) part_(DIALOG, 1u)     \
         part_(DIALOG_GROUND, 2u) part_(FLOATED, 1u) part_(BASE_RETAINED, 1u) part_(WORDMARK_UNDER, 1u)                 \
             part_(WORDMARK_NAME, 1u) part_(WORDMARK_FLIGHT, 1u) part_(WORDMARK_WORK, 1u) part_(ICONS, 2u)              \
@@ -127,7 +127,6 @@ struct BlockRasterCfg
 
 struct BlockFramebufferCfg
 {
-    Framebuffer *framebuffer;
     unsigned int width;
     unsigned int height;
 };

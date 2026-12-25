@@ -136,7 +136,6 @@ typedef struct
     unsigned int tab_width;
     System *system;
     const char *title;
-    Framebuffer framebuffer;
     Raster *raster;
     WindowFrame frame;
     int system_scale;

@@ -46,9 +46,14 @@ int framebuffer_fit(const FramebufferRingsCfg *args);
 // the framebuffer just drawn, given over for the display. The one that the display showed before goes free, and the
 // call gives the raster to draw next
 Raster *framebuffer_flip(const FramebufferRingsCfg *args);
+// 1 where the rasters lie over their rings, from the init to the free
+int framebuffer_ready(const FramebufferCfg *args);
+// the raster `at`, below FRAMEBUFFER_RASTERS: a framebuffer, the ground or the ground's next. The program draws into it
+Raster *framebuffer_raster(const FramebufferCfg *args);
+// The rasters and their rings, to read. A check reads them through it, and no call writes through it
+const Framebuffer *framebuffer_read(const FramebufferCfg *args);
 struct FramebufferRingsCfg
 {
-    Framebuffer *framebuffer;
     mmgr_ring *frames;
     mmgr_ring *background;
     unsigned long long capacity;
@@ -60,7 +65,7 @@ struct FramebufferCfg
 {
     unsigned int width;
     unsigned int height;
-    const Framebuffer *framebuffer_read;
+    unsigned int at;
 };
 
 typedef struct
@@ -82,11 +87,17 @@ typedef struct
 {
     unsigned long long (*bytes)(const FramebufferCfg *args);
     int (*fits)(const FramebufferCfg *args);
+    int (*ready)(const FramebufferCfg *args);
+    Raster *(*raster)(const FramebufferCfg *args);
+    const Framebuffer *(*read)(const FramebufferCfg *args);
 } FramebufferNs;
-EMBED_TABLE_LAYOUT(FramebufferNs, bytes, fits);
+EMBED_TABLE_LAYOUT(FramebufferNs, bytes, fits, ready, raster, read);
 EMBED_TABLE_STORAGE FramebufferNs frame_buffer_framebuffer EMBED_UNUSED = {
     .bytes = framebuffer_bytes,
     .fits = framebuffer_fits,
+    .ready = framebuffer_ready,
+    .raster = framebuffer_raster,
+    .read = framebuffer_read,
 };
 
 #endif

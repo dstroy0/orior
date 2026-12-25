@@ -301,7 +301,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &args->window->palette_own, .scheme = SCHEME_DARK);
     args->window->palette = &args->window->palette_own.colors;
     cli_theme_commands_palette(args->window->palette);
-    args->window->raster = &args->window->framebuffer.raster[0];
+    args->window->raster = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = 0u);
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &args->window->editor);
     args->window->editor.hints = servers_panels_hints();
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &args->window->menubar);
@@ -450,7 +450,7 @@ void gui_window_end(const GuiWindowCfg *args)
     args->window->dialog_ground_raster.width = 0u;
     args->window->dialog_ground_raster.height = 0u;
     args->window->dialog_ground_next = (Raster){0};
-    EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg, .framebuffer = &args->window->framebuffer);
+    EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
 }
 
@@ -1458,14 +1458,12 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
     // with capacity for the largest monitor. The base's tile tables come where it has none yet. No take comes from the
     // shared cells at any size after the first. A window past the rasters' capacity, or a take refused, keeps the size
     // it has, whole
-    if ((args->window->framebuffer.pages == NULL) &&
-        !EMBED_CALL(block_framebuffer.init, BlockFramebufferCfg, .framebuffer = &args->window->framebuffer,
-                    .width = width, .height = height))
+    if (!EMBED_CALL(frame_buffer_framebuffer.ready, FramebufferCfg) &&
+        !EMBED_CALL(block_framebuffer.init, BlockFramebufferCfg, .width = width, .height = height))
     {
         return 0;
     }
-    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .framebuffer_read = &args->window->framebuffer,
-                    .width = width, .height = height))
+    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .width = width, .height = height))
     {
         return 0;
     }
@@ -1475,15 +1473,14 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
     }
     // then the size taken in one step: the rasters, the base's map and the ground at the size, and the frame positioned
     // for it
-    (void)EMBED_CALL(block_framebuffer.fit, BlockFramebufferCfg, .framebuffer = &args->window->framebuffer,
-                     .width = width, .height = height);
+    (void)EMBED_CALL(block_framebuffer.fit, BlockFramebufferCfg, .width = width, .height = height);
     args->window->displayed = NULL;
-    const int positioned =
-        EMBED_CALL(gui_chrome.resized, GuiChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
-                   .ground = &args->window->framebuffer.raster[FRAMEBUFFER_BACKGROUND],
-                   .ground_next = &args->window->framebuffer.raster[FRAMEBUFFER_BACKGROUND_NEXT],
-                   .palette = args->window->palette, .menubar = &args->window->menubar, .width = width,
-                   .height = height, .scale = scale, .time_ms = clock_milliseconds());
+    const int positioned = EMBED_CALL(
+        gui_chrome.resized, GuiChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
+        .ground = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = FRAMEBUFFER_BACKGROUND),
+        .ground_next = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = FRAMEBUFFER_BACKGROUND_NEXT),
+        .palette = args->window->palette, .menubar = &args->window->menubar, .width = width, .height = height,
+        .scale = scale, .time_ms = clock_milliseconds());
     args->window->pending = 1;
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = args->window);
     return positioned;
@@ -1665,8 +1662,7 @@ void gui_window_tick(const GuiWindowCfg *args)
 static void window_flip_called(const GuiWindowCfg *args)
 {
     args->window->displayed = args->window->raster;
-    args->window->raster =
-        EMBED_CALL(framebuffer_rings.flip, FramebufferRingsCfg, .framebuffer = &args->window->framebuffer);
+    args->window->raster = EMBED_CALL(framebuffer_rings.flip, FramebufferRingsCfg);
 }
 
 void gui_window_flip(const GuiWindowCfg *args)

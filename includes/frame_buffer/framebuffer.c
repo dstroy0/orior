@@ -8,6 +8,9 @@
 
 #include "memoria_operor/memoria_operor.h"
 
+// The rasters of the program and their rings. Each call of this file reads and writes them
+static Framebuffer s_framebuffer;
+
 typedef struct
 {
     Raster *raster;
@@ -36,7 +39,7 @@ unsigned long long framebuffer_bytes(const FramebufferCfg *args)
 
 int framebuffer_init(const FramebufferRingsCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->framebuffer, .val = 0, .bytes = sizeof(*args->framebuffer)});
+    memor.set(&(MemoriaCfg){.dst = &s_framebuffer, .val = 0, .bytes = sizeof(s_framebuffer)});
     const unsigned long long window =
         EMBED_CALL(frame_buffer_framebuffer.bytes, FramebufferCfg, .width = args->width, .height = args->height);
     if ((window == 0ULL) || (args->capacity == 0ULL) || (window > args->capacity) || (args->frames == NULL) ||
@@ -44,23 +47,22 @@ int framebuffer_init(const FramebufferRingsCfg *args)
     {
         return 0;
     }
-    args->framebuffer->frames = args->frames;
-    args->framebuffer->background = args->background;
-    args->framebuffer->capacity = args->capacity;
+    s_framebuffer.frames = args->frames;
+    s_framebuffer.background = args->background;
+    s_framebuffer.capacity = args->capacity;
     const unsigned long long frames_bytes = 2ULL * args->capacity;
-    args->framebuffer->pages = anularis.seg_at(&(AnularisCfg){.ring = args->frames, .index = 0u});
-    args->framebuffer->background_pages = anularis.seg_at(&(AnularisCfg){.ring = args->background, .index = 0u});
+    s_framebuffer.pages = anularis.seg_at(&(AnularisCfg){.ring = args->frames, .index = 0u});
+    s_framebuffer.background_pages = anularis.seg_at(&(AnularisCfg){.ring = args->background, .index = 0u});
     for (embed_word segment = 0u; segment < 2u; segment += 1u)
     {
-        EMBED_CALL(framebuffer_raster_layout, FramebufferCtx, .raster = &args->framebuffer->raster[segment],
-                   .ring = args->frames, .segment = segment, .pages = args->framebuffer->pages,
-                   .pages_bytes = frames_bytes);
+        EMBED_CALL(framebuffer_raster_layout, FramebufferCtx, .raster = &s_framebuffer.raster[segment],
+                   .ring = args->frames, .segment = segment, .pages = s_framebuffer.pages, .pages_bytes = frames_bytes);
     }
     for (embed_word segment = 0u; segment < 2u; segment += 1u)
     {
         EMBED_CALL(framebuffer_raster_layout, FramebufferCtx,
-                   .raster = &args->framebuffer->raster[FRAMEBUFFER_BACKGROUND + segment], .ring = args->background,
-                   .segment = segment, .pages = args->framebuffer->background_pages, .pages_bytes = frames_bytes);
+                   .raster = &s_framebuffer.raster[FRAMEBUFFER_BACKGROUND + segment], .ring = args->background,
+                   .segment = segment, .pages = s_framebuffer.background_pages, .pages_bytes = frames_bytes);
     }
     // the capacity holds the window
     (void)framebuffer_fit(args);
@@ -69,30 +71,30 @@ int framebuffer_init(const FramebufferRingsCfg *args)
 
 int framebuffer_fits(const FramebufferCfg *args)
 {
-    return (args->framebuffer_read->pages != NULL) &&
+    return (s_framebuffer.pages != NULL) &&
            (EMBED_CALL(frame_buffer_framebuffer.bytes, FramebufferCfg, .width = args->width, .height = args->height) <=
-            args->framebuffer_read->capacity);
+            s_framebuffer.capacity);
 }
 
 int framebuffer_fit(const FramebufferRingsCfg *args)
 {
     const unsigned int pitch = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = args->width);
-    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .framebuffer_read = args->framebuffer,
-                    .width = args->width, .height = args->height))
+    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .width = args->width, .height = args->height))
     {
         return 0;
     }
     for (unsigned int at = 0u; at < FRAMEBUFFER_RASTERS; at += 1u)
     {
-        args->framebuffer->raster[at].width = pitch;
-        args->framebuffer->raster[at].height = args->height;
+        s_framebuffer.raster[at].width = pitch;
+        s_framebuffer.raster[at].height = args->height;
     }
     return 1;
 }
 
 Raster *framebuffer_flip(const FramebufferRingsCfg *args)
 {
-    mmgr_ring *const frames = args->framebuffer->frames;
+    (void)args;
+    mmgr_ring *const frames = s_framebuffer.frames;
     anularis.seg_publish(&(AnularisCfg){.ring = frames});
     if (anularis.seg_inflight(&(AnularisCfg){.ring = frames}) == 2u)
     {
@@ -101,11 +103,29 @@ Raster *framebuffer_flip(const FramebufferRingsCfg *args)
     embed_word next = 0u;
     // with the framebuffer before it released, one of the two is always free
     (void)anularis.seg_next(&(AnularisCfg){.ring = frames, .out_index = &next});
-    return &args->framebuffer->raster[next];
+    return &s_framebuffer.raster[next];
 }
 
 void framebuffer_free(const FramebufferRingsCfg *args)
 {
+    (void)args;
     // the rings and their pages are the caller's, given back by it
-    memor.set(&(MemoriaCfg){.dst = args->framebuffer, .val = 0, .bytes = sizeof(*args->framebuffer)});
+    memor.set(&(MemoriaCfg){.dst = &s_framebuffer, .val = 0, .bytes = sizeof(s_framebuffer)});
+}
+
+int framebuffer_ready(const FramebufferCfg *args)
+{
+    (void)args;
+    return s_framebuffer.pages != NULL;
+}
+
+Raster *framebuffer_raster(const FramebufferCfg *args)
+{
+    return &s_framebuffer.raster[args->at];
+}
+
+const Framebuffer *framebuffer_read(const FramebufferCfg *args)
+{
+    (void)args;
+    return &s_framebuffer;
 }

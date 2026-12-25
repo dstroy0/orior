@@ -1069,7 +1069,7 @@ static int r2d_chrome_begun(const R2dCfg *args)
     const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = args->r2d);
     // the lights placed over the largest monitor, once: a size of the window moves no light
     EMBED_CALL(lights_table.display, LightsCfg, .width = r2d->monitor_width, .height = r2d->monitor_height);
-    r2d->raster = &r2d->framebuffer.raster[0];
+    r2d->raster = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = 0u);
     if (!EMBED_CALL(gui_chrome.begin, GuiChromeCfg, .chrome = &r2d->chrome, .tools = set->tools,
                     .tools_count = set->count, .panes = &s_r2d_panes, .time_ms = clock_milliseconds()))
     {
@@ -1109,7 +1109,7 @@ static void r2d_chrome_ended(const R2dCfg *args)
     gui_ground_waking(NULL);
     r2d_preferences_ended(args);
     EMBED_CALL(gui_chrome.end, GuiChromeCfg, .chrome = &r2d->chrome, .time_ms = clock_milliseconds());
-    EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg, .framebuffer = &r2d->framebuffer);
+    EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg);
     r2d->raster = NULL;
 }
 
@@ -1122,14 +1122,12 @@ static int r2d_chrome_sized(const R2dCfg *args)
                                  .system_scale = system_scale);
     // Every take of the size comes first, and nothing of the window changes before them. A size past the capacity of
     // the rasters, or a take that the block refuses, keeps the size that the window has
-    if ((r2d->framebuffer.pages == NULL) &&
-        !EMBED_CALL(block_framebuffer.init, BlockFramebufferCfg, .framebuffer = &r2d->framebuffer, .width = args->width,
-                    .height = args->height))
+    if (!EMBED_CALL(frame_buffer_framebuffer.ready, FramebufferCfg) &&
+        !EMBED_CALL(block_framebuffer.init, BlockFramebufferCfg, .width = args->width, .height = args->height))
     {
         return 0;
     }
-    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .framebuffer_read = &r2d->framebuffer,
-                    .width = args->width, .height = args->height))
+    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .width = args->width, .height = args->height))
     {
         return 0;
     }
@@ -1140,13 +1138,13 @@ static int r2d_chrome_sized(const R2dCfg *args)
     }
     EMBED_CALL(r2d_menus_closed, R2dCfg, .r2d = r2d);
     r2d->system_scale = system_scale;
-    (void)EMBED_CALL(block_framebuffer.fit, BlockFramebufferCfg, .framebuffer = &r2d->framebuffer, .width = args->width,
-                     .height = args->height);
-    (void)EMBED_CALL(gui_chrome.resized, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
-                     .ground = &r2d->framebuffer.raster[FRAMEBUFFER_BACKGROUND],
-                     .ground_next = &r2d->framebuffer.raster[FRAMEBUFFER_BACKGROUND_NEXT], .palette = r2d->palette,
-                     .menubar = &r2d->menubar, .width = args->width, .height = args->height, .scale = scale,
-                     .time_ms = clock_milliseconds());
+    (void)EMBED_CALL(block_framebuffer.fit, BlockFramebufferCfg, .width = args->width, .height = args->height);
+    (void)EMBED_CALL(
+        gui_chrome.resized, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
+        .ground = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = FRAMEBUFFER_BACKGROUND),
+        .ground_next = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = FRAMEBUFFER_BACKGROUND_NEXT),
+        .palette = r2d->palette, .menubar = &r2d->menubar, .width = args->width, .height = args->height, .scale = scale,
+        .time_ms = clock_milliseconds());
     // the claim follows its switch, which is off
     (void)EMBED_CALL(gui_chrome.claim, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
                      .palette = r2d->palette, .menubar = &r2d->menubar, .on = 1, .time_ms = clock_milliseconds());

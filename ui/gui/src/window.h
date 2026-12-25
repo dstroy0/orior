@@ -144,7 +144,6 @@ typedef struct
 typedef struct WindowWindow
 {
     WindowFrame frame;
-    Framebuffer framebuffer;
     Raster *raster;
     Raster *displayed;
     GuiChrome chrome;

@@ -19,7 +19,7 @@ static mmgr_ring *const s_rings[BLOCK_COUNT] = {BLOCK_PARTS(BLOCK_RING_AT)};
 #define BLOCK_SEGMENTS_AT(name_, segments_) segments_,
 static const unsigned int s_segments[BLOCK_COUNT] = {BLOCK_PARTS(BLOCK_SEGMENTS_AT)};
 // each part's segments fit the row of the commits of its segments
-#define BLOCK_SEGMENTS_BOUNDED(name_, segments_)                                                                   \
+#define BLOCK_SEGMENTS_BOUNDED(name_, segments_)                                                                       \
     _Static_assert((segments_) <= BLOCK_SEGMENTS_MAX, "the part " #name_ " passes BLOCK_SEGMENTS_MAX");
 BLOCK_PARTS(BLOCK_SEGMENTS_BOUNDED)
 
@@ -110,10 +110,12 @@ EMBED_INLINE int block_range_committed(const BlockRange *args)
         return 0;
     }
     const unsigned long long end = args->offset + args->bytes;
-    for (unsigned long long segment = args->offset / s_block.segment; (segment * s_block.segment) < end; segment += 1ULL)
+    for (unsigned long long segment = args->offset / s_block.segment; (segment * s_block.segment) < end;
+         segment += 1ULL)
     {
         const unsigned long long segment_start = segment * s_block.segment;
-        const unsigned long long inside = ((end - segment_start) < s_block.segment) ? (end - segment_start) : s_block.segment;
+        const unsigned long long inside =
+            ((end - segment_start) < s_block.segment) ? (end - segment_start) : s_block.segment;
         const unsigned long long reached = block_positioned(inside);
         unsigned long long *const committed = &s_block.committed[args->part][segment];
         if (reached <= *committed)
@@ -144,7 +146,8 @@ EMBED_INLINE int block_committed(const BlockPartCfg *args)
 
 unsigned char *block_take(const BlockPartCfg *args)
 {
-    if (!EMBED_CALL(block_range_committed, BlockRange, .part = args->part, .offset = *args->cursor, .bytes = args->bytes))
+    if (!EMBED_CALL(block_range_committed, BlockRange, .part = args->part, .offset = *args->cursor,
+                    .bytes = args->bytes))
     {
         return NULL;
     }
@@ -221,14 +224,12 @@ EMBED_INLINE int block_framebuffer_committed(const BlockFramebufferCfg *args)
 {
     const unsigned long long window =
         EMBED_CALL(frame_buffer_framebuffer.bytes, FramebufferCfg, .width = args->width, .height = args->height);
-    return (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 0u,
-                       .bytes = window) != NULL) &&
-           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 1u,
-                       .bytes = window) != NULL) &&
-           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BACKGROUND, .segment = 0u,
-                       .bytes = window) != NULL) &&
-           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BACKGROUND, .segment = 1u,
-                       .bytes = window) != NULL);
+    return (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 0u, .bytes = window) != NULL) &&
+           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 1u, .bytes = window) != NULL) &&
+           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BACKGROUND, .segment = 0u, .bytes = window) !=
+            NULL) &&
+           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BACKGROUND, .segment = 1u, .bytes = window) !=
+            NULL);
 }
 
 int block_framebuffer_init(const BlockFramebufferCfg *args)
@@ -238,25 +239,22 @@ int block_framebuffer_init(const BlockFramebufferCfg *args)
     const unsigned long long capacity = EMBED_CALL(window_block_size.raster_bytes, BlockSizeCfg);
     if ((window == 0ULL) || (window > capacity))
     {
-        memor.set(&(MemoriaCfg){.dst = args->framebuffer, .val = 0, .bytes = sizeof(*args->framebuffer)});
+        EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg);
         return 0;
     }
-    return EMBED_CALL(framebuffer_rings.init, FramebufferRingsCfg, .framebuffer = args->framebuffer,
-                      .frames = EMBED_CALL(block_part.ring, BlockPartCfg, .part = BLOCK_FRAMES,
-                                           .bytes = window),
-                      .background = EMBED_CALL(block_part.ring, BlockPartCfg, .part = BLOCK_BACKGROUND,
-                                               .bytes = window),
+    return EMBED_CALL(framebuffer_rings.init, FramebufferRingsCfg,
+                      .frames = EMBED_CALL(block_part.ring, BlockPartCfg, .part = BLOCK_FRAMES, .bytes = window),
+                      .background =
+                          EMBED_CALL(block_part.ring, BlockPartCfg, .part = BLOCK_BACKGROUND, .bytes = window),
                       .capacity = capacity, .width = args->width, .height = args->height);
 }
 
 int block_framebuffer_fit(const BlockFramebufferCfg *args)
 {
-    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .framebuffer_read = args->framebuffer,
-                    .width = args->width, .height = args->height) ||
+    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .width = args->width, .height = args->height) ||
         !block_framebuffer_committed(args))
     {
         return 0;
     }
-    return EMBED_CALL(framebuffer_rings.fit, FramebufferRingsCfg, .framebuffer = args->framebuffer,
-                      .width = args->width, .height = args->height);
+    return EMBED_CALL(framebuffer_rings.fit, FramebufferRingsCfg, .width = args->width, .height = args->height);
 }
