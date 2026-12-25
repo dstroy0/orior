@@ -119,10 +119,20 @@ const GuiPane *window_pane_read(const GuiWindowCtx *args);
 
 const GuiPane *window_right_pane_read(const GuiWindowCtx *args);
 
-void window_autohide_layout(const GuiWindowCtx *args);
-
 int window_side_show(const GuiWindowCtx *args);
 
 int window_tool_shown(const GuiWindowCtx *args);
+
+const GuiPaneTable *window_pane_table(const GuiWindowCtx *args);
+
+const GuiPaneTable *window_foot_table(const GuiWindowCtx *args);
+
+const GuiPaneTable *window_right_table(const GuiWindowCtx *args);
+
+const GuiPane *window_foot_pane_read(const GuiWindowCtx *args);
+
+const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
+
+const GuiPaneTable *window_floated_table(const GuiWindowCtx *args);
 
 #endif

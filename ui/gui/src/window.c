@@ -127,15 +127,9 @@ static const TopMenuTool s_top_menu_tools[] = {
 };
 static const unsigned int s_top_menu_tools_count = sizeof(s_top_menu_tools) / sizeof(s_top_menu_tools[0]);
 
-static const GuiPaneTable *window_pane_table(const GuiWindowCtx *args);
 static GuiPane *window_pane(const GuiWindowCtx *args);
-static const GuiPaneTable *window_foot_table(const GuiWindowCtx *args);
 static GuiPane *window_foot_pane(const GuiWindowCtx *args);
-static const GuiPane *window_foot_pane_read(const GuiWindowCtx *args);
-static const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
-static const GuiPaneTable *window_right_table(const GuiWindowCtx *args);
 static GuiPane *window_right_pane(const GuiWindowCtx *args);
-static const GuiPaneTable *window_floated_table(const GuiWindowCtx *args);
 static void window_floated_set(const GuiWindowCtx *args);
 static int window_floated_terminal(const GuiWindowCtx *args);
 static void window_floated_layout(const GuiWindowCtx *args);
@@ -144,6 +138,7 @@ static void window_floated_layout(const GuiWindowCtx *args);
 // one of CLI_VIEW_FLOATED_*, set floated, with CLI_VIEW_FLOATED_TOOL for none. Last, the part's frame, its draw and its
 // input
 static Work *window_work_here(const GuiWindowCtx *args);
+static void window_autohide_layout(const GuiWindowCtx *args);
 static void window_floated_part_set(const GuiWindowCtx *args);
 static void window_floated_part_frame(const GuiWindowCtx *args);
 static void window_floated_part_draw(const GuiWindowCtx *args);
@@ -462,47 +457,12 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
 }
 
-static const GuiPaneTable *window_pane_table(const GuiWindowCtx *args)
-{
-    const Tool *const tool = window_tool(args);
-    return (tool != NULL) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = tool->name) : NULL;
-}
-
 static GuiPane *window_pane(const GuiWindowCtx *args)
 {
     // the tool displayed is among the tools
     return &args->window->panes[(args->window->chrome.side_menu.panes->displayed >= 0)
                                     ? (unsigned int)args->window->chrome.side_menu.panes->displayed
                                     : 0u];
-}
-
-// The footer tool whose pane is in the panel at the work's foot, NULL where none is. Then its foot table. Last, the
-// pane's own state, one state for each tool
-static const GuiPaneTable *window_foot_table(const GuiWindowCtx *args)
-{
-    const int at = args->window_read->chrome.side_menu.panes->foot;
-    // the tool is among the tools
-    const GuiPaneTable *const table =
-        (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
-    return ((table != NULL) &&
-            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window_read->chrome.side_menu,
-                        .at = (unsigned int)at) == TOOL_DOCK_BOTTOM))
-               ? table
-               : NULL;
-}
-
-// The tool whose pane is in the side at the right of the work, NULL where none is. Then its pane
-static const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
-{
-    const int at = args->window_read->chrome.side_menu.panes->right;
-    // the tool is among the tools
-    const GuiPaneTable *const table =
-        (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
-    return ((table != NULL) &&
-            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window_read->chrome.side_menu,
-                        .at = (unsigned int)at) == TOOL_DOCK_RIGHT))
-               ? table
-               : NULL;
 }
 
 static GuiPane *window_right_pane(const GuiWindowCtx *args)
@@ -519,29 +479,6 @@ static GuiPane *window_foot_pane(const GuiWindowCtx *args)
     return &args->window->panes[(args->window->chrome.side_menu.panes->foot >= 0)
                                     ? (unsigned int)args->window->chrome.side_menu.panes->foot
                                     : 0u];
-}
-
-static const GuiPane *window_foot_pane_read(const GuiWindowCtx *args)
-{
-    // the tool is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->foot >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->foot
-                                         : 0u];
-}
-
-// The Definitions pane's table where its column shows, NULL where it does not
-static const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args)
-{
-    return args->window_read->frame.definitions_displayed ? gui_definitions_pane_table() : NULL;
-}
-
-// the table of the tool in the floated window, NULL where no tool floats
-static const GuiPaneTable *window_floated_table(const GuiWindowCtx *args)
-{
-    (void)args;
-    const int at = cli_view_panes()->floated;
-    // the floated tool is among the tools
-    return (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
 }
 
 // The definitions read again where the word under the displayed view's cursor moved, while their column shows. They
@@ -1394,6 +1331,13 @@ static void window_autohide_layout_called(const GuiWindowAutohideCfg *args)
     EMBED_CALL(gui_chrome.layout, GuiChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
                .palette = args->window->palette, .menubar = &args->window->menubar, .glyphs = &args->window->glyphs,
                .time_ms = args->time_ms);
+}
+
+static void window_autohide_layout(const GuiWindowCtx *args)
+{
+    WindowWindow *window = args->window;
+    EMBED_CALL(gui_window_autohide.autohide_layout, GuiWindowAutohideCfg, .window = window,
+               .time_ms = clock_milliseconds());
 }
 
 void gui_window_autohide_layout(const GuiWindowAutohideCfg *args)
