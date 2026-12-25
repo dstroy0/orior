@@ -23,7 +23,8 @@ static const char *const s_reasons[] = {
     "markup does not close, or an end tag names another element",
     "a file does not write",
     "a file does not read",
-    "a sound is not a WAV file of PCM in 8 or 16 bits, in 1 or 2 channels, from 8000 to 192000 frames a second",
+    ("a sound is not a WAV file of PCM in 8 or 16 bits, an MP3 file or an OGG file of Vorbis, in 1 or 2 channels, from "
+     "8000 to 192000 frames a second"),
     "the caller stopped the bake",
 };
 

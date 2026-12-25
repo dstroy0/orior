@@ -20,7 +20,8 @@ typedef struct Reddo2dSoundFileCfg Reddo2dSoundFileCfg;
 // REDDO2D_READ, or one of these refusals:
 // - REDDO2D_UNREAD for a file that is not there or does not read.
 // - REDDO2D_TOO_LARGE for a file past its bound, or a sound past AUDIO_FRAMES_MOST.
-// - REDDO2D_SOUND_FORMAT for a file that the read of audio.h does not take.
+// - REDDO2D_SOUND_FORMAT for a file that is not a WAV file of audio.h, an MP3 file of mp3.h or an OGG file of ogg.h. A
+// sound of more than two channels has this answer too.
 // - REDDO2D_NO_CELL where the pool has no cell.
 unsigned int reddo2d_sound_file_read(const Reddo2dSoundFileCfg *args);
 

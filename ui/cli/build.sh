@@ -209,6 +209,8 @@ done
 SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/formats/jpeg/jpeg.c" "$TOP/includes/formats/jpeg/jpeg_write.c" "$TOP/includes/codecs/zip/zip_crc.c")
 # the files that an animation goes into, a frame at a time
 SOURCES+=("$TOP/includes/formats/gif/gif.c" "$TOP/includes/formats/png/apng.c" "$TOP/includes/formats/avi/avi.c" "$TOP/includes/formats/mov/mov.c" "$TOP/includes/formats/psd/psd.c")
+# the files that a sound comes from, beside the WAV file that the mixer reads itself
+SOURCES+=("$TOP/includes/formats/mp3/mp3.c" "$TOP/includes/formats/ogg/ogg.c" "$TOP/includes/formats/ogg/vorbis_setup.c" "$TOP/includes/formats/ogg/vorbis_block.c")
 # the pages of a PDF file, which the preview draws
 for source in "$TOP/includes/formats/pdf"/pdf_*.c; do
     SOURCES+=("$source")

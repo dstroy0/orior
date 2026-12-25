@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// audio_wave.c: the read of a WAV file (audio.h). A WAV file is a chunk of RIFF of the form WAVE. Its chunks follow,
-// each an id of 4 bytes and a count of 4 bytes, then its bytes and a pad byte where the count is odd. The walk jumps
-// from chunk to chunk. The chunk `fmt ` gives the format, and the chunk `data` gives the frames. The walk passes over
-// each other chunk.
+// audio_wave.c: the read of a WAV file, and of the samples that a decoder gives (audio.h). A WAV file is a chunk of
+// RIFF of the form WAVE. Its chunks follow, each an id of 4 bytes and a count of 4 bytes, then its bytes and a pad byte
+// where the count is odd. The walk jumps from chunk to chunk. The chunk `fmt ` gives the format, and the chunk `data`
+// gives the frames. The walk passes over each other chunk.
 //
 // A frame of 8 bits holds samples without a sign, from 0 to 255 with the middle at 128. A frame of 16 bits holds
 // samples with a sign, low byte first. Each frame of the sound is a step between two frames of the file, in 16.16
@@ -172,33 +172,85 @@ static embed_i32 wave_sample(const unsigned char *text, const AudioWave *wave, u
     return (wave->bits == 16u) ? wide : ((embed_i32)at[0] - 128) * 256;
 }
 
-unsigned int audio_wave_read(const AudioCfg *args)
+// The samples of `wave` in the text `text` into the frames of the call, whose count is that of wave_frames_made
+static void wave_resampled(const AudioCfg *args, const unsigned char *text, const AudioWave *wave)
 {
-    AudioWave wave;
-    unsigned int answer = wave_walked(args->text, args->length, &wave);
-    const unsigned long long frames = (answer == AUDIO_READ) ? wave_frames_made(&wave, wave_rate(args)) : 0ULL;
-    answer = ((answer == AUDIO_READ) && (frames != args->frames_count)) ? AUDIO_TOO_LARGE : answer;
-    if (answer != AUDIO_READ)
-    {
-        return answer;
-    }
-    const unsigned int last = (wave.frames != 0u) ? wave.frames - 1u : 0u;
+    const unsigned int last = (wave->frames != 0u) ? wave->frames - 1u : 0u;
     const unsigned int rate = wave_rate(args);
     // each frame of the sound is one step of the resample, and that step is the work of the read
     for (unsigned int frame = 0u; frame < args->frames_count; frame += 1u)
     {
-        const unsigned long long place = ((unsigned long long)frame * wave.rate * 65536ULL) / rate;
+        const unsigned long long place = ((unsigned long long)frame * wave->rate * 65536ULL) / rate;
         // the place falls on a frame of the file, whose count is an unsigned int
         const unsigned int before = (unsigned int)(place >> 16u);
         const unsigned int after = (before < last) ? before + 1u : last;
         const embed_i64 share = (embed_i64)(place & 0xffffULL);
         for (unsigned int channel = 0u; channel < AUDIO_CHANNELS; channel += 1u)
         {
-            const embed_i64 from = wave_sample(args->text, &wave, before, channel);
-            const embed_i64 to = wave_sample(args->text, &wave, after, channel);
+            const embed_i64 from = wave_sample(text, wave, before, channel);
+            const embed_i64 to = wave_sample(text, wave, after, channel);
             // a point between two samples of 16 bits lies between them, inside 16 bits
             args->frames[(frame * AUDIO_CHANNELS) + channel] = (embed_i16)(from + (((to - from) * share) >> 16));
         }
     }
+}
+
+unsigned int audio_wave_read(const AudioCfg *args)
+{
+    AudioWave wave;
+    unsigned int answer = wave_walked(args->text, args->length, &wave);
+    const unsigned long long frames = (answer == AUDIO_READ) ? wave_frames_made(&wave, wave_rate(args)) : 0ULL;
+    answer = ((answer == AUDIO_READ) && (frames != args->frames_count)) ? AUDIO_TOO_LARGE : answer;
+    if (answer == AUDIO_READ)
+    {
+        wave_resampled(args, args->text, &wave);
+    }
+    return answer;
+}
+
+// The samples of `pcm` as a WAV file of 16 bits has them, into `wave`. The answer is 1, or 0 for a rate or a count of
+// channels that the read of a WAV file does not take
+static int wave_of_pcm(const AudioPcm *pcm, AudioWave *wave)
+{
+    *wave = (AudioWave){.format = WAVE_PCM,
+                        .channels = pcm->channels,
+                        .rate = pcm->rate,
+                        .bits = 16u,
+                        .align = pcm->channels * 2u,
+                        .frames = pcm->count};
+    return (pcm->channels >= 1u) && (pcm->channels <= AUDIO_CHANNELS) && (pcm->rate >= WAVE_RATE_LEAST) &&
+           (pcm->rate <= WAVE_RATE_MOST);
+}
+
+unsigned int audio_pcm_counted(const AudioCfg *args)
+{
+    AudioWave wave;
+    if (!wave_of_pcm(args->pcm, &wave))
+    {
+        return AUDIO_FORMAT;
+    }
+    const unsigned long long frames = wave_frames_made(&wave, wave_rate(args));
+    if (frames > AUDIO_FRAMES_MOST)
+    {
+        return AUDIO_TOO_LARGE;
+    }
+    // the count is AUDIO_FRAMES_MOST at most, which an unsigned int holds
+    *args->frames_out = (unsigned int)frames;
+    return AUDIO_READ;
+}
+
+unsigned int audio_pcm_read(const AudioCfg *args)
+{
+    AudioWave wave;
+    if (!wave_of_pcm(args->pcm, &wave))
+    {
+        return AUDIO_FORMAT;
+    }
+    if (wave_frames_made(&wave, wave_rate(args)) != args->frames_count)
+    {
+        return AUDIO_TOO_LARGE;
+    }
+    // each machine of the tree keeps a number of 16 bits low byte first, as a WAV file does
+    wave_resampled(args, (const unsigned char *)args->pcm->samples, &wave);
     return AUDIO_READ;
 }

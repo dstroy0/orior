@@ -48,7 +48,7 @@ unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner);
 //
 // The answer is REDDO2D_READ, or a refusal put into the play (play_image.c)
 unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const CellOwner *owner);
-// Each sound of the game of `play` read from its WAV file into one cell on the persistent tier, at AUDIO_RATE. The
+// Each sound of the game of `play` read from its file into one cell on the persistent tier, at AUDIO_RATE. The
 // answer is REDDO2D_READ, or a refusal put into the play (play_sound.c)
 unsigned int play_sounds_read(Reddo2dPlay *play, const CellOwner *owner);
 // each cell of the sounds of `play` given back to `owner` (play_sound.c)

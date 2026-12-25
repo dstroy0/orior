@@ -81,7 +81,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `atlas <name> <path>` | an atlas of reddo2d, or a skeleton that the game bakes at its start | none |
 | `map <name> <path>` | a map of Tiled, a `.tmx` or a `.tmj` file | none |
 | `font <path> <size>` | the `.pen` font of the texts of the game, at its size in pixels, from 4 to 256 | none |
-| `sound <name> <path>` | a sound, a `.wav` file of PCM | none |
+| `sound <name> <path>` | a sound, a `.wav` file of PCM, an `.mp3` file or an `.ogg` file | none |
 | `tilemap <map> <layer>` | the draw of a layer of tiles of a map, and its keys (Tilemaps) | the default of each key |
 | `light <name> <kind>` | a light and its keys (Lights) | none |
 | `light_point <light> <x> <y>` | a point of the shape of a freeform or a mesh light (Lights) | none |
@@ -235,7 +235,8 @@ offset and the anchor of the tiles. A tile past the `manual` bounds does not dra
 
 ## Sounds
 
-A sound is a WAV file of PCM, in 8 or 16 bits, in one or two channels, from 8000 to 192000 frames a second. The game
+A sound is a WAV file of PCM in 8 or 16 bits, an MP3 file, or an OGG file of Vorbis. It has one or two channels, and
+from 8000 to 192000 frames a second. The first bytes of the file say its format, whatever its name ends with. The game
 reads each sound once as it starts. It takes the frames to 48000 a second in two channels, and one channel goes to
 both. A sound plays for 10 minutes at most.
 
@@ -925,4 +926,4 @@ the picture does not draw.
 | `REDDO2D_NAME_UNKNOWN` | a chain or a name names nothing, or an object comes before its parent |
 | `REDDO2D_TABLE_FULL` | the records of a table pass its bound |
 | `REDDO2D_UNREAD` | a file does not read |
-| `REDDO2D_SOUND_FORMAT` | a sound is not a WAV file of PCM in 8 or 16 bits, in 1 or 2 channels, from 8000 to 192000 frames a second |
+| `REDDO2D_SOUND_FORMAT` | a sound is not a WAV file of PCM in 8 or 16 bits, an MP3 file or an OGG file of Vorbis, in 1 or 2 channels, from 8000 to 192000 frames a second |

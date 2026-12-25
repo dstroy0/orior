@@ -77,7 +77,7 @@ typedef struct
 // - a block left open or an `end` at the top, a result past its budget, and a table past its bound.
 // - markup that does not close, or an end tag that names another element.
 // - a file that does not write, and a file that does not read.
-// - a sound that is not a WAV file of PCM that the read of sounds takes.
+// - a sound that is no WAV, MP3 or OGG file that the read of sounds takes.
 // - a bake that its caller stopped
 #define REDDO2D_READ 0u
 #define REDDO2D_NO_CELL 1u
