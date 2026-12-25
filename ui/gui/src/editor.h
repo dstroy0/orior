@@ -117,8 +117,41 @@ typedef struct
     const HintsShown *hints;
 } GuiEditor;
 
-// an editor that shows nothing
+// The editors of the program, which editor.c holds: the one of the first split and the one of the second. Each call
+// takes the number `split` of its editor, and 0 is the first split
+#define GUI_EDITOR_FIRST 0u
+#define GUI_EDITOR_SECOND 1u
+#define GUI_EDITOR_SPLITS 2u
+
+typedef struct GuiEditorSetCfg GuiEditorSetCfg;
+
+// the editor `split` made one that shows nothing, and the editor `split` to read
 void gui_editor_init(const GuiEditorCfg *args);
+const GuiEditor *gui_editor_state(const GuiEditorCfg *args);
+// One field of the editor `split` set: its frame, its hints, its lines' commits and its path. Then the switches, each
+// to `on`: whitespace, Column Selection Mode, the line at the formatter's width, and the colors of pairs. Then the
+// formatter's width and the ink of the caret, each to `value`
+void gui_editor_set_frame(const GuiEditorSetCfg *args);
+void gui_editor_set_hints(const GuiEditorSetCfg *args);
+void gui_editor_set_history(const GuiEditorSetCfg *args);
+void gui_editor_set_path(const GuiEditorSetCfg *args);
+void gui_editor_set_whitespace(const GuiEditorSetCfg *args);
+void gui_editor_set_column(const GuiEditorSetCfg *args);
+void gui_editor_set_margin_line(const GuiEditorSetCfg *args);
+void gui_editor_set_pairs(const GuiEditorSetCfg *args);
+void gui_editor_set_margin(const GuiEditorSetCfg *args);
+void gui_editor_set_caret_color(const GuiEditorSetCfg *args);
+// The pixels `scroll_y` and `scroll_x` that the view scrolled past its first row and its first cell
+void gui_editor_set_scroll(const GuiEditorSetCfg *args);
+// the text whose names the editor colors, `key`, with the count and the serial of its names. NULL is no text
+void gui_editor_set_names(const GuiEditorSetCfg *args);
+// The editor of the second split shows spaces, a block selection and pairs as the first does. Its line at the
+// formatter's width shows where `on` is 1 and the first shows it
+void gui_editor_set_shown_as(const GuiEditorSetCfg *args);
+// the colors of the names in each editor read again at the next draw
+void gui_editor_set_colors_stale(const GuiEditorSetCfg *args);
+// the pixels under the caret not kept any more
+void gui_editor_set_caret_dropped(const GuiEditorSetCfg *args);
 // The row and the cell column of the pixel at x, y of the editor drawn in `place` at `scale` with the code cell `cell`.
 // The column counts the cells of the text's order, and the steps of the line's characters give the cell under the
 // pixel (font_line.h). Returns 1, or 0 where the pixel is outside the text. Then the row of the
@@ -170,7 +203,7 @@ void gui_editor_colors_retain(const GuiEditorPaletteCfg *args);
 void gui_editor_draw(const GuiEditorPositionScaleCfg *args);
 struct GuiEditorPositionCellScaleCfg
 {
-    const GuiEditor *editor_read;
+    unsigned int split;
     Rect place;
     float cell;
     int scale;
@@ -182,7 +215,7 @@ struct GuiEditorPositionCellScaleCfg
 
 struct GuiEditorPositionCellCfg
 {
-    const GuiEditor *editor_read;
+    unsigned int split;
     Rect place;
     float cell;
     int scale;
@@ -197,7 +230,7 @@ struct GuiEditorPositionCellCfg
 // makes round it. The sticky rows stop short of the notch by the radius
 struct GuiEditorPositionScaleCfg
 {
-    GuiEditor *editor;
+    unsigned int split;
     Rect place;
     Rect notch;
     unsigned int radius;
@@ -209,7 +242,7 @@ struct GuiEditorPositionScaleCfg
 
 struct GuiEditorRasterCfg
 {
-    GuiEditor *editor;
+    unsigned int split;
     Raster *raster;
     const Palette *palette;
     Rect caret;
@@ -217,31 +250,84 @@ struct GuiEditorRasterCfg
 
 struct GuiEditorPositionCfg
 {
-    const GuiEditor *editor_read;
+    unsigned int split;
     Rect place;
     int scale;
 };
 
 struct GuiEditorPaletteCfg
 {
-    GuiEditor *editor;
-    const GuiEditor *editor_read;
+    unsigned int split;
     const Palette *palette;
     unsigned int name;
 };
 
 struct GuiEditorCfg
 {
-    GuiEditor *editor;
+    unsigned int split;
 };
 
 typedef struct
 {
     void (*init)(const GuiEditorCfg *args);
+    const GuiEditor *(*state)(const GuiEditorCfg *args);
 } GuiEditorNs;
-EMBED_TABLE_LAYOUT(GuiEditorNs, init);
+EMBED_TABLE_LAYOUT(GuiEditorNs, init, state);
 EMBED_TABLE_STORAGE GuiEditorNs gui_editor_table EMBED_UNUSED = {
     .init = gui_editor_init,
+    .state = gui_editor_state,
+};
+
+struct GuiEditorSetCfg
+{
+    unsigned int split;
+    const ViewFrame *frame;
+    const HintsShown *hints;
+    const CliLineHistory *history;
+    const char *path;
+    const char *key;
+    int on;
+    unsigned int value;
+    int scroll_y;
+    float scroll_x;
+};
+
+typedef struct
+{
+    void (*frame)(const GuiEditorSetCfg *args);
+    void (*hints)(const GuiEditorSetCfg *args);
+    void (*history)(const GuiEditorSetCfg *args);
+    void (*path)(const GuiEditorSetCfg *args);
+    void (*whitespace)(const GuiEditorSetCfg *args);
+    void (*column)(const GuiEditorSetCfg *args);
+    void (*margin_line)(const GuiEditorSetCfg *args);
+    void (*pairs)(const GuiEditorSetCfg *args);
+    void (*margin)(const GuiEditorSetCfg *args);
+    void (*caret_color)(const GuiEditorSetCfg *args);
+    void (*scroll)(const GuiEditorSetCfg *args);
+    void (*names)(const GuiEditorSetCfg *args);
+    void (*shown_as)(const GuiEditorSetCfg *args);
+    void (*colors_stale)(const GuiEditorSetCfg *args);
+    void (*caret_dropped)(const GuiEditorSetCfg *args);
+} GuiEditorSetNs;
+EMBED_TABLE_LAYOUT(GuiEditorSetNs, frame, hints, history, path, whitespace, column, margin_line, pairs, margin,
+                   caret_color, scroll, names, shown_as, colors_stale, caret_dropped);
+EMBED_TABLE_STORAGE GuiEditorSetNs gui_editor_set EMBED_UNUSED = {
+    .frame = gui_editor_set_frame,
+    .hints = gui_editor_set_hints,
+    .history = gui_editor_set_history,
+    .path = gui_editor_set_path,
+    .whitespace = gui_editor_set_whitespace,
+    .column = gui_editor_set_column,
+    .margin_line = gui_editor_set_margin_line,
+    .pairs = gui_editor_set_pairs,
+    .margin = gui_editor_set_margin,
+    .caret_color = gui_editor_set_caret_color,
+    .scroll = gui_editor_set_scroll,
+    .names = gui_editor_set_names,
+    .shown_as = gui_editor_set_shown_as,
+    .colors_stale = gui_editor_set_colors_stale,
+    .caret_dropped = gui_editor_set_caret_dropped,
 };
 
 typedef struct

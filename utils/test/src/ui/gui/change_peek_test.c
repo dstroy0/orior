@@ -49,7 +49,7 @@ static void head_stored_each(const EachHunkCfg *args)
 }
 
 // `now` stored with a view open on it, sized, the head text stored beside it, and the editor's frame built
-static void opened(const char *now, GuiEditor *editor)
+static void opened(const char *now)
 {
     EditorShape shape;
     cli_change_shown_close();
@@ -65,7 +65,7 @@ static void opened(const char *now, GuiEditor *editor)
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &sized, .err_msg = &err_msg);
     (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key, .head_given = 1,
                      .head = s_head, .head_size = sizeof(s_head) - 1u, .each = head_stored_each, .context = NULL);
-    editor->frame = cli_check_frame(s_key);
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = cli_check_frame(s_key));
 }
 
 // The text a check holds the document's text to: the text required and whether the two are the same
@@ -123,17 +123,16 @@ int program_main(int word_count, char **words)
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = 100);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    GuiEditor editor;
-    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &editor);
+    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .split = GUI_EDITOR_FIRST);
 
     // one line changed: the peek under it and its two rows
-    opened("one\nTWO\nthree\nfour\nfive\n", &editor);
+    opened("one\nTWO\nthree\nfour\nfive\n");
     cli_check(changes_count() == 1u, "the text has one change");
     cli_check(cli_change_shown_at(s_key, 1ULL), "the changed line's change is displayed");
     cli_check(!EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .x = 0),
               "a change just displayed has not settled");
-    EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .palette = palette, .editor_read = &editor,
-               .place = place, .bounds = place, .cell = cell, .scale = 100);
+    EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .palette = palette, .place = place,
+               .bounds = place, .cell = cell, .scale = 100);
     const Rect box = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
     cli_check((box.width > 0) && (box.y == 2 * GUI_CODE_LINE), "the box is under the changed line");
     cli_check(box.height == GUI_CHANGE_PEEK_HEAD + (2 * GUI_CHANGE_PEEK_ROW), "the box holds the head and two rows");
@@ -174,7 +173,7 @@ int program_main(int word_count, char **words)
     cli_check(text_is("one\nTWO\nthree\nfour\nfive\n"), "one undo brings the change back");
 
     // two changes: the next wraps from the second to the first, the previous from the first to the last
-    opened("ONE\ntwo\nthree\nfour\nFIVE\n", &editor);
+    opened("ONE\ntwo\nthree\nfour\nFIVE\n");
     unsigned long long line = 99ULL;
     cli_check(changes_count() == 2u, "the text has two changes");
     cli_check(cli_change_shown_at(s_key, 4ULL), "the second change is displayed");
@@ -190,8 +189,8 @@ int program_main(int word_count, char **words)
     cli_check(
         !EMBED_CALL(gui_change_peek.hit, GuiChangePeekCfg, .x = box.x + 4, .y = added_row.y + 4, .action_out = &action),
         "a closed peek takes no press where its box was");
-    EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .palette = palette, .editor_read = &editor,
-               .place = place, .bounds = place, .cell = cell, .scale = 100);
+    EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .palette = palette, .place = place,
+               .bounds = place, .cell = cell, .scale = 100);
     const Rect closed = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
     cli_check(closed.width == 0, "a closed peek draws no box");
     cli_check(EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .x = 0),

@@ -273,7 +273,7 @@ const GuiPaneTable *gui_problems_pane_table(void)
 
 void gui_problems_underlined(const GuiProblemsPathRasterCfg *args)
 {
-    const GuiEditor *editor = args->editor;
+    const GuiEditor *const editor = EMBED_CALL(gui_editor_table.state, GuiEditorCfg);
     Rect place = args->place;
     float cell = args->cell;
     int scale = args->scale;
@@ -300,18 +300,16 @@ void gui_problems_underlined(const GuiProblemsPathRasterCfg *args)
             Rect start;
             Rect end;
             // Keep the span's ends at the text's edges if the view has slid past them.
-            if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = editor,
-                            .place = place, .cell = cell, .scale = scale, .line = line, .col = from, .rect = &start,
-                            .clamped = 1) ||
-                !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = editor,
-                            .place = place, .cell = cell, .scale = scale, .line = line, .col = to, .rect = &end,
-                            .clamped = 1))
+            if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = place,
+                            .cell = cell, .scale = scale, .line = line, .col = from, .rect = &start, .clamped = 1) ||
+                !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = place,
+                            .cell = cell, .scale = scale, .line = line, .col = to, .rect = &end, .clamped = 1))
             {
                 continue;
             }
             // a span that the view slid wholly past has both ends at one edge, and the part draws nothing of it
             const int text_left = place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                                       .editor_read = editor, .cell = cell, .scale = scale);
+                                                       .cell = cell, .scale = scale);
             if ((start.x == end.x) && ((start.x == text_left) || (start.x == place.x + place.width)) && (from != to))
             {
                 continue;

@@ -315,8 +315,9 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     args->window->palette = &args->window->palette_own.colors;
     cli_theme_commands_palette(args->window->palette);
     args->window->raster = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = 0u);
-    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &args->window->editor);
-    args->window->editor.hints = servers_panels_hints();
+    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .split = GUI_EDITOR_FIRST);
+    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .split = GUI_EDITOR_SECOND);
+    EMBED_CALL(gui_editor_set.hints, GuiEditorSetCfg, .hints = servers_panels_hints());
     cli_view_panes_begin();
     cli_file_commands_begin();
     s_window_panes = *cli_view_panes();
@@ -420,7 +421,7 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = NULL, .threaded = 0);
     // the window reads nothing of the views from here on: the map goes back, and the frames stay the views'
     view_map_release(&(ViewMapCfg){.key = NULL});
-    window->editor.frame = NULL;
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = NULL);
     EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = 0);
     EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 0u, .text_frame = NULL);
     EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 1u, .text_frame = NULL);
@@ -503,9 +504,8 @@ EMBED_INLINE unsigned int window_columns(const GuiWindowCtx *args)
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = args->window->frame.scale);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    const int gutter =
-        EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .editor_read = &args->window->editor,
-                   .cell = cell, .scale = args->window->frame.scale);
+    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .cell = cell,
+                                  .scale = args->window->frame.scale);
     const float pixel_width = (float)(args->window->frame.editor.width - gutter);
     // the count takes in columns only where there is capacity for them
     return ((cell > 0.0f) && (pixel_width > 0.0f)) ? (unsigned int)(pixel_width / cell) : 0u;
@@ -557,7 +557,8 @@ static void window_editor_frame_read(const GuiWindowCtx *args)
     g_platform_guard->buf_release(s_frames.cell[0], g_view_owner);
     s_frames.cell[0] = NULL;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    args->window->editor.frame = (key != NULL) ? window_frame_read(key, &s_frames.cell[0]) : NULL;
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg,
+               .frame = (key != NULL) ? window_frame_read(key, &s_frames.cell[0]) : NULL);
 }
 
 // the key of the view of the editor's second split, copied into the window thread's own buffer, NULL for none
@@ -582,7 +583,8 @@ static void window_beside_frame_read(const GuiWindowCtx *args)
     const char *const key = (args->window->frame.split.width > 0)
                                 ? EMBED_CALL(window_beside_key, GuiWindowCtx, .window = args->window)
                                 : NULL;
-    args->window->beside.frame = (key != NULL) ? window_frame_read(key, &s_frames.cell[3]) : NULL;
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .split = GUI_EDITOR_SECOND,
+               .frame = (key != NULL) ? window_frame_read(key, &s_frames.cell[3]) : NULL);
 }
 
 // The frame of the terminal's pane `at` read anew where the pane has one, in place of the one the call read before
@@ -630,10 +632,10 @@ static void window_frames_given(void)
     }
     if (s_window != NULL)
     {
-        s_window->editor.frame = NULL;
+        EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = NULL);
         EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 0u, .text_frame = NULL);
         EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 1u, .text_frame = NULL);
-        s_window->beside.frame = NULL;
+        EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .split = GUI_EDITOR_SECOND, .frame = NULL);
     }
 }
 
@@ -755,7 +757,7 @@ static void window_scroll_units(const GuiWindowCtx *args)
 EMBED_INLINE void window_scroll_adopt(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const ViewFrame *const frame = window->editor.frame;
+    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     if ((frame == NULL) || ((frame->top == window->scroll_top_sent) && (frame->left == window->scroll_left_sent)))
     {
         return;
@@ -770,8 +772,7 @@ EMBED_INLINE void window_scroll_adopt(const GuiWindowCtx *args)
     window->scroll_top_sent = frame->top;
     window->scroll_left_sent = frame->left;
     window->scroll_moving = 0;
-    window->editor.scroll_y = 0;
-    window->editor.scroll_x = 0.0f;
+    EMBED_CALL(gui_editor_set.scroll, GuiEditorSetCfg, .scroll_y = 0, .scroll_x = 0.0f);
 }
 
 // The displayed view's frame and map taken anew in place of those it gave back, and its names table's count read.
@@ -846,8 +847,8 @@ static void window_beside_take(const GuiWindowCtx *args)
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                  .editor_read = &window->beside, .cell = cell, .scale = window->frame.scale);
+    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .split = GUI_EDITOR_SECOND,
+                                  .cell = cell, .scale = window->frame.scale);
     const int rows = (line_height > 0) ? (window->frame.split.height / line_height) : 0;
     const float across = (float)(window->frame.split.width - gutter);
     // each count takes in rows and columns only where there is room for them
@@ -871,19 +872,11 @@ static void window_beside_take(const GuiWindowCtx *args)
         (void)view_frame_build(&(ViewAtCfg){.key = key});
     }
     EMBED_CALL(window_beside_frame_read, GuiWindowCtx, .window = window);
-    memor.cpy(&(MemoriaCfg){.dst = window->beside.names_key,
-                            .src = key,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
-    window->beside.names_count =
-        EMBED_CALL(document_names.count, DocumentNamesCfg, .key = key, .serial = &window->beside.names_serial);
+    EMBED_CALL(gui_editor_set.names, GuiEditorSetCfg, .split = GUI_EDITOR_SECOND, .key = key);
     // The second split shows spaces, a block selection and the colors of pairs as the editor shows them. The
     // formatter's line width is the width of the file on display, and it shows only where the two splits show that
     // file
-    window->beside.whitespace = window->editor.whitespace;
-    window->beside.column = window->editor.column;
-    window->beside.margin_line = !own && window->editor.margin_line;
-    window->beside.margin = window->editor.margin;
-    window->beside.pairs = window->editor.pairs;
+    EMBED_CALL(gui_editor_set.shown_as, GuiEditorSetCfg, .on = !own);
 }
 
 // The split laid out again where the CLI changed it or the views of its halves moved
@@ -951,23 +944,16 @@ static void window_view_take(const GuiWindowCtx *args)
     EMBED_CALL(window_editor_frame_read, GuiWindowCtx, .window = window);
     // The names and the map's colors move only as the text's colors move. The window reads them again where the text
     // or its colors serial moved since the last read. They stay as they are where only the frame moved
-    const unsigned int colors = (window->editor.frame != NULL) ? window->editor.frame->colors_serial : 0u;
+    const unsigned int colors = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                                    ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->colors_serial
+                                    : 0u;
     const int recolored =
-        (key == NULL) || (window->editor.frame == NULL) || (colors != window->colors_serial) ||
+        (key == NULL) || (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) ||
+        (colors != window->colors_serial) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = window->colors_key, .other = key, .cap = sizeof(window->colors_key)});
     if (recolored)
     {
-        window->editor.names_key[0] = '\0';
-        if (key != NULL)
-        {
-            memor.cpy(
-                &(MemoriaCfg){.dst = window->editor.names_key,
-                              .src = key,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
-        }
-        window->editor.names_count = (key != NULL) ? EMBED_CALL(document_names.count, DocumentNamesCfg, .key = key,
-                                                                .serial = &window->editor.names_serial)
-                                                   : 0u;
+        EMBED_CALL(gui_editor_set.names, GuiEditorSetCfg, .key = key);
     }
     if (args->edited || recolored || !EMBED_CALL(gui_minimap.state, GuiMinimapCfg)->lines || (key == NULL))
     {
@@ -1055,7 +1041,7 @@ EMBED_INLINE void window_scroll_damage(const GuiWindowCtx *args)
 static void window_scroll_to(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const ViewFrame *const frame = window->editor.frame;
+    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     int line = 0;
     float cell = 0.0f;
     EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
@@ -1090,7 +1076,7 @@ EMBED_INLINE void window_autoscroll_step(const GuiWindowCtx *args)
     {
         return;
     }
-    if (window->editor.frame == NULL)
+    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
     {
         window->autoscroll = 0;
         return;
@@ -1121,7 +1107,7 @@ EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    if (!window->scroll_moving || (key == NULL) || (window->editor.frame == NULL))
+    if (!window->scroll_moving || (key == NULL) || (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL))
     {
         window->scroll_moving = 0;
         return;
@@ -1142,7 +1128,7 @@ EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &put, .err_msg = &err_msg);
         window->scroll_drag_top = ~0ULL;
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);
-        if (window->editor.frame == NULL)
+        if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
         {
             return;
         }
@@ -1205,9 +1191,10 @@ EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);
     }
     // the part of a line and of a cell past the view's top line and first cell column, each less than one of them
-    window->editor.scroll_y =
-        (int)(window->scroll_down - (arith_floor(window->scroll_down / (double)line) * (double)line));
-    window->editor.scroll_x = (float)(window->scroll_across - ((double)left * (double)cell));
+    EMBED_CALL(gui_editor_set.scroll, GuiEditorSetCfg,
+               .scroll_y =
+                   (int)(window->scroll_down - (arith_floor(window->scroll_down / (double)line) * (double)line)),
+               .scroll_x = (float)(window->scroll_across - ((double)left * (double)cell)));
     EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
 }
 
@@ -1246,12 +1233,12 @@ static void window_view_resize(const GuiWindowCtx *args)
 EMBED_INLINE void window_map_span(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    if ((window->editor.frame == NULL) || (window->frame.map_whole.height <= 0))
+    if ((EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) || (window->frame.map_whole.height <= 0))
     {
         return;
     }
     EMBED_CALL(gui_minimap_position.place, GuiMinimapPositionCfg, .place = window->frame.map_whole,
-               .clip = window->frame.map, .scale = window->frame.scale, .editor = &window->editor,
+               .clip = window->frame.map, .scale = window->frame.scale,
                .on_screen = EMBED_CALL(window_on_screen, GuiWindowCtx, .window_read = window));
     unsigned long long first = 0ULL;
     unsigned long long last = 0ULL;
@@ -1525,7 +1512,7 @@ static unsigned int window_caret_color(const GuiWindowCtx *args)
     {
         return 0u;
     }
-    if ((args->window_read->editor.frame == NULL) || gui_chrome_record.state()->motion_still ||
+    if ((EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) || gui_chrome_record.state()->motion_still ||
         args->window_read->blurred || (now_ms < begun_ms))
     {
         return 255u;
@@ -1590,13 +1577,15 @@ static void window_tick_called(const GuiWindowCfg *args)
     const int busy_stepped =
         busy->under_saved && !gui_chrome_record.state()->off_screen &&
         (EMBED_CALL(window_busy.stage_at, BusyCfg, .now_ms = clock_milliseconds()) != busy->stage_drawn);
-    const int crossed = busy->under_saved && args->window->editor.caret_saved &&
-                        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = busy->under_rect,
-                                                       .other = args->window->editor.caret_rect));
+    const int crossed =
+        busy->under_saved && EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_saved &&
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = busy->under_rect,
+                                       .other = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_rect));
     const int alone = !args->window->pending && !moving && !crossed;
     // the carets of the other cursors blink with the view's own, and the frame draws them whole
-    const int others = (args->window->editor.frame != NULL) && (args->window->editor.frame->others != 0u);
+    const int others = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
+                       (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->others != 0u);
     args->window->caret_alone = caret_changed && alone && !others;
     args->window->busy_alone = busy_stepped && alone;
     args->window->pending =
@@ -1628,8 +1617,8 @@ static Rect window_caret_draw_called(const GuiWindowCfg *args)
     WindowWindow *const window = args->window;
     window->caret_alone = 0;
     window->caret_color = EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = window);
-    window->editor.caret_color = window->caret_color;
-    return EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg, .editor = &window->editor,
+    EMBED_CALL(gui_editor_set.caret_color, GuiEditorSetCfg, .value = window->caret_color);
+    return EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg,
                       .raster = (window->displayed != NULL) ? window->displayed : window->raster,
                       .palette = window->palette);
 }
@@ -2156,7 +2145,9 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
                    .frame = frame, .raster = raster, .palette = palette,
                    .title = command_line_message(cli_view_tools[tool].label),
                    .tree = (window->title != NULL) ? window->title : "",
-                   .cursor_line = (window->editor.frame != NULL) ? window->editor.frame->cursor.line : 0ULL);
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                                      ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
+                                      : 0ULL);
     }
     // the close mark: two diagonals in the middle of its box, brighter under the pointer
     const Rect close = EMBED_CALL(window_floated_close_rect, WindowFloatedCtx, .window_read = window);
@@ -2830,9 +2821,8 @@ EMBED_INLINE int window_change_mark_pressed(const GuiWindowCtx *args)
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    const int text_x =
-        window->frame.editor.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                            .editor_read = &window->editor, .cell = cell, .scale = window->frame.scale);
+    const int text_x = window->frame.editor.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
+                                                           .cell = cell, .scale = window->frame.scale);
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
     return (key != NULL) &&
@@ -3103,12 +3093,11 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
         const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-        window->column_drag =
-            (hit->hit == GUI_HIT_EDITOR)
-                ? EMBED_CALL(gui_editor_position_cell_scale.column_edge, GuiEditorPositionCellScaleCfg,
-                             .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
-                             .scale = window->frame.scale, .x = hit->x, .y = hit->y)
-                : 0u;
+        window->column_drag = (hit->hit == GUI_HIT_EDITOR)
+                                  ? EMBED_CALL(gui_editor_position_cell_scale.column_edge,
+                                               GuiEditorPositionCellScaleCfg, .place = window->frame.editor,
+                                               .cell = cell, .scale = window->frame.scale, .x = hit->x, .y = hit->y)
+                                  : 0u;
         if (window->column_drag != 0u)
         {
             break;
@@ -3443,8 +3432,8 @@ static void window_editor_bar_layout(const GuiWindowCtx *args)
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                  .editor_read = &window->editor, .cell = cell, .scale = window->frame.scale);
+    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .cell = cell,
+                                  .scale = window->frame.scale);
     const Rect bar = window->frame.editor_bar_across;
     const int from = (gutter < bar.width) ? gutter : bar.width;
     EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_ACROSS,
@@ -3476,7 +3465,7 @@ EMBED_INLINE void window_editor_bar_send(const GuiWindowCtx *args)
         return;
     }
     // an arrow and the track move where the scroll goes down by the lines between the top and their line
-    const ViewFrame *const frame = window->editor.frame;
+    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     const double from = (frame != NULL) ? (double)frame->top : 0.0;
     EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1,
                .down = window->scroll_down_to + (((double)args->row - from) * (double)line),
@@ -3834,7 +3823,7 @@ static void window_press(const InputHandlerCfg *args)
     unsigned long long top = 0ULL;
     if ((pressed.hit == WINDOW_HIT_NONE) &&
         EMBED_CALL(gui_minimap_position_scale.press, GuiMinimapPositionScaleCfg, .place = window->frame.map_whole,
-                   .clip = window->frame.map, .scale = window->frame.scale, .editor = &window->editor,
+                   .clip = window->frame.map, .scale = window->frame.scale,
                    .on_screen = EMBED_CALL(window_on_screen, GuiWindowCtx, .window_read = window), .x = input->x,
                    .y = input->y, .top = &top))
     {
@@ -4071,7 +4060,8 @@ static void window_move(const InputHandlerCfg *args)
     unsigned long long top = 0ULL;
     if (EMBED_CALL(gui_minimap_position_scale.drag, GuiMinimapPositionScaleCfg, .y = args->input->y, .top = &top))
     {
-        if ((window->editor.frame != NULL) && (top != window->editor.frame->top))
+        if ((EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
+            (top != EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->top))
         {
             GuiWindowHit dragged = {GUI_HIT_MAP, 0u, 0u, top, 0ULL};
             EMBED_CALL(window_view_scroll, GuiWindowCtx, .window = window, .hit = &dragged);
@@ -4085,7 +4075,7 @@ static void window_move(const InputHandlerCfg *args)
     // cells from its offset to the pointer, one at the least
     if (window->column_drag != 0u)
     {
-        const ViewFrame *const frame = window->editor.frame;
+        const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
         if ((moved.hit == GUI_HIT_EDITOR) && (frame != NULL) && (frame->table != 0u) &&
             (window->column_drag <= frame->column_count))
         {
@@ -5373,9 +5363,8 @@ static void window_symbol_wish_done(const GuiWindowCtx *args)
     }
     if ((wish & CLI_SYMBOL_WISH_ACTIONS) != 0u)
     {
-        const Rect caret =
-            EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &window->editor,
-                       .place = window->frame.editor, .scale = window->frame.scale);
+        const Rect caret = EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg,
+                                      .place = window->frame.editor, .scale = window->frame.scale);
         menus_own_open(&(MenusCfg){.rows = NULL,
                                    .count = menus_own_count(),
                                    .place = MENU_PLACE_POINT,
@@ -5441,7 +5430,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window_question_shown(args);
     const CliViewWish wish = cli_view_commands_wish_taken();
     // the history of a file goes with the command that turns it off, before the next frame draws it
-    window->editor.history = cli_line_history();
+    EMBED_CALL(gui_editor_set.history, GuiEditorSetCfg, .history = cli_line_history());
     // a pane on display follows its dock first, and the setting of that dock then finds it there
     EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 1);
     window_panes_follow(args);
@@ -5548,7 +5537,8 @@ static void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_COLUMN_KEY))
     {
-        window->editor.column = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        EMBED_CALL(gui_editor_set.column, GuiEditorSetCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SMOOTH_KEY))
     {
@@ -5570,9 +5560,9 @@ static void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PAIRS_KEY))
     {
-        window->editor.pairs = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-        window->editor.colored_palette = NULL;
-        window->beside.colored_palette = NULL;
+        EMBED_CALL(gui_editor_set.pairs, GuiEditorSetCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
+        EMBED_CALL(gui_editor_set.colors_stale, GuiEditorSetCfg);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FLICK_KEY))
     {
@@ -5588,11 +5578,13 @@ static void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_WHITESPACE_KEY))
     {
-        window->editor.whitespace = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        EMBED_CALL(gui_editor_set.whitespace, GuiEditorSetCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_MARGIN_KEY))
     {
-        window->editor.margin_line = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        EMBED_CALL(gui_editor_set.margin_line, GuiEditorSetCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PANES_AUTO_KEY))
     {
@@ -5667,7 +5659,7 @@ static void window_settings_read(const GuiWindowCtx *args)
     cli_theme_commands_begin();
     window->type_hints = 0;
     window->parameter_hints = 0;
-    window->editor.whitespace = 0;
+    EMBED_CALL(gui_editor_set.whitespace, GuiEditorSetCfg, .on = 0);
     cli_save_commands_begin();
     view_sticky_set(&(ViewAtCfg){.on = 1});
     view_fill_set(&(ViewAtCfg){.columns = 0ULL});
@@ -5823,7 +5815,7 @@ void gui_window_preferences_given(const GuiWindowCfg *args)
 static int window_displayed_place(const GuiWindowCtx *args)
 {
     const int displayed = editor_view_displayed();
-    const ViewFrame *const frame = args->window_read->editor.frame;
+    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     // the view displayed is among the views where it is not negative
     if ((displayed < 0) || (frame == NULL) ||
         !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = args->value_out}))
@@ -5840,7 +5832,7 @@ static int window_displayed_place(const GuiWindowCtx *args)
 static void window_margin_step(const GuiWindowCtx *args)
 {
     static char s_margin_path[PATH_MAX_LEN];
-    GuiEditor *const editor = &args->window->editor;
+    const GuiEditor *const editor = EMBED_CALL(gui_editor_table.state, GuiEditorCfg);
     const char *const path = (editor->path != NULL) ? editor->path : "";
     if (cellul.eq(&(CatenaFinitaCfg){.src = s_margin_path, .other = path, .cap = PATH_MAX_LEN}))
     {
@@ -5849,7 +5841,7 @@ static void window_margin_step(const GuiWindowCtx *args)
     VerbaLinea retained = {s_margin_path, sizeof(s_margin_path), 0ULL};
     mmgr_line_put(&retained, path);
     (void)mmgr_line_finish(&retained);
-    editor->margin = 0u;
+    EMBED_CALL(gui_editor_set.margin, GuiEditorSetCfg, .value = 0u);
     const char *const root = command_line_root();
     if ((path[0] == '\0') || (root == NULL))
     {
@@ -5863,7 +5855,7 @@ static void window_margin_step(const GuiWindowCtx *args)
         EMBED_CALL(cli_format_path_language.width, CliFormatPathLanguageCfg, .path = full, .language = language,
                    .width = &width))
     {
-        editor->margin = width;
+        EMBED_CALL(gui_editor_set.margin, GuiEditorSetCfg, .value = width);
     }
     args->window->pending = 1;
 }
@@ -6163,9 +6155,8 @@ static void window_key_take(const GuiWindowCtx *args)
     }
     if (menu_key && window->editing && EMBED_CALL(window_editor_menu, GuiWindowCtx, .window_read = window))
     {
-        const Rect caret =
-            EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &window->editor,
-                       .place = window->frame.editor, .scale = window->frame.scale);
+        const Rect caret = EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg,
+                                      .place = window->frame.editor, .scale = window->frame.scale);
         menus_own_open(&(MenusCfg){.rows = NULL,
                                    .count = menus_own_count(),
                                    .place = MENU_PLACE_POINT,
@@ -6617,14 +6608,15 @@ static void window_step_called(const GuiWindowCfg *args)
     window->pending = EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = now_ms) || window->pending;
     // Git Blame follows the displayed view
     window->pending = cli_line_history_step() || window->pending;
-    window->editor.history = cli_line_history();
+    EMBED_CALL(gui_editor_set.history, GuiEditorSetCfg, .history = cli_line_history());
     // the displayed file's path, which the editor's rows read their breakpoints by
     static char s_editor_path[PATH_MAX_LEN];
     unsigned long long editor_row = 0ULL;
-    window->editor.path = EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window,
-                                     .value_out = s_editor_path, .row_out = &editor_row)
-                              ? s_editor_path
-                              : NULL;
+    EMBED_CALL(gui_editor_set.path, GuiEditorSetCfg,
+               .path = EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window,
+                                  .value_out = s_editor_path, .row_out = &editor_row)
+                           ? s_editor_path
+                           : NULL);
     EMBED_CALL(window_margin_step, GuiWindowCtx, .window = window);
     window->pending = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = command_line_root(), .now_ms = now_ms,
                                  .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
@@ -6802,38 +6794,37 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
     Rect anchor;
     const HoverPanel *const hover = EMBED_CALL(gui_hover.shown, GuiHoverCfg);
     EMBED_CALL(gui_hover.box_clear, GuiHoverCfg);
-    if ((hover != NULL) && EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
-                                      .editor_read = &args->window->editor, .place = frame->editor, .cell = cell,
-                                      .scale = frame->scale, .line = hover->line, .col = hover->from, .rect = &anchor))
+    if ((hover != NULL) &&
+        EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = frame->editor,
+                   .cell = cell, .scale = frame->scale, .line = hover->line, .col = hover->from, .rect = &anchor))
     {
         EMBED_CALL(gui_hover_raster.draw, GuiHoverRasterCfg, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     const CompletionPanel *const completions = EMBED_CALL(gui_suggest.shown, GuiSuggestCfg);
     EMBED_CALL(gui_suggest.box_clear, GuiSuggestCfg);
-    if ((completions != NULL) &&
-        EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
-                   .editor_read = &args->window->editor, .place = frame->editor, .cell = cell, .scale = frame->scale,
-                   .line = completions->line, .col = completions->from, .rect = &anchor))
+    if ((completions != NULL) && EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
+                                            .place = frame->editor, .cell = cell, .scale = frame->scale,
+                                            .line = completions->line, .col = completions->from, .rect = &anchor))
     {
         EMBED_CALL(gui_suggest_raster.draw, GuiSuggestRasterCfg, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     EMBED_CALL(gui_signature.box_clear, GuiSignatureCfg);
-    if ((EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != NULL) && (args->window->editor.frame != NULL) &&
-        EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
-                   .editor_read = &args->window->editor, .place = frame->editor, .cell = cell, .scale = frame->scale,
-                   .line = args->window->editor.frame->cursor.line, .col = args->window->editor.frame->cursor.col,
-                   .rect = &anchor))
+    if ((EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != NULL) &&
+        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
+        EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = frame->editor,
+                   .cell = cell, .scale = frame->scale,
+                   .line = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line,
+                   .col = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.col, .rect = &anchor))
     {
         EMBED_CALL(gui_signature_raster.draw, GuiSignatureRasterCfg, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     // the rename box over the name's cell, where the name's line is among the rows
-    if (symbol_box->open &&
-        EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
-                   .editor_read = &args->window->editor, .place = frame->editor, .cell = cell, .scale = frame->scale,
-                   .line = symbol_box->from.line, .col = symbol_box->from.col, .rect = &anchor))
+    if (symbol_box->open && EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
+                                       .place = frame->editor, .cell = cell, .scale = frame->scale,
+                                       .line = symbol_box->from.line, .col = symbol_box->from.col, .rect = &anchor))
     {
         EMBED_CALL(gui_rename.draw, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .raster = args->window->raster,
                    .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
@@ -6877,7 +6868,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     // The ink of the caret's blink, before the editor draws. The other cursors' carets take it with the text, and the
     // view's own caret takes it last
     args->window->caret_color = EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window);
-    args->window->editor.caret_color = args->window->caret_color;
+    EMBED_CALL(gui_editor_set.caret_color, GuiEditorSetCfg, .value = args->window->caret_color);
     // The view over the editor drawn in its place, else the editor. The displayed file's diagnostics get a line under
     // them on the rows drawn, and the map goes beside it
     Work *const work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = args->window);
@@ -6888,19 +6879,18 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     else
     {
         // the token names' colors retained for the editor's text and the map, read again only where the names change
-        EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .editor = &args->window->editor,
-                   .palette = palette);
-        EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &args->window->editor,
-                   .raster = raster, .palette = palette, .place = frame->editor,
+        EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .palette = palette);
+        EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .raster = raster, .palette = palette,
+                   .place = frame->editor,
                    .notch = (frame->controls_pane_share > 0) ? frame->controls_pane : (Rect){0, 0, 0, 0},
                    .radius = frame->radius, .scale = frame->scale,
                    .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
         // the second split's view in its half, with no caret and no scrollbars
-        if (args->window->beside.frame != NULL)
+        if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg, .split = GUI_EDITOR_SECOND)->frame != NULL)
         {
-            EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .editor = &args->window->beside,
+            EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .split = GUI_EDITOR_SECOND,
                        .palette = palette);
-            EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &args->window->beside,
+            EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .split = GUI_EDITOR_SECOND,
                        .raster = raster, .palette = palette, .place = frame->split,
                        .notch = (frame->controls_pane_share > 0) ? frame->controls_pane : (Rect){0, 0, 0, 0},
                        .radius = frame->radius, .scale = frame->scale,
@@ -6908,13 +6898,12 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         }
         const unsigned int code_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                 .pixels = GUI_CODE_SIZE, .scale = frame->scale);
-        EMBED_CALL(gui_problems_path_raster.underlined, GuiProblemsPathRasterCfg, .editor = &args->window->editor,
-                   .raster = raster, .palette = palette, .place = frame->editor,
+        EMBED_CALL(gui_problems_path_raster.underlined, GuiProblemsPathRasterCfg, .raster = raster, .palette = palette,
+                   .place = frame->editor,
                    .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = code_size),
                    .scale = frame->scale);
         EMBED_CALL(gui_minimap_position.draw, GuiMinimapPositionCfg, .raster = raster, .palette = palette,
-                   .editor = &args->window->editor, .place = frame->map_whole, .clip = frame->map,
-                   .scale = frame->scale,
+                   .place = frame->map_whole, .clip = frame->map, .scale = frame->scale,
                    .on_screen = EMBED_CALL(window_on_screen, GuiWindowCtx, .window_read = args->window));
         // the editor's scrollbars, down its right side and across its foot, each where the view is on the grid
         for (int across = 0; across <= 1; across += 1)
@@ -6964,8 +6953,9 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = args->window),
                    .frame = &slid, .raster = raster, .palette = palette, .title = command_line_message(tool->label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
-                   .cursor_line =
-                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                                      ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
+                                      : 0ULL);
     }
     // the Definitions pane in its column at the right, where the column shows
     const GuiPaneTable *const definitions =
@@ -6975,21 +6965,24 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS, .frame = frame,
                    .raster = raster, .palette = palette, .title = command_line_message("tool.definitions"),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
-                   .cursor_line =
-                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                                      ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
+                                      : 0ULL);
     }
     // the pane of the tool docked at the right, in the side at the right
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = args->window);
     if (right != NULL)
     {
         // the tool at the right is among the tools
-        EMBED_CALL(
-            gui_pane.draw, GuiPaneCfg, .table = right,
-            .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = args->window),
-            .frame = frame, .raster = raster, .palette = palette,
-            .title = command_line_message(cli_view_tools[gui_chrome_record.state()->side_menu.panes->right].label),
-            .tree = (args->window->title != NULL) ? args->window->title : "",
-            .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
+                   .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = args->window),
+                   .frame = frame, .raster = raster, .palette = palette,
+                   .title =
+                       command_line_message(cli_view_tools[gui_chrome_record.state()->side_menu.panes->right].label),
+                   .tree = (args->window->title != NULL) ? args->window->title : "",
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                                      ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
+                                      : 0ULL);
     }
     // The panel drawn where it is as it arrives, its rectangle and its views' moved down by its way left. It is the
     // footer tool's pane where one is in it, else the terminal
@@ -7000,13 +6993,15 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     if (foot != NULL)
     {
         // the footer tool is among the tools
-        EMBED_CALL(
-            gui_pane.draw, GuiPaneCfg, .table = foot,
-            .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = args->window),
-            .frame = &arriving, .raster = raster, .palette = palette,
-            .title = command_line_message(cli_view_tools[gui_chrome_record.state()->side_menu.panes->foot].label),
-            .tree = (args->window->title != NULL) ? args->window->title : "",
-            .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
+                   .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = args->window),
+                   .frame = &arriving, .raster = raster, .palette = palette,
+                   .title =
+                       command_line_message(cli_view_tools[gui_chrome_record.state()->side_menu.panes->foot].label),
+                   .tree = (args->window->title != NULL) ? args->window->title : "",
+                   .cursor_line = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
+                                      ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->cursor.line
+                                      : 0ULL);
     }
     else
     {
@@ -7016,13 +7011,13 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     {
         const unsigned int peek_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                 .pixels = GUI_CODE_SIZE, .scale = frame->scale);
-        EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = raster, .palette = palette,
-                   .editor_read = &args->window->editor, .place = frame->editor, .bounds = frame->inside,
+        EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = raster, .palette = palette, .place = frame->editor,
+                   .bounds = frame->inside,
                    .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = peek_size),
                    .scale = frame->scale);
         // the reference peek over the editor, under the line it opened on
         EMBED_CALL(gui_reference_peek.draw, GuiReferencePeekCfg, .raster = raster, .palette = palette,
-                   .editor_read = &args->window->editor, .place = frame->editor, .bounds = frame->inside,
+                   .place = frame->editor, .bounds = frame->inside,
                    .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = peek_size),
                    .scale = frame->scale, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
     }
@@ -7099,27 +7094,27 @@ static void window_draw_called(const GuiWindowCfg *args)
                .bounds = (Rect){0, 0, (int)frame->width, (int)frame->height}, .scale = frame->scale);
     // The caret last, at the ink its blink is at, where no panel or menu lies over it. It draws over the frame whole,
     // and its blink's flips draw it again alone. No caret shows while the view does not draw
-    const Rect caret = EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg,
-                                  .editor_read = &args->window->editor, .place = frame->editor, .scale = frame->scale);
+    const Rect caret =
+        EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .place = frame->editor, .scale = frame->scale);
     // A clipped frame draws the caret only where the clip holds the caret and the caret drawn last. The caret writes
     // its pixels itself and saves those under it, and outside the clip it is as it was
     const Rect caret_in = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = caret, .other = clip);
-    const Rect drawn = args->window->editor.caret_rect;
+    const Rect drawn = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_rect;
     const Rect drawn_in = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = drawn, .other = clip);
     const int caret_held = (caret_in.width == caret.width) && (caret_in.height == caret.height);
-    const int drawn_held =
-        !args->window->editor.caret_saved || ((drawn_in.width == drawn.width) && (drawn_in.height == drawn.height));
+    const int drawn_held = !EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_saved ||
+                           ((drawn_in.width == drawn.width) && (drawn_in.height == drawn.height));
     const int caret_reached = !clipped || (caret_held && drawn_held);
     if (caret_reached && view_displayed && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = caret) &&
         !EMBED_CALL(window_caret_cover, GuiWindowCtx, .window_read = args->window, .caret = caret))
     {
-        (void)EMBED_CALL(gui_editor_raster.caret_draw, GuiEditorRasterCfg, .editor = &args->window->editor,
-                         .raster = raster, .palette = palette, .caret = caret);
+        (void)EMBED_CALL(gui_editor_raster.caret_draw, GuiEditorRasterCfg, .raster = raster, .palette = palette,
+                         .caret = caret);
         args->window->caret_alone = 0;
     }
     else if (!clipped)
     {
-        args->window->editor.caret_saved = 0;
+        EMBED_CALL(gui_editor_set.caret_dropped, GuiEditorSetCfg);
     }
     // The busy circle over all of it, the pixels under it saved for its stages' steps. A clipped frame draws it only
     // where the clip holds it
@@ -7261,7 +7256,7 @@ static void window_displayed(const GuiWindowCtx *args)
 // drives the window
 static void window_frame_telemetry(const GuiWindowCtx *args)
 {
-    const ViewFrame *const frame = args->window->editor.frame;
+    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     const char *const view = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     if (!cli_door_commands_telemetry() || (frame == NULL) || (view == NULL))
     {
@@ -7799,8 +7794,7 @@ static void window_palette_rebuild(const GuiWindowCtx *args)
                .width_max = (window->display_width != 0u) ? window->display_width : window->raster->width,
                .height_max = (window->display_height != 0u) ? window->display_height : window->raster->height);
     // The palette is the same object with new colors. Thus each half of the split reads the colors of its names again
-    window->editor.colored_palette = NULL;
-    window->beside.colored_palette = NULL;
+    EMBED_CALL(gui_editor_set.colors_stale, GuiEditorSetCfg);
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
 }
 

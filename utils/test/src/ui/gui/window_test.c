@@ -71,18 +71,19 @@ static const ViewFrame *editor_frame(void)
 {
     char key[NAME_MAX_LEN];
     const int displayed = editor_view_displayed();
-    s_window.editor.frame =
+    const ViewFrame *const frame =
         ((displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}))
             ? cli_check_frame_last(key)
             : NULL;
-    return s_window.editor.frame;
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = frame);
+    return frame;
 }
 
-// the window's editor record, with the frame the window last built read into it for the check
-static GuiEditor *editor_framed(void)
+// the number of the window's first editor, with the frame the window last built read into it for the check
+static unsigned int editor_framed(void)
 {
     (void)editor_frame();
-    return &s_window.editor;
+    return GUI_EDITOR_FIRST;
 }
 
 // A command the check asks of the window through the interface, on a thread of its own, as the command line asks it.
@@ -1505,7 +1506,7 @@ static void released_with(int x, int y, unsigned int button)
 static Rect caret_box(void)
 {
     stepped();
-    return EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = editor_framed(),
+    return EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .split = editor_framed(),
                       .place = s_window.frame.editor, .scale = s_window.frame.scale);
 }
 
@@ -1535,10 +1536,12 @@ static int cell_near(int x, int start, float cell, int cells)
 static int line_start_x(float cell)
 {
     const ViewFrame *const frame = editor_frame();
-    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                  .editor_read = editor_framed(), .cell = cell, .scale = s_window.frame.scale);
+    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .split = editor_framed(),
+                                  .cell = cell, .scale = s_window.frame.scale);
     const float slid = (float)((frame != NULL) ? frame->left : 0ULL) * cell;
-    return (int)(((float)(s_window.frame.editor.x + gutter) - slid - s_window.editor.scroll_x) + 0.5f);
+    return (int)(((float)(s_window.frame.editor.x + gutter) - slid -
+                  EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->scroll_x) +
+                 0.5f);
 }
 
 // Return whether the caret is `cells` cells right of the line's start, both read at the frame displayed. If it is
@@ -3053,7 +3056,7 @@ static void sticky_notch_checked(void)
                          .part = BLOCK_DIALOG_GROUND, .segment = 0u, .height = (unsigned int)place.height),
               "a raster for the editor is made");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = place, .color = clear);
-    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = editor_framed(), .raster = &raster,
+    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .split = editor_framed(), .raster = &raster,
                .palette = s_window.palette, .place = place, .notch = notch, .radius = s_window.frame.radius,
                .scale = s_window.frame.scale, .key = "long.c");
     // the probes are inside the raster, whose sides an unsigned int represents
@@ -3686,9 +3689,10 @@ static void system_title_checked(void)
 // tool view opens and closes the side_menu's tool.
 static void view_checked(void)
 {
-    cli_check(asked("render-whitespace", "on") && s_window.editor.whitespace && view_checked_on("Render Whitespace"),
+    cli_check(asked("render-whitespace", "on") && EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->whitespace &&
+                  view_checked_on("Render Whitespace"),
               "whitespace on marks spaces and tabs and shows checked");
-    cli_check(asked("render-whitespace", NULL) && !s_window.editor.whitespace,
+    cli_check(asked("render-whitespace", NULL) && !EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->whitespace,
               "render-whitespace without a word turns it off");
     cli_check(asked("smooth-scroll", "off") && !s_window.scroll_smooth && !view_checked_on("Smooth Scrolling"),
               "smooth-scroll off stops the ease");

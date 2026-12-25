@@ -112,8 +112,7 @@ typedef struct
 } GuiWindowHit;
 
 // The window. It holds its frame, and its two framebuffers: the raster the frame draws into, and the one on display.
-// They flip as a frame goes up, and the one on display is NULL before any. Then the palette, and the editor. The
-// editor reads its view's frame for one call of the window, and the window gives the frame back as that call returns.
+// They flip as a frame goes up, and the one on display is NULL before any. Then the palette.
 //
 // Then when the caret's blink begins, as each frame of the view puts it an input rest later. Then the caret's ink in
 // the last frame drawn, and whether its ink alone changed. A draw of the caret again over the frame pays for that,
@@ -139,7 +138,6 @@ typedef struct WindowWindow
     Raster *raster;
     Raster *displayed;
     const Palette *palette;
-    GuiEditor editor;
     // the button of the reader's toolbar that the pointer is on, -1 for none
     int reader_bar_pointed;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
@@ -257,9 +255,8 @@ typedef struct WindowWindow
     int view_displayed;
     unsigned int rows;
     unsigned int columns;
-    // The editor of the second split with its frame, drawn with no caret. Then the view of the second split that last
+    // The view of the second split that last
     // took a size, -1 for none, with the rows and the columns of that size
-    GuiEditor beside;
     int beside_sized;
     unsigned int beside_rows;
     unsigned int beside_columns;

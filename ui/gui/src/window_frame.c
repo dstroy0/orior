@@ -132,7 +132,7 @@ unsigned long long window_caret_deadline_ms(const GuiWindowCtx *args)
     const unsigned long long now_ms = clock_milliseconds();
     const unsigned long long begun_ms = args->window_read->caret_blink_start_ms;
     const unsigned long long half_ms = GUI_CARET_BLINK_PERIOD_MS / 2ULL;
-    if (!args->window_read->editing || (args->window_read->editor.frame == NULL) ||
+    if (!args->window_read->editing || (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) ||
         gui_chrome_record.state()->motion_still || args->window_read->blurred)
     {
         return 0ULL;
@@ -178,7 +178,7 @@ int window_caret_cover(const GuiWindowCtx *args)
 void window_editor_bar_numbers(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
-    const ViewFrame *const frame = window->editor.frame;
+    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     *args->total_out = 0ULL;
     *args->displayed_out = 0ULL;
     *args->first_out = 0ULL;
@@ -203,7 +203,7 @@ void window_editor_bar_numbers(const GuiWindowCtx *args)
 // own
 WindowStatus window_status_read(const GuiWindowCtx *args)
 {
-    const ViewFrame *const displayed = args->window_read->editor.frame;
+    const ViewFrame *const displayed = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     const int at = editor_view_displayed();
     // the view displayed is among the views: its path copied into the window thread's own buffer, which the status
     // reads

@@ -53,10 +53,10 @@ typedef struct GuiReferencePeekCfg GuiReferencePeekCfg;
 int gui_reference_peek_open(const GuiReferencePeekCfg *args);
 void gui_reference_peek_close(const GuiReferencePeekCfg *args);
 int gui_reference_peek_shown(const GuiReferencePeekCfg *args);
-// The peek drawn for the editor `editor_read` that holds `key`, drawn in `place` at `scale` with the code cell `cell`,
-// inside `bounds`. It draws nothing and keeps no box for another key, or where its line is out of the rows drawn. Then
-// what a press at x, y is on, into `action_out`, with a list row into `row_out`: 1, or 0 off the box. Last, the box as
-// last drawn, empty where none is
+// The peek drawn for the editor of the first split that holds `key`, drawn in `place` at `scale` with the code cell
+// `cell`, inside `bounds`. It draws nothing and keeps no box for another key, or where its line is out of the rows
+// drawn. Then what a press at x, y is on, into `action_out`, with a list row into `row_out`: 1, or 0 off the box. Last,
+// the box as last drawn, empty where none is
 void gui_reference_peek_draw(const GuiReferencePeekCfg *args);
 int gui_reference_peek_hit(const GuiReferencePeekCfg *args);
 Rect gui_reference_peek_box(const GuiReferencePeekCfg *args);
@@ -69,7 +69,6 @@ struct GuiReferencePeekCfg
 {
     Raster *raster;
     const Palette *palette;
-    const GuiEditor *editor_read;
     Rect place;
     Rect bounds;
     float cell;

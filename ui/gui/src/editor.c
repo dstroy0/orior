@@ -18,10 +18,112 @@
 #include "../../cli/src/scripts/scripts.h"
 #include "gutter.h"
 
+// the editors of the program, each at the number of its split
+static GuiEditor s_editors[GUI_EDITOR_SPLITS];
+
 void gui_editor_init(const GuiEditorCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->editor, .val = 0, .bytes = sizeof(*args->editor)});
-    args->editor->caret_color = 255u;
+    GuiEditor *const editor = &s_editors[args->split];
+    memor.set(&(MemoriaCfg){.dst = editor, .val = 0, .bytes = sizeof(*editor)});
+    editor->caret_color = 255u;
+}
+
+const GuiEditor *gui_editor_state(const GuiEditorCfg *args)
+{
+    return &s_editors[args->split];
+}
+
+void gui_editor_set_frame(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].frame = args->frame;
+}
+
+void gui_editor_set_hints(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].hints = args->hints;
+}
+
+void gui_editor_set_history(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].history = args->history;
+}
+
+void gui_editor_set_path(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].path = args->path;
+}
+
+void gui_editor_set_whitespace(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].whitespace = args->on;
+}
+
+void gui_editor_set_column(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].column = args->on;
+}
+
+void gui_editor_set_margin_line(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].margin_line = args->on;
+}
+
+void gui_editor_set_pairs(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].pairs = args->on;
+}
+
+void gui_editor_set_margin(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].margin = args->value;
+}
+
+void gui_editor_set_caret_color(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].caret_color = args->value;
+}
+
+void gui_editor_set_scroll(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].scroll_y = args->scroll_y;
+    s_editors[args->split].scroll_x = args->scroll_x;
+}
+
+void gui_editor_set_names(const GuiEditorSetCfg *args)
+{
+    GuiEditor *const editor = &s_editors[args->split];
+    editor->names_key[0] = '\0';
+    editor->names_count = 0u;
+    if (args->key != NULL)
+    {
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = editor->names_key, .src = args->key, .cap = sizeof(editor->names_key)});
+        editor->names_count =
+            EMBED_CALL(document_names.count, DocumentNamesCfg, .key = args->key, .serial = &editor->names_serial);
+    }
+}
+
+void gui_editor_set_shown_as(const GuiEditorSetCfg *args)
+{
+    const GuiEditor *const first = &s_editors[GUI_EDITOR_FIRST];
+    GuiEditor *const second = &s_editors[GUI_EDITOR_SECOND];
+    second->whitespace = first->whitespace;
+    second->column = first->column;
+    second->margin_line = args->on && first->margin_line;
+    second->margin = first->margin;
+    second->pairs = first->pairs;
+}
+
+void gui_editor_set_colors_stale(const GuiEditorSetCfg *args)
+{
+    (void)args;
+    s_editors[GUI_EDITOR_FIRST].colored_palette = NULL;
+    s_editors[GUI_EDITOR_SECOND].colored_palette = NULL;
+}
+
+void gui_editor_set_caret_dropped(const GuiEditorSetCfg *args)
+{
+    s_editors[args->split].caret_saved = 0;
 }
 
 // The cell position of a line that the code reads a character at a time, as the CLI computes it. It holds the cell
@@ -39,7 +141,7 @@ typedef struct
     unsigned int character;
     unsigned long long tab;
     unsigned long long lines_u64;
-    const GuiEditor *editor;
+    unsigned int split;
     const ViewFrameRow *line_line_pointer;
     unsigned long long col;
     const Palette *palette;
@@ -116,10 +218,11 @@ int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
 {
     int scale = args->scale;
     // Git Blame's column goes before the numbers while it is on
-    const unsigned int history = (args->editor_read->history != NULL) ? GUI_EDITOR_HISTORY_CELLS : 0u;
+    const unsigned int history = (s_editors[args->split].history != NULL) ? GUI_EDITOR_HISTORY_CELLS : 0u;
     const float numbers =
         (float)(EMBED_CALL(editor_digits, EditorCtx,
-                           .lines_u64 = (args->editor_read->frame != NULL) ? args->editor_read->frame->lines : 0ULL) +
+                           .lines_u64 =
+                               (s_editors[args->split].frame != NULL) ? s_editors[args->split].frame->lines : 0ULL) +
                 history) *
         args->cell;
     return (int)(numbers + 0.5f) + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
@@ -135,7 +238,7 @@ int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
 EMBED_INLINE void editor_cell_next(const EditorCtx *args)
 {
     EditorCellPosition *const position = args->position;
-    const ViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     const int is_table = frame->table != 0u;
     if (is_table && (frame->table_quote != 0u) && (args->character == frame->table_quote))
     {
@@ -164,10 +267,10 @@ EMBED_INLINE void editor_cell_next(const EditorCtx *args)
 // count. The hints are not among the cells
 EMBED_INLINE unsigned long long editor_text_cell_get(const EditorCtx *args)
 {
-    const char *const text = args->editor->frame->bytes + args->line_line_pointer->text;
+    const char *const text = s_editors[args->split].frame->bytes + args->line_line_pointer->text;
     // a tab stops at the columns the view's indentation sets, as the CLI positions them
     const unsigned long long tab =
-        (args->editor->frame->indent_size != 0u) ? args->editor->frame->indent_size : GUI_TAB_COLUMNS;
+        (s_editors[args->split].frame->indent_size != 0u) ? s_editors[args->split].frame->indent_size : GUI_TAB_COLUMNS;
     unsigned long long at = 0ULL;
     unsigned long long units = 0ULL;
     EditorCellPosition position = {0ULL, 0u, 0};
@@ -179,7 +282,7 @@ EMBED_INLINE unsigned long long editor_text_cell_get(const EditorCtx *args)
                        .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
         units += (character >= 0x10000u) ? 2ULL : 1ULL;
-        EMBED_CALL(editor_cell_next, EditorCtx, .editor = args->editor, .position = &position, .character = character,
+        EMBED_CALL(editor_cell_next, EditorCtx, .split = args->split, .position = &position, .character = character,
                    .tab = tab);
     }
     return position.cell;
@@ -189,10 +292,11 @@ EMBED_INLINE unsigned long long editor_text_cell_get(const EditorCtx *args)
 // None where the hints are for another view
 EMBED_INLINE EditorHints editor_hints_on(const EditorCtx *args)
 {
-    const HintsShown *const shown = args->editor->hints;
+    const HintsShown *const shown = s_editors[args->split].hints;
     const EditorHints none = {NULL, 0u};
-    if ((shown == NULL) || (shown->count == 0u) || (args->editor->frame == NULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = shown->key, .other = args->editor->frame->key, .cap = NAME_MAX_LEN}))
+    if ((shown == NULL) || (shown->count == 0u) || (s_editors[args->split].frame == NULL) ||
+        !cellul.eq(
+            &(CatenaFinitaCfg){.src = shown->key, .other = s_editors[args->split].frame->key, .cap = NAME_MAX_LEN}))
     {
         return none;
     }
@@ -222,7 +326,7 @@ EMBED_INLINE EditorHints editor_hints_on(const EditorCtx *args)
 EMBED_INLINE unsigned long long editor_hint_cells(const EditorCtx *args)
 {
     const EditorHints hints =
-        EMBED_CALL(editor_hints_on, EditorCtx, .editor = args->editor, .line = args->line_line_pointer->number);
+        EMBED_CALL(editor_hints_on, EditorCtx, .split = args->split, .line = args->line_line_pointer->number);
     unsigned long long cells = 0ULL;
     for (unsigned int at = 0u; (at < hints.count) && (hints.hint[at].col < args->col); at += 1u)
     {
@@ -235,10 +339,10 @@ EMBED_INLINE unsigned long long editor_hint_cells(const EditorCtx *args)
 // the unit
 EMBED_INLINE unsigned long long editor_cell_get(const EditorCtx *args)
 {
-    return EMBED_CALL(editor_text_cell_get, EditorCtx, .editor = args->editor,
+    return EMBED_CALL(editor_text_cell_get, EditorCtx, .split = args->split,
                       .line_line_pointer = args->line_line_pointer, .col = args->col) +
-           EMBED_CALL(editor_hint_cells, EditorCtx, .editor = args->editor,
-                      .line_line_pointer = args->line_line_pointer, .col = args->col);
+           EMBED_CALL(editor_hint_cells, EditorCtx, .split = args->split, .line_line_pointer = args->line_line_pointer,
+                      .col = args->col);
 }
 
 // The text's cell of the cell `col` that the editor shows on the row's line, the hints' cells taken out. A cell on a
@@ -246,12 +350,12 @@ EMBED_INLINE unsigned long long editor_cell_get(const EditorCtx *args)
 EMBED_INLINE unsigned long long editor_hint_column(const EditorCtx *args)
 {
     const EditorHints hints =
-        EMBED_CALL(editor_hints_on, EditorCtx, .editor = args->editor, .line = args->line_line_pointer->number);
+        EMBED_CALL(editor_hints_on, EditorCtx, .split = args->split, .line = args->line_line_pointer->number);
     unsigned long long shift = 0ULL;
     for (unsigned int at = 0u; at < hints.count; at += 1u)
     {
         const unsigned long long text_cell =
-            EMBED_CALL(editor_text_cell_get, EditorCtx, .editor = args->editor,
+            EMBED_CALL(editor_text_cell_get, EditorCtx, .split = args->split,
                        .line_line_pointer = args->line_line_pointer, .col = hints.hint[at].col);
         if (args->col < text_cell + shift)
         {
@@ -273,7 +377,7 @@ EMBED_INLINE unsigned long long editor_hint_column(const EditorCtx *args)
 EMBED_INLINE void editor_steps_laid(const EditorCtx *args)
 {
     FontLine *const steps = args->steps_out;
-    const ViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     const ViewFrameRow *const row = args->line_line_pointer;
     const char *const text = frame->bytes + row->text;
     unsigned long long consumed = 0ULL;
@@ -291,7 +395,7 @@ EMBED_INLINE void editor_steps_laid(const EditorCtx *args)
     const unsigned int hinted = steps->west ? FONT_DIRECTION_W : FONT_DIRECTION_E;
     // a tab stops at the columns the view's indentation sets, as the CLI positions them
     const unsigned long long tab = (frame->indent_size != 0u) ? frame->indent_size : GUI_TAB_COLUMNS;
-    const EditorHints hints = EMBED_CALL(editor_hints_on, EditorCtx, .editor = args->editor, .line = row->number);
+    const EditorHints hints = EMBED_CALL(editor_hints_on, EditorCtx, .split = args->split, .line = row->number);
     unsigned int hint_at = 0u;
     unsigned long long shift = 0ULL;
     unsigned long long at = 0ULL;
@@ -311,7 +415,7 @@ EMBED_INLINE void editor_steps_laid(const EditorCtx *args)
         at += (consumed != 0ULL) ? consumed : 1ULL;
         units += (character >= 0x10000u) ? 2ULL : 1ULL;
         const unsigned long long from = position.cell;
-        EMBED_CALL(editor_cell_next, EditorCtx, .editor = args->editor, .position = &position, .character = character,
+        EMBED_CALL(editor_cell_next, EditorCtx, .split = args->split, .position = &position, .character = character,
                    .tab = tab);
         // a span past the bound of runs goes the way of the line
         (void)EMBED_CALL(font_line.add, FontLineCfg, .line_out = steps, .cell = from + shift,
@@ -404,9 +508,9 @@ EMBED_INLINE void editor_cells_drawn(const EditorCtx *args)
 // cell left of the text's edge is out of view
 EMBED_INLINE float editor_text_x(const EditorCtx *args)
 {
-    const ViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     const unsigned long long left = (frame != NULL) ? frame->left : 0ULL;
-    return (float)args->x_i32 - ((float)left * args->cell) - args->editor->scroll_x;
+    return (float)args->x_i32 - ((float)left * args->cell) - s_editors[args->split].scroll_x;
 }
 
 int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
@@ -417,7 +521,7 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
     const int text_x = args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                                  .editor_read = args->editor_read, .cell = args->cell, .scale = scale);
+                                                  .split = args->split, .cell = args->cell, .scale = scale);
     if ((line_height <= 0) || (args->cell <= 0.0f) || (args->y < args->place.y) ||
         (args->y >= args->place.y + args->place.height) || (args->x < text_x) ||
         (args->x >= args->place.x + args->place.width))
@@ -427,9 +531,9 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     // The row and the column are not negative, as the pixel is in the text. The column counts the file's own
     // cells, from where its first cell is as the view has slid
     const float first_x =
-        EMBED_CALL(editor_text_x, EditorCtx, .editor = args->editor_read, .x_i32 = text_x, .cell = args->cell);
+        EMBED_CALL(editor_text_x, EditorCtx, .split = args->split, .x_i32 = text_x, .cell = args->cell);
     // the frame's first row is `scroll_y` pixels above the editor's top
-    *row = (unsigned long long)((args->y - args->place.y + args->editor_read->scroll_y) / line_height);
+    *row = (unsigned long long)((args->y - args->place.y + s_editors[args->split].scroll_y) / line_height);
     // The shown cell under the pixel, and whether the pixel is in its right half. A cell of a row in view is far inside
     // what a long long represents
     const float across = ((float)args->x - first_x) / args->cell;
@@ -438,7 +542,7 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     *column = (unsigned long long)shown + (right ? 1ULL : 0ULL);
     // The row's line among the frame's rows from the view's top. Its steps give the cell of the text at the pixel. Its
     // hints' cells come out of the column, as the view counts the text's cells alone
-    const ViewFrame *const frame = args->editor_read->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     if (frame == NULL)
     {
         return 1;
@@ -452,12 +556,12 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     {
         // a wrapped row's cells count from its line's start, past the cells of the rows before it
         const ViewFrameRow *const stored = &frame->row[start + *row];
-        EMBED_CALL(editor_steps_laid, EditorCtx, .editor = args->editor_read, .line_line_pointer = stored,
+        EMBED_CALL(editor_steps_laid, EditorCtx, .split = args->split, .line_line_pointer = stored,
                    .steps_out = &s_place_steps);
         // the cells before a row are far inside what a long long represents
         *column = EMBED_CALL(font_line.hit, FontLineCfg, .line = &s_place_steps,
                              .shown = shown + (long long)stored->skip, .right = right);
-        *column = EMBED_CALL(editor_hint_column, EditorCtx, .editor = args->editor_read, .line_line_pointer = stored,
+        *column = EMBED_CALL(editor_hint_column, EditorCtx, .split = args->split, .line_line_pointer = stored,
                              .col = *column);
     }
     return 1;
@@ -466,9 +570,9 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
 unsigned int gui_editor_column_edge(const GuiEditorPositionCellScaleCfg *args)
 {
     int scale = args->scale;
-    const ViewFrame *const frame = args->editor_read->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     const int text_x = args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                                  .editor_read = args->editor_read, .cell = args->cell, .scale = scale);
+                                                  .split = args->split, .cell = args->cell, .scale = scale);
     if ((frame == NULL) || (frame->table == 0u) || (args->cell <= 0.0f) || (args->y < args->place.y) ||
         (args->y >= args->place.y + args->place.height) || (args->x < text_x) ||
         (args->x >= args->place.x + args->place.width))
@@ -476,7 +580,7 @@ unsigned int gui_editor_column_edge(const GuiEditorPositionCellScaleCfg *args)
         return 0u;
     }
     const float first_x =
-        EMBED_CALL(editor_text_x, EditorCtx, .editor = args->editor_read, .x_i32 = text_x, .cell = args->cell);
+        EMBED_CALL(editor_text_x, EditorCtx, .split = args->split, .x_i32 = text_x, .cell = args->cell);
     const int grip = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EDITOR_GRIP, .scale = scale);
     for (unsigned int column = 1u; column <= frame->column_count; column += 1u)
     {
@@ -497,7 +601,7 @@ int gui_editor_row_at(const GuiEditorPositionCellScaleCfg *args)
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
     const int text_x = args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                                  .editor_read = args->editor_read, .cell = args->cell, .scale = scale);
+                                                  .split = args->split, .cell = args->cell, .scale = scale);
     if ((line_height <= 0) || (args->y < args->place.y) || (args->y >= args->place.y + args->place.height) ||
         (args->x < args->place.x) || (args->x >= text_x))
     {
@@ -505,7 +609,7 @@ int gui_editor_row_at(const GuiEditorPositionCellScaleCfg *args)
     }
     // the row is not negative, the pixel located in the gutter; the frame's first row is `scroll_y` pixels above
     // the editor's top
-    *row = (unsigned long long)((args->y - args->place.y + args->editor_read->scroll_y) / line_height);
+    *row = (unsigned long long)((args->y - args->place.y + s_editors[args->split].scroll_y) / line_height);
     return 1;
 }
 
@@ -513,8 +617,8 @@ Rect gui_editor_caret_rect(const GuiEditorPositionCfg *args)
 {
     int scale = args->scale;
     const Rect none = {0, 0, 0, 0};
-    if ((args->editor_read->frame == NULL) ||
-        (args->editor_read->frame->find.open && args->editor_read->frame->find.focus) ||
+    if ((s_editors[args->split].frame == NULL) ||
+        (s_editors[args->split].frame->find.open && s_editors[args->split].frame->find.focus) ||
         EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->place))
     {
         return none;
@@ -522,16 +626,16 @@ Rect gui_editor_caret_rect(const GuiEditorPositionCfg *args)
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = scale);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                  .editor_read = args->editor_read, .cell = cell, .scale = scale);
+    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .split = args->split,
+                                  .cell = cell, .scale = scale);
     const Rect text_clip = EMBED_CALL(
         raster_one.rect_intersect, RasterOneCfg, .one = args->place,
         .other = (Rect){args->place.x + gutter, args->place.y, args->place.width - gutter, args->place.height});
     Rect at;
-    if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor_read,
-                    .place = args->place, .cell = cell, .scale = scale, .line = args->editor_read->frame->cursor.line,
-                    .col = args->editor_read->frame->cursor.col, .past = args->editor_read->frame->cursor_past,
-                    .rect = &at))
+    if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .split = args->split,
+                    .place = args->place, .cell = cell, .scale = scale,
+                    .line = s_editors[args->split].frame->cursor.line, .col = s_editors[args->split].frame->cursor.col,
+                    .past = s_editors[args->split].frame->cursor_past, .rect = &at))
     {
         return none;
     }
@@ -551,7 +655,7 @@ EMBED_INLINE Color editor_caret_color(const EditorCtx *args)
 
 Rect gui_editor_caret_draw(const GuiEditorRasterCfg *args)
 {
-    args->editor->caret_saved = 0;
+    s_editors[args->split].caret_saved = 0;
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->caret))
     {
         return args->caret;
@@ -564,27 +668,27 @@ Rect gui_editor_caret_draw(const GuiEditorRasterCfg *args)
         for (unsigned int row = 0u; row < pixel_height; row += 1u)
         {
             memor.cpy(
-                &(MemoriaCfg){.dst = &args->editor->caret_under[row * pixel_width],
+                &(MemoriaCfg){.dst = &s_editors[args->split].caret_under[row * pixel_width],
                               .src = &args->raster->pixels[(((unsigned int)args->caret.y + row) * args->raster->width) +
                                                            (unsigned int)args->caret.x],
                               .bytes = pixel_width * sizeof(Color)});
         }
-        args->editor->caret_rect = args->caret;
-        args->editor->caret_saved = 1;
+        s_editors[args->split].caret_rect = args->caret;
+        s_editors[args->split].caret_saved = 1;
     }
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = args->caret,
                .color = EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette,
-                                   .text_color = args->editor->caret_color));
+                                   .text_color = s_editors[args->split].caret_color));
     return args->caret;
 }
 
 Rect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args)
 {
-    if (!args->editor->caret_saved)
+    if (!s_editors[args->split].caret_saved)
     {
         return (Rect){0, 0, 0, 0};
     }
-    const Rect caret = args->editor->caret_rect;
+    const Rect caret = s_editors[args->split].caret_rect;
     // the rectangle's sides are not negative, and the code draws the rectangle that it saved
     const unsigned int pixel_width = (unsigned int)caret.width;
     const unsigned int pixel_height = (unsigned int)caret.height;
@@ -592,12 +696,12 @@ Rect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args)
     {
         memor.cpy(&(MemoriaCfg){
             .dst = &args->raster->pixels[(((unsigned int)caret.y + row) * args->raster->width) + (unsigned int)caret.x],
-            .src = &args->editor->caret_under[row * pixel_width],
+            .src = &s_editors[args->split].caret_under[row * pixel_width],
             .bytes = pixel_width * sizeof(Color)});
     }
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = caret,
                .color = EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette,
-                                   .text_color = args->editor->caret_color));
+                                   .text_color = s_editors[args->split].caret_color));
     return caret;
 }
 
@@ -605,18 +709,17 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
 {
     int scale = args->scale;
     Rect *rect = args->rect;
-    const ViewFrame *const frame = args->editor_read->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     if (frame == NULL)
     {
         return 0;
     }
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
-    const int text_left =
-        args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                   .editor_read = args->editor_read, .cell = args->cell, .scale = scale);
+    const int text_left = args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
+                                                     .split = args->split, .cell = args->cell, .scale = scale);
     const float text_x =
-        EMBED_CALL(editor_text_x, EditorCtx, .editor = args->editor_read, .x_i32 = text_left, .cell = args->cell);
+        EMBED_CALL(editor_text_x, EditorCtx, .split = args->split, .x_i32 = text_left, .cell = args->cell);
     unsigned int start = 0u;
     while ((start < frame->count) && (frame->row[start].number < frame->top))
     {
@@ -635,7 +738,7 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
             // The row's count is far inside what an int represents. The frame's first row is `scroll_y` pixels
             // above the editor's top. A row partly outside the editor gives no place, but a clamped place takes it
             const int row = (int)(at - start);
-            const int y = args->place.y + (row * line_height) - args->editor_read->scroll_y;
+            const int y = args->place.y + (row * line_height) - s_editors[args->split].scroll_y;
             const int whole = (y >= args->place.y) && (y + line_height <= args->place.y + args->place.height);
             const int part = (y + line_height > args->place.y) && (y < args->place.y + args->place.height);
             if (!(whole || (args->clamped && part)))
@@ -643,11 +746,11 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
                 return 0;
             }
             // the edge of the place's cell as the line's steps lay it, the cells past its end `past` cells on
-            EMBED_CALL(editor_steps_laid, EditorCtx, .editor = args->editor_read, .line_line_pointer = &frame->row[at],
+            EMBED_CALL(editor_steps_laid, EditorCtx, .split = args->split, .line_line_pointer = &frame->row[at],
                        .steps_out = &s_place_steps);
             const long long edge =
                 EMBED_CALL(font_line.edge, FontLineCfg, .line = &s_place_steps,
-                           .cell = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor_read,
+                           .cell = EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split,
                                               .line_line_pointer = &frame->row[at], .col = args->col) +
                                    args->past);
             // a wrapped row draws moved left by the cells of its line before it
@@ -673,7 +776,7 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
 // the fold that opens on `line`, or NULL
 EMBED_INLINE const ViewFrameFold *editor_fold_on(const EditorCtx *args)
 {
-    const ViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     for (unsigned int at = 0u; at < frame->folds; at += 1u)
     {
         if (frame->fold[at].first == args->line)
@@ -738,7 +841,8 @@ EMBED_INLINE float editor_folded_draw(const EditorCtx *args)
     float reach = x + (float)pixel_width + (args->cell / 2.0f);
     if (args->fold->displayed && (args->fold->closer_length != 0ULL))
     {
-        const char *const closer = args->editor->frame->bytes + args->editor->frame->closers + args->fold->closer;
+        const char *const closer =
+            s_editors[args->split].frame->bytes + s_editors[args->split].frame->closers + args->fold->closer;
         EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_CODE, .size = size,
                    .x_f32 = reach, .y = args->baseline, .text = closer, .length = args->fold->closer_length,
                    .color = args->palette->editor_text, .clip = clip);
@@ -801,7 +905,7 @@ EMBED_INLINE void editor_plugin_marks_draw(const EditorCtx *args)
 Color gui_editor_color(const GuiEditorPaletteCfg *args)
 {
     const Palette *palette = args->palette;
-    const GuiEditor *const editor = args->editor_read;
+    const GuiEditor *const editor = &s_editors[args->split];
     if (args->name >= editor->names_count)
     {
         return palette->editor_text;
@@ -844,7 +948,7 @@ Color gui_editor_color(const GuiEditorPaletteCfg *args)
 
 void gui_editor_colors_retain(const GuiEditorPaletteCfg *args)
 {
-    GuiEditor *const editor = args->editor;
+    GuiEditor *const editor = &s_editors[args->split];
     if ((editor->names_count == 0u) ||
         ((editor->colored_serial == editor->names_serial) && (editor->name_colors == editor->names_count) &&
          (editor->colored_palette == args->palette)))
@@ -857,7 +961,7 @@ void gui_editor_colors_retain(const GuiEditorPaletteCfg *args)
         (editor->names_count < GUI_EDITOR_NAME_COLORS) ? editor->names_count : GUI_EDITOR_NAME_COLORS;
     for (unsigned int name = 0u; name < retained; name++)
     {
-        editor->name_color[name] = EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .editor_read = editor,
+        editor->name_color[name] = EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .split = args->split,
                                               .palette = args->palette, .name = name);
     }
     editor->name_colors = editor->names_count;
@@ -910,7 +1014,7 @@ EMBED_INLINE void editor_hint_draw(const EditorCtx *args)
 EMBED_INLINE void editor_line_draw(const EditorCtx *args)
 {
     const FontLine *const steps = args->steps;
-    const GuiEditor *editor = args->editor;
+    const GuiEditor *editor = &s_editors[args->split];
     Raster *raster = args->raster;
     const Palette *palette = args->palette;
     float x = args->x;
@@ -947,7 +1051,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
     const float start = x;
     // The line's hints, each drawn before the unit at its column. `shift` is the cells of the hints drawn, which move
     // the code after them right
-    const EditorHints hints = EMBED_CALL(editor_hints_on, EditorCtx, .editor = editor, .line = line_number);
+    const EditorHints hints = EMBED_CALL(editor_hints_on, EditorCtx, .split = args->split, .line = line_number);
     unsigned int hint_at = 0u;
     unsigned long long shift = 0ULL;
     // A table's grid under the text, from the first column to the line past the last. The first line of the file is
@@ -994,7 +1098,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
             unsigned int name = 0u;
             (void)EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = frame->key, .line = line_number,
                              .mirrored = 1, .run = next, .name = &name);
-            color = EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .editor_read = editor, .palette = palette,
+            color = EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .split = args->split, .palette = palette,
                                .name = name);
             unseen = hiding && (name == comment);
             next += 1u;
@@ -1025,7 +1129,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
         // The code draws a table's delimiter as its own character where it is not a tab; its column line is the grid's.
         // The line's steps give the shown cell of the character's cells
         const unsigned long long from = position.cell + shift;
-        EMBED_CALL(editor_cell_next, EditorCtx, .editor = editor, .position = &position, .character = character,
+        EMBED_CALL(editor_cell_next, EditorCtx, .split = args->split, .position = &position, .character = character,
                    .tab = tab);
         const long long shown =
             EMBED_CALL(font_line.span, FontLineCfg, .line = steps, .cell = from, .cells = position.cell + shift - from);
@@ -1089,27 +1193,28 @@ EMBED_INLINE void editor_matches_draw(const EditorCtx *args)
 {
     Raster *raster = args->raster;
     int scale = args->scale;
-    for (unsigned long long at = 0ULL; at < args->editor->frame->matches; at += 1ULL)
+    for (unsigned long long at = 0ULL; at < s_editors[args->split].frame->matches; at += 1ULL)
     {
-        if (args->editor->frame->match[at][0] != args->line)
+        if (s_editors[args->split].frame->match[at][0] != args->line)
         {
             continue;
         }
-        const int current =
-            (args->editor->frame->find.current >= 0LL) && ((unsigned long long)args->editor->frame->find.current == at);
+        const int current = (s_editors[args->split].frame->find.current >= 0LL) &&
+                            ((unsigned long long)s_editors[args->split].frame->find.current == at);
         if (args->boxed && !current)
         {
             continue;
         }
         const Color ground = current ? args->palette->match_on : args->palette->match;
-        EMBED_CALL(editor_cells_drawn, EditorCtx, .steps = args->steps, .raster = raster, .row_rect = args->row_rect,
-                   .text_x = args->text_x, .cell = args->cell, .clip = args->clip, .boxed = args->boxed,
-                   .thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
-                   .color = args->boxed ? args->palette->signal : ground,
-                   .from = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
-                                      .line_line_pointer = args->stored_line, .col = args->editor->frame->match[at][1]),
-                   .to = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
-                                    .line_line_pointer = args->stored_line, .col = args->editor->frame->match[at][2]));
+        EMBED_CALL(
+            editor_cells_drawn, EditorCtx, .steps = args->steps, .raster = raster, .row_rect = args->row_rect,
+            .text_x = args->text_x, .cell = args->cell, .clip = args->clip, .boxed = args->boxed,
+            .thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
+            .color = args->boxed ? args->palette->signal : ground,
+            .from = EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split, .line_line_pointer = args->stored_line,
+                               .col = s_editors[args->split].frame->match[at][1]),
+            .to = EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split, .line_line_pointer = args->stored_line,
+                             .col = s_editors[args->split].frame->match[at][2]));
     }
 }
 
@@ -1187,7 +1292,8 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
         args->line_height + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale);
     const int pixel_width = pad + field_width + gap + (3 * (toggle_width + gap)) + count_width + pad;
     // the replace field goes under the query's where it shows
-    const int fields_height = args->editor->frame->find.replace_open ? ((2 * field_height) + gap) : field_height;
+    const int fields_height =
+        s_editors[args->split].frame->find.replace_open ? ((2 * field_height) + gap) : field_height;
     const Rect bar = {
         args->place.x + args->place.width -
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_FIND_RIGHT, .scale = scale) -
@@ -1208,7 +1314,7 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     const Rect field = {bar.x + pad, bar.y + pad, field_width, field_height};
     const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size,
                                     .top = field.y, .pixel_height = field_height);
-    const ViewFind *const find = &args->editor->frame->find;
+    const ViewFind *const find = &s_editors[args->split].frame->find;
     EMBED_CALL(editor_find_field_draw, EditorCtx, .raster = raster, .palette = args->palette, .size = size,
                .scale = scale, .place = args->place, .rect = field, .baseline = baseline, .text = find->query,
                .length = find->query_length, .col = find->at, .focused = find->focus == VIEW_FIND_QUERY,
@@ -1222,8 +1328,8 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
                    .col = find->replace_at, .focused = find->focus == VIEW_FIND_REPLACE, .label = "menu.edit.replace");
     }
     static const char *const s_toggle[3] = {"Aa", "ab", ".*"};
-    const int on[3] = {args->editor->frame->find.match_case, args->editor->frame->find.word_text,
-                       args->editor->frame->find.regex};
+    const int on[3] = {s_editors[args->split].frame->find.match_case, s_editors[args->split].frame->find.word_text,
+                       s_editors[args->split].frame->find.regex};
     int x = field.x + field_width + gap;
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
@@ -1249,7 +1355,7 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     }
     char count_text[64];
     VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
-    if (args->editor->frame->find.count == 0ULL)
+    if (s_editors[args->split].frame->find.count == 0ULL)
     {
         mmgr_line_put(&count, command_line_message("editor.no-results"));
     }
@@ -1257,12 +1363,12 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     {
         // the count of the matches holds the current match
         mmgr_line_decimal(&count,
-                          (args->editor->frame->find.current >= 0LL)
-                              ? (unsigned long long)args->editor->frame->find.current + 1ULL
+                          (s_editors[args->split].frame->find.current >= 0LL)
+                              ? (unsigned long long)s_editors[args->split].frame->find.current + 1ULL
                               : 0ULL,
                           1u);
         mmgr_line_put(&count, " of ");
-        mmgr_line_decimal(&count, args->editor->frame->find.count, 1u);
+        mmgr_line_decimal(&count, s_editors[args->split].frame->find.count, 1u);
     }
     EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .face = FACE_HEAD, .size = size,
                .x_f32 = (float)(x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale)),
@@ -1276,7 +1382,7 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
 EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
 {
     const unsigned long long line = args->line;
-    if ((line == args->editor->frame->cursor.line) && !args->selected)
+    if ((line == s_editors[args->split].frame->cursor.line) && !args->selected)
     {
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                    .rect =
@@ -1289,14 +1395,14 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
     }
     // A block in Column Selection Mode: on each line the span between the anchor's and the cursor's units. A block of
     // no width shows as a caret's bar on each of its lines
-    const ViewFrame *const frame = args->editor->frame;
-    if (args->editor->column && (frame->anchor.line != frame->cursor.line))
+    const ViewFrame *const frame = s_editors[args->split].frame;
+    if (s_editors[args->split].column && (frame->anchor.line != frame->cursor.line))
     {
         const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
         const unsigned long long high = (frame->anchor.col < frame->cursor.col) ? frame->cursor.col : frame->anchor.col;
-        const unsigned long long low_cell = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+        const unsigned long long low_cell = EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split,
                                                        .line_line_pointer = args->stored_line, .col = low);
-        const unsigned long long high_cell = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+        const unsigned long long high_cell = EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split,
                                                         .line_line_pointer = args->stored_line, .col = high);
         if (high_cell > low_cell)
         {
@@ -1318,14 +1424,14 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
     }
     const unsigned long long start_cell =
         (line == args->selected_from.line)
-            ? EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor, .line_line_pointer = args->stored_line,
+            ? EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split, .line_line_pointer = args->stored_line,
                          .col = args->selected_from.col)
             : 0ULL;
     const unsigned long long end_cell =
         (line == args->selected_to.line)
-            ? EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor, .line_line_pointer = args->stored_line,
+            ? EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split, .line_line_pointer = args->stored_line,
                          .col = args->selected_to.col)
-            : EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor, .line_line_pointer = args->stored_line,
+            : EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split, .line_line_pointer = args->stored_line,
                          .col = ~0ULL) +
                   1ULL;
     EMBED_CALL(editor_cells_drawn, EditorCtx, .steps = args->steps, .raster = args->raster, .row_rect = args->row_rect,
@@ -1338,7 +1444,7 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
 // `cell` wide, inside `clip`
 EMBED_INLINE void editor_others_draw(const EditorCtx *args)
 {
-    const ViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     const unsigned long long line = args->line;
     for (unsigned int each = 0u; each < frame->others; each += 1u)
     {
@@ -1352,13 +1458,13 @@ EMBED_INLINE void editor_others_draw(const EditorCtx *args)
             continue;
         }
         const unsigned long long start_cell = (line == from.line)
-                                                  ? EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                  ? EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split,
                                                                .line_line_pointer = args->stored_line, .col = from.col)
                                                   : 0ULL;
         const unsigned long long end_cell = (line == to.line)
-                                                ? EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                ? EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split,
                                                              .line_line_pointer = args->stored_line, .col = to.col)
-                                                : EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                : EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split,
                                                              .line_line_pointer = args->stored_line, .col = ~0ULL) +
                                                       1ULL;
         EMBED_CALL(editor_cells_drawn, EditorCtx, .steps = args->steps, .raster = args->raster,
@@ -1371,15 +1477,15 @@ EMBED_INLINE void editor_others_draw(const EditorCtx *args)
 // is in the row `row_rect`, whose text starts at `text_x` with cells `cell` wide, inside `clip`
 EMBED_INLINE void editor_pair_draw(const EditorCtx *args)
 {
-    for (unsigned int each = 0u; args->editor->frame->has_pair && (each < 2u); each += 1u)
+    for (unsigned int each = 0u; s_editors[args->split].frame->has_pair && (each < 2u); each += 1u)
     {
-        if (args->editor->frame->pair[each].line != args->line)
+        if (s_editors[args->split].frame->pair[each].line != args->line)
         {
             continue;
         }
         const unsigned long long pair_cell =
-            EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor, .line_line_pointer = args->stored_line,
-                       .col = args->editor->frame->pair[each].col);
+            EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split, .line_line_pointer = args->stored_line,
+                       .col = s_editors[args->split].frame->pair[each].col);
         EMBED_CALL(editor_cells_drawn, EditorCtx, .steps = args->steps, .raster = args->raster,
                    .row_rect = args->row_rect, .text_x = args->text_x, .cell = args->cell, .clip = args->clip,
                    .boxed = 1,
@@ -1393,7 +1499,7 @@ EMBED_INLINE void editor_pair_draw(const EditorCtx *args)
 // holds shows nothing, and so does every line while Git Blame is off
 EMBED_INLINE void editor_history_draw(const EditorCtx *args)
 {
-    const CliLineHistory *const history = args->editor->history;
+    const CliLineHistory *const history = s_editors[args->split].history;
     if ((history == NULL) || (args->line >= history->lines) || (history->line[args->line] < 0))
     {
         return;
@@ -1438,27 +1544,27 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     Raster *const raster = args->raster;
     const unsigned long long line = args->line;
     const ViewFrameRow *const stored_line = args->stored_line;
-    const int find_open = args->editor->frame->find.open;
-    const ViewFrameFold *const fold = EMBED_CALL(editor_fold_on, EditorCtx, .editor = args->editor, .line = line);
+    const int find_open = s_editors[args->split].frame->find.open;
+    const ViewFrameFold *const fold = EMBED_CALL(editor_fold_on, EditorCtx, .split = args->split, .line = line);
     const int folded = (fold != NULL) && fold->closed;
-    EMBED_CALL(editor_steps_laid, EditorCtx, .editor = args->editor, .line_line_pointer = stored_line,
+    EMBED_CALL(editor_steps_laid, EditorCtx, .split = args->split, .line_line_pointer = stored_line,
                .steps_out = &s_row_steps);
     const FontLine *const steps = &s_row_steps;
-    EMBED_CALL(editor_selection_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
+    EMBED_CALL(editor_selection_draw, EditorCtx, .split = args->split, .raster = raster, .palette = args->palette,
                .line = line, .stored_line = stored_line, .row_rect = args->row_rect, .place = args->place,
                .text_x = args->text_x, .cell = args->cell, .line_height = args->line_height, .clip = args->clip,
                .selected = args->selected, .selected_from = args->selected_from, .selected_to = args->selected_to,
                .steps = steps, .scale = args->scale);
     // the sticky rows after the rows on display show no selection
-    if (args->at < args->editor->frame->count)
+    if (args->at < s_editors[args->split].frame->count)
     {
-        EMBED_CALL(editor_others_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
+        EMBED_CALL(editor_others_draw, EditorCtx, .split = args->split, .raster = raster, .palette = args->palette,
                    .line = line, .stored_line = stored_line, .row_rect = args->row_rect, .text_x = args->text_x,
                    .cell = args->cell, .clip = args->clip, .steps = steps);
     }
     if (find_open)
     {
-        EMBED_CALL(editor_matches_draw, EditorCtx, .editor = args->editor, .stored_line = stored_line, .line = line,
+        EMBED_CALL(editor_matches_draw, EditorCtx, .split = args->split, .stored_line = stored_line, .line = line,
                    .raster = raster, .palette = args->palette, .row_rect = args->row_rect, .text_x = args->text_x,
                    .cell = args->cell, .boxed = 0, .scale = args->scale, .clip = args->clip, .steps = steps);
     }
@@ -1475,13 +1581,14 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                .length = first ? number.at : 0ULL, .color = args->palette->number, .clip = args->place);
     if (first)
     {
-        EMBED_CALL(editor_history_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
+        EMBED_CALL(editor_history_draw, EditorCtx, .split = args->split, .raster = raster, .palette = args->palette,
                    .line = line, .size = args->size, .cell = args->cell, .y = args->y, .scale = args->scale,
                    .place = args->place);
     }
     // a breakpoint's dot before the number, in the error's color
-    if (first && (args->editor->path != NULL) &&
-        EMBED_CALL(cli_breakpoints.has, CliBreakpointsCfg, .path = args->editor->path, .line = (unsigned int)line))
+    if (first && (s_editors[args->split].path != NULL) &&
+        EMBED_CALL(cli_breakpoints.has, CliBreakpointsCfg, .path = s_editors[args->split].path,
+                   .line = (unsigned int)line))
     {
         const int side = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT,
                                     .scale = args->scale);
@@ -1495,8 +1602,8 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     }
     // A bookmark's ribbon in the gutter's space before the numbers, in the signal's color. It takes the middle half of
     // that space, and the row's height less a quarter
-    if (first && (args->editor->path != NULL) &&
-        EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = args->editor->path, .line = (unsigned int)line))
+    if (first && (s_editors[args->split].path != NULL) &&
+        EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = s_editors[args->split].path, .line = (unsigned int)line))
     {
         const int before =
             EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
@@ -1525,7 +1632,7 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     EMBED_CALL(gui_gutter.mark_draw, GuiGutterCfg, .raster = raster, .palette = args->palette,
                .mark = marked ? args->marks[line - args->marks_from] : CLI_CHANGE_MARK_NONE, .rect = args->row_rect,
                .text_x = (int)args->text_x, .scale = args->scale, .clip = args->place);
-    EMBED_CALL(editor_line_draw, EditorCtx, .editor = args->editor, .line_line_pointer = stored_line, .at = args->at,
+    EMBED_CALL(editor_line_draw, EditorCtx, .split = args->split, .line_line_pointer = stored_line, .at = args->at,
                .raster = raster, .palette = args->palette, .x = args->text_x, .y = args->y, .cell = args->cell,
                .size = args->size, .clip = args->clip, .row_rect = args->row_rect, .scale = args->scale,
                .steps = steps);
@@ -1535,13 +1642,13 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     const int plugin_marked = (plugin_at < args->plugin_marked) && (args->plugin_marks[plugin_at].line == line);
     if (folded || plugin_marked)
     {
-        float after = args->text_x + ((float)(EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+        float after = args->text_x + ((float)(EMBED_CALL(editor_cell_get, EditorCtx, .split = args->split,
                                                          .line_line_pointer = stored_line, .col = ~0ULL) +
                                               1ULL) *
                                       args->cell);
         if (folded)
         {
-            after = EMBED_CALL(editor_folded_draw, EditorCtx, .editor = args->editor, .fold = fold, .raster = raster,
+            after = EMBED_CALL(editor_folded_draw, EditorCtx, .split = args->split, .fold = fold, .raster = raster,
                                .palette = args->palette, .x = after, .top = args->row_rect.y, .baseline = args->y,
                                .line_height = args->line_height, .cell = args->cell, .size = args->size,
                                .scale = args->scale, .clip = args->clip) +
@@ -1556,13 +1663,13 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                        .place = args->place, .clip = args->clip);
         }
     }
-    EMBED_CALL(editor_pair_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
+    EMBED_CALL(editor_pair_draw, EditorCtx, .split = args->split, .raster = raster, .palette = args->palette,
                .line = line, .stored_line = stored_line, .row_rect = args->row_rect, .text_x = args->text_x,
                .cell = args->cell, .line_height = args->line_height, .scale = args->scale, .clip = args->clip,
                .steps = steps);
     if (find_open)
     {
-        EMBED_CALL(editor_matches_draw, EditorCtx, .editor = args->editor, .stored_line = stored_line, .line = line,
+        EMBED_CALL(editor_matches_draw, EditorCtx, .split = args->split, .stored_line = stored_line, .line = line,
                    .raster = raster, .palette = args->palette, .row_rect = args->row_rect, .text_x = args->text_x,
                    .cell = args->cell, .boxed = 1, .scale = args->scale, .clip = args->clip, .steps = steps);
     }
@@ -1591,7 +1698,7 @@ EMBED_INLINE unsigned long long editor_text_cells(const EditorCtx *args)
 EMBED_INLINE void editor_entry_draw(const EditorCtx *args)
 {
     const CliEntry *const entry = cli_entry_state();
-    const ViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     if ((entry->length == 0ULL) && (entry->candidates == 0u))
     {
         return;
@@ -1605,7 +1712,7 @@ EMBED_INLINE void editor_entry_draw(const EditorCtx *args)
         return;
     }
     Rect at = {0, 0, 0, 0};
-    if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor,
+    if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .split = args->split,
                     .place = args->place, .cell = args->cell, .scale = args->scale, .line = frame->cursor.line,
                     .col = frame->cursor.col, .past = frame->cursor_past, .rect = &at))
     {
@@ -1679,7 +1786,8 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
 {
     Raster *raster = args->raster;
     int scale = args->scale;
-    if ((args->editor->frame == NULL) || EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->place))
+    if ((s_editors[args->split].frame == NULL) ||
+        EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->place))
     {
         return;
     }
@@ -1689,8 +1797,8 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                  .editor_read = args->editor, .cell = cell, .scale = scale);
+    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .split = args->split,
+                                  .cell = cell, .scale = scale);
     // the baseline inside a row, from the row's top
     const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_CODE, .size = size, .top = 0,
                                     .pixel_height = line_height);
@@ -1698,24 +1806,26 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
         args->place.x + gutter -
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_GUTTER_AFTER, .scale = scale);
     const float text_x =
-        EMBED_CALL(editor_text_x, EditorCtx, .editor = args->editor, .x_i32 = args->place.x + gutter, .cell = cell);
+        EMBED_CALL(editor_text_x, EditorCtx, .split = args->split, .x_i32 = args->place.x + gutter, .cell = cell);
     const Rect text_clip = EMBED_CALL(
         raster_one.rect_intersect, RasterOneCfg, .one = args->place,
         .other = (Rect){args->place.x + gutter, args->place.y, args->place.width - gutter, args->place.height});
     // The frame's first row is `scroll_y` pixels above the editor's top. Thus the rows run that much further down.
     // Each part of a row clips to the editor
-    const int scroll_y = args->editor->scroll_y;
+    const int scroll_y = s_editors[args->split].scroll_y;
     const int rows = (line_height > 0) ? (args->place.height + scroll_y + line_height - 1) / line_height : 0;
     // the selection's ends in order
-    const int anchored = (args->editor->frame->anchor.line < args->editor->frame->cursor.line) ||
-                         ((args->editor->frame->anchor.line == args->editor->frame->cursor.line) &&
-                          (args->editor->frame->anchor.col < args->editor->frame->cursor.col));
-    const Position selected_from = anchored ? args->editor->frame->anchor : args->editor->frame->cursor;
-    const Position selected_to = anchored ? args->editor->frame->cursor : args->editor->frame->anchor;
+    const int anchored = (s_editors[args->split].frame->anchor.line < s_editors[args->split].frame->cursor.line) ||
+                         ((s_editors[args->split].frame->anchor.line == s_editors[args->split].frame->cursor.line) &&
+                          (s_editors[args->split].frame->anchor.col < s_editors[args->split].frame->cursor.col));
+    const Position selected_from =
+        anchored ? s_editors[args->split].frame->anchor : s_editors[args->split].frame->cursor;
+    const Position selected_to = anchored ? s_editors[args->split].frame->cursor : s_editors[args->split].frame->anchor;
     const int selected = ((selected_from.line != selected_to.line) || (selected_from.col != selected_to.col));
     // the first row drawn is the first line stored at or below the view's top
     unsigned int start = 0u;
-    while ((start < args->editor->frame->count) && (args->editor->frame->top > args->editor->frame->row[start].number))
+    while ((start < s_editors[args->split].frame->count) &&
+           (s_editors[args->split].frame->top > s_editors[args->split].frame->row[start].number))
     {
         start += 1u;
     }
@@ -1725,16 +1835,18 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     for (int row = 0; row < rows; row += 1)
     {
         const unsigned int at = start + (unsigned int)row;
-        if ((at >= args->editor->frame->count) || (args->editor->frame->row[at].number >= args->editor->frame->lines))
+        if ((at >= s_editors[args->split].frame->count) ||
+            (s_editors[args->split].frame->row[at].number >= s_editors[args->split].frame->lines))
         {
             break;
         }
         last = at;
     }
     const unsigned long long marks_from =
-        (start < args->editor->frame->count) ? args->editor->frame->row[start].number : 0ULL;
-    const unsigned long long marks_count =
-        (start < args->editor->frame->count) ? (args->editor->frame->row[last].number + 1ULL - marks_from) : 0ULL;
+        (start < s_editors[args->split].frame->count) ? s_editors[args->split].frame->row[start].number : 0ULL;
+    const unsigned long long marks_count = (start < s_editors[args->split].frame->count)
+                                               ? (s_editors[args->split].frame->row[last].number + 1ULL - marks_from)
+                                               : 0ULL;
     unsigned char *const marks = ((args->key != NULL) && (marks_count != 0ULL))
                                      ? g_platform_guard->temporary_buf_alloc(marks_count, g_views_owner)
                                      : NULL;
@@ -1765,43 +1877,44 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     {
         // a row's count is not negative
         const unsigned int at = start + (unsigned int)row;
-        if ((at >= args->editor->frame->count) || (args->editor->frame->row[at].number >= args->editor->frame->lines))
+        if ((at >= s_editors[args->split].frame->count) ||
+            (s_editors[args->split].frame->row[at].number >= s_editors[args->split].frame->lines))
         {
             break;
         }
-        EMBED_CALL(editor_row_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
-                   .place = args->place, .at = at, .line = args->editor->frame->row[at].number,
-                   .stored_line = &args->editor->frame->row[at],
+        EMBED_CALL(editor_row_draw, EditorCtx, .split = args->split, .raster = raster, .palette = args->palette,
+                   .place = args->place, .at = at, .line = s_editors[args->split].frame->row[at].number,
+                   .stored_line = &s_editors[args->split].frame->row[at],
                    .y = args->place.y + (row * line_height) - scroll_y + baseline,
                    .row_rect = (Rect){text_clip.x, args->place.y + (row * line_height) - scroll_y, text_clip.width,
                                       line_height},
-                   .text_x = text_x - ((float)args->editor->frame->row[at].skip * cell), .cell = cell, .size = size,
-                   .scale = scale, .clip = text_clip, .numbers_right = numbers_right, .line_height = line_height,
-                   .selected = selected, .selected_from = selected_from, .selected_to = selected_to, .marks = marks,
-                   .marks_from = marks_from, .marks_count = marks_count, .plugin_marks = plugin_marks,
-                   .plugin_marked = plugin_marked);
+                   .text_x = text_x - ((float)s_editors[args->split].frame->row[at].skip * cell), .cell = cell,
+                   .size = size, .scale = scale, .clip = text_clip, .numbers_right = numbers_right,
+                   .line_height = line_height, .selected = selected, .selected_from = selected_from,
+                   .selected_to = selected_to, .marks = marks, .marks_from = marks_from, .marks_count = marks_count,
+                   .plugin_marks = plugin_marks, .plugin_marked = plugin_marked);
     }
     g_platform_guard->buf_release(plugin_marks, g_views_owner);
     g_platform_guard->buf_release(marks, g_views_owner);
     // the formatter's line width: a line down the text at its cell column, in the color of the editor's lines
-    if (args->editor->margin_line && (args->editor->margin != 0u))
+    if (s_editors[args->split].margin_line && (s_editors[args->split].margin != 0u))
     {
-        const int margin_x = (int)(text_x + ((float)args->editor->margin * cell));
+        const int margin_x = (int)(text_x + ((float)s_editors[args->split].margin * cell));
         const Rect margin_rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = text_clip,
                                             .other = (Rect){margin_x, args->place.y, 1, args->place.height});
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = margin_rect,
                    .color = args->palette->line);
     }
     // the caret of each cursor of the view beside its own, at the ink of the blink of its own, under the sticky rows
-    const Color others_ink =
-        EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette, .text_color = args->editor->caret_color);
-    for (unsigned int each = 0u; each < args->editor->frame->others; each += 1u)
+    const Color others_ink = EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette,
+                                        .text_color = s_editors[args->split].caret_color);
+    for (unsigned int each = 0u; each < s_editors[args->split].frame->others; each += 1u)
     {
         Rect at;
-        if (EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor,
+        if (EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .split = args->split,
                        .place = args->place, .cell = cell, .scale = scale,
-                       .line = args->editor->frame->other[each].cursor.line,
-                       .col = args->editor->frame->other[each].cursor.col, .past = 0ULL, .rect = &at))
+                       .line = s_editors[args->split].frame->other[each].cursor.line,
+                       .col = s_editors[args->split].frame->other[each].cursor.col, .past = 0ULL, .rect = &at))
         {
             const Rect bar = {at.x, at.y,
                               EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 2, .scale = scale),
@@ -1814,9 +1927,9 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     // The sticky rows pinned over the rows at the editor's top. Each is on the widget's ground with its number and its
     // runs as a row displayed, and a line goes along their foot. They are whole for each part of a row that the view
     // scrolls
-    for (unsigned int pinned = 0u; pinned < args->editor->frame->stickies; pinned += 1u)
+    for (unsigned int pinned = 0u; pinned < s_editors[args->split].frame->stickies; pinned += 1u)
     {
-        const unsigned int at = args->editor->frame->count + pinned;
+        const unsigned int at = s_editors[args->split].frame->count + pinned;
         // the count of sticky rows is far inside what an int represents
         const int row_y = args->place.y + ((int)pinned * line_height);
         // a row the notch is down beside stops short of the notch by the border's bend, inside the border
@@ -1834,33 +1947,33 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                        .other = (Rect){args->place.x, args->place.y, row_right - args->place.x, args->place.height});
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = row_rect,
                    .color = args->palette->surface);
-        EMBED_CALL(editor_row_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
-                   .place = args->place, .at = at, .line = args->editor->frame->row[at].number,
-                   .stored_line = &args->editor->frame->row[at], .y = row_rect.y + baseline,
+        EMBED_CALL(editor_row_draw, EditorCtx, .split = args->split, .raster = raster, .palette = args->palette,
+                   .place = args->place, .at = at, .line = s_editors[args->split].frame->row[at].number,
+                   .stored_line = &s_editors[args->split].frame->row[at], .y = row_rect.y + baseline,
                    .row_rect = (Rect){row_clip.x, row_rect.y, row_clip.width, line_height}, .text_x = text_x,
                    .cell = cell, .size = size, .scale = scale, .clip = row_clip, .numbers_right = numbers_right,
                    .line_height = line_height, .selected = 0, .selected_from = selected_from,
                    .selected_to = selected_to);
-        if (pinned + 1u == args->editor->frame->stickies)
+        if (pinned + 1u == s_editors[args->split].frame->stickies)
         {
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
                        .rect = (Rect){args->place.x, row_rect.y + line_height - 1, row_rect.width, 1},
                        .color = args->palette->line);
         }
     }
-    EMBED_CALL(editor_entry_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
+    EMBED_CALL(editor_entry_draw, EditorCtx, .split = args->split, .raster = raster, .palette = args->palette,
                .place = args->place, .clip = text_clip, .scale = scale, .size = size, .cell = cell,
                .line_height = line_height, .baseline = baseline);
-    if (args->editor->frame->find.open)
+    if (s_editors[args->split].frame->find.open)
     {
-        EMBED_CALL(editor_find_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
+        EMBED_CALL(editor_find_draw, EditorCtx, .split = args->split, .raster = raster, .palette = args->palette,
                    .place = args->place, .scale = scale, .size = size, .line_height = line_height);
     }
 }
 
 int gui_editor_sticky_at(const GuiEditorPositionCellScaleCfg *args)
 {
-    const ViewFrame *const frame = args->editor_read->frame;
+    const ViewFrame *const frame = s_editors[args->split].frame;
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = args->scale);
     if ((frame == NULL) || (frame->stickies == 0u) || (line_height <= 0) || (args->y < args->place.y) ||

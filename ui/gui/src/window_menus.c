@@ -191,7 +191,7 @@ int window_editor_menu(const GuiWindowCtx *args)
                                           "-",
                                           "save",
                                           "palette"};
-    if (args->window_read->editor.frame == NULL)
+    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
     {
         return 0;
     }

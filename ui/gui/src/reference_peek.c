@@ -456,9 +456,8 @@ void gui_reference_peek_draw(const GuiReferencePeekCfg *args)
     Rect anchor;
     if (!s_peek.open || (args->key == NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = s_peek.key, .other = args->key, .cap = NAME_MAX_LEN}) ||
-        !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor_read,
-                    .place = args->place, .cell = args->cell, .scale = args->scale, .line = s_peek.line, .col = 0ULL,
-                    .rect = &anchor))
+        !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = args->place,
+                    .cell = args->cell, .scale = args->scale, .line = s_peek.line, .col = 0ULL, .rect = &anchor))
     {
         return;
     }

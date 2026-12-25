@@ -87,7 +87,6 @@ struct GuiMinimapPositionScaleCfg
     Rect place;
     Rect clip;
     int scale;
-    const GuiEditor *editor;
     float on_screen;
     int x;
     int y;
@@ -99,7 +98,6 @@ struct GuiMinimapPositionCfg
     Rect place;
     Rect clip;
     int scale;
-    const GuiEditor *editor;
     float on_screen;
     Raster *raster;
     const Palette *palette;

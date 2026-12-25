@@ -46,8 +46,7 @@ int program_main(int word_count, char **words)
     ViewFrame view = {0};
     view.lines = 200ULL;
     view.cursor.line = 100ULL;
-    GuiEditor painter = {0};
-    painter.frame = &view;
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = &view);
     EMBED_CALL(gui_minimap.init, GuiMinimapCfg);
     // halfway through the claim the column is half closed and the map is whole past the editor's right edge
     AutohideNumbers numbers = frame.claim;
@@ -58,7 +57,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster,
                .rect = (Rect){0, 0, (int)frame.width, (int)frame.height}, .color = MINIMAP_TEST_UNDER);
     EMBED_CALL(gui_minimap_position.draw, GuiMinimapPositionCfg, .place = frame.map_whole, .clip = frame.map,
-               .scale = 100, .editor = &painter, .on_screen = 40.0f, .raster = &raster, .palette = palette);
+               .scale = 100, .on_screen = 40.0f, .raster = &raster, .palette = palette);
     const Rect past = {frame.map.x + frame.map.width, frame.map.y, frame.map_whole.width - frame.map.width,
                        frame.map.height};
     cli_check(all_colored(&raster, past, MINIMAP_TEST_UNDER),
@@ -66,11 +65,11 @@ int program_main(int word_count, char **words)
     cli_check(!all_colored(&raster, frame.map, MINIMAP_TEST_UNDER), "the map shows within its column");
     unsigned long long top = 0ULL;
     cli_check(!EMBED_CALL(gui_minimap_position_scale.press, GuiMinimapPositionScaleCfg, .place = frame.map_whole,
-                          .clip = frame.map, .scale = 100, .editor = &painter, .on_screen = 40.0f, .x = past.x + 2,
-                          .y = frame.map.y + 100, .top = &top),
+                          .clip = frame.map, .scale = 100, .on_screen = 40.0f, .x = past.x + 2, .y = frame.map.y + 100,
+                          .top = &top),
               "a press past the column's edge misses the map");
     cli_check(EMBED_CALL(gui_minimap_position_scale.press, GuiMinimapPositionScaleCfg, .place = frame.map_whole,
-                         .clip = frame.map, .scale = 100, .editor = &painter, .on_screen = 40.0f, .x = frame.map.x + 4,
+                         .clip = frame.map, .scale = 100, .on_screen = 40.0f, .x = frame.map.x + 4,
                          .y = frame.map.y + 100, .top = &top),
               "a press within the column lands on the map");
     (void)EMBED_CALL(gui_minimap.drag_end, GuiMinimapCfg);
@@ -82,7 +81,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster,
                .rect = (Rect){0, 0, (int)frame.width, (int)frame.height}, .color = MINIMAP_TEST_UNDER);
     EMBED_CALL(gui_minimap_position.draw, GuiMinimapPositionCfg, .place = frame.map_whole, .clip = frame.map,
-               .scale = 100, .editor = &painter, .on_screen = 40.0f, .raster = &raster, .palette = palette);
+               .scale = 100, .on_screen = 40.0f, .raster = &raster, .palette = palette);
     const int side_menu = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = 100);
     const Rect side_menu_rect = {frame.map.x + frame.map.width - side_menu, frame.map.y, side_menu, frame.map.height};
     cli_check(!all_colored(&raster, side_menu_rect, MINIMAP_TEST_UNDER),

@@ -41,7 +41,6 @@ struct GuiProblemsPathRasterCfg
 {
     Raster *raster;
     const Palette *palette;
-    const GuiEditor *editor;
     Rect place;
     float cell;
     int scale;

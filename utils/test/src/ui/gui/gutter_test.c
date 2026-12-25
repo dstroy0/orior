@@ -96,21 +96,20 @@ int program_main(int word_count, char **words)
     head_stored(s_head, sizeof(s_head) - 1u);
     cli_check(changes_count() == 3u, "the text has three changes");
 
-    GuiEditor editor;
-    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &editor);
-    editor.frame = cli_check_frame(s_key);
-    cli_check(editor.frame != NULL, "the view's frame is taken");
+    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .split = GUI_EDITOR_FIRST);
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .frame = cli_check_frame(s_key));
+    cli_check(EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL, "the view's frame is taken");
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 800u, .height = 400u),
               "the raster is taken");
     const Rect place = {0, 0, 800, 400};
-    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &editor, .raster = &raster,
-               .palette = palette, .place = place, .scale = 100, .key = s_key);
+    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .raster = &raster, .palette = palette,
+               .place = place, .scale = 100, .key = s_key);
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = 100);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    const int text_x = place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                            .editor_read = &editor, .cell = cell, .scale = 100);
+    const int text_x =
+        place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .cell = cell, .scale = 100);
     const int column = text_x - GUI_GUTTER_MARK_RIGHT - 1;
     const Color plain = pixel_at(&raster, column, (0 * GUI_CODE_LINE) + (GUI_CODE_LINE / 2));
     const Color changed = pixel_at(&raster, column, (1 * GUI_CODE_LINE) + (GUI_CODE_LINE / 2));
@@ -126,15 +125,15 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(gui_gutter.mark_hit, GuiGutterCfg, .x = column, .text_x = text_x, .scale = 100),
               "a press on the marks' column lands on it");
     // the caret drawn again with nothing saved under it answers an empty rectangle, and once drawn, its own
-    editor.caret_saved = 0;
-    const Rect not_saved = EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg, .editor = &editor,
-                                      .raster = &raster, .palette = palette);
+    EMBED_CALL(gui_editor_set.caret_dropped, GuiEditorSetCfg);
+    const Rect not_saved =
+        EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg, .raster = &raster, .palette = palette);
     cli_check((not_saved.width == 0) || (not_saved.height == 0), "a caret never drawn is not drawn again");
     const Rect caret_at = {text_x, 0, 2, GUI_CODE_LINE};
-    const Rect drawn_caret = EMBED_CALL(gui_editor_raster.caret_draw, GuiEditorRasterCfg, .editor = &editor,
-                                        .raster = &raster, .palette = palette, .caret = caret_at);
-    const Rect again = EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg, .editor = &editor,
-                                  .raster = &raster, .palette = palette);
+    const Rect drawn_caret = EMBED_CALL(gui_editor_raster.caret_draw, GuiEditorRasterCfg, .raster = &raster,
+                                        .palette = palette, .caret = caret_at);
+    const Rect again =
+        EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg, .raster = &raster, .palette = palette);
     cli_check((drawn_caret.width > 0) && (again.x == drawn_caret.x) && (again.y == drawn_caret.y) &&
                   (again.width == drawn_caret.width) && (again.height == drawn_caret.height),
               "a caret drawn is drawn again at its own rectangle");
@@ -143,7 +142,7 @@ int program_main(int word_count, char **words)
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
     EMBED_CALL(gui_problems_path_raster.underlined, GuiProblemsPathRasterCfg, .raster = &raster, .palette = palette,
-               .editor = &editor, .place = place, .cell = cell, .scale = 100);
+               .place = place, .cell = cell, .scale = 100);
     int underlined = 0;
     for (unsigned long long at = 0ULL; at < (unsigned long long)raster.width * raster.height; at += 1ULL)
     {
@@ -151,29 +150,27 @@ int program_main(int word_count, char **words)
     }
     cli_check(!underlined, "a file no problem is located in has no span underlined");
     // the token colors retained for the names and palette, a name past them the text's color
-    EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .editor = &editor, .palette = palette);
-    EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .editor = &editor, .palette = palette);
-    cli_check(EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .editor_read = &editor, .palette = palette,
-                         .name = 1000000u) == palette->text,
+    EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .palette = palette);
+    EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .palette = palette);
+    cli_check(EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .palette = palette, .name = 1000000u) ==
+                  palette->text,
               "a token name past the names retained is in the text's color");
     // a unit's pixels: one cell wide and a row tall at its place, none for a line past the rows drawn
     Rect unit = {0, 0, 0, 0};
-    cli_check(EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = &editor,
-                         .place = place, .cell = cell, .scale = 100, .line = 1ULL, .col = 2ULL, .rect = &unit) &&
+    cli_check(EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = place, .cell = cell,
+                         .scale = 100, .line = 1ULL, .col = 2ULL, .rect = &unit) &&
                   (unit.y >= GUI_CODE_LINE) && (unit.y < (2 * GUI_CODE_LINE)) && (unit.x > text_x) &&
                   (unit.width > 0) && (unit.height > 0),
               "a unit's pixels lie in its row past the text's left edge");
-    cli_check(!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = &editor,
-                          .place = place, .cell = cell, .scale = 100, .line = 900ULL, .col = 0ULL, .rect = &unit),
+    cli_check(!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = place,
+                          .cell = cell, .scale = 100, .line = 900ULL, .col = 0ULL, .rect = &unit),
               "a line past the rows drawn has no pixels");
     unsigned long long sticky_row = 0ULL;
-    cli_check(!EMBED_CALL(gui_editor_position_cell_scale.sticky_at, GuiEditorPositionCellScaleCfg,
-                          .editor_read = &editor, .place = place, .cell = cell, .scale = 100, .x = text_x + 4,
-                          .y = GUI_CODE_LINE / 2, .row = &sticky_row),
+    cli_check(!EMBED_CALL(gui_editor_position_cell_scale.sticky_at, GuiEditorPositionCellScaleCfg, .place = place,
+                          .cell = cell, .scale = 100, .x = text_x + 4, .y = GUI_CODE_LINE / 2, .row = &sticky_row),
               "a text with no scope pinned has no sticky row under the pointer");
-    cli_check(EMBED_CALL(gui_editor_position_cell_scale.column_edge, GuiEditorPositionCellScaleCfg,
-                         .editor_read = &editor, .place = place, .cell = cell, .scale = 100, .x = text_x + 4,
-                         .y = GUI_CODE_LINE / 2) == 0u,
+    cli_check(EMBED_CALL(gui_editor_position_cell_scale.column_edge, GuiEditorPositionCellScaleCfg, .place = place,
+                         .cell = cell, .scale = 100, .x = text_x + 4, .y = GUI_CODE_LINE / 2) == 0u,
               "a text that is no table has no column line under the pointer");
     cli_check(!EMBED_CALL(gui_gutter.mark_hit, GuiGutterCfg, .x = place.x + 2, .text_x = text_x, .scale = 100),
               "a press on the numbers does not");
@@ -185,8 +182,8 @@ int program_main(int word_count, char **words)
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
-    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &editor, .raster = &raster,
-               .palette = palette, .place = place, .scale = 100, .key = s_key);
+    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .raster = &raster, .palette = palette,
+               .place = place, .scale = 100, .key = s_key);
     cli_check(pixel_at(&raster, column, (1 * GUI_CODE_LINE) + (GUI_CODE_LINE / 2)) == plain,
               "a text the same as its last commit's carries no mark");
 
@@ -232,30 +229,30 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(view_table.open, ViewCfg, .key = s_west_key, .path = "check/west.txt"),
               "the letters are stored with a view open on them");
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_west_key, .input = &sized, .err_msg = &view_err);
-    GuiEditor west;
-    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &west);
-    west.frame = cli_check_frame(s_west_key);
+    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .split = GUI_EDITOR_SECOND);
+    EMBED_CALL(gui_editor_set.frame, GuiEditorSetCfg, .split = GUI_EDITOR_SECOND, .frame = cli_check_frame(s_west_key));
     const int west_text_x = place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
-                                                 .editor_read = &west, .cell = cell, .scale = 100);
+                                                 .split = GUI_EDITOR_SECOND, .cell = cell, .scale = 100);
     Rect before = {0, 0, 0, 0};
     Rect after = {0, 0, 0, 0};
-    cli_check((west.frame != NULL) &&
-                  EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = &west,
-                             .place = place, .cell = cell, .scale = 100, .line = 0ULL, .col = 0ULL, .rect = &before) &&
-                  EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = &west,
-                             .place = place, .cell = cell, .scale = 100, .line = 0ULL, .col = 3ULL, .rect = &after) &&
-                  (before.x == west_text_x + (int)arith_round_f32(3.0f * cell)) && (after.x == west_text_x),
-              "the caret before a line that goes west stands at its right, and the caret past its end at its left");
+    cli_check(
+        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg, .split = GUI_EDITOR_SECOND)->frame != NULL) &&
+            EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .split = GUI_EDITOR_SECOND,
+                       .place = place, .cell = cell, .scale = 100, .line = 0ULL, .col = 0ULL, .rect = &before) &&
+            EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .split = GUI_EDITOR_SECOND,
+                       .place = place, .cell = cell, .scale = 100, .line = 0ULL, .col = 3ULL, .rect = &after) &&
+            (before.x == west_text_x + (int)arith_round_f32(3.0f * cell)) && (after.x == west_text_x),
+        "the caret before a line that goes west stands at its right, and the caret past its end at its left");
     unsigned long long west_row = 9ULL;
     unsigned long long west_column = 9ULL;
-    cli_check(EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg, .editor_read = &west,
-                         .place = place, .cell = cell, .scale = 100,
+    cli_check(EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg,
+                         .split = GUI_EDITOR_SECOND, .place = place, .cell = cell, .scale = 100,
                          .x = west_text_x + (int)arith_round_f32(2.75f * cell), .y = GUI_CODE_LINE / 2,
                          .row = &west_row, .column = &west_column) &&
                   (west_row == 0ULL) && (west_column == 0ULL),
               "a press on the right half of the rightmost letter goes before the first letter");
-    cli_check(EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg, .editor_read = &west,
-                         .place = place, .cell = cell, .scale = 100,
+    cli_check(EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg,
+                         .split = GUI_EDITOR_SECOND, .place = place, .cell = cell, .scale = 100,
                          .x = west_text_x + (int)arith_round_f32(0.25f * cell), .y = GUI_CODE_LINE / 2,
                          .row = &west_row, .column = &west_column) &&
                   (west_column == 3ULL),
@@ -295,7 +292,7 @@ int program_main(int word_count, char **words)
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
-    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &west, .raster = &raster,
+    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .split = GUI_EDITOR_SECOND, .raster = &raster,
                .palette = palette, .place = place, .scale = 100, .key = s_west_key);
     cli_check(pixel_at(&raster, list_x, list_y) != 0u, "the candidate list shows under the caret's row");
     cli_check(pixel_at(&raster, before.x + 1, GUI_CODE_LINE - 2) == palette->editor_text,
@@ -306,7 +303,7 @@ int program_main(int word_count, char **words)
     memor.set(&(MemoriaCfg){.dst = raster.pixels,
                             .val = 0,
                             .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
-    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &west, .raster = &raster,
+    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .split = GUI_EDITOR_SECOND, .raster = &raster,
                .palette = palette, .place = place, .scale = 100, .key = s_west_key);
     cli_check(pixel_at(&raster, list_x, list_y) == 0u, "a cancel lets the list go");
     EMBED_CALL(comms_process.leave, CommsProcessCfg, .key = sender);

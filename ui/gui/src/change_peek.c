@@ -98,8 +98,8 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     const unsigned int rows = removed + (change.now_to - change.now_from);
     Rect anchor;
     if ((rows == 0u) ||
-        !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor_read,
-                    .place = args->place, .cell = args->cell, .scale = args->scale,
+        !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .place = args->place,
+                    .cell = args->cell, .scale = args->scale,
                     .line = EMBED_CALL(peek_under, ChangePeekCtx, .change = &change), .col = 0ULL, .rect = &anchor))
     {
         return;

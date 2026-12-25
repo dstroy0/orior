@@ -38,9 +38,9 @@ typedef struct GuiChangePeekCfg GuiChangePeekCfg;
 #define GUI_CHANGE_PEEK_LINE_UNITS 256ULL
 #define GUI_CHANGE_PEEK_LINE_BYTES 769u
 #define GUI_CHANGE_PEEK_SETTLE_MS 300ULL
-// The peek drawn for the editor `editor_read` drawn in `place` at `scale` with the code cell `cell`, inside `bounds`.
-// It draws nothing and keeps no box where no change is on display, or its line is out of the rows drawn. Then what a
-// press at x, y is on, into `action_out`: 1, or 0 off the box. Last, the box as last drawn, empty where none is
+// The peek drawn for the editor of the first split drawn in `place` at `scale` with the code cell `cell`, inside
+// `bounds`. It draws nothing and keeps no box where no change is on display, or its line is out of the rows drawn. Then
+// what a press at x, y is on, into `action_out`: 1, or 0 off the box. Last, the box as last drawn, empty where none is
 void gui_change_peek_draw(const GuiChangePeekCfg *args);
 int gui_change_peek_hit(const GuiChangePeekCfg *args);
 Rect gui_change_peek_box(const GuiChangePeekCfg *args);
@@ -52,7 +52,6 @@ struct GuiChangePeekCfg
 {
     Raster *raster;
     const Palette *palette;
-    const GuiEditor *editor_read;
     Rect place;
     Rect bounds;
     float cell;

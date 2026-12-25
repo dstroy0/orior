@@ -326,7 +326,7 @@ void window_hit_read(const GuiWindowCtx *args)
         input->hit = GUI_HIT_PREVIEW;
         return;
     }
-    if (window->editor.frame == NULL)
+    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
     {
         return;
     }
@@ -335,20 +335,20 @@ void window_hit_read(const GuiWindowCtx *args)
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     // the sticky rows are over the editor's top, and a press on them is theirs before the rows under them
     if (EMBED_CALL(gui_editor_position_cell_scale.sticky_at, GuiEditorPositionCellScaleCfg,
-                   .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
-                   .scale = window->frame.scale, .x = x, .y = y, .row = &input->row))
+                   .place = window->frame.editor, .cell = cell, .scale = window->frame.scale, .x = x, .y = y,
+                   .row = &input->row))
     {
         input->hit = GUI_HIT_STICKY;
     }
     else if (EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg,
-                        .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
-                        .scale = window->frame.scale, .x = x, .y = y, .row = &input->row, .column = &input->column))
+                        .place = window->frame.editor, .cell = cell, .scale = window->frame.scale, .x = x, .y = y,
+                        .row = &input->row, .column = &input->column))
     {
         input->hit = GUI_HIT_EDITOR;
     }
     else if (EMBED_CALL(gui_editor_position_cell_scale.row_at, GuiEditorPositionCellScaleCfg,
-                        .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
-                        .scale = window->frame.scale, .x = x, .y = y, .row = &input->row))
+                        .place = window->frame.editor, .cell = cell, .scale = window->frame.scale, .x = x, .y = y,
+                        .row = &input->row))
     {
         input->hit = GUI_HIT_GUTTER;
     }
