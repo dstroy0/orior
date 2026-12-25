@@ -9532,6 +9532,80 @@ static void bone_shape_checked(Raster *raster, Work *work, const WindowFrame *fr
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// a press on the select button of the type `type`, and its release. 1 where the selection changed
+static int related_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int type)
+{
+    const int answer = pressed(work, frame, glyphs, R2D_SKELETONVIEW_RELATED_BUTTONS + type);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    return answer == (int)WORK_CURSOR;
+}
+
+// The select buttons of the Inspector on the skeleton of the annotations. A bone gives its constraints, a constraint
+// gives its bones and its target, an attachment gives its `slot`, and a `slot` gives its bone
+static void related_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    const unsigned int kind = R2D_SKELETON_RELATED_CONSTRAINT;
+    const unsigned int arm = tree_row_found(REDDO2D_TREE_BONE, "arm");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + arm);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    int x = 0;
+    int y = 0;
+    const unsigned int first = R2D_SKELETONVIEW_RELATED_BUTTONS;
+    cli_check((shown_read().tree_edit.related ==
+               ((1u << (kind + REDDO2D_CONSTRAINT_IK)) | (1u << (kind + REDDO2D_CONSTRAINT_PATH)))) &&
+                  part_found(work, frame, glyphs, first + kind + REDDO2D_CONSTRAINT_IK, &x, &y) &&
+                  part_found(work, frame, glyphs, first + kind + REDDO2D_CONSTRAINT_PATH, &x, &y) &&
+                  !part_found(work, frame, glyphs, first + R2D_SKELETON_RELATED_BONE, &x, &y),
+              "a bone has a select button for each kind of its constraints");
+    cli_check(related_pressed(work, frame, glyphs, kind + REDDO2D_CONSTRAINT_IK) && constraint_shows("Target", "goal"),
+              "a press on it selects the constraint");
+    // the bones 1 and 2 are the arm and the goal
+    cli_check(related_pressed(work, frame, glyphs, R2D_SKELETON_RELATED_BONE) && (arm_picks() == 6ULL),
+              "the bone button of a constraint selects the bones that it moves and its target");
+    const unsigned int rail = tree_row_found(REDDO2D_TREE_ATTACHMENT, "rail");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + rail);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const int slotted = related_pressed(work, frame, glyphs, R2D_SKELETON_RELATED_SLOT);
+    const unsigned int slot = tree_row_found(REDDO2D_TREE_SLOT, "rail");
+    const int selected = shown_read().tree[slot].selected != 0u;
+    const int follows = (shown_read().tree_edit.related & (1u << (kind + REDDO2D_CONSTRAINT_PATH))) != 0u;
+    cli_check(slotted && selected && follows, "the button of an attachment selects its slot");
+    cli_check(related_pressed(work, frame, glyphs, R2D_SKELETON_RELATED_BONE) && (arm_picks() == 1ULL),
+              "the button of a slot selects its bone");
+}
+
+// The visibility dots of the animations: a press makes one active, and a press on the dot of the active one leaves none
+static void dots_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_reel[] = "skeleton reel\nsize 16 16\nfps 2\nbone root length 4\n"
+                                 "animation wave\ntime 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 90)\nend\n"
+                                 "animation swing\ntime 0\nroot.rotate(deg 0)\ntime 2\nroot.rotate(deg 9)\nend\n";
+    file_written("skel/reel.skeleton", s_reel);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/reel.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/reel.skeleton", s_reel, 1ULL);
+    (void)editor_stepped(key, "skel/reel.skeleton");
+    const unsigned int wave = tree_row_found(REDDO2D_TREE_ANIMATION, "wave");
+    const unsigned int swing = tree_row_found(REDDO2D_TREE_ANIMATION, "swing");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + swing);
+    const R2dSkeletonEditorShown on = shown_read();
+    cli_check((on.tree[swing].dot == R2D_SKELETON_TREE_DOT_ON) && (on.tree[wave].dot == R2D_SKELETON_TREE_DOT_OFF) &&
+                  (on.mode == R2D_SKELETON_EDITOR_ANIMATE) && (on.sheet_rows != 0u),
+              "a press on the dot of an animation makes it the active one");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + swing);
+    (void)stepped_at(key, 0ULL);
+    const R2dSkeletonEditorShown off = shown_read();
+    cli_check((off.tree[swing].dot == R2D_SKELETON_TREE_DOT_OFF) && (off.tree[wave].dot == R2D_SKELETON_TREE_DOT_OFF) &&
+                  (off.sheet_rows == 0u),
+              "a press on the dot of the active animation leaves none active");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + wave);
+    cli_check(shown_read().tree[wave].dot == R2D_SKELETON_TREE_DOT_ON, "a press on its name makes it active too");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The annotations of the tree: a bone has a link for each constraint that moves it, and a target has a crosshair. A
 // press on one selects its constraint
 static void notes_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
@@ -9581,6 +9655,7 @@ static void notes_checked(Raster *raster, Work *work, const WindowFrame *frame, 
             constraint_shows("Target", "goal"),
         "a press on the annotation of a target selects its constraint");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    related_checked(work, frame, glyphs);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
@@ -10262,6 +10337,7 @@ int program_main(int word_count, char **words)
     choose_checked(&raster, &work, &frame, &glyphs, palette);
     settings_checked(&raster, &work, &frame, &glyphs, palette);
     bone_shape_checked(&raster, &work, &frame, &glyphs, palette);
+    dots_checked(&work, &frame, &glyphs);
     notes_checked(&raster, &work, &frame, &glyphs, palette);
     position_checked(&raster, &work, &frame, &glyphs, palette);
     warnings_checked(&raster, &work, &frame, &glyphs, palette);

@@ -878,6 +878,10 @@ With Hide viewport skin bones on, the viewport, the Dopesheet and the Graph show
 a box in the viewport does not pick such a bone. With it off, each bone is active, and its attachments show. The skin
 still chooses the skin constraints.
 
+Each animation in the tree has a visibility dot at the right of its row, as in Spine. A press on the dot makes the
+animation the active one, and the selection stays. A press on the dot of the active animation leaves none active. The
+viewport then shows the setup pose.
+
 Each skin in the tree has a visibility dot at the right of its row, as in Spine, and the skin `default` has none. A
 press on the dot makes the skin the active skin. A press on the dot of the active skin leaves no skin active. The
 viewport shows the frame on show in the active skin, with its skin bones and its skin constraints.
@@ -891,6 +895,14 @@ A selected node of the tree has three buttons at its name in the Inspector: Dupl
 `Ctrl+D`, `F2` and `Delete` do the same, and a double press on a row of the tree opens Rename. Each works on every
 selected node, of any type (`edit_tree.h`). OK or Enter makes the change as one step of undo. Cancel or Escape closes
 the pane.
+
+The select buttons stand at the left of the three, one for each type of node that the selection belongs to or uses. A
+press selects those nodes:
+
+- the `slot` of an attachment, and the bone of a `slot`
+- the constraints of a bone or a `slot`, with a button for each kind, and the skins that name a bone or a constraint
+- the bones and the target of a constraint
+- the source of a linked mesh, and the linked meshes of a mesh.
 
 - **Duplicate** (`edit_tree_duplicate.c`): a copy takes the name of its source and the first number from 2 that no other
   thing has. A bone takes what is under it with it, and the keys of it. The copies become the selection. A node with no

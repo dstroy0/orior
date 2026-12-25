@@ -62,6 +62,7 @@
 #include "skeleton_sheet_row.h"
 #include "skeleton_take.h"
 #include "skeleton_tree_edit.h"
+#include "skeleton_tree_related.h"
 #include "skeleton_tree_row.h"
 #include "skeleton_value_field.h"
 #include "skeleton_weight_act.h"
@@ -755,11 +756,13 @@ typedef struct
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
-// The pane of an edit of the tree. First come the edit that is open, and a bit for each edit that the selection takes.
-// Then come a bit for each option that the pane shows, and a bit for each one that is on. The name of the node follows,
-// or the count of several nodes. Last come the typed name of Rename, and the line of Delete for what else goes
+// The pane of an edit of the tree. First comes a bit for each type of node that the selection belongs to or uses. Then
+// come the edit that is open, and a bit for each edit that the selection takes. Then come a bit for each option that
+// the pane shows, and a bit for each one that is on. The name of the node follows, or the count of several nodes. Last
+// come the typed name of Rename, and the line of Delete for what else goes
 typedef struct
 {
+    unsigned int related;
     unsigned int action;
     unsigned int actions;
     unsigned int offers;
@@ -1773,6 +1776,9 @@ unsigned int r2d_skeleton_tree_added(const R2dSkeletonEditorCfg *args);
 unsigned int r2d_skeleton_tree_ranged(const R2dSkeletonEditorCfg *args);
 // The selection ended. The active animation stays, and it is then not the selection (skeleton_editor.c)
 void r2d_skeleton_tree_deselected(const R2dSkeletonEditorCfg *args);
+// The nodes of the type `at` of R2D_SKELETON_RELATED_* that the selection belongs to or uses, as the new selection. The
+// answer is the line from 1 that the cursor of the text takes, or 0 where there is none
+unsigned int r2d_skeleton_tree_linked(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1783,8 +1789,9 @@ typedef struct
     unsigned int (*added)(const R2dSkeletonEditorCfg *args);
     unsigned int (*ranged)(const R2dSkeletonEditorCfg *args);
     void (*deselected)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*linked)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonTreeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, deselected);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, deselected, linked);
 EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .opened = r2d_skeleton_tree_opened,
     .turned = r2d_skeleton_tree_turned,
@@ -1793,6 +1800,7 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .added = r2d_skeleton_tree_added,
     .ranged = r2d_skeleton_tree_ranged,
     .deselected = r2d_skeleton_tree_deselected,
+    .linked = r2d_skeleton_tree_linked,
 };
 
 // Clean Up of the selected animations in the view `key`, and `Layered` of them turned on or off, each as one step of
@@ -1803,18 +1811,23 @@ int r2d_skeleton_animation_layered(const R2dSkeletonEditorCfg *args);
 // New Animation in the view `key`, as one step of undo. The new animation is the selection, and becomes the active one
 // at the next sheet. The line of its statement from 1, or 0 where the text does not change (skeleton_editor.c)
 unsigned int r2d_skeleton_animation_made(const R2dSkeletonEditorCfg *args);
+// The visibility dot of the animation of the row `at` pressed. The animation becomes the active one, and the active one
+// leaves no animation active. 1, or 0 where the row is no animation (skeleton_editor.c)
+int r2d_skeleton_animation_dotted(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
     int (*cleaned)(const R2dSkeletonEditorCfg *args);
     int (*layered)(const R2dSkeletonEditorCfg *args);
     unsigned int (*made)(const R2dSkeletonEditorCfg *args);
+    int (*dotted)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonAnimationNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonAnimationNs, cleaned, layered, made);
+EMBED_TABLE_LAYOUT(R2dSkeletonAnimationNs, cleaned, layered, made, dotted);
 EMBED_TABLE_STORAGE R2dSkeletonAnimationNs r2d_skeleton_animation EMBED_UNUSED = {
     .cleaned = r2d_skeleton_animation_cleaned,
     .layered = r2d_skeleton_animation_layered,
     .made = r2d_skeleton_animation_made,
+    .dotted = r2d_skeleton_animation_dotted,
 };
 
 // The answer on the pane of the image resize for the view `key`: Yes for `at` 1, and No for 0. Yes scales the texture

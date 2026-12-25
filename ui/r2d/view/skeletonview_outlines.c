@@ -292,7 +292,10 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args)
     }
     if (dot != R2D_SKELETON_TREE_DOT_NONE)
     {
-        (void)EMBED_CALL(r2d_skeleton_editor.skinned, R2dSkeletonEditorCfg, .at = row);
+        const int animates = shown->tree[row].kind == REDDO2D_TREE_ANIMATION;
+        int (*const dotted)(const R2dSkeletonEditorCfg *) =
+            animates ? r2d_skeleton_animation.dotted : r2d_skeleton_editor.skinned;
+        (void)EMBED_CALL(dotted, R2dSkeletonEditorCfg, .at = row);
         return WORK_TAKEN;
     }
     const unsigned int kind = (row < shown->rows) ? shown->tree[row].kind : REDDO2D_TREE_ATTACHMENT;

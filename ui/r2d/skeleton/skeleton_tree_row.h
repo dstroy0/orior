@@ -48,7 +48,7 @@ typedef struct R2dSkeletonTreeRowCfg R2dSkeletonTreeRowCfg;
 //
 // An attachment has a paperclip icon at the left of its button, one of R2D_SKELETON_TREE_CLIP_*.
 //
-// The button at its right comes next, one of R2D_SKELETON_TREE_DOT_*. A skin shows its visibility dot. A bone or a
+// The button at its right comes next, one of R2D_SKELETON_TREE_DOT_*. A skin and an animation show a dot. A bone or a
 // constraint with `skin true` shows the skin icon. Then comes 1 where a press on the skin icon picked the row. Last
 // come the name that the row shows and the name of its skin. The skin is empty but for an attachment under a
 // placeholder with Show all skin attachments on.
@@ -100,6 +100,8 @@ typedef struct
     unsigned int selected;
     unsigned int taken;
     unsigned int layered;
+    // a bit for each type of node that the row belongs to or uses, in the order of R2D_SKELETON_RELATED_*
+    unsigned int related;
     unsigned int hidden;
     // the place of the bone of the row, REDDO2D_NONE for a row of another kind
     unsigned int bone;

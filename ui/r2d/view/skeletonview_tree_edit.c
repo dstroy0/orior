@@ -4,6 +4,12 @@
 // buttons stand at the right of the name in the Inspector. Mod and D, F2 and Delete do the same, and a double press on
 // a row of the tree renames its node.
 //
+// The select buttons stand at the left of the three, one for each type of node that the selection belongs to or uses.
+// They give the `slot` of an attachment, the bone of a `slot`, and the constraints and the skins of a bone. They give
+// the bones and the target of a constraint, the source of a linked mesh and the linked meshes of a mesh too. A press
+// selects those nodes.
+//
+//
 // Each edit opens a pane in the middle of the viewport. The title and the name of the node stand in its top row. Rename
 // has the field of the new name under it, and Delete has a line for what else goes. Then come the options that the
 // nodes have a use for, then OK and Cancel. A duplicate with no option needs no pane. Delete needs none while Delete
@@ -21,7 +27,8 @@
 #define TREE_EDIT_ASKED "Shift+Delete"
 
 // the icons of the buttons and the titles of the panes, in the order of R2D_SKELETON_TREE_DUPLICATE
-static const char *const s_tree_icons[R2D_SKELETONVIEW_TREE_BUTTON_COUNT] = {"copy", "pencil", "trash"};
+static const char *const s_tree_icons[R2D_SKELETONVIEW_TREE_BUTTON_COUNT + R2D_SKELETON_RELATED_TYPES] = {
+    "copy", "pencil", "trash", "slot", "bone_bone", "bone_ik", "move", "path", "spring", "skin", "link"};
 static const char *const s_tree_titles[R2D_SKELETON_TREE_ACTIONS] = {"", "Duplicate", "Rename", "Delete"};
 // the words of the parts as Spine names them, the options in the order of R2D_SKELETON_TREE_OPTIONS
 static const char *const s_tree_words[R2D_SKELETONVIEW_TREE_EDIT_PARTS] = {"",
@@ -61,6 +68,13 @@ static void tree_buttons_laid(const SkeletonviewCtx *args)
         laid->tree_buttons[at - 1u] =
             takes ? (Rect){right - side, laid->inspector.y + ((bar - side) / 2), side, side} : (Rect){0, 0, 0, 0};
         right -= side + pad;
+    }
+    for (unsigned int at = R2D_SKELETON_RELATED_TYPES; at > 0u; at -= 1u)
+    {
+        const int takes = fits && (((args->shown->tree_edit.related >> (at - 1u)) & 1u) != 0u);
+        laid->tree_buttons[R2D_SKELETONVIEW_TREE_BUTTON_COUNT + at - 1u] =
+            takes ? (Rect){right - side, laid->inspector.y + ((bar - side) / 2), side, side} : (Rect){0, 0, 0, 0};
+        right -= takes ? (side + pad) : 0;
     }
 }
 
@@ -148,7 +162,7 @@ int skeletonview_tree_edit_hit(const SkeletonviewCtx *args)
             return 1;
         }
     }
-    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TREE_BUTTON_COUNT; at += 1u)
+    for (unsigned int at = 0u; at < (R2D_SKELETONVIEW_TREE_BUTTON_COUNT + R2D_SKELETON_RELATED_TYPES); at += 1u)
     {
         if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->laid->tree_buttons[at], .x = work->x,
                        .y = work->y))
@@ -195,9 +209,32 @@ unsigned int skeletonview_tree_edit_begun(const SkeletonviewCtx *args)
     return (opened && !asks) ? tree_edit_taken(args->work, key) : WORK_TAKEN;
 }
 
+// the nodes of the type `at` that the selection belongs to or uses, selected in the view `key`, with the cursor at the
+// first
+static unsigned int tree_related(const WorkCfg *work, const char *key, unsigned int at)
+{
+    const unsigned int line = EMBED_CALL(r2d_skeleton_tree.linked, R2dSkeletonEditorCfg, .key = key, .at = at);
+    if (line == 0u)
+    {
+        return WORK_TAKEN;
+    }
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = key, .line = line);
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = key, .line = line);
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
+    EMBED_CALL(skeletonview_row_followed, SkeletonviewCtx, .work = work, .shown = &shown, .laid = &laid);
+    return WORK_CURSOR;
+}
+
 unsigned int skeletonview_tree_edit_press(const SkeletonviewCtx *args)
 {
     const unsigned int index = args->work->index;
+    if ((index >= R2D_SKELETONVIEW_RELATED_BUTTONS) &&
+        (index < (R2D_SKELETONVIEW_RELATED_BUTTONS + R2D_SKELETON_RELATED_TYPES)))
+    {
+        return tree_related(args->work, args->shown->key, index - R2D_SKELETONVIEW_RELATED_BUTTONS);
+    }
     if ((index >= R2D_SKELETONVIEW_TREE_BUTTONS) &&
         (index < (R2D_SKELETONVIEW_TREE_BUTTONS + R2D_SKELETONVIEW_TREE_BUTTON_COUNT)))
     {
@@ -293,7 +330,8 @@ unsigned int skeletonview_tree_edit_hotkey(const SkeletonviewCtx *args)
 static void tree_buttons_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    for (unsigned int at = 0u; (work->icons != NULL) && (at < R2D_SKELETONVIEW_TREE_BUTTON_COUNT); at += 1u)
+    const unsigned int buttons = R2D_SKELETONVIEW_TREE_BUTTON_COUNT + R2D_SKELETON_RELATED_TYPES;
+    for (unsigned int at = 0u; (work->icons != NULL) && (at < buttons); at += 1u)
     {
         const Rect button = args->laid->tree_buttons[at];
         if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = button))

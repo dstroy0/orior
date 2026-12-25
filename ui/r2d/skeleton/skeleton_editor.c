@@ -7028,6 +7028,14 @@ static void skeleton_editor_tree_edit_shown(R2dSkeletonTreeEditShown *shown_out)
                                             .name = s_tree_edit.name,
                                             .typed = s_tree_edit.typed,
                                             .note = s_tree_edit.note};
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int one = tree_row_one();
+    const int several = tree_rows_among();
+    for (unsigned int row = 0u; row < editor->rows; row += 1u)
+    {
+        const int own = (row == one) || (several && (editor->tree[row].selected != 0u));
+        shown_out->related |= own ? editor->tree[row].related : 0u;
+    }
 }
 
 // The properties of the picked event, as Spine gives them: Integer, Float, String and Audio
@@ -12677,6 +12685,45 @@ int r2d_skeleton_replace_put(const R2dSkeletonEditorCfg *args)
     return changed;
 }
 
+unsigned int r2d_skeleton_tree_linked(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned int count = 0u;
+    unsigned int *const nodes = tree_nodes_taken(&count);
+    if (nodes == NULL)
+    {
+        return 0u;
+    }
+    unsigned int line = 0u;
+    // each node has a row at least, and a node goes in once
+    const unsigned int room = editor->rows;
+    unsigned int *const found =
+        g_platform_guard->temporary_buf_alloc(((size_t)room + 1u) * sizeof(unsigned int), g_skeleton_owner);
+    R2dSkeletonTreeRelated use = {.from = nodes, .from_count = count, .type = args->at, .nodes = found, .room = room};
+    if (found != NULL)
+    {
+        skeleton_editor_text_used(editor->key, r2d_skeleton_tree_related.found, &use, NULL);
+    }
+    if (use.count != 0u)
+    {
+        picks_emptied();
+        skeleton_editor_rows_emptied();
+        s_constraint_picks.picks = 0ULL;
+        skeleton_editor_nodes_put(found,
+                                  EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = found,
+                                             .count = use.count, .owner = g_skeleton_owner),
+                                  1);
+        // the lead row of the old selection goes out of it
+        line = rows_led(rows_first_held(), editor->rows);
+    }
+    if (found != NULL)
+    {
+        g_platform_guard->buf_release(found, g_skeleton_owner);
+    }
+    g_platform_guard->buf_release(nodes, g_skeleton_owner);
+    return line;
+}
+
 void r2d_skeleton_tree_deselected(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
@@ -16963,6 +17010,37 @@ static int skin_dotted(unsigned int row)
 // the rows, the Dopesheet and the frame read again after a change of the skins on show (skeleton_editor.c)
 static void skins_changed(void);
 
+// 1 where the row `row` is the active animation
+static int animation_shown(unsigned int row)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    return (editor->tree[row].kind == REDDO2D_TREE_ANIMATION) && (editor->span.frames != 0u) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->tree[row].name, .other = editor->span.name,
+                      .cap = REDDO2D_CHAIN_BYTES);
+}
+
+int r2d_skeleton_animation_dotted(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((args->at >= editor->rows) || (editor->tree[args->at].kind != REDDO2D_TREE_ANIMATION))
+    {
+        return 0;
+    }
+    if (!animation_shown(args->at))
+    {
+        (void)r2d_skeleton_editor_animated(args);
+        return 1;
+    }
+    // with no active animation, the viewport shows the setup pose and the Dopesheet has no row
+    editor->span = (R2dSheetSpan){0};
+    editor->loop_ends[0] = REDDO2D_NONE;
+    editor->loop_ends[1] = REDDO2D_NONE;
+    skeleton_editor_changes_cleared();
+    skeleton_editor_sheet_read();
+    position_put(0u, 0u);
+    return 1;
+}
+
 static void skeleton_editor_skin_states(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -16974,6 +17052,10 @@ static void skeleton_editor_skin_states(void)
         const unsigned int kept = (editor->tree[row].dot == R2D_SKELETON_TREE_DOT_SKIN) ? R2D_SKELETON_TREE_DOT_SKIN
                                                                                         : R2D_SKELETON_TREE_DOT_NONE;
         editor->tree[row].dot = skin_dotted(row) ? shown : kept;
+        if (editor->tree[row].kind == REDDO2D_TREE_ANIMATION)
+        {
+            editor->tree[row].dot = animation_shown(row) ? R2D_SKELETON_TREE_DOT_ON : R2D_SKELETON_TREE_DOT_OFF;
+        }
     }
 }
 
@@ -18416,6 +18498,10 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         row->picked = 0u;
         editor->tree_places[at] = rows[at].place;
         editor->tree_shapes[at] = r2d_skeleton_tree_row.shape(&from);
+        const unsigned int node = tree_row_node(at);
+        R2dSkeletonTreeRelated related = {.from = &node, .from_count = 1u, .type = REDDO2D_NONE};
+        r2d_skeleton_tree_related.found(skeleton, &related);
+        row->related = related.types;
         skeleton_editor_link_found(at);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);

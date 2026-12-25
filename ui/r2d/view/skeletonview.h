@@ -268,11 +268,13 @@
 #define R2D_SKELETONVIEW_CAMERA_FIT 3u
 #define R2D_SKELETONVIEW_CAMERA_GROUND 4u
 #define R2D_SKELETONVIEW_CAMERA_PARTS 5u
-// The buttons Duplicate, Rename and Delete at the name in the Inspector from R2D_SKELETONVIEW_TREE_BUTTONS. The parts
+// The buttons Duplicate, Rename and Delete at the name in the Inspector from R2D_SKELETONVIEW_TREE_BUTTONS. From
+// R2D_SKELETONVIEW_RELATED_BUTTONS come the ones that select a related node, a button for each type of it. The parts
 // of the pane of these edits come from R2D_SKELETONVIEW_TREE_EDIT: the ground, the field of Rename, and the options in
 // the order of R2D_SKELETON_TREE_OPTIONS. OK and Cancel follow. Then comes the least width of the pane inside its edge
 #define R2D_SKELETONVIEW_TREE_BUTTONS 0x1480000u
 #define R2D_SKELETONVIEW_TREE_BUTTON_COUNT 3u
+#define R2D_SKELETONVIEW_RELATED_BUTTONS (R2D_SKELETONVIEW_TREE_BUTTONS + R2D_SKELETONVIEW_TREE_BUTTON_COUNT)
 #define R2D_SKELETONVIEW_TREE_EDIT 0x1680000u
 #define R2D_SKELETONVIEW_TREE_EDIT_FIELD 1u
 #define R2D_SKELETONVIEW_TREE_EDIT_OPTION 2u
