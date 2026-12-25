@@ -27,7 +27,8 @@ typedef struct R2dSkeletonExportCfg R2dSkeletonExportCfg;
 // the name of the format `format` in the Export dialog, NULL for a format that no writer of r2d makes
 const char *r2d_skeleton_export_format(const R2dSkeletonExportCfg *args);
 // The rows that the settings `settings_read` show, as their places in the table, into `rows_out` of
-// R2D_SKELETON_EXPORT_SHOWN. With `packer` at 1, the rows are those of the texture packer. The answer is their count
+// R2D_SKELETON_EXPORT_SHOWN. With `packer` at 1, the rows are those of the texture packer, and with 2 those of the
+// Texture Packer dialog, which has one row more. The answer is their count
 unsigned int r2d_skeleton_export_rows(const R2dSkeletonExportCfg *args);
 // the label of the row `at`, and its form
 const char *r2d_skeleton_export_label(const R2dSkeletonExportCfg *args);

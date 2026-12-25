@@ -1,7 +1,9 @@
 {
   "line": [
     { "label": "r2d.help.bake", "command": "bake", "args": "<skeleton|game> <folder>" },
-    { "label": "r2d.help.export", "command": "export", "args": "<skeleton> <folder> json[+pack]|binary[+pack]|<settings> [--clean]" }
+    { "label": "r2d.help.export", "command": "export", "args": "<skeleton> <folder> json[+pack]|binary[+pack]|<settings> [--clean]" },
+    { "label": "r2d.help.pack", "command": "pack", "args": "<images> <folder> <name|settings> [<name>] [--project <skeleton>]" },
+    { "label": "r2d.help.unpack", "command": "unpack", "args": "<atlas> <folder> [<pages>] [--unpremultiply]" }
   ],
   "menus": [
     {
@@ -10,7 +12,10 @@
         { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
         "-",
         { "label": "menu.file.r2d-export", "command": "r2d-export", "keys": "Ctrl+E" },
-        { "label": "menu.file.r2d-export-again", "command": "r2d-export-again", "keys": "Ctrl+Shift+E" }
+        { "label": "menu.file.r2d-export-again", "command": "r2d-export-again", "keys": "Ctrl+Shift+E" },
+        "-",
+        { "label": "menu.file.r2d-texture-packer", "command": "r2d-texture-packer" },
+        { "label": "menu.file.r2d-texture-unpacker", "command": "r2d-texture-unpacker" }
       ]
     },
     {

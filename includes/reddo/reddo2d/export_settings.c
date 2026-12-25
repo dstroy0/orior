@@ -739,6 +739,21 @@ static void setting_rows_put(SpineWrite *write, const SettingTable *table, unsig
     }
 }
 
+// The object of the file closed. A text past its bound goes back to its `size` bytes. The answer is REDDO2D_READ, or
+// REDDO2D_TOO_LARGE for that text
+static unsigned int setting_file_closed(const Reddo2dExportSettingsCfg *args, SpineWrite *write,
+                                        unsigned long long size)
+{
+    spine_write_closed(write, '}');
+    mmgr_line_ch(write->out, '\n');
+    if (!mmgr_line_ok(write->out))
+    {
+        platform_text_cut(args->text_out, size);
+        return REDDO2D_TOO_LARGE;
+    }
+    return REDDO2D_READ;
+}
+
 unsigned int reddo2d_export_settings_written(const Reddo2dExportSettingsCfg *args)
 {
     const Reddo2dExportSettings *const settings = args->settings_read;
@@ -750,12 +765,14 @@ unsigned int reddo2d_export_settings_written(const Reddo2dExportSettingsCfg *arg
                    EMBED_CALL(reddo2d_export_settings_class, Reddo2dExportSettingsCfg, .format = settings->format),
                    SETTING_WORD_BYTES);
     setting_rows_put(&write, &s_table, settings->format, settings);
-    spine_write_closed(&write, '}');
-    mmgr_line_ch(write.out, '\n');
-    if (!mmgr_line_ok(write.out))
-    {
-        platform_text_cut(args->text_out, size);
-        return REDDO2D_TOO_LARGE;
-    }
-    return REDDO2D_READ;
+    return setting_file_closed(args, &write, size);
+}
+
+unsigned int reddo2d_export_settings_packer_written(const Reddo2dExportSettingsCfg *args)
+{
+    const unsigned long long size = platform_text_size(args->text_out);
+    SpineWrite write = {.out = &args->text_out->line, .first = 1, .pretty = 1};
+    spine_write_opened(&write, NULL, '{');
+    setting_rows_put(&write, &s_packer_table, REDDO2D_FORMAT_JSON, args->packer);
+    return setting_file_closed(args, &write, size);
 }

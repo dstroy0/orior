@@ -131,6 +131,31 @@ static void words_checked(void)
               "a file with no quotes and with a comment reads");
 }
 
+// the settings of the packer written as a `pack.json`, and read back over the defaults
+static void packer_checked(void)
+{
+    static Reddo2dExportSettings s_read;
+    EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = &s_settings);
+    s_read = s_settings;
+    s_settings.packer.alpha_threshold = 9.0;
+    s_settings.packer.current_project = 0u;
+    s_settings.packer.flatten_paths = 1u;
+    PlatformText text;
+    platform_text_begun(&text, 65536u, (unsigned int)g_view_owner->place, PLATFORM_TIER_MOVABLE);
+    const unsigned int written = EMBED_CALL(reddo2d_export_settings.packer_written, Reddo2dExportSettingsCfg,
+                                            .packer = &s_settings.packer, .text_out = &text);
+    // the file is a few hundred bytes, far inside an unsigned int
+    const unsigned int read =
+        EMBED_CALL(reddo2d_export_settings.packer_read, Reddo2dExportSettingsCfg, .text = platform_text_bytes(&text),
+                   .length = (unsigned int)platform_text_size(&text), .packer = &s_read.packer, .owner = g_view_owner,
+                   .line_out = &s_line);
+    platform_text_ended(&text);
+    cli_check((written == REDDO2D_READ) && (read == REDDO2D_READ) && (s_read.packer.alpha_threshold == 9.0) &&
+                  (s_read.packer.current_project == 0u) && (s_read.packer.flatten_paths == 1u) &&
+                  (s_read.packer.strip_x == s_settings.packer.strip_x),
+              "the settings of the packer write as a pack.json that reads back");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -140,5 +165,6 @@ int program_main(int word_count, char **words)
     written_checked();
     version_checked();
     words_checked();
+    packer_checked();
     return cli_on_check();
 }

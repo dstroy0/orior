@@ -9,14 +9,15 @@
 // Each `--project` gives a skeleton, and the images that its meshes show keep the boxes of those meshes.
 //
 // The word `unpack` is `r2d unpack <atlas> <folder> [<pages>] [--unpremultiply]`. It writes each image of the atlas
-// into the folder (atlas_unpack.h). The pages are in the folder `<pages>`, or beside the atlas.
+// into the folder (atlas_unpack.h). The pages are in the folder `<pages>`, or beside the atlas. The work of the two
+// words is that of the two panes of r2d (skeleton_packer.h).
 //
 // The two words open no window. A refusal goes to the standard error with the path of its file, the line and the reason
 #include "../../includes/command_line/command_line_base_calls.h"
 #include "../../includes/reddo/reddo2d/answer.h"
-#include "../../includes/reddo/reddo2d/atlas_unpack.h"
-#include "../../includes/reddo/reddo2d/export.h"
+#include "../../includes/reddo/reddo2d/export_settings.h"
 #include "r2d.h"
+#include "skeleton/skeleton_packer.h"
 
 // the owner of the cells of the pack, the owner of r2d
 #define R2D_PACK_OWNER g_r2d_owner
@@ -66,24 +67,6 @@ static int pack_words_read(const R2dWordsCfg *args, R2dPackWords *words)
     return count >= (R2D_PACK_ARGUMENTS - 1u);
 }
 
-// The settings of the file at `path` into `packer`. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
-static unsigned int pack_settings_read(const char *path, Reddo2dPackSettings *packer, unsigned int *line_out)
-{
-    char *text = NULL;
-    unsigned long long got = 0ULL;
-    unsigned int answer = EMBED_CALL(r2d_file_read, R2dFileCfg, .path = path, .text_out = &text, .got_out = &got);
-    // the text is under 64 MiB, as the read checks, and fits an unsigned int
-    answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_export_settings.packer_read, Reddo2dExportSettingsCfg,
-                                                   .text = text, .length = (unsigned int)got, .packer = packer,
-                                                   .owner = R2D_PACK_OWNER, .line_out = line_out)
-                                      : answer;
-    if (text != NULL)
-    {
-        g_platform_guard->buf_release(text, R2D_PACK_OWNER);
-    }
-    return answer;
-}
-
 // the refusal `answer` at the line `line` of the file at `path` said. The answer is 1
 static int pack_refused(const char *path, unsigned int answer, unsigned int line)
 {
@@ -131,11 +114,10 @@ int r2d_unpacked(const R2dWordsCfg *args)
     }
     char refused[REDDO2D_ART_PATH] = {0};
     unsigned int line = 0u;
-    unsigned int images = 0u;
-    const unsigned int answer = EMBED_CALL(
-        reddo2d_atlas_unpack.unpacked, Reddo2dAtlasUnpackCfg, .path = words[2], .out = words[3], .pages = words[4],
-        .straight = straight, .count_out = &images, .refused_out = refused, .line_out = &line, .owner = R2D_PACK_OWNER);
-    return (answer == REDDO2D_READ) ? 0 : pack_refused((refused[0] != '\0') ? refused : words[2], answer, line);
+    const unsigned int answer = EMBED_CALL(r2d_skeleton_packer.unpacked, R2dSkeletonPackerCfg, .path = words[2],
+                                           .out = words[3], .pages = words[4], .straight = straight,
+                                           .refused_out = refused, .line_out = &line, .owner = R2D_PACK_OWNER);
+    return (answer == REDDO2D_READ) ? 0 : pack_refused(refused, answer, line);
 }
 
 int r2d_packed(const R2dWordsCfg *args)
@@ -160,7 +142,9 @@ int r2d_packed(const R2dWordsCfg *args)
     const int filed = !platform_folder_is(given) && platform_file_size(given, &size);
     if (filed)
     {
-        const unsigned int answer = pack_settings_read(given, &s_settings.packer, &line);
+        const unsigned int answer =
+            EMBED_CALL(r2d_skeleton_packer.loaded, R2dSkeletonPackerCfg, .path = given, .packer = &s_settings.packer,
+                       .owner = R2D_PACK_OWNER, .line_out = &line);
         if (answer != REDDO2D_READ)
         {
             return pack_refused(given, answer, line);
@@ -171,15 +155,10 @@ int r2d_packed(const R2dWordsCfg *args)
         return pack_refused(given, REDDO2D_TEXT_LONG, 0u);
     }
     const char *const named = (s_words.words[5] != NULL) ? s_words.words[5] : (filed ? name : given);
-    if (!platform_folders_made(out, 0755u))
-    {
-        return pack_refused(out, REDDO2D_UNWRITTEN, 0u);
-    }
     char refused[REDDO2D_ART_PATH] = {0};
-    unsigned int step = 0u;
     const unsigned int answer = EMBED_CALL(
-        reddo2d_export.folder, Reddo2dExportCfg, .folder = images, .out = out, .project = named,
+        r2d_skeleton_packer.packed, R2dSkeletonPackerCfg, .path = images, .out = out, .name = named,
         .packer_read = &s_settings.packer, .projects_read = s_words.projects, .projects = s_words.projects_count,
-        .refused_out = refused, .sheet = &s_sheet, .owner = R2D_PACK_OWNER, .line_out = &line, .step_out = &step);
-    return (answer == REDDO2D_READ) ? 0 : pack_refused((refused[0] != '\0') ? refused : out, answer, line);
+        .refused_out = refused, .sheet = &s_sheet, .owner = R2D_PACK_OWNER, .line_out = &line);
+    return (answer == REDDO2D_READ) ? 0 : pack_refused(refused, answer, line);
 }

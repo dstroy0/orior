@@ -330,7 +330,9 @@ unsigned int r2d_skeleton_export_rows(const R2dSkeletonExportCfg *args)
     for (unsigned int at = first; at < (first + rows); at += 1u)
     {
         const ExportRow *const row = export_row(at);
-        const int own = args->packer || ((row->formats & EXPORT_BIT(settings->format)) != 0u);
+        // a row of the packer with formats is one of the Texture Packer dialog alone
+        const int own = args->packer ? ((row->formats == 0u) || (args->packer == 2))
+                                     : ((row->formats & EXPORT_BIT(settings->format)) != 0u);
         const int moves = (row->moves == 0u) || (settings->export_type == REDDO2D_EXPORT_ANIMATION);
         const int needed = (row->when == 0u) || (export_whole(settings, row->when) == row->when_is);
         args->rows_out[count] = at;

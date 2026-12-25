@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_exporter.c: the state machine of the Export dialog. It is idle, it runs a task, or a task ended and the
-// window did not take its end yet. The worker reads the task and writes its answer before it writes the state, and the
-// window reads the answer after it reads the state. The rows and the values of the settings are in skeleton_export.c
+// skeleton_exporter.c: the state machine of the Export dialog, the Texture Packer and the Texture Unpacker. It is idle,
+// it runs a task, or a task ended and the window did not take its end yet. The worker reads the task and writes its
+// answer before it writes the state, and the window reads the answer after it reads the state.
+//
+// The rows and the values of the settings are in skeleton_export.c, and the pack and the unpack in skeleton_packer.c
 #include "skeleton_exporter.h"
 
 #include "../../../includes/editor/document.h"
@@ -12,6 +14,7 @@
 #include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_export.h"
+#include "skeleton_packer.h"
 #include "verba_scribo/verba_linea.h"
 
 // the owner of the cells of an export, the owner of r2d
@@ -32,14 +35,52 @@ static const char s_settings_end[] = ".json";
 static const char s_settings_name[] = ".export.json";
 #define EXPORTER_FILE_BYTES 1048576u
 
+// a task: its dialog, whether a picker of the system runs it, the kind of the picker, and the text that the path goes
+// to
+typedef struct
+{
+    unsigned int dialog;
+    unsigned int picks;
+    unsigned int pick;
+    unsigned int text;
+} ExporterTask;
+
+// the tasks in the order of R2D_SKELETON_EXPORTER_*. A task with no text has 0 there
+static const ExporterTask s_tasks[R2D_SKELETON_EXPORTER_TASKS] = {
+    [R2D_SKELETON_EXPORTER_FOLDER] = {R2D_SKELETON_EXPORTER_EXPORTS, 1u, PICK_FOLDER, R2D_SKELETON_EXPORTER_OUTPUT},
+    [R2D_SKELETON_EXPORTER_LOAD] = {R2D_SKELETON_EXPORTER_EXPORTS, 1u, PICK_FILE, 0u},
+    [R2D_SKELETON_EXPORTER_SAVE] = {R2D_SKELETON_EXPORTER_EXPORTS, 1u, PICK_SAVE, 0u},
+    [R2D_SKELETON_EXPORTER_PACK] = {R2D_SKELETON_EXPORTER_PACKS, 0u, 0u, 0u},
+    [R2D_SKELETON_EXPORTER_PACK_INPUT] = {R2D_SKELETON_EXPORTER_PACKS, 1u, PICK_FOLDER, R2D_SKELETON_EXPORTER_INPUT},
+    [R2D_SKELETON_EXPORTER_PACK_OUTPUT] = {R2D_SKELETON_EXPORTER_PACKS, 1u, PICK_FOLDER, R2D_SKELETON_EXPORTER_PACKED},
+    [R2D_SKELETON_EXPORTER_PACK_LOAD] = {R2D_SKELETON_EXPORTER_SETTINGS, 1u, PICK_FILE, 0u},
+    [R2D_SKELETON_EXPORTER_PACK_SAVE] = {R2D_SKELETON_EXPORTER_SETTINGS, 1u, PICK_SAVE, 0u},
+    [R2D_SKELETON_EXPORTER_UNPACK] = {R2D_SKELETON_EXPORTER_UNPACKS, 0u, 0u, 0u},
+    [R2D_SKELETON_EXPORTER_UNPACK_ATLAS] = {R2D_SKELETON_EXPORTER_UNPACKS, 1u, PICK_FILE, R2D_SKELETON_EXPORTER_ATLAS},
+    [R2D_SKELETON_EXPORTER_UNPACK_OUTPUT] = {R2D_SKELETON_EXPORTER_UNPACKS, 1u, PICK_FOLDER,
+                                             R2D_SKELETON_EXPORTER_UNPACKED},
+};
+
 // The state. First come the settings of each format, the format on show, and the skeleton with its view and its folder.
 // Then comes the task: its kind, its settings and its place in the text, and the path that a picker gives. Then come
 // the sheet of its refusal, the worker and the state of the task. The refusal of the last task and the warnings of the
-// last export follow, with the count of the lines of the warnings. Last are the text of the field, and whether an
-// export ran
+// last export follow, with the count of the lines of the warnings. Then come the text of the field, and whether an
+// export ran.
+//
+// `packer` has the settings of the Texture Packer in its `packer`, and `packs` is 1 where Pack Settings shows them. The
+// texts are those from R2D_SKELETON_EXPORTER_INPUT on. The worker reads the copies in `run_packer`, `run_texts` and
+// `run_straight`, and `refused` is the path of its refusal
 typedef struct
 {
     Reddo2dExportSettings settings[REDDO2D_FORMATS];
+    Reddo2dExportSettings packer;
+    unsigned int packs;
+    char texts[R2D_SKELETON_EXPORTER_TEXTS][REDDO2D_ART_PATH];
+    unsigned int straight;
+    Reddo2dPackSettings run_packer;
+    char run_texts[R2D_SKELETON_EXPORTER_TEXTS][REDDO2D_ART_PATH];
+    unsigned int run_straight;
+    char refused[REDDO2D_ART_PATH];
     unsigned int format;
     unsigned int begun;
     char path[PATH_MAX_LEN];
@@ -92,6 +133,31 @@ static void exporter_slashed(char *path)
     }
 }
 
+// the settings that Pack Settings shows
+static Reddo2dExportSettings *exporter_packer(void)
+{
+    return (s_exporter.packs != 0u) ? &s_exporter.packer : &s_exporter.settings[s_exporter.format];
+}
+
+// the settings of the row `at`, those of the packer for a row of Pack Settings
+static Reddo2dExportSettings *exporter_record(unsigned int at)
+{
+    return (at >= R2D_SKELETON_EXPORT_SHOWN) ? exporter_packer() : &s_exporter.settings[s_exporter.format];
+}
+
+// the text `at` of the dialogs, R2D_SKELETON_EXPORTER_OUTPUT or past it, of REDDO2D_ART_PATH bytes
+static char *exporter_text(unsigned int at)
+{
+    return (at == R2D_SKELETON_EXPORTER_OUTPUT) ? s_exporter.settings[s_exporter.format].output
+                                                : s_exporter.texts[at - R2D_SKELETON_EXPORTER_INPUT];
+}
+
+// the copy that the worker has of the text `at`
+static const char *exporter_run_text(unsigned int at)
+{
+    return s_exporter.run_texts[at - R2D_SKELETON_EXPORTER_INPUT];
+}
+
 // the output folder of `settings` where it has none: `export` beside the skeleton
 static void exporter_output_put(Reddo2dExportSettings *settings)
 {
@@ -129,18 +195,35 @@ void r2d_skeleton_exporter_begun(const R2dSkeletonExporterCfg *args)
     {
         exporter_defaults_put(format, "");
     }
+    if (s_exporter.begun == 0u)
+    {
+        EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = &s_exporter.packer);
+    }
     s_exporter.begun = 1u;
+    char *const name = exporter_text(R2D_SKELETON_EXPORTER_NAME);
+    if (!EMBED_CALL(r2d_path_stemmed, R2dPathCfg, .path = args->path, .name_out = name))
+    {
+        name[0] = '\0';
+    }
 }
 
 void r2d_skeleton_exporter_shown(const R2dSkeletonExporterCfg *args)
 {
     *args->shown_out = (R2dSkeletonExporterShown){
         .settings = &s_exporter.settings[s_exporter.format],
+        .packer = exporter_packer(),
+        .packs = s_exporter.packs,
+        .straight = s_exporter.straight,
+        .dialog = s_tasks[s_exporter.task].dialog,
         .task = (exporter_state() != EXPORTER_IDLE) ? s_exporter.task : R2D_SKELETON_EXPORTER_NONE,
         .refusal = s_exporter.refusal,
         // the worker writes the warnings, and they are on show once the task ended
         .warnings = s_exporter.warnings,
         .warnings_count = (exporter_state() == EXPORTER_IDLE) ? s_exporter.warnings_count : 0u};
+    for (unsigned int at = 0u; at < R2D_SKELETON_EXPORTER_TEXTS; at += 1u)
+    {
+        args->shown_out->texts[at] = s_exporter.texts[at];
+    }
 }
 
 void r2d_skeleton_exporter_formatted(const R2dSkeletonExporterCfg *args)
@@ -151,16 +234,15 @@ void r2d_skeleton_exporter_formatted(const R2dSkeletonExporterCfg *args)
 
 void r2d_skeleton_exporter_pressed(const R2dSkeletonExporterCfg *args)
 {
-    EMBED_CALL(r2d_skeleton_export.pressed, R2dSkeletonExportCfg, .settings = &s_exporter.settings[s_exporter.format],
+    EMBED_CALL(r2d_skeleton_export.pressed, R2dSkeletonExportCfg, .settings = exporter_record(args->at),
                .at = args->at);
 }
 
 const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args)
 {
-    const Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
-    if (args->at >= R2D_SKELETON_EXPORT_ROWS)
+    if (args->at >= R2D_SKELETON_EXPORTER_OUTPUT)
     {
-        return settings->output;
+        return (args->at < R2D_SKELETON_EXPORTER_FIELDS) ? exporter_text(args->at) : NULL;
     }
     const unsigned int form = EMBED_CALL(r2d_skeleton_export.form, R2dSkeletonExportCfg, .at = args->at);
     if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_CHOICE) ||
@@ -168,40 +250,55 @@ const char *r2d_skeleton_exporter_text(const R2dSkeletonExporterCfg *args)
     {
         return NULL;
     }
-    EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = settings, .at = args->at,
-               .text_out = s_exporter.text, .room = sizeof(s_exporter.text));
+    EMBED_CALL(r2d_skeleton_export.text, R2dSkeletonExportCfg, .settings_read = exporter_record(args->at),
+               .at = args->at, .text_out = s_exporter.text, .room = sizeof(s_exporter.text));
     return s_exporter.text;
 }
 
 void r2d_skeleton_exporter_typed(const R2dSkeletonExporterCfg *args)
 {
-    Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
-    if (args->at < R2D_SKELETON_EXPORT_ROWS)
+    if (args->at < R2D_SKELETON_EXPORTER_OUTPUT)
     {
-        (void)EMBED_CALL(r2d_skeleton_export.typed, R2dSkeletonExportCfg, .settings = settings, .at = args->at,
-                         .text = args->text, .length = args->length);
+        (void)EMBED_CALL(r2d_skeleton_export.typed, R2dSkeletonExportCfg, .settings = exporter_record(args->at),
+                         .at = args->at, .text = args->text, .length = args->length);
         return;
     }
-    if (args->length < sizeof(settings->output))
+    if ((args->at < R2D_SKELETON_EXPORTER_FIELDS) && (args->length < REDDO2D_ART_PATH))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = settings->output, .src = args->text, .bytes = args->length);
-        settings->output[args->length] = '\0';
-        exporter_output_put(settings);
+        char *const text = exporter_text(args->at);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = args->text, .bytes = args->length);
+        text[args->length] = '\0';
+        exporter_output_put(&s_exporter.settings[s_exporter.format]);
     }
+}
+
+// the defaults of the texture packer put into `packer`
+static void exporter_packer_begun(Reddo2dPackSettings *packer)
+{
+    Reddo2dExportSettings defaults;
+    EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = &defaults);
+    *packer = defaults.packer;
 }
 
 void r2d_skeleton_exporter_defaulted(const R2dSkeletonExporterCfg *args)
 {
-    Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
     if (args->at == R2D_SKELETON_EXPORT_SHOWN)
     {
-        Reddo2dExportSettings defaults;
-        EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = &defaults,
-                   .format = s_exporter.format);
-        settings->packer = defaults.packer;
+        exporter_packer_begun(&exporter_packer()->packer);
         return;
     }
-    exporter_defaults_put(s_exporter.format, settings->output);
+    exporter_defaults_put(s_exporter.format, s_exporter.settings[s_exporter.format].output);
+}
+
+void r2d_skeleton_exporter_packing(const R2dSkeletonExporterCfg *args)
+{
+    s_exporter.packs = (args->at != 0u) ? 1u : 0u;
+}
+
+void r2d_skeleton_exporter_straightened(const R2dSkeletonExporterCfg *args)
+{
+    (void)args;
+    s_exporter.straight ^= 1u;
 }
 
 // The first lines of the warnings `notes` kept for the dialog, EXPORTER_WARNINGS of them at most, each of them whole
@@ -264,6 +361,28 @@ static void exporter_text_read(const EachTextLengthCfg *args)
     exporter_exported(args->text, (unsigned int)args->length, NULL);
 }
 
+// The pack or the unpack of the task. Its answer goes into the state, with the path of a refusal
+static void exporter_packed(void)
+{
+    SkeletonExporter *const exporter = &s_exporter;
+    if (exporter->task == R2D_SKELETON_EXPORTER_UNPACK)
+    {
+        exporter->answer = EMBED_CALL(
+            r2d_skeleton_packer.unpacked, R2dSkeletonPackerCfg, .path = exporter_run_text(R2D_SKELETON_EXPORTER_ATLAS),
+            .out = exporter_run_text(R2D_SKELETON_EXPORTER_UNPACKED), .straight = exporter->run_straight,
+            .refused_out = exporter->refused, .line_out = &exporter->line, .owner = EXPORTER_OWNER);
+        return;
+    }
+    // Current project gives the meshes of the skeleton file, as the disk has it
+    const char *const projects[1] = {exporter->path};
+    exporter->answer = EMBED_CALL(
+        r2d_skeleton_packer.packed, R2dSkeletonPackerCfg, .path = exporter_run_text(R2D_SKELETON_EXPORTER_INPUT),
+        .out = exporter_run_text(R2D_SKELETON_EXPORTER_PACKED), .name = exporter_run_text(R2D_SKELETON_EXPORTER_NAME),
+        .packer_read = &exporter->run_packer, .projects_read = projects,
+        .projects = (exporter->run_packer.current_project != 0u) ? 1u : 0u, .sheet = &exporter->sheet,
+        .refused_out = exporter->refused, .line_out = &exporter->line, .owner = EXPORTER_OWNER);
+}
+
 // The task on the worker. The state goes last, and the window reads the answer after it
 static void exporter_worked(void *context)
 {
@@ -277,13 +396,14 @@ static void exporter_worked(void *context)
         exporter->step = REDDO2D_SHEET_SKELETON;
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = exporter->key, .each = exporter_text_read);
     }
+    else if (s_tasks[exporter->task].picks != 0u)
+    {
+        exporter->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = exporter->picked,
+                                      .capacity_bytes = sizeof(exporter->picked), .type = s_tasks[exporter->task].pick);
+    }
     else
     {
-        const unsigned int type = (exporter->task == R2D_SKELETON_EXPORTER_FOLDER) ? PICK_FOLDER
-                                  : (exporter->task == R2D_SKELETON_EXPORTER_SAVE) ? PICK_SAVE
-                                                                                   : PICK_FILE;
-        exporter->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = exporter->picked,
-                                      .capacity_bytes = sizeof(exporter->picked), .type = type);
+        exporter_packed();
     }
     void (*const woken)(void) = exporter->woken;
     exporter_state_put(EXPORTER_ENDED);
@@ -309,7 +429,27 @@ static int exporter_begun(unsigned int task)
 
 int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args)
 {
-    return (exporter_state() == EXPORTER_IDLE) && exporter_begun(args->at);
+    if ((exporter_state() != EXPORTER_IDLE) || (args->at == R2D_SKELETON_EXPORTER_NONE) ||
+        (args->at == R2D_SKELETON_EXPORTER_EXPORT) || (args->at >= R2D_SKELETON_EXPORTER_TASKS))
+    {
+        return 0;
+    }
+    const int packs = args->at == R2D_SKELETON_EXPORTER_PACK;
+    const int unpacks = args->at == R2D_SKELETON_EXPORTER_UNPACK;
+    const int whole = packs ? ((exporter_text(R2D_SKELETON_EXPORTER_INPUT)[0] != '\0') &&
+                               (exporter_text(R2D_SKELETON_EXPORTER_PACKED)[0] != '\0') &&
+                               (exporter_text(R2D_SKELETON_EXPORTER_NAME)[0] != '\0'))
+                            : ((exporter_text(R2D_SKELETON_EXPORTER_ATLAS)[0] != '\0') &&
+                               (exporter_text(R2D_SKELETON_EXPORTER_UNPACKED)[0] != '\0'));
+    if ((packs || unpacks) && !whole)
+    {
+        return 0;
+    }
+    s_exporter.run_packer = s_exporter.packer.packer;
+    s_exporter.run_straight = s_exporter.straight;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_exporter.run_texts, .src = s_exporter.texts,
+               .bytes = sizeof(s_exporter.run_texts));
+    return exporter_begun(args->at);
 }
 
 // The refusal `answer` at the line `line` of the file at `path` as the refusal on show. The file has its name alone, as
@@ -362,6 +502,7 @@ int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args)
         return exporter_begun(R2D_SKELETON_EXPORTER_EXPORT);
     }
     exporter->refusal[0] = '\0';
+    exporter->task = R2D_SKELETON_EXPORTER_EXPORT;
     exporter_exported(args->text, args->length, args->pose_read);
     exporter_export_taken();
     return 1;
@@ -399,9 +540,25 @@ static void exporter_loaded(void)
     s_exporter.format = s_loaded.format;
 }
 
-// The settings on show written to the path that a person chose. A path with no `.json` at its end takes the end of a
-// settings file of Spine
-static void exporter_saved(void)
+// the settings file at the path that a person chose read into the settings on show in Pack Settings
+static void exporter_packer_loaded(void)
+{
+    Reddo2dPackSettings loaded;
+    unsigned int line = 0u;
+    exporter_packer_begun(&loaded);
+    const unsigned int answer = EMBED_CALL(r2d_skeleton_packer.loaded, R2dSkeletonPackerCfg, .path = s_exporter.picked,
+                                           .packer = &loaded, .line_out = &line, .owner = EXPORTER_OWNER);
+    if (answer != REDDO2D_READ)
+    {
+        exporter_refused(s_exporter.picked, answer, line, REDDO2D_SHEET_SKELETON);
+        return;
+    }
+    exporter_packer()->packer = loaded;
+}
+
+// The settings on show written to the path that a person chose, those of Pack Settings where `packs` is 1. A path with
+// no `.json` at its end takes the end of a settings file of Spine
+static void exporter_saved(int packs)
 {
     char path[PATH_MAX_LEN];
     VerbaLinea line = mmgr_line_over(path, sizeof(path));
@@ -410,14 +567,17 @@ static void exporter_saved(void)
     const int ends =
         (line.at > end) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_exporter.picked + (line.at - end),
                                       .other = s_settings_end, .cap = sizeof(s_settings_end));
-    mmgr_line_put(&line, ends ? "" : s_settings_name);
+    mmgr_line_put(&line, ends ? "" : (packs ? s_settings_end : s_settings_name));
     PlatformText text;
     platform_text_begun(&text, EXPORTER_FILE_BYTES, (unsigned int)EXPORTER_OWNER->place, PLATFORM_TIER_MOVABLE);
     unsigned int answer = (mmgr_line_finish(&line) != 0ULL) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
-    answer = (answer == REDDO2D_READ)
-                 ? EMBED_CALL(reddo2d_export_settings.written, Reddo2dExportSettingsCfg,
-                              .settings_read = &s_exporter.settings[s_exporter.format], .text_out = &text)
-                 : answer;
+    if (answer == REDDO2D_READ)
+    {
+        answer = packs ? EMBED_CALL(reddo2d_export_settings.packer_written, Reddo2dExportSettingsCfg,
+                                    .packer = &exporter_packer()->packer, .text_out = &text)
+                       : EMBED_CALL(reddo2d_export_settings.written, Reddo2dExportSettingsCfg,
+                                    .settings_read = &s_exporter.settings[s_exporter.format], .text_out = &text);
+    }
     const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&text) : NULL;
     if ((answer == REDDO2D_READ) && ((bytes == NULL) || !platform_file_written(path, bytes, platform_text_size(&text))))
     {
@@ -445,6 +605,14 @@ int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args)
         exporter_export_taken();
         return 1;
     }
+    if (s_tasks[task].picks == 0u)
+    {
+        if (s_exporter.answer != REDDO2D_READ)
+        {
+            exporter_refused(s_exporter.refused, s_exporter.answer, s_exporter.line, REDDO2D_SHEET_SKELETON);
+        }
+        return 1;
+    }
     if (!s_exporter.chosen)
     {
         return 1;
@@ -454,15 +622,18 @@ int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args)
     {
         exporter_loaded();
     }
-    else if (task == R2D_SKELETON_EXPORTER_SAVE)
+    else if (task == R2D_SKELETON_EXPORTER_PACK_LOAD)
     {
-        exporter_saved();
+        exporter_packer_loaded();
+    }
+    else if ((task == R2D_SKELETON_EXPORTER_SAVE) || (task == R2D_SKELETON_EXPORTER_PACK_SAVE))
+    {
+        exporter_saved(task == R2D_SKELETON_EXPORTER_PACK_SAVE);
     }
     else
     {
-        Reddo2dExportSettings *const settings = &s_exporter.settings[s_exporter.format];
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = settings->output, .src = s_exporter.picked,
-                   .cap = sizeof(settings->output));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = exporter_text(s_tasks[task].text), .src = s_exporter.picked,
+                   .cap = REDDO2D_ART_PATH);
     }
     return 1;
 }
@@ -470,7 +641,7 @@ int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args)
 void r2d_skeleton_exporter_ended(const R2dSkeletonExporterCfg *args)
 {
     (void)args;
-    if ((exporter_state() != EXPORTER_IDLE) && (s_exporter.task == R2D_SKELETON_EXPORTER_EXPORT))
+    if ((exporter_state() != EXPORTER_IDLE) && (s_tasks[s_exporter.task].picks == 0u))
     {
         platform_worker_joined(&s_exporter.worker);
         exporter_state_put(EXPORTER_IDLE);

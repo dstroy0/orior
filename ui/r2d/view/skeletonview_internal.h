@@ -351,9 +351,9 @@ EMBED_INLINE void skeletonview_key_draw(const SkeletonviewCtx *args)
                .rect = (Rect){args->rect.x + inset, args->rect.y + inset, side, side}, .color = colors[args->at & 3u]);
 }
 
-// The box of a number `rect` on the well's ground, with the `length` bytes at `text`. A box that is open, for `lit` 1,
-// has a caret after its text. The text of an open box stands on the ground of the selection while it is whole as the
-// selection
+// The box of a number or a text `rect` on the well's ground inside a line, with the `length` bytes at `text`. A box
+// that is open, for `lit` 1, has a caret after its text, and shows the end of a text that is wider than the box. The
+// text of an open box stands on the ground of the selection while it is whole as the selection
 EMBED_INLINE void skeletonview_box_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -372,19 +372,24 @@ EMBED_INLINE void skeletonview_box_draw(const SkeletonviewCtx *args)
             : 0.0f;
     // the width of a few digits is a few dozen pixels, far inside an int
     const int across = (int)arith_ceil_f32(wide);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->well);
+    const Rect inside = {rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2};
+    const int past = (across + (2 * pad)) - rect.width;
+    const int left = rect.x + pad - (((args->lit != 0ULL) && (past > 0)) ? past : 0);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->line);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = inside, .color = palette->well);
     if ((args->lit != 0ULL) && args->shown->field_selected && (args->length != 0ULL))
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = (Rect){rect.x + pad, rect.y, across, rect.height}, .color = palette->selection);
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = inside,
+                                      .other = {left, inside.y, across, inside.height}),
+                   .color = palette->selection);
     }
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x + pad, .text = args->text,
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = left, .text = args->text,
                .length = args->length, .color = palette->text);
     if (args->lit != 0ULL)
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = (Rect){rect.x + pad + across, rect.y + pad, 1, rect.height - (2 * pad)},
-                   .color = palette->text);
+                   .rect = (Rect){left + across, rect.y + pad, 1, rect.height - (2 * pad)}, .color = palette->text);
     }
 }
 
@@ -714,6 +719,20 @@ void skeletonview_export_draw(const SkeletonviewCtx *args);
 void skeletonview_pack_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_pack_press(const SkeletonviewCtx *args);
 void skeletonview_pack_draw(const SkeletonviewCtx *args);
+// The Pack Settings pane opened over the settings of Export for an `at` of 0, and over those of the Texture Packer for
+// 1. An open pane with those settings closes
+void skeletonview_pack_turned(const SkeletonviewCtx *args);
+// the box `rect` with `text`, or with the typed text of the field `at` while it is open
+void skeletonview_typed_draw(const SkeletonviewCtx *args);
+// The refusal of the last task in the row under the row `rect`, where it is of the dialog `at`
+void skeletonview_refusal_draw(const SkeletonviewCtx *args);
+// the Texture Packer pane and the Texture Unpacker pane (skeletonview_texture.c)
+void skeletonview_packer_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_packer_press(const SkeletonviewCtx *args);
+void skeletonview_packer_draw(const SkeletonviewCtx *args);
+void skeletonview_unpacker_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_unpacker_press(const SkeletonviewCtx *args);
+void skeletonview_unpacker_draw(const SkeletonviewCtx *args);
 void skeletonview_timeline_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_timeline_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_timeline_right_press(const SkeletonviewCtx *args);

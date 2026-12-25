@@ -7493,6 +7493,80 @@ static unsigned int export_row(const char *label)
     return R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_EXPORT) + R2D_SKELETONVIEW_EXPORT_ROW + at;
 }
 
+// the whole path of the file or the folder `relative` of the check into `path` of PATH_MAX_LEN bytes
+static void texture_path(const char *relative, char *path)
+{
+    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
+    mmgr_line_put(&line, s_root);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, relative);
+    (void)mmgr_line_finish(&line);
+}
+
+// 1 where the check has the file `relative` with a byte
+static int texture_file(const char *relative)
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long bytes = 0ULL;
+    texture_path(relative, path);
+    return platform_file_size(path, &bytes) && (bytes != 0ULL);
+}
+
+// the path of `relative` typed whole into the field `row` of the texture pane `pane`
+static void texture_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int pane, unsigned int row,
+                          const char *relative)
+{
+    char path[PATH_MAX_LEN];
+    texture_path(relative, path);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PANE(pane) + R2D_SKELETONVIEW_TEXTURE_ROW + row);
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = path,
+                     .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN));
+}
+
+// The Texture Packer and the Texture Unpacker over the images that the export of the check wrote
+static void textures_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    const unsigned int packer = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_PACKER);
+    const unsigned int unpacker = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_UNPACKER);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PACKER);
+    (void)pressed(work, frame, glyphs, packer + R2D_SKELETONVIEW_TEXTURE_RUN);
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().exporter.texts[2], .other = "moved",
+                         .cap = REDDO2D_ART_PATH) &&
+                  (shown_read().exporter.task == R2D_SKELETON_EXPORTER_NONE),
+              "the atlas takes the name of the project, and no pack starts with no folder");
+    texture_typed(work, frame, glyphs, R2D_SKELETON_PANE_PACKER, 0u, "skel/export");
+    texture_typed(work, frame, glyphs, R2D_SKELETON_PANE_PACKER, 1u, "skel/packed");
+    (void)pressed(work, frame, glyphs, packer + R2D_SKELETONVIEW_TEXTURE_RUN);
+    cli_check(export_ended() && texture_file("skel/packed/moved.atlas") && texture_file("skel/packed/moved.png"),
+              "Pack writes the atlas of the input folder into the output folder");
+
+    const unsigned int strip = shown_read().exporter.settings->packer.strip_x;
+    (void)pressed(work, frame, glyphs, packer + R2D_SKELETONVIEW_TEXTURE_OPTION);
+    const unsigned int settings = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_PACK);
+    (void)pressed(work, frame, glyphs, settings + R2D_SKELETONVIEW_PACK_ROW);
+    cli_check(shown_read().panes.pane[R2D_SKELETON_PANE_PACK].open && (shown_read().exporter.packs == 1u) &&
+                  (shown_read().exporter.packer->packer.strip_x != strip) &&
+                  (shown_read().exporter.settings->packer.strip_x == strip),
+              "Settings of the packer opens Pack Settings over settings of its own");
+    (void)pressed(work, frame, glyphs, packer + R2D_SKELETONVIEW_TEXTURE_OPTION);
+    cli_check(!shown_read().panes.pane[R2D_SKELETON_PANE_PACK].open, "a second press on Settings closes the pane");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PACKER);
+
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_UNPACKER);
+    texture_typed(work, frame, glyphs, R2D_SKELETON_PANE_UNPACKER, 0u, "skel/packed/moved.atlas");
+    texture_typed(work, frame, glyphs, R2D_SKELETON_PANE_UNPACKER, 1u, "skel/unpacked");
+    (void)pressed(work, frame, glyphs, unpacker + R2D_SKELETONVIEW_TEXTURE_OPTION);
+    (void)pressed(work, frame, glyphs, unpacker + R2D_SKELETONVIEW_TEXTURE_RUN);
+    cli_check(export_ended() && (shown_read().exporter.straight == 1u) && texture_file("skel/unpacked/moved.png"),
+              "Unpack writes the images of the atlas into the output folder");
+    texture_typed(work, frame, glyphs, R2D_SKELETON_PANE_UNPACKER, 0u, "skel/packed/none.atlas");
+    (void)pressed(work, frame, glyphs, unpacker + R2D_SKELETONVIEW_TEXTURE_RUN);
+    cli_check(!export_ended() && (shown_read().exporter.dialog == R2D_SKELETON_EXPORTER_UNPACKS) &&
+                  (shown_read().exporter.task == R2D_SKELETON_EXPORTER_NONE),
+              "an atlas that is not there shows a refusal in the unpacker");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_UNPACKER);
+}
+
 // The Export pane. Its export of an animation goes to the worker, and that of the current pose draws at once
 static void export_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
@@ -7589,6 +7663,7 @@ static void export_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     cli_check((shown_read().exporter.settings->scale == 100.0) && (shown_read().exporter.settings->output[0] != '\0'),
               "Defaults puts the settings back and keeps the output folder");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_EXPORT);
+    textures_checked(work, frame, glyphs);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

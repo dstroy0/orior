@@ -24,12 +24,17 @@
 
 static const char *const s_export_buttons[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {"Defaults", "Load", "Save", "Export"};
 static const char s_export_output[] = "Output folder";
+static const char *const s_pack_buttons[R2D_SKELETONVIEW_PACK_BUTTONS] = {"Defaults", "Load", "Save"};
 
 // the rows of the settings on show into `rows`, those of the texture packer where `packer` is 1, and their count
 static unsigned int export_rows(const SkeletonviewCtx *args, int packer, unsigned int *rows)
 {
-    return EMBED_CALL(r2d_skeleton_export.rows, R2dSkeletonExportCfg, .settings_read = args->shown->exporter.settings,
-                      .packer = packer, .rows_out = rows);
+    const R2dSkeletonExporterShown *const exporter = &args->shown->exporter;
+    // the Texture Packer has the rows of the packer and its own
+    const int own = (exporter->packs != 0u) ? 2 : 1;
+    return EMBED_CALL(r2d_skeleton_export.rows, R2dSkeletonExportCfg,
+                      .settings_read = packer ? exporter->packer : exporter->settings, .packer = packer ? own : 0,
+                      .rows_out = rows);
 }
 
 // the rows of each column for `count` settings
@@ -134,7 +139,7 @@ static void export_row_pressed(const SkeletonviewCtx *args, int packer, unsigned
     const unsigned int form = EMBED_CALL(r2d_skeleton_export.form, R2dSkeletonExportCfg, .at = rows[at]);
     if (form == R2D_SKELETON_EXPORT_BUTTON)
     {
-        EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PACK);
+        EMBED_CALL(skeletonview_pack_turned, SkeletonviewCtx, .shown = args->shown, .at = 0u);
     }
     else if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_CHOICE))
     {
@@ -162,7 +167,7 @@ unsigned int skeletonview_export_press(const SkeletonviewCtx *args)
     if (part == R2D_SKELETONVIEW_EXPORT_OUTPUT)
     {
         EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg,
-                   .at = R2D_SKELETON_FIELD_EXPORT + R2D_SKELETON_EXPORT_ROWS);
+                   .at = R2D_SKELETON_FIELD_EXPORT + R2D_SKELETON_EXPORTER_OUTPUT);
         return WORK_TAKEN;
     }
     if (part < R2D_SKELETONVIEW_EXPORT_ROW)
@@ -175,31 +180,60 @@ unsigned int skeletonview_export_press(const SkeletonviewCtx *args)
     return WORK_TAKEN;
 }
 
-// the box `rect` with `text`, or with the text of the field `field` while it is open
-static void export_box_draw(const SkeletonviewCtx *args, Rect rect, const char *text, unsigned int field)
+void skeletonview_pack_turned(const SkeletonviewCtx *args)
+{
+    const int open = args->shown->panes.pane[R2D_SKELETON_PANE_PACK].open;
+    const int own = args->shown->exporter.packs == args->at;
+    EMBED_CALL(r2d_skeleton_exporter.packing, R2dSkeletonExporterCfg, .at = args->at);
+    if (open && !own)
+    {
+        EMBED_CALL(r2d_skeleton_panes.raised, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PACK);
+        return;
+    }
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PACK);
+}
+
+void skeletonview_typed_draw(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
-    const int open = shown->field_open && (shown->field == field);
-    EMBED_CALL(skeletonview_box_draw, SkeletonviewCtx, .work = args->work, .shown = shown, .rect = rect,
-               .text = open ? shown->field_text : text,
+    const int open = shown->field_open && (shown->field == args->at);
+    EMBED_CALL(skeletonview_box_draw, SkeletonviewCtx, .work = args->work, .shown = shown, .rect = args->rect,
+               .text = open ? shown->field_text : args->text,
                .length = open ? (unsigned long long)shown->field_length
-                              : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = REDDO2D_ART_PATH),
+                              : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = REDDO2D_ART_PATH),
                .lit = open ? 1ULL : 0ULL);
+}
+
+void skeletonview_refusal_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const R2dSkeletonExporterShown *const exporter = &args->shown->exporter;
+    const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
+    const Rect said = {args->rect.x, args->rect.y + args->rect.height + gap, args->rect.width, args->rect.height};
+    if (exporter->dialog == args->at)
+    {
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = said, .x = said.x,
+                   .text = exporter->refusal,
+                   .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = exporter->refusal, .cap = PATH_MAX_LEN),
+                   .color = work->palette->error);
+    }
 }
 
 // the setting `row` of the table in `rect`: its label, and its value beside it
 static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int row)
 {
     const WorkCfg *const work = args->work;
-    const Reddo2dExportSettings *const settings = args->shown->exporter.settings;
+    const R2dSkeletonExporterShown *const exporter = &args->shown->exporter;
+    const Reddo2dExportSettings *const settings =
+        (row >= R2D_SKELETON_EXPORT_SHOWN) ? exporter->packer : exporter->settings;
     const char *const label = EMBED_CALL(r2d_skeleton_export.label, R2dSkeletonExportCfg, .at = row);
     const unsigned int form = EMBED_CALL(r2d_skeleton_export.form, R2dSkeletonExportCfg, .at = row);
     if ((form == R2D_SKELETON_EXPORT_CHECK) || (form == R2D_SKELETON_EXPORT_BUTTON))
     {
-        // the button is lit while its pane is open
+        // the button is lit while its pane is open over the settings of this pane
         const int on =
             (form == R2D_SKELETON_EXPORT_BUTTON)
-                ? args->shown->panes.pane[R2D_SKELETON_PANE_PACK].open
+                ? (args->shown->panes.pane[R2D_SKELETON_PANE_PACK].open && (exporter->packs == 0u))
                 : EMBED_CALL(r2d_skeleton_export.checked, R2dSkeletonExportCfg, .settings_read = settings, .at = row);
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = rect, .text = label,
                    .lit = on ? 1ULL : 0ULL);
@@ -217,7 +251,8 @@ static void export_row_draw(const SkeletonviewCtx *args, Rect rect, unsigned int
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = value, .text = text, .lit = 1ULL);
         return;
     }
-    export_box_draw(args, value, text, R2D_SKELETON_FIELD_EXPORT + row);
+    EMBED_CALL(skeletonview_typed_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .rect = value,
+               .text = text, .at = R2D_SKELETON_FIELD_EXPORT + row);
 }
 
 // the settings on show at their places `rects`, those of the texture packer where `packer` is 1
@@ -271,7 +306,8 @@ void skeletonview_export_draw(const SkeletonviewCtx *args)
     const int label = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = EXPORT_LABEL);
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
                .rect = (Rect){output.x - label, output.y, label, output.height}, .text = s_export_output, .lit = 0ULL);
-    export_box_draw(args, output, exporter->settings->output, R2D_SKELETON_FIELD_EXPORT + R2D_SKELETON_EXPORT_ROWS);
+    EMBED_CALL(skeletonview_typed_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .rect = output,
+               .text = exporter->settings->output, .at = R2D_SKELETON_FIELD_EXPORT + R2D_SKELETON_EXPORTER_OUTPUT);
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = parts[R2D_SKELETONVIEW_EXPORT_BROWSE],
                .text = "folder", .lit = (exporter->task == R2D_SKELETON_EXPORTER_FOLDER) ? 1ULL : 0ULL);
     static const unsigned int s_tasks[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {
@@ -288,10 +324,9 @@ void skeletonview_export_draw(const SkeletonviewCtx *args)
     const Rect button = parts[R2D_SKELETONVIEW_EXPORT_BUTTON];
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const Rect said = {button.x, button.y + button.height + gap, parts[1].width + parts[2].width, button.height};
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = said, .x = said.x, .text = exporter->refusal,
-               .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = exporter->refusal, .cap = PATH_MAX_LEN),
-               .color = work->palette->error);
-    const int refused = exporter->refusal[0] != '\0';
+    EMBED_CALL(skeletonview_refusal_draw, SkeletonviewCtx, .work = work, .shown = args->shown,
+               .rect = (Rect){button.x, button.y, said.width, button.height}, .at = R2D_SKELETON_EXPORTER_EXPORTS);
+    const int refused = (exporter->refusal[0] != '\0') && (exporter->dialog == R2D_SKELETON_EXPORTER_EXPORTS);
     export_warnings_draw(args, (Rect){said.x, said.y + (refused ? (said.height + gap) : 0), said.width, said.height});
 }
 
@@ -308,11 +343,15 @@ void skeletonview_pack_laid(const SkeletonviewCtx *args)
     const unsigned int count = export_rows(args, 1, rows);
     // the settings are a few dozen, far inside an int
     const int height = (int)export_height(count) * step;
-    const Rect content =
-        EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
-                   .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_PACK, .rect = {0, 0, width, height + step});
+    const Rect content = EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
+                                    .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_PACK,
+                                    .rect = {0, 0, width, height + (2 * step)});
     export_rows_laid(args, content, count, &parts[R2D_SKELETONVIEW_PACK_ROW]);
-    parts[R2D_SKELETONVIEW_PACK_DEFAULTS] = (Rect){content.x, content.y + height, button, step - gap};
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PACK_BUTTONS; at += 1u)
+    {
+        parts[R2D_SKELETONVIEW_PACK_DEFAULTS + at] =
+            (Rect){content.x + ((int)at * (button + gap)), content.y + height, button, step - gap};
+    }
 }
 
 unsigned int skeletonview_pack_press(const SkeletonviewCtx *args)
@@ -320,6 +359,13 @@ unsigned int skeletonview_pack_press(const SkeletonviewCtx *args)
     if (args->at == R2D_SKELETONVIEW_PACK_DEFAULTS)
     {
         EMBED_CALL(r2d_skeleton_exporter.defaulted, R2dSkeletonExporterCfg, .at = R2D_SKELETON_EXPORT_SHOWN);
+        return WORK_TAKEN;
+    }
+    if (args->at > R2D_SKELETONVIEW_PACK_DEFAULTS)
+    {
+        const int loads = args->at == (R2D_SKELETONVIEW_PACK_DEFAULTS + 1u);
+        (void)EMBED_CALL(r2d_skeleton_exporter.asked, R2dSkeletonExporterCfg,
+                         .at = loads ? R2D_SKELETON_EXPORTER_PACK_LOAD : R2D_SKELETON_EXPORTER_PACK_SAVE);
         return WORK_TAKEN;
     }
     export_row_pressed(args, 1, args->at - R2D_SKELETONVIEW_PACK_ROW);
@@ -330,6 +376,18 @@ void skeletonview_pack_draw(const SkeletonviewCtx *args)
 {
     const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_PACK];
     export_rows_draw(args, 1, &parts[R2D_SKELETONVIEW_PACK_ROW]);
-    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = args->work,
-               .rect = parts[R2D_SKELETONVIEW_PACK_DEFAULTS], .text = s_export_buttons[0], .lit = 0ULL);
+    static const unsigned int s_tasks[R2D_SKELETONVIEW_PACK_BUTTONS] = {
+        R2D_SKELETON_EXPORTER_NONE, R2D_SKELETON_EXPORTER_PACK_LOAD, R2D_SKELETON_EXPORTER_PACK_SAVE};
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PACK_BUTTONS; at += 1u)
+    {
+        const int runs = (at != 0u) && (args->shown->exporter.task == s_tasks[at]);
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = args->work,
+                   .rect = parts[R2D_SKELETONVIEW_PACK_DEFAULTS + at], .text = s_pack_buttons[at],
+                   .lit = runs ? 1ULL : 0ULL);
+    }
+    const Rect first = parts[R2D_SKELETONVIEW_PACK_DEFAULTS];
+    const Rect ground = parts[0];
+    EMBED_CALL(skeletonview_refusal_draw, SkeletonviewCtx, .work = args->work, .shown = args->shown,
+               .rect = (Rect){first.x, first.y, ground.x + ground.width - first.x, first.height},
+               .at = R2D_SKELETON_EXPORTER_SETTINGS);
 }

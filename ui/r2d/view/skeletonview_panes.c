@@ -61,6 +61,10 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
      skeletonview_export_draw, 0u, 0u},
     {"Pack Settings", R2D_SKELETONVIEW_PACK_PARTS, 0, skeletonview_pack_laid, skeletonview_pack_press, NULL, NULL, NULL,
      skeletonview_pack_draw, 0u, 0u},
+    {"Texture Packer", R2D_SKELETONVIEW_TEXTURE_PARTS, 0, skeletonview_packer_laid, skeletonview_packer_press, NULL,
+     NULL, NULL, skeletonview_packer_draw, 0u, 0u},
+    {"Texture Unpacker", R2D_SKELETONVIEW_TEXTURE_PARTS, 0, skeletonview_unpacker_laid, skeletonview_unpacker_press,
+     NULL, NULL, NULL, skeletonview_unpacker_draw, 0u, 0u},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
                    (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&

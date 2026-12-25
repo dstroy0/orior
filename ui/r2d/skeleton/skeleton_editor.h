@@ -172,7 +172,9 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_PANE_TIMELINE 10u
 #define R2D_SKELETON_PANE_EXPORT 11u
 #define R2D_SKELETON_PANE_PACK 12u
-#define R2D_SKELETON_PANES 13u
+#define R2D_SKELETON_PANE_PACKER 13u
+#define R2D_SKELETON_PANE_UNPACKER 14u
+#define R2D_SKELETON_PANES 15u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct
@@ -527,12 +529,12 @@ typedef struct
 #define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_TINT + R2D_SKELETON_TINT_FIELDS)
 // the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
-// the fields of the rows of the Export pane, and last that of its output folder (skeleton_exporter.h)
+// the fields of the rows of the Export pane, and then those of the texts of the dialogs (skeleton_exporter.h)
 #define R2D_SKELETON_FIELD_EXPORT (R2D_SKELETON_FIELD_CONSTRAINT + R2D_SKELETON_CONSTRAINT_ROWS)
 // The fields of the numbers of the sliders of the floating panes: R2D_SKELETON_PANE_SLIDERS for each pane, in the order
 // of the panes (skeleton_editor.c)
 #define R2D_SKELETON_PANE_SLIDERS 16u
-#define R2D_SKELETON_FIELD_SLIDER (R2D_SKELETON_FIELD_EXPORT + R2D_SKELETON_EXPORT_ROWS + 1u)
+#define R2D_SKELETON_FIELD_SLIDER (R2D_SKELETON_FIELD_EXPORT + R2D_SKELETON_EXPORTER_FIELDS)
 #define R2D_SKELETON_SLIDER(pane_, at_) (R2D_SKELETON_FIELD_SLIDER + ((pane_) * R2D_SKELETON_PANE_SLIDERS) + (at_))
 #define R2D_SKELETON_FIELD_DIGITS 7u
 
