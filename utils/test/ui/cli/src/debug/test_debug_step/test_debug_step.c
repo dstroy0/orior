@@ -203,6 +203,9 @@ static int(cli_debug_request)(const CliDebugSessionCommandCtx *args);
 #define cli_debug_lldb_script(args_) cli_debug_lldb_script_source(args_)
 #define cli_debug_request(args_) cli_debug_request_source(args_)
 #include "ui/cli/src/debug/debug_session.c"
+#include "ui/cli/src/debug/debug_session_launch.c"
+#include "ui/cli/src/debug/debug_session_processes.c"
+#include "ui/cli/src/debug/debug_session_requests.c"
 #undef cli_debug_alloc
 #undef cli_debug_native_get
 #undef cli_debug_let_go

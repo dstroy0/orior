@@ -4358,3 +4358,9 @@ number	source
 0x1108	includes/command_line/commands_keys.h
 0x1109	includes/command_line/commands_reader.c
 0x110a	includes/command_line/commands_reader.h
+0x110b	ui/cli/src/debug/debug_session_launch.c
+0x110c	ui/cli/src/debug/debug_session_launch.h
+0x110d	ui/cli/src/debug/debug_session_processes.c
+0x110e	ui/cli/src/debug/debug_session_processes.h
+0x110f	ui/cli/src/debug/debug_session_requests.c
+0x1110	ui/cli/src/debug/debug_session_requests.h

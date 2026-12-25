@@ -201,6 +201,9 @@ static const WordsNs s_test_words = {.run_result_free = runner_run_result_free,
 #define words_internal s_test_words
 #define system_facts() (&s_facts)
 #include "ui/cli/src/debug/debug_session.c"
+#include "ui/cli/src/debug/debug_session_launch.c"
+#include "ui/cli/src/debug/debug_session_processes.c"
+#include "ui/cli/src/debug/debug_session_requests.c"
 #undef toolchains_json_nodes_more
 #undef toolchains_json
 #undef toolchains_dir

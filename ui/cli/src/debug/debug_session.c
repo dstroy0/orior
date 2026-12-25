@@ -22,6 +22,9 @@
 #include "recording.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "debug_session_launch.h"
+#include "debug_session_processes.h"
+#include "debug_session_requests.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
 
@@ -60,19 +63,9 @@ static int cli_debug_set(const CliDebugSessionCtx *args);
 
 // whether a session in `language` debugs the file at `file` (debug_session.c)
 static int cli_debug_allocs(const CliDebugFileCtx *args);
-// the `bytes` from base64, `size` of them, into `out`, sized for `capacity`. Returns their count (debug_session.c)
-static unsigned long long cli_debug_base64(const CliDebugTextCtx *args);
 // the node `from` of `json` made in `to`, with each "{name}" in its strings filled in from `names` and `withs`, `count`
 // of them. Where `numbered`, each string of digits alone becomes a number (debug_session.c)
 static unsigned int cli_debug_fill(const CliDebugJsonCtx *args);
-// the arguments that set the steps for a session in `language`, put in the object `arguments` of `to` as the object
-// `stepping` of `json` gives them (debug_session.c)
-static void cli_debug_step_arguments(const CliDebugJsonLanguageCtx *args);
-// the breakpoints of the array `breakpoints` of `json`, written as the protocol writes them (debug_session.c)
-static void cli_debug_breakpoints_write(const CliDebugSessionCtx *args);
-// the stack frame at node `frame` of an adapter's answer written as the window reads it, `{"id", "name", "path",
-// "line", "col", "ip"}`, its line and column counted from 0 and its path written by `named` (debug_session.c)
-static void cli_debug_frame_write(const CliDebugOutCtx *args);
 
 // the adapter for `language` that the code finds, with the toolchain that `ahead` names tried first. Its spec goes into
 // `json` from the manifest. Its node goes into `spec`, the toolchain's name and id each into a place of
@@ -1069,58 +1062,6 @@ void debug_stop_all(void)
 // and the program built where its language builds. Also the request, launch or attach, with its arguments, its name,
 // and the session that started it
 
-typedef struct
-{
-    const Json *json;
-    unsigned int object;
-    const char *name;
-    char *out;
-    unsigned long long capacity;
-    VerbaLinea *err_msg;
-    unsigned long long parent;
-    char *language;
-    CliDebugSession *place;
-    const char *root;
-    unsigned int start;
-    CliDebugPlan *plan;
-    Json *to;
-} DebugStartCtx;
-
-// a string member `name` of the object `object` of `json`, into `out`, sized for `capacity`. 1, or 0 with the member
-// named as absent where it is not a string, or as too long where it passes `capacity`
-EMBED_INLINE int start_field(const DebugStartCtx *args)
-{
-    const Json *json = args->json;
-    unsigned int object = args->object;
-    const char *name = args->name;
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                           .json_read = json, .object = object, .name = name),
-                                        .length_pointer = NULL);
-    if (text == NULL)
-    {
-        command_line_message_put(&(MessageCfg){.id = "debug-start.missing-field",
-                                               .out = args->err_msg,
-                                               .names = (const char *const[]){"name"},
-                                               .values = (const char *const[]){name},
-                                               .count = 1u});
-        return 0;
-    }
-    // a field cut short would name another program, file, host or language
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = args->capacity});
-    if (length >= args->capacity)
-    {
-        command_line_message_put(&(MessageCfg){.id = "debug-start.field-too-long",
-                                               .out = args->err_msg,
-                                               .names = (const char *const[]){"name"},
-                                               .values = (const char *const[]){name},
-                                               .count = 1u});
-        return 0;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = args->out, .src = text, .bytes = length + 1u});
-    return 1;
-}
-
 // the language of the session `parent`, into `language`. 1, or 0 where the list does not hold it
 EMBED_INLINE int start_parent_language_run(const DebugStartCtx *args)
 {
@@ -1176,15 +1117,16 @@ EMBED_INLINE int start_adapter(const DebugStartCtx *args)
     if ((cellul.eq(&(CatenaFinitaCfg){.src = args->plan->type, .other = "file", .cap = POOL_BYTES})) ||
         (cellul.eq(&(CatenaFinitaCfg){.src = args->plan->type, .other = "process", .cap = POOL_BYTES})))
     {
-        if (!EMBED_CALL(start_field, DebugStartCtx, .json = json, .object = args->start, .name = "language",
-                        .out = args->plan->language, .capacity = sizeof(args->plan->language), .err_msg = err_msg))
+        if (!EMBED_CALL(debug_session_start_field, DebugStartCtx, .json = json, .object = args->start,
+                        .name = "language", .out = args->plan->language, .capacity = sizeof(args->plan->language),
+                        .err_msg = err_msg))
         {
             return 0;
         }
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->plan->type, .other = "test", .cap = POOL_BYTES}))
     {
-        if (!EMBED_CALL(start_field, DebugStartCtx, .json = json, .object = args->start, .name = "id",
+        if (!EMBED_CALL(debug_session_start_field, DebugStartCtx, .json = json, .object = args->start, .name = "id",
                         .out = args->plan->id, .capacity = sizeof(args->plan->id), .err_msg = err_msg))
         {
             return 0;
@@ -1239,8 +1181,8 @@ EMBED_INLINE int start_adapter(const DebugStartCtx *args)
         (cellul.eq(&(CatenaFinitaCfg){.src = args->plan->language, .other = "c", .cap = POOL_BYTES})))
     {
         char full[PATH_MAX_LEN];
-        if (!EMBED_CALL(start_field, DebugStartCtx, .json = json, .object = args->start, .name = "path", .out = path,
-                        .capacity = sizeof(path), .err_msg = err_msg))
+        if (!EMBED_CALL(debug_session_start_field, DebugStartCtx, .json = json, .object = args->start, .name = "path",
+                        .out = path, .capacity = sizeof(path), .err_msg = err_msg))
         {
             return 0;
         }
@@ -1294,8 +1236,8 @@ EMBED_INLINE int start_file(const DebugStartCtx *args)
     char file[PATH_MAX_LEN];
     char program[PATH_MAX_LEN];
     int built = 0;
-    if (!EMBED_CALL(start_field, DebugStartCtx, .json = json, .object = args->start, .name = "path", .out = path,
-                    .capacity = sizeof(path), .err_msg = err_msg))
+    if (!EMBED_CALL(debug_session_start_field, DebugStartCtx, .json = json, .object = args->start, .name = "path",
+                    .out = path, .capacity = sizeof(path), .err_msg = err_msg))
     {
         return 0;
     }
@@ -1472,156 +1414,13 @@ EMBED_INLINE int start_process(const DebugStartCtx *args)
     return 1;
 }
 
-// the attach to a debugger that listens at an address, and to the child that a session's program started
-EMBED_INLINE int start_reach(const DebugStartCtx *args)
-{
-    const Json *json = args->json;
-    Json *const to = args->to;
-    args->plan->request = "attach";
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->plan->type, .other = "child", .cap = POOL_BYTES}))
-    {
-        const unsigned int config = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                               .object = args->start, .name = "config");
-        (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
-                         .json = json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                            .object = args->start, .name = "parent"),
-                         .value_u64s = &args->plan->parent);
-        args->plan->has_parent = 1;
-        args->plan->arguments =
-            (config != JSON_NONE)
-                ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = to, .from = json, .node = config)
-                : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_NULL);
-        const char *const named =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                          .object = config, .name = "name"),
-                       .length_pointer = NULL);
-        unsigned long long sub = 0ULL;
-        VerbaLinea name = {args->plan->name, sizeof(args->plan->name), 0ULL};
-        if (named != NULL)
-        {
-            mmgr_line_put(&name, named);
-        }
-        else if (EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
-                            .json = json,
-                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                               .object = config, .name = "subProcessId"),
-                            .value_u64s = &sub))
-        {
-            mmgr_line_put(&name, "process ");
-            mmgr_line_decimal(&name, sub, 1u);
-        }
-        else
-        {
-            mmgr_line_put(&name, "child");
-        }
-        mmgr_line_finish(&name);
-        const unsigned int connect = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                                .object = config, .name = "connect");
-        unsigned long long port = 0ULL;
-        args->plan->listening = EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned,
-                                           CliDebugJsonNodeValueU64sCtx, .json = json,
-                                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                              .json_read = json, .object = connect, .name = "port"),
-                                           .value_u64s = &port);
-        // a port retains its low 16 bits, as the protocol's ports are
-        args->plan->port = (unsigned int)(port & 0xffffULL);
-        const char *const host =
-            EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                          .object = connect, .name = "host"),
-                       .fallback = "127.0.0.1");
-        // a host cut short would reach another machine
-        const embed_word host_length = cellul.len(&(CatenaFinitaCfg){.src = host, .cap = sizeof(args->plan->host)});
-        if (host_length >= sizeof(args->plan->host))
-        {
-            command_line_message_put(&(MessageCfg){.id = "debug-start.field-too-long",
-                                                   .out = args->err_msg,
-                                                   .names = (const char *const[]){"name"},
-                                                   .values = (const char *const[]){"host"},
-                                                   .count = 1u});
-            return 0;
-        }
-        memor.cpy(&(MemoriaCfg){.dst = args->plan->host, .src = host, .bytes = host_length + 1u});
-        args->plan->ends_program = 1;
-        return 1;
-    }
-    unsigned long long port = 0ULL;
-    if (!EMBED_CALL(start_field, DebugStartCtx, .json = json, .object = args->start, .name = "host",
-                    .out = args->plan->host, .capacity = sizeof(args->plan->host), .err_msg = args->err_msg))
-    {
-        return 0;
-    }
-    if (!EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx, .json = json,
-                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                       .object = args->start, .name = "port"),
-                    .value_u64s = &port) ||
-        (port > 0xffffULL))
-    {
-        mmgr_line_put(args->err_msg, command_line_message("debug-start.missing-field-port"));
-        return 0;
-    }
-    args->plan->port = (unsigned int)port;
-    args->plan->listening = 1;
-    args->plan->ends_program = 0;
-    args->plan->arguments = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
-    const unsigned int connect =
-        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = connect, .name = "host",
-               .value =
-                   EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = to,
-                              .text = args->plan->host,
-                              .length = cellul.len(&(CatenaFinitaCfg){.src = args->plan->host, .cap = POOL_BYTES})));
-    char number[32];
-    VerbaLinea port_line = {number, sizeof(number), 0ULL};
-    mmgr_line_decimal(&port_line, port, 1u);
-    mmgr_line_finish(&port_line);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = connect, .name = "port",
-               .value = EMBED_CALL(json_tree_text_length_type.json_number_init, JsonTreeTextLengthTypeCfg, .json = to,
-                                   .text = number));
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
-               .name = "connect", .value = connect);
-    const char *const remote =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->start, .name = "remote"),
-                   .length_pointer = NULL);
-    if ((remote != NULL) && (remote[0] != '\0'))
-    {
-        const unsigned int mappings =
-            EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_ARRAY);
-        const unsigned int mapping =
-            EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = mapping,
-                   .name = "localRoot",
-                   .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                       .json = to, .text = args->root,
-                                       .length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES})));
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = mapping,
-                   .name = "remoteRoot",
-                   .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                       .json = to, .text = remote,
-                                       .length = cellul.len(&(CatenaFinitaCfg){.src = remote, .cap = POOL_BYTES})));
-        EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = to, .array = mappings, .value = mapping);
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
-                   .name = "pathMappings", .value = mappings);
-    }
-    VerbaLinea name = {args->plan->name, sizeof(args->plan->name), 0ULL};
-    mmgr_line_put(&name, args->plan->host);
-    mmgr_line_ch(&name, ':');
-    mmgr_line_put(&name, number);
-    mmgr_line_finish(&name);
-    return 1;
-}
-
 // the spec and the arguments the session starts with made into `to`, a tree of the max they take: 1, or 0 with why
 // given
 static int plan_made(const CliDebugStartCfg *args, Json *const to)
 {
     const Json *json = args->json;
     memor.set(&(MemoriaCfg){.dst = args->plan, .val = 0, .bytes = sizeof(*args->plan)});
-    if (!EMBED_CALL(start_field, DebugStartCtx, .json = json, .object = args->start, .name = "type",
+    if (!EMBED_CALL(debug_session_start_field, DebugStartCtx, .json = json, .object = args->start, .name = "type",
                     .out = args->plan->type, .capacity = sizeof(args->plan->type), .err_msg = args->err_msg) ||
         !EMBED_CALL(start_adapter, DebugStartCtx, .place = args->place, .to = to, .root = args->root, .json = json,
                     .start = args->start, .plan = args->plan, .err_msg = args->err_msg))
@@ -1649,8 +1448,8 @@ static int plan_made(const CliDebugStartCfg *args, Json *const to)
         char path[PATH_MAX_LEN];
         char full[PATH_MAX_LEN];
         char python[PATH_MAX_LEN];
-        made = EMBED_CALL(start_field, DebugStartCtx, .json = json, .object = args->start, .name = "path", .out = path,
-                          .capacity = sizeof(path), .err_msg = args->err_msg);
+        made = EMBED_CALL(debug_session_start_field, DebugStartCtx, .json = json, .object = args->start, .name = "path",
+                          .out = path, .capacity = sizeof(path), .err_msg = args->err_msg);
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = path, .joined = full);
         python[0] = '\0';
         (void)EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python);
@@ -1673,8 +1472,8 @@ static int plan_made(const CliDebugStartCfg *args, Json *const to)
     }
     else
     {
-        made = EMBED_CALL(start_reach, DebugStartCtx, .place = args->place, .to = to, .root = args->root, .json = json,
-                          .start = args->start, .plan = args->plan, .err_msg = args->err_msg);
+        made = EMBED_CALL(debug_session_start_reach, DebugStartCtx, .place = args->place, .to = to, .root = args->root,
+                          .json = json, .start = args->start, .plan = args->plan, .err_msg = args->err_msg);
     }
     if (!made)
     {
@@ -1746,21 +1545,6 @@ int cli_debug_plan(const CliDebugStartCfg *args)
 
 // the max words that an adapter starts with
 #define CLI_DEBUG_ADAPTER_WORDS 64u
-
-typedef struct
-{
-    CliDebugSession *place;
-    const char *root;
-    const CliDebugPlan *plan;
-    VerbaLinea *err_msg;
-    const CliDebugSession *position_read;
-    const CliDebugAnswer *answer;
-    const Json *json;
-    unsigned int options;
-    CliDebugInfo *info;
-    const CliDebugInfo *info_read;
-    unsigned long long milliseconds;
-} DebugLaunchCtx;
 
 // the adapter started as the plan specifies. For a recorded run it runs in impero, and where a debugger already listens
 // the call connects to it. Else its program starts with the spec's words and PATH. The adapter, or NULL with why given
@@ -1903,111 +1687,6 @@ EMBED_INLINE int launch_fail(const DebugLaunchCtx *args)
     return 0;
 }
 
-// what the session is, as the adapter's capabilities report what it can do, read into `info`
-EMBED_INLINE void launch_info(const DebugLaunchCtx *args)
-{
-    const Json *json = args->json;
-    const Json *const reply = &args->answer->json;
-    const unsigned int capabilities = args->answer->root;
-    const unsigned int exceptions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                               .object = args->options, .name = "exceptions");
-    const unsigned int filters = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                            .object = capabilities, .name = "exceptionBreakpointFilters");
-    memor.set(&(MemoriaCfg){.dst = args->info, .val = 0, .bytes = sizeof(*args->info)});
-    args->info->id = args->position_read->info.id;
-    memor.cpy(&(MemoriaCfg){.dst = args->info->name,
-                            .src = args->plan->name,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->name, .cap = POOL_BYTES}) + 1u});
-    memor.cpy(&(MemoriaCfg){.dst = args->info->tool,
-                            .src = args->plan->tool,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->tool, .cap = POOL_BYTES}) + 1u});
-    memor.cpy(
-        &(MemoriaCfg){.dst = args->info->language,
-                      .src = args->plan->language,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->language, .cap = POOL_BYTES}) + 1u});
-    args->info->has_parent = args->plan->has_parent;
-    args->info->parent = args->plan->parent;
-    for (unsigned int at = 0u; (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
-                                           .array = filters, .index = at) != JSON_NONE) &&
-                               (args->info->filter_count < CLI_DEBUG_FILTERS);
-         at += 1u)
-    {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
-                                            .array = filters, .index = at);
-        const char *const filter =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = reply,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                          .object = one, .name = "filter"),
-                       .length_pointer = NULL);
-        // a filter is the adapter's own id for it, and one cut short names none. The read skips it, as one with none
-        if ((filter == NULL) || (cellul.len(&(CatenaFinitaCfg){.src = filter, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN))
-        {
-            continue;
-        }
-        CliDebugFilter *const session_at = &args->info->filters[args->info->filter_count];
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = session_at->filter, .src = filter, .cap = sizeof(session_at->filter)});
-        // the label is for display alone, and one past its room shows cut to it
-        (void)cellul.copy(&(CatenaFinitaCfg){
-            .dst = session_at->label,
-            .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = reply,
-                              .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                                 .object = one, .name = "label"),
-                              .fallback = filter),
-            .cap = sizeof(session_at->label)});
-        session_at->on = 0;
-        for (unsigned int on = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                                              .array = exceptions, .index = on) != JSON_NONE;
-             on += 1u)
-        {
-            const char *const named =
-                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                                              .array = exceptions, .index = on),
-                           .length_pointer = NULL);
-            session_at->on =
-                session_at->on ||
-                ((named != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = filter, .cap = POOL_BYTES})));
-        }
-        args->info->filter_count += 1u;
-    }
-    args->info->conditions =
-        EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = capabilities, .name = "supportsConditionalBreakpoints"));
-    args->info->hits =
-        EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = capabilities, .name = "supportsHitConditionalBreakpoints"));
-    args->info->logs =
-        EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = capabilities, .name = "supportsLogPoints"));
-    args->info->memory =
-        EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = capabilities, .name = "supportsReadMemoryRequest"));
-    args->info->disassembly =
-        EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = capabilities, .name = "supportsDisassembleRequest"));
-    args->info->data =
-        EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = capabilities, .name = "supportsDataBreakpoints"));
-    args->info->exception_info =
-        EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = capabilities, .name = "supportsExceptionInfoRequest"));
-    args->info->step_back =
-        EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = capabilities, .name = "supportsStepBack"));
-    args->info->recorded = args->plan->recording;
-    args->info->has_process = args->plan->has_pid;
-    args->info->process = args->plan->pid;
-}
-
 // each file's breakpoints set in the session where it debugs the file's language, and the exceptions it stops on
 static void launch_configure(const DebugLaunchCtx *args)
 {
@@ -2101,22 +1780,6 @@ static void debug_numbered_job(void *context)
     place->info.id = s_cli_debug.next;
 }
 
-// A session that a start lists: its place and what it is
-typedef struct
-{
-    CliDebugSession *place;
-    const CliDebugInfo *info;
-} CliDebugListing;
-
-// the session put in its place and listed, as a job of the sessions
-static void debug_listed_job(void *context)
-{
-    // Explicit cast reads the context as the session that the start lists
-    const CliDebugListing *const listing = (const CliDebugListing *)context;
-    listing->place->info = *listing->info;
-    listing->place->list_entries = 1;
-}
-
 int debug_start(const DebugRootCfg *args)
 {
     DebugSink sink = args->sink;
@@ -2200,8 +1863,8 @@ int debug_start(const DebugRootCfg *args)
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
     }
     CliDebugInfo info;
-    EMBED_CALL(launch_info, DebugLaunchCtx, .position_read = place, .plan = &plan, .answer = answer, .json = args->json,
-               .options = args->options, .info = &info);
+    EMBED_CALL(debug_session_launch_info, DebugLaunchCtx, .position_read = place, .plan = &plan, .answer = answer,
+               .json = args->json, .options = args->options, .info = &info);
     EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
     // an adapter that reports that it is ready before the launch, as gdb does, runs the program as the launch comes.
     // The call sets its breakpoints first, and each binds as the program loads. The others report it once the launch is
@@ -2274,7 +1937,7 @@ int debug_start(const DebugRootCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = place->program,
                             .src = adapter_id,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = adapter_id, .cap = POOL_BYTES}) + 1u});
-    cli_debug_run(debug_listed_job, &listing);
+    cli_debug_run(debug_session_listed_job, &listing);
     EMBED_CALL(cli_debug_info_internal.info_write, CliDebugInfoCtx, .info = &info, .out = args->out);
     return 1;
 }
@@ -2282,13 +1945,6 @@ int debug_start(const DebugRootCfg *args)
 // An adapter's events as a session receives them: its readiness, the process that it debugs, and a
 // stop, which ends a step across. Also a stop at a breakpoint that the reader did not place, reported as the stop of a
 // data breakpoint, which it is. Then each event passed on with the session's number
-
-// The start of the clear of a step across: the session, and whether a clear starts
-typedef struct
-{
-    CliDebugSession *session;
-    int clears;
-} CliDebugClearing;
 
 // The end of the clear of a step across, as a job of the sessions. The clear's use goes back, and the place goes
 // free where nothing else holds it
@@ -2303,22 +1959,6 @@ static void across_cleared_job(void *context)
         EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = session);
         json_stored_release(&(JsonStoredCfg){.stored = &session->start});
         session->reserved = 0;
-    }
-}
-
-// The start of the clear of a step across, as a job of the sessions: 1 where a clear starts, its use taken
-static void across_clearing_job(void *context)
-{
-    // Explicit cast reads the context as the session and whether its clear starts
-    CliDebugClearing *const clearing = (CliDebugClearing *)context;
-    CliDebugSession *const session = clearing->session;
-    clearing->clears = session->has_across && !session->clearing;
-    if (clearing->clears)
-    {
-        session->has_across = 0;
-        session->cleared = session->across;
-        session->clearing = 1;
-        session->users += 1u;
     }
 }
 
@@ -2518,7 +2158,7 @@ static void cli_debug_event(void *context, const char *event, const char *body, 
     {
         // a stop ends a step across, and its breakpoints go
         CliDebugClearing clearing = {session, 0};
-        cli_debug_run(across_clearing_job, &clearing);
+        cli_debug_run(debug_session_across_clearing_job, &clearing);
         const int clears = clearing.clears;
         if (clears)
         {
@@ -2552,26 +2192,6 @@ static void cli_debug_event(void *context, const char *event, const char *body, 
 // that it stopped on. Also its threads and their stacks, the scopes and variables of a frame, and what an expression
 // comes to. Then a recorded run's history of a name, and a step gone to. Last, the memory and the instructions at an
 // address
-
-typedef struct
-{
-    unsigned long long id;
-    CliDebugSession **session_pointer;
-    VerbaLinea *err_msg;
-    CliDebugSession *session;
-    const char *command;
-    CliDebugAnswer *answer;
-    const Json *json;
-    unsigned int node;
-    const char *name;
-    const char *fallback;
-    VerbaLinea *out;
-    unsigned long long fallback_u64;
-    DebugPathWritten named;
-    const void *context;
-    const char *path;
-    unsigned int one;
-} DebugRequestsCtx;
 
 // session `id` taken and a request's capacity with it: the capacity, or NULL with why given
 EMBED_INLINE CliDebugAnswer *requests_begin(const DebugRequestsCtx *args)
@@ -2608,109 +2228,6 @@ EMBED_INLINE int requests_finish(const DebugRequestsCtx *args)
     EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = session);
     return 1;
-}
-
-// a string member of a node written as JSON, `fallback` where it is none, or null where `fallback` is NULL
-EMBED_INLINE void requests_text(const DebugRequestsCtx *args)
-{
-    const Json *json = args->json;
-    unsigned int node = args->node;
-    const char *name = args->name;
-    VerbaLinea *out = args->out;
-    unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                           .json_read = json, .object = node, .name = name),
-                                        .length_pointer = &length);
-    if ((text == NULL) && (args->fallback == NULL))
-    {
-        mmgr_line_put(out, "null");
-        return;
-    }
-    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
-               .text_bytes = (const unsigned char *)((text != NULL) ? text : args->fallback),
-               .length =
-                   (text != NULL) ? length : cellul.len(&(CatenaFinitaCfg){.src = args->fallback, .cap = POOL_BYTES}));
-}
-
-// a signed member of a node written, 0 where it is none
-EMBED_INLINE void requests_sign(const DebugRequestsCtx *args)
-{
-    const Json *json = args->json;
-    unsigned int node = args->node;
-    const char *name = args->name;
-    long long value = 0LL;
-    (void)EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = json,
-                     .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                        .object = node, .name = name),
-                     .value = &value);
-    mmgr_line_decimal_signed(args->out, value);
-}
-
-// a line counted from 1 written counted from 0, `fallback` where it is none, its low 32 bits retained as the window's
-EMBED_INLINE void requests_line(const DebugRequestsCtx *args)
-{
-    const Json *json = args->json;
-    unsigned int node = args->node;
-    const char *name = args->name;
-    unsigned long long line = args->fallback_u64;
-    (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
-                     .json = json,
-                     .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                        .object = node, .name = name),
-                     .value_u64s = &line);
-    mmgr_line_decimal(args->out, ((line > 0ULL) ? line - 1ULL : 0ULL) & 0xffffffffULL, 1u);
-}
-
-// a path written by `named`, or as it came where the caller gives none
-EMBED_INLINE void requests_path(const DebugRequestsCtx *args)
-{
-    VerbaLinea *out = args->out;
-    if (args->named != NULL)
-    {
-        EMBED_CALL(args->named, DebugPathWrittenCfg, .context = args->context, .path = args->path, .out = out);
-        return;
-    }
-    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
-               .text_bytes = (const unsigned char *)args->path,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}));
-}
-
-// a variable that an adapter wrote, its name `name` where the caller gives that
-EMBED_INLINE void requests_variable(const DebugRequestsCtx *args)
-{
-    const Json *json = args->json;
-    const char *name = args->name;
-    VerbaLinea *out = args->out;
-    mmgr_line_put(out, "{\"name\":");
-    if (name != NULL)
-    {
-        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
-                   .text_bytes = (const unsigned char *)name,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
-    }
-    else
-    {
-        EMBED_CALL(requests_text, DebugRequestsCtx, .json = json, .node = args->one, .name = "name", .fallback = "",
-                   .out = out);
-    }
-    mmgr_line_put(out, ",\"value\":");
-    const int has_value = (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                         .json_read = json, .object = args->one, .name = "value"),
-                                      .length_pointer = NULL) != NULL);
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = json, .node = args->one, .name = has_value ? "value" : "result",
-               .fallback = "", .out = out);
-    mmgr_line_put(out, ",\"type\":");
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = json, .node = args->one, .name = "type", .fallback = "",
-               .out = out);
-    mmgr_line_put(out, ",\"reference\":");
-    EMBED_CALL(requests_sign, DebugRequestsCtx, .json = json, .node = args->one, .name = "variablesReference",
-               .out = out);
-    mmgr_line_put(out, ",\"memory\":");
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = json, .node = args->one, .name = "memoryReference",
-               .fallback = NULL, .out = out);
-    mmgr_line_ch(out, '}');
 }
 
 int debug_exceptions(const DebugJsonCfg *args)
@@ -2781,13 +2298,13 @@ int debug_raise(const DebugOutErrMsgIdThreadHowCfg *args)
     }
     const Json *const reply = &answer->json;
     mmgr_line_put(args->out, "{\"id\":");
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = answer->root, .name = "exceptionId",
-               .fallback = "", .out = args->out);
+    EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = answer->root,
+               .name = "exceptionId", .fallback = "", .out = args->out);
     mmgr_line_put(args->out, ",\"description\":");
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = answer->root, .name = "description",
-               .fallback = "", .out = args->out);
+    EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = answer->root,
+               .name = "description", .fallback = "", .out = args->out);
     mmgr_line_put(args->out, ",\"stack\":");
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply,
+    EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply,
                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                   .object = answer->root, .name = "details"),
                .name = "stackTrace", .fallback = "", .out = args->out);
@@ -2816,10 +2333,11 @@ int debug_threads(const DebugOutErrMsgIdStepCfg *args)
         const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
                                             .array = threads, .index = at);
         mmgr_line_put(args->out, (at > 0u) ? ",{\"id\":" : "{\"id\":");
-        EMBED_CALL(requests_sign, DebugRequestsCtx, .json = reply, .node = one, .name = "id", .out = args->out);
-        mmgr_line_put(args->out, ",\"name\":");
-        EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "name", .fallback = "",
+        EMBED_CALL(debug_session_requests_sign, DebugRequestsCtx, .json = reply, .node = one, .name = "id",
                    .out = args->out);
+        mmgr_line_put(args->out, ",\"name\":");
+        EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "name",
+                   .fallback = "", .out = args->out);
         mmgr_line_ch(args->out, '}');
     }
     mmgr_line_ch(args->out, ']');
@@ -2861,43 +2379,6 @@ int debug_stack(const DebugOutErrMsgIdThreadCfg *args)
     return EMBED_CALL(requests_finish, DebugRequestsCtx, .session = session, .answer = answer);
 }
 
-static void cli_debug_frame_write(const CliDebugOutCtx *args)
-{
-    const char *const path = EMBED_CALL(
-        json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                           .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = args->json, .object = args->frame, .name = "source"),
-                           .name = "path"),
-        .length_pointer = NULL);
-    mmgr_line_put(args->out, "{\"id\":");
-    EMBED_CALL(requests_sign, DebugRequestsCtx, .json = args->json, .node = args->frame, .name = "id",
-               .out = args->out);
-    mmgr_line_put(args->out, ",\"name\":");
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = args->json, .node = args->frame, .name = "name", .fallback = "",
-               .out = args->out);
-    mmgr_line_put(args->out, ",\"path\":");
-    if (path != NULL)
-    {
-        EMBED_CALL(requests_path, DebugRequestsCtx, .named = args->named, .context = args->context, .path = path,
-                   .out = args->out);
-    }
-    else
-    {
-        mmgr_line_put(args->out, "null");
-    }
-    mmgr_line_put(args->out, ",\"line\":");
-    EMBED_CALL(requests_line, DebugRequestsCtx, .json = args->json, .node = args->frame, .name = "line",
-               .fallback_u64 = 1ULL, .out = args->out);
-    mmgr_line_put(args->out, ",\"col\":");
-    EMBED_CALL(requests_line, DebugRequestsCtx, .json = args->json, .node = args->frame, .name = "column",
-               .fallback_u64 = 1ULL, .out = args->out);
-    mmgr_line_put(args->out, ",\"ip\":");
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = args->json, .node = args->frame,
-               .name = "instructionPointerReference", .fallback = NULL, .out = args->out);
-    mmgr_line_ch(args->out, '}');
-}
-
 int debug_scopes(const DebugOutErrMsgCfg *args)
 {
     CliDebugSession *session = NULL;
@@ -2926,11 +2407,11 @@ int debug_scopes(const DebugOutErrMsgCfg *args)
         const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
                                             .array = scopes, .index = at);
         mmgr_line_put(args->out, (at > 0u) ? ",{\"name\":" : "{\"name\":");
-        EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "name", .fallback = "",
-                   .out = args->out);
+        EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "name",
+                   .fallback = "", .out = args->out);
         mmgr_line_put(args->out, ",\"reference\":");
-        EMBED_CALL(requests_sign, DebugRequestsCtx, .json = reply, .node = one, .name = "variablesReference",
-                   .out = args->out);
+        EMBED_CALL(debug_session_requests_sign, DebugRequestsCtx, .json = reply, .node = one,
+                   .name = "variablesReference", .out = args->out);
         mmgr_line_put(args->out, EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
                                             .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                .json_read = reply, .object = one, .name = "expensive"))
@@ -2967,7 +2448,7 @@ int debug_variables(const DebugOutCfg *args)
          at += 1u)
     {
         mmgr_line_put(args->out, (at > 0u) ? "," : "");
-        EMBED_CALL(requests_variable, DebugRequestsCtx, .json = reply,
+        EMBED_CALL(debug_session_requests_variable, DebugRequestsCtx, .json = reply,
                    .one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
                                      .array = variables, .index = at),
                    .name = NULL, .out = args->out);
@@ -3005,7 +2486,7 @@ int debug_evaluate(const DebugOutErrMsgCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(requests_variable, DebugRequestsCtx, .json = &answer->json, .one = answer->root,
+    EMBED_CALL(debug_session_requests_variable, DebugRequestsCtx, .json = &answer->json, .one = answer->root,
                .name = args->expression, .out = args->out);
     return EMBED_CALL(requests_finish, DebugRequestsCtx, .session = session, .answer = answer);
 }
@@ -3050,10 +2531,10 @@ int debug_history(const DebugOutErrMsgIdCfg *args)
         mmgr_line_put(args->out, (at > 0u) ? ",{\"step\":" : "{\"step\":");
         mmgr_line_decimal(args->out, step, 1u);
         mmgr_line_put(args->out, ",\"line\":");
-        EMBED_CALL(requests_line, DebugRequestsCtx, .json = reply, .node = one, .name = "line", .fallback_u64 = 1ULL,
-                   .out = args->out);
+        EMBED_CALL(debug_session_requests_line, DebugRequestsCtx, .json = reply, .node = one, .name = "line",
+                   .fallback_u64 = 1ULL, .out = args->out);
         mmgr_line_put(args->out, ",\"path\":");
-        EMBED_CALL(requests_path, DebugRequestsCtx, .named = args->named, .context = args->context,
+        EMBED_CALL(debug_session_requests_path, DebugRequestsCtx, .named = args->named, .context = args->context,
                    .path = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
                                       .json = reply,
                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
@@ -3061,8 +2542,8 @@ int debug_history(const DebugOutErrMsgIdCfg *args)
                                       .fallback = ""),
                    .out = args->out);
         mmgr_line_put(args->out, ",\"value\":");
-        EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "value", .fallback = NULL,
-                   .out = args->out);
+        EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "value",
+                   .fallback = NULL, .out = args->out);
         mmgr_line_put(args->out, EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = reply,
                                             .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                .json_read = reply, .object = one, .name = "before"))
@@ -3130,7 +2611,7 @@ int debug_memory(const DebugOutErrMsgIdReferenceOffsetCfg *args)
                                         .object = answer->root, .name = "unreadableBytes"),
                      .value_u64s = &unreadable);
     mmgr_line_put(args->out, "{\"address\":");
-    EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = answer->root, .name = "address",
+    EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = answer->root, .name = "address",
                .fallback = args->reference_text, .out = args->out);
     mmgr_line_put(args->out, ",\"bytes\":[");
     // the bytes read from memory, in a cell of the max the base64 text decodes to
@@ -3187,17 +2668,17 @@ int debug_instructions(const DebugOutErrMsgIdReferenceCfg *args)
                                             .array = instructions, .index = at);
         unsigned long long line = 0ULL;
         mmgr_line_put(args->out, (at > 0u) ? ",{\"address\":" : "{\"address\":");
-        EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "address", .fallback = "",
-                   .out = args->out);
-        mmgr_line_put(args->out, ",\"text\":");
-        EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "instruction", .fallback = "",
-                   .out = args->out);
-        mmgr_line_put(args->out, ",\"bytes\":");
-        EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "instructionBytes",
+        EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "address",
                    .fallback = "", .out = args->out);
+        mmgr_line_put(args->out, ",\"text\":");
+        EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "instruction",
+                   .fallback = "", .out = args->out);
+        mmgr_line_put(args->out, ",\"bytes\":");
+        EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = one,
+                   .name = "instructionBytes", .fallback = "", .out = args->out);
         mmgr_line_put(args->out, ",\"symbol\":");
-        EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "symbol", .fallback = "",
-                   .out = args->out);
+        EMBED_CALL(debug_session_requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "symbol",
+                   .fallback = "", .out = args->out);
         mmgr_line_put(args->out, ",\"line\":");
         if (EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                        .json = reply,
@@ -3221,202 +2702,12 @@ int debug_instructions(const DebugOutErrMsgIdReferenceCfg *args)
 // read from a tree, and the files that a session takes. Also bytes from base64, and a launch's arguments with their
 // names filled in. Last, the arguments that set how the program steps, and breakpoints as the protocol writes them
 
-// the longest pattern that a breakpoint's path matches
-#define CLI_DEBUG_FILLED (1u << 16u)
-
-// the spaces that the call trims off a text
-static const char s_spaces[] = " \t\n\r\f\v";
-
-int cli_debug_sign(const CliDebugJsonNodeCtx *args)
-{
-    long long *value = args->value;
-    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                                        .node = args->node, .type = CFG_JSON_NUMBER)
-                                 ? args->json->text + args->json->node[args->node].text
-                                 : NULL;
-    const unsigned long long length = (text != NULL) ? args->json->node[args->node].length : 0ULL;
-    const int negative = (length > 0ULL) && (text[0] == '-');
-    const unsigned long long first = negative ? 1ULL : 0ULL;
-    unsigned long long whole = 0ULL;
-    int read = (length > first) && (length - first <= 19ULL);
-    unsigned long long at = first;
-    while (read && (at < length))
-    {
-        // Explicit cast reads the byte as its code point
-        read = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]});
-        whole = (whole * 10ULL) + (unsigned long long)(text[at] - '0');
-        at += 1ULL;
-    }
-    read = read && (whole <= (negative ? 9223372036854775808ULL : 9223372036854775807ULL));
-    // the least number is its own negative's bits, as two's complement writes it
-    if (read)
-    {
-        if (negative)
-        {
-            *value = (long long)(0ULL - whole);
-        }
-        else
-        {
-            *value = (long long)whole;
-        }
-    }
-    else
-    {
-        *value = 0LL;
-    }
-    return read;
-}
-
-int cli_debug_unsigned(const CliDebugJsonNodeValueU64sCtx *args)
-{
-    unsigned long long *value = args->value_u64s;
-    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                                        .node = args->node, .type = CFG_JSON_NUMBER)
-                                 ? args->json->text + args->json->node[args->node].text
-                                 : NULL;
-    const unsigned long long length = (text != NULL) ? args->json->node[args->node].length : 0ULL;
-    unsigned long long whole = 0ULL;
-    int read = (length > 0ULL) && (length <= 20ULL);
-    unsigned long long at = 0ULL;
-    while (read && (at < length))
-    {
-        const unsigned long long digit = (unsigned long long)(text[at] - '0');
-        // Explicit cast reads the byte as its code point
-        read = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]}) &&
-               (whole <= (18446744073709551615ULL - digit) / 10ULL);
-        whole = (whole * 10ULL) + digit;
-        at += 1ULL;
-    }
-    *value = read ? whole : 0ULL;
-    return read;
-}
-
-int cli_debug_true(const CliDebugJsonNodeCtx *args)
-{
-    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = args->node,
-                      .type = CFG_JSON_TRUE);
-}
-
-const char *cli_debug_text(const CliDebugJsonNodeFallbackCtx *args)
-{
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = args->json, .node = args->node, .length_pointer = NULL);
-    return (text != NULL) ? text : args->fallback;
-}
-
-typedef struct
-{
-    const char *text;
-    const char *ending;
-    unsigned long long length;
-    const char *const *names;
-    const char *const *withs;
-    unsigned int count;
-    unsigned long long *size;
-    unsigned long long *value;
-    Json *to;
-    const Json *json;
-    unsigned int from;
-    int numbered;
-    unsigned long long *length_pointer;
-    const char *one;
-    const char *mark;
-    unsigned long long mark_size;
-    unsigned long long size_value;
-} DebugArgumentsCtx;
-// whether `text` ends with `ending`, case aside
-EMBED_INLINE int arguments_ends_with(const DebugArgumentsCtx *args)
-{
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
-    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->ending, .cap = POOL_BYTES});
-    for (embed_word at = 0u; (size <= length) && (at < size); at += 1u)
-    {
-        char one = args->text[length - size + at];
-        // Explicit cast reads the byte as its code point
-        one = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
-        if (one != args->ending[at])
-        {
-            return 0;
-        }
-    }
-    return size <= length;
-}
-
 static int cli_debug_allocs(const CliDebugFileCtx *args)
 {
-    const int python = EMBED_CALL(arguments_ends_with, DebugArgumentsCtx, .text = args->file, .ending = ".py") ||
-                       EMBED_CALL(arguments_ends_with, DebugArgumentsCtx, .text = args->file, .ending = ".pyw");
+    const int python =
+        EMBED_CALL(debug_session_arguments_ends_with, DebugArgumentsCtx, .text = args->file, .ending = ".py") ||
+        EMBED_CALL(debug_session_arguments_ends_with, DebugArgumentsCtx, .text = args->file, .ending = ".pyw");
     return (cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "python", .cap = POOL_BYTES})) == python;
-}
-
-static unsigned long long cli_debug_base64(const CliDebugTextCtx *args)
-{
-    unsigned long long count = 0ULL;
-    unsigned int accum = 0u;
-    unsigned int bits = 0u;
-    for (unsigned long long at = 0ULL; at < args->size; at += 1ULL)
-    {
-        const char one = args->text[at];
-        int value;
-        // Explicit cast reads the byte as its code point
-        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)one}))
-        {
-            value = one - 'A';
-        }
-        // Explicit cast reads the byte as its code point
-        else if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)one}))
-        {
-            value = one - 'a' + 26;
-        }
-        // Explicit cast reads the byte as its code point
-        else if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one}))
-        {
-            value = one - '0' + 52;
-        }
-        else if ((one == '+') || (one == '-'))
-        {
-            value = 62;
-        }
-        else if ((one == '/') || (one == '_'))
-        {
-            value = 63;
-        }
-        else
-        {
-            value = -1;
-        }
-        if (value < 0)
-        {
-            continue;
-        }
-        accum = (accum << 6u) | (unsigned int)value;
-        bits += 6u;
-        if (bits >= 8u)
-        {
-            bits -= 8u;
-            if (count < args->capacity)
-            {
-                args->out_bytes[count] = (unsigned char)((accum >> bits) & 0xffu);
-                count += 1ULL;
-            }
-            accum &= (1u << bits) - 1u;
-        }
-    }
-    return count;
-}
-
-// how many times `mark`, `mark_size` bytes, occurs in `size` bytes of `text`, each occurrence past the one before
-EMBED_INLINE unsigned long long arguments_marks_counted(const DebugArgumentsCtx *args)
-{
-    unsigned long long count = 0ULL;
-    for (unsigned long long at = 0ULL; at + args->mark_size <= args->size_value;)
-    {
-        const int marked =
-            memor.cmp(&(MemoriaCfg){.src = args->text + at, .other = args->mark, .bytes = args->mark_size}) == 0;
-        count += marked ? 1ULL : 0ULL;
-        at += marked ? args->mark_size : 1ULL;
-    }
-    return count;
 }
 
 // a string filled in: each "{name}" of `names` replaced by its `withs`, one name after another. Each pass goes into a
@@ -3442,8 +2733,9 @@ EMBED_INLINE char *arguments_string_fill(const DebugArgumentsCtx *args)
         mmgr_line_ch(&marked, '}');
         const unsigned long long mark_size = marked.at;
         const unsigned long long with_size = cellul.len(&(CatenaFinitaCfg){.src = args->withs[one], .cap = POOL_BYTES});
-        const unsigned long long marks = EMBED_CALL(arguments_marks_counted, DebugArgumentsCtx, .text = was,
-                                                    .size_value = at_end, .mark = mark, .mark_size = mark_size);
+        const unsigned long long marks =
+            EMBED_CALL(debug_session_arguments_marks_counted, DebugArgumentsCtx, .text = was, .size_value = at_end,
+                       .mark = mark, .mark_size = mark_size);
         // the pass's text: the marks' bytes out, their replacements in, and the end's 0
         const unsigned long long bytes = at_end - (marks * mark_size) + (marks * with_size) + 1ULL;
         char *const filled = g_platform_guard->temporary_buf_alloc(bytes, g_debug_owner);
@@ -3476,24 +2768,6 @@ EMBED_INLINE char *arguments_string_fill(const DebugArgumentsCtx *args)
     return was;
 }
 
-// whether a string is digits alone, its number into `value`: a number past 64 bits stays a string
-EMBED_INLINE int arguments_digits(const DebugArgumentsCtx *args)
-{
-    unsigned long long *value = args->value;
-    unsigned long long whole = 0ULL;
-    int digits = (args->length > 0ULL);
-    for (unsigned long long at = 0ULL; digits && (at < args->length); at += 1ULL)
-    {
-        const unsigned long long digit = (unsigned long long)(args->text[at] - '0');
-        // Explicit cast reads the byte as its code point
-        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[at]}) &&
-                 (whole <= (18446744073709551615ULL - digit) / 10ULL);
-        whole = (whole * 10ULL) + digit;
-    }
-    *value = whole;
-    return digits;
-}
-
 static unsigned int arguments_fill(const DebugArgumentsCtx *args)
 {
     Json *to = args->to;
@@ -3515,8 +2789,8 @@ static unsigned int arguments_fill(const DebugArgumentsCtx *args)
         }
         unsigned long long value = 0ULL;
         unsigned int made;
-        if (args->numbered &&
-            EMBED_CALL(arguments_digits, DebugArgumentsCtx, .text = filled, .length = size, .value = &value))
+        if (args->numbered && EMBED_CALL(debug_session_arguments_digits, DebugArgumentsCtx, .text = filled,
+                                         .length = size, .value = &value))
         {
             char number[32];
             VerbaLinea written = {number, sizeof(number), 0ULL};
@@ -3576,187 +2850,6 @@ static unsigned int cli_debug_fill(const CliDebugJsonCtx *args)
     return filled;
 }
 
-// a text trimmed of spaces at both ends: its start, its length into `length`
-EMBED_INLINE const char *arguments_trim(const DebugArgumentsCtx *args)
-{
-    unsigned long long *length = args->length_pointer;
-    unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
-    unsigned long long start = 0ULL;
-    // Explicit cast reads the character as the byte that the search takes
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = s_spaces, .cap = POOL_BYTES, .byte = (uint8_t)args->text[start]}) != NULL))
-    {
-        start += 1ULL;
-    }
-    // Explicit cast reads the character as the byte that the search takes
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = s_spaces, .cap = POOL_BYTES, .byte = (uint8_t)args->text[end - 1ULL]}) != NULL))
-    {
-        end -= 1ULL;
-    }
-    *length = end - start;
-    return args->text + start;
-}
-
-// whether a pattern names a path, as one with a slash, a star or a dot that is not a module's dotted name does
-EMBED_INLINE int arguments_names_path(const DebugArgumentsCtx *args)
-{
-    int marked = 0;
-    int dotted = 1;
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = POOL_BYTES});
-    marked = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->one, .at = 0ULL, .size = size,
-                        .set = "/\\*.") < size;
-    dotted = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->one, .at = 0ULL,
-                        .size = size, .classes = TEXT_CHARACTERS | TEXT_DIGITS | TEXT_END_ASCII, .set = "_.") == size;
-    return marked && !dotted;
-}
-
-static void cli_debug_step_arguments(const CliDebugJsonLanguageCtx *args)
-{
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->to, .node = args->arguments,
-                    .type = CFG_JSON_OBJECT))
-    {
-        return;
-    }
-    const unsigned int skip = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                         .object = args->stepping, .name = "skip");
-    const unsigned int ours_index = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                               .object = args->stepping, .name = "mine_only");
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "python", .cap = POOL_BYTES}))
-    {
-        const int ours_only =
-            (ours_index == JSON_NONE) || EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx,
-                                                    .json = args->json, .node = ours_index);
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to, .object = args->arguments,
-                   .name = "justMyCode",
-                   .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->to,
-                                       .type = ours_only ? CFG_JSON_TRUE : CFG_JSON_FALSE));
-        const unsigned int rules =
-            EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->to, .type = CFG_JSON_ARRAY);
-        unsigned int count = 0u;
-        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = args->json, .array = skip, .index = at) != JSON_NONE;
-             at += 1u)
-        {
-            const char *const one =
-                EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = args->json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = args->json, .array = skip, .index = at),
-                           .fallback = "");
-            unsigned long long length = 0ULL;
-            const char *const trimmed =
-                EMBED_CALL(arguments_trim, DebugArgumentsCtx, .text = one, .length_pointer = &length);
-            if (length == 0ULL)
-            {
-                continue;
-            }
-            const unsigned int rule =
-                EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->to, .type = CFG_JSON_OBJECT);
-            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to, .object = rule,
-                       .name = EMBED_CALL(arguments_names_path, DebugArgumentsCtx, .one = one) ? "path" : "module",
-                       .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                           .json = args->to, .text = trimmed, .length = length));
-            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to, .object = rule,
-                       .name = "include",
-                       .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->to,
-                                           .type = CFG_JSON_FALSE));
-            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->to, .array = rules, .value = rule);
-            count += 1u;
-        }
-        if (count > 0u)
-        {
-            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to,
-                       .object = args->arguments, .name = "rules", .value = rules);
-        }
-        return;
-    }
-    char patterns[CLI_DEBUG_FILLED];
-    VerbaLinea joined = {patterns, sizeof(patterns), 0ULL};
-    mmgr_line_put(&joined, "settings set target.process.thread.step-avoid-regexp ");
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = args->json, .array = skip, .index = at) != JSON_NONE;
-         at += 1u)
-    {
-        unsigned long long length = 0ULL;
-        const char *const trimmed =
-            EMBED_CALL(arguments_trim, DebugArgumentsCtx,
-                       .text = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                          .json = args->json,
-                                          .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                             .json_read = args->json, .array = skip, .index = at),
-                                          .fallback = ""),
-                       .length_pointer = &length);
-        if (length > 0ULL)
-        {
-            mmgr_line_put(&joined, (count > 0u) ? "|" : "");
-            mmgr_line_put_n(&joined, trimmed, length);
-            count += 1u;
-        }
-    }
-    if (count == 0u)
-    {
-        return;
-    }
-    const unsigned int had = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->to,
-                                        .object = args->arguments, .name = "initCommands");
-    const unsigned int commands =
-        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->to, .node = had,
-                   .type = CFG_JSON_ARRAY)
-            ? EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = args->to, .node = had)
-            : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->to, .type = CFG_JSON_ARRAY);
-    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->to, .array = commands,
-               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                   .json = args->to, .text = joined.out, .length = joined.at));
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to, .object = args->arguments,
-               .name = "initCommands", .value = commands);
-}
-
-static void cli_debug_breakpoints_write(const CliDebugSessionCtx *args)
-{
-    static const char *const s_keys[3] = {"condition", "hitCondition", "logMessage"};
-    static const char *const s_fields[3] = {"condition", "hits", "log"};
-    mmgr_line_ch(args->out, '[');
-    for (unsigned int at = 0u;
-         EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
-                    .array = args->breakpoints, .index = at) != JSON_NONE;
-         at += 1u)
-    {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = args->json, .array = args->breakpoints, .index = at);
-        unsigned long long line = 0ULL;
-        (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
-                         .json = args->json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                            .object = one, .name = "line"),
-                         .value_u64s = &line);
-        mmgr_line_put(args->out, (at > 0u) ? ",{\"line\":" : "{\"line\":");
-        mmgr_line_decimal(args->out, (line & 0xffffffffULL) + 1ULL, 1u);
-        for (unsigned int field = 0u; field < 3u; field += 1u)
-        {
-            unsigned long long length = 0ULL;
-            const char *const trimmed = EMBED_CALL(
-                arguments_trim, DebugArgumentsCtx,
-                .text = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                   .json = args->json,
-                                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                      .json_read = args->json, .object = one, .name = s_fields[field]),
-                                   .fallback = ""),
-                .length_pointer = &length);
-            if (length > 0ULL)
-            {
-                mmgr_line_put(args->out, ",\"");
-                mmgr_line_put(args->out, s_keys[field]);
-                mmgr_line_put(args->out, "\":");
-                EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
-                           .text_bytes = (const unsigned char *)trimmed, .length = length);
-            }
-        }
-        mmgr_line_ch(args->out, '}');
-    }
-    mmgr_line_ch(args->out, ']');
-}
-
 // The bytecode of the function of a Python file that contains a line, as the tree's Python compiles
 // it. A shim reads it. The call gives the shim to that Python as its input, with the file, then the line, counted from
 // 1, as its words
@@ -3781,118 +2874,6 @@ static const char s_shim[] =
     "one.positions.lineno if one.positions else None})\n"
     "print(json.dumps({\"name\": best.co_qualname if hasattr(best, \"co_qualname\") else best.co_name, "
     "\"instructions\": out}))\n";
-
-typedef struct
-{
-    const RunResult *run_result;
-    VerbaLinea *err_msg;
-    const Json *json;
-    unsigned int one;
-    VerbaLinea *out;
-} DebugBytecodeCtx;
-// the last line of what the shim wrote to its errors, with the whole trimmed first, into `err_msg`. Where it wrote
-// none, a note that the call could not read the bytecode
-EMBED_INLINE void bytecode_fail(const DebugBytecodeCtx *args)
-{
-    unsigned long long start = 0ULL;
-    unsigned long long end = args->run_result->err_size;
-    // Explicit cast reads the character as the byte that the search takes
-    while ((start < end) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (uint8_t)args->run_result->err[start]}) != NULL))
-    {
-        start += 1ULL;
-    }
-    // Explicit cast reads the character as the byte that the search takes
-    while ((end > start) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (uint8_t)args->run_result->err[end - 1ULL]}) != NULL))
-    {
-        end -= 1ULL;
-    }
-    if (end == start)
-    {
-        mmgr_line_put(args->err_msg, command_line_message("debug-bytecode.cannot-read-bytecode"));
-        return;
-    }
-    unsigned long long last = end;
-    last = (start + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                               .text = args->run_result->err + start, .at = last - start, .set = "\n"));
-    const unsigned long long stop = ((end > last) && (args->run_result->err[end - 1ULL] == '\r')) ? end - 1ULL : end;
-    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->err_msg,
-               .text_bytes = (const unsigned char *)args->run_result->err + last, .length = stop - last);
-}
-
-// an instruction the shim wrote, written as the window reads one
-EMBED_INLINE void bytecode_instruction(const DebugBytecodeCtx *args)
-{
-    const Json *json = args->json;
-    VerbaLinea *out = args->out;
-    unsigned long long line = 0ULL;
-    unsigned long long name_size = 0ULL;
-    unsigned long long argument_size = 0ULL;
-    const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                           .json_read = json, .object = args->one, .name = "name"),
-                                        .length_pointer = &name_size);
-    const char *const argument =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->one, .name = "argument"),
-                   .length_pointer = &argument_size);
-    char text[NAME_MAX_LEN * 4u];
-    VerbaLinea joined = {text, sizeof(text), 0ULL};
-    mmgr_line_put_n(&joined, (name != NULL) ? name : "", name_size);
-    mmgr_line_ch(&joined, ' ');
-    mmgr_line_put_n(&joined, (argument != NULL) ? argument : "", argument_size);
-    unsigned long long start = 0ULL;
-    unsigned long long end = joined.at;
-    // Explicit cast reads the character as the byte that the search takes
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (uint8_t)text[start]}) != NULL))
-    {
-        start += 1ULL;
-    }
-    // Explicit cast reads the character as the byte that the search takes
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = (uint8_t)text[end - 1ULL]}) != NULL))
-    {
-        end -= 1ULL;
-    }
-    mmgr_line_put(out, "{\"address\":");
-    // the offset as JSON writes it, quoted as the window reads an address
-    char offset[64];
-    VerbaLinea offset_line = {offset, sizeof(offset), 0ULL};
-    const unsigned int offset_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                                .object = args->one, .name = "offset");
-    if (offset_node != JSON_NONE)
-    {
-        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = offset_node,
-                   .out = &offset_line, .indent = 0u, .sorted = 0);
-    }
-    else
-    {
-        mmgr_line_put(&offset_line, "null");
-    }
-    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
-               .text_bytes = (const unsigned char *)offset_line.out, .length = offset_line.at);
-    mmgr_line_put(out, ",\"text\":");
-    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
-               .text_bytes = (const unsigned char *)text + start, .length = end - start);
-    mmgr_line_put(out, ",\"bytes\":\"\",\"symbol\":\"\",\"line\":");
-    if (EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx, .json = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->one, .name = "line"),
-                   .value_u64s = &line))
-    {
-        mmgr_line_decimal(out, ((line > 0ULL) ? line - 1ULL : 0ULL) & 0xffffffffULL, 1u);
-    }
-    else
-    {
-        mmgr_line_put(out, "null");
-    }
-    mmgr_line_ch(out, '}');
-}
 
 int debug_bytecode(const DebugRootOutCfg *args)
 {
@@ -3922,7 +2903,7 @@ int debug_bytecode(const DebugRootOutCfg *args)
     }
     if (run_result->code != 0LL)
     {
-        EMBED_CALL(bytecode_fail, DebugBytecodeCtx, .run_result = run_result, .err_msg = args->err_msg);
+        EMBED_CALL(debug_session_bytecode_fail, DebugBytecodeCtx, .run_result = run_result, .err_msg = args->err_msg);
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         return 0;
     }
@@ -3955,7 +2936,7 @@ int debug_bytecode(const DebugRootOutCfg *args)
          at += 1u)
     {
         mmgr_line_put(args->out, (at > 0u) ? "," : "");
-        EMBED_CALL(bytecode_instruction, DebugBytecodeCtx, .json = &json,
+        EMBED_CALL(debug_session_bytecode_instruction, DebugBytecodeCtx, .json = &json,
                    .one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                      .array = instructions, .index = at),
                    .out = args->out);
@@ -3973,32 +2954,7 @@ int debug_bytecode(const DebugRootOutCfg *args)
 
 // the max toolchains one search names, and the max lines of a failed build reported
 #define CLI_DEBUG_NAMED 64u
-#define CLI_DEBUG_TAIL 12u
 
-typedef struct
-{
-    Json *manifest;
-    const Json *json;
-    unsigned int array;
-    const char *text;
-    const unsigned int *named;
-    unsigned int count;
-    VerbaLinea *out;
-    unsigned int *named_out;
-    unsigned int *words;
-    const char *ahead;
-    unsigned long long size;
-    const char *path;
-    char *out_capacity;
-    char *stem;
-    unsigned int named_value;
-    unsigned int words_node;
-    const char *out_text;
-    const char *program;
-    Words *words_words_pointer;
-    VerbaLinea *err_msg;
-    char (*folders)[PATH_MAX_LEN];
-} DebugFindCtx;
 // a search's toolchains and the PATH's folders `folders` given back
 EMBED_INLINE void find_release(const DebugFindCtx *args)
 {
@@ -4007,72 +2963,6 @@ EMBED_INLINE void find_release(const DebugFindCtx *args)
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->manifest,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(args->folders, g_debug_owner);
-}
-
-// whether the array `array` of `json` contains the string `text`
-EMBED_INLINE int find_contains(const DebugFindCtx *args)
-{
-    const Json *json = args->json;
-    unsigned int array = args->array;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                                          .array = array, .index = at) != JSON_NONE;
-         at += 1u)
-    {
-        const char *const one = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                              .json_read = json, .array = array, .index = at),
-                                           .length_pointer = NULL);
-        if ((one != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->text, .cap = POOL_BYTES})))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// the names of the toolchains `named`, `count` of them, joined by the word "or" of the locale into `out`
-EMBED_INLINE void find_names_join(const DebugFindCtx *args)
-{
-    const Json *json = args->json;
-    for (unsigned int at = 0u; at < args->count; at += 1u)
-    {
-        mmgr_line_put(args->out, (at > 0u) ? command_line_message("list.or") : "");
-        mmgr_line_put(args->out,
-                      EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
-                                 .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                                    .object = args->named[at], .name = "name"),
-                                 .fallback = ""));
-    }
-}
-
-// the toolchains `named`, `count` of them, with the one of id `ahead` put first, the others in their order
-EMBED_INLINE void find_ahead_first(const DebugFindCtx *args)
-{
-    const Json *json = args->json;
-    unsigned int first = 0u;
-    for (unsigned int at = 0u; at < args->count; at += 1u)
-    {
-        if (!cellul.eq(&(CatenaFinitaCfg){
-                .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
-                                  .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                                     .object = args->named_out[at], .name = "id"),
-                                  .fallback = ""),
-                .other = args->ahead,
-                .cap = POOL_BYTES}))
-        {
-            continue;
-        }
-        const unsigned int tool = args->named_out[at];
-        const unsigned int word_text = args->words[at];
-        for (unsigned int moved = at; moved > first; moved -= 1u)
-        {
-            args->named_out[moved] = args->named_out[moved - 1u];
-            args->words[moved] = args->words[moved - 1u];
-        }
-        args->named_out[first] = tool;
-        args->words[first] = word_text;
-        first += 1u;
-    }
 }
 
 static int cli_debug_adapter(const CliDebugErrMsgCtx *args)
@@ -4100,13 +2990,13 @@ static int cli_debug_adapter(const CliDebugErrMsgCtx *args)
                                                  .json_read = &manifest_json, .object = one, .name = "debugger");
         const unsigned int systems = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                 .json_read = &manifest_json, .object = debugger, .name = "systems");
-        const int on_system =
-            (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &manifest_json,
-                        .array = systems, .index = 0u) == JSON_NONE) ||
-            EMBED_CALL(find_contains, DebugFindCtx, .json = &manifest_json, .array = systems, .text = system);
+        const int on_system = (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = &manifest_json, .array = systems, .index = 0u) == JSON_NONE) ||
+                              EMBED_CALL(debug_session_find_contains, DebugFindCtx, .json = &manifest_json,
+                                         .array = systems, .text = system);
         if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &manifest_json, .node = debugger,
                        .type = CFG_JSON_OBJECT) &&
-            EMBED_CALL(find_contains, DebugFindCtx, .json = &manifest_json,
+            EMBED_CALL(debug_session_find_contains, DebugFindCtx, .json = &manifest_json,
                        .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &manifest_json,
                                            .object = debugger, .name = "languages"),
                        .text = args->language) &&
@@ -4127,7 +3017,7 @@ static int cli_debug_adapter(const CliDebugErrMsgCtx *args)
                                                .count = 1u});
         return 0;
     }
-    EMBED_CALL(find_ahead_first, DebugFindCtx, .json = &manifest_json, .named_out = named, .words = specs,
+    EMBED_CALL(debug_session_find_ahead_first, DebugFindCtx, .json = &manifest_json, .named_out = named, .words = specs,
                .count = count, .ahead = args->ahead);
     unsigned int folders = 0u;
     folders_found = toolchains_path_allocated(&folders, g_debug_owner);
@@ -4169,7 +3059,7 @@ static int cli_debug_adapter(const CliDebugErrMsgCtx *args)
     }
     char tools[PATH_MAX_LEN];
     VerbaLinea tools_line = {tools, sizeof(tools), 0ULL};
-    EMBED_CALL(find_names_join, DebugFindCtx, .json = &manifest_json, .named = named, .count = count,
+    EMBED_CALL(debug_session_find_names_join, DebugFindCtx, .json = &manifest_json, .named = named, .count = count,
                .out = &tools_line);
     (void)mmgr_line_finish(&tools_line);
     EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
@@ -4179,56 +3069,6 @@ static int cli_debug_adapter(const CliDebugErrMsgCtx *args)
                                            .values = (const char *const[]){tools},
                                            .count = 1u});
     return 0;
-}
-
-// the last lines of what a build wrote that are not blank, CLI_DEBUG_TAIL of them at max, joined by "\n" into `out`
-EMBED_INLINE void find_tail(const DebugFindCtx *args)
-{
-    const char *text = args->text;
-    unsigned long long size = args->size;
-    VerbaLinea *out = args->out;
-    unsigned long long starts[CLI_DEBUG_TAIL];
-    unsigned long long ends[CLI_DEBUG_TAIL];
-    unsigned int count = 0u;
-    for (unsigned long long start = 0ULL; start < size;)
-    {
-        const TextLine bounds =
-            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = start, .size = size);
-        const unsigned long long next = bounds.next;
-        unsigned long long end = bounds.stop;
-        end = ((end > start) && (text[end - 1ULL] == '\r')) ? end - 1ULL : end;
-        int blank = 1;
-        {
-            unsigned long long at = start;
-            while (blank && (at < end))
-            {
-                // Explicit cast reads the character as the byte that the search takes
-                blank =
-                    (cellul.chr(&(CatenaFinitaCfg){.src = " \t\f\v\r", .cap = POOL_BYTES, .byte = (uint8_t)text[at]}) !=
-                     NULL);
-                at += 1ULL;
-            }
-        }
-        if (!blank)
-        {
-            const unsigned int place = (count < CLI_DEBUG_TAIL) ? count : CLI_DEBUG_TAIL - 1u;
-            for (unsigned int moved = 0u; (count >= CLI_DEBUG_TAIL) && (moved + 1u < CLI_DEBUG_TAIL); moved += 1u)
-            {
-                starts[moved] = starts[moved + 1u];
-                ends[moved] = ends[moved + 1u];
-            }
-            starts[place] = start;
-            ends[place] = end;
-            count = (count < CLI_DEBUG_TAIL) ? count + 1u : count;
-        }
-        start = next;
-    }
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        mmgr_line_put(out, (at > 0u) ? "\n" : "");
-        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out,
-                   .text_bytes = (const unsigned char *)text + starts[at], .length = ends[at] - starts[at]);
-    }
 }
 
 static int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
@@ -4274,8 +3114,8 @@ static int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
             memor.cpy(&(MemoriaCfg){
                 .dst = both + run_result->out_size, .src = run_result->err, .bytes = run_result->err_size});
             mmgr_line_put(args->err_msg, ":\n");
-            EMBED_CALL(find_tail, DebugFindCtx, .text = both, .size = run_result->out_size + run_result->err_size,
-                       .out = args->err_msg);
+            EMBED_CALL(debug_session_find_tail, DebugFindCtx, .text = both,
+                       .size = run_result->out_size + run_result->err_size, .out = args->err_msg);
         }
         g_platform_guard->buf_release(both, g_debug_owner);
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -4287,30 +3127,6 @@ static int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
                       .src = args->made->program,
                       .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->made->program, .cap = POOL_BYTES}) + 1u});
     return 1;
-}
-
-// the extension that the file `path` names, lowercase, into `out`, sized for NAME_MAX_LEN. It is empty where the
-// file has none. Also its name without its extension into `stem`, sized for PATH_MAX_LEN
-EMBED_INLINE void find_name_parts(const DebugFindCtx *args)
-{
-    char *out = args->out_capacity;
-    const char *name = args->path;
-    const unsigned long long name_end =
-        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
-    name = (name_end != 0ULL) ? (args->path + name_end) : name;
-    const char *const dot =
-        EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
-    const int has = (dot != NULL) && (dot != name);
-    VerbaLinea extension = {out, NAME_MAX_LEN, 0ULL};
-    EMBED_CALL(text_out_name.append_lower, TextOutNameCfg, .out = &extension, .text = has ? (dot + 1) : "");
-    mmgr_line_finish(&extension);
-    VerbaLinea stem_line = {args->stem, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put_n(&stem_line, name,
-                    has ? (unsigned long long)(dot - name)
-                        : cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
-    mmgr_line_finish(&stem_line);
 }
 
 // the words of the build of the found toolchain `named`, at `program`, filled in, put into `words`. That is the file's
@@ -4398,7 +3214,7 @@ static int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     char extension[NAME_MAX_LEN];
     char stem[PATH_MAX_LEN];
     char keys[2][NAME_MAX_LEN];
-    EMBED_CALL(find_name_parts, DebugFindCtx, .path = path, .out_capacity = extension, .stem = stem);
+    EMBED_CALL(debug_session_find_name_parts, DebugFindCtx, .path = path, .out_capacity = extension, .stem = stem);
     VerbaLinea key = {keys[0], sizeof(keys[0]), 0ULL};
     mmgr_line_put(&key, args->language);
     mmgr_line_ch(&key, '.');
@@ -4441,8 +3257,8 @@ static int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
         EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
         return 1;
     }
-    EMBED_CALL(find_ahead_first, DebugFindCtx, .json = &json, .named_out = named, .words = words_of, .count = count,
-               .ahead = args->ahead);
+    EMBED_CALL(debug_session_find_ahead_first, DebugFindCtx, .json = &json, .named_out = named, .words = words_of,
+               .count = count, .ahead = args->ahead);
     unsigned int folders = 0u;
     folders_found = toolchains_path_allocated(&folders, g_debug_owner);
     unsigned int chosen = count;
@@ -4469,7 +3285,8 @@ static int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     {
         char tools[PATH_MAX_LEN];
         VerbaLinea tools_line = {tools, sizeof(tools), 0ULL};
-        EMBED_CALL(find_names_join, DebugFindCtx, .json = &json, .named = named, .count = count, .out = &tools_line);
+        EMBED_CALL(debug_session_find_names_join, DebugFindCtx, .json = &json, .named = named, .count = count,
+                   .out = &tools_line);
         (void)mmgr_line_finish(&tools_line);
         EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
         command_line_message_put(&(MessageCfg){.id = "toolchains.compiler-not-found",
@@ -4604,113 +3421,9 @@ static int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
 // The processes of the machine a session can attach to, by their names, this one and the system's
 // idle process left out
 
-// A process listed: its number, and where its name and its line start in the text
-typedef struct
-{
-    unsigned int pid;
-    unsigned long long name;
-    unsigned long long command;
-} CliDebugProcess;
-// One listing: the processes in a cell of `capacity`, and their names and lines in a text cell of `text_capacity`. Also
-// this process's number, and the capacity that the call sorts the processes through
-typedef struct
-{
-    CliDebugProcess *process;
-    unsigned int count;
-    unsigned int capacity;
-    char *text;
-    unsigned long long used;
-    unsigned long long text_capacity;
-    unsigned int own;
-    CliDebugProcess *sorted;
-} CliDebugProcessListing;
-// the max processes listed, and the max bytes their names and lines take
-#define CLI_DEBUG_PROCESSES 16384u
 #define CLI_DEBUG_PROCESS_TEXT (1ULL << 23u)
 
 // the count of processes that a listing's capacity holds, and the bytes that its text's holds
-
-typedef struct
-{
-    CliDebugProcessListing *listing;
-    const char *text;
-    const CliDebugProcess *one;
-    const CliDebugProcess *other;
-    unsigned int from;
-    unsigned int to;
-} DebugProcessesCtx;
-// a text stored in the listing's text: where it starts, or where an empty one does where it does not fit
-EMBED_INLINE unsigned long long processes_text_store(const DebugProcessesCtx *args)
-{
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1ULL;
-    if (args->listing->used + size > args->listing->text_capacity)
-    {
-        return 0ULL;
-    }
-    const unsigned long long at = args->listing->used;
-    memor.cpy(&(MemoriaCfg){.dst = args->listing->text + at, .src = args->text, .bytes = size});
-    args->listing->used += size;
-    return at;
-}
-
-static void processes_list(const EachPidNameCommandCfg *args)
-{
-    CliDebugProcessListing *const listing = args->context;
-    if ((args->pid == 0u) || (args->pid == listing->own) || (listing->count >= CLI_DEBUG_PROCESSES))
-    {
-        return;
-    }
-    listing->process[listing->count] = (CliDebugProcess){
-        args->pid, EMBED_CALL(processes_text_store, DebugProcessesCtx, .listing = listing, .text = args->name),
-        EMBED_CALL(processes_text_store, DebugProcessesCtx, .listing = listing, .text = args->command)};
-    listing->count += 1u;
-}
-
-// whether process `one` comes before `other`: by name, case aside, then by number
-EMBED_INLINE int processes_before(const DebugProcessesCtx *args)
-{
-    const char *left = args->text + args->one->name;
-    const char *right = args->text + args->other->name;
-    for (;; left += 1, right += 1)
-    {
-        // Explicit cast reads the byte as its code point
-        const char a = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)*left});
-        // Explicit cast reads the byte as its code point
-        const char b = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)*right});
-        if ((a != b) || (a == '\0'))
-        {
-            return (a != b) ? ((unsigned char)a < (unsigned char)b) : (args->one->pid < args->other->pid);
-        }
-    }
-}
-
-// the processes from `from` to `to` sorted, by halves merged through the sorting capacity
-static void processes_sort(const DebugProcessesCtx *args)
-{
-    if (args->to - args->from < 2u)
-    {
-        return;
-    }
-    const unsigned int middle = args->from + ((args->to - args->from) / 2u);
-    EMBED_CALL(processes_sort, DebugProcessesCtx, .listing = args->listing, .from = args->from, .to = middle);
-    EMBED_CALL(processes_sort, DebugProcessesCtx, .listing = args->listing, .from = middle, .to = args->to);
-    CliDebugProcess *const process = args->listing->process;
-    unsigned int left = args->from;
-    unsigned int right = middle;
-    for (unsigned int at = args->from; at < args->to; at += 1u)
-    {
-        const int allocs_left =
-            (left < middle) &&
-            ((right >= args->to) || !EMBED_CALL(processes_before, DebugProcessesCtx, .text = args->listing->text,
-                                                .one = &process[right], .other = &process[left]));
-        args->listing->sorted[at] = allocs_left ? process[left] : process[right];
-        left += allocs_left ? 1u : 0u;
-        right += allocs_left ? 0u : 1u;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = &process[args->from],
-                            .src = &args->listing->sorted[args->from],
-                            .bytes = (embed_word)(args->to - args->from) * sizeof(process[0])});
-}
 
 void debug_processes(const DebugOutErrMsgIdStepCfg *args)
 {
@@ -4722,12 +3435,13 @@ void debug_processes(const DebugOutErrMsgIdStepCfg *args)
     if ((listing.process != NULL) && (listing.text != NULL))
     {
         listing.text[0] = '\0';
-        EMBED_CALL(context_internal.processes_each, ContextCtx, .each_callback = processes_list, .context = &listing);
+        EMBED_CALL(context_internal.processes_each, ContextCtx, .each_callback = debug_session_processes_list,
+                   .context = &listing);
         listing.sorted = g_platform_guard->temporary_buf_alloc(
             ((unsigned long long)listing.count + 1ULL) * sizeof(CliDebugProcess), g_debug_processes_owner);
     }
     const unsigned int count = (listing.sorted != NULL) ? listing.count : 0u;
-    EMBED_CALL(processes_sort, DebugProcessesCtx, .listing = &listing, .from = 0u, .to = count);
+    EMBED_CALL(debug_session_processes_sort, DebugProcessesCtx, .listing = &listing, .from = 0u, .to = count);
     mmgr_line_ch(args->out, '[');
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -5011,24 +3725,6 @@ int debug_step(const DebugOutErrMsgIdThreadHowCfg *args)
     return stepped;
 }
 
-// The two sessions of a step across: the Python session and the native one under it
-typedef struct
-{
-    CliDebugSession *python;
-    CliDebugSession *native;
-} CliDebugAcross;
-
-// both sessions marked with the step across of the native one, which their next stop ends, as a job of the sessions
-static void step_across_marked_job(void *context)
-{
-    // Explicit cast reads the context as the two sessions of the step across
-    const CliDebugAcross *const across = (const CliDebugAcross *)context;
-    across->python->has_across = 1;
-    across->python->across = across->native->info.id;
-    across->native->has_across = 1;
-    across->native->across = across->native->info.id;
-}
-
 int debug_step_across(const DebugRootOutErrMsgCfg *args)
 {
     CliDebugSession *const python =
@@ -5098,7 +3794,7 @@ int debug_step_across(const DebugRootOutErrMsgCfg *args)
     if (positioned > 0ULL)
     {
         CliDebugAcross across = {python, native};
-        cli_debug_run(step_across_marked_job, &across);
+        cli_debug_run(debug_session_step_across_marked_job, &across);
     }
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = native);
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = python);
@@ -5109,63 +3805,6 @@ int debug_step_across(const DebugRootOutErrMsgCfg *args)
 // A stop where the bytes of a name change, as the adapter takes data breakpoints. The call sets each
 // again whole with each one added. Where lldb-dap ends at the report of the stop of one, as on Windows, it goes through
 // lldb's own watchpoints
-
-typedef struct
-{
-    CliDebugSession *session;
-    const char *data;
-    VerbaLinea *err_msg;
-    const char *text;
-    unsigned long long size;
-    unsigned int *number;
-} DebugWatchCtx;
-
-// the watchpoint's number lldb names in what it answers, "Watchpoint created: Watchpoint 1: addr = ...", into
-// `number`: 1, or 0 where it names none
-EMBED_INLINE int watch_number(const DebugWatchCtx *args)
-{
-    const char *text = args->text;
-    unsigned long long size = args->size;
-    unsigned int *number = args->number;
-    static const char s_mark[] = "Watchpoint ";
-    const unsigned long long mark = sizeof(s_mark) - 1u;
-    // each piece of the text between the marks, the first before any, read to its first colon
-    for (unsigned long long start = 0ULL; start <= size;)
-    {
-        // the next mark from `start`, or the text's end where none stays
-        const char *const found = cellul.find(
-            &(CatenaFinitaCfg){.src = text + start, .cap = size - start, .other = s_mark, .other_cap = mark});
-        const unsigned long long end = (found != NULL) ? (unsigned long long)(found - text) : size;
-        const unsigned long long colon = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
-                                                    .at = start, .size = end, .set = ":");
-        // the piece before the colon, the spaces at either end left off
-        const unsigned long long first = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
-                                                    .at = start, .size = colon, .set = s_spaces);
-        const unsigned long long last = (first < colon)
-                                            ? EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                                                         .text = text, .at = colon, .set = s_spaces)
-                                            : first;
-        unsigned long long value = 0ULL;
-        int digits = (last > first) && (last - first <= 10ULL);
-        for (unsigned long long at = first; digits && (at < last); at += 1ULL)
-        {
-            // Explicit cast reads the byte as its code point
-            digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]});
-            value = (value * 10ULL) + (unsigned long long)(text[at] - '0');
-        }
-        if (digits && (value <= 0xffffffffULL))
-        {
-            *number = (unsigned int)value;
-            return 1;
-        }
-        if (end == size)
-        {
-            break;
-        }
-        start = end + mark;
-    }
-    return 0;
-}
 
 // the bytes that lldb names as "address/size", watched by a watchpoint of lldb's own. Then orior's script turns its
 // stop into a stop at the next instruction that the program runs. 1, or 0 with why
@@ -5205,7 +3844,8 @@ EMBED_INLINE int watch_by_lldb(const DebugWatchCtx *args)
     {
         return 0;
     }
-    if (!EMBED_CALL(watch_number, DebugWatchCtx, .text = answer.out, .size = answer.at, .number = &number))
+    if (!EMBED_CALL(debug_session_watch_number, DebugWatchCtx, .text = answer.out, .size = answer.at,
+                    .number = &number))
     {
         // lldb's answer, the spaces at either end left off
         const unsigned long long start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,

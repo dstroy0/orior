@@ -54,6 +54,9 @@ static void(cli_debug_let_go)(const CliDebugSessionErrMsgCtx *args);
 #define cli_debug_request(args_) cli_debug_request_source(args_)
 #define cli_debug_let_go(args_) cli_debug_let_go_source(args_)
 #include "ui/cli/src/debug/debug_session.c"
+#include "ui/cli/src/debug/debug_session_launch.c"
+#include "ui/cli/src/debug/debug_session_processes.c"
+#include "ui/cli/src/debug/debug_session_requests.c"
 #undef cli_debug_alloc
 #undef cli_debug_request
 #undef cli_debug_let_go

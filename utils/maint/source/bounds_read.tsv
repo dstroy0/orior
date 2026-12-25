@@ -81,12 +81,12 @@ ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.password	args-
 ui/cli/src/databases/pg_rows.c	cli_pg_finish	args->tag	done_tag	1	bounded	5dd608ef2fe5b189	the one caller gives a tag of CLI_DB_TAG, done_tag's room, as pg.h states
 ui/cli/src/databases/pg_sign.c	cli_pg_signed_in	args->pg->cancel.host	args->host	1	bounded	a1f881585b1e045d	pg.c gives the host of db_link, a connection's field of NAME_MAX_LEN or a literal
 ui/cli/src/debug/dap.c	dap_start	dap->path	args->path	1	bounded	eecf3dca0df53a9c	the one caller, debug_launch, gives s_path, a room of PATH_TEXT into one of the same size
-ui/cli/src/debug/debug_session.c	cli_debug_build_program	args->program	args->made->program	1	bounded	3ca364a8d285bba4	the made program of a plan is a room of a path, and the one caller gives a local of that size
-ui/cli/src/debug/debug_session.c	cli_debug_build	keys[1]	args->language	1	bounded	46a95059540deb98	the plan's language is a room of NAME_MAX_LEN, into a key of the same size
-ui/cli/src/debug/debug_session.c	cli_debug_build	args->program	out	1	bounded	90af248557d7cd18	out is a local of a path's room, and the one caller gives a program of that size
-ui/cli/src/debug/debug_session.c	processes_text_store	args->listing->text + at	args->text	1	bounded	041a13b9e18947f5	the check just above refuses a text past the listing's capacity
+ui/cli/src/debug/debug_session.c	cli_debug_build_program	args->program	args->made->program	1	bounded	860eebb16ced7ae1	the made program of a plan is a room of a path, and the one caller gives a local of that size
+ui/cli/src/debug/debug_session.c	cli_debug_build	keys[1]	args->language	1	bounded	f066e0e074839382	the plan's language is a room of NAME_MAX_LEN, into a key of the same size
+ui/cli/src/debug/debug_session.c	cli_debug_build	args->program	out	1	bounded	645c2bbae80f5fb4	out is a local of a path's room, and the one caller gives a program of that size
+ui/cli/src/debug/debug_session_processes.c	processes_text_store	args->listing->text + at	args->text	1	bounded	041a13b9e18947f5	the check just above refuses a text past the listing's capacity
 ui/cli/src/debug/debug_session.c	start_parent_language_run	args->language	session->info.language	1	bounded	cd9471be47846af7	a session's language and the plan's are rooms of NAME_MAX_LEN
-ui/cli/src/debug/debug_session.c	start_adapter	args->plan->language	EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id) ? "rust" : "python"	1	bounded	8288416bb5d8de6e	a literal of 7 bytes at most into a language of NAME_MAX_LEN
+ui/cli/src/debug/debug_session.c	start_adapter	args->plan->language	EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id) ? "rust" : "python"	1	bounded	7024e7455a600848	a literal of 7 bytes at most into a language of NAME_MAX_LEN
 ui/cli/src/debug/recording_replay.c	cli_recording_read	recording->path	args->path	1	bounded	1c9300e882e79319	the one caller, recording_serve, writes its path through a line of a path's room
 ui/cli/src/debug/recording_replay.c	cli_replay_full	args->full	s_cli_replay->root	1	bounded	3c1e7113ee7d2c5e	the root is a room of a path, and the three callers give locals of that size
 ui/cli/src/debug/recording_replay.c	cli_recording_begin	s_cli_replay->root	args->root	1	bounded	5ed0b8e151f46f1f	the one chain gives the command line window's root, a room of a path

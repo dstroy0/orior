@@ -103,6 +103,9 @@ static int(cli_debug_allocs)(const CliDebugFileCtx *args);
 #define platform_pool_pass_entered (s_tree_own ? platform_pool_pass_entered : pass_given)
 #define cli_debug_allocs(args_) cli_debug_allocs_source(args_)
 #include "ui/cli/src/debug/debug_session.c"
+#include "ui/cli/src/debug/debug_session_launch.c"
+#include "ui/cli/src/debug/debug_session_processes.c"
+#include "ui/cli/src/debug/debug_session_requests.c"
 #undef cli_debug_allocs
 #include "includes/runner/runner.h"
 #include "includes/toolchains/toolchains.h"

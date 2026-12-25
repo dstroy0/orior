@@ -376,6 +376,9 @@ static void(cli_debug_info_write)(const CliDebugInfoCtx *args);
 #define cli_debug_set(args_) cli_debug_set_source(args_)
 #define cli_debug_info_write(args_) cli_debug_info_write_source(args_)
 #include "ui/cli/src/debug/debug_session.c"
+#include "ui/cli/src/debug/debug_session_launch.c"
+#include "ui/cli/src/debug/debug_session_processes.c"
+#include "ui/cli/src/debug/debug_session_requests.c"
 #undef cli_debug_request
 #undef cli_debug_let_go
 #undef cli_debug_lists_released

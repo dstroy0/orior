@@ -149,6 +149,9 @@ static int(cli_debug_build)(const CliDebugErrMsgLanguageCtx *args);
 #define cli_debug_build_program(args_) cli_debug_build_program_source(args_)
 #define cli_debug_build(args_) cli_debug_build_source(args_)
 #include "ui/cli/src/debug/debug_session.c"
+#include "ui/cli/src/debug/debug_session_launch.c"
+#include "ui/cli/src/debug/debug_session_processes.c"
+#include "ui/cli/src/debug/debug_session_requests.c"
 #undef cli_debug_adapter
 #undef cli_debug_build_program
 #undef cli_debug_build
