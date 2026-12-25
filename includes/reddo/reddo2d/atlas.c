@@ -12,8 +12,6 @@
 // the blanks at the ends of a line
 static const char s_blanks[] = " \t\r";
 
-// the significant digits of a float that the write gives, which a float reads back whole
-#define ATLAS_FLOAT_DIGITS 9u
 // the decimals of a pivot that the write gives, which a number of 16.16 reads back whole
 #define ATLAS_PIVOT_DECIMALS 6u
 
@@ -355,7 +353,7 @@ static void atlas_region_put(VerbaLinea *line, unsigned int form, const Reddo2dA
     {
         atlas_key_put(line, form, 1, "rotate");
         // a double holds each float whole
-        mmgr_line_general(line, (double)region->rotate, ATLAS_FLOAT_DIGITS, 0u, EMBED_FALSE);
+        statement_float_put(line, (double)region->rotate);
         mmgr_line_ch(line, '\n');
     }
     if (region->has_split)
@@ -401,7 +399,7 @@ static void atlas_legacy_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *
     else
     {
         // a double holds each float whole
-        mmgr_line_general(line, (double)region->rotate, ATLAS_FLOAT_DIGITS, 0u, EMBED_FALSE);
+        statement_float_put(line, (double)region->rotate);
     }
     mmgr_line_ch(line, '\n');
     // a side of a page is far below 2^31
@@ -462,7 +460,7 @@ static void atlas_page_put(VerbaLinea *line, unsigned int form, const Reddo2dAtl
     {
         atlas_key_put(line, form, 0, "scale");
         // a double holds each float whole
-        mmgr_line_general(line, (double)page->scale, ATLAS_FLOAT_DIGITS, 0u, EMBED_FALSE);
+        statement_float_put(line, (double)page->scale);
         mmgr_line_ch(line, '\n');
     }
 }

@@ -209,6 +209,11 @@ static void reduced_checked(void)
                   (s_atlas.pages_count == 1u) && (side >= 20u) && (side < 24u) && (s_pages[0].scale > 0.6f) &&
                   (s_pages[0].scale < 0.75f),
               "Auto scale reduces the scale until the images fit on one page");
+    // the scale is a whole count of hundredths, and its text has two digits after the point at most
+    cli_check(
+        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_file, .cap = 128u, .other = "\nscale:0.6", .other_len = 10u) &&
+            !EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_file, .cap = 128u, .other = "99", .other_len = 2u),
+        "the atlas gives the scale with the fewest digits");
     cli_check((large == REDDO2D_TOO_LARGE) && (packed("wide", "less", NULL) == REDDO2D_READ) &&
                   (atlas_read("less/ui.atlas") == 1u) && (s_pages[0].width <= 48u),
               "Auto scale reduces an image that is larger than a page");

@@ -6,19 +6,13 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_binary_internal.h"
+#include "statement.h"
 
 // the bytes of the hash at the start of a file of version 4.0 and later
 #define SPINE_HASH_BYTES 8u
 
 // the bytes of an int of 7 bits in each byte, at most
 #define SPINE_COUNT_BYTES 5u
-
-// The fewest and the most significant digits of a number of the JSON. A float reads back whole from 9 digits
-#define SPINE_DIGITS_LEAST 6u
-#define SPINE_DIGITS_MOST 9u
-
-// the bytes of a number of the JSON at most, with its end
-#define SPINE_DIGITS_BYTES 48u
 
 // the passes of the read over the file
 #define SPINE_PASSES 2u
@@ -227,20 +221,9 @@ void spine_binary_opened_at(SpineBinary *binary, unsigned int place, char bracke
 
 void spine_binary_number_put(SpineBinary *binary, const char *name, double value)
 {
-    char digits[SPINE_DIGITS_BYTES];
-    embed_bool whole = EMBED_FALSE;
-    // the fewest digits that read back as the same float, as the JSON of Spine gives a number
-    for (unsigned int count = SPINE_DIGITS_LEAST; !whole && (count <= SPINE_DIGITS_MOST); count += 1u)
-    {
-        VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
-        mmgr_line_general(&line, value, count, 0u, EMBED_FALSE);
-        (void)mmgr_line_finish(&line);
-        const char *end = NULL;
-        // each value of the file is a float, and so the narrow of the read is the test of the digits
-        whole = (float)EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end) == (float)value;
-    }
+    // each value of the file is a float
     binary_member(binary, name);
-    mmgr_line_put(binary->out, digits);
+    statement_float_put(binary->out, value);
 }
 
 void spine_binary_truth_put(SpineBinary *binary, const char *name, embed_bool value)

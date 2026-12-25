@@ -6,10 +6,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "spine_write_internal.h"
 
-// the least and the most significant digits of a number, which a float reads back whole, and the bytes of its text
-#define SPINE_WRITE_DIGITS_LEAST 6u
-#define SPINE_WRITE_DIGITS_MOST 9u
-#define SPINE_WRITE_DIGITS_BYTES 48u
+// the bytes of the text of a color at most, with its end
+#define SPINE_WRITE_COLOR_BYTES 16u
 
 // the numbers of a bone of a vertex with weights: its x, its y and its weight
 #define SPINE_WRITE_WEIGHT 3u
@@ -161,20 +159,7 @@ void spine_write_closed(SpineWrite *write, char bracket)
 
 void spine_write_number(SpineWrite *write, double number)
 {
-    char digits[SPINE_WRITE_DIGITS_BYTES];
-    int whole = 0;
-    // the fewest digits that read back as the same float, as the JSON of Spine gives a number
-    for (unsigned int count = SPINE_WRITE_DIGITS_LEAST; !whole && (count <= SPINE_WRITE_DIGITS_MOST); count += 1u)
-    {
-        VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
-        // a sum with 0 gives a zero with no sign
-        mmgr_line_general(&line, number + 0.0, count, 0u, EMBED_FALSE);
-        (void)mmgr_line_finish(&line);
-        const char *end = NULL;
-        // Spine holds each number as a float, and so the narrow of the read is the test of the digits
-        whole = (float)EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end) == (float)number;
-    }
-    mmgr_line_put(write->out, digits);
+    statement_float_put(write->out, number);
 }
 
 // whether the terminated words `one` and `other` are the same
@@ -338,7 +323,7 @@ static void spine_write_number_put(SpineWrite *write, const Reddo2dRule *rule, u
     }
     if (colored)
     {
-        char digits[SPINE_WRITE_DIGITS_BYTES];
+        char digits[SPINE_WRITE_COLOR_BYTES];
         const unsigned int length = (rule->kind == REDDO2D_RULE_COLOR) ? 8u : 6u;
         VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
         // a color is 32 bits, which the read of the skeleton holds

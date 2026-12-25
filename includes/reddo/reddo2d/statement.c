@@ -350,10 +350,31 @@ unsigned int statement_keys_read(const char *text, const StatementWords *tables,
 #define STATEMENT_DIGITS_GREAT 15u
 // the digits of the seconds of an image
 #define STATEMENT_DIGITS_SECONDS 9u
+// the digits of a float that a short number starts with, the digits that give each float back, and the bytes of them
+#define STATEMENT_FLOAT_LEAST 6u
+#define STATEMENT_FLOAT_MOST 9u
+#define STATEMENT_FLOAT_BYTES 48u
 
 void statement_seconds_put(VerbaLinea *out, double seconds)
 {
     mmgr_line_general(out, seconds, STATEMENT_DIGITS_SECONDS, 0u, EMBED_FALSE);
+}
+
+void statement_float_put(VerbaLinea *out, double value)
+{
+    char digits[STATEMENT_FLOAT_BYTES];
+    int whole = 0;
+    for (unsigned int count = STATEMENT_FLOAT_LEAST; !whole && (count <= STATEMENT_FLOAT_MOST); count += 1u)
+    {
+        VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
+        // a sum with 0 gives a zero with no sign
+        mmgr_line_general(&line, value + 0.0, count, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&line);
+        const char *end = NULL;
+        // Spine holds each number as a float, and so the narrow of the read is the test of the digits
+        whole = (float)EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end) == (float)value;
+    }
+    mmgr_line_put(out, digits);
 }
 
 void statement_value_put(VerbaLinea *out, double value)
