@@ -6,9 +6,9 @@
 //
 // Its cases come from the first suite test_recording.
 //
-// test_recording.c: a recorded run stores each line with its frame's depth and values, a stack places each caller at
-// its line, a name's history lists each line that changed it, steps go over, into, out and back, and continue and
-// reverse continue stop at breakpoints and raises
+// test_recording.c: a recorded run stores each line with its frame's depth and values. A stack places each caller at
+// its line. A name's history lists each line that changed it. Steps go over, into, out and back. Continue and reverse
+// continue stop at breakpoints and raises.
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/debug/recording_replay.c"
 #include "ui/cli/src/debug/recording_replay_read.c"
