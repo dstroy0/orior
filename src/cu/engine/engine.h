@@ -113,6 +113,10 @@ extern "C"
         unsigned int background_spaced[ENGINE_AXES][ENGINE_SPACINGS];
     } EngineResidualPlanesRequest;
 
+    // the device bytes that engine_residual_planes takes for the request: its planes, its residual, and the planes of
+    // the unit sweep. The call does not read request->planes. 0 for a request with no voxels or no bits
+    unsigned long long engine_residual_planes_bytes(const EngineResidualPlanesRequest *request);
+
     long engine_residual_planes(const EngineResidualPlanesRequest *request, const unsigned int **device_residual,
                                 unsigned int *limbs);
 

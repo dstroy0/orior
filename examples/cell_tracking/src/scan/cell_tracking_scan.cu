@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../includes/codecs/tower/tower_device.h"
 #include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
+#include "../../../../src/cu/engine/engine.h"
 #include "../../../../includes/error_frame/error_note.h"
 #include "drift.h"
 #include "embed_types.h"
@@ -20,14 +22,14 @@
 
 #define SCAN_SEED_HIGH 99ULL
 
-// .points and .shape each open with frames, depth, height, width, the residual's limbs, and a sixth word: the set's
-// contrast bits in .points, the shape's limbs (the residual's and one more) in .shape. A .shape frame is its count,
-// each point's faces, then each point's six differences, all in the order of the frame's .points
+// .points and .shape each open with frames, depth, height, width, the residual's limbs, and a sixth word. The sixth
+// word is the set's contrast bits in .points, and the shape's limbs in .shape, one more than the residual's. A .shape
+// frame is its count, each point's faces, then each point's six differences, all in the order of the frame's .points
 #define SCAN_HEADER_WORDS 6u
 
-// .drift opens with frames, depth, height, width and the three weights; each frame then contains its positive voxels,
-// and every frame after the first the lag (z, y, x) carrying the previous frame's positive set onto it and the
-// agreement at that lag
+// .drift opens with frames, depth, height, width and the three weights. Each frame then contains its positive voxels.
+// Every frame after the first also contains a lag (z, y, x) and the agreement at that lag. The lag carries the previous
+// frame's positive set onto the frame
 #define SCAN_DRIFT_HEADER_WORDS 7u
 
 typedef struct
@@ -346,7 +348,7 @@ static int scan_set_write(const ScanRequest *request, const ScanContrast *contra
     mmgr_line_put(&formed_line_1, "/scan.set");
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    // a non-negative length is compared whole against the capacity
+    // a non-negative length widens to size_t exactly
     PlatformFile *const file =
         ((written > 0) && ((size_t)written < sizeof(path))) ? platform_file_open(path, "wb") : NULL;
     unsigned long long formed_mark_1;
@@ -456,7 +458,7 @@ static void scan_contrast_map(const ScanContrast *contrast, const unsigned short
 static int scan_frames(const ScanRequest *request, const char *sample, const ScanVolume *volume, ScanContrast *contrast,
                        ScanResults *results)
 {
-    // every extent is bounded at or below 2^32 - 1 by scan_load. Each narrows to unsigned int exactly
+    // scan_load bounds every extent at or below 2^32 - 1. Each narrows to unsigned int exactly
     const unsigned int header[SCAN_HEADER_WORDS] = {(unsigned int)volume->extent[0], (unsigned int)volume->extent[1],
                                                     (unsigned int)volume->extent[2], (unsigned int)volume->extent[3],
                                                     contrast->residual_limbs,        contrast->bits};
@@ -467,6 +469,11 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         header[0], header[1], header[2], header[3], contrast->weights[0], contrast->weights[1], contrast->weights[2]};
     const size_t voxels = (size_t)volume->voxels;
     const size_t plane_words = voxels * contrast->input_limbs;
+    // the points of the Hessian take their cells once, at the most peaks of the view
+    if (hessian_points_taken(peaks_most(header[1], header[2], header[3]), contrast->residual_limbs) == 0)
+    {
+        return 0;
+    }
     // The planes of a sample last across its frames until this call gives them back: the temporary tier
     unsigned int *const planes = (unsigned int *)platform_cell_taken(
         plane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -680,6 +687,71 @@ static unsigned int scan_residual_limbs(const ScanRequest *request, unsigned int
     const unsigned long long limbs = (residual_bits + 31ULL) / 32ULL;
     // a width past 2^32 limbs errors as no width at all; below it the limbs narrow to unsigned int exactly
     return (limbs <= 0xFFFFFFFFULL) ? (unsigned int)limbs : 0u;
+}
+
+extern "C" unsigned long long scan_set_bytes(const ScanRequest *request)
+{
+    if ((request == NULL) || (request->error == NULL))
+    {
+        return 0ULL;
+    }
+    // the contrast is the cumulative count of the readings of the set. Its bits thus come from the lanes of the set
+    unsigned long long readings = 0ULL;
+    unsigned long long lanes = 0ULL;
+    for (unsigned int at = 0u; at < request->count; at += 1u)
+    {
+        unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+        if (engine_iapx_head(request->set, request->samples[at], extent, request->error) != 0L)
+        {
+            return 0ULL;
+        }
+        const unsigned long long held = extent[0] * extent[1] * extent[2] * extent[3];
+        readings += held;
+        lanes = (held > lanes) ? held : lanes;
+    }
+    unsigned int bits = 0u;
+    while ((bits < 64u) && ((readings >> bits) != 0ULL))
+    {
+        bits += 1u;
+    }
+    const unsigned int limbs = scan_residual_limbs(request, bits);
+    unsigned long long most = 0ULL;
+    for (unsigned int at = 0u; at < request->count; at += 1u)
+    {
+        unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+        // scan_load refuses a view past 2^31 voxels, and the call takes nothing for it
+        if ((engine_iapx_head(request->set, request->samples[at], extent, request->error) != 0L) ||
+            (extent[1] > 0x7FFFFFFFULL) || (extent[2] > 0x7FFFFFFFULL) || (extent[3] > 0x7FFFFFFFULL))
+        {
+            return 0ULL;
+        }
+        // each extent is below 2^31, as the check above proves. It narrows to unsigned int exactly
+        const unsigned int view[ENGINE_AXES] = {(unsigned int)extent[1], (unsigned int)extent[2],
+                                                (unsigned int)extent[3]};
+        EngineResidualPlanesRequest residual;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &residual, .bytes = sizeof(residual), .val = 0);
+        residual.input_bits = bits;
+        residual.depth = view[0];
+        residual.height = view[1];
+        residual.width = view[2];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.smooth_orders, .src = request->smooth_orders,
+                   .bytes = sizeof(residual.smooth_orders));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = residual.background_orders, .src = request->background_orders,
+                   .bytes = sizeof(residual.background_orders));
+        const unsigned long long bytes =
+            engine_residual_planes_bytes(&residual) + peaks_bytes(view[0], view[1], view[2], limbs) +
+            hessian_bytes(peaks_most(view[0], view[1], view[2]), limbs) +
+            drift_bytes(extent[1] * extent[2] * extent[3]) + shift_agreement_reserve_bytes(ENGINE_AXES, view);
+        most = (bytes > most) ? bytes : most;
+    }
+    return tower_job_bytes(lanes, 0) + most;
+}
+
+extern "C" void scan_release(void)
+{
+    shift_agreement_release();
+    drift_release();
+    hessian_release();
 }
 
 extern "C" long scan_set(const ScanRequest *request)

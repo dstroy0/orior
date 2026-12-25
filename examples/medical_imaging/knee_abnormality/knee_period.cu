@@ -30,16 +30,11 @@
 #include "period.h"
 #include "tessera.h"
 #include "tower.h"
+#include "../../../includes/codecs/tower/tower_device.h"
 
 #include "../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-
-#if defined(_WIN32)
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#endif
 
 #define KNEE_RANK 3u
 
@@ -172,13 +167,34 @@ static int knee_lines_read(const char *path, int tier, KneeLines *read)
     return 1;
 }
 
+// the bytes of the pool of the device, which the process takes once, before its first job
+static unsigned long long s_knee_pool = 0ULL;
+
+// The pool of the device sized for the run, and taken: the default bytes and the `largest` bytes that a job of the run
+// needs. The default holds what no count names. 1, or 0 with the reason said where the device cannot meet the pool
+static int knee_pool_taken(unsigned long long largest)
+{
+    s_knee_pool = PLATFORM_DEVICE_POOL_BYTES + largest;
+    if (platform_device_pool_declared(s_knee_pool) && platform_device_storage_taken())
+    {
+        return 1;
+    }
+    EngineNote engine_note;
+    engine_note_begun(&engine_note);
+    mmgr_line_put(&engine_note.line, "  the device cannot meet the pool of the run, ");
+    mmgr_line_decimal(&engine_note.line, s_knee_pool, 1u);
+    mmgr_line_put(&engine_note.line, " bytes");
+    mmgr_line_ch(&engine_note.line, '\n');
+    engine_note_written(&engine_note);
+    return 0;
+}
+
 static int knee_job_submit(const char *type, const unsigned long long *shape, unsigned long long declared, KneeJob *job)
 {
     // the signum is the job's type and the lattice's shape: jobs alike in what they allocate share a tracked peak
     EMBED_CALL(memor.set, MemoriaCfg, .dst = job, .bytes = sizeof(*job), .val = 0);
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    int device = 0;
     // A program that reaches no device runs its job on the host's processors: the engine lifts, codes and seals there.
     // The job names the host by a device of zero bytes, and declares one processor in place of the device's bytes
     int devices = 0;
@@ -232,7 +248,22 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
         }
         return 0;
     }
-    submit.declared = on_host ? TESSERA_HOST_PROCESSOR : declared;
+    if (!on_host && (declared > s_knee_pool))
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  tessera: ");
+        mmgr_line_put(&engine_note.line, type);
+        mmgr_line_put(&engine_note.line, " needs ");
+        mmgr_line_decimal(&engine_note.line, declared, 1u);
+        mmgr_line_put(&engine_note.line, " bytes on the device, and the pool of the run holds ");
+        mmgr_line_decimal(&engine_note.line, s_knee_pool, 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 0;
+    }
+    // the process already holds its pool. The job thus asks for no bytes past what the daemon measures
+    submit.declared = on_host ? TESSERA_HOST_PROCESSOR : 0ULL;
     submit.grace_microseconds = KNEE_GRACE_MICROSECONDS;
     submit.sweep_microseconds = KNEE_SWEEP_MICROSECONDS;
     submit.error = &error;
@@ -247,7 +278,7 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
             mmgr_line_put(&engine_note.line, "  tessera: ");
             mmgr_line_put(&engine_note.line, type);
             mmgr_line_put(&engine_note.line, " found no room for ");
-            mmgr_line_decimal(&engine_note.line, declared, 1u);
+            mmgr_line_decimal(&engine_note.line, on_host ? declared : s_knee_pool, 1u);
             mmgr_line_put(&engine_note.line, " device bytes in ");
             mmgr_line_decimal(&engine_note.line, s_waiting / 1000000ULL, 1u);
             mmgr_line_put(&engine_note.line, " s, and gives the device up");
@@ -325,7 +356,7 @@ static int knee_job_release(const char *type, KneeJob *job)
         mmgr_line_decimal(output_line, job->ticket.last_peak, 1u);
         mmgr_line_put(output_line, " bytes, over the ");
         mmgr_line_decimal(output_line, job->whole, 1u);
-        mmgr_line_put(output_line, " it allocated and declared");
+        mmgr_line_put(output_line, " it held as it requested");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -357,10 +388,9 @@ static unsigned long long knee_file_bytes(const char *path)
 
 static unsigned long long knee_allocation_bytes(unsigned long long bytes);
 
-// a series' crystal, lowered and proved against its seal, as one job. The job allocates the pools of the tower and the
-// coder, the coder's stream, and the seal's chunk offsets, stream and leaves. The stream is at max the
-// bytes of the crystal file. `side` takes its side bytes where it is not NULL
-static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, EngineSideBytes *side)
+// The device bytes of the load of a series' crystal. They are the lower of its lattice, the chunk offsets, the stream
+// and the leaves of its seal. The stream is at max the bytes of the crystal file. 0 where the file does not open
+static unsigned long long knee_load_bytes(const KneeSeries *series)
 {
     unsigned long long shape[KNEE_RANK];
     knee_shape(series, shape);
@@ -374,7 +404,17 @@ static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, E
     const unsigned long long stream = knee_allocation_bytes(file_bytes + sizeof(unsigned int));
     const unsigned long long seal = knee_allocation_bytes(chunks * sizeof(unsigned long long)) + stream +
                                     knee_allocation_bytes(chunks * sizeof(EngineSignum));
-    if (file_bytes == 0ULL)
+    return (file_bytes == 0ULL) ? 0ULL : (tower_job_bytes(lanes, 0) + stream + seal);
+}
+
+// a series' crystal, lowered and proved against its seal, as one job of knee_load_bytes. `side` takes its side bytes
+// where it is not NULL
+static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, EngineSideBytes *side)
+{
+    unsigned long long shape[KNEE_RANK];
+    knee_shape(series, shape);
+    const unsigned long long declared = knee_load_bytes(series);
+    if (declared == 0ULL)
     {
         {
             EngineNote engine_note;
@@ -388,8 +428,7 @@ static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, E
         return NULL;
     }
     KneeJob job;
-    if (!knee_job_submit("knee crystal load", shape,
-                         tower_reserve_bytes(lanes) + stream + seal, &job))
+    if (!knee_job_submit("knee crystal load", shape, declared, &job))
     {
         return NULL;
     }
@@ -917,6 +956,32 @@ static int knee_ingest(int argc, char **argv)
         }
         return 1;
     }
+    // a host with no device ingests on its processors, and takes no pool of a device. The device answers who it is
+    // before the program takes a pool
+    PlatformDeviceIdentity identity;
+    if (platform_device_identity_read(&identity))
+    {
+        unsigned long long largest = 0ULL;
+        for (unsigned long long at = 0ULL; at < listed.count; at += 1ULL)
+        {
+            EngineError error;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+            unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+            unsigned long long lanes = 0ULL;
+            if ((engine_iapx_head(set, listed.lines[at], extent, &error) == 0L) ||
+                (engine_source_lanes(source, listed.lines[at], &lanes, &error) != 0L))
+            {
+                // the loop below keeps a sealed series, and reports a series that does not read
+                continue;
+            }
+            largest = (lanes > largest) ? lanes : largest;
+        }
+        engine_error_clear();
+        if (!knee_pool_taken(tower_job_bytes(largest, 1)))
+        {
+            return 1;
+        }
+    }
     unsigned long long count = 0ULL;
     unsigned long long retained = 0ULL;
     unsigned long long sealed = 0ULL;
@@ -964,10 +1029,7 @@ static int knee_ingest(int argc, char **argv)
         KneeJob job;
         const unsigned long long started_at = knee_now_microseconds();
         const int read = good;
-        good = good && knee_job_submit("knee ingest", shape,
-                                       knee_allocation_bytes(lanes * sizeof(unsigned short)) +
-                                           tower_reserve_bytes(lanes),
-                                       &job);
+        good = good && knee_job_submit("knee ingest", shape, tower_job_bytes(lanes, 1), &job);
         // the device's daemon takes no job from a later series either. The ingest stops, and a rerun resumes from the
         // set
         if (read && !good)
@@ -1314,11 +1376,24 @@ static int knee_flatten(int argc, char **argv)
         lanes[at] = extent[0] * extent[1] * extent[2] * extent[3];
         largest = (lanes[at] > largest) ? lanes[at] : largest;
     }
+    // the bytes of the flatten over every series named. The check of the orders leaves some out, and never adds one
+    EngineError counted;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counted, .bytes = sizeof(counted), .val = 0);
+    FlattenSetRequest named;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &named, .bytes = sizeof(named), .val = 0);
+    named.set = set;
+    named.names = names;
+    named.count = count;
+    named.orders = orders;
+    named.error = &counted;
+    const unsigned long long needed = flatten_set_bytes(&named);
+    if ((needed == 0ULL) || !knee_pool_taken(needed))
+    {
+        return 1;
+    }
     const unsigned long long shape[KNEE_RANK] = {largest, 0ULL, 0ULL};
     KneeJob job;
-    if (!knee_job_submit("knee flatten", shape,
-                         knee_allocation_bytes(largest * sizeof(unsigned short)) + tower_reserve_bytes(largest),
-                         &job))
+    if (!knee_job_submit("knee flatten", shape, needed, &job))
     {
         return 1;
     }
@@ -1689,6 +1764,26 @@ static int knee_spacing(int argc, char **argv)
     }
     char **names = NULL;
     const unsigned int count = engine_set_samples(set, &names);
+    unsigned long long most = 0ULL;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        KneeSeries series;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = sizeof(series), .val = 0);
+        series.set = set;
+        series.name = names[at];
+        EngineError error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        // the loop below reports a series whose head does not read
+        const unsigned long long bytes =
+            (engine_iapx_head(set, names[at], series.extent, &error) == 0L) ? knee_load_bytes(&series) : 0ULL;
+        most = (bytes > most) ? bytes : most;
+    }
+    engine_error_clear();
+    if (!knee_pool_taken(most))
+    {
+        platform_file_close(file);
+        return 1;
+    }
     unsigned int read = 0u;
     unsigned int failed = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -2851,6 +2946,62 @@ static unsigned long long knee_ladder_bytes(const EngineResidualRequest *widest,
                              (KNEE_LADDER_PROGRAM_CELLS * platform_cell_bytes(KNEE_LADDER_PROGRAM_CELL_BYTES)));
 }
 
+// The widest rung that the ladder of a series can reach, into `widest`, with no limbs where it reaches none. The limbs
+// and planes of every rung are at least those of the rung before it. The engine allocates its buffers at the max
+// requested. The bytes of the widest rung are the max of the series
+static void knee_ladder_widest(const unsigned int extent[KNEE_RANK], const KneeSpacing *spacing,
+                               const unsigned int comb[KNEE_RANK], EngineResidualRequest *widest)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = widest, .bytes = sizeof(*widest), .val = 0);
+    for (unsigned int step = 0u; step < KNEE_LADDER_RUNGS; step += 1u)
+    {
+        KneeOrders orders;
+        EngineResidualRequest request;
+        unsigned int longer = 0u;
+        const int ordered = knee_rung_orders(spacing, 2u << step, comb, &orders);
+        for (unsigned int axis = 0u; ordered && (axis < KNEE_RANK); axis += 1u)
+        {
+            longer |= (unsigned int)(knee_rung_window(&orders, axis) > (unsigned long long)extent[axis]);
+        }
+        if (!ordered || (longer != 0u) || (knee_rung_request(&orders, extent, &request) == 0u))
+        {
+            break;
+        }
+        *widest = request;
+    }
+}
+
+// the room that a series' ladder requests first
+static KneeRoom knee_ladder_room(unsigned long long voxels)
+{
+    const KneeRoom room = {((voxels * KNEE_LADDER_ROOM_BODIES) + 999ULL) / 1000ULL,
+                           ((voxels * KNEE_LADDER_ROOM_RUNS) + 999ULL) / 1000ULL};
+    return room;
+}
+
+// The most device bytes that the ladder of a series can request. Each body and each run of the overlap holds a voxel or
+// more. The room that a rung counts is thus at max the voxels, and s_device_cap bounds each request. 0 where the first
+// request is past the cap, or where the ladder reaches no rung
+static unsigned long long knee_ladder_most(const KneeSeries *series, const KneeSpacing *spacing,
+                                           const unsigned int comb[KNEE_RANK])
+{
+    const unsigned int extent[KNEE_RANK] = {(unsigned int)series->extent[1], (unsigned int)series->extent[2],
+                                            (unsigned int)series->extent[3]};
+    const unsigned long long voxels = (unsigned long long)extent[0] * extent[1] * extent[2];
+    MaxTreeLayout layout;
+    max_tree_layout(extent[0], extent[1], extent[2], KNEE_LADDER_RUNGS, 1u, &layout);
+    EngineResidualRequest widest;
+    knee_ladder_widest(extent, spacing, comb, &widest);
+    const KneeRoom first = knee_ladder_room(voxels);
+    if (knee_ladder_bytes(&widest, voxels, &first, layout.limbs) > s_device_cap)
+    {
+        return 0ULL;
+    }
+    const KneeRoom whole = {voxels, voxels};
+    const unsigned long long most = knee_ladder_bytes(&widest, voxels, &whole, layout.limbs);
+    return (most > s_device_cap) ? s_device_cap : most;
+}
+
 // the engine's buffers go with the job: the process allocates nothing on the device between jobs. The overlap holds
 // no cell past its call
 static int knee_ladder_release(unsigned long long declared, KneeJob *job)
@@ -2893,29 +3044,9 @@ static int knee_ladder_series(const KneeSeries *series, const KneeSpacing *spaci
     const unsigned long long voxels = (unsigned long long)extent[0] * extent[1] * extent[2];
     MaxTreeLayout layout;
     max_tree_layout(extent[0], extent[1], extent[2], KNEE_LADDER_RUNGS, 1u, &layout);
-    // the widest rung that the ladder can reach. The limbs and planes of every rung are at least those of the rung
-    // before it. The engine allocates its buffers at the max requested. The bytes of the widest rung are the max of
-    // the series
     EngineResidualRequest widest;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
-    for (unsigned int step = 0u; step < KNEE_LADDER_RUNGS; step += 1u)
-    {
-        KneeOrders orders;
-        EngineResidualRequest request;
-        unsigned int longer = 0u;
-        const int ordered = knee_rung_orders(spacing, 2u << step, comb, &orders);
-        for (unsigned int axis = 0u; ordered && (axis < KNEE_RANK); axis += 1u)
-        {
-            longer |= (unsigned int)(knee_rung_window(&orders, axis) > (unsigned long long)extent[axis]);
-        }
-        if (!ordered || (longer != 0u) || (knee_rung_request(&orders, extent, &request) == 0u))
-        {
-            break;
-        }
-        widest = request;
-    }
-    KneeRoom room = {((voxels * KNEE_LADDER_ROOM_BODIES) + 999ULL) / 1000ULL,
-                     ((voxels * KNEE_LADDER_ROOM_RUNS) + 999ULL) / 1000ULL};
+    knee_ladder_widest(extent, spacing, comb, &widest);
+    KneeRoom room = knee_ladder_room(voxels);
     // a ladder with no rung to reach ends before it allocates anything on the device, and requests no job
     unsigned long long declared = knee_ladder_bytes(&widest, voxels, &room, layout.limbs);
     if (declared > s_device_cap)
@@ -3278,14 +3409,11 @@ static int knee_ladder(int argc, char **argv)
         }
         return 2;
     }
-    PlatformDeviceFacts facts;
-    const int known = platform_device_facts_read(&facts);
-    // the free bytes and all the bytes of the pool of the device
-    unsigned long long free_pool = 0ULL;
-    const int freed = (known != 0) && platform_device_free_read(&free_pool);
-    const size_t device_free = (freed != 0) ? (size_t)free_pool : 0u;
-    const size_t device_total = (known != 0) ? (size_t)facts.pool_bytes : 0u;
-    if ((known == 0) || (freed == 0))
+    // the bytes of the memory of the device, which it answers before the program takes a pool
+    PlatformDeviceIdentity identity;
+    const int known = platform_device_identity_read(&identity);
+    const unsigned long long device_total = (known != 0) ? identity.memory_bytes : 0ULL;
+    if (known == 0)
     {
         {
             EngineNote engine_note;
@@ -3303,13 +3431,13 @@ static int knee_ladder(int argc, char **argv)
                 1000000ULL;
     s_device_cap = (device_bytes != NULL) ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                                                            .src = device_bytes, .end = NULL, .base = 10)
-                                          : ((unsigned long long)device_total / 2ULL);
+                                          : (device_total / 2ULL);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  a series' ladder may declare ");
         mmgr_line_decimal(output_line, s_device_cap, 1u);
         mmgr_line_put(output_line, " device bytes of the device's ");
-        mmgr_line_decimal(output_line, (unsigned long long)device_total, 1u);
+        mmgr_line_decimal(output_line, device_total, 1u);
         mmgr_line_put(output_line, ", and a job waits ");
         mmgr_line_decimal(output_line, s_waiting / 1000000ULL, 1u);
         mmgr_line_put(output_line, " s for room");
@@ -3401,6 +3529,45 @@ static int knee_ladder(int argc, char **argv)
     else
     {
         count = engine_set_samples(set, &names);
+    }
+    // the pool holds the load of each series, and the most that its ladder can request
+    unsigned long long most = 0ULL;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        KneePeriod period_key;
+        const KneePeriod *const period =
+            knee_name_copied(period_key.name, names[at])
+                ? (const KneePeriod *)platform_sorted_found(&period_key, periods, (size_t)period_count,
+                                                            sizeof(KneePeriod), knee_period_order)
+                : NULL;
+        KneeSpacing spacing_key;
+        const KneeSpacing *const spacing =
+            knee_name_copied(spacing_key.name, names[at])
+                ? (const KneeSpacing *)platform_sorted_found(&spacing_key, spacings, (size_t)spacing_count,
+                                                             sizeof(KneeSpacing), knee_spacing_order)
+                : NULL;
+        KneeSeries series;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &series, .bytes = sizeof(series), .val = 0);
+        series.set = set;
+        series.name = names[at];
+        EngineError error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        // the loop below leaves out a series with no reading, no whole spacing or no head
+        if ((period == NULL) || (spacing == NULL) || (spacing->present[0] == 0u) || (spacing->present[1] == 0u) ||
+            (spacing->present[2] == 0u) || (engine_iapx_head(set, names[at], series.extent, &error) != 0L))
+        {
+            continue;
+        }
+        const unsigned long long loaded = knee_load_bytes(&series);
+        const unsigned long long laddered = knee_ladder_most(&series, spacing, period->period);
+        most = (loaded > most) ? loaded : most;
+        most = (laddered > most) ? laddered : most;
+    }
+    engine_error_clear();
+    if (!knee_pool_taken(most))
+    {
+        platform_file_close(file);
+        return 1;
     }
     unsigned int ran = 0u;
     unsigned int left = 0u;
@@ -3517,85 +3684,30 @@ int program_main(int argc, char **argv)
     if ((argc > 1) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = "ingest", .ci = EMBED_FALSE)))
     {
-#if defined(_WIN32)
         // other work shares the card: the ingest runs below every normal process
-        SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
-#endif
+        platform_process_priority(PLATFORM_PRIORITY_GUEST);
         platform_line_out_every_write();
-        // a host with no device ingests on its processors, and makes no context of a device
-        int devices = 0;
-        const int on_device = (platform_device_counted(&devices) != 0) && (devices != 0);
-        if (on_device && !platform_device_storage_taken())
-        {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, "  the device's context was not made");
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            return 1;
-        }
         return knee_ingest(argc - 1, argv + 1);
     }
     if ((argc > 1) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = "flatten", .ci = EMBED_FALSE)))
     {
-#if defined(_WIN32)
-        SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
-#endif
+        platform_process_priority(PLATFORM_PRIORITY_GUEST);
         platform_line_out_every_write();
-        if (!platform_device_storage_taken())
-        {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, "  the device's context was not made");
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            return 1;
-        }
         return knee_flatten(argc - 1, argv + 1);
     }
     if ((argc > 1) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = "spacing", .ci = EMBED_FALSE)))
     {
-#if defined(_WIN32)
-        SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
-#endif
+        platform_process_priority(PLATFORM_PRIORITY_GUEST);
         platform_line_out_every_write();
-        if (!platform_device_storage_taken())
-        {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, "  the device's context was not made");
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            return 1;
-        }
         return knee_spacing(argc - 1, argv + 1);
     }
     if ((argc > 1) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = "ladder", .ci = EMBED_FALSE)))
     {
-#if defined(_WIN32)
-        SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
-#endif
+        platform_process_priority(PLATFORM_PRIORITY_GUEST);
         platform_line_out_every_write();
-        if (!platform_device_storage_taken())
-        {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, "  the device's context was not made");
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            return 1;
-        }
         return knee_ladder(argc - 1, argv + 1);
     }
     const char *out = NULL;
@@ -3625,25 +3737,9 @@ int program_main(int argc, char **argv)
         }
         return 2;
     }
-#if defined(_WIN32)
     // other work shares the card: this pass runs below every normal process
-    SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
-#endif
+    platform_process_priority(PLATFORM_PRIORITY_GUEST);
     platform_line_out_every_write();
-
-    // the run makes the device's context before it requests the first job. Its bytes are in what submit measures, and
-    // no job's peak carries them
-    if (!platform_device_storage_taken())
-    {
-        {
-            EngineNote engine_note;
-            engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "  the device's context was not made");
-            mmgr_line_ch(&engine_note.line, '\n');
-            engine_note_written(&engine_note);
-        }
-        return 1;
-    }
 
     // every series of every set, in the sets' order and each set's own sorted order
     KneeRun run;
@@ -3818,6 +3914,24 @@ int program_main(int argc, char **argv)
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, platform_text_bytes(&header));
         platform_line_out_ended();
+    }
+
+    // The run takes the pool of the device before it requests the first job. It holds the largest load and the largest
+    // period call of the run
+    unsigned long long most = 0ULL;
+    for (unsigned long long at = 0ULL; at < run.count; at += 1ULL)
+    {
+        unsigned long long shape[KNEE_RANK];
+        knee_shape(&run.series[at], shape);
+        const unsigned long long loaded = knee_load_bytes(&run.series[at]);
+        const unsigned long long called = knee_period_bytes(shape);
+        most = (loaded > most) ? loaded : most;
+        most = (called > most) ? called : most;
+    }
+    if (!knee_pool_taken(most))
+    {
+        platform_text_ended(&header);
+        return 1;
     }
 
     // the draws: series-major, each crystal loaded once for its rank turns k = place + turn * N

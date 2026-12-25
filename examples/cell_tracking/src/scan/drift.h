@@ -12,7 +12,7 @@ extern "C"
 
 #define DRIFT_ERROR (-1L)
 
-// the words of a frame's positive set: one bit a voxel, bit v % 64 of word v / 64, v the linear index
+// The words of a frame's positive set, one bit a voxel. Voxel v is bit v % 64 of word v / 64. Its linear index v is
 // z * height * width + y * width + x, as the engine's drift (shift_agreement) reads it
 #define DRIFT_WORDS(voxels) (((unsigned long long)(voxels) + 63ULL) / 64ULL)
 
@@ -29,6 +29,12 @@ extern "C"
     // the frame's positive set [R > 0], packed on the host into DRIFT_WORDS(voxels) words; returns how many voxels are
     // in it, or DRIFT_ERROR
     long drift_positive(const DriftPositiveRequest *request);
+
+    // the device bytes that drift_positive keeps for a view of `voxels`
+    unsigned long long drift_bytes(unsigned long long voxels);
+
+    // gives back the cells that drift_positive keeps between calls
+    void drift_release(void);
 
     // the drift's weights from the voxel's size: sigma = voxel_pm / gcd(voxel_pm), w = sigma * sigma on each axis.
     // Returns 1, or 0 when a size is zero or a squared sigma does not fit 32 bits, with the weights then left unwritten

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/codecs/kcr/compression.h"
+#include "../../../../includes/codecs/tower/tower_device.h"
 #include "../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../includes/instrument/noise_detector/noise_detector.h"
 #include "../../../../src/cu/engine/analysis/residual_survey/residual_survey.h"
@@ -105,8 +106,8 @@ static int run_part_named(const char *name, RunPart *part)
 
 static unsigned int s_override = 0u;
 
-// `total` is the declaration and the bytes that the process had on the device at its request, its context among them.
-// The daemon measured those bytes and reported them on admission
+// `declared` is what the job needs of the pool. `total` is the bytes that the process already had on the device as it
+// requested, its pool and its context among them. The daemon measured them and reported them on admission
 typedef struct
 {
     TesseraClient *client;
@@ -115,26 +116,63 @@ typedef struct
     unsigned long long total;
 } RunJob;
 
-// The cells of a part on the device for its largest lattice of `lanes`. The lattice is one cell of 16-bit lanes with
-// its header and its owner word, where the part keeps it there (`lattice`). The cells of the tower come where the part
-// lifts or lowers its lattices (`tower`), for the largest lattice of the job. The peak that the daemon tracks holds the
-// stream and the seal.
-static unsigned long long run_job_lattice_bytes(unsigned long long lanes, int lattice, int tower)
+// What a job takes on the device: the lift or the lower of a lattice (`tower`), and the lanes that a lower compares
+// (`compared`). Then the views of the flatten (`flatten`), the views of the scan (`scan`), and the gate (`gate`)
+typedef struct
 {
-    const unsigned long long kept = (lattice != 0) ? platform_cell_bytes(lanes * sizeof(unsigned short)) : 0ULL;
-    const unsigned long long lowered = (tower != 0) ? tower_reserve_bytes(lanes) : 0ULL;
-    return kept + lowered;
+    int tower;
+    int compared;
+    int flatten;
+    int scan;
+    int gate;
+} RunPartCells;
+
+static const RunPartCells RUN_INGEST_CELLS = {1, 1, 0, 0, 0};
+
+// The cells of a part. iapx-prove lowers every lattice and compares it. Schedule reads only the heads, fingerprint only
+// flattened.iapx, and the sort only .points and .drift. Those three lower no lattice. The sort alone gates its frame
+// pairs
+static RunPartCells run_part_cells(RunPart part)
+{
+    const RunPartCells cells = {(part != RUN_SCHEDULE) && (part != RUN_FINGERPRINT) && (part != RUN_SORT),
+                                part == RUN_IAPX_PROVE, part == RUN_FLATTEN, part == RUN_SCAN, part == RUN_SORT};
+    return cells;
 }
 
-static unsigned long long run_job_declared(const RunInputs *inputs, const char *name, int lattice, int tower, int drift,
-                                           int gate)
+// The bytes that a job needs on the device, 0 where the call could not read them. `said` is 1 to say the reason and the
+// parts of the sum
+static unsigned long long run_job_declared(const RunInputs *inputs, const char *name, RunPartCells cells, int said)
 {
-    // the largest sample's holdings; the daemon measures the rest and tracks the peak under the signum. A part that
-    // drifts (`drift`) also allocates what shift_agreement retains for a sample's frame, its extents in the order the
-    // drift passes them. Those bytes step with the padded lengths and not the voxels. The result is the
-    // max over the samples. A part that gates (`gate`) allocates the gate's pool for the max points a frame over the samples' .points
+    // The flatten and the scan count their own bytes, the load of their largest lattice among them. Each other part
+    // counts the load of the largest lattice. A part that gates also counts the pool of the gate for the max points a
+    // frame over the samples' .points
+    if ((cells.flatten != 0) || (cells.scan != 0))
+    {
+        EngineError error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        FlattenSetRequest flatten;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &flatten, .bytes = sizeof(flatten), .val = 0);
+        flatten.set = inputs->set;
+        flatten.names = inputs->samples;
+        flatten.count = inputs->count;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flatten.smooth_orders, .src = SMOOTH_ORDERS,
+                   .bytes = sizeof(flatten.smooth_orders));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flatten.background_orders, .src = BACKGROUND_ORDERS,
+                   .bytes = sizeof(flatten.background_orders));
+        flatten.error = &error;
+        ScanRequest scan;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &scan, .bytes = sizeof(scan), .val = 0);
+        scan.set = inputs->set;
+        scan.samples = inputs->samples;
+        scan.count = inputs->count;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scan.smooth_orders, .src = SMOOTH_ORDERS,
+                   .bytes = sizeof(scan.smooth_orders));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scan.background_orders, .src = BACKGROUND_ORDERS,
+                   .bytes = sizeof(scan.background_orders));
+        scan.error = &error;
+        return (cells.flatten != 0) ? flatten_set_bytes(&flatten) : scan_set_bytes(&scan);
+    }
     unsigned long long max = 0ULL;
-    unsigned long long retained = 0ULL;
     for (unsigned int at = 0u; at < inputs->count; at += 1u)
     {
         EngineError error;
@@ -145,6 +183,7 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
         {
             if (engine_source_lanes(inputs->source, inputs->samples[at], &lanes, &error) != 0L)
             {
+                if (said != 0)
                 {
                     EngineNote engine_note;
                     engine_note_begun(&engine_note);
@@ -162,22 +201,14 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
         else if (engine_iapx_head(inputs->set, inputs->samples[at], extent, &error) == 0L)
         {
             lanes = extent[0] * extent[1] * extent[2] * extent[3];
-            // an extent past 32 bits reads as 0, which shift_agreement errors and retains nothing for
-            unsigned int extents[ENGINE_AXES];
-            for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
-            {
-                extents[axis] = (extent[axis + 1u] <= 0xFFFFFFFFULL) ? (unsigned int)extent[axis + 1u] : 0u;
-            }
-            const unsigned long long reserve_bytes =
-                (drift != 0) ? shift_agreement_reserve_bytes(ENGINE_AXES, extents) : 0ULL;
-            retained = (reserve_bytes > retained) ? reserve_bytes : retained;
         }
         max = (lanes > max) ? lanes : max;
     }
-    const unsigned long long lattice_bytes = run_job_lattice_bytes(max, lattice, tower);
+    const unsigned long long lattice_bytes = (cells.tower != 0) ? tower_job_bytes(max, cells.compared) : 0ULL;
     unsigned int points = 0u;
-    if ((gate != 0) && (sort_points_max(inputs->set, inputs->samples, inputs->count, &points) == 0))
+    if ((cells.gate != 0) && (sort_points_max(inputs->set, inputs->samples, inputs->count, &points) == 0))
     {
+        if (said != 0)
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -189,23 +220,8 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
         }
         return 0ULL;
     }
-    const unsigned long long gated = (gate != 0) ? sort_reserve_bytes(points) : 0ULL;
-    if (drift != 0)
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  tessera: ");
-        mmgr_line_put(output_line, name);
-        mmgr_line_put(output_line, " declares ");
-        mmgr_line_decimal(output_line, lattice_bytes + retained, 1u);
-        mmgr_line_put(output_line, " bytes: ");
-        mmgr_line_decimal(output_line, lattice_bytes, 1u);
-        mmgr_line_put(output_line, " for its lattice and tower, ");
-        mmgr_line_decimal(output_line, retained, 1u);
-        mmgr_line_put(output_line, " the drift retains");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    if (gate != 0)
+    const unsigned long long gated = (cells.gate != 0) ? sort_reserve_bytes(points) : 0ULL;
+    if ((said != 0) && (cells.gate != 0))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  tessera: ");
@@ -222,11 +238,37 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    return lattice_bytes + retained + gated;
+    // a part that takes nothing on the device still asks for the cell of a word, and 0 stays the answer of a failure
+    const unsigned long long needed = lattice_bytes + gated;
+    return (needed != 0ULL) ? needed : platform_cell_bytes(sizeof(unsigned int));
 }
 
-static int run_job_submit(const char *name, const TreeRules *rules, const RunInputs *inputs, int lattice, int tower,
-                          int drift, int gate, RunJob *job)
+// The bytes of the pool of the device, which the process takes once, before its first job
+static unsigned long long s_run_pool = 0ULL;
+
+// The pool of the device sized for the run, and taken: the default bytes and the largest declaration of the jobs. The
+// default holds what no declaration counts, the stream and the seal among them. A part can read a file that an earlier
+// part writes, and such a part declares nothing here. 1, or 0 where the device cannot meet the pool
+static int run_pool_taken(const RunInputs *inputs)
+{
+    unsigned long long largest = 0ULL;
+    const unsigned int jobs = (s_ingest != 0u) ? 1u : s_part_count;
+    for (unsigned int at = 0u; at < jobs; at += 1u)
+    {
+        if ((s_ingest == 0u) && (run_part_host(s_parts[at]) != 0))
+        {
+            continue;
+        }
+        const RunPartCells cells = (s_ingest != 0u) ? RUN_INGEST_CELLS : run_part_cells(s_parts[at]);
+        const unsigned long long declared = run_job_declared(inputs, "pool", cells, 0);
+        largest = (declared > largest) ? declared : largest;
+    }
+    s_run_pool = PLATFORM_DEVICE_POOL_BYTES + largest;
+    return platform_device_pool_declared(s_run_pool) && platform_device_storage_taken();
+}
+
+static int run_job_submit(const char *name, const TreeRules *rules, const RunInputs *inputs, RunPartCells cells,
+                          RunJob *job)
 {
     // every part is one job on the device's tessera daemon, keyed by the part and the whole effective request
     EMBED_CALL(memor.set, MemoriaCfg, .dst = job, .bytes = sizeof(*job), .val = 0);
@@ -267,7 +309,7 @@ static int run_job_submit(const char *name, const TreeRules *rules, const RunInp
         request, request_bytes, NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, &error};
     const long hashed = obsignatio_signum(&signum);
     platform_cell_released(request, platform_place_g_program_owner);
-    job->declared = run_job_declared(inputs, name, lattice, tower, drift, gate);
+    job->declared = run_job_declared(inputs, name, cells, 1);
     if ((hashed != 0L) || (job->declared == 0ULL))
     {
         {
@@ -281,7 +323,23 @@ static int run_job_submit(const char *name, const TreeRules *rules, const RunInp
         }
         return 0;
     }
-    submit.declared = job->declared;
+    if (job->declared > s_run_pool)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  tessera: ");
+        mmgr_line_put(&engine_note.line, name);
+        mmgr_line_put(&engine_note.line, " needs ");
+        mmgr_line_decimal(&engine_note.line, job->declared, 1u);
+        mmgr_line_put(&engine_note.line, " bytes on the device, and the pool of the run holds ");
+        mmgr_line_decimal(&engine_note.line, s_run_pool, 1u);
+        mmgr_line_put(&engine_note.line, ". Run it again from this part");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 0;
+    }
+    // the process already holds its pool. The job thus asks for no bytes past what the daemon measures
+    submit.declared = 0ULL;
     submit.grace_microseconds = RUN_JOB_GRACE_MICROSECONDS;
     submit.sweep_microseconds = RUN_JOB_SWEEP_MICROSECONDS;
     submit.error = &error;
@@ -336,18 +394,18 @@ static int run_job_submit(const char *name, const TreeRules *rules, const RunInp
             return 0;
         }
     }
-    job->total = job->declared + job->ticket.located;
+    job->total = job->ticket.located;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  tessera: ");
         mmgr_line_put(output_line, name);
         mmgr_line_put(output_line, " admitted, ");
         mmgr_line_decimal(output_line, job->ticket.granted, 1u);
-        mmgr_line_put(output_line, " bytes reserved; it declared ");
+        mmgr_line_put(output_line, " bytes reserved; the ");
         mmgr_line_decimal(output_line, job->declared, 1u);
-        mmgr_line_put(output_line, " over the ");
+        mmgr_line_put(output_line, " bytes it needs are in the ");
         mmgr_line_decimal(output_line, job->ticket.located, 1u);
-        mmgr_line_put(output_line, " its process allocated as it requested");
+        mmgr_line_put(output_line, " its process occupied as it requested");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -356,6 +414,10 @@ static int run_job_submit(const char *name, const TreeRules *rules, const RunInp
 
 static void run_job_release(const char *name, RunJob *job)
 {
+    // the cells that the part keeps go with its job, and the next part finds the pool empty
+    sort_release();
+    scan_release();
+    engine_resident_release();
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     if ((job->client == NULL) || (tessera_job_release(job->client, &job->ticket, &error) != 0L))
@@ -379,7 +441,7 @@ static void run_job_release(const char *name, RunJob *job)
         mmgr_line_put(output_line, " released, peak ");
         mmgr_line_decimal(output_line, job->ticket.last_peak, 1u);
         mmgr_line_put(output_line, " bytes");
-        mmgr_line_put(output_line, (job->ticket.last_peak > job->total) ? ", more than it declared" : "");
+        mmgr_line_put(output_line, (job->ticket.last_peak > job->total) ? ", more than it held as it requested" : "");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -1546,7 +1608,8 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "    mutual: ");
-        mmgr_line_decimal(output_line, link_counts()->mutual_alone + link_counts()->mutual_split + link_counts()->mutual_empty, 1u);
+        mmgr_line_decimal(output_line,
+                          link_counts()->mutual_alone + link_counts()->mutual_split + link_counts()->mutual_empty, 1u);
         mmgr_line_put(output_line, " cells, one survivor ");
         mmgr_line_decimal(output_line, link_counts()->mutual_alone, 1u);
         mmgr_line_put(output_line, ", several ");
@@ -2283,7 +2346,18 @@ int program_main(int argc, char **argv)
     }
     if ((s_ingest != 0u) || (device_parts != 0u))
     {
-        (void)platform_device_storage_taken();
+        // a pool that the device refuses stops the run before its first job
+        if (!run_pool_taken(&inputs))
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  the device cannot meet the pool of the run, ");
+            mmgr_line_decimal(&engine_note.line, s_run_pool, 1u);
+            mmgr_line_put(&engine_note.line, " bytes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+            return 2;
+        }
     }
     else
     {
@@ -2297,7 +2371,7 @@ int program_main(int argc, char **argv)
     if (s_ingest != 0u)
     {
         RunJob job;
-        if (!run_job_submit("ingest", &rules, &inputs, 1, 1, 0, 0, &job))
+        if (!run_job_submit("ingest", &rules, &inputs, RUN_INGEST_CELLS, &job))
         {
             return 2;
         }
@@ -2336,17 +2410,8 @@ int program_main(int argc, char **argv)
         }
         RunJob job;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &job, .bytes = sizeof(job), .val = 0);
-        // iapx-prove lowers every lattice to prove it and allocates none of its own on the device. Schedule reads only
-        // the heads, and fingerprint only flattened.iapx. Neither lowers one; the sort reads only .points and .drift,
-        // and allocates no lattice and lowers none
-        const int lattice = (part != RUN_IAPX_PROVE) && (part != RUN_SORT);
-        const int tower = (part != RUN_SCHEDULE) && (part != RUN_FINGERPRINT) && (part != RUN_SORT);
-        // the scan alone drifts its frames through shift_agreement, and the sort alone gates its frame pairs
-        const int drift = part == RUN_SCAN;
-        const int gate = part == RUN_SORT;
         const int host = run_part_host(part);
-        if ((host == 0) &&
-            !run_job_submit(RUN_PART_NAMES[part], &rules, &inputs, lattice, tower, drift, gate, &job))
+        if ((host == 0) && !run_job_submit(RUN_PART_NAMES[part], &rules, &inputs, run_part_cells(part), &job))
         {
             failures = 1;
         }

@@ -205,12 +205,7 @@ examples/cell_tracking/src/faces/faces.h	10
 examples/cell_tracking/src/faces/faces_find.cu	14
 examples/cell_tracking/src/output/output.h	8
 examples/cell_tracking/src/output/output_graph.cu	27
-examples/cell_tracking/src/peaks/hessian.cu	4
-examples/cell_tracking/src/peaks/hessian.h	3
 examples/cell_tracking/src/run_cfg/cell_tracking_run_cfg.cu	15
-examples/cell_tracking/src/scan/cell_tracking_scan.cu	5
-examples/cell_tracking/src/scan/drift.cu	1
-examples/cell_tracking/src/scan/drift.h	1
 examples/cell_tracking/src/slide/slide_score.cu	2
 examples/cell_tracking/src/sort/sort.h	14
 examples/cell_tracking/src/sort/sort_link.cu	29
@@ -738,7 +733,6 @@ utils/maint/who/who_table.sh	1
 utils/test/examples/c/cell_tracking/check_test.c	47
 utils/test/examples/c/cell_tracking/check_test.sh	3
 utils/test/examples/cu/cell_tracking/faces_test.cu	23
-utils/test/examples/cu/cell_tracking/hessian_test.cu	9
 utils/test/examples/cu/cell_tracking/peaks_test.cu	7
 utils/test/examples/cu/cell_tracking/sort_test.cu	39
 utils/test/examples/python/cell_tracking/score_metric_test.py	4

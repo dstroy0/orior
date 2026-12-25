@@ -470,6 +470,22 @@ int tower_lower_stage_agreed(const TowerLowerJobRequest *request, const TowerSta
     return ok;
 }
 
+extern "C" unsigned long long tower_job_bytes(unsigned long long lanes, int compared)
+{
+    // past 2^60 lanes the cells of the ints alone pass 2^62 bytes, and the call gives 0 before the sum can wrap
+    if ((lanes == 0ULL) || (lanes > (1ULL << 60u)))
+    {
+        return 0ULL;
+    }
+    const unsigned long long ints = platform_cell_bytes(lanes * sizeof(int));
+    const unsigned long long samples = platform_cell_bytes(lanes * sizeof(unsigned short));
+    const unsigned long long job =
+        platform_cell_bytes((sizeof(TowerLowerJob) > sizeof(TowerLiftJob)) ? sizeof(TowerLowerJob)
+                                                                           : sizeof(TowerLiftJob));
+    return (2ULL * ints) + ((compared != 0) ? (2ULL * samples) : samples) +
+           platform_cell_bytes(sizeof(TowerLowerAnswer)) + job;
+}
+
 extern "C" long tower_lower_job(const TowerLowerJobRequest *request)
 {
     if ((request == NULL) || (request->error == NULL))

@@ -50,6 +50,12 @@ extern "C"
 
     long tower_lower_job(const TowerLowerJobRequest *request);
 
+    // The device bytes that a lift or a lower takes at max over a lattice of `lanes` values with no edges. They are the
+    // crystal and the scratch as ints, and the samples that cross in or out. Where `compared` is 1, they also hold the
+    // lanes that the lower compares, or the values that the lift takes in place of lanes. Each cell counts as
+    // platform_cell_bytes counts it. 0 for no lanes, or for a count past 2^60
+    unsigned long long tower_job_bytes(unsigned long long lanes, int compared);
+
 #ifdef __cplusplus
 }
 #endif

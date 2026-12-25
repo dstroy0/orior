@@ -26,11 +26,17 @@ typedef struct
     const FlattenOrders *orders;
     EngineError *error;
     // The bodies of a frame that the max tree's room holds, taken once before the frames run. 0 holds one body at each
-    // voxel of the largest view, which every frame fits. A frame that counts more than a smaller room is refused
+    // voxel of the largest view, which every frame fits. The call refuses a frame that counts more than a smaller room
     unsigned long long body_room;
 } FlattenSetRequest;
 
 int flatten_set(const FlattenSetRequest *request);
+
+// The device bytes that flatten_set holds at max for the request. They are the load of its largest lattice, and the
+// residual and the max tree of its largest view with the room of its bodies. They are also the magnitudes of a frame
+// that fills that room. The call reads the heads of the samples. 0 where a head or the orders do not read, with
+// request->error set
+unsigned long long flatten_set_bytes(const FlattenSetRequest *request);
 
 // A flattened set. `orders` holds the orders of each sample. `offset_halves` holds the residual place of each sample
 // for each axis in half voxels, three for each sample, as engine_residual gives it. That is -1 on an axis whose smooth

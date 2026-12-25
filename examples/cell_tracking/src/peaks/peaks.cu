@@ -104,6 +104,24 @@ static void peaks_cells_given(PeaksCells *cells)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = sizeof(*cells), .val = 0);
 }
 
+extern "C" unsigned long long peaks_most(unsigned int depth, unsigned int height, unsigned int width)
+{
+    return (((unsigned long long)depth + 1ULL) / 2ULL) * (((unsigned long long)height + 1ULL) / 2ULL) *
+           (((unsigned long long)width + 1ULL) / 2ULL);
+}
+
+extern "C" unsigned long long peaks_bytes(unsigned int depth, unsigned int height, unsigned int width,
+                                          unsigned int limbs)
+{
+    const unsigned long long voxels = (unsigned long long)depth * height * width;
+    const unsigned long long most = peaks_most(depth, height, width);
+    // the scan of the flags gives its cells back before the call takes the cells of the points
+    const unsigned long long scanned = platform_device_scanned_bytes(voxels, sizeof(unsigned int));
+    const unsigned long long points = platform_cell_bytes(most * sizeof(unsigned int)) +
+                                      platform_cell_bytes(most * limbs * sizeof(unsigned int));
+    return (2ULL * platform_cell_bytes(voxels * sizeof(unsigned int))) + ((scanned > points) ? scanned : points);
+}
+
 extern "C" long peaks_find(const PeaksRequest *request)
 {
     if ((request == NULL) || (request->device_residual == NULL) || (request->depth == 0u) || (request->height == 0u) ||

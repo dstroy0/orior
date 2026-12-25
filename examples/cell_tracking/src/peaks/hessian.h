@@ -24,8 +24,8 @@ extern "C"
 #define HESSIAN_FACE_X_LOW 0x10u
 #define HESSIAN_FACE_X_HIGH 0x20u
 
-    // a difference is defined when every axis it reads has neither of its faces cutting the point's neighborhood. An
-    // undefined one is written as zero limbs, and the point's faces specify which ones they are
+    // The device defines a difference where no face of an axis that it reads cuts the point's neighborhood. It writes
+    // each other difference as zero limbs, and the point's faces specify which ones they are
     typedef struct
     {
         const unsigned int *device_residual;
@@ -42,6 +42,16 @@ extern "C"
     // each difference is limbs + 1 limbs wide, two's complement; `differences` contains count * HESSIAN_ENTRIES of
     // them, point-major, then entry, then limb. Returns the count, or HESSIAN_ERROR
     long hessian_find(const HessianRequest *request);
+
+    // the device bytes that `count` points take with a residual of `limbs` limbs
+    unsigned long long hessian_bytes(unsigned long long count, unsigned int limbs);
+
+    // The cells of hessian_bytes, taken once for `count` points. hessian_find takes them at its own count where they
+    // hold fewer. A job of several frames calls this first, with its most points. 1, or 0 where the pool refuses them
+    int hessian_points_taken(unsigned long long count, unsigned int limbs);
+
+    // gives back the cells that hessian_find keeps between calls
+    void hessian_release(void);
 
 #ifdef __cplusplus
 }

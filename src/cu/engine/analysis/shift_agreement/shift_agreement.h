@@ -46,6 +46,9 @@ extern "C"
     SHIFT_AGREEMENT_EXPORT unsigned long long shift_agreement_reserve_bytes(unsigned int axes,
                                                                             const unsigned int *extents);
 
+    // gives back the cells of the words and of the transform volumes. The process keeps the tables
+    SHIFT_AGREEMENT_EXPORT void shift_agreement_release(void);
+
 #ifdef __cplusplus
 }
 #endif

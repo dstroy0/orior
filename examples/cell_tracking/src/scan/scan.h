@@ -27,6 +27,14 @@ extern "C"
 
     long scan_set(const ScanRequest *request);
 
+    // The device bytes that scan_set holds at max for the request. They are the load of its largest lattice, and for
+    // the largest view the residual, the peaks, the Hessian and the drift. The call reads the heads of the samples. 0
+    // where a head does not read, with request->error set
+    unsigned long long scan_set_bytes(const ScanRequest *request);
+
+    // gives back what the scan keeps on the device between calls
+    void scan_release(void);
+
 #ifdef __cplusplus
 }
 #endif

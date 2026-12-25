@@ -1,16 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 //
-// The scan's hessian, faces and drift (cell_tracking/src/peaks/hessian and cell_tracking/src/scan/drift). Every voxel
-// of a drawn exact residual is taken as a point, in descending order. The device's six second differences are checked
-// against the exact integer library's at 1, 9, 10 and 12 limbs. The fields mix zeros, small and half-width values of
-// both signs, and the max and least values each width represents. Each point's faces are checked against the host's,
-// and a difference whose axes meet a face is zero. The frame's positive set, packed on the device, is the host's bit
-// for bit, with its count. The drift's weights are sigma squared, sigma being the voxel's size over the sizes' greatest
-// common divisor; for voxel_pm 1625000, 406250, 406250 they are 16, 1, 1. The engine's drift on the device
-// (shift_agreement_run) equals its host oracle (shift_agreement_host) in lag, agreement, padding and every count, frame
-// after frame as the scan calls it, and both find a drawn set's known shift. Malformed requests error. The test is one
-// job on the device's tessera daemon, submitted before its first device work.
+// The scan's hessian, faces and drift (cell_tracking/src/peaks/hessian and cell_tracking/src/scan/drift).
+//
+// The test takes every voxel of a drawn exact residual as a point, in descending order. It compares the device's six
+// second differences with the exact integer library's at 1, 9, 10 and 12 limbs. The fields mix zeros, small and
+// half-width values of both signs, and the max and least values each width represents. Each point's faces are the
+// host's, and a difference whose axes meet a face is zero. The device packs the frame's positive set. The set and its
+// count are the host's, bit for bit.
+//
+// The drift's weights are sigma squared, and sigma is the voxel's size over the sizes' greatest common divisor. For
+// voxel_pm 1625000, 406250, 406250 they are 16, 1, 1. The engine's drift on the device (shift_agreement_run) equals its
+// host oracle (shift_agreement_host). They agree in lag, agreement, padding and every count, frame after frame as the
+// scan calls it. Both find a drawn set's known shift.
+//
+// Malformed requests error. The test is one job on the device's tessera daemon, submitted before its first device work.
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
@@ -31,25 +35,11 @@
 
 #define HESSIAN_TEST_VOXELS_MAX (16u * 32u * 32u)
 
-// the engine's drift pads each axis to a power of two at least twice its extent less one: 32 x 64 x 64 at the widest
-#define HESSIAN_TEST_PADDED_MAX (32u * 64u * 64u)
-
-// the volumes the engine's drift stores on the device
-#define HESSIAN_TEST_DRIFT_VOLUMES 4ULL
-
 #define HESSIAN_TEST_CHAINS 5u
 
 #define HESSIAN_TEST_FRAMES 4u
 
 #define HESSIAN_TEST_DENSITIES 8ULL
-
-// the max the test puts on the device at once: the residual, the points, their faces and differences, the drift's
-// volumes, and the positive sets
-#define HESSIAN_TEST_DECLARED                                                                                          \
-    (((unsigned long long)HESSIAN_TEST_VOXELS_MAX *                                                                    \
-      (HESSIAN_TEST_LIMBS_MAX + 2ULL + (HESSIAN_ENTRIES * (HESSIAN_TEST_LIMBS_MAX + 1ULL))) * sizeof(unsigned int)) +  \
-     (HESSIAN_TEST_DRIFT_VOLUMES * HESSIAN_TEST_PADDED_MAX * sizeof(unsigned int)) +                                   \
-     (4ULL * DRIFT_WORDS(HESSIAN_TEST_VOXELS_MAX) * sizeof(unsigned long long)))
 
 static_assert(ORIOR_EXACT_LIMBS > HESSIAN_TEST_LIMBS_MAX,
               "hessian_test: the exact integer must fit the widest difference, one limb past the widest residual");
@@ -159,8 +149,8 @@ static unsigned int hessian_test_faces(const HessianTestField *field, unsigned i
     return faces;
 }
 
-// the host's difference at a voxel, through the exact integer library. Returns 1 where it is defined, 0 where a face
-// makes it undefined, and -1 where the library could not represent it
+// the host's difference at a voxel, through the exact integer library. Returns 1 where the library defines it, 0 where
+// a face makes it undefined, and -1 where the library could not represent it
 static int hessian_test_expected(const HessianTestField *field, unsigned int voxel, unsigned int entry,
                                  unsigned int faces, OriorExactInteger *sum)
 {
@@ -380,7 +370,7 @@ static size_t hessian_test_padded_total(const unsigned int extents[3])
     return total;
 }
 
-// the device's drift and the host's on one pair, compared whole; the device's lag is left in `lag`
+// the device's drift and the host's on one pair, compared whole. The device's lag goes in `lag`
 static int hessian_test_agree(const unsigned int extents[3], const unsigned int weights[3],
                               const unsigned long long *before, const unsigned long long *after, int lag[3])
 {
@@ -514,8 +504,8 @@ static void hessian_test_known_shift(SimResults *results)
     platform_cell_released(after, platform_place_g_program_owner);
 }
 
-// the engine's drift retains its last transform and reuses it when the next pair's first set is the last pair's second;
-// here the extents change while the padding and the word count stay the same
+// The engine's drift retains its last transform. It uses the transform again when the next pair's first set is the last
+// pair's second. Here the extents change while the padding and the word count stay the same
 static void hessian_test_retained(SimResults *results)
 {
     const unsigned int first[3] = {5u, 7u, 8u};
@@ -614,12 +604,27 @@ static void hessian_test_errors(SimResults *results)
     platform_device_given(device, platform_place_g_program_owner);
 }
 
+// The most bytes that the test has on the device at once, from the calls that take them. They are the residual and the
+// cells of the hessian, of the positive sets and of the drift
+static unsigned long long hessian_test_declared(void)
+{
+    const unsigned int widest[ENGINE_AXES] = {16u, 32u, 32u};
+    static_assert((16u * 32u * 32u) == HESSIAN_TEST_VOXELS_MAX, "hessian_test: the widest extent has the most voxels");
+    return platform_cell_bytes((unsigned long long)HESSIAN_TEST_VOXELS_MAX * HESSIAN_TEST_LIMBS_MAX *
+                               sizeof(unsigned int)) +
+           hessian_bytes(HESSIAN_TEST_VOXELS_MAX, HESSIAN_TEST_LIMBS_MAX) + drift_bytes(HESSIAN_TEST_VOXELS_MAX) +
+           shift_agreement_reserve_bytes(ENGINE_AXES, widest);
+}
+
 int program_main(int count, char **arguments)
 {
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
-    const int admitted = sim_job_submit(&results, "hessian_test", count, arguments, HESSIAN_TEST_DECLARED);
+    const int admitted = sim_job_submit(&results, "hessian_test", count, arguments, hessian_test_declared());
+    // a cell that grows between two calls leaves a hole, and thus the hessian takes its cells once at their most
+    const int taken = (admitted != 0) && (hessian_points_taken(HESSIAN_TEST_VOXELS_MAX, HESSIAN_TEST_LIMBS_MAX) != 0);
+    sim_check(&results, taken, "the pool of the device holds the hessian at its most points and its widest limbs");
     for (unsigned int width_at = 0u; (admitted != 0) && (width_at < HESSIAN_TEST_WIDTHS); width_at += 1u)
     {
         hessian_test_fields(&results, width_at);

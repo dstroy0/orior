@@ -244,6 +244,11 @@ extern "C" unsigned long long shift_agreement_reserve_bytes(unsigned int axes, c
     return volumes + tables + platform_cell_bytes(entries * sizeof(unsigned int));
 }
 
+extern "C" void shift_agreement_release(void)
+{
+    release_volumes(&s_volumes_resident);
+}
+
 extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
 {
     if ((args == NULL) || (args->before == NULL) || (args->after == NULL) || (args->axes == 0u) ||

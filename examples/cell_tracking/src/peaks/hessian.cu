@@ -18,8 +18,8 @@ typedef struct
 
 static HessianResident s_hessian_resident;
 
-// adds a term of `limbs` limbs into a sum of limbs + 1, the term widened by its sign; `flip` is 0 to add the term and
-// all ones to take it away, since sum - term is sum + ~term + 1
+// Adds a term of `limbs` limbs into a sum of limbs + 1. The sign of the term widens it. `flip` is 0 to add the term,
+// and all ones to take it away, since sum - term is sum + ~term + 1
 #if defined(__CUDACC__)
 __device__ static void hessian_add(unsigned int *sum, const unsigned int *term, unsigned int limbs, unsigned int flip)
 {
@@ -49,7 +49,7 @@ PLATFORM_DEVICE_KERNEL(hessian_kernel, const unsigned int *residual, unsigned in
     {
         return;
     }
-    // the thread is below count * 6. Its point is below count and its entry below 6, each fitting unsigned int
+    // the thread is below count * 6. Its point is below count and its entry below 6. Each fits unsigned int
     const unsigned int point = (unsigned int)(thread / HESSIAN_ENTRIES);
     const unsigned int entry = (unsigned int)(thread % HESSIAN_ENTRIES);
     const unsigned int plane = height * width;
@@ -81,7 +81,7 @@ PLATFORM_DEVICE_KERNEL(hessian_kernel, const unsigned int *residual, unsigned in
     {
         return;
     }
-    // an axis with neither face cutting has a neighbor on both sides. Every index read is inside the frame
+    // an axis that neither face cuts has a neighbor on both sides. Every index read is inside the frame
     if (entry < 3u)
     {
         const unsigned int step = stride[first];
@@ -129,6 +129,27 @@ static int hessian_reserve(size_t count, size_t words)
     return ok;
 }
 
+extern "C" unsigned long long hessian_bytes(unsigned long long count, unsigned int limbs)
+{
+    const unsigned long long wide = (unsigned long long)limbs + 1ULL;
+    return (2ULL * platform_cell_bytes(count * sizeof(unsigned int))) +
+           platform_cell_bytes(count * HESSIAN_ENTRIES * wide * sizeof(unsigned int));
+}
+
+extern "C" int hessian_points_taken(unsigned long long count, unsigned int limbs)
+{
+    return hessian_reserve((size_t)count, (size_t)(count * HESSIAN_ENTRIES * ((unsigned long long)limbs + 1ULL)));
+}
+
+extern "C" void hessian_release(void)
+{
+    HessianResident *const resident = &s_hessian_resident;
+    platform_device_given(resident->differences, platform_place_g_program_owner);
+    platform_device_given(resident->faces, platform_place_g_program_owner);
+    platform_device_given(resident->voxels, platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
+}
+
 extern "C" long hessian_find(const HessianRequest *request)
 {
     if ((request == NULL) || (request->device_residual == NULL) || (request->depth == 0u) || (request->height == 0u) ||
@@ -164,7 +185,7 @@ extern "C" long hessian_find(const HessianRequest *request)
     int ok = hessian_reserve((size_t)count, words) &&
              (platform_device_crossed_into(resident->voxels, request->voxels, (size_t)count * sizeof(unsigned int)));
     const unsigned long long threads = count * HESSIAN_ENTRIES;
-    // the count is below 2^31. Its threads are below 6 * 2^31 and its blocks below 2^26, fitting unsigned int
+    // the count is below 2^31. Its threads are below 6 * 2^31 and its blocks below 2^26. Both fit unsigned int
     const unsigned int blocks = (unsigned int)((threads + HESSIAN_THREADS - 1ULL) / HESSIAN_THREADS);
     if (ok != 0)
     {

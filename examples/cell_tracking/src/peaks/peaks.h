@@ -26,6 +26,13 @@ extern "C"
 
     long peaks_find(const PeaksRequest *request);
 
+    // The most peaks of a view. A peak is above each of its 26 neighbors, or equal to it at the lower voxel. Two peaks
+    // are thus never neighbors, and each block of 2 x 2 x 2 voxels holds at max one
+    unsigned long long peaks_most(unsigned int depth, unsigned int height, unsigned int width);
+
+    // the device bytes that peaks_find takes at max for a view with a residual of `limbs` limbs
+    unsigned long long peaks_bytes(unsigned int depth, unsigned int height, unsigned int width, unsigned int limbs);
+
 #ifdef __cplusplus
 }
 #endif

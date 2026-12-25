@@ -8,6 +8,7 @@
 #include "../../../../../includes/file_defs/krep/krep.h"
 #include "../../analysis/cycle/cycle.h"
 #include "../../engine.h"
+#include "../../../../../includes/codecs/tower/tower_device.h"
 #include "../../../../../includes/tessera/tessera_job.h"
 #include "../max_tree/max_tree.h"
 
@@ -282,6 +283,66 @@ static int flatten_orders(const FlattenSetRequest *request, FlattenOrders *order
     return ok;
 }
 
+unsigned long long flatten_set_bytes(const FlattenSetRequest *request)
+{
+    if ((request == NULL) || (request->error == NULL) || (request->count == 0u))
+    {
+        return 0ULL;
+    }
+    EngineError *const error = request->error;
+    FlattenOrders *const orders = (FlattenOrders *)platform_cell_taken(
+        ((size_t)request->count + 1u) * sizeof(FlattenOrders), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok =
+        FLATTEN_CHECK(orders != NULL, &orders, error, ENGINE_ERROR_RESOURCE) && flatten_orders(request, orders, error);
+    unsigned int largest[3] = {0u, 0u, 0u};
+    unsigned int max_frames = 0u;
+    unsigned long long lanes = 0ULL;
+    // the planes of the unit sweep grow with the orders. The widest sample gives them, at the largest view
+    for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
+    {
+        unsigned int header[4] = {0u, 0u, 0u, 0u};
+        ok = flatten_header(request->set, request->names[sample], header, error);
+        for (unsigned int axis = 0u; ok && (axis < 3u); axis += 1u)
+        {
+            largest[axis] = (header[axis + 1u] > largest[axis]) ? header[axis + 1u] : largest[axis];
+        }
+        max_frames = (header[0] > max_frames) ? header[0] : max_frames;
+        const unsigned long long held = (unsigned long long)header[0] * header[1] * header[2] * header[3];
+        lanes = (held > lanes) ? held : lanes;
+    }
+    unsigned long long residual = 0ULL;
+    for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
+    {
+        EngineResidualRequest widest;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
+        widest.depth = largest[0];
+        widest.height = largest[1];
+        widest.width = largest[2];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = widest.smooth_orders, .src = orders[sample].smooth,
+                   .bytes = sizeof(widest.smooth_orders));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = widest.background_orders, .src = orders[sample].background,
+                   .bytes = sizeof(widest.background_orders));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = widest.comb, .src = orders[sample].comb,
+                   .bytes = sizeof(widest.comb));
+        widest.unit_sweep = ENGINE_RESIDUAL_BY_UNIT_SWEEP;
+        // the engine refuses orders past its limbs before it takes a cell for them
+        const unsigned long long bytes =
+            (engine_residual_limbs(&widest) <= ENGINE_RESIDUAL_LIMBS) ? engine_residual_bytes(&widest) : 0ULL;
+        residual = (bytes > residual) ? bytes : residual;
+    }
+    platform_cell_released(orders, platform_place_g_program_owner);
+    const size_t max_voxels = (size_t)largest[0] * largest[1] * largest[2];
+    if ((ok == 0) || (max_voxels == 0u))
+    {
+        return 0ULL;
+    }
+    MaxTreeLayout layout;
+    max_tree_layout(largest[0], largest[1], largest[2], max_frames, request->count, &layout);
+    const unsigned long long body_room = (request->body_room != 0ULL) ? request->body_room : max_voxels;
+    return tower_job_bytes(lanes, 0) + residual + max_tree_objects_bytes(max_voxels, (size_t)body_room) +
+           platform_cell_bytes((body_room + 1ULL) * layout.limbs * sizeof(unsigned int));
+}
+
 int flatten_set(const FlattenSetRequest *request)
 {
     if ((request == NULL) || (request->error == NULL))
@@ -348,8 +409,8 @@ int flatten_set(const FlattenSetRequest *request)
     // the set's as the code packs each frame
     unsigned int *magnitudes = NULL;
     size_t device_capacity = 0u;
-    // One frame's packed bodies on the host, and the bodies of every frame. Those grow across every sample. They thus go
-    // on the movable tier, a body of the layout's limbs each
+    // One frame's packed bodies on the host, and the bodies of every frame. Those grow across every sample. They thus
+    // go on the movable tier, a body of the layout's limbs each
     unsigned int *frame_bodies = NULL;
     PlatformArray gathered;
     platform_array_begun(&gathered, (unsigned long long)layout.limbs * sizeof(unsigned int),

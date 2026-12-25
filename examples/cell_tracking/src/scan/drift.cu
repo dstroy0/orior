@@ -21,7 +21,7 @@ typedef struct
 static DriftResident s_drift_resident;
 
 // one thread a voxel. Each warp's ballot is 32 bits of the set, which on a little-endian device are the low or high
-// half of its 64-bit word. Every thread of the warp votes, a thread past the frame voting no
+// half of its 64-bit word. Every thread of the warp votes, and a thread past the frame votes no
 PLATFORM_DEVICE_KERNEL(drift_pack_kernel, const unsigned int *residual, unsigned int voxels, unsigned int limbs,
                        unsigned int *halves, unsigned long long *positives)
 #if defined(__CUDACC__)
@@ -63,6 +63,20 @@ static int drift_reserve(size_t words)
         resident->word_capacity = (ok != 0) ? words : 0u;
     }
     return ok;
+}
+
+extern "C" unsigned long long drift_bytes(unsigned long long voxels)
+{
+    return platform_cell_bytes(sizeof(unsigned long long)) +
+           platform_cell_bytes(DRIFT_WORDS(voxels) * sizeof(unsigned long long));
+}
+
+extern "C" void drift_release(void)
+{
+    DriftResident *const resident = &s_drift_resident;
+    platform_device_given(resident->words, platform_place_g_program_owner);
+    platform_device_given(resident->positives, platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
 }
 
 extern "C" long drift_positive(const DriftPositiveRequest *request)
