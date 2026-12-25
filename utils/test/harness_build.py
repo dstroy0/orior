@@ -264,18 +264,33 @@ def cmd_source_analyze(a):
     return 0
 
 
+def device_folders(source):
+    """The folders of headers for a source of the device or of an example, as include words. A program of the device names
+    a header of the engine with no folder. The folders are each folder of the engine, the simulations, the codecs, the
+    period and tessera that holds a tracked header. An example gets its own folders too."""
+    if not (source.endswith(".cu") or source.startswith(("src/cu/", "examples/"))):
+        return []
+    tops = ["src/cu/engine", "src/sims/cu", "includes/codecs", "includes/file_defs/dicom", "includes/formats/dicom", "includes/period", "includes/tessera"]
+    parts = source.split("/")
+    if parts[0] == "examples":
+        tops.append("/".join(parts[:3]) if len(parts) > 3 else "/".join(parts[:2]))
+    listed = subprocess.run(["git", "-C", ROOT, "ls-files", "--", *("%s/**/*.h" % top for top in tops), *("%s/*.h" % top for top in tops)], capture_output=True, text=True, check=True)
+    return sorted({os.path.dirname(name) for name in listed.stdout.splitlines()})
+
+
 def cmd_source_syntax(a):
     """Each source checked by the compiler alone. A .cu or a .cpp source goes through the C++ compiler as host code with
     no device, as the build of its program gives it. EMBED_CALL leaves out each member that is zero, and so the C++
-    check gives no warning for that. The folders of a.include go to the compiler before its own. The errors print
-    before the warnings, and thus the bound of the text cuts no error."""
+    check gives no warning for that. The folders of a.include go to the compiler before those of device_folders. The
+    errors print before the warnings, and thus the bound of the text cuts no error."""
     status = 0
     warns = ["-W" + named for named in a.warn]
     folders = [word for folder in a.include for word in ("-I", os.path.join(ROOT, *folder.split("/")))]
     for source in a.sources:
         cxx = source.endswith((".cu", ".cpp"))
-        words = ["c++", "-std=c++20", "-DPLATFORM_DEVICE_ABSENT", "-Wno-missing-field-initializers", "-x", "c++"] if cxx else ["cc", "-std=c11"]
-        said = subprocess.run([*words, "-Wall", "-Wextra", *warns, "-fsyntax-only", *folders, *MMGR_FLAGS, *harness_unity.WINDOW_WORDS, os.path.join(ROOT, source)], capture_output=True, text=True, errors="replace")
+        own = [word for folder in device_folders(source.replace("\\", "/")) for word in ("-I", os.path.join(ROOT, *folder.split("/")))]
+        words = ["c++", "-std=c++20", "-DPLATFORM_DEVICE_ABSENT", "-D__CUDACC_VER_MAJOR__=0", "-D__CUDACC_VER_MINOR__=0", "-Wno-missing-field-initializers", "-x", "c++"] if cxx else ["cc", "-std=c11"]
+        said = subprocess.run([*words, "-Wall", "-Wextra", *warns, "-fsyntax-only", *folders, *own, *MMGR_FLAGS, *harness_unity.WINDOW_WORDS, os.path.join(ROOT, source)], capture_output=True, text=True, errors="replace")
         text = said.stdout + said.stderr
         if said.returncode == 0 and not text.strip():
             print("%s: clean" % source)

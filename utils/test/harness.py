@@ -15,6 +15,8 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
                                           `cli coverage report`.
 
     `harness.py run --at HASH`            the suites of orior as it was at a commit.
+    `harness.py run chain --only CHECK`   one check of the chain suite.
+    `harness.py run NAME --build-only`    a suite built and not started.
     `harness.py run --idle SECONDS`       a suite this long with no output and no new process is hung (1800; 0 never).
     `harness.py run --host | --device`    each job on the host, with the suites that measure the device left out. Or
                                           each job on the device, which says to run with --host on a machine with none.
@@ -727,6 +729,14 @@ def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=
     return name, status, checks, failed, rc, log, secs
 
 
+def script_reads(e, setting, root=ROOT):
+    """Whether the script of one env reads `setting` from its environment. A suite under WSL gets no environment."""
+    if under_wsl(e) or not e.get("script"):
+        return False
+    with open(os.path.join(root, *e["script"].split("/")), encoding="utf-8") as script:
+        return ("${%s:-}" % setting) in script.read()
+
+
 def script_report(path, results, secs):
     failed = sum(1 for r in results if r[1] not in ("PASS", "NOT RUN"))
     md = [
@@ -773,6 +783,17 @@ def cmd_run(a):
     if missing:
         print("not a suite in utils/test/test_matrix.json: " + " ".join(missing))
         return 1
+    # A setting of the run reaches a suite only where its script reads it. A script that does not read it would run whole
+    for wanted, setting in ((a.only, "CHAIN_ONLY"), (a.build_only, "HARNESS_BUILD_ONLY")):
+        unread = [n for n in names if wanted and not script_reads(table[n], setting, root)]
+        if unread:
+            print("error: nothing ran, the script of each of these suites does not read %s: %s" % (setting, " ".join(unread)))
+            return 1
+        os.environ.pop(setting, None)
+    if a.only:
+        os.environ["CHAIN_ONLY"] = " ".join(a.only)
+    if a.build_only:
+        os.environ["HARNESS_BUILD_ONLY"] = "1"
     os.makedirs(script_build, exist_ok=True)
     # A coverage run builds each suite with gcov's counters (includes/platform/platform.sh). Each program writes a
     # stream of its counts into the folder that ORIOR_GCOV_STREAMS names, and tessera_run gives each job this
@@ -913,6 +934,8 @@ def build_parser():
     p.add_argument("--idle", type=int, default=IDLE_SECONDS, metavar="SECONDS", help="end a suite this long with no output and no new process once admitted (0: never)")
     p.add_argument("--coverage", action="store_true", help="build each suite with GCC's counters and merge their counts into the .gcda that `cli coverage report` reads")
     place = p.add_mutually_exclusive_group()
+    p.add_argument("--only", action="append", default=[], metavar="CHECK", help="run this check of the suite alone, once for each check (chain)")
+    p.add_argument("--build-only", action="store_true", help="build the programs of the suite and start none of them (interface_sass)")
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)

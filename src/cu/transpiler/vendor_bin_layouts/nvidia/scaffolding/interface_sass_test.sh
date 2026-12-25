@@ -142,6 +142,11 @@ CARRIED=(--carrier "$CARRIER" --faulted "$TABLE/$FIRST.faulted.txt" --gated gate
     --cross "$CROSS" "$(type -P nvdisasm)" "SM${FIRST#sm_}" airlock.md gated.txt)
 source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
 qry_writer_built "$OUT"
+# With harness.py run interface_sass --build-only, the script stops here, before it starts a program
+if [ -n "${HARNESS_BUILD_ONLY:-}" ]; then
+    echo "  not run: the programs are built, and the run asked for the build alone"
+    exit 0
+fi
 run_started "$OUT/qry"
 
 # SASS_PATTERN names the sass folder of an earlier run. The probe asks the part how it loops against those cubins and
