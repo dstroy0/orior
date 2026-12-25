@@ -50,7 +50,7 @@ case "$(uname -s)" in
     *)
         C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 "${INCLUDES[@]}") ;;
 esac
-shared_objects_built C_WORDS "$MODULE"/max_tree_{build,nodes,pairs}.c \
+shared_objects_built C_WORDS "$MODULE"/max_tree{,_pairs}.c \
     "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" "${FILE_DEFS_LINEA[@]}" \
     "$TEST"/max_tree_levels_test_{draw,agree}.c || exit 1
 OBJECTS=("${SHARED_OBJECTS[@]}")

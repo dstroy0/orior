@@ -104,7 +104,7 @@ done
 # the interface, which runs nvcc and cuobjdump for the tool
 for source in "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c \
     "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_class.c" \
-    "$TOP/src/cu/transpiler/lstar/interface/interface.c" "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" \
+    "$TOP/src/cu/transpiler/lstar/interface/lstar_interface.c" "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" \
     "${PLATFORM_PROBE[@]}"; do
     object="$OBJECT_OUT/$(printf '%s' "${source#"$TOP"/}" | tr '/' '_').o"
     if stale "$source" "$object"; then
