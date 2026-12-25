@@ -132,4 +132,12 @@ WindowStatus window_status_read(const GuiWindowCtx *args);
 // first, and the frame keeps both as its base (window.c)
 void window_theme_image_draw(const GuiWindowCtx *args);
 
+// the lines the editor shows, with the fraction of the last
+float window_on_screen(const GuiWindowCtx *args);
+
+// The tabs are in one side_menu, and the tabs row is a window on it. Along the row's scrollbar: the side_menu's
+// width, the row's width and the pixels of the side_menu left of the row. The column down the side counts the same
+// along its height
+void window_tabs_bar_numbers(const GuiWindowCtx *args);
+
 #endif

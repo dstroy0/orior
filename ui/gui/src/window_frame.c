@@ -263,3 +263,25 @@ void window_theme_image_draw(const GuiWindowCtx *args)
                    .percent = theme->image_share);
     }
 }
+
+// the lines the editor shows, with the fraction of the last
+float window_on_screen(const GuiWindowCtx *args)
+{
+    const int line_height = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE,
+                                       .scale = args->window_read->frame.scale);
+    return (line_height > 0) ? (float)args->window_read->frame.editor.height / (float)line_height : 0.0f;
+}
+
+// The tabs are in one side_menu, and the tabs row is a window on it. Along the row's scrollbar: the side_menu's
+// width, the row's width and the pixels of the side_menu left of the row. The column down the side counts the same
+// along its height
+void window_tabs_bar_numbers(const GuiWindowCtx *args)
+{
+    const WindowWindow *const window = args->window_read;
+    const int whole = EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .frame = &window->frame);
+    const int width = window->frame.tabs_down ? window->frame.tabs.height : window->frame.tabs.width;
+    // each count is 0 or more, and the change to unsigned retains its value
+    *args->total_out = (whole > 0) ? (unsigned long long)whole : 0ULL;
+    *args->displayed_out = (width > 0) ? (unsigned long long)width : 0ULL;
+    *args->first_out = (window->frame.tabs_left > 0) ? (unsigned long long)window->frame.tabs_left : 0ULL;
+}
