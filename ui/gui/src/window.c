@@ -114,6 +114,7 @@
 #include "theme_image.h"
 #include "window_frame.h"
 #include "window_ground.h"
+#include "window_hits.h"
 #include "window_internal.h"
 #include "window_menus.h"
 #include "window_panes.h"
@@ -238,7 +239,6 @@ static void window_quick_chosen(const GuiWindowCtx *args);
 static void window_hand_track(const GuiWindowCtx *args);
 static void window_glide_step(const GuiWindowCtx *args);
 static int window_pointer_drive(const GuiWindowCtx *args);
-static void window_hit_read(const GuiWindowCtx *args);
 static void window_pointer_track(const GuiWindowCtx *args);
 static void window_menus_away(const GuiWindowCtx *args);
 static unsigned int window_terminal_hit(const GuiWindowCtx *args);
@@ -2521,6 +2521,11 @@ static Work *window_work_here(const GuiWindowCtx *args)
     return (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &args->window->work;
 }
 
+const Work *window_work_read(const GuiWindowCtx *args)
+{
+    return (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &args->window_read->work;
+}
+
 // the part `at` in a window of its own, or none where `at` is CLI_VIEW_FLOATED_TOOL
 static void window_floated_part_set(const GuiWindowCtx *args)
 {
@@ -4661,8 +4666,6 @@ static void window_notebook_follow(const GuiWindowCtx *args)
 // The window's own pointer, which a command drives, and the shape of the pointer. It also finds
 // what the pixel under the pointer is on.
 
-EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args);
-
 // The input `input` put last on the queue of the inputs the window's own pointer drives. The view's thread takes them
 // as the system's own after the step. Returns 1, or 0 where the queue is full
 EMBED_INLINE int window_driven_put(const GuiWindowCtx *args)
@@ -5063,326 +5066,6 @@ static int window_pointer_drive(const GuiWindowCtx *args)
                          .input = &(Input){.type = INPUT_MENU, .x = x, .y = y, .button = button});
     }
     return 1;
-}
-
-// What the pixel at x, y is on, written into `hit`: its hit, and its place among the rows. In the editor, it is its row
-// and cell
-static void window_hit_read(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window_read;
-    GuiWindowHit *const input = args->hit;
-    const int x = args->x;
-    const int y = args->y;
-    input->hit = CLI_HIT_NONE;
-    input->x = x;
-    input->y = y;
-    if (EMBED_CALL(gui_suggest_x.row_at, GuiSuggestXCfg, .suggest_read = &window->suggest, .x = x, .y = y,
-                   .at = &input->index))
-    {
-        input->hit = CLI_HIT_SUGGEST_ROW;
-        return;
-    }
-    if (EMBED_CALL(gui_suggest_x.holds, GuiSuggestXCfg, .suggest_read = &window->suggest, .x = x, .y = y))
-    {
-        input->hit = CLI_HIT_SUGGEST_LIST;
-        return;
-    }
-    if (EMBED_CALL(gui_hover_x.holds, GuiHoverXCfg, .hover_read = &window->hover, .x = x, .y = y))
-    {
-        input->hit = CLI_HIT_HOVER_BOX;
-        return;
-    }
-    if (EMBED_CALL(gui_signature_x.holds, GuiSignatureXCfg, .signature_read = &window->signature, .x = x, .y = y))
-    {
-        input->hit = CLI_HIT_SIGNATURE_BOX;
-        return;
-    }
-    if (EMBED_CALL(gui_change_peek.hit, GuiChangePeekCfg, .x = x, .y = y, .action_out = &input->index))
-    {
-        input->hit = CLI_HIT_CHANGE_PEEK;
-        return;
-    }
-    if (EMBED_CALL(gui_reference_peek.hit, GuiReferencePeekCfg, .x = x, .y = y, .action_out = &input->level,
-                   .row_out = &input->index))
-    {
-        input->hit = CLI_HIT_REFERENCE_PEEK;
-        return;
-    }
-    input->hit =
-        EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = &window->menubar, .scale = window->frame.scale,
-                   .x = x, .y = y, .level = &input->level, .index = &input->index);
-    if (input->hit != CLI_HIT_NONE)
-    {
-        return;
-    }
-    // a tool of the bar's, before the controls
-    input->index = EMBED_CALL(window_top_menu.tools_hit, TopMenuCfg, .frame = &window->frame, .x = x, .y = y);
-    if (input->index < s_top_menu_tools_count)
-    {
-        input->hit = CLI_HIT_BAR_TOOL;
-        return;
-    }
-    // a button of the reader's toolbar, in its row under the titles
-    input->index = EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = &window->frame, .x = x, .y = y);
-    if (input->index < EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u))
-    {
-        input->hit = CLI_HIT_READER_TOOL;
-        return;
-    }
-    input->index = 0u;
-    if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg,
-                   .wordmark_read = EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg), .frame = &window->frame,
-                   .x = x, .y = y, .now_ms = clock_milliseconds()))
-    {
-        input->hit = CLI_HIT_WORDMARK;
-        return;
-    }
-    // the rest of the name's pane takes a press to no view
-    if (EMBED_CALL(gui_chrome_wordmark_table.read, GuiChromeCfg)->exists &&
-        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.work, .x = x, .y = y))
-    {
-        return;
-    }
-    if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &window->chrome.side_menu,
-                   .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index))
-    {
-        input->hit = CLI_HIT_TOOL;
-        return;
-    }
-    // the status bar takes every press on it, those on none of its pressable items to nothing
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.status, .x = x, .y = y))
-    {
-        const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = window);
-        input->hit = EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .frame = &window->frame,
-                                .x = x, .y = y);
-        // a crumb as the bar positioned it, off the bar's own items
-        if ((input->hit == CLI_HIT_NONE) &&
-            EMBED_CALL(gui_crumbs.hit, GuiCrumbsCfg, .x = x, .y = y, .index_out = &input->index))
-        {
-            input->hit = CLI_HIT_STATUS_CRUMB;
-        }
-        return;
-    }
-    // The panel at the foot takes every press on it. It goes to the footer tool's pane head's action or row where one
-    // is in it, else to the terminal's parts. A press on none of them does nothing
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.terminal, .x = x, .y = y))
-    {
-        const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
-        if (foot == NULL)
-        {
-            input->hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal,
-                                    .frame = &window->frame, .x = x, .y = y, .index = &input->index, .row = &input->row,
-                                    .column = &input->column);
-            return;
-        }
-        const GuiPane *const pane = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = window);
-        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = foot, .pane_read = pane,
-                                  .frame = &window->frame, .x = x, .y = y);
-        if (input->index != 0u)
-        {
-            input->hit = CLI_HIT_FOOT_ACTION;
-        }
-        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = foot, .pane_read = pane, .frame = &window->frame, .x = x,
-                            .y = y, .row_pointer = &input->index))
-        {
-            input->hit = CLI_HIT_FOOT_ROW;
-        }
-        return;
-    }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.side, .x = x, .y = y))
-    {
-        // the pane's head's action where the pixel is on one, else its row
-        const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
-        if (table == NULL)
-        {
-            return;
-        }
-        const GuiPane *const pane = EMBED_CALL(window_pane_read, GuiWindowCtx, .window_read = window);
-        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = pane,
-                                  .frame = &window->frame, .x = x, .y = y);
-        if (input->index != 0u)
-        {
-            input->hit = CLI_HIT_PANE_ACTION;
-        }
-        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = pane, .frame = &window->frame,
-                            .x = x, .y = y, .row_pointer = &input->index))
-        {
-            input->hit = CLI_HIT_PANE_ROW;
-        }
-        return;
-    }
-    // the Definitions pane's column takes every press on it. A press on its head is the head's action, and a press on
-    // a row is the row's
-    const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
-    if ((definitions != NULL) &&
-        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.definitions, .x = x, .y = y))
-    {
-        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = definitions,
-                                  .pane_read = &window->definitions_pane, .frame = &window->frame, .x = x, .y = y);
-        if (input->index != 0u)
-        {
-            input->hit = CLI_HIT_DEFINITIONS_ACTION;
-        }
-        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = definitions, .pane_read = &window->definitions_pane,
-                            .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
-        {
-            input->hit = CLI_HIT_DEFINITIONS_ROW;
-        }
-        return;
-    }
-    // the side at the right takes every press on it while a tool's pane is in it. A press on its head is the head's
-    // action, and a press on a row is the row's
-    const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
-    if ((right != NULL) &&
-        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.right, .x = x, .y = y))
-    {
-        const GuiPane *const pane = EMBED_CALL(window_right_pane_read, GuiWindowCtx, .window_read = window);
-        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = right, .pane_read = pane,
-                                  .frame = &window->frame, .x = x, .y = y);
-        if (input->index != 0u)
-        {
-            input->hit = CLI_HIT_RIGHT_ACTION;
-        }
-        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = right, .pane_read = pane, .frame = &window->frame,
-                            .x = x, .y = y, .row_pointer = &input->index))
-        {
-            input->hit = CLI_HIT_RIGHT_ROW;
-        }
-        return;
-    }
-    int closing = 0;
-    int grouped = 0;
-    if (EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .frame = &window->frame, .x = x, .y = y,
-                   .at_pointer = &input->index, .closing = &closing, .grouped = &grouped))
-    {
-        input->hit = grouped ? CLI_HIT_TAB_GROUP : (closing ? CLI_HIT_TAB_CLOSE : CLI_HIT_TAB);
-        return;
-    }
-    // the view over the editor takes every pixel of the editor and the map while it is there
-    const unsigned int work =
-        EMBED_CALL(window_work.hit, WorkCfg,
-                   .work_read = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &window->work,
-                   .frame = &window->frame, .x = x, .y = y);
-    if (work != WORK_OUTSIDE)
-    {
-        input->hit = CLI_HIT_WORK;
-        input->index = work;
-        return;
-    }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.preview, .x = x, .y = y))
-    {
-        input->hit = CLI_HIT_PREVIEW;
-        return;
-    }
-    if (window->editor.frame == NULL)
-    {
-        return;
-    }
-    const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                       .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    // the sticky rows are over the editor's top, and a press on them is theirs before the rows under them
-    if (EMBED_CALL(gui_editor_position_cell_scale.sticky_at, GuiEditorPositionCellScaleCfg,
-                   .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
-                   .scale = window->frame.scale, .x = x, .y = y, .row = &input->row))
-    {
-        input->hit = CLI_HIT_STICKY;
-    }
-    else if (EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg,
-                        .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
-                        .scale = window->frame.scale, .x = x, .y = y, .row = &input->row, .column = &input->column))
-    {
-        input->hit = CLI_HIT_EDITOR;
-    }
-    else if (EMBED_CALL(gui_editor_position_cell_scale.row_at, GuiEditorPositionCellScaleCfg,
-                        .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
-                        .scale = window->frame.scale, .x = x, .y = y, .row = &input->row))
-    {
-        input->hit = CLI_HIT_GUTTER;
-    }
-}
-
-// The pointer's shape on the main window at x, y. The compass while the autoscroll runs, and the shape of the
-// border, a corner or a control where the pixel is on one. Then a drag's own shape. The arrow left and right shows
-// while a drag moves a table's column line, and the beam while a drag moves the editor's choice.
-//
-// Else it is the text beam where a press puts the caret. The arrow up and down stands on the terminal's top edge, and
-// the arrow left and right on the preview's left edge. It is the hand on a part a press acts on, and elsewhere the
-// arrow, with the hourglass while the busy circle shows
-EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window_read;
-    if (window->autoscroll)
-    {
-        return EMBED_CALL(window_autoscroll_compass, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y);
-    }
-    const Input at = {.type = INPUT_MOVED, .x = args->x, .y = args->y};
-    const unsigned int border =
-        EMBED_CALL(gui_chrome.pointer_shape, GuiChromeCfg,
-                   .hit = EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = window, .input = &at));
-    if (border != POINTER_SHAPES)
-    {
-        return border;
-    }
-    if (window->column_drag != 0u)
-    {
-        return POINTER_RESIZE_EW;
-    }
-    if (window->dragging)
-    {
-        return POINTER_TEXT;
-    }
-    if (window->terminal_gripped ||
-        EMBED_CALL(window_terminal_grip, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y))
-    {
-        return POINTER_RESIZE_NS;
-    }
-    if (window->preview_gripped ||
-        EMBED_CALL(window_preview_grip, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y))
-    {
-        return POINTER_RESIZE_EW;
-    }
-    GuiWindowHit hit = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
-    EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y, .hit = &hit);
-    // each hit's shape, the arrow for a hit not named
-    static const unsigned char s_hit_shapes[CLI_HIT_REFERENCE_PEEK + 1u] = {
-        [CLI_HIT_EDITOR] = POINTER_TEXT,
-        [CLI_HIT_TERMINAL] = POINTER_TEXT,
-        [CLI_HIT_QUICK_BOX] = POINTER_TEXT,
-        [CLI_HIT_TERMINAL_PANEL] = POINTER_RESIZE_NS,
-        [CLI_HIT_MENU_TITLE] = POINTER_HAND,
-        [CLI_HIT_MENU_ROW] = POINTER_HAND,
-        [CLI_HIT_TAB] = POINTER_HAND,
-        [CLI_HIT_TAB_CLOSE] = POINTER_HAND,
-        [CLI_HIT_TOOL] = POINTER_HAND,
-        [CLI_HIT_PANE_ROW] = POINTER_HAND,
-        [CLI_HIT_PANE_ACTION] = POINTER_HAND,
-        [CLI_HIT_SUGGEST_ROW] = POINTER_HAND,
-        [CLI_HIT_WORDMARK] = POINTER_HAND,
-        [CLI_HIT_TERMINAL_TAB] = POINTER_HAND,
-        [CLI_HIT_TERMINAL_TAB_CLOSE] = POINTER_HAND,
-        [CLI_HIT_TERMINAL_NEW] = POINTER_HAND,
-        [CLI_HIT_TERMINAL_SPLIT] = POINTER_HAND,
-        [CLI_HIT_STATUS_NOTICE] = POINTER_HAND,
-        [CLI_HIT_STATUS_SILENCE] = POINTER_HAND,
-        [CLI_HIT_STATUS_FOCUS] = POINTER_HAND,
-        [CLI_HIT_FOOT_ROW] = POINTER_HAND,
-        [CLI_HIT_FOOT_ACTION] = POINTER_HAND,
-        [CLI_HIT_QUICK_ROW] = POINTER_HAND,
-        [CLI_HIT_STATUS_CRUMB] = POINTER_HAND,
-        [CLI_HIT_CHANGE_PEEK] = POINTER_HAND,
-        [CLI_HIT_STICKY] = POINTER_HAND,
-        [CLI_HIT_BAR_TOOL] = POINTER_HAND,
-        [CLI_HIT_DEFINITIONS_ROW] = POINTER_HAND,
-        [CLI_HIT_DEFINITIONS_ACTION] = POINTER_HAND,
-        [CLI_HIT_RIGHT_ROW] = POINTER_HAND,
-        [CLI_HIT_RIGHT_ACTION] = POINTER_HAND,
-        [CLI_HIT_TAB_GROUP] = POINTER_HAND,
-        [CLI_HIT_READER_TOOL] = POINTER_HAND,
-        [CLI_HIT_REFERENCE_PEEK] = POINTER_HAND,
-    };
-    const unsigned int shape = (hit.hit <= CLI_HIT_REFERENCE_PEEK) ? s_hit_shapes[hit.hit] : POINTER_ARROW;
-    return ((shape == POINTER_ARROW) && window->busy.displayed) ? POINTER_BUSY : shape;
 }
 
 // The main window's pointer put at x, y in the shape it is in there where `on`, or taken off the window at its last
