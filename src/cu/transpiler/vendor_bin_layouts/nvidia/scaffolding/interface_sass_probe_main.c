@@ -1053,7 +1053,6 @@ static int sass_queries_main(SassProbe *probe, const char *path)
             (void)mmgr_line_finish(&buffer_line);
         }
         const int listed = sass_list(probe, name, &s_sass_form);
-        const unsigned int stored = listed ? sass_places_stored(&s_sass_machine, &s_sass_form) : 0u;
         unsigned int named = 0u;
         const int same =
             listed && sass_cubin_related(probe, &s_sass_machine, &s_sass_form, name, NULL, into, &named) &&
@@ -1064,9 +1063,7 @@ static int sass_queries_main(SassProbe *probe, const char *path)
             mmgr_line_put(output_line, name);
             mmgr_line_put(output_line, ": ");
             mmgr_line_decimal(output_line, named, 1u);
-            mmgr_line_put(output_line, " places written from their names, ");
-            mmgr_line_decimal(output_line, stored, 1u);
-            mmgr_line_put(output_line, " more kept as the toolchain wrote them");
+            mmgr_line_put(output_line, " places written from their names");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }

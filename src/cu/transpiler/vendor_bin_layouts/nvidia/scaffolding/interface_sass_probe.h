@@ -217,12 +217,6 @@ int sass_cubin_safe(const SassProbe *probe, const char *path);
 // (SASS_LEARN). The return is how many the part answered as the question specifies
 unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machine, unsigned int *queried);
 
-// Each place of `listing` that no form of `machine` names, stored in it as a form that carries its encoding whole. The
-// gate then reads a kernel against what the part ran before, as the gate of the learner does (khw_machine_write.c). A
-// place whose listed operation transfers control or waits stays out, and the gate blocks its kernel from the part. The
-// return is the count stored
-unsigned int sass_places_stored(SassMachine *machine, const SassListing *listing);
-
 // The kernel of `listing`, the listing of `name`, written as `into`.cubin in the folder of the probe. Where `question`
 // is NULL, the assembler writes each place that `machine` names from the text of its name, `named` of them. Else
 // `question` goes in the place of the add, assembled. Every other place keeps its encoding, with the safety word of

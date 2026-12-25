@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // relations.c: the queries of the machine file of the tree, each written in the relations that the part answered. It
-// holds a line of a question read, the form that writes it, and the question as text. It holds the places that no form
-// names, the kernel of a listing written into a cubin, and the relations queried.
+// holds a line of a question read, the form that writes it, and the question as text. It holds the kernel of a listing
+// written into a cubin, and the relations queried.
 //
 // The machine file names each form by the relation that the part answered for it (sass_machine.h). A line of a question
 // holds a relation and then a word for each place of its tuple: `ladder.add R0 R7 R7` adds R0 and R7 into R7. A
@@ -277,31 +277,6 @@ static int relation_named(const SassMachine *machine, const SassInstruction *ins
     sass_instruction_read(text, parts);
     return !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = parts->operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = RELATION_UNNAMED, .ci = EMBED_FALSE);
-}
-
-unsigned int sass_places_stored(SassMachine *machine, const SassListing *listing)
-{
-    unsigned int stored = 0u;
-    for (unsigned int number = 0u; number < listing->count; number += 1u)
-    {
-        const SassInstruction *const instruction = &listing->instructions[number];
-        char text[SASS_MACHINE_TEXT];
-        SassInstructionParts listed;
-        sass_instruction_read(instruction->text, &listed);
-        if (sass_operation_control_or_wait(listed.operation) ||
-            sass_encoding_read(machine, instruction->low, instruction->high, instruction->address, text, sizeof(text)))
-        {
-            continue;
-        }
-        VerbaLinea line = mmgr_line_over(text, sizeof(text));
-        mmgr_line_put(&line, RELATION_UNNAMED);
-        mmgr_line_hex(&line, instruction->low, 16u);
-        mmgr_line_hex(&line, instruction->high, 16u);
-        (void)mmgr_line_finish(&line);
-        SassForm *taken = NULL;
-        stored += sass_machine_take(machine, text, instruction->low, instruction->high, &taken) ? 1u : 0u;
-    }
-    return stored;
 }
 
 // `high` with the safety word of cubin_safe: the longest stall, no yield, a wait on all six barriers and no reuse. The

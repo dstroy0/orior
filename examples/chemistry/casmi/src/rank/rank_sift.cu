@@ -4546,7 +4546,8 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
     platform_device_mark_ended(&pairs_out);
     platform_device_mark_ended(&streamed_done);
     platform_device_mark_ended(&carried);
-    // the pin goes also where a step after it failed, as the cell goes back to the pool below
+    // The pin goes also where a step after it failed, as the cell goes back to the pool below. A cell that the driver
+    // keeps pinned does not go back, because the device can still write it
     const int unpinned = !pinned_taken || platform_device_host_unpinned(pinned);
     ok = ok && unpinned;
 
@@ -4606,7 +4607,8 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
               "each streamed spectrum's ranges rise at both ends");
     sim_check(results, rows_differing == 0ULL, "each spectrum's intensity row is as long as its m/z row");
     ok = ok && (read_differing == 0ULL) && (first_tally[RANK_SIFT_TALLY_FALLING] == 0ULL);
-    void *const stream_cells[] = {score_room,    scores,         pinned_cell,     score_next,
+    unsigned char *const pinned_given = unpinned ? pinned_cell : NULL;
+    void *const stream_cells[] = {score_room,    scores,         pinned_given,    score_next,
                                   score_first,   wanted,         first_spectrum,  candidates,  holding,     top_lit,
                                   top_count,     query_mode,     precursors_host, ranges_host, bound_out,
                                   streamed_host, adduct_records};

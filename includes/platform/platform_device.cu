@@ -1898,7 +1898,11 @@ static int platform_device_host_mapped(void *host, unsigned long long bytes, voi
     // no kernel has the address of the region. Thus the device does not write it
     if (registered && !mapped)
     {
-        (void)s_driver.host_unregistered(host);
+        // a page that the driver keeps registered stays with the process
+        if (s_driver.host_unregistered(host) != 0)
+        {
+            platform_pool_pages_kept();
+        }
     }
     // Explicit cast takes the address of the device as an address of the program, which the unified address space
     // shares
@@ -1944,6 +1948,23 @@ extern "C" int platform_device_host_pinned(void *host, unsigned long long bytes)
     return platform_device_storage_taken() && (s_driver.host_registered(host, (size_t)bytes, 0u) == 0);
 }
 
+// `host` unpinned, or unmapped, after the wait for every stream of the context. A wait that gives an error does not
+// show that the work ended. The pin then stays, and so do the pages of the pool. The pages stay also where the driver
+// refuses the unpin. The return is 1 where the driver took the pin back, else 0 with a note
+static int platform_device_host_let_go(void *host)
+{
+    const int waited = s_driver.context_synchronize();
+    const int refused = (waited == 0) ? s_driver.host_unregistered(host) : waited;
+    if (refused != 0)
+    {
+        platform_pool_pages_kept();
+        // Explicit cast takes a status of the driver, which is 0 or more
+        platform_device_noted("the driver keeps pinned pages, and the pool keeps them too, status ",
+                              (unsigned long long)refused, "\n");
+    }
+    return refused == 0;
+}
+
 // The copy engines and the kernels can still write the pinned pages. Thus the call waits for every stream of the
 // context before it unpins them. A page that the driver unpins goes back to the system, which can give it to its own
 // heap
@@ -1953,9 +1974,7 @@ extern "C" int platform_device_host_unpinned(void *host)
     {
         return 0;
     }
-    // a context with an error holds no work that runs. Thus the call unpins also where the wait gives the error
-    (void)s_driver.context_synchronize();
-    return s_driver.host_unregistered(host) == 0;
+    return platform_device_host_let_go(host);
 }
 
 // The hook of the close. platform_close runs it before the pool of the host gives its pages back. The staging region
@@ -1963,11 +1982,10 @@ extern "C" int platform_device_host_unpinned(void *host)
 //
 // A launch that no call waits for can still run at the close, as the give of a cell does. A launch past its bound can
 // also still run, and the fence after it then writes the region. Thus the call waits for every stream of the context
-// first. It then unregisters the region at every close, because the pool frees those pages next.
+// first. It then unregisters the region, because the pool frees those pages next. Where the wait or the unregister
+// fails, the pool keeps its pages until the process ends (platform_device_host_let_go).
 //
-// The call then releases the primary context. The driver destroys the context with its last reference. It stops the
-// work, then removes every registration and mapping of the host. That holds also where a launch left an error in the
-// context.
+// The call then releases the primary context. The driver destroys the context with its last reference.
 //
 // Every handle of the driver that the device kept then goes back to 0. A take after the close opens the driver again
 static void platform_device_closed(void)
@@ -1975,11 +1993,9 @@ static void platform_device_closed(void)
     if (s_driver_open != 0)
     {
         (void)s_driver.context_set(s_driver_context);
-        // a context with an error holds no work that runs. Thus the region goes also where the wait gives the error
-        (void)s_driver.context_synchronize();
         if (s_stage != NULL)
         {
-            (void)s_driver.host_unregistered(s_stage);
+            (void)platform_device_host_let_go(s_stage);
         }
         (void)s_driver.context_released(s_driver_device);
     }

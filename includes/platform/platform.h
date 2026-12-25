@@ -656,6 +656,11 @@ int platform_each(unsigned long long items, unsigned long long workers,
 // order of the calls. The answer is 1, or 0 where PLATFORM_CLOSE_HOOKS are there already or the hook is NULL
 int platform_at_close(void (*hook)(void));
 
+// The pages of the pool kept past platform_close, until the process ends. A caller that gave a device the map of pages
+// of the pool, and that cannot take the map back, makes this call. The device can then still write those pages. Pages
+// that go back to the system can go to the heap of the system
+void platform_pool_pages_kept(void);
+
 // The process ended with `code` as its exit code, as exit ends it. platform_close runs first, with its hooks. The
 // line goes out and the pool goes back
 PLATFORM_NORETURN void platform_process_ended(int code);

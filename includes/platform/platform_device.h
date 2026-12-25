@@ -137,7 +137,9 @@ extern "C"
         void *event;
     } PlatformDeviceMark;
 
-    // `bytes` of the host at `host` pinned for the copy engines, and then given back. 1, or 0 where the driver refuses
+    // `bytes` of the host at `host` pinned for the copy engines, and then given back. 1, or 0 where the driver refuses.
+    // Where the give-back gives 0, the device can still write the bytes. The caller then keeps the cell that holds
+    // them, and the pool keeps its pages past the close (platform_pool_pages_kept)
     PLATFORM_DEVICE_EXPORT int platform_device_host_pinned(void *host, unsigned long long bytes);
     PLATFORM_DEVICE_EXPORT int platform_device_host_unpinned(void *host);
 

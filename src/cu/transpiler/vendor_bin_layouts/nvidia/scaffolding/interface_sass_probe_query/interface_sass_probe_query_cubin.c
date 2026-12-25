@@ -24,6 +24,18 @@ static unsigned char s_safe_image[SASS_SAFE_CUBIN];
 
 int sass_cubin_safe(const SassProbe *probe, const char *path)
 {
+    // The airlock of cubin_run.c: no code goes to the part before the verdict of the vendor and its instruction set are
+    // in the gate. An encoding that no reader of the vendor read can fault the part
+    if (!cubin_safe_verdict_ready() || !cubin_safe_tables_ready())
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  cubin: ");
+        mmgr_line_put(output_line, path);
+        mmgr_line_put(output_line, " blocked from the part: no vendor verdict, "
+                                   "the cross must read this code before the part\n");
+        platform_line_out_ended();
+        return 0;
+    }
     // the cubin where the run holds it as a stream, or at `path` (qry_member_tool_path)
     char resolved[1024];
     PlatformFile *const file =

@@ -315,6 +315,10 @@ reads changes.
    The question that fails is `ladder.at_max` in the form `0x0800000700067210 0x000fc8000791e106`. The form is an add,
    and its answer is the carry. It reads R6 as its third source and writes R6, and its text names no R6.
 
+   The suite launches no cubin while its gate has no verdict of the vendor and no instruction set of the vendor. It
+   loads neither, and the gate blocks each launch. The carrier `orior_cubin_run` loads both, and holds each launch to
+   a bound and to the fault telemetry. The launches of the suite must go through that carrier.
+
    With `SASS_LEARN` set, it learns the machine again through the disassembler, bit by bit. It then prints nothing
    that the harness sees for more than 1800 s, and the harness ends it.
 

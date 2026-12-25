@@ -428,6 +428,14 @@ int platform_at_close(void (*hook)(void))
     return 1;
 }
 
+// 1 where a device can still write pages of the pool (platform_pool_pages_kept)
+static int s_pages_kept;
+
+void platform_pool_pages_kept(void)
+{
+    s_pages_kept = 1;
+}
+
 void platform_close(void)
 {
     if (s_pool_bytes == 0ULL)
@@ -446,7 +454,11 @@ void platform_close(void)
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_pool_turnstiles);
     platform_line_flushed();
     platform_mover_ended();
-    platform_pages_released(platform_site_platform_pool_ctx.base, s_pool_bytes);
+    // pages that a device can still write stay with the process
+    if (s_pages_kept == 0)
+    {
+        platform_pages_released(platform_site_platform_pool_ctx.base, s_pool_bytes);
+    }
     s_pool_bytes = 0ULL;
 }
 
