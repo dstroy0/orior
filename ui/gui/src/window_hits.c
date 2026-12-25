@@ -93,6 +93,7 @@
 #include "diffview.h"
 #include "explorer.h"
 #include "git.h"
+#include "gui_chrome.h"
 #include "gui_hits.h"
 #include "gutter.h"
 #include "hover.h"
@@ -163,9 +164,8 @@ void window_hit_read(const GuiWindowCtx *args)
         input->hit = GUI_HIT_REFERENCE_PEEK;
         return;
     }
-    input->hit =
-        EMBED_CALL(window_menubar_x.hit, WindowMenubarXCfg, .menubar_read = &window->menubar,
-                   .scale = window->frame.scale, .x = x, .y = y, .level = &input->level, .index = &input->index);
+    input->hit = EMBED_CALL(gui_chrome_menubar.hit, WindowMenubarXCfg, .scale = window->frame.scale, .x = x, .y = y,
+                            .level = &input->level, .index = &input->index);
     if (input->hit != WINDOW_HIT_NONE)
     {
         return;
@@ -197,7 +197,7 @@ void window_hit_read(const GuiWindowCtx *args)
     {
         return;
     }
-    if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &window->chrome.side_menu,
+    if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                    .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index))
     {
         input->hit = GUI_HIT_TOOL;

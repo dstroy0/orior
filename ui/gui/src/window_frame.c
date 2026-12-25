@@ -90,6 +90,7 @@
 #include "diffview.h"
 #include "explorer.h"
 #include "git.h"
+#include "gui_chrome.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -132,7 +133,7 @@ unsigned long long window_caret_deadline_ms(const GuiWindowCtx *args)
     const unsigned long long begun_ms = args->window_read->caret_blink_start_ms;
     const unsigned long long half_ms = GUI_CARET_BLINK_PERIOD_MS / 2ULL;
     if (!args->window_read->editing || (args->window_read->editor.frame == NULL) ||
-        args->window_read->chrome.motion_still || args->window_read->blurred)
+        gui_chrome_record.state()->motion_still || args->window_read->blurred)
     {
         return 0ULL;
     }
@@ -163,7 +164,7 @@ int window_caret_cover(const GuiWindowCtx *args)
     {
         if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
                         .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                           .one = args->window_read->menubar.menu_rect[level], .other = args->caret)))
+                                           .one = gui_chrome_menubar.state()->menu_rect[level], .other = args->caret)))
         {
             return 1;
         }

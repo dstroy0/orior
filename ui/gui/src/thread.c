@@ -9,6 +9,7 @@
 #include "thread.h"
 #include "dialog_window.h"
 #include "floated_raster.h"
+#include "gui_chrome.h"
 
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/command_line/command_line_base.h"
@@ -474,12 +475,12 @@ static void view_icons_order(void)
 static void view_input(const ViewThreadCtx *args)
 {
     WindowWindow *const window = &s_view.window;
-    const unsigned int pressed = window->chrome.pressed;
+    const unsigned int pressed = gui_chrome_record.state()->pressed;
     // the release of the right button holds no window control
     const int released = (args->input->type == INPUT_UP) && (args->input->button != BUTTON_RIGHT);
     if (released)
     {
-        window->chrome.pressed = HIT_CLIENT;
+        EMBED_CALL(gui_chrome_set.pressed, GuiChromeCfg, .value = HIT_CLIENT);
     }
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = window, .input = args->input);
     if (released && (pressed != HIT_CLIENT) &&
@@ -1173,13 +1174,13 @@ static void view_raw_follow(void)
 static void view_title_follow(void)
 {
     const WindowWindow *const window = &s_view.window;
-    if (window->chrome.system_title != s_view.title_ordered)
+    if (gui_chrome_record.state()->system_title != s_view.title_ordered)
     {
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
-                                    .act = window->chrome.system_title ? ACT_DECORATED : ACT_UNDECORATED};
+                                    .act = gui_chrome_record.state()->system_title ? ACT_DECORATED : ACT_UNDECORATED};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
-            s_view.title_ordered = window->chrome.system_title;
+            s_view.title_ordered = gui_chrome_record.state()->system_title;
         }
     }
 }
@@ -1293,7 +1294,8 @@ static void view_run(void *context)
         // can return at once. The refresh paces the frames, and the present does not. A system with no refresh to
         // wait for sleeps one refresh. Windows waits on the refresh, because a timed wait there sleeps to the step of
         // the system timer
-        if (window->chrome.autohide_moving || window->scroll_moving || window->chrome.buttons_moving)
+        if (gui_chrome_record.state()->autohide_moving || window->scroll_moving ||
+            gui_chrome_record.state()->buttons_moving)
         {
             s_view.tick_at_ms = clock_milliseconds();
             s_frame_telemetry.moving_passes += 1ULL;

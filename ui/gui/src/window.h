@@ -112,12 +112,8 @@ typedef struct
 } GuiWindowHit;
 
 // The window. It holds its frame, and its two framebuffers: the raster the frame draws into, and the one on display.
-// They flip as a frame goes up, and the one on display is NULL before any. Then the chrome round the work (chrome.h),
-// the glyphs, the icons and the palette.
-//
-// Then the parts and the side pane's waits, and the editor. The editor reads its view's frame for one call of the
-// window, and the window gives the frame back as that call returns. Then the editor's token table and
-// map, and the hover and the completion as the panels last had them.
+// They flip as a frame goes up, and the one on display is NULL before any. Then the palette, and the editor. The
+// editor reads its view's frame for one call of the window, and the window gives the frame back as that call returns.
 //
 // Then when the caret's blink begins, as each frame of the view puts it an input rest later. Then the caret's ink in
 // the last frame drawn, and whether its ink alone changed. A draw of the caret again over the frame pays for that,
@@ -143,10 +139,8 @@ typedef struct WindowWindow
     WindowFrame frame;
     Raster *raster;
     Raster *displayed;
-    WindowChrome chrome;
     const Palette *palette;
     GuiEditor editor;
-    WindowMenubar menubar;
     // the button of the reader's toolbar that the pointer is on, -1 for none
     int reader_bar_pointed;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends

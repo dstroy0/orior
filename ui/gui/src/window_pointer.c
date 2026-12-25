@@ -90,6 +90,7 @@
 #include "diffview.h"
 #include "explorer.h"
 #include "git.h"
+#include "gui_chrome.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -248,15 +249,15 @@ void window_hits_called(const GuiWindowHitsCfg *args)
     ViewHits *const hits = args->hits;
     // the menu bar's titles and its open menus are the client's, not the caption's
     unsigned int clients = 0u;
-    for (unsigned int at = 0u; at < window->menubar.titles; at += 1u)
+    for (unsigned int at = 0u; at < gui_chrome_menubar.state()->titles; at += 1u)
     {
-        hits->client[clients] = window->menubar.title[at].rect;
+        hits->client[clients] = gui_chrome_menubar.state()->title[at].rect;
         clients += 1u;
     }
     const unsigned int levels = menus_levels();
     for (unsigned int level = 0u; (level < levels) && (level < MENUBAR_MENU_LEVELS); level += 1u)
     {
-        hits->client[clients] = window->menubar.menu_rect[level];
+        hits->client[clients] = gui_chrome_menubar.state()->menu_rect[level];
         clients += 1u;
     }
     hits->clients = clients;
@@ -265,8 +266,7 @@ void window_hits_called(const GuiWindowHitsCfg *args)
     const Rect mark = EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->home
                           ? EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = frame, .now_ms = now_ms)
                           : (Rect){0, 0, 0, 0};
-    EMBED_CALL(window_chrome.hits, WindowChromeCfg, .chrome_read = &window->chrome, .frame_read = frame, .hits = hits,
-               .mark = mark, .time_ms = now_ms);
+    EMBED_CALL(gui_chrome.hits, WindowChromeCfg, .frame_read = frame, .hits = hits, .mark = mark, .time_ms = now_ms);
     // the reader's toolbar row is the client's, its buttons and the room between them
     hits->client[hits->clients] = frame->tool_row;
     hits->clients += 1u;

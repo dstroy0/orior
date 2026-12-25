@@ -98,6 +98,7 @@
 #include "explorer.h"
 #include "floated_raster.h"
 #include "git.h"
+#include "gui_chrome.h"
 #include "gui_hits.h"
 #include "gui_icons.h"
 #include "gutter.h"
@@ -295,6 +296,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
 {
     VerbaLinea *err_msg = args->err_msg;
     memor.set(&(MemoriaCfg){.dst = args->window, .val = 0, .bytes = sizeof(*args->window)});
+    gui_chrome_record.clear();
     // the block reserved for the largest monitor before any part positions a raster: every raster the window draws is a
     // part of it
     if (!EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(), .width = args->display_width,
@@ -313,19 +315,17 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     args->window->raster = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = 0u);
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &args->window->editor);
     args->window->editor.hints = servers_panels_hints();
-    EMBED_CALL(window_menubar.init, WindowMenubarCfg, .menubar = &args->window->menubar);
     cli_view_panes_begin();
     cli_file_commands_begin();
     s_window_panes = *cli_view_panes();
     EMBED_CALL(wordmark_still_table.init, WordmarkStillCfg);
-    if (!EMBED_CALL(window_chrome.begin, WindowChromeCfg, .chrome = &args->window->chrome, .tools = cli_view_tools,
-                    .tools_count = cli_view_tools_count, .panes = cli_view_panes_sides(),
-                    .time_ms = clock_milliseconds()))
+    if (!EMBED_CALL(gui_chrome.begin, WindowChromeCfg, .tools = cli_view_tools, .tools_count = cli_view_tools_count,
+                    .panes = cli_view_panes_sides(), .time_ms = clock_milliseconds()))
     {
         mmgr_line_put(err_msg, command_line_message("window.lattice-no-slot-left"));
         return 0;
     }
-    EMBED_CALL(gui_pane.side_menu_set, GuiPaneCfg, .side_menu_read = &args->window->chrome.side_menu);
+    EMBED_CALL(gui_pane.side_menu_set, GuiPaneCfg, .side_menu_read = &gui_chrome_record.state()->side_menu);
     args->window->frame.top_menu_tools_count = s_top_menu_tools_count;
     args->window->reader_bar_pointed = -1;
     EMBED_CALL(window_icons.init, IconsCfg, .shapes = gui_icons, .shapes_count = GUI_ICONS_COUNT);
@@ -427,7 +427,7 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(gui_signature.end, GuiSignatureCfg);
     s_window = NULL;
     // no paint draws into a ground as the window lets its rasters go
-    EMBED_CALL(window_chrome.end, WindowChromeCfg, .chrome = &window->chrome, .time_ms = clock_milliseconds());
+    EMBED_CALL(gui_chrome.end, WindowChromeCfg, .time_ms = clock_milliseconds());
     EMBED_CALL(wordmark_still_table.end, WordmarkStillCfg);
     EMBED_CALL(gui_dialog_window.free, DialogWindowCfg);
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
@@ -477,9 +477,9 @@ static void window_definitions_shown(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     EMBED_CALL(frame_displayed.column, FrameDisplayedCfg, .frame = &window->frame, .displayed = args->on);
-    if (window->chrome.stage != NULL)
+    if (gui_chrome_record.state()->stage != NULL)
     {
-        window->chrome.stages_stale = 1;
+        EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
         EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
     }
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
@@ -492,7 +492,7 @@ static void window_definitions_shown(const GuiWindowCtx *args)
 // also where its tool's pane is in the panel at the foot, or in the side at the right
 static int window_table_displayed(const GuiWindowCtx *args)
 {
-    return ((window_pane_table(args) == args->table_read) && !args->window_read->chrome.side_menu.panes->collapsed) ||
+    return ((window_pane_table(args) == args->table_read) && !gui_chrome_record.state()->side_menu.panes->collapsed) ||
            (window_foot_table(args) == args->table_read) || (window_right_table(args) == args->table_read);
 }
 
@@ -897,9 +897,9 @@ static void window_split_follow(const GuiWindowCtx *args)
     {
         EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame, .displayed = split.mode,
                    .second = split.second);
-        if (window->chrome.stage != NULL)
+        if (gui_chrome_record.state()->stage != NULL)
         {
-            window->chrome.stages_stale = 1;
+            EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
             EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
         }
         EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
@@ -1218,8 +1218,9 @@ static void window_view_resize(const GuiWindowCtx *args)
     const unsigned int rows = EMBED_CALL(window_rows, GuiWindowCtx, .window_read = window);
     const unsigned int columns = window_columns(args);
     const unsigned int titles = menu_titles();
-    const unsigned int displayed = (window->menubar.folded_from < titles) ? window->menubar.folded_from : titles;
-    const unsigned int folded = window->menubar.folded_from < titles;
+    const unsigned int displayed =
+        (gui_chrome_menubar.state()->folded_from < titles) ? gui_chrome_menubar.state()->folded_from : titles;
+    const unsigned int folded = gui_chrome_menubar.state()->folded_from < titles;
     menus_bar(&(MenusCfg){.displayed = displayed, .folded = (int)folded});
     if ((rows == window->rows) && (columns == window->columns))
     {
@@ -1274,8 +1275,8 @@ EMBED_INLINE void window_map_span(const GuiWindowCtx *args)
 static void window_autohide_layout_called(const GuiWindowAutohideCfg *args)
 {
     args->window->pending = 1;
-    EMBED_CALL(window_chrome.layout, WindowChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
-               .palette = args->window->palette, .menubar = &args->window->menubar, .time_ms = args->time_ms);
+    EMBED_CALL(gui_chrome.layout, WindowChromeCfg, .frame = &args->window->frame, .palette = args->window->palette,
+               .time_ms = args->time_ms);
 }
 
 static void window_autohide_layout(const GuiWindowCtx *args)
@@ -1297,9 +1298,8 @@ void gui_window_autohide_layout(const GuiWindowAutohideCfg *args)
 static void window_autohide(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    args->window->pending = EMBED_CALL(window_chrome.claim, WindowChromeCfg, .chrome = &window->chrome,
-                                       .frame = &window->frame, .palette = window->palette, .menubar = &window->menubar,
-                                       .on = args->on, .time_ms = clock_milliseconds()) ||
+    args->window->pending = EMBED_CALL(gui_chrome.claim, WindowChromeCfg, .frame = &window->frame,
+                                       .palette = window->palette, .on = args->on, .time_ms = clock_milliseconds()) ||
                             args->window->pending;
 }
 
@@ -1321,32 +1321,33 @@ static void window_terminal(const GuiWindowCtx *args)
     // a panel's height in the page's pixels is far inside what an int represents
     const int height = ((panel->open && !floated) || foot) ? (int)panel->height : 0;
     // the bit of the terminal tool is lit while its panel is open
-    args->window->chrome.side_menu.window_lit = 0u;
+    unsigned int lit = 0u;
     for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
     {
         if (panel->open &&
             cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = "terminal", .cap = 16ULL}))
         {
-            args->window->chrome.side_menu.window_lit |= 1u << at;
+            lit |= 1u << at;
         }
     }
+    EMBED_CALL(gui_chrome_set.tools_lit, GuiChromeCfg, .value = lit);
     if (height != args->window->frame.terminal_height)
     {
         const unsigned long long now_ms = clock_milliseconds();
         if ((args->window->frame.terminal_height == 0) && !args->starting)
         {
-            EMBED_CALL(window_docks.show, DocksCfg, .docks = &args->window->chrome.docks,
-                       .still = args->window->chrome.motion_still, .time_ms = now_ms);
+            EMBED_CALL(gui_chrome_record.panel_show, GuiChromeCfg, .still = gui_chrome_record.state()->motion_still,
+                       .time_ms = now_ms);
         }
         EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &args->window->frame, .height = height,
-                   .away = EMBED_CALL(window_docks.away, DocksCfg, .docks_read = &args->window->chrome.docks,
+                   .away = EMBED_CALL(window_docks.away, DocksCfg, .docks_read = &gui_chrome_record.state()->docks,
                                       .time_ms = now_ms));
         // a movement under way, or the arrival begun, runs on with the panel as it now is
-        if ((args->window->chrome.stage != NULL) ||
-            (EMBED_CALL(window_docks.arrive_end_ms, DocksCfg, .docks_read = &args->window->chrome.docks,
+        if ((gui_chrome_record.state()->stage != NULL) ||
+            (EMBED_CALL(window_docks.arrive_end_ms, DocksCfg, .docks_read = &gui_chrome_record.state()->docks,
                         .time_ms = now_ms) != 0ULL))
         {
-            args->window->chrome.stages_stale = 1;
+            EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
             window_autohide_layout(args);
         }
     }
@@ -1360,13 +1361,13 @@ static void window_side(const GuiWindowCtx *args)
 {
     const int side = EMBED_CALL(window_side_show, GuiWindowCtx, .window_read = args->window);
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &args->window->frame, .displayed = side,
-               .away = EMBED_CALL(window_sides.away, SidesCfg, .sides_read = &args->window->chrome.sides,
+               .away = EMBED_CALL(window_sides.away, SidesCfg, .sides_read = &gui_chrome_record.state()->sides,
                                   .time_ms = clock_milliseconds()));
     args->window->pending = 1;
     // a movement under way runs on with the side as it now is
-    if (args->window->chrome.stage != NULL)
+    if (gui_chrome_record.state()->stage != NULL)
     {
-        args->window->chrome.stages_stale = 1;
+        EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
         window_autohide_layout(args);
     }
     window_view_resize(args);
@@ -1420,8 +1421,7 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
     {
         return 0;
     }
-    if (!EMBED_CALL(window_chrome.taken, WindowChromeCfg, .chrome = &args->window->chrome, .width = width,
-                    .height = height))
+    if (!EMBED_CALL(gui_chrome.taken, WindowChromeCfg, .width = width, .height = height))
     {
         return 0;
     }
@@ -1430,11 +1430,11 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
     (void)EMBED_CALL(block_framebuffer.fit, BlockFramebufferCfg, .width = width, .height = height);
     args->window->displayed = NULL;
     const int positioned = EMBED_CALL(
-        window_chrome.resized, WindowChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
+        gui_chrome.resized, WindowChromeCfg, .frame = &args->window->frame,
         .ground = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = FRAMEBUFFER_BACKGROUND),
         .ground_next = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = FRAMEBUFFER_BACKGROUND_NEXT),
-        .palette = args->window->palette, .menubar = &args->window->menubar, .width = width, .height = height,
-        .scale = scale, .time_ms = clock_milliseconds());
+        .palette = args->window->palette, .width = width, .height = height, .scale = scale,
+        .time_ms = clock_milliseconds());
     args->window->pending = 1;
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = args->window);
     return positioned;
@@ -1471,18 +1471,18 @@ int gui_window_icon(const GuiWindowIconCfg *args)
 static void window_motion_layout(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    EMBED_CALL(window_chrome.motion, WindowChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
-               .palette = window->palette, .menubar = &window->menubar, .time_ms = clock_milliseconds());
-    EMBED_CALL(wordmark_still_table.still, WordmarkStillCfg, .still = window->chrome.motion_still);
-    EMBED_CALL(busy_still_table.still, BusyStillCfg, .still = window->chrome.motion_still);
+    EMBED_CALL(gui_chrome.motion, WindowChromeCfg, .frame = &window->frame, .palette = window->palette,
+               .time_ms = clock_milliseconds());
+    EMBED_CALL(wordmark_still_table.still, WordmarkStillCfg, .still = gui_chrome_record.state()->motion_still);
+    EMBED_CALL(busy_still_table.still, BusyStillCfg, .still = gui_chrome_record.state()->motion_still);
     EMBED_CALL(window_preferences_view.paused, WindowPreferencesViewCfg,
-               .on = !window->preferences_view.preferences.displayed || window->chrome.lattice_frozen);
+               .on = !window->preferences_view.preferences.displayed || gui_chrome_record.state()->lattice_frozen);
     window->pending = 1;
 }
 
 void gui_window_motion_wish(const GuiWindowReducedCfg *args)
 {
-    args->window->chrome.motion_system = args->reduced;
+    EMBED_CALL(gui_chrome_set.motion_system, GuiChromeCfg, .on = args->reduced);
     EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = args->reduced);
     EMBED_CALL(window_motion_layout, GuiWindowCtx, .window = args->window);
 }
@@ -1500,8 +1500,7 @@ void gui_window_scheme_wish(const GuiWindowReducedCfg *args)
 
 static void window_show_called(const GuiWindowDisplayedCfg *args)
 {
-    EMBED_CALL(window_chrome.shown, WindowChromeCfg, .chrome = &args->window->chrome, .on = args->displayed,
-               .time_ms = clock_milliseconds());
+    EMBED_CALL(gui_chrome.shown, WindowChromeCfg, .on = args->displayed, .time_ms = clock_milliseconds());
     args->window->pending = args->displayed || args->window->pending;
 }
 
@@ -1523,7 +1522,7 @@ static unsigned int window_caret_color(const GuiWindowCtx *args)
     {
         return 0u;
     }
-    if ((args->window_read->editor.frame == NULL) || args->window_read->chrome.motion_still ||
+    if ((args->window_read->editor.frame == NULL) || gui_chrome_record.state()->motion_still ||
         args->window_read->blurred || (now_ms < begun_ms))
     {
         return 255u;
@@ -1550,8 +1549,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     // The claim, the side's slide, the panel's arrival, the side pane's waits, the wordmark, the ground and the beads.
     // The tab beads move with the chrome's
     const unsigned int chrome =
-        EMBED_CALL(window_chrome.tick, WindowChromeCfg, .chrome = &args->window->chrome, .frame = &args->window->frame,
-                   .palette = args->window->palette, .menubar = &args->window->menubar,
+        EMBED_CALL(gui_chrome.tick, WindowChromeCfg, .frame = &args->window->frame, .palette = args->window->palette,
                    .buttons_more_read = &s_tab_buttons, .menu_open = menus_levels() > 0u, .time_ms = now_ms);
     const int moving = (chrome & WINDOW_CHROME_MOVING) != 0u;
     if ((chrome & WINDOW_CHROME_RESTED) != 0u)
@@ -1587,7 +1585,7 @@ static void window_tick_called(const GuiWindowCfg *args)
         (EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window) != args->window->caret_color);
     const Busy *const busy = EMBED_CALL(window_busy.state, BusyCfg);
     const int busy_stepped =
-        busy->under_saved && !args->window->chrome.off_screen &&
+        busy->under_saved && !gui_chrome_record.state()->off_screen &&
         (EMBED_CALL(window_busy.stage_at, BusyCfg, .now_ms = clock_milliseconds()) != busy->stage_drawn);
     const int crossed = busy->under_saved && args->window->editor.caret_saved &&
                         !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
@@ -1671,8 +1669,8 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
     const unsigned long long now_ms = clock_milliseconds();
     // the chrome's deadlines, the tab beads with the chrome's beads
     unsigned long long chrome[WINDOW_CHROME_WAKES];
-    EMBED_CALL(window_chrome.deadlines, WindowChromeCfg, .chrome_read = &window->chrome,
-               .buttons_more_read = &s_tab_buttons, .deadlines_out = chrome, .time_ms = now_ms);
+    EMBED_CALL(gui_chrome.deadlines, WindowChromeCfg, .buttons_more_read = &s_tab_buttons, .deadlines_out = chrome,
+               .time_ms = now_ms);
     const unsigned long long deadlines[] = {
         chrome[WINDOW_CHROME_WAKE_CLAIM],
         // the editor's scroll steps at the next frame while it moves or the autoscroll runs
@@ -1688,8 +1686,9 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         chrome[WINDOW_CHROME_WAKE_SIDES],
         // the circle's clock stops while the window is off screen, and a wake from a module's thread starts it as any
         // wake does
-        window->chrome.off_screen ? 0ULL
-                                  : EMBED_CALL(window_busy.next_deadline_ms, BusyCfg, .now_ms = clock_milliseconds()),
+        gui_chrome_record.state()->off_screen
+            ? 0ULL
+            : EMBED_CALL(window_busy.next_deadline_ms, BusyCfg, .now_ms = clock_milliseconds()),
         servers_panels_due_ms(),
         terminal_tabs_next_ms(),
         notices_due_ms(),
@@ -2955,8 +2954,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         break;
     case GUI_HIT_BAR_TOOL:
         // the place of a tool of the bar is far inside what an int represents
-        EMBED_CALL(window_chrome_top_menu.tool_press, WindowChromeCfg, .chrome = &window->chrome, .at = (int)hit->index,
-                   .time_ms = clock_milliseconds());
+        EMBED_CALL(gui_chrome.top_tool_press, WindowChromeCfg, .at = (int)hit->index, .time_ms = clock_milliseconds());
         EMBED_CALL(window_bar_tool_pressed, GuiWindowCtx, .window = window, .at = hit->index);
         break;
     case GUI_HIT_READER_TOOL: {
@@ -3152,8 +3150,8 @@ static void window_wheel(const InputHandlerCfg *args)
     }
     EMBED_CALL(window_menus_away, GuiWindowCtx, .window = window, .x = args->input->x, .y = args->input->y);
     // over an open menu the wheel scrolls its rows and nothing under it
-    if (EMBED_CALL(window_menubar_glyphs_frame_x.wheel, WindowMenubarGlyphsFrameXCfg, .menubar = &window->menubar,
-                   .frame = &window->frame, .x = args->input->x, .y = args->input->y, .rows = args->input->rows))
+    if (EMBED_CALL(gui_chrome_menubar.wheel, WindowMenubarGlyphsFrameXCfg, .frame = &window->frame, .x = args->input->x,
+                   .y = args->input->y, .rows = args->input->rows))
     {
         window->pending = 1;
         return;
@@ -3408,9 +3406,9 @@ EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
     // the share is between 1 and 999, which an unsigned int holds
     EMBED_CALL(cli_preview.share_set, CliPreviewCfg, .share = (unsigned int)share, .save = 0);
     EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &window->frame, .displayed = frame->preview_mode);
-    if (window->chrome.stage != NULL)
+    if (gui_chrome_record.state()->stage != NULL)
     {
-        window->chrome.stages_stale = 1;
+        EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
         EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
     }
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
@@ -3776,14 +3774,13 @@ static void window_press(const InputHandlerCfg *args)
     // The press then goes to the bar's title under it, and not to the editor under the band. The bar displayed is lower
     // than the band, and the window reads the press at the middle of the titles' row
     Input aimed;
-    if (EMBED_CALL(window_chrome.top_band, WindowChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
-                   .palette = window->palette, .menubar = &window->menubar, .x = input->x, .y = input->y,
-                   .time_ms = clock_milliseconds()))
+    if (EMBED_CALL(gui_chrome.top_band, WindowChromeCfg, .frame = &window->frame, .palette = window->palette,
+                   .x = input->x, .y = input->y, .time_ms = clock_milliseconds()))
     {
         window->pending = 1;
-        if (window->menubar.titles > 0u)
+        if (gui_chrome_menubar.state()->titles > 0u)
         {
-            const Rect row = window->menubar.title[0].rect;
+            const Rect row = gui_chrome_menubar.state()->title[0].rect;
             aimed = *input;
             aimed.y = (input->y < row.y) ? (row.y + (row.height / 2)) : input->y;
             input = &aimed;
@@ -3791,8 +3788,8 @@ static void window_press(const InputHandlerCfg *args)
     }
     const unsigned int hit = EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = window, .input = input);
     // the control's bead flattens with the press the system acts on at the release
-    (void)EMBED_CALL(window_chrome.press, WindowChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
-                     .hit = hit, .x = input->x, .y = input->y, .time_ms = clock_milliseconds());
+    (void)EMBED_CALL(gui_chrome.press, WindowChromeCfg, .frame_read = &window->frame, .hit = hit, .x = input->x,
+                     .y = input->y, .time_ms = clock_milliseconds());
     if (hit != HIT_CLIENT)
     {
         return;
@@ -3850,12 +3847,11 @@ static void window_press(const InputHandlerCfg *args)
     if (pressed.hit == GUI_HIT_TOOL)
     {
         // the tools are fewer than an int counts
-        EMBED_CALL(window_chrome.tool_press, WindowChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
-                   .at = (int)pressed.index, .time_ms = now_ms);
+        EMBED_CALL(gui_chrome.tool_press, WindowChromeCfg, .frame_read = &window->frame, .at = (int)pressed.index,
+                   .time_ms = now_ms);
     }
     // a press on the icon a preview shows ends the preview with its pane located and does nothing else
-    if (EMBED_CALL(window_sides.press, SidesCfg, .sides = &window->chrome.sides, .side_menu = &window->chrome.side_menu,
-                   .frame = &window->frame, .x = input->x, .y = input->y))
+    if (EMBED_CALL(gui_chrome_sides.press, SidesCfg, .frame = &window->frame, .x = input->x, .y = input->y))
     {
         return;
     }
@@ -3883,8 +3879,8 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
         // a side_menu tool's tip is at its right, off the side_menu, where it covers no tool
         label = command_line_message(cli_view_tools[hit->index].label);
         keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = cli_view_tools[hit->index].command);
-        anchor = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &window->chrome.side_menu,
-                            .frame = frame, .at = hit->index);
+        anchor = EMBED_CALL(window_side_menu.button, SideMenuCfg,
+                            .side_menu_read = &gui_chrome_record.state()->side_menu, .frame = frame, .at = hit->index);
         beside = 1;
     }
     else if ((hit->hit == GUI_HIT_BAR_TOOL) && (hit->index < s_top_menu_tools_count))
@@ -4032,20 +4028,18 @@ static void window_move(const InputHandlerCfg *args)
     const unsigned long long now_ms = clock_milliseconds();
     const Rect mark =
         EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &window->frame, .now_ms = now_ms);
-    const unsigned int chrome =
-        EMBED_CALL(window_chrome.move, WindowChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
-                   .palette = window->palette, .menubar = &window->menubar, .menu_open = menus_levels() > 0u,
-                   .mark = mark, .x = args->input->x, .y = args->input->y, .time_ms = now_ms);
+    const unsigned int chrome = EMBED_CALL(gui_chrome.move, WindowChromeCfg, .frame = &window->frame,
+                                           .palette = window->palette, .menu_open = menus_levels() > 0u, .mark = mark,
+                                           .x = args->input->x, .y = args->input->y, .time_ms = now_ms);
     window->pending = ((chrome & WINDOW_CHROME_OWED) != 0u) || window->pending;
     if ((chrome & WINDOW_CHROME_SIDES) != 0u)
     {
         EMBED_CALL(window_sides_positioned, GuiWindowCtx, .window = window);
     }
     // the marks the pointer leaves on the menu bar's titles are the window's own
-    window->pending =
-        EMBED_CALL(window_menubar_glyphs_frame_x.move, WindowMenubarGlyphsFrameXCfg, .menubar = &window->menubar,
-                   .frame = &window->frame, .x = args->input->x, .y = args->input->y) ||
-        window->pending;
+    window->pending = EMBED_CALL(gui_chrome_menubar.move, WindowMenubarGlyphsFrameXCfg, .frame = &window->frame,
+                                 .x = args->input->x, .y = args->input->y) ||
+                      window->pending;
     const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
     const int pane_moved =
         (table != NULL) &&
@@ -4120,9 +4114,9 @@ static void window_move(const InputHandlerCfg *args)
     }
     // the bar's tool the pointer is on lights
     const unsigned int top_menu_tool = (moved.hit == GUI_HIT_BAR_TOOL) ? moved.index : TOP_MENU_TOOL_NONE;
-    if (top_menu_tool != window->chrome.top_menu_tool_pointed)
+    if (top_menu_tool != gui_chrome_record.state()->top_menu_tool_pointed)
     {
-        window->chrome.top_menu_tool_pointed = top_menu_tool;
+        EMBED_CALL(gui_chrome_set.top_tool_pointed, GuiChromeCfg, .value = top_menu_tool);
         window->pending = 1;
     }
     // and so does the reader's toolbar's button. Its index is a button among the items, which an int counts
@@ -4170,8 +4164,7 @@ static void window_leave(const InputHandlerCfg *args)
         return;
     }
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
-    EMBED_CALL(window_chrome.leave, WindowChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
-               .time_ms = clock_milliseconds());
+    EMBED_CALL(gui_chrome.leave, WindowChromeCfg, .frame_read = &window->frame, .time_ms = clock_milliseconds());
     window->pending = 1;
 }
 
@@ -4204,8 +4197,8 @@ static void window_release(const InputHandlerCfg *args)
     }
     window->pending = window_bars.release() || window->pending;
     // a bead let go springs back where a press flattened it, on the side_menu, on the bar or on the tabs
-    EMBED_CALL(window_chrome.release, WindowChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
-               .buttons_more = &s_tab_buttons, .time_ms = clock_milliseconds());
+    EMBED_CALL(gui_chrome.release, WindowChromeCfg, .frame_read = &window->frame, .buttons_more = &s_tab_buttons,
+               .time_ms = clock_milliseconds());
     window->terminal_gripped = 0;
     if (window->work_dragged && !window->work_right)
     {
@@ -4762,8 +4755,8 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
         {
             return 0;
         }
-        *args->rect_out = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &window->chrome.side_menu,
-                                     .frame = frame, .at = at);
+        *args->rect_out = EMBED_CALL(window_side_menu.button, SideMenuCfg,
+                                     .side_menu_read = &gui_chrome_record.state()->side_menu, .frame = frame, .at = at);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "bar"))
@@ -4780,18 +4773,18 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "item"))
     {
-        return EMBED_CALL(window_menubar_item.item_rect, WindowMenubarItemCfg, .menubar = &window->menubar,
-                          .scale = frame->scale, .command = name, .rect_out = args->rect_out);
+        return EMBED_CALL(gui_chrome_menubar.item_rect, WindowMenubarItemCfg, .scale = frame->scale, .command = name,
+                          .rect_out = args->rect_out);
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "menu"))
     {
-        for (unsigned int at = 0u; at < window->menubar.titles; at += 1u)
+        for (unsigned int at = 0u; at < gui_chrome_menubar.state()->titles; at += 1u)
         {
             const char *const title = menu_title_text(
-                &(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = window->menubar.title[at].menu})});
+                &(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = gui_chrome_menubar.state()->title[at].menu})});
             if ((title != NULL) && EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = title))
             {
-                *args->rect_out = window->menubar.title[at].rect;
+                *args->rect_out = gui_chrome_menubar.state()->title[at].rect;
                 return 1;
             }
         }
@@ -4843,8 +4836,9 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     const GuiPaneTable *const tables[3] = {EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
                                            EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
                                            EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window)};
-    const int indexes[3] = {window->chrome.side_menu.panes->displayed, window->chrome.side_menu.panes->foot,
-                            window->chrome.side_menu.panes->right};
+    const int indexes[3] = {gui_chrome_record.state()->side_menu.panes->displayed,
+                            gui_chrome_record.state()->side_menu.panes->foot,
+                            gui_chrome_record.state()->side_menu.panes->right};
     for (unsigned int part = 0u; part < 3u; part += 1u)
     {
         const GuiPaneTable *const table = tables[part];
@@ -5113,17 +5107,17 @@ static void window_layout_taken(const GuiWindowCtx *args)
     for (unsigned int at = 0u; at < cli_view_tools_count; at += 1u)
     {
         const unsigned int dock = EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg, .at = at);
-        if (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = at) ==
-            dock)
+        if (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
+                       .at = at) == dock)
         {
             continue;
         }
         changed = 1;
-        EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &window->chrome.side_menu, .at = at,
-                   .dock = dock);
+        EMBED_CALL(gui_chrome_record.tool_dock, GuiChromeCfg, .at = at, .dock = dock);
     }
     // a slide under way takes stages made from the frame as it is now
-    window->chrome.stages_stale = window->chrome.stages_stale || (args->on && changed);
+    EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg,
+               .on = gui_chrome_record.state()->stages_stale || (args->on && changed));
 }
 
 // Preferences opened, or closed where it is open. As it opens, its rows take the settings as orior's folder has them
@@ -5163,7 +5157,7 @@ static void window_wish_done(const GuiWindowCtx *args, const CliViewWish *asked)
         return;
     }
     // the tools are fewer than an int counts, and the tool on display is among them where it is not negative
-    const int displayed = window->chrome.side_menu.panes->displayed;
+    const int displayed = gui_chrome_record.state()->side_menu.panes->displayed;
     if (wish.pane == CLI_VIEW_PANE_SIDE)
     {
         const int left = (displayed >= 0) && (EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg,
@@ -5220,7 +5214,7 @@ static void window_switch_shown(const GuiWindowCtx *args)
     if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_frame, .count = 3u))
     {
         // a slide under way takes stages made from the frame as it is now
-        window->chrome.stages_stale = 1;
+        EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
     }
     if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_claim, .count = 2u))
     {
@@ -5603,12 +5597,14 @@ static void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PANES_AUTO_KEY))
     {
-        window->chrome.autohide_wanted = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        EMBED_CALL(gui_chrome_set.autohide_wanted, GuiChromeCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_STRIP_EDGE_KEY))
     {
         // the window makes the strip's claim as it begins
-        window->chrome.strip_edge = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        EMBED_CALL(gui_chrome_set.strip_edge, GuiChromeCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SIDE_TABS_KEY))
     {
@@ -5618,9 +5614,10 @@ static void window_setting_apply(const GuiWindowCtx *args)
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
     {
         // the view's thread orders the system's decorations before the first frame shows
-        window->chrome.system_title = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        EMBED_CALL(gui_chrome_set.system_title, GuiChromeCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
         EMBED_CALL(frame_displayed.controls, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = !window->chrome.system_title);
+                   .displayed = !gui_chrome_record.state()->system_title);
     }
     else if (cli_theme_commands_setting(args->key, args->value))
     {
@@ -5663,8 +5660,8 @@ static void window_settings_read(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     window->scroll_smooth = 1;
-    window->chrome.autohide_wanted = 1;
-    window->chrome.strip_edge = 0;
+    EMBED_CALL(gui_chrome_set.autohide_wanted, GuiChromeCfg, .on = 1);
+    EMBED_CALL(gui_chrome_set.strip_edge, GuiChromeCfg, .on = 0);
     cli_view_layout_begin();
     cli_view_switches_begin();
     EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 0);
@@ -5754,7 +5751,7 @@ static int window_preferences_begin(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     WindowPreferencesView *const view = &window->preferences_view;
     view->palette_own = &window->palette_own;
-    view->chrome = &window->chrome;
+    EMBED_CALL(gui_chrome_record.preferences_view, GuiChromeCfg, .view = view);
     view->program = &s_window_program;
     view->context = window;
     return EMBED_CALL(window_preferences_view.begin, WindowPreferencesViewCfg, .view = view);
@@ -6377,7 +6374,7 @@ EMBED_INLINE void window_group_read(const GuiWindowCtx *args)
         .entries = args->entries, .key = GUI_WINDOW_GROUP_KEY, .out = group_text, .capacity = sizeof(group_text)});
     for (unsigned int at = 0u; (group != NULL) && (at < cli_view_tools_count); at += 1u)
     {
-        if ((EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window->chrome.side_menu,
+        if ((EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                         .at = at) == TOOL_DOCK_LEFT) &&
             cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = group, .cap = 32ULL}))
         {
@@ -6386,8 +6383,7 @@ EMBED_INLINE void window_group_read(const GuiWindowCtx *args)
                 EMBED_CALL(cli_view_panes_table.turn, CliViewPanesCfg, .at = at);
             }
             // the pane is there as the window opens, with no slide
-            (void)EMBED_CALL(window_sides.follow, SidesCfg, .sides = &args->window->chrome.sides,
-                             .side_menu = &args->window->chrome.side_menu, .still = 1, .time_ms = clock_milliseconds());
+            (void)EMBED_CALL(gui_chrome_sides.follow, SidesCfg, .still = 1, .time_ms = clock_milliseconds());
         }
     }
     EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = args->window, .event = GUI_PANE_DISPLAYED);
@@ -6396,8 +6392,7 @@ EMBED_INLINE void window_group_read(const GuiWindowCtx *args)
 static void window_ground_step(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    window->pending =
-        EMBED_CALL(window_chrome_ground_table.shown, WindowChromeCfg, .chrome = &window->chrome) || window->pending;
+    window->pending = EMBED_CALL(gui_chrome.ground_shown, WindowChromeCfg) || window->pending;
     EMBED_CALL(window_preferences_view.shown, WindowPreferencesViewCfg, .view = &window->preferences_view);
     EMBED_CALL(gui_dialog_window.shown, DialogWindowCfg);
 }
@@ -6485,7 +6480,7 @@ static void window_start_called(const GuiWindowCfg *args)
     // the strip's switch, read with the settings, makes its claim
     EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
     // the pane in sight collapses a rest after the window begins, where the pointer never comes to it
-    EMBED_CALL(window_sides.settle, SidesCfg, .sides = &window->chrome.sides, .time_ms = clock_milliseconds());
+    EMBED_CALL(gui_chrome_sides.settle, SidesCfg, .time_ms = clock_milliseconds());
     if (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
         !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->tree_read)
     {
@@ -6526,8 +6521,9 @@ static void window_step_called(const GuiWindowCfg *args)
     if (servers_problems_step())
     {
         const unsigned int problems = 1u << EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "problems");
-        const unsigned int marks = window->chrome.side_menu.marks_error & ~problems;
-        window->chrome.side_menu.marks_error = marks | ((servers_problems_counts().errors != 0u) ? problems : 0u);
+        const unsigned int marks = gui_chrome_record.state()->side_menu.marks_error & ~problems;
+        EMBED_CALL(gui_chrome_set.tools_error, GuiChromeCfg,
+                   .value = marks | ((servers_problems_counts().errors != 0u) ? problems : 0u));
         window->pending = 1;
     }
     if (servers_panels_step())
@@ -6573,9 +6569,11 @@ static void window_step_called(const GuiWindowCfg *args)
         unsigned int panicked = 0u;
         EMBED_CALL(cli_runs_pane.marks, CliRunsPaneCfg, .live_out = &live, .panicked_out = &panicked);
         const unsigned int runs = 1u << EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "runs");
-        SideMenu *const side_menu = &window->chrome.side_menu;
-        side_menu->marks_signal = (side_menu->marks_signal & ~runs) | ((live != 0u) ? runs : 0u);
-        side_menu->marks_error = (side_menu->marks_error & ~runs) | (((live != 0u) && (panicked != 0u)) ? runs : 0u);
+        const SideMenu *const side_menu = &gui_chrome_record.state()->side_menu;
+        EMBED_CALL(gui_chrome_set.tools_signal, GuiChromeCfg,
+                   .value = (side_menu->marks_signal & ~runs) | ((live != 0u) ? runs : 0u));
+        EMBED_CALL(gui_chrome_set.tools_error, GuiChromeCfg,
+                   .value = (side_menu->marks_error & ~runs) | (((live != 0u) && (panicked != 0u)) ? runs : 0u));
         window->pending = 1;
     }
     // the explorer's folders listed again as the watch reports entries that came and went
@@ -6720,9 +6718,9 @@ static void window_step_called(const GuiWindowCfg *args)
         {
             window->frame.preview_share = preview_share;
             EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &window->frame, .displayed = preview_mode);
-            if (window->chrome.stage != NULL)
+            if (gui_chrome_record.state()->stage != NULL)
             {
-                window->chrome.stages_stale = 1;
+                EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
                 EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
             }
             EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
@@ -6959,7 +6957,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .total = whole, .displayed = width, .first = left);
     }
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->side) &&
-        (args->window->chrome.side_menu.panes->displayed >= 0))
+        (gui_chrome_record.state()->side_menu.panes->displayed >= 0))
     {
         // the tool displayed is among the tools; its pane drawn where it is as it slides, the side its rectangle moved
         // by its way gone
@@ -6990,13 +6988,13 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     if (right != NULL)
     {
         // the tool at the right is among the tools
-        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
-                   .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = args->window),
-                   .frame = frame, .raster = raster, .palette = palette,
-                   .title = command_line_message(cli_view_tools[args->window->chrome.side_menu.panes->right].label),
-                   .tree = (args->window->title != NULL) ? args->window->title : "",
-                   .cursor_line =
-                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+        EMBED_CALL(
+            gui_pane.draw, GuiPaneCfg, .table = right,
+            .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = args->window),
+            .frame = frame, .raster = raster, .palette = palette,
+            .title = command_line_message(cli_view_tools[gui_chrome_record.state()->side_menu.panes->right].label),
+            .tree = (args->window->title != NULL) ? args->window->title : "",
+            .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }
     // The panel drawn where it is as it arrives, its rectangle and its views' moved down by its way left. It is the
     // footer tool's pane where one is in it, else the terminal
@@ -7007,13 +7005,13 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     if (foot != NULL)
     {
         // the footer tool is among the tools
-        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
-                   .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = args->window),
-                   .frame = &arriving, .raster = raster, .palette = palette,
-                   .title = command_line_message(cli_view_tools[args->window->chrome.side_menu.panes->foot].label),
-                   .tree = (args->window->title != NULL) ? args->window->title : "",
-                   .cursor_line =
-                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+        EMBED_CALL(
+            gui_pane.draw, GuiPaneCfg, .table = foot,
+            .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = args->window),
+            .frame = &arriving, .raster = raster, .palette = palette,
+            .title = command_line_message(cli_view_tools[gui_chrome_record.state()->side_menu.panes->foot].label),
+            .tree = (args->window->title != NULL) ? args->window->title : "",
+            .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }
     else
     {
@@ -7061,17 +7059,16 @@ static void window_draw_called(const GuiWindowCfg *args)
     // in. While the large name is there, the view does not draw and the lattice shows through the work
     const int view_displayed = !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists;
     const unsigned long long now_ms = clock_milliseconds();
-    const int based_anew =
-        EMBED_CALL(window_chrome.ground, WindowChromeCfg, .chrome = &args->window->chrome, .frame_read = frame,
-                   .palette = palette, .raster = raster, .work_hidden = !view_displayed, .time_ms = now_ms);
+    const int based_anew = EMBED_CALL(gui_chrome.ground, WindowChromeCfg, .frame_read = frame, .palette = palette,
+                                      .raster = raster, .work_hidden = !view_displayed, .time_ms = now_ms);
     // the theme's image over the editor's ground, where the base drew anew and the view shows
     if (view_displayed && based_anew)
     {
         EMBED_CALL(window_theme_image_draw, GuiWindowCtx, .window = args->window);
     }
     // the base of a whole frame kept, and the corners of the panes rounded on the glass table
-    EMBED_CALL(window_chrome.panes, WindowChromeCfg, .chrome = &args->window->chrome, .frame_read = frame,
-               .palette = palette, .raster = raster, .time_ms = now_ms);
+    EMBED_CALL(gui_chrome.panes, WindowChromeCfg, .frame_read = frame, .palette = palette, .raster = raster,
+               .time_ms = now_ms);
     // The work's inside: the tabs row, the editor with the map beside it, and the side where one is on display. Each
     // goes on the ground where the base put it
     if (view_displayed)
@@ -7082,8 +7079,8 @@ static void window_draw_called(const GuiWindowCfg *args)
     // Preferences' window holds the focus, the signal is on its sheet's outline and the work's head and left take the
     // right's line
     const WindowStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window);
-    EMBED_CALL(window_chrome.parts, WindowChromeCfg, .chrome = &args->window->chrome, .frame_read = frame,
-               .palette = palette, .raster = raster, .title = args->window->title, .top_tools = s_top_menu_tools,
+    EMBED_CALL(gui_chrome.parts, WindowChromeCfg, .frame_read = frame, .palette = palette, .raster = raster,
+               .title = args->window->title, .top_tools = s_top_menu_tools,
                .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}))
                              ? TOP_MENU_TOOL_NOTIFICATIONS
                              : TOP_MENU_TOOL_NONE,
@@ -7092,16 +7089,16 @@ static void window_draw_called(const GuiWindowCfg *args)
                .status = &status, .work_hidden = !view_displayed, .time_ms = now_ms);
     EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .palette = palette,
                .pointed = args->window->reader_bar_pointed);
-    EMBED_CALL(window_menubar_glyphs_frame.titles_draw, WindowMenubarGlyphsFrameCfg,
-               .menubar_read = &args->window->menubar, .raster = raster, .palette = palette, .frame = frame);
+    EMBED_CALL(gui_chrome_menubar.titles_draw, WindowMenubarGlyphsFrameCfg, .raster = raster, .palette = palette,
+               .frame = frame);
     // the large name as it is or goes, the funnel over the whole window, and the eye over the bar and the side_menu
     EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .raster = raster, .palette = palette, .frame = frame,
                .now_ms = now_ms);
     EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .raster = raster, .palette = palette, .frame = frame,
                .now_ms = now_ms);
     // the menus open go over every part, and the tip over them
-    EMBED_CALL(window_menubar_glyphs_frame.menus_draw, WindowMenubarGlyphsFrameCfg,
-               .menubar_read = &args->window->menubar, .raster = raster, .palette = palette, .frame = frame);
+    EMBED_CALL(gui_chrome_menubar.menus_draw, WindowMenubarGlyphsFrameCfg, .raster = raster, .palette = palette,
+               .frame = frame);
     // the frame's size is pixels, well inside an int
     EMBED_CALL(tip_raster.draw, TipRasterCfg, .raster = raster, .palette = palette,
                .bounds = (Rect){0, 0, (int)frame->width, (int)frame->height}, .scale = frame->scale);
@@ -7247,8 +7244,7 @@ static void window_editing(const GuiWindowCtx *args)
 // the menus open positioned again where they now are, a frame owed
 static void window_menus_positioned(const GuiWindowCtx *args)
 {
-    EMBED_CALL(window_menubar_bar.menus_layout, WindowMenubarBarCfg, .menubar = &args->window->menubar,
-               .frame = &args->window->frame);
+    EMBED_CALL(gui_chrome_menubar.menus_layout, WindowMenubarBarCfg, .frame = &args->window->frame);
     args->window->pending = 1;
 }
 
@@ -7467,7 +7463,7 @@ static void window_panes_follow(const GuiWindowCtx *args)
     if (solo)
     {
         // the side stays open at rest while it is the part alone
-        window->chrome.sides.held = now.solo == FRAME_SOLO_SIDE;
+        EMBED_CALL(gui_chrome_set.sides_open, GuiChromeCfg, .on = now.solo == FRAME_SOLO_SIDE);
         EMBED_CALL(frame_displayed.solo, FrameDisplayedCfg, .frame = &window->frame, .displayed = now.solo);
     }
     if (right)
@@ -7476,9 +7472,9 @@ static void window_panes_follow(const GuiWindowCtx *args)
                    .displayed = now.sides.right >= 0);
     }
     // a slide under way takes stages made from the frame as it is now
-    window->chrome.stages_stale = window->chrome.stages_stale || solo || right;
-    const int left = EMBED_CALL(window_sides.follow, SidesCfg, .sides = &window->chrome.sides,
-                                .side_menu = &window->chrome.side_menu, .still = window->chrome.motion_still,
+    EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg,
+               .on = gui_chrome_record.state()->stages_stale || solo || right);
+    const int left = EMBED_CALL(gui_chrome_sides.follow, SidesCfg, .still = gui_chrome_record.state()->motion_still,
                                 .time_ms = clock_milliseconds());
     // the terminal that takes the panel from a tool keeps the keys as they are
     if (left || right || (foot && ((now.sides.foot >= 0) || !terminal)))
@@ -7588,8 +7584,7 @@ static void window_reader_menus_read(const GuiWindowCtx *args)
     }
     if (changed && (window->frame.width != 0u))
     {
-        EMBED_CALL(window_menubar_bar.titles_layout, WindowMenubarBarCfg, .menubar = &window->menubar,
-                   .frame = &window->frame);
+        EMBED_CALL(gui_chrome_menubar.titles_layout, WindowMenubarBarCfg, .frame = &window->frame);
         window->pending = 1;
     }
     EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
@@ -7609,7 +7604,7 @@ static void window_reader_bar_follow(const GuiWindowCtx *args)
     EMBED_CALL(frame_displayed.tool_row, FrameDisplayedCfg, .frame = &window->frame, .displayed = shown);
     window->reader_bar_pointed = -1;
     // a slide under way takes stages made from the frame as it is now
-    window->chrome.stages_stale = 1;
+    EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = 1);
     if (window->frame.width != 0u)
     {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
@@ -7691,7 +7686,8 @@ static int window_item_checked(const CommandLineItem *item)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = WINDOW_PREFERENCES_REDUCE_KEY))
     {
-        return (s_window != NULL) && (s_window->chrome.motion_saved || s_window->chrome.motion_system);
+        return (s_window != NULL) &&
+               (gui_chrome_record.state()->motion_saved || gui_chrome_record.state()->motion_system);
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "do-not-disturb"))
     {
@@ -7854,7 +7850,7 @@ static void window_theme_wish_done(const GuiWindowCtx *args)
             .color = EMBED_CALL(palette_scheme.color, PaletteCfg, .scheme = cli_theme_commands_scheme(), .at = place));
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
     }
-    window->chrome.stages_stale = wish.scheme || window->chrome.stages_stale;
+    EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = wish.scheme || gui_chrome_record.state()->stages_stale);
     window->pending = 1;
 }
 
@@ -7920,7 +7916,7 @@ static void window_plugin_panels(const GuiWindowCtx *args)
     {
         // the tools are fewer than an int counts
         if (cellul.eq(&(CatenaFinitaCfg){.src = cli_view_tools[at].name, .other = "plugins", .cap = 16ULL}) &&
-            (window->chrome.side_menu.panes->foot != (int)at))
+            (gui_chrome_record.state()->side_menu.panes->foot != (int)at))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
         }

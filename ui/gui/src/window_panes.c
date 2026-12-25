@@ -90,6 +90,7 @@
 #include "diffview.h"
 #include "explorer.h"
 #include "git.h"
+#include "gui_chrome.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -117,24 +118,24 @@
 const Tool *window_tool(const GuiWindowCtx *args)
 {
     // the tool displayed is among the tools, which are fewer than the pane records
-    return (args->window_read->chrome.side_menu.panes->displayed >= 0)
-               ? &cli_view_tools[args->window_read->chrome.side_menu.panes->displayed]
+    return (gui_chrome_record.state()->side_menu.panes->displayed >= 0)
+               ? &cli_view_tools[gui_chrome_record.state()->side_menu.panes->displayed]
                : NULL;
 }
 
 unsigned int window_pane_number(const GuiWindowCtx *args)
 {
     // the tool displayed is among the tools
-    return 1u + ((args->window_read->chrome.side_menu.panes->displayed >= 0)
-                     ? (unsigned int)args->window_read->chrome.side_menu.panes->displayed
+    return 1u + ((gui_chrome_record.state()->side_menu.panes->displayed >= 0)
+                     ? (unsigned int)gui_chrome_record.state()->side_menu.panes->displayed
                      : 0u);
 }
 
 unsigned int window_right_pane_number(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return 1u + ((args->window_read->chrome.side_menu.panes->right >= 0)
-                     ? (unsigned int)args->window_read->chrome.side_menu.panes->right
+    return 1u + ((gui_chrome_record.state()->side_menu.panes->right >= 0)
+                     ? (unsigned int)gui_chrome_record.state()->side_menu.panes->right
                      : 0u);
 }
 
@@ -142,8 +143,8 @@ unsigned int window_right_pane_number(const GuiWindowCtx *args)
 // the pane is open. It is also where its width is the width it slides away at
 int window_side_show(const GuiWindowCtx *args)
 {
-    return EMBED_CALL(window_sides.is, SidesCfg, .sides_read = &args->window_read->chrome.sides,
-                      .side_menu_read = &args->window_read->chrome.side_menu, .time_ms = clock_milliseconds());
+    return EMBED_CALL(window_sides.is, SidesCfg, .sides_read = &gui_chrome_record.state()->sides,
+                      .side_menu_read = &gui_chrome_record.state()->side_menu, .time_ms = clock_milliseconds());
 }
 
 // whether the pane of the tool `at` shows in the main window
@@ -162,12 +163,12 @@ const GuiPaneTable *window_pane_table(const GuiWindowCtx *args)
 // number of its pane record, the tool's place plus 1
 const GuiPaneTable *window_foot_table(const GuiWindowCtx *args)
 {
-    const int at = args->window_read->chrome.side_menu.panes->foot;
+    const int at = gui_chrome_record.state()->side_menu.panes->foot;
     // the tool is among the tools
     const GuiPaneTable *const table =
         (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
     return ((table != NULL) &&
-            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window_read->chrome.side_menu,
+            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                         .at = (unsigned int)at) == TOOL_DOCK_BOTTOM))
                ? table
                : NULL;
@@ -176,12 +177,12 @@ const GuiPaneTable *window_foot_table(const GuiWindowCtx *args)
 // The tool whose pane is in the side at the right of the work, NULL where none is. Then its pane
 const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
 {
-    const int at = args->window_read->chrome.side_menu.panes->right;
+    const int at = gui_chrome_record.state()->side_menu.panes->right;
     // the tool is among the tools
     const GuiPaneTable *const table =
         (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
     return ((table != NULL) &&
-            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window_read->chrome.side_menu,
+            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                         .at = (unsigned int)at) == TOOL_DOCK_RIGHT))
                ? table
                : NULL;
@@ -190,8 +191,8 @@ const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
 unsigned int window_foot_pane_number(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return 1u + ((args->window_read->chrome.side_menu.panes->foot >= 0)
-                     ? (unsigned int)args->window_read->chrome.side_menu.panes->foot
+    return 1u + ((gui_chrome_record.state()->side_menu.panes->foot >= 0)
+                     ? (unsigned int)gui_chrome_record.state()->side_menu.panes->foot
                      : 0u);
 }
 

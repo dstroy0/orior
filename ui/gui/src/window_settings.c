@@ -90,6 +90,7 @@
 #include "diffview.h"
 #include "explorer.h"
 #include "git.h"
+#include "gui_chrome.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -141,10 +142,10 @@ void window_hints_want(const GuiWindowCtx *args)
 void window_session_save(const GuiWindowCtx *args)
 {
     view_session_save(&(ViewAtCfg){.root = command_line_root()});
-    const int tool = args->window->chrome.side_menu.panes->displayed;
+    const int tool = gui_chrome_record.state()->side_menu.panes->displayed;
     // the tool displayed is among the tools
     if ((tool >= 0) &&
-        (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window->chrome.side_menu,
+        (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                     .at = (unsigned int)tool) == TOOL_DOCK_LEFT))
     {
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_GROUP_KEY, .value = cli_view_tools[tool].name);

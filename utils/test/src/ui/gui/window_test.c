@@ -50,6 +50,7 @@
 #include "../../../../../ui/gui/src/dialog_window.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/floated_raster.h"
+#include "../../../../../ui/gui/src/gui_chrome.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
 #include "../../../../../ui/gui/src/run.h"
@@ -1394,8 +1395,8 @@ static void displayed_waited(unsigned int part)
     do
     {
         stepped_for(WINDOW_SCROLL_STEP_MAX_MS);
-    } while (((s_window.chrome.claim.displayed != part) ||
-              EMBED_CALL(autohide.moving, AutohideCfg, .autohide_read = &s_window.chrome.claim,
+    } while (((gui_chrome_record.state()->claim.displayed != part) ||
+              EMBED_CALL(autohide.moving, AutohideCfg, .autohide_read = &gui_chrome_record.state()->claim,
                          .time_ms = clock_milliseconds())) &&
              (clock_milliseconds() < until));
 }
@@ -1407,22 +1408,24 @@ static void explorer_stays_checked(void)
     tabs_closed("first.txt", "one\n", NULL, NULL);
     cli_check(tab_opened("first.txt"), "a file opens for the explorer");
     typed("x");
-    cli_check(s_window.chrome.claim.autohidden, "typing claims the edges");
+    cli_check(gui_chrome_record.state()->claim.autohidden, "typing claims the edges");
     moved(2, 400);
     displayed_waited(AUTOHIDE_LEFT);
-    cli_check(s_window.chrome.claim.displayed == AUTOHIDE_LEFT, "a rest in the left band shows the left edge");
+    cli_check(gui_chrome_record.state()->claim.displayed == AUTOHIDE_LEFT,
+              "a rest in the left band shows the left edge");
     // the side_menu's first tool, at its button's middle
-    const Rect tool = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
-                                 .frame = &s_window.frame, .at = 0u);
+    const Rect tool =
+        EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
+                   .frame = &s_window.frame, .at = 0u);
     moved(tool.x + (tool.width / 2), tool.y + (tool.height / 2));
     stepped_for(SIDES_ICON_REST_MS + SIDES_SLIDE_MS + 100ULL);
     cli_check(s_window.frame.side_displayed, "a rest on the side_menu's tool shows its side");
     const Rect side = s_window.frame.side;
     moved(side.x + (side.width / 2), side.y + (side.height / 2));
-    cli_check(s_window.chrome.claim.hide_deadline_ms == 0ULL,
+    cli_check(gui_chrome_record.state()->claim.hide_deadline_ms == 0ULL,
               "the pointer on the side's rows arms no hide of the left edge");
     stepped_for(AUTOHIDE_HIDE_DELAY_MS + AUTOHIDE_ANIMATION_MS + 100ULL);
-    cli_check((s_window.chrome.claim.displayed == AUTOHIDE_LEFT) && s_window.frame.side_displayed,
+    cli_check((gui_chrome_record.state()->claim.displayed == AUTOHIDE_LEFT) && s_window.frame.side_displayed,
               "the left edge and the side are while the pointer rests on the side");
 }
 
@@ -1466,18 +1469,19 @@ static void map_collapses_checked(void)
     tabs_closed("first.txt", "one\n", NULL, NULL);
     cli_check(tab_opened("first.txt"), "a file opens for the right edge");
     typed("x");
-    cli_check(s_window.chrome.claim.autohidden, "typing claims the edges");
+    cli_check(gui_chrome_record.state()->claim.autohidden, "typing claims the edges");
     moved((int)s_window.frame.width - 2, 400);
     displayed_waited(AUTOHIDE_RIGHT);
-    cli_check(s_window.chrome.claim.displayed == AUTOHIDE_RIGHT, "a rest in the right band shows the map");
+    cli_check(gui_chrome_record.state()->claim.displayed == AUTOHIDE_RIGHT, "a rest in the right band shows the map");
     const Rect map = s_window.frame.map;
     moved(map.x + (map.width / 2), map.y + (map.height / 2));
     stepped_for(AUTOHIDE_HIDE_DELAY_MS + 100ULL);
-    cli_check(s_window.chrome.claim.displayed == AUTOHIDE_RIGHT, "the pointer on the map retains it");
+    cli_check(gui_chrome_record.state()->claim.displayed == AUTOHIDE_RIGHT, "the pointer on the map retains it");
     const Rect editor = s_window.frame.editor;
     moved(editor.x + (editor.width / 2), editor.y + (editor.height / 2));
     displayed_waited(AUTOHIDE_NONE);
-    cli_check(s_window.chrome.claim.displayed == AUTOHIDE_NONE, "the pointer moved into the text takes the map away");
+    cli_check(gui_chrome_record.state()->claim.displayed == AUTOHIDE_NONE,
+              "the pointer moved into the text takes the map away");
 }
 
 // the button `button` pressed at x, y as the system passes it on
@@ -1732,8 +1736,9 @@ static int same(const char *text, const char *required)
 static void tips_checked(void)
 {
     const Tip *const tip = EMBED_CALL(window_tip_read.state, TipCfg);
-    const Rect tool = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
-                                 .frame = &s_window.frame, .at = 0u);
+    const Rect tool =
+        EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
+                   .frame = &s_window.frame, .at = 0u);
     moved(tool.x + (tool.width / 2), tool.y + (tool.height / 2));
     cli_check(!tip->displayed, "a tip waits for the rest on the button");
     stepped_for(TIP_REST_MS + 100ULL);
@@ -1773,7 +1778,7 @@ static void tips_checked(void)
     stepped_for(TIP_REST_MS + 100ULL);
     cli_check(tip->displayed, "the rest on a tool shows its tip while the window lacks the focus");
     stepped_for(1500ULL);
-    cli_check(tip->displayed && (s_window.chrome.side_menu.pointed == 0),
+    cli_check(tip->displayed && (gui_chrome_record.state()->side_menu.pointed == 0),
               "the tip is and the tool stays lit through a longer rest without the focus");
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_FOCUS});
@@ -1794,7 +1799,7 @@ static void bar_tools_checked(void)
     const int x = preferences.x + (preferences.width / 2);
     const int y = preferences.y + (preferences.height / 2);
     moved(x, y);
-    cli_check(s_window.chrome.top_menu_tool_pointed == TOP_MENU_TOOL_PREFERENCES,
+    cli_check(gui_chrome_record.state()->top_menu_tool_pointed == TOP_MENU_TOOL_PREFERENCES,
               "the pointer on the Preferences tool lights it");
     stepped_for(TIP_REST_MS + 100ULL);
     cli_check(tip->displayed && (tip->label != NULL) && same(tip->label, "Preferences") && (tip->keys != NULL) &&
@@ -1808,7 +1813,8 @@ static void bar_tools_checked(void)
     cli_check(!s_window.preferences_view.preferences.displayed, "Preferences closed again");
     const Rect editor = s_window.frame.editor;
     moved(editor.x + (editor.width / 2), editor.y + (editor.height / 2));
-    cli_check(s_window.chrome.top_menu_tool_pointed == TOP_MENU_TOOL_NONE, "the pointer off the tools lights none");
+    cli_check(gui_chrome_record.state()->top_menu_tool_pointed == TOP_MENU_TOOL_NONE,
+              "the pointer off the tools lights none");
     const Rect bell = EMBED_CALL(window_top_menu.tool_rect, TopMenuCfg, .frame = &s_window.frame,
                                  .which = TOP_MENU_TOOL_NOTIFICATIONS);
     pressed_with(bell.x + (bell.width / 2), bell.y + (bell.height / 2), BUTTON_LEFT);
@@ -1825,13 +1831,13 @@ static void bar_tools_checked(void)
 // The word jobs floats the Runs tool. The terminal floats with its tabs and screens, and a closed panel ends its float
 static void floated_window_checked(void)
 {
-    const int side_before = s_window.chrome.side_menu.panes->displayed;
-    const int foot_before = s_window.chrome.side_menu.panes->foot;
+    const int side_before = gui_chrome_record.state()->side_menu.panes->displayed;
+    const int foot_before = gui_chrome_record.state()->side_menu.panes->foot;
     cli_check(asked("float", "explorer") && (cli_view_panes()->floated >= 0) &&
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = cli_view_tools[cli_view_panes()->floated].name, .other = "explorer", .cap = 32ULL}) &&
-                  ((s_window.chrome.side_menu.panes->displayed != cli_view_panes()->floated) ||
-                   s_window.chrome.side_menu.panes->collapsed),
+                  ((gui_chrome_record.state()->side_menu.panes->displayed != cli_view_panes()->floated) ||
+                   gui_chrome_record.state()->side_menu.panes->collapsed),
               "float explorer takes the explorer out of the side into a window of its own");
     const int explorer = cli_view_panes()->floated;
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
@@ -1872,8 +1878,8 @@ static void floated_window_checked(void)
                .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = BUTTON_LEFT});
     // the side's rest collapses the pane at a later step, as the pointer never comes to it
     cli_check((cli_view_panes()->floated == SIDE_MENU_NONE) &&
-                  (s_window.chrome.side_menu.panes->displayed == explorer) &&
-                  !s_window.chrome.side_menu.panes->collapsed,
+                  (gui_chrome_record.state()->side_menu.panes->displayed == explorer) &&
+                  !gui_chrome_record.state()->side_menu.panes->collapsed,
               "a press on its close mark puts the explorer back in the side");
     stepped();
     cli_check(asked("float", "jobs") && (cli_view_panes()->floated >= 0) &&
@@ -2045,14 +2051,14 @@ static void pointer_checked(void)
     cli_check(s_window.pointer.shape == POINTER_HAND, "over a tool of the bar the pointer is the hand");
     moved(1, editor.y + (editor.height / 2));
     cli_check(s_window.pointer.shape == POINTER_RESIZE_EW, "on the left border the pointer is the arrow both ways");
-    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.panes->foot != SIDE_MENU_NONE),
+    cli_check(asked("run-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot != SIDE_MENU_NONE),
               "the Run tool opens its pane at the foot");
     stepped();
     const Rect foot = s_window.frame.terminal;
     moved(foot.x + (foot.width / 2), foot.y);
     cli_check((foot.height > 0) && (s_window.pointer.shape == POINTER_RESIZE_NS),
               "on the foot pane's top line the pointer is the arrow up and down");
-    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE),
+    cli_check(asked("run-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
               "and the Run tool closes its pane again");
     stepped();
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window, .input = LEFT_INPUT());
@@ -2101,7 +2107,7 @@ static void pointer_checked(void)
         run_tool = same(cli_view_tools[at].name, "run") ? at : run_tool;
     }
     const Rect run_button =
-        EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
+        EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                    .frame = &s_window.frame, .at = run_tool);
     s_window.driven_count = 0u;
     const char *const to_tool[5] = {"to", "tool", "run", "--speed", "0"};
@@ -2118,7 +2124,7 @@ static void pointer_checked(void)
                   (s_window.driven[0].x == close_box.x + (close_box.width / 2)) &&
                   (s_window.driven[0].y == close_box.y + (close_box.height / 2)),
               "to control close queues a move to the middle of the close control");
-    const Rect file_title = s_window.menubar.title[0].rect;
+    const Rect file_title = gui_chrome_menubar.state()->title[0].rect;
     s_window.driven_count = 0u;
     const char *const to_menu[5] = {"to", "menu", "File", "--speed", "0"};
     cli_check(asked_words("pointer", to_menu, 5u) && (s_window.driven_count == 1u) &&
@@ -2134,19 +2140,21 @@ static void pointer_checked(void)
               "to item create-file with no menu open queues a move inside the File title that holds it");
     // In the open menu, the move goes to the row whose items hold it, and to an item's own row where the menu shows it
     menus_title_open(&(MenusCfg){.at = 0u, .marked = 0});
-    EMBED_CALL(window_menubar_bar.menus_layout, WindowMenubarBarCfg, .menubar = &s_window.menubar,
-               .frame = &s_window.frame);
+    EMBED_CALL(gui_chrome_menubar.menus_layout, WindowMenubarBarCfg, .frame = &s_window.frame);
     s_window.driven_count = 0u;
     cli_check(asked_words("pointer", to_title, 5u) && (s_window.driven_count == 1u) &&
-                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_window.menubar.menu_rect[0],
-                             .x = s_window.driven[0].x, .y = s_window.driven[0].y) &&
-                  (s_window.driven[0].y < s_window.menubar.menu_rect[0].y + (s_window.menubar.menu_rect[0].height / 4)),
+                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                             .rect = gui_chrome_menubar.state()->menu_rect[0], .x = s_window.driven[0].x,
+                             .y = s_window.driven[0].y) &&
+                  (s_window.driven[0].y <
+                   gui_chrome_menubar.state()->menu_rect[0].y + (gui_chrome_menubar.state()->menu_rect[0].height / 4)),
               "with File open, it queues a move to the New row near the menu's top, whose items hold it");
     s_window.driven_count = 0u;
     const char *const to_item[5] = {"to", "item", "save-all", "--speed", "0"};
     cli_check(asked_words("pointer", to_item, 5u) && (s_window.driven_count == 1u) &&
-                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_window.menubar.menu_rect[0],
-                             .x = s_window.driven[0].x, .y = s_window.driven[0].y),
+                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                             .rect = gui_chrome_menubar.state()->menu_rect[0], .x = s_window.driven[0].x,
+                             .y = s_window.driven[0].y),
               "to item save-all queues a move inside the open File menu");
     s_window.driven_count = 0u;
     const char *const to_shut[5] = {"to", "item", "nowhere-command", "--speed", "0"};
@@ -2370,17 +2378,18 @@ static void redraws_checked(void)
 
     const unsigned long long now_ms = clock_milliseconds();
     const unsigned long long sent_ms = now_ms - 20000ULL;
-    EMBED_CALL(autohide_on.set, AutohideOnCfg, .claim = &s_window.chrome.claim, .on = !s_window.chrome.claim.autohidden,
-               .now_ms = sent_ms);
+    EMBED_CALL(gui_chrome_record.claim_turn, GuiChromeCfg, .on = !gui_chrome_record.state()->claim.autohidden,
+               .time_ms = sent_ms);
     EMBED_CALL(gui_window_autohide.autohide_layout, GuiWindowAutohideCfg, .window = &s_window,
                .time_ms = sent_ms + WINDOW_STAGE_MS);
-    cli_check((s_window.chrome.stage != NULL) && (s_window.chrome.stages.count != 0u) &&
-                  (s_window.frame.claim.claim == s_window.chrome.stage->frame.claim.claim),
+    cli_check((gui_chrome_record.state()->stage != NULL) && (gui_chrome_record.state()->stages.count != 0u) &&
+                  (s_window.frame.claim.claim == gui_chrome_record.state()->stage->frame.claim.claim),
               "while the claim slides the frame is the stage located at the moment");
-    EMBED_CALL(autohide_on.set, AutohideOnCfg, .claim = &s_window.chrome.claim, .on = !s_window.chrome.claim.autohidden,
-               .now_ms = sent_ms + 10000ULL);
+    EMBED_CALL(gui_chrome_record.claim_turn, GuiChromeCfg, .on = !gui_chrome_record.state()->claim.autohidden,
+               .time_ms = sent_ms + 10000ULL);
     EMBED_CALL(gui_window_autohide.autohide_layout, GuiWindowAutohideCfg, .window = &s_window, .time_ms = now_ms);
-    cli_check((s_window.chrome.stage == NULL) && (s_window.chrome.stages.count == 0u) && s_window.pending,
+    cli_check((gui_chrome_record.state()->stage == NULL) && (gui_chrome_record.state()->stages.count == 0u) &&
+                  s_window.pending,
               "at rest no stage is located and a frame is owed");
     stepped();
 }
@@ -3019,7 +3028,8 @@ static void sticky_notch_checked(void)
     cli_check(asked("file", path), "the view is placed inside the function");
     typed("x");
     stepped_for(AUTOHIDE_ANIMATION_MS + 100ULL);
-    cli_check(s_window.chrome.claim.autohidden && (editor_frame() != NULL) && (editor_frame()->stickies == 1u),
+    cli_check(gui_chrome_record.state()->claim.autohidden && (editor_frame() != NULL) &&
+                  (editor_frame()->stickies == 1u),
               "typing claims the edges and the function's head is the one sticky row");
     cli_check(EMBED_CALL(cli_window_input.timeout_ms, GuiWindowInputCfg, .window_read = &s_window) != 0ULL,
               "the window wants a tick while the caret blinks and the claim slides");
@@ -3067,17 +3077,18 @@ static void sticky_notch_checked(void)
 // whole inside the same way. With the word window, the tool floats, and the main window asks to minimize
 static void solo_checked(void)
 {
-    const int side_before = s_window.chrome.side_menu.panes->displayed;
-    const int foot_before = s_window.chrome.side_menu.panes->foot;
+    const int side_before = gui_chrome_record.state()->side_menu.panes->displayed;
+    const int foot_before = gui_chrome_record.state()->side_menu.panes->foot;
     const int panel_before = gui_terminal.state()->panel.open;
-    cli_check(asked("solo", "explorer") && (s_window.frame.solo == FRAME_SOLO_SIDE) && s_window.chrome.sides.held,
+    cli_check(asked("solo", "explorer") && (s_window.frame.solo == FRAME_SOLO_SIDE) &&
+                  gui_chrome_record.state()->sides.held,
               "solo explorer makes the side the solo part");
     stepped_for(SIDES_REST_MS + SIDES_SLIDE_MS + 100ULL);
     const WindowFrame *const frame = &s_window.frame;
-    cli_check(!s_window.chrome.side_menu.panes->collapsed && (frame->side.width == frame->inside.width) &&
+    cli_check(!gui_chrome_record.state()->side_menu.panes->collapsed && (frame->side.width == frame->inside.width) &&
                   (frame->editor.width == 0) && (frame->terminal.height == 0),
               "the explorer takes the whole inside past the rest, and the editor and the panel get no room");
-    cli_check(asked("solo", "explorer") && (frame->solo == FRAME_SOLO_OFF) && !s_window.chrome.sides.held &&
+    cli_check(asked("solo", "explorer") && (frame->solo == FRAME_SOLO_OFF) && !gui_chrome_record.state()->sides.held &&
                   (frame->editor.width > 0),
               "solo explorer again gives the editor its room back");
     // the panel takes the whole inside while it arrives, as the stages of its arrival read the solo part
@@ -3244,7 +3255,7 @@ static void cursors_checked(void)
     Wake pause = WAKE_INIT;
     const unsigned long long until = clock_milliseconds() + 5000ULL;
     stepped();
-    while (s_window.chrome.autohide_moving && (clock_milliseconds() < until))
+    while (gui_chrome_record.state()->autohide_moving && (clock_milliseconds() < until))
     {
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
         stepped();
@@ -3590,10 +3601,11 @@ static void memory_budget_checked(void)
 // again after the pointer leaves it. The switch off gives the column back
 static void strip_edge_checked(void)
 {
-    const int collapse_before = s_window.chrome.autohide_wanted;
+    const int collapse_before = gui_chrome_record.state()->autohide_wanted;
     (void)asked("auto-collapse", "off");
-    cli_check(asked("strip-edge", "on") && s_window.chrome.strip_edge && s_window.chrome.claim.autohidden &&
-                  s_window.chrome.claim.left_alone && view_checked_on("Hide Tool Strip Until Its Edge"),
+    cli_check(asked("strip-edge", "on") && gui_chrome_record.state()->strip_edge &&
+                  gui_chrome_record.state()->claim.autohidden && gui_chrome_record.state()->claim.left_alone &&
+                  view_checked_on("Hide Tool Strip Until Its Edge"),
               "strip-edge on makes a claim of the strip alone and shows checked");
     stepped_for(AUTOHIDE_ANIMATION_MS + 100ULL);
     const WindowFrame *const frame = &s_window.frame;
@@ -3602,19 +3614,20 @@ static void strip_edge_checked(void)
               "the strip goes off the window, the work takes its column, and the bar and the status bar stay");
     moved((int)frame->width / 2, 2);
     stepped_for(AUTOHIDE_SHOW_DELAY_MS + AUTOHIDE_ANIMATION_MS + 100ULL);
-    cli_check((s_window.chrome.claim.displayed == AUTOHIDE_NONE) && (frame->top_menu.y == 0),
+    cli_check((gui_chrome_record.state()->claim.displayed == AUTOHIDE_NONE) && (frame->top_menu.y == 0),
               "a rest in the head's band brings nothing");
     moved(2, 400);
     displayed_waited(AUTOHIDE_LEFT);
-    cli_check((s_window.chrome.claim.displayed == AUTOHIDE_LEFT) && (frame->side_menu.x >= 0) &&
+    cli_check((gui_chrome_record.state()->claim.displayed == AUTOHIDE_LEFT) && (frame->side_menu.x >= 0) &&
                   (frame->work.x >= frame->side_menu.x + frame->side_menu.width),
               "a rest in the left band brings the strip, and the work gives it room");
     moved((int)frame->width / 2, (int)frame->height / 2);
     displayed_waited(AUTOHIDE_NONE);
-    cli_check((s_window.chrome.claim.displayed == AUTOHIDE_NONE) && (frame->side_menu.x + frame->side_menu.width <= 0),
+    cli_check((gui_chrome_record.state()->claim.displayed == AUTOHIDE_NONE) &&
+                  (frame->side_menu.x + frame->side_menu.width <= 0),
               "the strip goes again after the pointer leaves it");
-    cli_check(asked("strip-edge", "off") && !s_window.chrome.strip_edge && !s_window.chrome.claim.autohidden &&
-                  !view_checked_on("Hide Tool Strip Until Its Edge"),
+    cli_check(asked("strip-edge", "off") && !gui_chrome_record.state()->strip_edge &&
+                  !gui_chrome_record.state()->claim.autohidden && !view_checked_on("Hide Tool Strip Until Its Edge"),
               "strip-edge off lets the claim go");
     stepped_for(AUTOHIDE_ANIMATION_MS + 100ULL);
     cli_check(frame->side_menu.x == 0, "and the strip is back in its column");
@@ -3647,7 +3660,7 @@ static void system_title_checked(void)
     cli_check((main_hit(1, 1) == HIT_TOP_LEFT) && (main_hit(close_x, close_y) == HIT_CLOSE) &&
                   (main_hit(bar_x, bar_y) == HIT_CAPTION) && !view_checked_on("System Title Bar"),
               "without the system's title bar the window's corner sizes it, its bar moves it and its close closes it");
-    cli_check(asked("system-title", "on") && s_window.chrome.system_title && frame->controls_hidden &&
+    cli_check(asked("system-title", "on") && gui_chrome_record.state()->system_title && frame->controls_hidden &&
                   view_checked_on("System Title Bar") && (frame->top_menu_tools.x > tools_before) &&
                   state_saved("system-title", "true"),
               "system-title on hides the controls, moves the bar's tools to its end, saves and shows checked");
@@ -3656,7 +3669,7 @@ static void system_title_checked(void)
             (main_hit(bar_x, bar_y) == HIT_CLIENT) &&
             (EMBED_CALL(window_controls.hit, ControlsCfg, .frame = frame, .x = close_x, .y = close_y) == CONTROL_NONE),
         "with the system's title bar the corner, the bar and the close control's place are the client's");
-    cli_check(asked("system-title", "off") && !s_window.chrome.system_title && !frame->controls_hidden &&
+    cli_check(asked("system-title", "off") && !gui_chrome_record.state()->system_title && !frame->controls_hidden &&
                   !view_checked_on("System Title Bar") && (frame->top_menu_tools.x == tools_before) &&
                   state_saved("system-title", "false") && (main_hit(1, 1) == HIT_TOP_LEFT) &&
                   (main_hit(close_x, close_y) == HIT_CLOSE),
@@ -3684,10 +3697,10 @@ static void view_checked(void)
     cli_check(asked("sticky-scroll", "off") && !view_sticky() && !view_checked_on("Sticky Scroll"),
               "sticky-scroll off takes the sticky rows out of the frames");
     cli_check(asked("sticky-scroll", "on") && view_sticky(), "and on puts them back");
-    cli_check(asked("auto-collapse", "off") && !s_window.chrome.autohide_wanted && !s_window.chrome.claim.autohidden &&
-                  !view_checked_on("Auto Collapse Panes"),
+    cli_check(asked("auto-collapse", "off") && !gui_chrome_record.state()->autohide_wanted &&
+                  !gui_chrome_record.state()->claim.autohidden && !view_checked_on("Auto Collapse Panes"),
               "auto-collapse off lets the claim go");
-    cli_check(asked("auto-collapse", "on") && s_window.chrome.autohide_wanted, "and on allows it again");
+    cli_check(asked("auto-collapse", "on") && gui_chrome_record.state()->autohide_wanted, "and on allows it again");
     char folder[PATH_MAX_LEN];
     (void)EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
@@ -3705,9 +3718,9 @@ static void view_checked(void)
             comms = (int)at;
         }
     }
-    cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.panes->foot == comms),
+    cli_check(asked("comms-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == comms),
               "comms-view opens the Comms tool at the foot");
-    cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE),
+    cli_check(asked("comms-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
               "and closes it again");
     // the Containers pane's kind, read from a kubectl that is not there, and so the same on every machine
     int containers = -1;
@@ -3727,12 +3740,12 @@ static void view_checked(void)
     CliContainersPaneStatus containers_status;
     const int typed = asked_words("containers-type", s_pods, 1u);
     EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &containers_status);
-    cli_check(typed && (s_window.chrome.side_menu.panes->foot == containers) &&
+    cli_check(typed && (gui_chrome_record.state()->side_menu.panes->foot == containers) &&
                   (containers_status.kind == CLI_CONTAINERS_PODS),
               "containers-type pods shows the Containers pane on the cluster's pods");
     cli_check(!asked_words("containers-type", s_boats, 1u), "containers-type refuses a kind that is neither");
     EMBED_CALL(cli_containers_pane.waited, CliContainersPaneCfg, .kind = 0u);
-    cli_check(asked("containers-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE),
+    cli_check(asked("containers-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
               "containers-view closes the Containers pane");
 }
 
@@ -3941,8 +3954,8 @@ static void problems_go_checked(void)
 static int side_shown(void)
 {
     stepped_for(600ULL);
-    return EMBED_CALL(window_sides.is, SidesCfg, .sides_read = &s_window.chrome.sides,
-                      .side_menu_read = &s_window.chrome.side_menu, .time_ms = clock_milliseconds());
+    return EMBED_CALL(window_sides.is, SidesCfg, .sides_read = &gui_chrome_record.state()->sides,
+                      .side_menu_read = &gui_chrome_record.state()->side_menu, .time_ms = clock_milliseconds());
 }
 
 // create-file makes a file with its folders and opens it, refuses one that is there, and Ctrl+N asks for its path
@@ -4302,7 +4315,7 @@ static void run_keys_checked(void)
 {
     tabs_closed("run_typed.txt", "one\n", NULL, NULL);
     cli_check(tab_opened("run_typed.txt"), "a file of text opens for the Run pane check");
-    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.panes->foot != SIDE_MENU_NONE),
+    cli_check(asked("run-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot != SIDE_MENU_NONE),
               "the Run tool opens its pane at the foot");
     stepped();
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_run_catalog, .jobs = s_run_jobs, .jobs_max = 4u,
@@ -4320,9 +4333,10 @@ static void run_keys_checked(void)
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
     cli_check(EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u) == 1u, "the one group is listed");
     // Find a row by its text and a head action by its label, each in the foot pane.
-    const Rect group_row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_run_pane_table(),
-                                      .pane_number = 1u + (unsigned int)s_window.chrome.side_menu.panes->foot,
-                                      .frame = &s_window.frame, .row = 0u);
+    const Rect group_row =
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_run_pane_table(),
+                   .pane_number = 1u + (unsigned int)gui_chrome_record.state()->side_menu.panes->foot,
+                   .frame = &s_window.frame, .row = 0u);
     s_window.driven_count = 0u;
     const char *const to_row[5] = {"to", "row", "assemble", "--speed", "0"};
     cli_check(asked_words("pointer", to_row, 5u) && (s_window.driven_count == 1u) &&
@@ -4341,7 +4355,7 @@ static void run_keys_checked(void)
     // A press on the group's row at 0 opens it and puts the job's row at 1. A press on the job's row puts its file's
     // row at 2 and its param's row at 3.
     // The foot is one of the tools, and its pane number is its place plus 1.
-    const unsigned int foot_number = 1u + (unsigned int)s_window.chrome.side_menu.panes->foot;
+    const unsigned int foot_number = 1u + (unsigned int)gui_chrome_record.state()->side_menu.panes->foot;
     static const unsigned int s_rows[3] = {0u, 1u, 3u};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
@@ -4360,7 +4374,7 @@ static void run_keys_checked(void)
                   (param.second_length == 2ULL) &&
                   (memor.cmp(&(MemoriaCfg){.src = param.second, .other = "ab", .bytes = 2u}) == 0),
               "the text typed reaches the param's value");
-    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE),
+    cli_check(asked("run-view", NULL) && (gui_chrome_record.state()->side_menu.panes->foot == SIDE_MENU_NONE),
               "the Run tool closes its pane again");
     stepped();
 }
@@ -4740,8 +4754,8 @@ static unsigned int tool_at(const char *name)
 // left, it leaves the panel for the side. The window refuses a name that no tool has
 static void tool_dock_checked(void)
 {
-    const int side_before = s_window.chrome.side_menu.panes->displayed;
-    const int foot_before = s_window.chrome.side_menu.panes->foot;
+    const int side_before = gui_chrome_record.state()->side_menu.panes->displayed;
+    const int foot_before = gui_chrome_record.state()->side_menu.panes->foot;
     const unsigned int structure = tool_at("structure");
     const unsigned int explorer = tool_at("explorer");
     const WindowFrame *const frame = &s_window.frame;
@@ -4752,45 +4766,49 @@ static void tool_dock_checked(void)
     const char *const explorer_on[2] = {"explorer", "on"};
     const char *const structure_on[2] = {"structure", "on"};
     const char *const structure_off[2] = {"structure", "off"};
-    cli_check(asked_words("tool-dock", right_words, 2u) &&
-                  (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
-                              .at = structure) == TOOL_DOCK_RIGHT),
-              "tool-dock structure right docks Structure at the right");
+    cli_check(
+        asked_words("tool-dock", right_words, 2u) &&
+            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
+                        .at = structure) == TOOL_DOCK_RIGHT),
+        "tool-dock structure right docks Structure at the right");
     (void)asked_words("pane-show", explorer_on, 2u);
     cli_check(asked_words("pane-show", structure_on, 2u) &&
-                  (s_window.chrome.side_menu.panes->right == (int)structure) &&
-                  (s_window.chrome.side_menu.panes->displayed == (int)explorer),
+                  (gui_chrome_record.state()->side_menu.panes->right == (int)structure) &&
+                  (gui_chrome_record.state()->side_menu.panes->displayed == (int)explorer),
               "Structure shows in the right side, and the Explorer stays the left side's tool");
-    s_window.chrome.sides.held = 1;
+    EMBED_CALL(gui_chrome_set.sides_open, GuiChromeCfg, .on = 1);
     stepped_for(SIDES_REST_MS + SIDES_SLIDE_MS + 100ULL);
     cli_check((frame->right.width > 0) && (frame->side.width > 0) &&
                   (frame->right.x >= frame->side.x + frame->side.width) &&
                   (frame->right.x + frame->right.width <= frame->inside.x + frame->inside.width),
               "the right side is in the inside, at the right of the left side");
-    s_window.chrome.sides.held = 0;
+    EMBED_CALL(gui_chrome_set.sides_open, GuiChromeCfg, .on = 0);
     cli_check(asked("solo", "structure") && (frame->solo == FRAME_SOLO_RIGHT) &&
                   (frame->right.width == frame->inside.width) && (frame->editor.width == 0),
               "solo structure gives the right side the whole inside");
     cli_check(asked("solo", NULL) && (frame->solo == FRAME_SOLO_OFF) && (frame->right.width < frame->inside.width),
               "solo with no word gives the inside back");
-    cli_check(asked_words("tool-dock", bottom_words, 2u) &&
-                  (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
-                              .at = structure) == TOOL_DOCK_BOTTOM) &&
-                  (s_window.chrome.side_menu.panes->right == SIDE_MENU_NONE) && (frame->right.width == 0) &&
-                  (s_window.chrome.side_menu.panes->foot == (int)structure),
-              "tool-dock structure bottom moves the pane from the right side to the foot's panel");
+    cli_check(
+        asked_words("tool-dock", bottom_words, 2u) &&
+            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
+                        .at = structure) == TOOL_DOCK_BOTTOM) &&
+            (gui_chrome_record.state()->side_menu.panes->right == SIDE_MENU_NONE) && (frame->right.width == 0) &&
+            (gui_chrome_record.state()->side_menu.panes->foot == (int)structure),
+        "tool-dock structure bottom moves the pane from the right side to the foot's panel");
     stepped_for(1000ULL);
     cli_check(frame->terminal.height > 0, "and the foot's panel has room for it");
-    cli_check(asked_words("tool-dock", left_words, 2u) &&
-                  (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
-                              .at = structure) == TOOL_DOCK_LEFT) &&
-                  (s_window.chrome.side_menu.panes->foot != (int)structure) &&
-                  (s_window.chrome.side_menu.panes->displayed == (int)structure),
-              "tool-dock structure left moves the pane from the foot's panel to the left side");
-    cli_check(!asked_words("tool-dock", unknown_words, 2u) &&
-                  (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
-                              .at = structure) == TOOL_DOCK_LEFT),
-              "tool-dock with a name that no tool has is refused, and changes no dock");
+    cli_check(
+        asked_words("tool-dock", left_words, 2u) &&
+            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
+                        .at = structure) == TOOL_DOCK_LEFT) &&
+            (gui_chrome_record.state()->side_menu.panes->foot != (int)structure) &&
+            (gui_chrome_record.state()->side_menu.panes->displayed == (int)structure),
+        "tool-dock structure left moves the pane from the foot's panel to the left side");
+    cli_check(
+        !asked_words("tool-dock", unknown_words, 2u) &&
+            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
+                        .at = structure) == TOOL_DOCK_LEFT),
+        "tool-dock with a name that no tool has is refused, and changes no dock");
     // the side and the foot as the check found them
     (void)asked_words("pane-show", structure_off, 2u);
     const char *const side_words[2] = {(side_before >= 0) ? cli_view_tools[side_before].name : "explorer",
@@ -4891,7 +4909,7 @@ static void symbols_checked(void)
     cursor_put(3ULL, 12ULL);
     // the tools are fewer than an int counts
     cli_check(asked("find-all-references", NULL) && (cli_references_rows() == 7u) &&
-                  (s_window.chrome.side_menu.panes->displayed == (int)tool_at("references")),
+                  (gui_chrome_record.state()->side_menu.panes->displayed == (int)tool_at("references")),
               "Find All References lists the references by file in the References pane");
     cursor_put(3ULL, 12ULL);
     cli_check(asked("peek-references", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
