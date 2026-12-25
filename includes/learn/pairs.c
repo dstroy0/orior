@@ -29,8 +29,9 @@ int query_pairs_read(const QueryPairsErrMsgCtx *args)
     int known = 0;
     for (unsigned int at = 0u; (args->count != 0u) && (at < (sizeof(s_modes) / sizeof(s_modes[0]))); at += 1u)
     {
-        known = known || (cellul.eq(&(CatenaFinitaCfg){
-                             .src = args->words_characters[0], .other = s_modes[at], .cap = POOL_BYTES}));
+        known =
+            known ||
+            (cellul.eq(&(CatenaFinitaCfg){.src = args->words_characters[0], .other = s_modes[at], .cap = POOL_BYTES}));
     }
     if (!known)
     {
@@ -71,10 +72,10 @@ int query_pairs_read(const QueryPairsErrMsgCtx *args)
             if ((at + 1u) >= args->count)
             {
                 command_line_message_put(&(MessageCfg){.id = "pairs.takes-value",
-                                                 .out = args->err_msg,
-                                                 .names = (const char *const[]){"word"},
-                                                 .values = (const char *const[]){word_text},
-                                                 .count = 1u});
+                                                       .out = args->err_msg,
+                                                       .names = (const char *const[]){"word"},
+                                                       .values = (const char *const[]){word_text},
+                                                       .count = 1u});
                 return 0;
             }
             *field = args->words_characters[at + 1u];
@@ -89,10 +90,10 @@ int query_pairs_read(const QueryPairsErrMsgCtx *args)
     if (!cellul.eq(&(CatenaFinitaCfg){.src = mode->to, .other = "sass", .cap = POOL_BYTES}))
     {
         command_line_message_put(&(MessageCfg){.id = "pairs.orior-klq-identity-writes",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"to"},
-                                         .values = (const char *const[]){mode->to},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"to"},
+                                               .values = (const char *const[]){mode->to},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -289,10 +290,10 @@ int query_host_answer(const QueryPairsContextCtx *args)
                     .bytes = questions, .size = size))
     {
         command_line_message_put(&(MessageCfg){.id = "pairs.could-not-written",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"source"},
-                                         .values = (const char *const[]){source},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"source"},
+                                               .values = (const char *const[]){source},
+                                               .count = 1u});
         return 0;
     }
     static char s_cxx[QUERY_PATH_MAX_LEN];
@@ -358,10 +359,10 @@ EMBED_INLINE int query_identity_writer(const PairsCtx *args)
         if (length >= s_capacities[field])
         {
             command_line_message_put(&(MessageCfg){.id = "pairs.does-not-fit-writer",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"fields"},
-                                             .values = (const char *const[]){args->fields[field]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"fields"},
+                                                   .values = (const char *const[]){args->fields[field]},
+                                                   .count = 1u});
             return 0;
         }
         memor.cpy(&(MemoriaCfg){.dst = &s_writer_setting[at], .src = args->fields[field], .bytes = length});
@@ -388,7 +389,7 @@ static int query_pairs_mode_run(const PairsCtx *args)
                .under = QUERY_PAIRS_STICK "/measuring_stick_nvcc.sass", .path_out = stick);
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = stick))
     {
-        mmgr_line_put(err_msg, command_line_message("pairs.no-stick-run-imp"));
+        mmgr_line_put(err_msg, command_line_message("pairs.no-stick-run"));
         return -1;
     }
     static const char *const s_types[3] = {"khw", "ksc", "kqr"};
@@ -407,10 +408,10 @@ static int query_pairs_mode_run(const PairsCtx *args)
         if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
         {
             command_line_message_put(&(MessageCfg){.id = "pairs.no-beside-bridge-part",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"part", "types"},
-                                             .values = (const char *const[]){mode->part, s_types[at]},
-                                             .count = 2u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"part", "types"},
+                                                   .values = (const char *const[]){mode->part, s_types[at]},
+                                                   .count = 2u});
             return -1;
         }
     }
@@ -423,10 +424,10 @@ static int query_pairs_mode_run(const PairsCtx *args)
         if ((end == mode->seed) || (*end != '\0'))
         {
             command_line_message_put(&(MessageCfg){.id = "pairs.seed-no-number",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"seed"},
-                                             .values = (const char *const[]){mode->seed},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"seed"},
+                                                   .values = (const char *const[]){mode->seed},
+                                                   .count = 1u});
             return -1;
         }
         for (unsigned int at = 0u; at < 8u; at += 1u)
@@ -473,10 +474,10 @@ static int query_pairs_mode_run(const PairsCtx *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = work))
     {
         command_line_message_put(&(MessageCfg){.id = "learn-steps.could-not-made",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"work"},
-                                         .values = (const char *const[]){work},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"work"},
+                                               .values = (const char *const[]){work},
+                                               .count = 1u});
         return -1;
     }
     char folder[QUERY_PATH_MAX_LEN];
@@ -522,10 +523,10 @@ int query_pairs_pair(const QueryLoopsContextErrMsgPartCfg *args)
     if (!cellul.eq(&(CatenaFinitaCfg){.src = to, .other = "sass", .cap = POOL_BYTES}))
     {
         command_line_message_put(&(MessageCfg){.id = "pairs.orior-klq-identity-writes",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"to"},
-                                         .values = (const char *const[]){to},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"to"},
+                                               .values = (const char *const[]){to},
+                                               .count = 1u});
         return -1;
     }
     return EMBED_CALL(query_pairs_mode_run, PairsCtx, .context = args->context, .mode = &mode,

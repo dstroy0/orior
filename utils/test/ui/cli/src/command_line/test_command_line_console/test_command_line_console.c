@@ -232,14 +232,14 @@ static int protocol_given(const CliProtocolCfg *args)
 // whether the reader's stylesheet is there
 static int s_css_there;
 
-static int ensure_user_css_given(const PathErrMsgTypeCtx *args)
+static int file_ensure_given(const PathTextErrMsgCtx *args)
 {
     if (!s_css_there)
     {
         why_put(args->err_msg, "no home");
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "/home/u/.orior/user.css", .cap = 64u});
+    TEST_ASSERT_TRUE(args->text[0] != '\0');
     return 1;
 }
 
@@ -483,7 +483,7 @@ static const DevcontainerErrMsgNs s_test_up = {.up = up_given};
 static const QueryNameValueNs s_test_environment = {.environment_read = environment_read_given};
 static const ReachMenuNs s_test_reach = {.request = reach_given};
 static const CliProtocolNs s_test_protocol = {.run = protocol_given};
-static const PathErrMsgTypeNs s_test_css = {.home_ensure_user_css = ensure_user_css_given};
+static const PathTextErrMsgNs s_test_css = {.home_file_ensure = file_ensure_given};
 static const QueryCapacityLineNs s_test_terminal = {.terminal_line_read = terminal_line_given};
 static const InstallNs s_test_install = {
     .options = options_given, .install = install_given, .uninstall = uninstall_given};
@@ -537,7 +537,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define query_name_value_internal (*(s_tree_own ? &query_name_value_internal : &s_test_environment))
 #define reach_menu (*(s_tree_own ? &reach_menu : &s_test_reach))
 #define cli_protocol (*(s_tree_own ? &cli_protocol : &s_test_protocol))
-#define path_err_msg_type_internal (*(s_tree_own ? &path_err_msg_type_internal : &s_test_css))
+#define path_text_err_msg_internal (*(s_tree_own ? &path_text_err_msg_internal : &s_test_css))
 #define query_terminal_is (s_tree_own ? query_terminal_is : terminal_is_given)
 #define query_capacity_line_internal (*(s_tree_own ? &query_capacity_line_internal : &s_test_terminal))
 #define install_install (*(s_tree_own ? &install_install : &s_test_install))
@@ -574,7 +574,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #undef query_name_value_internal
 #undef reach_menu
 #undef cli_protocol
-#undef path_err_msg_type_internal
+#undef path_text_err_msg_internal
 #undef query_terminal_is
 #undef query_capacity_line_internal
 #undef install_install
@@ -739,11 +739,16 @@ void test_each_command_that_passes_its_words_on_ends_with_its_part_s_code(void)
 
 void test_user_css_names_the_stylesheet_or_says_why_not(void)
 {
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_home, .src = "/home/u/.orior", .cap = sizeof(s_home)});
     TEST_ASSERT_EQUAL_INT(0, console("user-css", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("/home/u/.orior/user.css\n", s_out_text);
     s_css_there = 0;
     TEST_ASSERT_EQUAL_INT(NO_CODE, console("user-css", NULL, 0u));
     TEST_ASSERT_TRUE(printed(&s_err, "no home"));
+    // no folder of its own is a refusal before any file
+    s_css_there = 1;
+    s_home_named = 0;
+    TEST_ASSERT_EQUAL_INT(NO_CODE, console("user-css", NULL, 0u));
 }
 
 void test_an_install_says_its_lines_and_asks_the_terminal(void)

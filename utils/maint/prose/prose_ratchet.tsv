@@ -982,8 +982,6 @@ utils/test/ui/cli/src/machine/test_home/test_home.c	1
 utils/test/ui/cli/src/machine/test_net/test_net.c	2
 utils/test/ui/cli/src/machine/test_overseer/test_overseer.c	2
 utils/test/ui/cli/src/machine/test_recent/test_recent.c	1
-utils/test/ui/cli/src/machine/test_report/test_report.c	3
-utils/test/ui/cli/src/machine/test_report_page/test_report_page.c	3
 utils/test/ui/cli/src/machine/test_root/test_root.c	2
 utils/test/ui/cli/src/machine/test_settings_sync/test_settings_sync.c	4
 utils/test/ui/cli/src/machine/test_settings_sync_export/test_settings_sync_export.c	4

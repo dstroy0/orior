@@ -4,10 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // includes/machine/report.c
 //
-// Its cases come from the first suite test_report.
-//
-// test_report.c: error reports: a path is scrubbed in any case, the recent list holds the newest twenty, a fingerprint
-// ignores numbers, a panic is categorized by orior's first frame, and a report page stays within its limit
+// The scrub of a path takes any case. The recent list has the newest twenty, and a fingerprint ignores numbers
 #include "includes/machine/report.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -56,10 +53,10 @@ void test_a_fingerprint_ignores_numbers(void)
 {
     char one[17];
     char other[17];
-    EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = "ui",
-               .text = "edit.js:12:3 broke", .out_capacity = one);
-    EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = "ui",
-               .text = "edit.js:40:9 broke", .out_capacity = other);
+    EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = "ui", .text = "edit.js:12:3 broke",
+               .out_capacity = one);
+    EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = "ui", .text = "edit.js:40:9 broke",
+               .out_capacity = other);
     TEST_ASSERT_EQUAL_STRING(one, other);
 }
 
@@ -67,36 +64,11 @@ void test_a_fingerprint_differs_by_category(void)
 {
     char one[17];
     char other[17];
-    EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = "ui",
-               .text = "edit.js broke", .out_capacity = one);
-    EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = "cli",
-               .text = "edit.js broke", .out_capacity = other);
+    EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = "ui", .text = "edit.js broke",
+               .out_capacity = one);
+    EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = "cli", .text = "edit.js broke",
+               .out_capacity = other);
     TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = POOL_BYTES}));
-}
-
-void test_a_panic_in_the_library_is_categorized_library(void)
-{
-    TEST_ASSERT_EQUAL_STRING("library",
-                             EMBED_CALL(machine_report.panic_category, ReportCfg,
-                                        .trace = "std::panicking\n  impero::files::read\n  tabvla_lib::run"));
-}
-
-void test_a_panic_in_the_command_line_is_categorized_cli(void)
-{
-    TEST_ASSERT_EQUAL_STRING(
-        "cli", EMBED_CALL(machine_report.panic_category, ReportCfg, .trace = "std::panicking\n  impero::cli::run"));
-}
-
-void test_a_panic_in_the_window_is_categorized_ui(void)
-{
-    TEST_ASSERT_EQUAL_STRING(
-        "ui", EMBED_CALL(machine_report.panic_category, ReportCfg, .trace = "std::panicking\n  tabvla_lib::start"));
-}
-
-void test_a_panic_outside_orior_is_categorized_unknown(void)
-{
-    TEST_ASSERT_EQUAL_STRING(
-        "unknown", EMBED_CALL(machine_report.panic_category, ReportCfg, .trace = "std::panicking\n  core::option"));
 }
 
 void test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored(void)
@@ -108,10 +80,8 @@ void test_a_category_is_one_the_template_names_and_the_reporters_answer_is_store
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home));
     TEST_ASSERT_TRUE(EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg, .category = "cli"));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg, .category = "library"));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg, .category = "unknown"));
+    TEST_ASSERT_TRUE(EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg, .category = "library"));
+    TEST_ASSERT_TRUE(EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg, .category = "unknown"));
     TEST_ASSERT_FALSE(EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg, .category = "gui"));
     TEST_ASSERT_TRUE(EMBED_CALL(report_on.set_auto, ReportOnCfg, .on = 1, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(report_auto());

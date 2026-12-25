@@ -85,7 +85,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/machine/test_report_page/test_report_page.c");
-  run_test(test_a_page_stays_within_its_limit_and_names_its_template_and_category, "test_a_page_stays_within_its_limit_and_names_its_template_and_category", 27);
+  run_test(test_a_page_stays_within_its_limit_and_names_its_template_and_category, "test_a_page_stays_within_its_limit_and_names_its_template_and_category", 24);
 
   return UNITY_END();
 }

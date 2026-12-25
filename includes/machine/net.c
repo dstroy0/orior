@@ -3,11 +3,11 @@
 // net.c: a request to reach an address. The call refuses it where the window blocks impero from the network, and logs
 // it where the window lets impero on
 #include "net.h"
-#include "../job_ring/job_ring.h"
-#include "../pool/pool.h"
 #include "../deploy/devcontainer.h"
-#include "../messages/messages.h"
+#include "../job_ring/job_ring.h"
 #include "../json_tree/json_tree.h"
+#include "../messages/messages.h"
+#include "../pool/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -45,8 +45,7 @@ EMBED_INLINE CfgJsonToken *net_tokens(const NetCtx *args)
     unsigned long long size = args->size;
     unsigned int *count = args->count;
     *count = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = text, .size = size) + 1u;
-    return g_platform_guard->temporary_buf_alloc((unsigned long long)*count * sizeof(CfgJsonToken),
-                                                 g_machine_owner);
+    return g_platform_guard->temporary_buf_alloc((unsigned long long)*count * sizeof(CfgJsonToken), g_machine_owner);
 }
 
 void net_disable(const NetCfg *args)
@@ -180,10 +179,9 @@ int net_local(const NetHostCfg *args)
         }
     }
     lower[length] = '\0';
-    return (length == 0ULL) ||
-           (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "localhost", .cap = POOL_BYTES})) ||
-           ((length >= 10u) && (cellul.eq(&(CatenaFinitaCfg){
-                                   .src = lower + length - 10u, .other = ".localhost", .cap = POOL_BYTES}))) ||
+    return (length == 0ULL) || (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "localhost", .cap = POOL_BYTES})) ||
+           ((length >= 10u) &&
+            (cellul.eq(&(CatenaFinitaCfg){.src = lower + length - 10u, .other = ".localhost", .cap = POOL_BYTES}))) ||
            (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "::1", .cap = POOL_BYTES})) ||
            (cellul.starts(&(CatenaFinitaCfg){.src = lower, .other = "127.", .cap = POOL_BYTES})) ||
            (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "0.0.0.0", .cap = POOL_BYTES}));
@@ -289,11 +287,11 @@ int net_reach(const NetAddressCfg *args)
     }
     if (net_is_disable())
     {
-        command_line_message_put(&(MessageCfg){.id = "net.impero-blocked-network-did",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"purpose", "address"},
-                                         .values = (const char *const[]){args->purpose, args->address},
-                                         .count = 2u});
+        command_line_message_put(&(MessageCfg){.id = "net.blocked-network-did",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"purpose", "address"},
+                                               .values = (const char *const[]){args->purpose, args->address},
+                                               .count = 2u});
         return 0;
     }
     EMBED_CALL(net_log, NetCtx, .address = args->address, .purpose = args->purpose);

@@ -116,7 +116,7 @@ EMBED_INLINE int console_report_page_with(const CommandLineConsoleCtx *args, Cli
     VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
     const int has_root = EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
                                     .err_msg = &err_msg);
-    const Report supplied = {known ? args->words[0] : "unknown", title_text, "", "", ""};
+    const Report supplied = {known ? args->words[0] : "unknown", title_text, "", "", "", "imp"};
     VerbaLinea url = {cell->url, sizeof(cell->url), 0ULL};
     EMBED_CALL(report_root_out.page, ReportRootOutCfg, .report = &supplied, .root = has_root ? root_text : NULL,
                .out = &url);
@@ -295,14 +295,35 @@ EMBED_INLINE int console_protocol(const CommandLineConsoleCtx *args)
     return done;
 }
 
-// `imp file user-css`: the stylesheet the window positions over its own named, made empty but for a note where it is
-// not there yet
+// what a new user.css contains: a note on what it is for
+#define CONSOLE_USER_CSS                                                                                               \
+    "/* impero positions this stylesheet over its own, last, and reads it again each time the window\n"                \
+    "   comes back to the front. Every color and font the app uses is a variable, named as\n"                          \
+    "   Preferences lists them. This rule sets two of them for both schemes:\n\n"                                      \
+    "   :root[data-scheme] { --fuse-fire: #ff7a1a; --code: \"Fira Code\", monospace; }\n\n"                            \
+    "   Any other rule of CSS works here as well. */\n"
+
+// `imp file user-css`: the path of user.css in the own folder of orior, which the call makes where it is not there
 static int console_user_css(const CommandLineConsoleCtx *args)
 {
     char path[PATH_MAX_LEN];
     VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
-    if (!EMBED_CALL(path_err_msg_type_internal.home_ensure_user_css, PathErrMsgTypeCtx, .path_out = path,
-                    .err_msg = &err_msg))
+    char folder[PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    int made = EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
+    if (made)
+    {
+        mmgr_line_put(&line, folder);
+        mmgr_line_put(&line, "/user.css");
+        made = mmgr_line_finish(&line) != 0ULL;
+    }
+    if (!made)
+    {
+        mmgr_line_put(&err_msg, command_line_message("command-line-console.cannot-find-settings"));
+    }
+    made = made && EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx, .path = path,
+                              .text = CONSOLE_USER_CSS, .err_msg = &err_msg);
+    if (!made)
     {
         EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
         return NO_CODE;

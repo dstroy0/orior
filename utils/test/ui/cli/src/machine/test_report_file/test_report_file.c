@@ -210,15 +210,19 @@ static VerbaLinea s_why = {s_why_text, sizeof(s_why_text), 0ULL};
 // the report of a crash filed
 static void report_filed(void)
 {
-    static const Report s_report = {"cli", "it fell over", "ran it", "1. run", "a log line"};
+    static const Report s_report = {"cli", "it fell over", "ran it", "1. run", "a log line", "a_program"};
     report_file(&(ReportRootCfg){.root = s_dir, .report = &s_report, .filed = &s_filed_out});
 }
 
 // the error `message` of the category "build" filed on its own: 1 where it filed it
 static int error_filed(const char *message)
 {
-    return report_error(&(ReportCategoryCfg){
-        .category = "build", .root = s_dir, .filed = &s_filed_out, .message = message, .detail = "the detail"});
+    return report_error(&(ReportCategoryCfg){.category = "build",
+                                             .root = s_dir,
+                                             .filed = &s_filed_out,
+                                             .message = message,
+                                             .detail = "the detail",
+                                             .program = "a_program"});
 }
 
 // the page `url` opened, why not in s_why_text: 1 where it opened
@@ -314,8 +318,7 @@ void test_a_report_files_through_the_github_cli_with_its_labels_and_its_body_on_
     report_filed();
     TEST_ASSERT_EQUAL_UINT(FILED_FILED, s_filed_out.type);
     TEST_ASSERT_EQUAL_STRING(TEST_HOME "/issues/9", s_filed_out.url);
-    CLI_TEST_ASSERT_CONTAINS("gh issue create --repo " REPORT_REPOSITORY
-                             " --title [bug] it fell over --body-file - "
+    CLI_TEST_ASSERT_CONTAINS("gh issue create --repo " REPORT_REPOSITORY " --title [bug] it fell over --body-file - "
                              "--label bug --label cli\n",
                              s_requests_text);
     TEST_ASSERT_NOT_EQUAL('\0', s_input[0]);

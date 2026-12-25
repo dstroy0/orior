@@ -11,10 +11,6 @@ extern void test_a_path_is_scrubbed_whatever_its_case(void);
 extern void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void);
 extern void test_a_fingerprint_ignores_numbers(void);
 extern void test_a_fingerprint_differs_by_category(void);
-extern void test_a_panic_in_the_library_is_categorized_library(void);
-extern void test_a_panic_in_the_command_line_is_categorized_cli(void);
-extern void test_a_panic_in_the_window_is_categorized_ui(void);
-extern void test_a_panic_outside_orior_is_categorized_unknown(void);
 extern void test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored(void);
 
 
@@ -93,14 +89,6 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_fingerprint_differs_by_category");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_panic_in_the_library_is_categorized_library");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_panic_in_the_command_line_is_categorized_cli");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_panic_in_the_window_is_categorized_ui");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_panic_outside_orior_is_categorized_unknown");
-      UNITY_PRINT_EOL();
       UnityPrint("  test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored");
       UNITY_PRINT_EOL();
       return 0;
@@ -109,15 +97,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/machine/test_report/test_report.c");
-  run_test(test_a_path_is_scrubbed_whatever_its_case, "test_a_path_is_scrubbed_whatever_its_case", 23);
-  run_test(test_the_recent_list_holds_the_newest_twenty_errors_scrubbed, "test_the_recent_list_holds_the_newest_twenty_errors_scrubbed", 33);
-  run_test(test_a_fingerprint_ignores_numbers, "test_a_fingerprint_ignores_numbers", 55);
-  run_test(test_a_fingerprint_differs_by_category, "test_a_fingerprint_differs_by_category", 66);
-  run_test(test_a_panic_in_the_library_is_categorized_library, "test_a_panic_in_the_library_is_categorized_library", 77);
-  run_test(test_a_panic_in_the_command_line_is_categorized_cli, "test_a_panic_in_the_command_line_is_categorized_cli", 84);
-  run_test(test_a_panic_in_the_window_is_categorized_ui, "test_a_panic_in_the_window_is_categorized_ui", 90);
-  run_test(test_a_panic_outside_orior_is_categorized_unknown, "test_a_panic_outside_orior_is_categorized_unknown", 96);
-  run_test(test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored, "test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored", 102);
+  run_test(test_a_path_is_scrubbed_whatever_its_case, "test_a_path_is_scrubbed_whatever_its_case", 20);
+  run_test(test_the_recent_list_holds_the_newest_twenty_errors_scrubbed, "test_the_recent_list_holds_the_newest_twenty_errors_scrubbed", 30);
+  run_test(test_a_fingerprint_ignores_numbers, "test_a_fingerprint_ignores_numbers", 52);
+  run_test(test_a_fingerprint_differs_by_category, "test_a_fingerprint_differs_by_category", 63);
+  run_test(test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored, "test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored", 74);
 
   return UNITY_END();
 }

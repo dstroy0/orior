@@ -2,19 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // report_page.c: a report's new-issue page with the template's fields filled in. Also the issue's body, as the
 // template's form arranges the text in it
+#include "../command_line/command_line_base.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "report_internal.h"
-#include "../command_line/command_line_base.h"
 
 // the template a report fills, under .github/ISSUE_TEMPLATE
 static const char s_template[] = "bug_report.yml";
 
 const char *report_category_get(const MachineReportCtx *args)
 {
-    return EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg,
-                      .category = args->report->category)
+    return EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg, .category = args->report->category)
                ? args->report->category
                : "unknown";
 }
@@ -22,14 +21,16 @@ const char *report_category_get(const MachineReportCtx *args)
 typedef struct
 {
     const char *root;
+    const char *program;
     VerbaLinea *out;
     const char *text;
     unsigned long long length;
 } ReportPageCtx;
-// orior's version, and the commit and changes of the tree where it is orior's own, into `out`
+// the name of the program with the version, and the commit and changes of the tree where it is orior's own, into `out`
 static void machine_version(const ReportPageCtx *args)
 {
-    mmgr_line_put(args->out, "imp " VERSION);
+    mmgr_line_put(args->out, args->program);
+    mmgr_line_put(args->out, " " VERSION);
     if (args->root == NULL)
     {
         return;
@@ -39,8 +40,8 @@ static void machine_version(const ReportPageCtx *args)
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(words_internal.run, WordsCtx, .words = commit, .folder = args->root, .settings = NULL,
-                   .count = 0u, .run_result = run_result, .err_msg = &unstarted) &&
+    if (EMBED_CALL(words_internal.run, WordsCtx, .words = commit, .folder = args->root, .settings = NULL, .count = 0u,
+                   .run_result = run_result, .err_msg = &unstarted) &&
         (run_result->code == 0LL))
     {
         const char *from = run_result->out;
@@ -60,9 +61,8 @@ static void machine_version(const ReportPageCtx *args)
             (run_result->code == 0LL))
         {
             // a byte that is no blank in the status says the tree has changes
-            changed =
-                EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = run_result->out,
-                           .at = 0ULL, .size = run_result->out_size, .set = TEXT_WHITE) < run_result->out_size;
+            changed = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = run_result->out,
+                                 .at = 0ULL, .size = run_result->out_size, .set = TEXT_WHITE) < run_result->out_size;
         }
         mmgr_line_put(args->out, " at ");
         mmgr_line_put(args->out, short_commit);
@@ -108,13 +108,12 @@ void report_body(const MachineReportCtx *args)
     mmgr_line_put(args->out, "\n\n### Steps to reproduce\n\n");
     EMBED_CALL(machine_field, ReportPageCtx, .out = args->out, .text = args->report->steps);
     mmgr_line_put(args->out, "\n\n### Version\n\n");
-    EMBED_CALL(machine_version, ReportPageCtx, .root = args->root, .out = args->out);
+    EMBED_CALL(machine_version, ReportPageCtx, .root = args->root, .program = args->report->program, .out = args->out);
     mmgr_line_put(args->out, "\n\n### System\n\n");
     EMBED_CALL(machine_system, ReportPageCtx, .out = args->out);
     mmgr_line_put(args->out, "\n\n### Logs\n\n");
     const char *from = args->report->logs;
-    const char *to =
-        args->report->logs + cellul.len(&(CatenaFinitaCfg){.src = args->report->logs, .cap = POOL_BYTES});
+    const char *to = args->report->logs + cellul.len(&(CatenaFinitaCfg){.src = args->report->logs, .cap = POOL_BYTES});
     from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
                        .size = (unsigned long long)(to - from), .set = TEXT_WHITE);
     to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
@@ -181,7 +180,7 @@ void report_page(const ReportRootOutCfg *args)
     char system[NAME_MAX_LEN];
     VerbaLinea versioned = {version, sizeof(version), 0ULL};
     VerbaLinea systems = {system, sizeof(system), 0ULL};
-    EMBED_CALL(machine_version, ReportPageCtx, .root = args->root, .out = &versioned);
+    EMBED_CALL(machine_version, ReportPageCtx, .root = args->root, .program = args->report->program, .out = &versioned);
     mmgr_line_finish(&versioned);
     EMBED_CALL(machine_system, ReportPageCtx, .out = &systems);
     mmgr_line_finish(&systems);
@@ -203,10 +202,9 @@ void report_page(const ReportRootOutCfg *args)
     }
     // the logs cut to three quarters of their characters at a time until the address fits within its limit
     unsigned long long logs = cellul.len(&(CatenaFinitaCfg){.src = args->report->logs, .cap = POOL_BYTES});
-    while (
-        (logs != 0ULL) &&
-        ((without + 6ULL + EMBED_CALL(encoded_length, ReportPageCtx, .text = args->report->logs, .length = logs)) >
-         REPORT_ADDRESS))
+    while ((logs != 0ULL) &&
+           ((without + 6ULL + EMBED_CALL(encoded_length, ReportPageCtx, .text = args->report->logs, .length = logs)) >
+            REPORT_ADDRESS))
     {
         unsigned long long characters = 0ULL;
         for (unsigned long long at = 0ULL; at < logs; at += 1ULL)

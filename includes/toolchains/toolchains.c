@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // toolchains.c: the manifest read, orior's own and the reader's, a tool's program found in a folder, and the folders a
 // pattern of toolchains.json names
-#include "../regexp/regexp.h"
 #include "../callback_cfg/callback_cfg.h"
-#include "../pool/pool.h"
 #include "../messages/messages.h"
+#include "../pool/pool.h"
+#include "../regexp/regexp.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -38,11 +38,10 @@ typedef struct
 EMBED_INLINE int for_here(const ToolchainsCtx *args)
 {
     const Json *json = args->json;
-    const char *const only =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->tool, .name = "only"),
-                   .length_pointer = NULL);
+    const char *const only = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = args->tool, .name = "only"),
+                                        .length_pointer = NULL);
     return (only == NULL) ||
            (cellul.eq(&(CatenaFinitaCfg){.src = only, .other = toolchains_system(), .cap = POOL_BYTES}));
 }
@@ -79,20 +78,19 @@ unsigned int toolchains_manifest(const ToolchainsJsonNodesMoreCfg *args)
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_toolchains_owner);
     const int reserved =
-        (tokens != NULL) &&
-        EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
-                   .nodes_max = bundled_tokens + added_tokens + 1u + args->nodes_more,
-                   .text_max = bundled_toolchains_json_size() + added_size + 1ULL + args->text_more,
-                   .owner = g_toolchains_owner);
+        (tokens != NULL) && EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
+                                       .nodes_max = bundled_tokens + added_tokens + 1u + args->nodes_more,
+                                       .text_max = bundled_toolchains_json_size() + added_size + 1ULL + args->text_more,
+                                       .owner = g_toolchains_owner);
     char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int bundled =
-        reserved ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
-                              .json = args->json_out, .text = bundled_text, .size = bundled_toolchains_json_size(),
-                              .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg)
+        reserved ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json_out,
+                              .text = bundled_text, .size = bundled_toolchains_json_size(), .tokens = tokens,
+                              .tokens_max = tokens_max, .err_msg = &err_msg)
                  : JSON_NONE;
-    const unsigned int tools = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json_out, .object = bundled, .name = "tools");
+    const unsigned int tools = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
+                                          .object = bundled, .name = "tools");
     const unsigned int added =
         (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json_out, .node = tools,
                     .type = CFG_JSON_ARRAY) &&
@@ -108,10 +106,10 @@ unsigned int toolchains_manifest(const ToolchainsJsonNodesMoreCfg *args)
     {
         return JSON_NONE;
     }
-    const unsigned int theirs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json_out, .object = added, .name = "tools");
-    for (unsigned int tool = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json_out, .node = theirs, .type = CFG_JSON_ARRAY)
+    const unsigned int theirs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
+                                           .object = added, .name = "tools");
+    for (unsigned int tool = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json_out,
+                                        .node = theirs, .type = CFG_JSON_ARRAY)
                                  ? args->json_out->node[theirs].first
                                  : JSON_NONE;
          tool != JSON_NONE;)
@@ -139,37 +137,37 @@ unsigned int toolchains_manifest(const ToolchainsJsonNodesMoreCfg *args)
 
 unsigned int toolchains_tool(const ToolchainsJsonManifestCfg *args)
 {
-    for (unsigned int tool = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json_out, .node = args->manifest, .type = CFG_JSON_ARRAY)
+    for (unsigned int tool = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json_out,
+                                        .node = args->manifest, .type = CFG_JSON_ARRAY)
                                  ? args->json_out->node[args->manifest].first
                                  : JSON_NONE;
          tool != JSON_NONE; tool = args->json_out->node[tool].next)
     {
         const char *const named =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json_out,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json_out, .object = tool, .name = "id"),
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
+                                          .object = tool, .name = "id"),
                        .length_pointer = NULL);
         if ((named != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->id, .cap = POOL_BYTES})))
         {
             return tool;
         }
     }
-    command_line_message_put(&(MessageCfg){.id = "toolchains.impero-does-not-know",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"id"},
-                                     .values = (const char *const[]){args->id},
-                                     .count = 1u});
+    command_line_message_put(&(MessageCfg){.id = "toolchains.does-not-know",
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"id"},
+                                           .values = (const char *const[]){args->id},
+                                           .count = 1u});
     return JSON_NONE;
 }
 
 unsigned int toolchains_for_system(const ToolchainsJsonMapCfg *args)
 {
-    const unsigned int here = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->map, .name = toolchains_system());
+    const unsigned int here = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->map, .name = toolchains_system());
     return (here != JSON_NONE) ? here
-                                   : EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = args->json, .object = args->map, .name = "any");
+                               : EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                            .object = args->map, .name = "any");
 }
 
 int toolchains_program_in(const ToolchainsDirCfg *args)
@@ -197,10 +195,10 @@ int toolchains_tool_program_in(const ToolchainsJsonDirCfg *args)
 {
     const char *names[64];
     unsigned int count = 0u;
-    const unsigned int programs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = args->json, .object = args->tool, .name = "programs");
-    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = programs, .type = CFG_JSON_ARRAY)
+    const unsigned int programs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                             .object = args->tool, .name = "programs");
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = programs, .type = CFG_JSON_ARRAY)
                                  ? args->json->node[programs].first
                                  : JSON_NONE;
          (item != JSON_NONE) && (count < 64u); item = args->json->node[item].next)
@@ -213,8 +211,8 @@ int toolchains_tool_program_in(const ToolchainsJsonDirCfg *args)
             count += 1u;
         }
     }
-    return EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = args->dir, .names = names,
-                      .count = count, .path = args->path);
+    return EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = args->dir, .names = names, .count = count,
+                      .path = args->path);
 }
 
 // A folder as toolchains.json writes it, with its variables filled in: %NAME% on Windows, and ~ and $NAME elsewhere. It
@@ -307,13 +305,11 @@ int toolchains_matches(const ToolchainsPatternCtx *args)
     for (;;)
     {
         const char *const star = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES, .byte = '*'});
-        const unsigned long long size = (star != NULL)
-                                            ? (unsigned long long)(star - part)
-                                            : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
+        const unsigned long long size = (star != NULL) ? (unsigned long long)(star - part)
+                                                       : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
         if (first)
         {
-            if (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = right, .other_pointer = part,
-                            .size = size))
+            if (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = right, .other_pointer = part, .size = size))
             {
                 return 0;
             }
@@ -331,8 +327,8 @@ int toolchains_matches(const ToolchainsPatternCtx *args)
             VerbaLinea line = {piece, sizeof(piece), 0ULL};
             mmgr_line_put_n(&line, part, size);
             mmgr_line_finish(&line);
-            const char *const found = cellul.find(&(CatenaFinitaCfg){
-                .src = right + at, .cap = POOL_BYTES, .other = piece, .other_cap = POOL_BYTES});
+            const char *const found = cellul.find(
+                &(CatenaFinitaCfg){.src = right + at, .cap = POOL_BYTES, .other = piece, .other_cap = POOL_BYTES});
             if (found == NULL)
             {
                 return 0;
@@ -364,8 +360,8 @@ EMBED_INLINE const char *natural_run(const ToolchainsCtx *args)
         return text + EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = 0ULL,
                                  .size = size, .classes = TEXT_DIGITS, .set = "");
     }
-    return text + EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = 0ULL,
-                             .size = size, .set = "0123456789");
+    return text + EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = 0ULL, .size = size,
+                             .set = "0123456789");
 }
 
 // two runs of digits, `a` to `a_end` and `b` to `b_end`, ordered by the numbers that they write, with their leading
@@ -420,8 +416,8 @@ int toolchains_natural(const ToolchainsACtx *args)
     {
         const char *const a_end = EMBED_CALL(natural_run, ToolchainsCtx, .text = a);
         const char *const b_end = EMBED_CALL(natural_run, ToolchainsCtx, .text = b);
-        const int numbers = EMBED_CALL(natural_digit, ToolchainsCtx, .text = a) &&
-                            EMBED_CALL(natural_digit, ToolchainsCtx, .text = b);
+        const int numbers =
+            EMBED_CALL(natural_digit, ToolchainsCtx, .text = a) && EMBED_CALL(natural_digit, ToolchainsCtx, .text = b);
         const embed_iword order =
             numbers ? EMBED_CALL(natural_numbers, ToolchainsCtx, .a = a, .a_end = a_end, .b = b, .b_end = b_end)
                     : EMBED_CALL(natural_characters, ToolchainsCtx, .a = a, .a_end = a_end, .b = b, .b_end = b_end);
@@ -466,8 +462,7 @@ static void matching_each(const EachNameIsFolderCfg *args)
                             .offset = (embed_word)((place > 0u) ? place - 1u : 0u) * PATH_MAX_LEN,
                             .dst = before,
                             .bytes = PATH_MAX_LEN});
-    while ((place > 0u) &&
-           (EMBED_CALL(toolchains_a_internal.natural, ToolchainsACtx, .a = before, .b = name) < 0))
+    while ((place > 0u) && (EMBED_CALL(toolchains_a_internal.natural, ToolchainsACtx, .a = before, .b = name) < 0))
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = matching->names->cell,
                                                                       .offset = (embed_word)place * PATH_MAX_LEN,
@@ -528,8 +523,8 @@ EMBED_INLINE void folders_expanded(const ToolchainsCtx *args)
         }
         args->names->count = 0u;
         Matching matching = {args->text, args->names};
-        EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = path,
-                   .each = matching_each, .context_bytess = &matching);
+        EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = path, .each = matching_each,
+                   .context_bytess = &matching);
         for (unsigned int each = 0u; each < args->names->count; each += 1u)
         {
             char named[PATH_MAX_LEN];
@@ -537,8 +532,8 @@ EMBED_INLINE void folders_expanded(const ToolchainsCtx *args)
                                                                          .offset = (embed_word)each * PATH_MAX_LEN,
                                                                          .dst = named,
                                                                          .bytes = PATH_MAX_LEN});
-            (void)EMBED_CALL(folder_joined, ToolchainsCtx, .path = path, .text = named,
-                             .separator = args->separator, .found_into = args->found_into);
+            (void)EMBED_CALL(folder_joined, ToolchainsCtx, .path = path, .text = named, .separator = args->separator,
+                             .found_into = args->found_into);
         }
     }
 }
@@ -556,8 +551,8 @@ int toolchains_paths_add(const ToolchainsPathsCfg *args)
     if (args->paths->count == args->paths->capacity)
     {
         const unsigned int capacity = (args->paths->capacity != 0u) ? args->paths->capacity * 2u : 8u;
-        const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
-            (unsigned long long)capacity * PATH_MAX_LEN, g_toolchains_owner);
+        const CarcerMovableEntry *const grown =
+            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * PATH_MAX_LEN, g_toolchains_owner);
         if (grown == NULL)
         {
             return 0;
@@ -630,10 +625,8 @@ unsigned int toolchains_folders_get(const ToolchainsCountCfg *args)
     for (unsigned int at = 0u; at < found[now].count; at += 1u)
     {
         char path[PATH_MAX_LEN];
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = found[now].cell,
-                                                                     .offset = (embed_word)at * PATH_MAX_LEN,
-                                                                     .dst = path,
-                                                                     .bytes = PATH_MAX_LEN});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = found[now].cell, .offset = (embed_word)at * PATH_MAX_LEN, .dst = path, .bytes = PATH_MAX_LEN});
         // the separator after the last part left off
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
         if ((length > 1u) && ((path[length - 1u] == '/') || (path[length - 1u] == '\\')))
@@ -657,17 +650,16 @@ void toolchains_key_get(const ToolchainsDirKeyCfg *args)
                             .src = args->dir,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->dir, .cap = POOL_BYTES}) + 1u});
     unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
-    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->key, .at = length,
-                        .set = "\\/");
+    length =
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->key, .at = length, .set = "\\/");
     args->key[length] = '\0';
     if (!system_facts()->case_folded)
     {
         return;
     }
     unsigned int characters[PATH_MAX_LEN];
-    const unsigned long long count =
-        EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->key, .size = length, .characters = characters,
-                   .capacity_u64 = PATH_MAX_LEN);
+    const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->key,
+                                                .size = length, .characters = characters, .capacity_u64 = PATH_MAX_LEN);
     VerbaLinea line = {args->key, PATH_MAX_LEN, 0ULL};
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {

@@ -1974,7 +1974,7 @@ static int help_reported(const R2dCfg *args)
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = args->r2d, .text = reason) == 0;
     }
-    const Report report = {"ui", "", "", "", ""};
+    const Report report = {"ui", "", "", "", "", "r2d"};
     VerbaLinea address = {page, REPORT_URL, 0ULL};
     EMBED_CALL(report_root_out.page, ReportRootOutCfg, .report = &report, .root = args->r2d->root, .out = &address);
     (void)mmgr_line_finish(&address);

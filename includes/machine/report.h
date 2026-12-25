@@ -27,7 +27,6 @@ typedef struct ReportRootOutCfg ReportRootOutCfg;
 typedef struct ReportTextCfg ReportTextCfg;
 typedef struct ReportErrMsgCfg ReportErrMsgCfg;
 typedef struct ReportOnCfg ReportOnCfg;
-typedef struct ReportCfg ReportCfg;
 
 // the repository that the reports go to as issues
 #define REPORT_REPOSITORY "dstroy0/orior"
@@ -42,7 +41,8 @@ typedef struct ReportCfg ReportCfg;
 #define REPORT_RETAIN_RING 32u
 #define REPORT_ERRORS_RING_BYTES ((unsigned long long)REPORT_RETAIN_RING * sizeof(const CarcerMovableEntry *))
 
-// What a report contains: its category, its title, what happened, how to make it happen again, and the error's own text
+// What a report contains: its category, its title, what happened, how to make it happen again, and the error's own
+// text. Last, the name of the program that reports it, which goes before the version
 typedef struct
 {
     const char *category;
@@ -50,6 +50,7 @@ typedef struct
     const char *what;
     const char *steps;
     const char *logs;
+    const char *program;
 } Report;
 
 // Where a report went: an issue filed for it, or an open issue that already contains its error. Or the filled-in page,
@@ -88,8 +89,6 @@ void report_fingerprint(const ReportCategoryTextCfg *args);
 void report_save(const ReportTextCfg *args);
 // the run's recent errors, oldest first, into `out` (report.c)
 void report_recent(const ReportRootOutCfg *args);
-// the category of a panic, from where its backtrace first enters orior's own code (report.c)
-const char *report_panic_category(const ReportCfg *args);
 // the new-issue page with the template's fields filled in, into `out`. The code cuts its logs to bring the address
 // within REPORT_ADDRESS (report_page.c)
 void report_page(const ReportRootOutCfg *args);
@@ -112,6 +111,7 @@ struct ReportCategoryCfg
     Filed *filed;
     const char *message;
     const char *detail;
+    const char *program;
 };
 
 struct ReportRootCfg
@@ -154,11 +154,6 @@ struct ReportOnCfg
     VerbaLinea *err_msg;
 };
 
-struct ReportCfg
-{
-    const char *trace;
-};
-
 typedef struct
 {
     int (*category_know)(const ReportCategoryTextCfg *args);
@@ -199,15 +194,6 @@ EMBED_TABLE_LAYOUT(ReportRootOutNs, recent, page);
 EMBED_TABLE_STORAGE ReportRootOutNs report_root_out EMBED_UNUSED = {
     .recent = report_recent,
     .page = report_page,
-};
-
-typedef struct
-{
-    const char *(*panic_category)(const ReportCfg *args);
-} ReportNsTable;
-EMBED_TABLE_LAYOUT(ReportNsTable, panic_category);
-EMBED_TABLE_STORAGE ReportNsTable machine_report EMBED_UNUSED = {
-    .panic_category = report_panic_category,
 };
 
 typedef struct

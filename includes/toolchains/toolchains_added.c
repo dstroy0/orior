@@ -3,10 +3,10 @@
 // toolchains_added.c: the toolchains and groups that the reader added, stored in user_toolchains.json in orior's own
 // folder. Also the reads and writes of the files of orior's own folder that hold them
 #include "../callback_cfg/callback_cfg.h"
+#include "../command_line/command_line_base_calls.h"
 #include "../messages/messages.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
-#include "../command_line/command_line_base_calls.h"
 
 // The reader's file read with orior's own tools beside it: 1, or 0 with why given where impero has no folder of its own
 typedef struct
@@ -29,8 +29,7 @@ int toolchains_file(const ToolchainsToolchainsCtx *args)
         return 0;
     }
     VerbaLinea line = {args->path + cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}),
-                       PATH_MAX_LEN - cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}),
-                       0ULL};
+                       PATH_MAX_LEN - cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), 0ULL};
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     return mmgr_line_finish(&line) != 0ULL;
@@ -42,20 +41,18 @@ unsigned int toolchains_file_read(const ToolchainsJsonCtx *args)
     char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int read =
-        EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = args->json,
-                   .path = args->path_read, .nodes_more = args->nodes_more + 1u, .text_more = args->text_more,
-                   .err_msg = &err_msg, .owner = g_toolchains_owner);
+        EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = args->json, .path = args->path_read,
+                   .nodes_more = args->nodes_more + 1u, .text_more = args->text_more, .err_msg = &err_msg,
+                   .owner = g_toolchains_owner);
     if (args->json->node == NULL)
     {
         (void)EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json,
-                         .nodes_max = args->nodes_more + 1u, .text_max = args->text_more,
-                         .owner = g_toolchains_owner);
+                         .nodes_max = args->nodes_more + 1u, .text_max = args->text_more, .owner = g_toolchains_owner);
     }
     return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = read,
                       .type = CFG_JSON_OBJECT)
                ? read
-               : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json,
-                            .type = CFG_JSON_OBJECT);
+               : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
 }
 
 int toolchains_file_save(const ToolchainsToolchainsPathCtx *args)
@@ -68,13 +65,12 @@ int toolchains_file_save(const ToolchainsToolchainsPathCtx *args)
     // the text passed to the file as the call writes it, a piece at a time
     FileWriting file;
     char piece[4096];
-    const int begun =
-        EMBED_CALL(path_file_internal.file_begin, PathFileCtx, .file = &file, .path = args->path_read);
+    const int begun = EMBED_CALL(path_file_internal.file_begin, PathFileCtx, .file = &file, .path = args->path_read);
     VerbaLinea out = {piece, sizeof(piece), 0ULL, file_write_chunk, &file, 0ULL};
     if (begun)
     {
-        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = args->json_read,
-                   .node = args->node, .out = &out, .indent = 2u, .sorted = args->sorted);
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = args->json_read, .node = args->node,
+                   .out = &out, .indent = 2u, .sorted = args->sorted);
         mmgr_line_ch(&out, '\n');
     }
     const int written = begun && mmgr_line_flush(&out);
@@ -82,10 +78,10 @@ int toolchains_file_save(const ToolchainsToolchainsPathCtx *args)
     if (!written || !ended)
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-added.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path_read"},
-                                         .values = (const char *const[]){args->path_read},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path_read"},
+                                               .values = (const char *const[]){args->path_read},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -125,8 +121,8 @@ EMBED_INLINE void added_lists(const ToolchainsAddedCtx *args)
     Json *json = args->json;
     unsigned int *groups = args->groups;
     unsigned int *tools = args->tools;
-    *groups = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                         .object = args->added, .name = "groups");
+    *groups = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = args->added,
+                         .name = "groups");
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = *groups,
                     .type = CFG_JSON_ARRAY))
     {
@@ -134,8 +130,8 @@ EMBED_INLINE void added_lists(const ToolchainsAddedCtx *args)
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = args->added,
                    .name = "groups", .value = *groups);
     }
-    *tools = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                        .object = args->added, .name = "tools");
+    *tools = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = args->added,
+                        .name = "tools");
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = *tools,
                     .type = CFG_JSON_ARRAY))
     {
@@ -179,9 +175,8 @@ EMBED_INLINE unsigned int on_bundle(const ToolchainsAddedCtx *args)
     // the program's own bytes are toolchains.json's text
     const unsigned int read =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
-                   .text = (const char *)bundled_toolchains_json(),
-                   .size = bundled_toolchains_json_size(), .nodes_more = 0u,
-                   .text_more = 0ULL, .err_msg = &err_msg, .owner = g_toolchains_owner);
+                   .text = (const char *)bundled_toolchains_json(), .size = bundled_toolchains_json_size(),
+                   .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_toolchains_owner);
     return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = read,
                       .name = "tools");
 }
@@ -222,8 +217,8 @@ EMBED_INLINE void groups_get(const ToolchainsAddedCtx *args)
                            .length_pointer = NULL);
             // the seen groups hold a name's room each, and a group past it goes unlisted, as a cut one would name
             // another
-            int known = (group == NULL) ||
-                        (cellul.len(&(CatenaFinitaCfg){.src = group, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN);
+            int known =
+                (group == NULL) || (cellul.len(&(CatenaFinitaCfg){.src = group, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN);
             unsigned int at = 0u;
             while (!known && (at < seen))
             {
@@ -232,10 +227,9 @@ EMBED_INLINE void groups_get(const ToolchainsAddedCtx *args)
             }
             if (!known && (seen < 512u))
             {
-                memor.cpy(
-                    &(MemoriaCfg){.dst = s_seen[seen],
-                                  .src = group,
-                                  .bytes = cellul.len(&(CatenaFinitaCfg){.src = group, .cap = POOL_BYTES}) + 1u});
+                memor.cpy(&(MemoriaCfg){.dst = s_seen[seen],
+                                        .src = group,
+                                        .bytes = cellul.len(&(CatenaFinitaCfg){.src = group, .cap = POOL_BYTES}) + 1u});
                 seen += 1u;
                 EMBED_CALL(args->each, EachGroupCfg, .context = args->context, .group = group);
             }
@@ -265,11 +259,11 @@ void toolchains_groups(const ToolchainsEachCfg *args)
     EMBED_CALL(groups_get, ToolchainsAddedCtx, .bundled = &bundled, .tools_value = tools, .json_read = &json,
                .added_tools = added_tools, .added_groups = groups, .each = each, .context = context);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&bundled),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&bundled), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
 // whether a group is among the listed ones, kept while the call passes each one
@@ -282,8 +276,8 @@ typedef struct
 static void group_find(const EachGroupCfg *args)
 {
     GroupFound *const found = (GroupFound *)args->context;
-    found->found = found->found ||
-                   (cellul.eq(&(CatenaFinitaCfg){.src = found->group, .other = args->group, .cap = POOL_BYTES}));
+    found->found =
+        found->found || (cellul.eq(&(CatenaFinitaCfg){.src = found->group, .other = args->group, .cap = POOL_BYTES}));
 }
 
 // a text trimmed of ASCII's spaces at each end into `out`, sized for `capacity`
@@ -315,16 +309,15 @@ EMBED_INLINE void toolchains_id_get(const ToolchainsAddedCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = args->id + length, .src = args->name + at, .bytes = (embed_word)take});
         EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->id + length, .size = take);
         length += take;
-        if ((stop < whole) && (length != 0ULL) && (args->id[length - 1u] != '-') &&
-            ((length + 1ULL) < NAME_MAX_LEN))
+        if ((stop < whole) && (length != 0ULL) && (args->id[length - 1u] != '-') && ((length + 1ULL) < NAME_MAX_LEN))
         {
             args->id[length] = '-';
             length += 1ULL;
         }
         at = stop + 1ULL;
     }
-    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->id, .at = length,
-                        .set = "-");
+    length =
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->id, .at = length, .set = "-");
     args->id[length] = '\0';
 }
 
@@ -354,11 +347,11 @@ EMBED_INLINE int json_tree_write(const ToolchainsAddedCtx *args)
 EMBED_INLINE void member_trimmed(const ToolchainsAddedCtx *args)
 {
     EMBED_CALL(toolchains_text_internal.trim, ToolchainsTextCtx,
-               .text = EMBED_CALL(
-                   json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json_read,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                      .json_read = args->json_read, .object = args->tool, .name = args->key),
-                   .length_pointer = NULL),
+               .text =
+                   EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json_read,
+                              .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                 .json_read = args->json_read, .object = args->tool, .name = args->key),
+                              .length_pointer = NULL),
                .out = args->id, .capacity = args->capacity);
 }
 
@@ -366,8 +359,8 @@ EMBED_INLINE void member_trimmed(const ToolchainsAddedCtx *args)
 EMBED_INLINE void programs_read(const ToolchainsAddedCtx *args)
 {
     const Json *const supplied = args->json_read;
-    const unsigned int list_entries = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = supplied, .object = args->tool, .name = "programs");
+    const unsigned int list_entries = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = supplied,
+                                                 .object = args->tool, .name = "programs");
     for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = supplied,
                                         .node = list_entries, .type = CFG_JSON_ARRAY)
                                  ? supplied->node[list_entries].first
@@ -376,16 +369,16 @@ EMBED_INLINE void programs_read(const ToolchainsAddedCtx *args)
     {
         char program[NAME_MAX_LEN];
         EMBED_CALL(toolchains_text_internal.trim, ToolchainsTextCtx,
-                   .text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                      .json_read = supplied, .node = item, .length_pointer = NULL),
+                   .text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = supplied,
+                                      .node = item, .length_pointer = NULL),
                    .out = program, .capacity = sizeof(program));
         if (program[0] != '\0')
         {
-            EMBED_CALL(
-                json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json, .array = args->programs,
-                .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                    .json = args->json, .text = program,
-                                    .length = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = POOL_BYTES})));
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json, .array = args->programs,
+                       .value =
+                           EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                      .json = args->json, .text = program,
+                                      .length = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = POOL_BYTES})));
         }
     }
 }
@@ -415,9 +408,8 @@ EMBED_INLINE unsigned int tool_value(const ToolchainsAddedCtx *args)
     }
     if (text != NULL)
     {
-        return EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                          .json = args->json, .text = text,
-                          .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}));
+        return EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = args->json,
+                          .text = text, .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}));
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = "programs", .cap = POOL_BYTES}))
     {
@@ -426,8 +418,8 @@ EMBED_INLINE unsigned int tool_value(const ToolchainsAddedCtx *args)
     const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = args->json_read, .object = args->tool, .name = named);
     return EMBED_CALL(json_tree_write, ToolchainsAddedCtx, .json_read = args->json_read, .value = member)
-               ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = args->json,
-                            .from = args->json_read, .node = member)
+               ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = args->json, .from = args->json_read,
+                            .node = member)
                : JSON_NONE;
 }
 
@@ -444,12 +436,12 @@ EMBED_INLINE void tool_written(const ToolchainsAddedCtx *args)
                        .json_read = args->json_read, .tool = args->tool);
         if ((value != JSON_NONE) || (key < 5u))
         {
-            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json,
-                       .object = args->made, .name = s_tool_keys[key],
-                       .value = (value != JSON_NONE) ? value
-                                                         : EMBED_CALL(json_tree_text_length_type.json_string_init,
-                                                                      JsonTreeTextLengthTypeCfg, .json = args->json,
-                                                                      .text = "", .length = 0u));
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = args->made,
+                       .name = s_tool_keys[key],
+                       .value = (value != JSON_NONE)
+                                    ? value
+                                    : EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                                 .json = args->json, .text = "", .length = 0u));
         }
     }
 }
@@ -459,7 +451,7 @@ int toolchains_add(const ToolchainsErrMsgCfg *args)
     char path[PATH_MAX_LEN];
     if (!EMBED_CALL(toolchains_internal.file, ToolchainsToolchainsCtx, .name = "user_toolchains.json", .path = path))
     {
-        mmgr_line_put(args->err_msg, command_line_message("toolchains-added.impero-cannot-find-settings"));
+        mmgr_line_put(args->err_msg, command_line_message("toolchains-added.cannot-find-settings"));
         return 0;
     }
     char name[NAME_MAX_LEN];
@@ -485,10 +477,10 @@ int toolchains_add(const ToolchainsErrMsgCfg *args)
     if (group[0] == '\0')
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-added.needs-group",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     Json bundled;
@@ -498,8 +490,8 @@ int toolchains_add(const ToolchainsErrMsgCfg *args)
     // Also the two lists and the group, made where the file has none
     unsigned int nodes_more = 0u;
     unsigned long long text_more = 0ULL;
-    EMBED_CALL(json_tree_node_nodes.json_extent, JsonTreeNodeNodesCfg, .json_read = args->supplied,
-               .node = args->tool, .nodes_pointer = &nodes_more, .text_u64s = &text_more);
+    EMBED_CALL(json_tree_node_nodes.json_extent, JsonTreeNodeNodesCfg, .json_read = args->supplied, .node = args->tool,
+               .nodes_pointer = &nodes_more, .text_u64s = &text_more);
     const unsigned int added =
         EMBED_CALL(toolchains_json_internal.file_read, ToolchainsJsonCtx, .json = &json, .path_read = path,
                    .nodes_more = nodes_more + 32u, .text_more = text_more + (4ULL * PATH_MAX_LEN) + 512ULL);
@@ -528,25 +520,25 @@ int toolchains_add(const ToolchainsErrMsgCfg *args)
     if (refused != NULL)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&bundled),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         if (refused[0] == '\0')
         {
             command_line_message_put(&(MessageCfg){.id = "toolchains.toolchain-exists",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"id"},
-                                             .values = (const char *const[]){args->id_out},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"id"},
+                                                   .values = (const char *const[]){args->id_out},
+                                                   .count = 1u});
             return 0;
         }
         command_line_message_put(&(MessageCfg){.id = refused,
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     // the tool written as its struct is, the given members past the five made here copied across
@@ -562,16 +554,15 @@ int toolchains_add(const ToolchainsErrMsgCfg *args)
                                        .json = &json, .text = group,
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = group, .cap = POOL_BYTES})));
     }
-    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = &json, .array = added_tools,
-               .value = made);
+    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = &json, .array = added_tools, .value = made);
     const int saved = EMBED_CALL(toolchains_path_internal.file_save, ToolchainsToolchainsPathCtx, .json_read = &json,
                                  .node = added, .path_read = path, .sorted = 0, .err_msg = args->err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&bundled),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&bundled), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return saved;
 }
 
@@ -584,14 +575,13 @@ EMBED_INLINE int added_read(const ToolchainsAddedCtx *args)
     if (!EMBED_CALL(toolchains_internal.file, ToolchainsToolchainsCtx, .name = "user_toolchains.json",
                     .path = args->read->path))
     {
-        mmgr_line_put(args->err_msg, command_line_message("toolchains-added.impero-cannot-find-settings"));
+        mmgr_line_put(args->err_msg, command_line_message("toolchains-added.cannot-find-settings"));
         return 0;
     }
     // the two lists made where the file has none, and a group put, take three nodes and their texts
     args->read->tools = EMBED_CALL(on_bundle, ToolchainsAddedCtx, .json = &args->read->bundled);
-    args->read->added =
-        EMBED_CALL(toolchains_json_internal.file_read, ToolchainsJsonCtx, .json = &args->read->json,
-                   .path_read = args->read->path, .nodes_more = 3u, .text_more = NAME_MAX_LEN + 16ULL);
+    args->read->added = EMBED_CALL(toolchains_json_internal.file_read, ToolchainsJsonCtx, .json = &args->read->json,
+                                   .path_read = args->read->path, .nodes_more = 3u, .text_more = NAME_MAX_LEN + 16ULL);
     EMBED_CALL(added_lists, ToolchainsAddedCtx, .json = &args->read->json, .added = args->read->added,
                .groups = &args->read->groups, .tools = &args->read->added_tools);
     return 1;
@@ -664,16 +654,15 @@ static int toolchains_add_group_with(const ToolchainsErrMsgNameCfg *args, Toolch
     if (done && found.found)
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-added.group-already",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"group"},
-                                         .values = (const char *const[]){group},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"group"},
+                                               .values = (const char *const[]){group},
+                                               .count = 1u});
         done = 0;
     }
     if (done)
     {
-        EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = &cell->read.json,
-                   .array = cell->read.groups,
+        EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = &cell->read.json, .array = cell->read.groups,
                    .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = &cell->read.json, .text = group,
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = group, .cap = POOL_BYTES})));
@@ -694,8 +683,7 @@ static int toolchains_add_group_with(const ToolchainsErrMsgNameCfg *args, Toolch
 
 int toolchains_add_group(const ToolchainsErrMsgNameCfg *args)
 {
-    ToolchainsAddGroupCell *const cell =
-        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_toolchains_owner);
+    ToolchainsAddGroupCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_toolchains_owner);
     if (cell == NULL)
     {
         return 0;
@@ -778,20 +766,20 @@ static int toolchains_remove_group_with(const ToolchainsErrMsgNameCfg *args, Too
                             .list = cell->read.added_tools, .key = "group", .text = args->name)))
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-added.contains-toolchains-remove-them",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         done = 0;
     }
     if (done && (EMBED_CALL(alloc_out, ToolchainsAddedCtx, .json = &cell->read.json, .list = cell->read.groups,
                             .key = NULL, .text = args->name) == 0u))
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-added.no-group",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         done = 0;
     }
     if (done)
@@ -813,8 +801,7 @@ static int toolchains_remove_group_with(const ToolchainsErrMsgNameCfg *args, Too
 
 int toolchains_remove_group(const ToolchainsErrMsgNameCfg *args)
 {
-    ToolchainsRemoveGroupCell *const cell =
-        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_toolchains_owner);
+    ToolchainsRemoveGroupCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_toolchains_owner);
     if (cell == NULL)
     {
         return 0;

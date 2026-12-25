@@ -4,14 +4,14 @@
 // settings kept as they are. Also what identifies the reporter, struck from a report, an error's fingerprint, and the
 // run's recent errors
 #include "report.h"
+#include "../command_line/command_line_base_calls.h"
 #include "../job_ring/job_ring.h"
 #include "embed_types.h"
-#include "../command_line/command_line_base_calls.h"
 
-#include "../pool/pool.h"
 #include "../command_line/rings.h"
-#include "../messages/messages.h"
 #include "../json_tree/json_tree.h"
+#include "../messages/messages.h"
+#include "../pool/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "memoria_anularis/memoria_anularis.h"
@@ -110,11 +110,10 @@ EMBED_INLINE unsigned int machine_settings(const ReportCtx *args)
     unsigned int read;
     if (bytes != NULL)
     {
-        read =
-            EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
-                       .text = text, .size = size, .nodes_more = args->copied ? (tokens + REPORT_ANSWER_NODES) : 0u,
-                       .text_more = args->copied ? (size + REPORT_ANSWER_TEXT) : 0ULL, .err_msg = &reason,
-                       .owner = g_machine_owner);
+        read = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
+                          .size = size, .nodes_more = args->copied ? (tokens + REPORT_ANSWER_NODES) : 0u,
+                          .text_more = args->copied ? (size + REPORT_ANSWER_TEXT) : 0ULL, .err_msg = &reason,
+                          .owner = g_machine_owner);
     }
     else
     {
@@ -128,11 +127,10 @@ EMBED_INLINE unsigned int machine_settings(const ReportCtx *args)
     if (args->copied && (root == JSON_NONE))
     {
         g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json,
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         (void)EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = json,
-                         .nodes_max = REPORT_ANSWER_NODES, .text_max = REPORT_ANSWER_TEXT,
-                         .owner = g_machine_owner);
+                         .nodes_max = REPORT_ANSWER_NODES, .text_max = REPORT_ANSWER_TEXT, .owner = g_machine_owner);
     }
     return root;
 }
@@ -152,8 +150,8 @@ EMBED_INLINE int machine_answer(const ReportCtx *args)
     *on = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = answer,
                      .type = CFG_JSON_TRUE);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return answered;
 }
 
@@ -236,9 +234,8 @@ void report_prompt_once(void)
         return;
     }
     const char *from = answer;
-    from +=
-        EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES}), .set = TEXT_WHITE);
+    from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES}), .set = TEXT_WHITE);
     const int on = !((from[0] == 'n') || (from[0] == 'N'));
     char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -255,7 +252,7 @@ static int report_set_auto_run(const ReportOnCfg *args)
     char path[PATH_MAX_LEN];
     if (!EMBED_CALL(settings_path, ReportCtx, .path = path))
     {
-        mmgr_line_put(args->err_msg, command_line_message("report.impero-cannot-find-settings"));
+        mmgr_line_put(args->err_msg, command_line_message("report.cannot-find-settings"));
         return 0;
     }
     char folder[PATH_MAX_LEN];
@@ -263,10 +260,10 @@ static int report_set_auto_run(const ReportOnCfg *args)
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         command_line_message_put(&(MessageCfg){.id = "history.cannot-make",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){folder},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
         return 0;
     }
     Json json;
@@ -289,8 +286,8 @@ static int report_set_auto_run(const ReportOnCfg *args)
                        .value = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = &json, .node = member));
         }
     }
-    const unsigned long long out_capacity = EMBED_CALL(json_tree_node_out.json_pretty_capacity,
-                                                       JsonTreeNodeOutCfg, .json_read = &json, .indent = 2u);
+    const unsigned long long out_capacity =
+        EMBED_CALL(json_tree_node_out.json_pretty_capacity, JsonTreeNodeOutCfg, .json_read = &json, .indent = 2u);
     char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_machine_owner);
     VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
     const int begun = out.out != NULL;
@@ -301,15 +298,15 @@ static int report_set_auto_run(const ReportOnCfg *args)
                                    .bytes = out.out, .size = out.at);
     g_platform_guard->buf_release(out.out, g_machine_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!written)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
     }
     return written;
 }
@@ -376,10 +373,9 @@ EMBED_INLINE void strike(const ReportCtx *args)
     char forms[3][PATH_MAX_LEN];
     for (unsigned int form = 0u; form < 3u; form += 1u)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = forms[form],
-                          .src = args->found,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->found, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = forms[form],
+                                .src = args->found,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->found, .cap = POOL_BYTES}) + 1u});
         if (form != 0u)
         {
             EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = forms[form],
@@ -586,45 +582,4 @@ void report_recent(const ReportRootOutCfg *args)
 {
     ReportJobReportRecent call = {args};
     report_run(report_recent_job, &call);
-}
-
-const char *report_panic_category(const ReportCfg *args)
-{
-    for (const char *line = args->trace; line[0] != '\0';)
-    {
-        const char *stop = line;
-        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = POOL_BYTES}), .set = "\n");
-        char category_buf[PATH_MAX_LEN];
-        VerbaLinea category_line = {category_buf, sizeof(category_buf), 0ULL};
-        mmgr_line_put_n(&category_line, line, (unsigned long long)(stop - line));
-        mmgr_line_finish(&category_line);
-        line = (stop[0] != '\0') ? (stop + 1) : stop;
-        if (cellul.find(&(CatenaFinitaCfg){
-                .src = category_buf, .cap = POOL_BYTES, .other = "tabvla_lib::", .other_cap = POOL_BYTES}) !=
-            NULL)
-        {
-            return "ui";
-        }
-        if ((cellul.find(&(CatenaFinitaCfg){
-                 .src = category_buf, .cap = POOL_BYTES, .other = "impero::cli::", .other_cap = POOL_BYTES}) !=
-             NULL) ||
-            (cellul.find(&(CatenaFinitaCfg){
-                 .src = category_buf, .cap = POOL_BYTES, .other = "impero::main", .other_cap = POOL_BYTES}) !=
-             NULL))
-        {
-            return "cli";
-        }
-        if ((cellul.find(&(CatenaFinitaCfg){
-                 .src = category_buf, .cap = POOL_BYTES, .other = "impero::", .other_cap = POOL_BYTES}) !=
-             NULL) &&
-            (cellul.find(&(CatenaFinitaCfg){.src = category_buf,
-                                            .cap = POOL_BYTES,
-                                            .other = "impero::report::",
-                                            .other_cap = POOL_BYTES}) == NULL))
-        {
-            return "library";
-        }
-    }
-    return "unknown";
 }

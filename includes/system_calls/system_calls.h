@@ -333,7 +333,7 @@ typedef struct
 // folders of `more`, or none where `more` is NULL [BORROWS]. The call makes the cache folder plugin_cache/<name> in
 // orior's own folder. 1, or 0 with why given, as where a list of `more` passes BOX_MORE (programs.c)
 int box_made(const char *root, const char *program, const char *name, const PlatformBox *more, SystemCallsBox *box_out,
-                 VerbaLinea *err_msg);
+             VerbaLinea *err_msg);
 // `size` bytes written whole to that pipe. The return is 1, or 0 where the process stopped its read
 int command_line_spawn_write(const PipeHandleCtx *args);
 // a process started as command_line_spawn starts one, in a pseudo-terminal of its own `cols` wide and `rows` tall: the
@@ -723,16 +723,12 @@ int command_line_path_parent(const PathOutTypeCtx *args);
 int machine_home_folder(const FolderCtx *args);
 // the folder of its plugins
 int machine_home_plugins(const FolderCtx *args);
-// the stylesheet of the reader
-int command_line_home_user_css(const PathErrMsgTypeCtx *args);
 // the menus of the reader
 int command_line_home_menus(const PathErrMsgTypeCtx *args);
 // the languages of the reader
 int machine_home_languages(const FolderCtx *args);
 // the menus, made where they are not there
 int command_line_home_ensure_menus(const PathErrMsgTypeCtx *args);
-// the stylesheet, made where it is not there
-int command_line_home_ensure_user_css(const PathErrMsgTypeCtx *args);
 // the settings file at `path_out`, made as an empty object with its folder, where it is not there. The return is 1, or
 // 0 with the reason (home.c)
 int command_line_settings_ensure(const PathErrMsgTypeCtx *args);

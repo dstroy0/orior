@@ -60,8 +60,7 @@ EMBED_INLINE int machine_gh(const ReportFileCtx *args)
     const int run_result_well =
         EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
                    .count = 0u, .input = input,
-                   .length =
-                       (input != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = input, .cap = POOL_BYTES}) : 0ULL,
+                   .length = (input != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = input, .cap = POOL_BYTES}) : 0ULL,
                    .run_result = run_result, .err_msg = &unstarted) &&
         (run_result->code == 0LL);
     if (run_result_well)
@@ -85,15 +84,14 @@ int report_open_page(const ReportErrMsgCfg *args)
     static const char s_home[] = "https://github.com/" REPORT_REPOSITORY;
     const unsigned long long length = sizeof(s_home) - 1u;
     if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->url, .other = s_home, .cap = POOL_BYTES})) &&
-        !(EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->url, .other_pointer = s_home,
-                     .size = length) &&
+        !(EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->url, .other_pointer = s_home, .size = length) &&
           (args->url[length] == '/')))
     {
         command_line_message_put(&(MessageCfg){.id = "report-file.not-page",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"url", "repository"},
-                                         .values = (const char *const[]){args->url, REPORT_REPOSITORY},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"url", "repository"},
+                                               .values = (const char *const[]){args->url, REPORT_REPOSITORY},
+                                               .count = 2u});
         return 0;
     }
     return report_err_msg.open_url(args);
@@ -110,10 +108,10 @@ int report_open_url(const ReportErrMsgCfg *args)
     if (!EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id))
     {
         command_line_message_put(&(MessageCfg){.id = "report-file.did-not-start",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"words"},
-                                         .values = (const char *const[]){words[0]},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"words"},
+                                               .values = (const char *const[]){words[0]},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -196,21 +194,18 @@ EMBED_INLINE int file_by_gh(const ReportFileCtx *args)
     if (made)
     {
         // the last line gh writes, the issue's address
-        const char *const last =
-            EMBED_CALL(text_byte.last, TextByteCfg, .text = args->filed->url,
-                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->filed->url, .cap = POOL_BYTES}),
-                       .byte = '\n');
+        const char *const last = EMBED_CALL(
+            text_byte.last, TextByteCfg, .text = args->filed->url,
+            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->filed->url, .cap = POOL_BYTES}), .byte = '\n');
         if (last != NULL)
         {
             char url_buf[REPORT_URL];
-            memor.cpy(
-                &(MemoriaCfg){.dst = url_buf,
-                              .src = last + 1,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = last + 1, .cap = POOL_BYTES}) + 1u});
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->filed->url,
-                              .src = url_buf,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = url_buf, .cap = POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = url_buf,
+                                    .src = last + 1,
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = last + 1, .cap = POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = args->filed->url,
+                                    .src = url_buf,
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = url_buf, .cap = POOL_BYTES}) + 1u});
         }
         args->filed->type = FILED_FILED;
         return 1;
@@ -228,11 +223,11 @@ static void file_as(const ReportFileCtx *args)
         EMBED_CALL(on_strike, ReportFileCtx, .text = args->supplied->title, .root = root, .into = &field[0]),
         EMBED_CALL(on_strike, ReportFileCtx, .text = args->supplied->what, .root = root, .into = &field[1]),
         EMBED_CALL(on_strike, ReportFileCtx, .text = args->supplied->steps, .root = root, .into = &field[2]),
-        EMBED_CALL(on_strike, ReportFileCtx, .text = args->supplied->logs, .root = root, .into = &field[3])};
+        EMBED_CALL(on_strike, ReportFileCtx, .text = args->supplied->logs, .root = root, .into = &field[3]),
+        args->supplied->program};
     char print[17];
     PlatformText joined;
-    platform_text_begun(&joined, 2ULL * REPORT_FIELD_CAPACITY, platform_place_g_machine_owner,
-                        PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&joined, 2ULL * REPORT_FIELD_CAPACITY, platform_place_g_machine_owner, PLATFORM_TIER_TEMPORARY);
     if (joined.cell != NULL)
     {
         mmgr_line_put(&joined.line, report.title);
@@ -244,11 +239,11 @@ static void file_as(const ReportFileCtx *args)
     }
     else
     {
-        EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = report.category,
-                   .text = "", .out_capacity = print);
+        EMBED_CALL(report_category_text.fingerprint, ReportCategoryTextCfg, .category = report.category, .text = "",
+                   .out_capacity = print);
     }
-    const int by_gh = EMBED_CALL(file_by_gh, ReportFileCtx, .report = &report, .root = root, .print = print,
-                                 .filed = args->filed);
+    const int by_gh =
+        EMBED_CALL(file_by_gh, ReportFileCtx, .report = &report, .root = root, .print = print, .filed = args->filed);
     if (!by_gh)
     {
         VerbaLinea page = {args->filed->url, sizeof(args->filed->url), 0ULL};
@@ -270,8 +265,7 @@ static void file_as(const ReportFileCtx *args)
 
 static void report_file_run(const ReportRootCfg *args)
 {
-    EMBED_CALL(file_as, ReportFileCtx, .supplied = args->report, .root = args->root, .open = 1,
-               .filed = args->filed);
+    EMBED_CALL(file_as, ReportFileCtx, .supplied = args->report, .root = args->root, .open = 1, .filed = args->filed);
 }
 
 // One call of report_file as a job that files reports: its arguments, and its result as the job ends
@@ -380,14 +374,14 @@ static int report_error_run(const ReportCategoryCfg *args)
     const char *err_text = "";
     if (what.cell != NULL)
     {
-        command_line_message_put(&(MessageCfg){.id = "report-file.impero-reported-error-own",
-                                         .out = &what.line,
-                                         .names = (const char *const[]){"message"},
-                                         .values = (const char *const[]){args->message},
-                                         .count = 1u});
+        command_line_message_put(&(MessageCfg){.id = "report-file.reported-error-own",
+                                               .out = &what.line,
+                                               .names = (const char *const[]){"message"},
+                                               .values = (const char *const[]){args->message},
+                                               .count = 1u});
         err_text = (mmgr_line_finish(&what.line) != 0ULL) ? what.cell : "";
     }
-    const Report report = {args->category, title, err_text, "", args->detail};
+    const Report report = {args->category, title, err_text, "", args->detail, args->program};
     EMBED_CALL(file_as, ReportFileCtx, .supplied = &report, .root = args->root, .open = 0, .filed = args->filed);
     platform_text_ended(&what);
     return 1;

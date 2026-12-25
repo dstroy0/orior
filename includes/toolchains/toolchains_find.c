@@ -70,8 +70,8 @@ EMBED_INLINE int passed_over(const ToolchainsFindCtx *args)
                                  : JSON_NONE;
          item != JSON_NONE; item = json->node[item].next)
     {
-        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = item, .length_pointer = NULL);
+        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = item, .length_pointer = NULL);
         const unsigned long long length =
             (name != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) : 0ULL;
         const char *part = args->dir;
@@ -145,22 +145,20 @@ void toolchains_find(const ToolchainsJsonCfg *args)
     found->program[0] = '\0';
     found->folder[0] = '\0';
     char program[PATH_MAX_LEN];
-    const char *const env =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = tool, .name = "env"),
-                   .length_pointer = NULL);
+    const char *const env = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                          .json_read = json, .object = tool, .name = "env"),
+                                       .length_pointer = NULL);
     if ((env != NULL) && EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = env,
                                     .value_out = program, .capacity = sizeof(program)))
     {
         EMBED_CALL(toolchains_set, ToolchainsFindCtx, .found = found, .state = "env", .program = program);
         return;
     }
-    const char *const id =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = tool, .name = "id"),
-                   .length_pointer = NULL);
+    const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                         .json_read = json, .object = tool, .name = "id"),
+                                      .length_pointer = NULL);
     TreeEnvironment environment;
     if ((id != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = "python", .cap = POOL_BYTES})) &&
         EMBED_CALL(toolchains_table.environment, ToolchainsCfg, .environment_out = &environment) &&
@@ -169,19 +167,19 @@ void toolchains_find(const ToolchainsJsonCfg *args)
         EMBED_CALL(toolchains_set, ToolchainsFindCtx, .found = found, .state = "tree", .program = environment.python);
         return;
     }
-    if ((id == NULL) || EMBED_CALL(toolchains_id_internal.found_cache, ToolchainsIdCtx, .id = id,
-                                   .path_callback = path, .count = count, .found = found))
+    if ((id == NULL) || EMBED_CALL(toolchains_id_internal.found_cache, ToolchainsIdCtx, .id = id, .path_callback = path,
+                                   .count = count, .found = found))
     {
         return;
     }
     char chosen[PATH_MAX_LEN];
     if (EMBED_CALL(toolchains_id_folder.choose, ToolchainsIdFolderCfg, .id = id, .folder = chosen) &&
-        EMBED_CALL(toolchains_json_dir.tool_program_in, ToolchainsJsonDirCfg, .json = json, .tool = tool,
-                   .dir = chosen, .path = program))
+        EMBED_CALL(toolchains_json_dir.tool_program_in, ToolchainsJsonDirCfg, .json = json, .tool = tool, .dir = chosen,
+                   .path = program))
     {
         EMBED_CALL(toolchains_set, ToolchainsFindCtx, .found = found, .state = "chosen", .program = program);
-        EMBED_CALL(toolchains_id_path_internal.found_append, ToolchainsIdPathCtx, .id = id,
-                   .path_callback = path, .count = count, .found_read = found);
+        EMBED_CALL(toolchains_id_path_internal.found_append, ToolchainsIdPathCtx, .id = id, .path_callback = path,
+                   .count = count, .found_read = found);
         return;
     }
     const unsigned int programs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -192,14 +190,14 @@ void toolchains_find(const ToolchainsJsonCfg *args)
                                  : JSON_NONE;
          item != JSON_NONE; item = json->node[item].next)
     {
-        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = item, .length_pointer = NULL);
+        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = item, .length_pointer = NULL);
         for (unsigned int at = 0u; (name != NULL) && (at < count); at += 1u)
         {
             if (!EMBED_CALL(passed_over, ToolchainsFindCtx, .json = json, .tool = tool, .dir = path[at]) &&
                 EMBED_CALL(dir_has_tool, ToolchainsFindCtx, .json = json, .tool = tool, .dir = path[at]) &&
-                EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = path[at], .names = &name,
-                           .count = 1u, .path = program))
+                EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = path[at], .names = &name, .count = 1u,
+                           .path = program))
             {
                 EMBED_CALL(toolchains_set, ToolchainsFindCtx, .found = found, .state = "path", .program = program);
                 EMBED_CALL(toolchains_id_path_internal.found_append, ToolchainsIdPathCtx, .id = id,
@@ -278,12 +276,10 @@ EMBED_INLINE const char *version_line_pick(const ToolchainsFindCtx *args)
         const char *const end =
             at + EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
                             .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .set = "\n");
-        const char *const from =
-            at + EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
-                            .size = (unsigned long long)(end - at), .set = TEXT_WHITE);
-        const unsigned long long length =
-            EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
-                       .at = (unsigned long long)(end - from), .set = TEXT_WHITE);
+        const char *const from = at + EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at,
+                                                 .at = 0ULL, .size = (unsigned long long)(end - at), .set = TEXT_WHITE);
+        const unsigned long long length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
+                                                     .at = (unsigned long long)(end - from), .set = TEXT_WHITE);
         if (EMBED_CALL(version_dotted, ToolchainsFindCtx, .text = from, .length = length))
         {
             *args->length_out = length;
@@ -323,16 +319,14 @@ static int toolchains_version_get(const ToolchainsFindCtx *args)
 {
     const Json *json = args->json;
     VerbaLinea *err_msg = args->err_msg;
-    const char *const named =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->tool, .name = "name"),
-                   .length_pointer = NULL);
-    const char *const id =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->tool, .name = "id"),
-                   .length_pointer = NULL);
+    const char *const named = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = json, .object = args->tool, .name = "name"),
+                                         .length_pointer = NULL);
+    const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                         .json_read = json, .object = args->tool, .name = "id"),
+                                      .length_pointer = NULL);
     // A tool of the reader's own file can lack a name, as the setup line and the page take it. Its id names it then
     const char *const name = (named != NULL) ? named : ((id != NULL) ? id : "");
     const unsigned int version = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -340,20 +334,20 @@ static int toolchains_version_get(const ToolchainsFindCtx *args)
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = version,
                     .type = CFG_JSON_ARRAY))
     {
-        command_line_message_put(&(MessageCfg){.id = "toolchains-find.impero-does-not-ask",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+        command_line_message_put(&(MessageCfg){.id = "toolchains-find.does-not-ask",
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     if (!args->found_read->has_program)
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-find.not-found",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     const char *words[32];
@@ -387,24 +381,23 @@ static int toolchains_version_get(const ToolchainsFindCtx *args)
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         command_line_message_put(&(MessageCfg){.id = "toolchains-find.did-not-report-version",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     const char *const output = EMBED_CALL(version_output_read, ToolchainsFindCtx, .run_result_read = run_result);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     unsigned long long length = 0ULL;
-    const char *const line =
-        EMBED_CALL(version_line_pick, ToolchainsFindCtx, .text = output, .length_out = &length);
+    const char *const line = EMBED_CALL(version_line_pick, ToolchainsFindCtx, .text = output, .length_out = &length);
     if (line == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-find.printed-nothing",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     mmgr_line_put_n(args->out, line, EMBED_CALL(version_cut, ToolchainsFindCtx, .text = line, .length = length));
@@ -425,8 +418,8 @@ int toolchains_version(const ToolchainsIdErrMsgCfg *args)
         Found found;
         const char (*folders)[PATH_MAX_LEN] = NULL;
         const unsigned int count = toolchains_find_path(&folders);
-        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = folders, .count = count, .found = &found);
+        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = folders,
+                   .count = count, .found = &found);
         done = EMBED_CALL(toolchains_version_get, ToolchainsFindCtx, .json = &json, .tool = tool, .found_read = &found,
                           .out = args->out, .err_msg = args->err_msg);
     }
@@ -450,15 +443,15 @@ int toolchains_found_folder(const ToolchainsIdFolderCfg *args)
         Found found;
         const char (*folders)[PATH_MAX_LEN] = NULL;
         const unsigned int count = toolchains_find_path(&folders);
-        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = folders, .count = count, .found = &found);
+        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = folders,
+                   .count = count, .found = &found);
         done = found.has_program;
         if (done)
         {
-            memor.cpy(&(MemoriaCfg){
-                .dst = args->folder,
-                .src = found.folder,
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = found.folder, .cap = PATH_MAX_LEN}) + 1u});
+            memor.cpy(
+                &(MemoriaCfg){.dst = args->folder,
+                              .src = found.folder,
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = found.folder, .cap = PATH_MAX_LEN}) + 1u});
         }
     }
     EMBED_CALL(toolchains_json_internal.find_release, ToolchainsJsonCtx, .json = &json);
@@ -479,14 +472,14 @@ int toolchains_where(const ToolchainsIdProgramCfg *args)
         Found found;
         const char (*folders)[PATH_MAX_LEN] = NULL;
         const unsigned int count = toolchains_find_path(&folders);
-        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = folders, .count = count, .found = &found);
+        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = folders,
+                   .count = count, .found = &found);
         // a program beside the one found is in the same folder, as a toolkit puts its programs together
         char beside[PATH_MAX_LEN];
         const char *const program = (args->program == NULL) ? found.program : beside;
-        done = found.has_program && ((args->program == NULL) ||
-                                     EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder,
-                                                .names = &args->program, .count = 1u, .path = beside));
+        done = found.has_program &&
+               ((args->program == NULL) || EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder,
+                                                      .names = &args->program, .count = 1u, .path = beside));
         if (done)
         {
             mmgr_line_put(args->out, program);
@@ -515,8 +508,8 @@ EMBED_INLINE void member_write(const ToolchainsFindCtx *args)
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = value,
                    .type = CFG_JSON_ARRAY))
     {
-        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = value,
-                   .out = out, .indent = 0u, .sorted = 0);
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = value, .out = out,
+                   .indent = 0u, .sorted = 0);
         return;
     }
     EMBED_CALL(quoted_or_null, ToolchainsFindCtx, .out = out,
@@ -543,8 +536,7 @@ EMBED_INLINE void tool_names_write(const ToolchainsFindCtx *args)
         EMBED_CALL(quoted_or_null, ToolchainsFindCtx, .out = args->out, .text = (text != NULL) ? text : "");
     }
     mmgr_line_put(args->out, ",\"programs\":");
-    EMBED_CALL(member_write, ToolchainsFindCtx, .json = json, .tool = args->tool, .key = "programs",
-               .out = args->out);
+    EMBED_CALL(member_write, ToolchainsFindCtx, .json = json, .tool = args->tool, .key = "programs", .out = args->out);
     mmgr_line_put(args->out, ",\"formats\":");
     const unsigned int formats = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = args->tool, .name = "formats");
@@ -566,8 +558,8 @@ EMBED_INLINE int toolchains_tool_used(const ToolchainsFindCtx *args)
 {
     const Json *const json = args->json;
     if (args->added || EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                  .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                     .json_read = json, .object = args->tool, .name = "needed"),
+                                  .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                     .object = args->tool, .name = "needed"),
                                   .type = CFG_JSON_TRUE))
     {
         return 1;
@@ -581,8 +573,8 @@ EMBED_INLINE int toolchains_tool_used(const ToolchainsFindCtx *args)
     }
     for (unsigned int use = json->node[uses].first; use != JSON_NONE; use = json->node[use].next)
     {
-        const char *const type = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = use, .length_pointer = NULL);
+        const char *const type = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = use, .length_pointer = NULL);
         if ((type != NULL) && EMBED_CALL(args->seen, EachTypeCfg, .context = args->context_read,
                                          .type = (type[0] == '*') ? (type + 1) : type))
         {
@@ -596,8 +588,8 @@ EMBED_INLINE int toolchains_tool_used(const ToolchainsFindCtx *args)
 EMBED_INLINE int tool_versioned(const ToolchainsFindCtx *args)
 {
     return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->tool, .name = "version"),
+                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->tool, .name = "version"),
                       .type = CFG_JSON_ARRAY);
 }
 
@@ -606,12 +598,12 @@ EMBED_INLINE int tool_versioned(const ToolchainsFindCtx *args)
 EMBED_INLINE void tool_flags_write(const ToolchainsFindCtx *args)
 {
     const Json *const json = args->json;
-    mmgr_line_put(args->out, (EMBED_CALL(toolchains_json_map.for_system, ToolchainsJsonMapCfg, .json = json,
-                                         .map = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                           .json_read = json, .object = args->tool, .name = "setup")) !=
-                              JSON_NONE)
-                                 ? ",\"setup\":true"
-                                 : ",\"setup\":false");
+    mmgr_line_put(args->out,
+                  (EMBED_CALL(toolchains_json_map.for_system, ToolchainsJsonMapCfg, .json = json,
+                              .map = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                .object = args->tool, .name = "setup")) != JSON_NONE)
+                      ? ",\"setup\":true"
+                      : ",\"setup\":false");
     mmgr_line_put(args->out, EMBED_CALL(tool_versioned, ToolchainsFindCtx, .json = json, .tool = args->tool)
                                  ? ",\"versioned\":true"
                                  : ",\"versioned\":false");
@@ -670,16 +662,15 @@ void toolchains_check(const ToolchainsVersionsCfg *args)
          tool != JSON_NONE; tool = json.node[tool].next)
     {
         Found found;
-        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = folders, .count = count, .found = &found);
-        const char *const id =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                          .object = tool, .name = "id"),
-                       .length_pointer = NULL);
+        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = folders,
+                   .count = count, .found = &found);
+        const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                             .json_read = &json, .object = tool, .name = "id"),
+                                          .length_pointer = NULL);
         char chosen[PATH_MAX_LEN];
-        const int has_chosen = (id != NULL) && EMBED_CALL(toolchains_id_folder.choose, ToolchainsIdFolderCfg,
-                                                          .id = id, .folder = chosen);
+        const int has_chosen =
+            (id != NULL) && EMBED_CALL(toolchains_id_folder.choose, ToolchainsIdFolderCfg, .id = id, .folder = chosen);
         const unsigned int install =
             EMBED_CALL(toolchains_json_map.for_system, ToolchainsJsonMapCfg, .json = &json,
                        .map = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
@@ -697,8 +688,8 @@ void toolchains_check(const ToolchainsVersionsCfg *args)
         EMBED_CALL(quoted_or_null, ToolchainsFindCtx, .out = out, .text = has_chosen ? chosen : NULL);
         mmgr_line_put(out, ",\"install\":");
         EMBED_CALL(quoted_or_null, ToolchainsFindCtx, .out = out,
-                   .text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                      .json_read = &json, .node = install, .length_pointer = NULL));
+                   .text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                      .node = install, .length_pointer = NULL));
         EMBED_CALL(tool_flags_write, ToolchainsFindCtx, .json = &json, .tool = tool, .out = out, .text = id,
                    .seen = args->seen, .context_read = args->context_read);
         if (args->versions)
@@ -737,11 +728,11 @@ int toolchains_setup_line(const ToolchainsIdErrMsgCfg *args)
                                           .object = tool, .name = "name"),
                        .length_pointer = NULL);
         command_line_message_put(
-            &(MessageCfg){.id = "toolchains-find.impero-no-way-install",
-                             .out = args->err_msg,
-                             .names = (const char *const[]){"id", "toolchains_system"},
-                             .values = (const char *const[]){(name != NULL) ? name : args->id, toolchains_system()},
-                             .count = 2u});
+            &(MessageCfg){.id = "toolchains-find.no-way-install",
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"id", "toolchains_system"},
+                          .values = (const char *const[]){(name != NULL) ? name : args->id, toolchains_system()},
+                          .count = 2u});
     }
     if (line != NULL)
     {
@@ -777,10 +768,10 @@ int toolchains_open_install(const ToolchainsIdErrMsgCfg *args)
                        .length_pointer = NULL);
         command_line_message_put(
             &(MessageCfg){.id = "toolchains-find.no-install-page",
-                             .out = args->err_msg,
-                             .names = (const char *const[]){"id", "toolchains_system"},
-                             .values = (const char *const[]){(name != NULL) ? name : args->id, toolchains_system()},
-                             .count = 2u});
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"id", "toolchains_system"},
+                          .values = (const char *const[]){(name != NULL) ? name : args->id, toolchains_system()},
+                          .count = 2u});
     }
     // a page cut short would open another page
     const int fits = (page != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = page, .cap = sizeof(url)}) < sizeof(url));
@@ -793,19 +784,19 @@ int toolchains_open_install(const ToolchainsIdErrMsgCfg *args)
     if (!fits)
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-find.install-page-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         return 0;
     }
     if (!cellul.starts(&(CatenaFinitaCfg){.src = url, .other = "https://", .cap = POOL_BYTES}))
     {
         command_line_message_put(&(MessageCfg){.id = "toolchains-find.not-https-page",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"url"},
-                                         .values = (const char *const[]){url},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"url"},
+                                               .values = (const char *const[]){url},
+                                               .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(report_err_msg.open_url, ReportErrMsgCfg, .url = url, .err_msg = args->err_msg))

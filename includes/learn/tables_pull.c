@@ -65,13 +65,13 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     {
         line.at = 0ULL;
         command_line_message_put(&(MessageCfg){.id = "tables-pull.tables-every-one-architectures",
-                                         .out = &line,
-                                         .names = (const char *const[]){"tables"},
-                                         .values = (const char *const[]){tables},
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"required"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(required)},
-                                         .number_count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"tables"},
+                                               .values = (const char *const[]){tables},
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"required"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(required)},
+                                               .number_count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line_text);
         return 0;
@@ -170,7 +170,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     if (fixed >= QUERY_WORDS_MAX) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         mmgr_line_put(err_msg, command_line_message("scripts-processes.start-too-many-arguments")); // GCOVR_EXCL_LINE
-        return -1;                                                                         // GCOVR_EXCL_LINE
+        return -1;                                                                                  // GCOVR_EXCL_LINE
     }
     const unsigned int room = QUERY_WORDS_MAX - fixed;
     line.at = 0ULL;
@@ -200,10 +200,10 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         if (code != 0LL)
         {
             command_line_message_put(&(MessageCfg){.id = "tables-pull.capture-did-not-end",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"image"},
-                                             .values = (const char *const[]){QUERY_TABLES_IMAGE},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"image"},
+                                                   .values = (const char *const[]){QUERY_TABLES_IMAGE},
+                                                   .count = 1u});
             return -1;
         }
     }
@@ -293,10 +293,10 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
     if (args->count < 2u)
     {
         command_line_message_put(&(MessageCfg){.id = "tables-pull.tables-takes-architecture-sm",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"words"},
-                                         .values = (const char *const[]){args->words[0]},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"words"},
+                                               .values = (const char *const[]){args->words[0]},
+                                               .count = 1u});
         return -1;
     }
     const unsigned int tail = args->count - 2u;
@@ -307,9 +307,8 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = *mode, .other = "class", .cap = POOL_BYTES}))
     {
-        const int banked =
-            (tail != 0u) &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = args->words[2], .other = "--bank", .cap = POOL_BYTES}));
+        const int banked = (tail != 0u) &&
+                           (cellul.eq(&(CatenaFinitaCfg){.src = args->words[2], .other = "--bank", .cap = POOL_BYTES}));
         unsigned int encodings;
         if (banked && (tail >= 2u))
         {
@@ -372,11 +371,11 @@ int query_tables_run(const QueryLoopCfg *args)
         static char s_reader[QUERY_PATH_MAX_LEN];
         if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = instructions))
         {
-            command_line_message_put(&(MessageCfg){.id = "tables-pull.no-table-run-imp",
-                                             .out = &failed,
-                                             .names = (const char *const[]){"words"},
-                                             .values = (const char *const[]){words[1]},
-                                             .count = 1u});
+            command_line_message_put(&(MessageCfg){.id = "tables-pull.no-table-run",
+                                                   .out = &failed,
+                                                   .names = (const char *const[]){"words"},
+                                                   .values = (const char *const[]){words[1]},
+                                                   .count = 1u});
         }
         else if (EMBED_CALL(query_loops_err_msg_context.context_tool, QueryLoopsErrMsgContextCfg,
                             .context_read = context, .name = "orior_tables_read", .binary = s_reader,

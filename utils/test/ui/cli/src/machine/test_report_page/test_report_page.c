@@ -4,10 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // includes/machine/report_page.c
 //
-// Its cases come from the first suite test_report.
-//
-// test_report.c: error reports: a path is scrubbed in any case, the recent list holds the newest twenty, a fingerprint
-// ignores numbers, a panic is categorized by orior's first frame, and a report page stays within its limit
+// A page of a report stays within its limit, and it names the template, the category and the program
 #include "includes/machine/report.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -27,11 +24,12 @@ void tearDown(void)
 void test_a_page_stays_within_its_limit_and_names_its_template_and_category(void)
 {
     memor.set(&(MemoriaCfg){.dst = s_logs, .val = 'x', .bytes = sizeof(s_logs) - 1u});
-    const Report report = {"ui", "t", "w", "", s_logs};
+    const Report report = {"ui", "t", "w", "", s_logs, "a_program"};
     VerbaLinea page = {s_page, sizeof(s_page), 0ULL};
     EMBED_CALL(report_root_out.page, ReportRootOutCfg, .report = &report, .root = NULL, .out = &page);
     (void)mmgr_line_finish(&page);
     TEST_ASSERT_LESS_OR_EQUAL_UINT64(REPORT_ADDRESS + 200u, page.at);
     CLI_TEST_ASSERT_CONTAINS("template=bug_report.yml", s_page);
     CLI_TEST_ASSERT_CONTAINS("category=ui", s_page);
+    CLI_TEST_ASSERT_CONTAINS("version=a_program", s_page);
 }

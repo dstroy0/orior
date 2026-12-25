@@ -470,19 +470,14 @@ EMBED_TABLE_STORAGE PathOutTypeNs path_out_type_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*home_user_css)(const PathErrMsgTypeCtx *args);
     int (*home_menus)(const PathErrMsgTypeCtx *args);
     int (*home_ensure_menus)(const PathErrMsgTypeCtx *args);
-    int (*home_ensure_user_css)(const PathErrMsgTypeCtx *args);
     int (*settings_ensure)(const PathErrMsgTypeCtx *args);
 } PathErrMsgTypeNs;
-EMBED_TABLE_LAYOUT(PathErrMsgTypeNs, home_user_css, home_menus, home_ensure_menus, home_ensure_user_css,
-                   settings_ensure);
+EMBED_TABLE_LAYOUT(PathErrMsgTypeNs, home_menus, home_ensure_menus, settings_ensure);
 EMBED_TABLE_STORAGE PathErrMsgTypeNs path_err_msg_type_internal EMBED_UNUSED = {
-    .home_user_css = command_line_home_user_css,
     .home_menus = command_line_home_menus,
     .home_ensure_menus = command_line_home_ensure_menus,
-    .home_ensure_user_css = command_line_home_ensure_user_css,
     .settings_ensure = command_line_settings_ensure,
 };
 
