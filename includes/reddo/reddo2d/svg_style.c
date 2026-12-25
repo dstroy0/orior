@@ -9,7 +9,6 @@
 // the rules of the sheet in their order, then its `style` attribute. The reads of the dashes, the font and a url are
 // in svg_property.c
 #include "svg_internal.h"
-#include <stddef.h>
 
 // the kinds of the value of a property
 #define STYLE_PAINT 0u

@@ -15,8 +15,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <stddef.h>
-
 // the stems of the names of a new skin and a new skin placeholder
 #define SKIN_STEM "skin"
 #define PLACEHOLDER_STEM "placeholder"

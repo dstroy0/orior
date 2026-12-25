@@ -4,7 +4,6 @@
 // constraint of a skin. The calls hold no state (skeleton_skin_link.c)
 #ifndef R2D_SKELETON_SKIN_LINK_H
 #define R2D_SKELETON_SKIN_LINK_H
-#include <stddef.h>
 
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 

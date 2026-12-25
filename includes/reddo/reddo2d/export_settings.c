@@ -8,7 +8,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "spine_internal.h"
 #include "spine_write_internal.h"
-#include <stddef.h>
 
 // The forms of a member: a number, a truth, a text, a word of a list, a color, and the settings of the packer. Then
 // come the lists: numbers, texts and words

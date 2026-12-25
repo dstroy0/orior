@@ -18,7 +18,6 @@
 #include "export_sink.h"
 #include "memoria_operor/memoria_operor.h"
 #include "png_write.h"
-#include <stddef.h>
 
 // the most frames of one export, and the most frames of the pause after an animation
 #define RENDER_FRAMES (1u << 20u)
