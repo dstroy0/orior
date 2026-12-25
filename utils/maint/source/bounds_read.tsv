@@ -103,7 +103,7 @@ ui/cli/src/editor/archive_path.c	json_tree_text_store	args->found->text + at	arg
 ui/cli/src/editor/archive_path.c	cli_archive_open	args->descent->name	base	1	bounded	6c6136e21d666117	the base is a tail of a file of a path's room, into a name of that room
 ui/cli/src/editor/archive_path.c	cli_archive_list	prefix	args->path	1	bounded	2c9512455743084a	the listing passes a folder from a room of a path: a walked entry, an archive child, a crumb or the explorer's row
 ui/cli/src/editor/bridge.c	cli_file_each	files->file[files->count].name	args->name	1	bounded	2d4ab19fdfd3ec48	the check above refuses a name of NAME_MAX_LEN or more, the room of each name
-ui/cli/src/editor/document_branch.c	branch_find	text	leaves->ended	1	bounded	a14a7bf881845227	the record's words count ended, and the check above refuses a record past found_capacity
+ui/cli/src/editor/document_branch_scopes.c	document_branch_find	text	leaves->ended	1	bounded	a14a7bf881845227	the record's words count ended, and the check above refuses a record past found_capacity
 ui/cli/src/editor/document_branch_puts.c	colored_by_owned	one->grammar	args->grammar	1	bounded	3fd27c11eebabb84	the check above copies only a grammar below NAME_MAX_LEN, the room of one->grammar
 ui/cli/src/editor/editorconfig.c	cli_folders_read	relative	inside	1	bounded	97a645e7111372d0	inside ends the file's path, and the one caller, the view, refuses a path past a path's room
 ui/cli/src/editor/files_list.c	cli_entry_text_store	args->listing->text + at	args->text	1	bounded	e4b927c64d8437f2	the check just above refuses a text past the listing's capacity
