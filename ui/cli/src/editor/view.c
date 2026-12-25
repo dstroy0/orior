@@ -32,41 +32,20 @@
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
+#include "view_copy.h"
+#include "view_cursors.h"
+#include "view_find.h"
+#include "view_folds.h"
+#include "view_keys.h"
+#include "view_lines.h"
+#include "view_pairs.h"
+#include "view_rows.h"
+#include "view_sort.h"
+#include "view_types.h"
+#include "view_units.h"
 
-#define CLI_VIEW_PAIRS 16u
-#define CLI_VIEW_QUOTES 8u
-#define CLI_VIEW_PATTERN 512u
-// the bytes a language's comment mark takes at max
-#define CLI_VIEW_COMMENT 16u
-// the steps Shrink Selection can take back; past them the oldest goes
-#define CLI_VIEW_GROWN 32u
 // the cells that the cursor stands past its line's end at max
 #define CLI_VIEW_PAST_MAX 1024ULL
-// An edit as the view makes it, one temporary cell with its texts after it. It holds the span it replaced, and where
-// the text it put in ends. Last, that text and the text it took out
-typedef struct
-{
-    Position from;
-    Position to;
-    Position end;
-    char *put;
-    unsigned long long append_length;
-    char *consumed;
-    unsigned long long consumed_length;
-} CliViewEdit;
-// An edit as its step keeps it, one movable cell with its texts after it. It holds the span it replaced, and where the
-// text it put in ends. Then the lengths of that text and of the text it took out, and the step's edits before and
-// after it. The text put in follows the record, with its zero, and the text taken out follows that
-typedef struct
-{
-    Position from;
-    Position to;
-    Position end;
-    unsigned long long append_length;
-    unsigned long long consumed_length;
-    const CarcerMovableEntry *before;
-    const CarcerMovableEntry *after;
-} CliViewEditRetained;
 // A step: its first and last edits, how many, the type of edit it holds and the time of its last write. Then where
 // the cursor and the anchor were before it and after it. Last come the cell of the other cursors before the step and
 // the cell after it, with the count of each. A cell is NULL where the view has one cursor alone
@@ -85,15 +64,6 @@ typedef struct
     unsigned int cursors_before;
     unsigned int cursors_after;
 } CliViewStep;
-// One cursor of a view: its place and its anchor. Then come the cells it keeps as it moves up and down, and whether it
-// keeps them
-typedef struct
-{
-    Position cursor;
-    Position anchor;
-    unsigned long long goal;
-    int goal_saved;
-} CliViewCursor;
 // The cursors that an edit of the view carries while the view runs one input at each of its cursors. They are the
 // list, the count, and the edits written in the run. Last, whether the first of them began a step. NULL and 0 where no
 // run is on
@@ -104,196 +74,9 @@ typedef struct
     unsigned int edits;
     int begun;
 } ViewCarried;
-// A fold closed: the line it opens on, displayed, and the last line it hides
-typedef struct
-{
-    unsigned long long first;
-    unsigned long long last;
-} CliViewFold;
-// The places of a frame's lists from the frame's start: the rows, the folds, the matches and the column offsets. Last,
-// find's query and replace text, and the bytes of the rows' text and the closers
-typedef struct
-{
-    unsigned long long row;
-    unsigned long long fold;
-    unsigned long long match;
-    unsigned long long column_offset;
-    unsigned long long query;
-    unsigned long long replace;
-    unsigned long long bytes;
-    unsigned long long other;
-} ViewFrameLayout;
 
-// A view. It holds the key of its text, and the path of its file, which names its language. Then the whole path the
-// view gave its language server, empty for none, and whether the text changed since the server last heard. Then
-// whether the pages hold the text, its lines read through them.
-//
-// Then the language's pairs, each an opener and its closer, and its quotes. Then its pattern of a line that opens a
-// block, and its comment marks, as its plugin names them, in units. Then its top, its first cell column, and the max
-// cells of any line it showed, rows and columns.
-//
-// Then the cursor and the anchor, and the column the cursor keeps as it moves up and down, in cells. Then the
-// selections Expand Selection grew from, each its cursor and its anchor, how many, and the selection it last made.
-// Then the indentation, and the frames written.
-//
-// Then the steps, in a movable cell of their own, with how many the cell keeps and how many of them the view did. The
-// steps past the done ones are the undone steps. Then the folds closed, in a movable cell of their own in the order of
-// their first lines, with how many and the work state.
-//
-// Then find: whether its bar is open, and whether the keys are its own. Its query lies in a movable cell of its own, in
-// units, with its length, the work state and where its cursor is. Then whether it seeks a pattern, with case and whole
-// words, and whether it must find the matches anew. The matches are each a line, a from and a to column, in a movable
-// cell sized to them. Then how many, and the current one, -1 for none.
-//
-// Then the table's characters where the file is a table, as its plugin defines them for the file extension. The
-// delimiter character separates a line into fields, and the quote character encloses a field, each 0 for none. Then
-// the width in cells of each column, a list of max field widths in a movable cell, and the column count.
-//
-// Then the line read last, its units in a cell of the view's own, with its work state and which line it is. Then
-// whether the view knows it. The view reads a line's units once for the moves along it. Then whether its close waits on
-// a second press, and whether its text changed.
-//
-// `sealed` is 1 for a file that shows its pages, as a PDF does. Its view has no text to edit, and a save writes
-// nothing.
-//
-// Then the bracket pair at the cursor as of the last read: whether the view knows it, and whether a pair is there. Then
-// the cursor, the text's serial and the count of the text's states at that read, and the pair. A frame reads the pair
-// again only where one of those three moved.
-//
-// Then the view's last frame, in a movable cell the view keeps, with its bytes and the cell's capacity. Then the
-// places of its lists in it. A reader reads the frame into a buffer of its own call. Then the record's place in the
-// table. Last, its tab's group, empty for none, and whether the group folds
-typedef struct
-{
-    int used;
-    int closing;
-    char key[NAME_MAX_LEN];
-    char path[PATH_MAX_LEN];
-    char served[PATH_MAX_LEN];
-    int changed;
-    int paged;
-    int sealed;
-    unsigned int pair_open[CLI_VIEW_PAIRS];
-    unsigned int pair_close[CLI_VIEW_PAIRS];
-    unsigned int pairs;
-    unsigned int quote[CLI_VIEW_QUOTES];
-    unsigned int quotes;
-    char indent_after[CLI_VIEW_PATTERN];
-    char comment_line[CLI_VIEW_COMMENT];
-    char comment_open[CLI_VIEW_COMMENT];
-    char comment_close[CLI_VIEW_COMMENT];
-    int find_open;
-    int find_focus;
-    const CarcerMovableEntry *find_query;
-    unsigned long long find_length;
-    unsigned long long find_capacity;
-    unsigned long long find_at;
-    int find_regex;
-    int find_case;
-    int find_word;
-    int find_stale;
-    // the replace field of find's bar: whether it shows, and its text in a movable cell taken once at
-    // CLI_VIEW_FIND_UNITS units. Then its length and where its cursor is, in units
-    int replace_open;
-    const CarcerMovableEntry *replace_text;
-    unsigned long long replace_length;
-    unsigned long long replace_at;
-    const CarcerMovableEntry *match;
-    unsigned long long matches;
-    long long current;
-    unsigned long long top;
-    unsigned long long left;
-    unsigned long long widest;
-    unsigned int rows;
-    unsigned int columns;
-    Position cursor;
-    Position anchor;
-    unsigned long long goal;
-    int goal_saved;
-    // the cursors beside the view's own in the order they came, in a movable cell taken once at VIEW_CURSORS, and
-    // how many
-    const CarcerMovableEntry *others;
-    unsigned int others_count;
-    // whether Add Next Occurrence seeks whole words with case, as it does after it selected the words at the cursors
-    int occurrences_word;
-    // the cells that the cursor stands past its line's end while the cursor may go past the ends, 0 in the text
-    unsigned long long past;
-    Position grown[CLI_VIEW_GROWN][2];
-    unsigned int grown_count;
-    Position grown_cursor;
-    Position grown_anchor;
-    CliIndent indent;
-    unsigned int table;
-    unsigned int table_quote;
-    const CarcerMovableEntry *column_width;
-    const CarcerMovableEntry *column_set;
-    unsigned int column_count;
-    unsigned long long seq;
-    const CarcerMovableEntry *step;
-    unsigned int steps;
-    unsigned int steps_capacity;
-    unsigned int done;
-    const CarcerMovableEntry *save_point;
-    int save_point_lost;
-    const CarcerMovableEntry *fold;
-    unsigned int folds;
-    unsigned int folds_capacity;
-    const CarcerMovableEntry *line_units;
-    unsigned long long units_capacity;
-    unsigned long long line_length;
-    unsigned long long line_cached;
-    int line_known;
-    int pair_known;
-    int pair_found;
-    Position pair_cursor;
-    unsigned long long pair_serial;
-    unsigned int pair_states;
-    Position pair[2];
-    const CarcerMovableEntry *frame;
-    unsigned long long frame_bytes;
-    unsigned long long frame_capacity;
-    ViewFrameLayout frame_layout;
-    unsigned int place;
-    char group[VIEW_GROUP];
-    int folded;
-} CliView;
-// The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how
-// many. Where the view wraps its lines, three lists follow. They give the unit column where each row starts, the cells
-// before that, and the unit column that the row ends before. Those three are NULL where the view does not wrap
-typedef struct
-{
-    unsigned long long *number;
-    const char **text;
-    unsigned long long count;
-    unsigned long long *from;
-    unsigned long long *skip;
-    unsigned long long *to;
-} CliViewRows;
-// One row of a line that the view wraps. It holds the unit column it starts at, the cells of the line before it, and
-// the unit column it ends before
-typedef struct
-{
-    unsigned long long from;
-    unsigned long long skip;
-    unsigned long long to;
-} ViewWrapRow;
 // the rows that one line wraps to at max. The last of them holds the rest of a line that needs more
 #define CLI_VIEW_WRAP_ROWS 256u
-// A fold of the text that opens on one of a frame's rows: its first line, and the last it hides. Last, whether it
-// shows the line it closes on
-typedef struct
-{
-    unsigned long long first;
-    unsigned long long last;
-    int displayed;
-} CliViewFoldSeen;
-// The folds among a frame's rows as the search finds them: the rows, the folds seen, one a row at max, and how many
-typedef struct
-{
-    const CliViewRows *displayed;
-    CliViewFoldSeen *seen;
-    unsigned long long count;
-} CliViewFoldsSeen;
 // The size of the views table, the max edits a step holds before it closes, and the types of edit. Then the lines the
 // pair search reads about the cursor each way, and the work state for the state the first of them starts in. Last,
 // the max pairs and quotes a language has, and the work state for its pattern of a line that opens a block
@@ -304,16 +87,11 @@ typedef struct
 // The max of each list a view keeps. The view takes each list's movable cell once at its max, but for the steps' cell,
 // which grows with its steps
 #define CLI_VIEW_FOLDS 65536u
-#define CLI_VIEW_TABLE_COLUMNS 256u
 #define CLI_VIEW_STEPS 4096u
 // the steps the steps' cell holds when a view's first edit takes it; it doubles from there up to CLI_VIEW_STEPS
 #define CLI_VIEW_STEPS_FIRST 16u
 #define CLI_VIEW_UNITS_MIN 256ULL
 #define CLI_VIEW_FIND_UNITS 65536ULL
-#define CLI_VIEW_PAIR_LINES 3000ULL
-#define CLI_VIEW_STATE 1024u
-// the matches find saves at max
-#define CLI_VIEW_MATCHES 100000ULL
 #define CLI_VIEW_TYPE_NONE 0u
 #define CLI_VIEW_TYPE_TYPE 1u
 #define CLI_VIEW_TYPE_SPACE 2u
@@ -325,163 +103,6 @@ typedef struct
 #define CLI_VIEW_TYPE_DRAG 6u
 #define CLI_VIEW_TYPE_DRAGGED 7u
 
-// The cell position of a line scanned unit by unit: the cell index of the next unit, and the index of its table field.
-// Last, whether a quote is open, and the cell offset of the current field
-typedef struct
-{
-    unsigned long long cell;
-    unsigned long long offset;
-    unsigned int field;
-    int quoted;
-} ViewCellPosition;
-typedef struct ViewPairRead ViewPairRead;
-typedef struct ViewCtx
-{
-    ViewCellPosition *position;
-    const char *key;
-    const char *name;
-    const char *required;
-    CliViewFold *hide_timer;
-    struct ViewMatchesFound *found;
-    CliView *view;
-    CliView *copy;
-    unsigned int from_u32;
-    const Json *json;
-    unsigned int node;
-    char *mark;
-    unsigned long long capacity;
-    const CliView *view_read;
-    unsigned long long line;
-    unsigned long long count;
-    unsigned long long top;
-    unsigned long long max;
-    unsigned long long first;
-    unsigned long long last;
-    const Edit *edit;
-    const char *text;
-    unsigned long long size;
-    unsigned short *units;
-    unsigned long long units_u64;
-    unsigned long long col;
-    unsigned long long cell;
-    unsigned int unit;
-    Position place;
-    Position one;
-    Position other;
-    Position *from_pointer;
-    Position *to_pointer;
-    int extend;
-    int saved;
-    long long by;
-    unsigned long long more;
-    const unsigned short *units_read;
-    unsigned long long from_u64;
-    unsigned long long to_u64;
-    int forward;
-    int replace;
-    int mod;
-    int shift;
-    int alt;
-    int exact;
-    const Edit *const *edits;
-    const unsigned int *counts;
-    VerbaLinea *err_msg;
-    Position from;
-    Position to;
-    unsigned long long bytes;
-    VerbaLinea *out;
-    unsigned long long append_bytes;
-    unsigned long long append_spans;
-    CliViewEdit *made;
-    unsigned int type;
-    unsigned long long length;
-    Position cursor;
-    Position anchor;
-    unsigned int open;
-    unsigned int close;
-    int quoted;
-    unsigned int character;
-    Position *pair;
-    unsigned long long *from_u64s;
-    unsigned long long *to_u64s;
-    unsigned long long *first_pointer;
-    unsigned long long *last_pointer;
-    Position end;
-    int after;
-    int up;
-    int deeper;
-    int below;
-    const unsigned long long *start;
-    unsigned int *order;
-    unsigned int *work;
-    unsigned int count_u32;
-    int (*compare)(const CompareCfg *args);
-    int descending;
-    int unique;
-    int upper;
-    unsigned int mode;
-    int *reserved;
-    int *mod_pointer;
-    int *shift_pointer;
-    int *alt_pointer;
-    const char *supplied;
-    const ViewInput *input;
-    const CliViewRows *displayed;
-    const CliViewFoldsSeen *folds;
-    unsigned long long otherwise;
-    unsigned int colors;
-    int *any;
-    unsigned long long start_value;
-    unsigned long long width;
-    unsigned long long name_u64;
-    unsigned int flat;
-    unsigned int tab;
-    char byte;
-    unsigned long long (*table)[2];
-    unsigned long long at;
-    CliViewRows *rows_out;
-    ViewFrame *frame;
-    const ViewFrame *frame_read;
-    int tabs;
-    int marked;
-    int selected;
-    Position *cursor_pointer;
-    Position *anchor_pointer;
-    unsigned long long *sticky;
-    const CarcerMovableEntry *entry;
-    const CarcerMovableEntry *before;
-    unsigned int at_u32;
-    int index;
-    char *key_out;
-    const CliViewEditRetained *retained;
-    int put;
-    const CliViewEdit *made_read;
-    ViewPairRead *read;
-    const ViewPairRead *pair_one;
-    const ViewPairRead *pair_other;
-    unsigned long long serial;
-    unsigned int states;
-    unsigned long long reach;
-    unsigned long long *capacity_pointer;
-    ViewWrapRow *wrap_out;
-    int (*run)(const struct ViewCtx *args);
-    CliViewCursor *cursors;
-    const DocNeedle *needle;
-} ViewCtx;
-// The matches as a search finds them, in a temporary cell of the max. Each is a line, a from and a to column, and then
-// how many
-typedef struct ViewMatchesFound
-{
-    unsigned long long (*match)[3];
-    unsigned long long count;
-} ViewMatchesFound;
-// One read of the view that reads a stored text's record, given to the store as a job: its parameters and its answer
-typedef struct
-{
-    const ViewCtx *args;
-    int answer;
-} ViewStoreCall;
-
 // The state that more than one file reads. The file that defines each one describes it
 static const CarcerMovableEntry *s_views;
 // what watches the views, NULL for none. Then what watches their replaces, NULL for none
@@ -490,27 +111,19 @@ static const ViewWatcher *s_view_replaces_watcher;
 
 // The calls that one file makes into another. The file that defines each one describes it
 static void cli_view_run(void (*run)(void *context), void *context);
-static void *view_cell_copy(const ViewCtx *args);
 static int view_cell_taken(const CarcerMovableEntry **cell, unsigned long long bytes);
 static int view_record_used(const ViewCtx *args);
-static char *view_edit_text_copy(const ViewCtx *args);
 static void view_step_edits_released(const ViewCtx *args);
-static unsigned short *view_units_copy(const ViewCtx *args);
 static CliView *view_get(const ViewCtx *args);
-static int view_by_name(const ViewCtx *args);
 static void view_steps_cut(const ViewCtx *args);
-static unsigned long long view_lines(const ViewCtx *args);
 static unsigned long long view_displayed_up(const ViewCtx *args);
 static unsigned long long view_displayed_down(const ViewCtx *args);
 static unsigned long long view_down(const ViewCtx *args);
 static unsigned long long view_up(const ViewCtx *args);
 static void view_folds_refresh(const ViewCtx *args);
 static void view_folds_edit(const ViewCtx *args);
-static unsigned long long view_units_get(const ViewCtx *args);
 static unsigned long long view_length(const ViewCtx *args);
 static unsigned int view_unit(const ViewCtx *args);
-static unsigned int view_tab(const ViewCtx *args);
-static unsigned long long view_column_width(const ViewCtx *args);
 static unsigned long long view_cell_get(const ViewCtx *args);
 static unsigned long long view_col_at(const ViewCtx *args);
 // Whether the view `view` wraps its lines: Word Wrap is on, the view knows its columns, and its text has no pages.
@@ -519,20 +132,14 @@ static unsigned long long view_col_at(const ViewCtx *args);
 // the whole line. Returns how many, 1 at the least. Then the place among them of the row that holds the column `col`
 static int view_wrapping(const ViewCtx *args);
 static unsigned int view_wrap(const ViewCtx *args);
-static unsigned int view_wrap_row_of(const ViewCtx *args);
 static void view_column_width_update(const ViewCtx *args);
 static void view_column_measure_all(const ViewCtx *args);
 static const CarcerMovableEntry *view_table_map_alloc(const ViewCtx *args);
-static int view_word_unit(const ViewCtx *args);
-static int view_blank_unit(const ViewCtx *args);
 static Position view_leave(const ViewCtx *args);
 static Position view_right(const ViewCtx *args);
 static Position view_word_leave(const ViewCtx *args);
 static Position view_word_right(const ViewCtx *args);
 static unsigned long long view_first_character(const ViewCtx *args);
-static int view_before(const ViewCtx *args);
-static void view_selection(const ViewCtx *args);
-static int view_select(const ViewCtx *args);
 static void view_follow(const ViewCtx *args);
 static void view_move(const ViewCtx *args);
 static void view_vertical(const ViewCtx *args);
@@ -540,12 +147,8 @@ static void view_vertical(const ViewCtx *args);
 // cursor may go past the ends and stands at its line's end, else 0. The count stops at CLI_VIEW_PAST_MAX
 static void view_past_set(const ViewCtx *args);
 static void view_query_append(const ViewCtx *args);
-static unsigned short *view_query_copy(const ViewCtx *args);
 unsigned long long (*view_matches_copy(const ViewCtx *args))[3];
 static void view_search(const ViewCtx *args);
-// The places of the needle `needle` in the text of the view `view_read` into `found`, a paged text's through the
-// pages, CLI_VIEW_MATCHES at max. Returns 1, or 0 where no cell is there for the search
-static int view_matches_find(const ViewCtx *args);
 // The find command `name`: find opens the bar, or gives it the keys where it is open. Replace opens the bar with its
 // replace field. Next Match and Previous Match seek the query again, or open the bar where it has no query. Replace One
 // puts the replace text over the current match, where the selection is that match, and seeks the next.
@@ -560,7 +163,6 @@ static int view_unfolded(const ViewCtx *args);
 static int view_folds_all(const ViewCtx *args);
 static void view_folds_none(const ViewCtx *args);
 static unsigned long long view_span_bytes(const ViewCtx *args);
-static Position view_position_end(const ViewCtx *args);
 static CliViewEdit *view_edit_cell(const ViewCtx *args);
 static int view_edit_cell_write(const ViewCtx *args);
 static int view_edit(const ViewCtx *args);
@@ -574,8 +176,6 @@ static int view_delete(const ViewCtx *args);
 static int view_on_tab(const ViewCtx *args);
 static void view_span_write(const ViewCtx *args);
 static int view_character_type(const ViewCtx *args);
-static void view_lines_cover(const ViewCtx *args);
-static Position view_position_map(const ViewCtx *args);
 static int view_cell_replace(const ViewCtx *args);
 static int view_lines_join(const ViewCtx *args);
 static int view_lines_fill(const ViewCtx *args);
@@ -588,7 +188,6 @@ static int view_block_comment(const ViewCtx *args);
 static int view_line_insert(const ViewCtx *args);
 static void view_line_select(const ViewCtx *args);
 static int view_input_taken(const ViewCtx *args);
-static int view_pair(const ViewCtx *args);
 static void view_pair_answers_taken(void);
 static int view_word_span(const ViewCtx *args);
 // The cursors of a view (view.c). First, the cursors of the run, or those beside the view's own, moved through
@@ -617,12 +216,7 @@ static int view_cursor_pointed(const ViewCtx *args);
 // The cursor number `at_u32` put with its anchor at `anchor` and its place at `cursor`, each no further than the text.
 // Cursor 0 is the view's own. A number one past the last adds a cursor. Returns 1, or 0 where the number is past that
 static int view_cursor_placed(const ViewCtx *args);
-// The cursors of the view `view` copied into a temporary cell in the order that view_cursors_each runs them, the order
-// of the starts of their selections. There are as many as its others and its own. Returns the cell, or NULL where no
-// cell is there. The caller gives it back
-static CliViewCursor *view_cursors_ordered(const ViewCtx *args);
 static void view_cursors_step_put(const ViewCtx *args);
-static unsigned int view_cursors_frame(const ViewCtx *args);
 
 // whether the frames carry sticky rows
 static int s_view_sticky = 1;
@@ -654,24 +248,6 @@ static void cli_view_run(void (*run)(void *context), void *context)
 static int s_displayed = -1;
 static int s_last = -1;
 static int s_beside = -1;
-
-// A view's lists live in movable cells, which the mover sorts down. A read copies a record by value, and a write puts
-// it back. `count` records of `size` bytes copied from `cell` into a temporary cell, NULL where there are none or no
-// cell is there. The caller gives the copy back
-static void *view_cell_copy(const ViewCtx *args)
-{
-    if ((args->entry == NULL) || (args->count == 0ULL))
-    {
-        return NULL;
-    }
-    void *const copy = g_platform_guard->temporary_buf_alloc(args->count * args->size, g_views_owner);
-    if (copy != NULL)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->entry, .dst = copy, .bytes = args->count * args->size});
-    }
-    return copy;
-}
 
 // a list's cell taken once at its max, `bytes`, where none is: 1, or 0 where no cell is there to take
 static int view_cell_taken(const CarcerMovableEntry **cell, unsigned long long bytes)
@@ -774,22 +350,6 @@ static int view_record_key(const ViewCtx *args)
     return 1;
 }
 
-// A kept edit's text put in, where `put` is 1, else the text it took out, copied with its zero into a temporary cell.
-// Returns the cell, or NULL where no cell is there to take. The caller gives it back
-static char *view_edit_text_copy(const ViewCtx *args)
-{
-    const unsigned long long length = args->put ? args->retained->append_length : args->retained->consumed_length;
-    const unsigned long long offset =
-        sizeof(*args->retained) + (args->put ? 0ULL : args->retained->append_length + 1ULL);
-    char *const copy = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_views_owner);
-    if (copy != NULL)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->entry, .offset = offset, .dst = copy, .bytes = length + 1ULL});
-    }
-    return copy;
-}
-
 // the edits of the step at `at` given back, their cells released from the first to the last; a save point among them
 // goes
 static void view_step_edits_released(const ViewCtx *args)
@@ -833,25 +393,6 @@ static void view_cells_released(const ViewCtx *args)
     args->view->frame_capacity = 0ULL;
 }
 
-// The units of the line read last copied into a temporary cell with a zero unit after them, NULL where no cell is
-// there. The caller gives the copy back
-static unsigned short *view_units_copy(const ViewCtx *args)
-{
-    unsigned short *const copy =
-        g_platform_guard->temporary_buf_alloc((args->view_read->line_length + 1ULL) * sizeof(*copy), g_views_owner);
-    if (copy == NULL)
-    {
-        return NULL;
-    }
-    if (args->view_read->line_length != 0ULL)
-    {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = args->view_read->line_units, .dst = copy, .bytes = args->view_read->line_length * sizeof(*copy)});
-    }
-    copy[args->view_read->line_length] = 0u;
-    return copy;
-}
-
 // the place of the view open under `key`, or CLI_VIEWS where none is
 EMBED_INLINE unsigned int view_place_of(const ViewCtx *args)
 {
@@ -883,12 +424,6 @@ static CliView *view_get(const ViewCtx *args)
     return args->copy;
 }
 
-// whether a key's own name is `required`
-static int view_by_name(const ViewCtx *args)
-{
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->required, .cap = 64ULL});
-}
-
 static void view_steps_cut(const ViewCtx *args)
 {
     for (unsigned int at = args->from_u32; at < args->view->steps; at += 1u)
@@ -905,37 +440,6 @@ typedef struct
     const char *id;
     CliView *view;
 } CliViewPluginNeedle;
-
-// the first character of the string node `node` as a unit, 0 where the node is no string or it is empty
-EMBED_INLINE unsigned int view_character_get(const ViewCtx *args)
-{
-    const Json *json = args->json;
-    unsigned int node = args->node;
-    unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                        .node = node, .length_pointer = &length);
-    unsigned long long consumed = 0ULL;
-    return ((text != NULL) && (length != 0ULL)) ? EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
-                                                             .size = length, .at = 0ULL, .length = &consumed)
-                                                : 0u;
-}
-
-// a comment's mark read off the string at `node` of the plugin's tree into `mark`, sized for `capacity`, empty where
-// none
-EMBED_INLINE void view_comment_read(const ViewCtx *args)
-{
-    const Json *json = args->json;
-    unsigned int node = args->node;
-    unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                        .node = node, .length_pointer = &length);
-    VerbaLinea line = {args->mark, args->capacity, 0ULL};
-    mmgr_line_put_n(&line, (text != NULL) ? text : "", (text != NULL) ? length : 0ULL);
-    if (mmgr_line_finish(&line) == 0ULL)
-    {
-        args->mark[0] = '\0';
-    }
-}
 
 // The brackets a language pairs, the array at `node` of the plugin's `json`, each two characters, an opener and its
 // closer. They go among the view's, and the round, square and curly brackets go where the plugin gives none
@@ -1017,13 +521,6 @@ EMBED_INLINE void view_table_read(const ViewCtx *args)
     view->table_quote = (consumed < characters) ? EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
                                                              .size = characters, .at = consumed, .length = &consumed)
                                                 : 0u;
-}
-
-// the node of the view's plugin's tree that the dotted key `key` reaches, JSON_NONE where it reaches none
-EMBED_INLINE unsigned int view_setting(const Plugin *plugin, const char *key)
-{
-    return EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = plugin->json, .node = plugin->root,
-                      .key = key);
 }
 
 // The pairs, quotes and pattern of the plugin read into the view, from the settings the plugins module keeps for it.
@@ -1802,40 +1299,6 @@ void view_group_set(const ViewAtCfg *args)
     cli_view_run(cli_view_group_set_job, &call);
 }
 
-// a record's place `at`, and the move of the record at `from` to `to`
-typedef struct
-{
-    int at;
-    int from;
-    int to;
-} ViewPlaceMoveCtx;
-
-// The place `at` kept on the same record as the record at `from` moves to `to`, the records between one place. -1
-// stays -1
-EMBED_INLINE int view_place_moved(const ViewPlaceMoveCtx *args)
-{
-    const int at = args->at;
-    const int from = args->from;
-    const int to = args->to;
-    if ((at < 0) || (from == to))
-    {
-        return at;
-    }
-    if (at == from)
-    {
-        return to;
-    }
-    if ((from < to) && (at > from) && (at <= to))
-    {
-        return at - 1;
-    }
-    if ((from > to) && (at >= to) && (at < from))
-    {
-        return at + 1;
-    }
-    return at;
-}
-
 static void cli_view_move_run(const ViewAtCfg *args)
 {
     const unsigned int from = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
@@ -1896,111 +1359,6 @@ void editor_view_move(const ViewAtCfg *args)
 //
 // A column is in UTF-16 units, as the text's lines are in the store. The call reads the pointer's cell into a
 // column, with tabs set to their stops.
-
-// the text's lines: how many, as far as the pages' index read for a paged text
-static unsigned long long view_lines(const ViewCtx *args)
-{
-    if (args->view_read->paged)
-    {
-        unsigned long long lines = 0ULL;
-        int whole = 0;
-        return EMBED_CALL(cli_pages.count, CliPagesCfg, .key = args->view_read->key, .lines = &lines, .whole = &whole)
-                   ? lines
-                   : 0ULL;
-    }
-    EditorShape shape;
-    return EMBED_CALL(document_text.shape, DocumentTextCfg, .key = args->view_read->key, .shape = &shape) ? shape.lines
-                                                                                                          : 0ULL;
-}
-
-// The closed fold that hides `line`, its first line above the line and its last at or below it, into `hide_timer`.
-// It is the outermost where more do. Returns 1, or 0 where none does
-EMBED_INLINE int view_hide_timer(const ViewCtx *args)
-{
-    for (unsigned int at = 0u; at < args->view_read->folds; at += 1u)
-    {
-        CliViewFold fold = {0ULL, 0ULL};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->view_read->fold,
-                                                                     .offset = (unsigned long long)at * sizeof(fold),
-                                                                     .dst = &fold,
-                                                                     .bytes = sizeof(fold)});
-        if ((fold.first < args->line) && (args->line <= fold.last))
-        {
-            *args->hide_timer = fold;
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// 1 where the units from `from_u64` to before `to_u64` of `units_read` are spaces and tabs alone. They go into a
-// temporary cell as UTF-8, and a span of blanks measures them there
-EMBED_INLINE int view_units_blank(const ViewCtx *args)
-{
-    const unsigned long long count = args->to_u64 - args->from_u64;
-    if (count == 0ULL)
-    {
-        return 1;
-    }
-    // a unit is three bytes of UTF-8 at max
-    const unsigned long long bytes = (3ULL * count) + 1ULL;
-    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_views_owner);
-    if (text == NULL)
-    {
-        return 0;
-    }
-    VerbaLinea written = {text, bytes, 0ULL};
-    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &written,
-               .units = args->units_read + args->from_u64, .count = count);
-    const int blank = cellul.span(&(CatenaFinitaCfg){.src = text, .cap = written.at, .other = " \t"}) == written.at;
-    g_platform_guard->buf_release(text, g_views_owner);
-    return blank;
-}
-
-// The units of the line `line` into a temporary cell, and their count into `capacity_pointer`. A paged text reads
-// the line through the pages. The caller gives the cell back. The call gives NULL where no cell is there
-EMBED_INLINE unsigned short *view_units_alloc(const ViewCtx *args)
-{
-    const CliView *const view = args->view_read;
-    *args->capacity_pointer = 0ULL;
-    if (view->paged)
-    {
-        const char *text = NULL;
-        unsigned long long count = 0ULL;
-        char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = view->key, .from = args->line,
-                                      .to = args->line + 1ULL, .line = &text, .count = &count, .owner = g_views_owner);
-        unsigned short *units = NULL;
-        if ((cell != NULL) && (count != 0ULL))
-        {
-            const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
-            units = g_platform_guard->temporary_buf_alloc((size + 1ULL) * sizeof(*units), g_views_owner);
-            if (units != NULL)
-            {
-                *args->capacity_pointer = EMBED_CALL(view_units_get, ViewCtx, .text = text, .size = size,
-                                                     .units = units, .capacity = size + 1ULL);
-            }
-        }
-        g_platform_guard->buf_release(cell, g_views_owner);
-        return units;
-    }
-    // the line's count first, then its units, each read as a job of the store
-    unsigned long long length = 0ULL;
-    if (EMBED_CALL(document_line_units, DocumentLineUnitsCfg, .key = view->key, .line = args->line, .count = &length,
-                   .dst = NULL, .capacity = 0ULL, .from = 0ULL) == 0ULL)
-    {
-        return NULL;
-    }
-    unsigned short *const units =
-        g_platform_guard->temporary_buf_alloc((length + 1ULL) * sizeof(*units), g_views_owner);
-    if (units != NULL)
-    {
-        unsigned long long count = 0ULL;
-        (void)EMBED_CALL(document_line_units, DocumentLineUnitsCfg, .key = view->key, .line = args->line,
-                         .count = &count, .dst = units, .capacity = length, .from = 0ULL);
-        *args->capacity_pointer = (count < length) ? count : length;
-    }
-    return units;
-}
 
 // 1 where Hide Comments is on and the line `line` holds a comment and blanks alone, as the line's runs name them.
 // The cursor's line stays on display. A line with no runs yet stays too, until the walk colors it
@@ -2181,43 +1539,6 @@ EMBED_INLINE unsigned long long view_rows_to(const ViewCtx *args)
     return rows;
 }
 
-// A fold sought among the text's: the line sought, the fold found, its first line and the last it hides, and whether
-// one was
-typedef struct
-{
-    unsigned long long line;
-    unsigned long long first;
-    unsigned long long last;
-    int found;
-} CliViewFoldNeedle;
-
-// the text's fold opened on the line sought taken; the innermost of those that open on it or above it and reach it
-static void view_fold_match(const FoldEachCfg *args)
-{
-    unsigned long long first = args->first;
-    unsigned long long last = args->last;
-    CliViewFoldNeedle *const needle = args->context;
-    if (first == needle->line)
-    {
-        needle->first = first;
-        needle->last = last;
-        needle->found = 1;
-    }
-}
-
-static void view_fold_innermost(const FoldEachCfg *args)
-{
-    unsigned long long first = args->first;
-    unsigned long long last = args->last;
-    CliViewFoldNeedle *const needle = args->context;
-    if ((first <= needle->line) && (needle->line <= last) && (!needle->found || (first > needle->first)))
-    {
-        needle->first = first;
-        needle->last = last;
-        needle->found = 1;
-    }
-}
-
 // the closed fold opened on `first` given the last line the text's fold there hides now
 static void view_fold_refresh(const FoldEachCfg *args)
 {
@@ -2361,43 +1682,6 @@ static void view_folds_edit(const ViewCtx *args)
     args->view->folds = saved;
 }
 
-// `size` bytes of UTF-8 as UTF-16 units into `units`, `capacity` of them: their count, a character past the basic plane
-// two units
-static unsigned long long view_units_get(const ViewCtx *args)
-{
-    const char *text = args->text;
-    unsigned long long size = args->size;
-    unsigned long long at = 0ULL;
-    unsigned long long count = 0ULL;
-    while ((at < size) && (count < args->capacity))
-    {
-        unsigned long long consumed = 0ULL;
-        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text, .size = size,
-                                                  .at = at, .length = &consumed);
-        at += (consumed != 0ULL) ? consumed : 1ULL;
-        if (character >= 0x10000u)
-        {
-            // Each caller gives a unit of room for each byte, and a character past the basic plane takes four bytes
-            // and two units. The check keeps the units inside their room for a caller that gives less
-            if (count + 2ULL > args->capacity) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-            {
-                break; // GCOVR_EXCL_LINE
-            }
-            // a character past the basic plane as its two surrogates, each a unit
-            args->units[count] = (unsigned short)(0xd800u + ((character - 0x10000u) >> 10u));
-            args->units[count + 1ULL] = (unsigned short)(0xdc00u + ((character - 0x10000u) & 0x3ffu));
-            count += 2ULL;
-        }
-        else
-        {
-            // a character of the basic plane is one unit
-            args->units[count] = (unsigned short)character;
-            count += 1ULL;
-        }
-    }
-    return count;
-}
-
 // the view's line cell given work state for `units`: 1, or 0 where no cell is there to take
 EMBED_INLINE int view_units_capacity(const ViewCtx *args)
 {
@@ -2496,43 +1780,6 @@ static unsigned int view_unit(const ViewCtx *args)
             .cell = args->view->line_units, .offset = (args->col) * sizeof(unit), .dst = &unit, .bytes = sizeof(unit)});
     }
     return unit;
-}
-
-// the tab's width in cells and the indentation's step, as the indentation sets them
-static unsigned int view_tab(const ViewCtx *args)
-{
-    return (args->view_read->indent.sized && (args->view_read->indent.size != 0u)) ? args->view_read->indent.size
-                                                                                   : VIEW_TAB;
-}
-
-// The measured width in cells of the table column at index `count_u32`, the max width of the fields measured in it. It
-// is 0 for an index at or past the column count
-EMBED_INLINE unsigned long long view_column_measured(const ViewCtx *args)
-{
-    unsigned long long width = 0ULL;
-    if ((args->view_read->column_width != NULL) && (args->count_u32 < args->view_read->column_count))
-    {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->view_read->column_width,
-                                                                     .offset = args->count_u32 * sizeof(width),
-                                                                     .dst = &width,
-                                                                     .bytes = sizeof(width)});
-    }
-    return width;
-}
-
-// The width in cells of the table column at index `count_u32`. It is the width a VIEW_COLUMN input set for it, or
-// its measured width where none set one
-static unsigned long long view_column_width(const ViewCtx *args)
-{
-    unsigned long long width = 0ULL;
-    if ((args->view_read->column_set != NULL) && (args->count_u32 < CLI_VIEW_TABLE_COLUMNS))
-    {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->view_read->column_set,
-                                                                     .offset = args->count_u32 * sizeof(width),
-                                                                     .dst = &width,
-                                                                     .bytes = sizeof(width)});
-    }
-    return (width != 0ULL) ? width : view_column_measured(args);
 }
 
 // The cells that the unit `unit` at `col` of `line` takes: the width that the loaded fonts give its character. The
@@ -2638,12 +1885,6 @@ static int view_wrapping(const ViewCtx *args)
     return s_view_word_wrap && (args->view_read->columns != 0u) && !args->view_read->paged;
 }
 
-// The cells a wrapped row holds: the view's columns less one, which leaves a cell for the cursor at a row's end
-EMBED_INLINE unsigned long long view_wrap_width(const ViewCtx *args)
-{
-    return (args->view_read->columns > 1u) ? args->view_read->columns - 1ULL : 1ULL;
-}
-
 static unsigned int view_wrap(const ViewCtx *args)
 {
     ViewWrapRow *const rows = args->wrap_out;
@@ -2686,16 +1927,6 @@ static unsigned int view_wrap(const ViewCtx *args)
         }
     }
     return count;
-}
-
-static unsigned int view_wrap_row_of(const ViewCtx *args)
-{
-    unsigned int row = 0u;
-    while ((row + 1u < args->count_u32) && (args->wrap_out[row + 1u].from <= args->col))
-    {
-        row += 1u;
-    }
-    return row;
 }
 
 // The column widths measured over the line `line`. Each column's measured width becomes the max of its value and the
@@ -2850,17 +2081,6 @@ static const CarcerMovableEntry *view_table_map_alloc(const ViewCtx *args)
     return map;
 }
 
-// whether a unit is a character of a word
-static int view_word_unit(const ViewCtx *args)
-{
-    return (args->unit == '_') || EMBED_CALL(text_table.alphanumeric, TextCfg, .character = args->unit);
-}
-
-static int view_blank_unit(const ViewCtx *args)
-{
-    return (args->unit == ' ') || (args->unit == '\t');
-}
-
 // The place a character left of `place`, the end of the line on display before it at a line's start. Then a character
 // right, the start of the line on display after it at a line's end
 static Position view_leave(const ViewCtx *args)
@@ -2967,30 +2187,6 @@ static unsigned long long view_first_character(const ViewCtx *args)
         col += 1ULL;
     }
     return col;
-}
-
-// whether one place is before another
-static int view_before(const ViewCtx *args)
-{
-    return (args->one.line < args->other.line) ||
-           ((args->one.line == args->other.line) && (args->one.col < args->other.col));
-}
-
-// the selection's ends in order, `from` first
-static void view_selection(const ViewCtx *args)
-{
-    Position *from = args->from_pointer;
-    Position *to = args->to_pointer;
-    const int anchored =
-        EMBED_CALL(view_before, ViewCtx, .one = args->view_read->anchor, .other = args->view_read->cursor);
-    *from = anchored ? args->view_read->anchor : args->view_read->cursor;
-    *to = anchored ? args->view_read->cursor : args->view_read->anchor;
-}
-
-static int view_select(const ViewCtx *args)
-{
-    return (args->view_read->cursor.line != args->view_read->anchor.line) ||
-           (args->view_read->cursor.col != args->view_read->anchor.col);
 }
 
 // The view moved until the cursor is in it: the top among the lines on display. The first cell column moves until the
@@ -3284,61 +2480,6 @@ EMBED_INLINE void view_query_cut(const ViewCtx *args)
     args->view->find_stale = args->view->find_stale || !args->replace;
 }
 
-// the field's units copied into a temporary cell, NULL where it is empty or no cell is there; the caller gives the
-// copy back
-static unsigned short *view_query_copy(const ViewCtx *args)
-{
-    return EMBED_CALL(view_cell_copy, ViewCtx,
-                      .entry = args->replace ? args->view_read->replace_text : args->view_read->find_query,
-                      .count = args->replace ? args->view_read->replace_length : args->view_read->find_length,
-                      .size = sizeof(unsigned short));
-}
-
-// the matches copied into a temporary cell, NULL where there are none or no cell is there; the caller gives the copy
-// back
-unsigned long long (*view_matches_copy(const ViewCtx *args))[3]
-{
-    return EMBED_CALL(view_cell_copy, ViewCtx, .entry = args->view_read->match, .count = args->view_read->matches,
-                      .size = 3ULL * sizeof(unsigned long long));
-}
-
-// a match found saved among those found, where they have room
-static void view_match_save(const Found3Cfg *args)
-{
-    ViewMatchesFound *const found = args->context;
-    if (found->count >= CLI_VIEW_MATCHES)
-    {
-        return;
-    }
-    found->match[found->count][0] = args->line;
-    found->match[found->count][1] = args->from;
-    found->match[found->count][2] = args->to;
-    found->count += 1ULL;
-}
-
-// the matches read off `size` bytes of the `[[line, from, to], ...]` the pages' and the store's finds write
-EMBED_INLINE void view_matches_read(const ViewCtx *args)
-{
-    const char *text = args->text;
-    unsigned long long size = args->size;
-    unsigned long long number[3] = {0ULL, 0ULL, 0ULL};
-    unsigned int part = 0u;
-    for (unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = 0ULL,
-                                            .size = size, .set = "0123456789");
-         at < size; at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
-                                    .size = size, .set = "0123456789"))
-    {
-        number[part] = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = at, .size = size, .end = &at);
-        part += 1u;
-        if (part == 3u)
-        {
-            EMBED_CALL(view_match_save, Found3Cfg, .context = args->found, .line = number[0], .from = number[1],
-                       .to = number[2]);
-            part = 0u;
-        }
-    }
-}
-
 // The current match settled: the first that starts at or after the selection's start, the first of all where none
 // does. It is none where the search found none
 EMBED_INLINE void view_current_settle(const ViewCtx *args)
@@ -3404,33 +2545,6 @@ static void view_search(const ViewCtx *args)
     g_platform_guard->buf_release(found.match, g_views_owner);
     g_platform_guard->buf_release(query, g_views_owner);
     view_current_settle(args);
-}
-
-static int view_matches_find(const ViewCtx *args)
-{
-    // The matches written as text, a paged text's through the pages and a text in the store by the store. They read
-    // back into `found`
-    const unsigned long long capacity = CLI_VIEW_MATCHES * 24ULL;
-    char *const cell = g_platform_guard->temporary_buf_alloc(capacity, g_views_owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    char error_text[256];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    VerbaLinea out = {cell, capacity, 0ULL};
-    const int written =
-        args->view_read->paged
-            ? EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = args->view_read->key,
-                         .needle = args->needle, .max = CLI_VIEW_MATCHES, .out = &out, .err_msg = &why)
-            : EMBED_CALL(document_out_needle.find, DocumentOutNeedleCfg, .key = args->view_read->key,
-                         .needle = args->needle, .max = CLI_VIEW_MATCHES, .out = &out, .err_msg = &why);
-    if (written && mmgr_line_ok(&out))
-    {
-        EMBED_CALL(view_matches_read, ViewCtx, .found = args->found, .text = cell, .size = out.at);
-    }
-    g_platform_guard->buf_release(cell, g_views_owner);
-    return 1;
 }
 
 // The match a step from the selection, selected as the current one. A step forward takes the first that starts after
@@ -3845,163 +2959,6 @@ static int view_unfolded(const ViewCtx *args)
 // A key that moves or edits at a cursor runs at each cursor, from the first in the text to the last. The edits of one
 // input undo as one step, and undo puts the cursors back. Cursors that come to one place, or whose selections overlap,
 // become one. The view's own cursor stays.
-
-// whether the selection of the cursor `one` is empty
-EMBED_INLINE int view_cursor_empty(const CliViewCursor *one)
-{
-    return (one->cursor.line == one->anchor.line) && (one->cursor.col == one->anchor.col);
-}
-
-// the start of the selection of the cursor `one`, its anchor or its cursor, the one that comes first
-EMBED_INLINE Position view_cursor_start(const CliViewCursor *one)
-{
-    return EMBED_CALL(view_before, ViewCtx, .one = one->anchor, .other = one->cursor) ? one->anchor : one->cursor;
-}
-
-// the end of the selection of the cursor `one`, its anchor or its cursor, the one that comes last
-EMBED_INLINE Position view_cursor_end(const CliViewCursor *one)
-{
-    return EMBED_CALL(view_before, ViewCtx, .one = one->anchor, .other = one->cursor) ? one->cursor : one->anchor;
-}
-
-// The cursors of the view `view` copied into a temporary cell with room for `count` records at the least. Its own
-// cursor comes first, then those beside it in the order they came. Returns the cell, or NULL where no cell is there.
-// The caller gives it back
-EMBED_INLINE CliViewCursor *view_cursors_list(const ViewCtx *args)
-{
-    const CliView *const view = args->view;
-    const unsigned long long held = (unsigned long long)view->others_count + 1ULL;
-    const unsigned long long room = (args->count > held) ? args->count : held;
-    CliViewCursor *const list = g_platform_guard->temporary_buf_alloc(room * sizeof(CliViewCursor), g_views_owner);
-    if (list == NULL)
-    {
-        return NULL;
-    }
-    list[0] = (CliViewCursor){view->cursor, view->anchor, view->goal, view->goal_saved};
-    if (view->others_count != 0u)
-    {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = view->others, .dst = list + 1, .bytes = (unsigned long long)view->others_count * sizeof(*list)});
-    }
-    return list;
-}
-
-// One pass of the merge sort of the `count_u32` cursors of `cursors`: each two runs of `width` numbers in `order`
-// merged into `work` by the starts of their selections. Level ones keep their order
-EMBED_INLINE void view_cursors_merge_pass(const ViewCtx *args)
-{
-    const unsigned int *const from = args->order;
-    unsigned int *const into = args->work;
-    // the width of a pass is below the count of cursors, which an unsigned int counts
-    const unsigned int width = (unsigned int)args->width;
-    for (unsigned int first = 0u; first < args->count_u32; first += 2u * width)
-    {
-        const unsigned int middle = (first + width < args->count_u32) ? first + width : args->count_u32;
-        const unsigned int end = (first + (2u * width) < args->count_u32) ? first + (2u * width) : args->count_u32;
-        unsigned int left = first;
-        unsigned int right = middle;
-        for (unsigned int at = first; at < end; at += 1u)
-        {
-            const int take_left =
-                (left < middle) &&
-                ((right >= end) ||
-                 !EMBED_CALL(view_before, ViewCtx, .one = view_cursor_start(&args->cursors[from[right]]),
-                             .other = view_cursor_start(&args->cursors[from[left]])));
-            into[at] = take_left ? from[left] : from[right];
-            left += take_left ? 1u : 0u;
-            right += take_left ? 0u : 1u;
-        }
-    }
-}
-
-// The numbers of the `count_u32` cursors of `cursors` into `order`, in the order of the starts of their selections.
-// `work` is a table of as many. It is a merge sort, and level ones keep their order
-EMBED_INLINE void view_cursors_sorted(const ViewCtx *args)
-{
-    for (unsigned int at = 0u; at < args->count_u32; at += 1u)
-    {
-        args->order[at] = at;
-    }
-    unsigned int *from = args->order;
-    unsigned int *into = args->work;
-    for (unsigned int width = 1u; width < args->count_u32; width *= 2u)
-    {
-        EMBED_CALL(view_cursors_merge_pass, ViewCtx, .cursors = args->cursors, .order = from, .work = into,
-                   .width = width, .count_u32 = args->count_u32);
-        unsigned int *const was = from;
-        from = into;
-        into = was;
-    }
-    if (from != args->order)
-    {
-        memor.cpy(&(MemoriaCfg){
-            .dst = args->order, .src = from, .bytes = (unsigned long long)args->count_u32 * sizeof(*args->order)});
-    }
-}
-
-static CliViewCursor *view_cursors_ordered(const ViewCtx *args)
-{
-    const unsigned int count = args->view->others_count + 1u;
-    CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = args->view, .count = 2ULL * count);
-    unsigned int *const order =
-        (cursors != NULL) ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_views_owner)
-                          : NULL;
-    if (order == NULL)
-    {
-        g_platform_guard->buf_release(cursors, g_views_owner);
-        return NULL;
-    }
-    EMBED_CALL(view_cursors_sorted, ViewCtx, .cursors = cursors, .order = order, .work = order + count,
-               .count_u32 = count);
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        cursors[count + at] = cursors[order[at]];
-    }
-    memor.cpy(
-        &(MemoriaCfg){.dst = cursors, .src = cursors + count, .bytes = (unsigned long long)count * sizeof(*cursors)});
-    g_platform_guard->buf_release(order, g_views_owner);
-    return cursors;
-}
-
-// The cursors of `cursors` in the order `order` gives, those that overlap made one, as VS Code makes them one. Two
-// overlap where the later starts before the earlier ends, or at its end where either is empty. The one first in
-// `cursors` stays, and its selection covers both, its cursor at the same end of it. The one that goes has its number
-// cleared in `kept`
-EMBED_INLINE void view_cursors_joined(const ViewCtx *args)
-{
-    CliViewCursor *const cursors = args->cursors;
-    unsigned int *const kept = args->work;
-    for (unsigned int at = 0u; at < args->count_u32; at += 1u)
-    {
-        kept[at] = 1u;
-    }
-    unsigned int earlier = args->order[0];
-    for (unsigned int at = 1u; at < args->count_u32; at += 1u)
-    {
-        const unsigned int later = args->order[at];
-        const Position end = view_cursor_end(&cursors[earlier]);
-        const Position start = view_cursor_start(&cursors[later]);
-        const int either_empty = view_cursor_empty(&cursors[earlier]) || view_cursor_empty(&cursors[later]);
-        const int overlap = EMBED_CALL(view_before, ViewCtx, .one = start, .other = end) ||
-                            (either_empty && (start.line == end.line) && (start.col == end.col));
-        if (!overlap)
-        {
-            earlier = later;
-            continue;
-        }
-        const unsigned int stays = (earlier < later) ? earlier : later;
-        const unsigned int goes = (earlier < later) ? later : earlier;
-        const Position first = view_cursor_start(&cursors[earlier]);
-        const Position later_end = view_cursor_end(&cursors[later]);
-        const Position last = EMBED_CALL(view_before, ViewCtx, .one = end, .other = later_end) ? later_end : end;
-        const int forward =
-            !EMBED_CALL(view_before, ViewCtx, .one = cursors[stays].cursor, .other = cursors[stays].anchor);
-        cursors[stays].cursor = forward ? last : first;
-        cursors[stays].anchor = forward ? first : last;
-        kept[goes] = 0u;
-        earlier = stays;
-    }
-}
 
 // The `count_u32` cursors of `cursors` made the view's: those that overlap made one, the first its own cursor and the
 // rest beside it in their order. The cursors past VIEW_CURSORS beside its own go. Returns how many stay with its
@@ -4573,30 +3530,6 @@ static int view_matches_replace(const ViewCtx *args)
     return written;
 }
 
-static unsigned int view_cursors_frame(const ViewCtx *args)
-{
-    const CliView *const view = args->view_read;
-    CliViewCursor *const others = EMBED_CALL(view_cell_copy, ViewCtx, .entry = view->others,
-                                             .count = view->others_count, .size = sizeof(CliViewCursor));
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; (others != NULL) && (at < view->others_count); at += 1u)
-    {
-        const Position start = view_cursor_start(&others[at]);
-        const Position end = view_cursor_end(&others[at]);
-        if ((end.line < args->first) || (start.line > args->last))
-        {
-            continue;
-        }
-        if (args->frame != NULL)
-        {
-            args->frame->other[count] = (ViewFrameCursor){others[at].cursor, others[at].anchor};
-        }
-        count += 1u;
-    }
-    g_platform_guard->buf_release(others, g_views_owner);
-    return count;
-}
-
 // The edits that the view writes into its text, and their steps, which undo and redo go back
 // and forth through. Also the edits of whole lines: join, fill, move, copy, delete, indent and comment.
 
@@ -4663,26 +3596,6 @@ static unsigned long long view_span_bytes(const ViewCtx *args)
         bytes += (line < args->to.line) ? 1ULL : 0ULL;
     }
     return bytes;
-}
-
-// the place `bytes` bytes of UTF-8 `text` end at when they begin at `from`
-static Position view_position_end(const ViewCtx *args)
-{
-    const char *text = args->text;
-    Position place = args->from;
-    unsigned long long start = 0ULL;
-    for (unsigned long long at = 0ULL; at < args->bytes; at += 1ULL)
-    {
-        if (text[at] == '\n')
-        {
-            place.line += 1ULL;
-            start = at + 1ULL;
-        }
-    }
-    const unsigned long long units =
-        EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text + start, .size = args->bytes - start);
-    place.col = (place.line == args->from.line) ? args->from.col + units : units;
-    return place;
 }
 
 // One cell for an edit of the span from `from` to `to`, at the exact size it takes. It holds the edit, and work state
@@ -5043,79 +3956,6 @@ static void view_settle(const ViewCtx *args)
     view_follow(args);
 }
 
-// The closer of the pair `unit` opens, and a quote's closer is itself, or 0 where it opens none. Then whether `unit`
-// closes a pair or is a quote. Last, whether it closes a bracket pair, one whose closer is not its opener
-EMBED_INLINE unsigned int view_closer_get(const ViewCtx *args)
-{
-    for (unsigned int at = 0u; at < args->view_read->pairs; at += 1u)
-    {
-        if (args->view_read->pair_open[at] == args->unit)
-        {
-            return args->view_read->pair_close[at];
-        }
-    }
-    for (unsigned int at = 0u; at < args->view_read->quotes; at += 1u)
-    {
-        if (args->view_read->quote[at] == args->unit)
-        {
-            return args->unit;
-        }
-    }
-    return 0u;
-}
-
-EMBED_INLINE int view_closes(const ViewCtx *args)
-{
-    for (unsigned int at = 0u; at < args->view_read->pairs; at += 1u)
-    {
-        if (args->view_read->pair_close[at] == args->unit)
-        {
-            return 1;
-        }
-    }
-    for (unsigned int at = 0u; at < args->view_read->quotes; at += 1u)
-    {
-        if (args->view_read->quote[at] == args->unit)
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-EMBED_INLINE int view_closes_bracket(const ViewCtx *args)
-{
-    for (unsigned int at = 0u; at < args->view_read->pairs; at += 1u)
-    {
-        if ((args->view_read->pair_close[at] == args->unit) && (args->view_read->pair_open[at] != args->unit))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// whether `open` and `close` are a bracket pair of the language's, or a quote and itself where `quoted` is 1
-EMBED_INLINE int view_on_pair(const ViewCtx *args)
-{
-    for (unsigned int at = 0u; at < args->view_read->pairs; at += 1u)
-    {
-        if ((args->view_read->pair_open[at] == args->open) && (args->view_read->pair_close[at] == args->close) &&
-            (args->open != args->close))
-        {
-            return 1;
-        }
-    }
-    for (unsigned int at = 0u; args->quoted && (at < args->view_read->quotes); at += 1u)
-    {
-        if ((args->view_read->quote[at] == args->open) && (args->open == args->close))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 // the closer of the innermost bracket `line` opens before `col` and leaves open there, or 0 where it leaves none
 EMBED_INLINE unsigned int view_open_before(const ViewCtx *args)
 {
@@ -5210,24 +4050,6 @@ EMBED_INLINE int view_opens_block(const ViewCtx *args)
     }
     g_platform_guard->buf_release(cell, g_views_owner);
     return matched;
-}
-
-// the indentation's step as text: a tab, or the step's spaces
-EMBED_INLINE unsigned long long view_step_write(const ViewCtx *args)
-{
-    const unsigned long long begun = args->out->at;
-    if (args->view_read->indent.tabs == 1)
-    {
-        mmgr_line_ch(args->out, '\t');
-    }
-    else
-    {
-        for (unsigned long long at = 0ULL; at < view_tab(args); at += 1ULL)
-        {
-            mmgr_line_ch(args->out, ' ');
-        }
-    }
-    return args->out->at - begun;
 }
 
 // A line broken at the cursor, and the new line indented as the one it leaves. It goes a step deeper after a bracket
@@ -5588,39 +4410,6 @@ static int view_character_type(const ViewCtx *args)
     }
     return EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = to, .text = args->text,
                       .length = args->length, .type = args->type, .err_msg = args->err_msg);
-}
-
-// the lines the selection covers; a selection that ends at a later line's start leaves that line out
-static void view_lines_cover(const ViewCtx *args)
-{
-    unsigned long long *first = args->first_pointer;
-    unsigned long long *last = args->last_pointer;
-    Position from;
-    Position to;
-    EMBED_CALL(view_selection, ViewCtx, .view_read = args->view_read, .from_pointer = &from, .to_pointer = &to);
-    *first = from.line;
-    *last = ((to.line > from.line) && (to.col == 0ULL)) ? to.line - 1ULL : to.line;
-}
-
-// A place carried through the edit of the span from `from` to `to` by text that ends at `end`. Before the span it
-// stays. Inside it, it goes to the span's start, or with `after` to the text's end. Past it, it moves with the span's
-// end. A place at the span's start goes on only with `after`
-static Position view_position_map(const ViewCtx *args)
-{
-    if (EMBED_CALL(view_before, ViewCtx, .one = args->place, .other = args->from) ||
-        (!EMBED_CALL(view_before, ViewCtx, .one = args->from, .other = args->place) && !args->after))
-    {
-        return args->place;
-    }
-    if (EMBED_CALL(view_before, ViewCtx, .one = args->place, .other = args->to))
-    {
-        return args->after ? args->end : args->from;
-    }
-    if (args->place.line == args->to.line)
-    {
-        return (Position){args->end.line, args->end.col + args->place.col - args->to.col};
-    }
-    return (Position){args->place.line + args->end.line - args->to.line, args->place.col};
 }
 
 // The edit cut to the whole lines it changes, without those it leaves as they are at its head and its foot. The text is
@@ -6001,57 +4790,6 @@ static int view_lines_delete(const ViewCtx *args)
     return 1;
 }
 
-// The line `line` of the selection, its bytes from `from_u64` to `to_u64` of the edit's `text`, written into `mark`
-// from `at`. Where `deeper`, `count` tabs or spaces go before it. Else a tab, or as many spaces of a step of `width` as
-// lead it, come out. The cursor and anchor on it go into `cursor_pointer` and `anchor_pointer`. A place at the line's
-// start stays there where `selected`. Where the writing goes on
-EMBED_INLINE unsigned long long view_indent_line(const ViewCtx *args)
-{
-    const CliView *const view = args->view_read;
-    const char *const text = args->text;
-    const unsigned long long read = args->from_u64;
-    const unsigned long long end = args->to_u64;
-    const unsigned long long line = args->line;
-    unsigned long long at = args->at;
-    unsigned long long cut = 0ULL;
-    unsigned long long added = 0ULL;
-    if (args->deeper)
-    {
-        added = args->count;
-        memor.set(&(MemoriaCfg){.dst = args->mark + at, .val = args->tabs ? '\t' : ' ', .bytes = added});
-        at += added;
-    }
-    else if ((read < end) && (text[read] == '\t'))
-    {
-        cut = 1ULL;
-    }
-    else
-    {
-        const unsigned long long room = ((end - read) < args->width) ? (end - read) : args->width;
-        cut = cellul.span(&(CatenaFinitaCfg){.src = text + read, .cap = room, .other = " "});
-    }
-    memor.cpy(&(MemoriaCfg){.dst = args->mark + at, .src = text + read + cut, .bytes = end - read - cut});
-    at += end - read - cut;
-    if ((added == 0ULL) && (cut == 0ULL))
-    {
-        return at;
-    }
-    const Position from = {line, 0ULL};
-    const Position to = {line, cut};
-    const Position ends = {line, added};
-    if (view->cursor.line == line)
-    {
-        *args->cursor_pointer = EMBED_CALL(view_position_map, ViewCtx, .place = view->cursor, .from = from, .to = to,
-                                           .end = ends, .after = (view->cursor.col > 0ULL) || !args->selected);
-    }
-    if (view->anchor.line == line)
-    {
-        *args->anchor_pointer = EMBED_CALL(view_position_map, ViewCtx, .place = view->anchor, .from = from, .to = to,
-                                           .end = ends, .after = (view->anchor.col > 0ULL) || !args->selected);
-    }
-    return at;
-}
-
 // The selection's lines a step of indentation deeper, or a step shallower, and a blank line among several stays as it
 // is. A step is a tab, or as many spaces of a step as lead the line. The selection goes with them, and a place at a
 // line's start stays there where a selection is
@@ -6110,71 +4848,6 @@ static int view_lines_indent(const ViewCtx *args)
     }
     EMBED_CALL(view_settle, ViewCtx, .view = args->view, .cursor = cursor, .anchor = anchor);
     return 1;
-}
-
-// the end of the line of `text`, `size` bytes, that starts at `from_u64`: its newline, or the text's end, found a
-// word at a time
-EMBED_INLINE unsigned long long view_line_end(const ViewCtx *args)
-{
-    return EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = args->from_u64,
-                      .size = args->size, .set = "\n");
-}
-
-// the first byte of `text` from `from_u64` to before `to_u64` that is neither a space nor a tab, `to_u64` where none is
-EMBED_INLINE unsigned long long view_line_blanks(const ViewCtx *args)
-{
-    const unsigned long long from = args->from_u64;
-    return (from < args->to_u64) ? from + cellul.span(&(CatenaFinitaCfg){
-                                              .src = &args->text[from], .cap = args->to_u64 - from, .other = " \t"})
-                                 : from;
-}
-
-// The filled line `line` of the selection, its bytes from `from_u64` to `to_u64` of the edit's `text`, written into
-// `mark` from `at`. Its first filled byte is at `start_value`. It gets the language's line mark as a comment, `count`
-// bytes and `units_u64` units, at the indentation `col`. Where `marked` already, the mark and a space after it come
-// out. The cursor and anchor on it go into `cursor_pointer` and `anchor_pointer`, the anchor after the edit where
-// `after`. Where the writing goes on
-EMBED_INLINE unsigned long long view_comment_line(const ViewCtx *args)
-{
-    const CliView *const view = args->view_read;
-    const char *const text = args->text;
-    const unsigned long long read = args->from_u64;
-    const unsigned long long end = args->to_u64;
-    const unsigned long long blanks = args->start_value;
-    const unsigned long long token = args->count;
-    const unsigned long long line = args->line;
-    char *const put = args->mark;
-    unsigned long long at = args->at;
-    // the blanks are a byte a unit: a place among them is their count
-    const unsigned long long place = args->marked ? blanks - read : args->col;
-    const int spaced = (blanks + token < end) && (text[blanks + token] == ' ');
-    const unsigned long long space_after = spaced ? 1ULL : 0ULL;
-    const unsigned long long cut = args->marked ? (token + space_after) : 0ULL;
-    const Position from = {line, place};
-    const Position to = {line, place + (args->marked ? (cut - token) + args->units_u64 : 0ULL)};
-    const Position ends = {line, args->marked ? place : place + args->units_u64 + 1ULL};
-    if (view->cursor.line == line)
-    {
-        *args->cursor_pointer = EMBED_CALL(view_position_map, ViewCtx, .place = view->cursor, .from = from, .to = to,
-                                           .end = ends, .after = 1);
-    }
-    if (view->anchor.line == line)
-    {
-        *args->anchor_pointer = EMBED_CALL(view_position_map, ViewCtx, .place = view->anchor, .from = from, .to = to,
-                                           .end = ends, .after = args->after);
-    }
-    memor.cpy(&(MemoriaCfg){.dst = put + at, .src = text + read, .bytes = place});
-    at += place;
-    if (!args->marked)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = put + at, .src = view->comment_line, .bytes = token});
-        at += token;
-        put[at] = ' ';
-        at += 1ULL;
-    }
-    const unsigned long long rest = read + place + cut;
-    memor.cpy(&(MemoriaCfg){.dst = put + at, .src = text + rest, .bytes = end - rest});
-    return at + (end - rest);
 }
 
 // The selection's filled lines become comments with the language's line mark, at the least indentation among them.
@@ -6403,191 +5076,6 @@ static void view_line_select(const ViewCtx *args)
 // The sort and the case of lines, and the selection that grows and shrinks. Also the view's commands,
 // and the keys and the text that the view takes.
 
-// Each byte's first rank in the collation: a blank, then an ASCII mark in the order that a collation of the root locale
-// orders them. Then a digit, then a character whatever its case. A byte past ASCII comes past them all
-static const unsigned short s_view_ranks[256] = {
-    1000u, 1001u, 1002u, 1003u, 1004u, 1005u, 1006u, 1007u, 1008u, 1u,    1010u, 1011u, 1012u, 1013u, 1014u, 1015u,
-    1016u, 1017u, 1018u, 1019u, 1020u, 1021u, 1022u, 1023u, 1024u, 1025u, 1026u, 1027u, 1028u, 1029u, 1030u, 1031u,
-    1u,    7u,    11u,   23u,   33u,   24u,   22u,   10u,   12u,   13u,   19u,   27u,   4u,    3u,    9u,    20u,
-    148u,  149u,  150u,  151u,  152u,  153u,  154u,  155u,  156u,  157u,  6u,    5u,    28u,   29u,   30u,   8u,
-    18u,   397u,  398u,  399u,  400u,  401u,  402u,  403u,  404u,  405u,  406u,  407u,  408u,  409u,  410u,  411u,
-    412u,  413u,  414u,  415u,  416u,  417u,  418u,  419u,  420u,  421u,  422u,  14u,   21u,   15u,   26u,   2u,
-    25u,   397u,  398u,  399u,  400u,  401u,  402u,  403u,  404u,  405u,  406u,  407u,  408u,  409u,  410u,  411u,
-    412u,  413u,  414u,  415u,  416u,  417u,  418u,  419u,  420u,  421u,  422u,  16u,   31u,   17u,   32u,   1127u,
-    1128u, 1129u, 1130u, 1131u, 1132u, 1133u, 1134u, 1135u, 1136u, 1137u, 1138u, 1139u, 1140u, 1141u, 1142u, 1143u,
-    1144u, 1145u, 1146u, 1147u, 1148u, 1149u, 1150u, 1151u, 1152u, 1153u, 1154u, 1155u, 1156u, 1157u, 1158u, 1159u,
-    1160u, 1161u, 1162u, 1163u, 1164u, 1165u, 1166u, 1167u, 1168u, 1169u, 1170u, 1171u, 1172u, 1173u, 1174u, 1175u,
-    1176u, 1177u, 1178u, 1179u, 1180u, 1181u, 1182u, 1183u, 1184u, 1185u, 1186u, 1187u, 1188u, 1189u, 1190u, 1191u,
-    1192u, 1193u, 1194u, 1195u, 1196u, 1197u, 1198u, 1199u, 1200u, 1201u, 1202u, 1203u, 1204u, 1205u, 1206u, 1207u,
-    1208u, 1209u, 1210u, 1211u, 1212u, 1213u, 1214u, 1215u, 1216u, 1217u, 1218u, 1219u, 1220u, 1221u, 1222u, 1223u,
-    1224u, 1225u, 1226u, 1227u, 1228u, 1229u, 1230u, 1231u, 1232u, 1233u, 1234u, 1235u, 1236u, 1237u, 1238u, 1239u,
-    1240u, 1241u, 1242u, 1243u, 1244u, 1245u, 1246u, 1247u, 1248u, 1249u, 1250u, 1251u, 1252u, 1253u, 1254u, 1255u,
-};
-
-// The runs of digits at `from_u64s` in `text`, `size` bytes, and at `to_u64s` in `supplied`, `length` bytes. They
-// compare as the numbers they write, without their leading zeros, and each place moves past its run. Returns -1 or 1
-// where the first is less or more, 0 where they are equal
-EMBED_INLINE int view_numbers_compared(const ViewCtx *args)
-{
-    const char *const one = args->text;
-    const char *const other = args->supplied;
-    unsigned long long left = *args->from_u64s;
-    unsigned long long right = *args->to_u64s;
-    unsigned long long a_end = left;
-    unsigned long long b_end = right;
-    // each number's digits, then its leading zeros with its last digit kept
-    a_end += (a_end < args->size)
-                 ? cellul.span(&(CatenaFinitaCfg){.src = &one[a_end], .cap = args->size - a_end, .other = "0123456789"})
-                 : 0ULL;
-    b_end +=
-        (b_end < args->length)
-            ? cellul.span(&(CatenaFinitaCfg){.src = &other[b_end], .cap = args->length - b_end, .other = "0123456789"})
-            : 0ULL;
-    left += ((left + 1ULL) < a_end)
-                ? cellul.span(&(CatenaFinitaCfg){.src = &one[left], .cap = (a_end - left) - 1ULL, .other = "0"})
-                : 0ULL;
-    right += ((right + 1ULL) < b_end)
-                 ? cellul.span(&(CatenaFinitaCfg){.src = &other[right], .cap = (b_end - right) - 1ULL, .other = "0"})
-                 : 0ULL;
-    *args->from_u64s = a_end;
-    *args->to_u64s = b_end;
-    if (a_end - left != b_end - right)
-    {
-        return (a_end - left < b_end - right) ? -1 : 1;
-    }
-    const embed_iword digits =
-        memor.cmp(&(MemoriaCfg){.src = one + left, .other = other + right, .bytes = a_end - left});
-    if (digits == 0)
-    {
-        return 0;
-    }
-    return (digits < 0) ? -1 : 1;
-}
-
-// two lines level but for case: a small character, the greater byte, first
-EMBED_INLINE int view_case_compared(const ViewCtx *args)
-{
-    const unsigned long long shorter = (args->size < args->length) ? args->size : args->length;
-    const unsigned long long differs = cellul.diff(&(CatenaFinitaCfg){
-        .src = args->text, .cap = (size_t)shorter, .other = args->supplied, .other_cap = (size_t)shorter});
-    if (differs < shorter)
-    {
-        return ((unsigned char)args->text[differs] > (unsigned char)args->supplied[differs]) ? -1 : 1;
-    }
-    return 0;
-}
-
-// Two lines as the numeric collator orders them: by rank, and a run of digits by the number it writes. Where those are
-// level, a small character comes before its capital. Returns below 0, 0 or above 0
-static int view_lines_collated(const CompareCfg *args)
-{
-    const char *other = args->other;
-    unsigned long long left = 0ULL;
-    unsigned long long right = 0ULL;
-    while ((left < args->one_length) && (right < args->other_length))
-    {
-        const unsigned char a = (unsigned char)args->one[left];
-        const unsigned char b = (unsigned char)other[right];
-        if (((unsigned int)(a - '0') < 10u) && ((unsigned int)(b - '0') < 10u))
-        {
-            const int numbers =
-                EMBED_CALL(view_numbers_compared, ViewCtx, .text = args->one, .size = args->one_length,
-                           .supplied = other, .length = args->other_length, .from_u64s = &left, .to_u64s = &right);
-            if (numbers != 0)
-            {
-                return numbers;
-            }
-            continue;
-        }
-        if (s_view_ranks[a] != s_view_ranks[b])
-        {
-            return (s_view_ranks[a] < s_view_ranks[b]) ? -1 : 1;
-        }
-        left += 1ULL;
-        right += 1ULL;
-    }
-    if ((left < args->one_length) || (right < args->other_length))
-    {
-        return (left < args->one_length) ? 1 : -1;
-    }
-    return EMBED_CALL(view_case_compared, ViewCtx, .text = args->one, .size = args->one_length, .supplied = other,
-                      .length = args->other_length);
-}
-
-// two lines by their bytes
-static int view_lines_bytes(const CompareCfg *args)
-{
-    const char *other = args->other;
-    const unsigned long long shorter = (args->one_length < args->other_length) ? args->one_length : args->other_length;
-    const embed_iword bytes = memor.cmp(&(MemoriaCfg){.src = args->one, .other = other, .bytes = shorter});
-    if (bytes != 0)
-    {
-        return (bytes < 0) ? -1 : 1;
-    }
-    if (args->one_length == args->other_length)
-    {
-        return 0;
-    }
-    return (args->one_length < args->other_length) ? -1 : 1;
-}
-
-// one pass of the merge sort: each two runs of `width` lines in `order` merged into `work`, and level ones keep their
-// order
-EMBED_INLINE void view_lines_merge_pass(const ViewCtx *args)
-{
-    const unsigned int *const from = args->order;
-    unsigned int *const into = args->work;
-    // the width of a pass is below the count of lines, which an unsigned int counts
-    const unsigned int width = (unsigned int)args->width;
-    for (unsigned int first = 0u; first < args->count_u32; first += 2u * width)
-    {
-        const unsigned int middle = (first + width < args->count_u32) ? first + width : args->count_u32;
-        const unsigned int end = (first + (2u * width) < args->count_u32) ? first + (2u * width) : args->count_u32;
-        unsigned int left = first;
-        unsigned int right = middle;
-        for (unsigned int at = first; at < end; at += 1u)
-        {
-            int take_left = left < middle;
-            if (take_left && (right < end))
-            {
-                const unsigned int one = from[left];
-                const unsigned int other = from[right];
-                const int compared = EMBED_CALL(args->compare, CompareCfg, .one = args->text + args->start[one],
-                                                .one_length = args->start[one + 1u] - args->start[one] - 1ULL,
-                                                .other = args->text + args->start[other],
-                                                .other_length = args->start[other + 1u] - args->start[other] - 1ULL);
-                take_left = (args->descending ? -compared : compared) <= 0;
-            }
-            into[at] = take_left ? from[left] : from[right];
-            left += take_left ? 1u : 0u;
-            right += take_left ? 0u : 1u;
-        }
-    }
-}
-
-// The `count` lines of `text`, each at its `start` and ending a byte before the next. Their numbers in `order` go
-// through a merge sort by `compare`, or its reverse with `descending`, and level ones keep their order. `work` is a
-// table of as many
-EMBED_INLINE void view_lines_merge(const ViewCtx *args)
-{
-    unsigned int *from = args->order;
-    unsigned int *into = args->work;
-    for (unsigned int width = 1u; width < args->count_u32; width *= 2u)
-    {
-        EMBED_CALL(view_lines_merge_pass, ViewCtx, .order = from, .work = into, .width = width,
-                   .count_u32 = args->count_u32, .compare = args->compare, .text = args->text, .start = args->start,
-                   .descending = args->descending);
-        unsigned int *const was = from;
-        from = into;
-        into = was;
-    }
-    if (from != args->order)
-    {
-        memor.cpy(&(MemoriaCfg){
-            .dst = args->order, .src = from, .bytes = (unsigned long long)args->count_u32 * sizeof(*args->order)});
-    }
-}
-
 // The selection's lines, or with a cursor alone the whole text's, sorted by the numeric collator. With `unique`, the
 // lines that repeat one before them come out, and the first of each stays. A table of the lines' places and numbers
 // lasts the call, and the text is the edit's own
@@ -6685,89 +5173,6 @@ static int view_lines_sort(const ViewCtx *args)
     return EMBED_CALL(view_cell_replace, ViewCtx, .view = args->view, .made = made, .err_msg = args->err_msg);
 }
 
-// whether a unit is a small character of a run of Latin-1, Greek or Cyrillic whose capitals are 0x20 before its small
-// characters
-EMBED_INLINE int view_unit_small(const ViewCtx *args)
-{
-    const unsigned int unit = args->unit;
-    // Explicit cast reads the byte as its code point
-    return ((unit < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)unit})) ||
-           ((unit >= 0xe0u) && (unit <= 0xfeu) && (unit != 0xf7u)) ||
-           ((unit >= 0x3b1u) && (unit <= 0x3c9u) && (unit != 0x3c2u)) || ((unit >= 0x430u) && (unit <= 0x44fu));
-}
-
-// whether a unit is a capital of a run of Latin-1, Greek or Cyrillic whose small characters are 0x20 after its capitals
-EMBED_INLINE int view_unit_capital(const ViewCtx *args)
-{
-    const unsigned int unit = args->unit;
-    // Explicit cast reads the byte as its code point
-    return ((unit < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)unit})) ||
-           ((unit >= 0xc0u) && (unit <= 0xdeu) && (unit != 0xd7u)) || ((unit >= 0x391u) && (unit <= 0x3a9u)) ||
-           ((unit >= 0x410u) && (unit <= 0x42fu));
-}
-
-// A unit of Latin Extended-A, which pairs each capital with the character after it, an even or an odd capital by its
-// run. It goes into capitals where `upper`, else into small characters, and any other unit stays as it is
-EMBED_INLINE unsigned int view_unit_case_paired(const ViewCtx *args)
-{
-    const unsigned int unit = args->unit;
-    const int even_run = ((unit >= 0x100u) && (unit <= 0x137u)) || ((unit >= 0x14au) && (unit <= 0x177u));
-    const int odd_run = ((unit >= 0x139u) && (unit <= 0x148u)) || ((unit >= 0x179u) && (unit <= 0x17eu));
-    if (!even_run && !odd_run)
-    {
-        return unit;
-    }
-    const int capital = even_run ? ((unit & 1u) == 0u) : ((unit & 1u) == 1u);
-    if (args->upper && !capital)
-    {
-        return unit - 1u;
-    }
-    if (!args->upper && capital)
-    {
-        return unit + 1u;
-    }
-    return unit;
-}
-
-// A character in its other case: with `upper` its capital, else its small character. This covers the characters of
-// ASCII, Latin-1, Latin Extended-A, Greek and Cyrillic, and any other stays as it is. Each stays as many bytes of UTF-8
-// as it was
-EMBED_INLINE unsigned int view_unit_case(const ViewCtx *args)
-{
-    const unsigned int unit = args->unit;
-    if (args->upper && EMBED_CALL(view_unit_small, ViewCtx, .unit = unit))
-    {
-        return unit - 0x20u;
-    }
-    if (!args->upper && EMBED_CALL(view_unit_capital, ViewCtx, .unit = unit))
-    {
-        return unit + 0x20u;
-    }
-    if (args->upper && (unit >= 0x450u) && (unit <= 0x45fu))
-    {
-        return unit - 0x50u;
-    }
-    if (!args->upper && (unit >= 0x400u) && (unit <= 0x40fu))
-    {
-        return unit + 0x50u;
-    }
-    return EMBED_CALL(view_unit_case_paired, ViewCtx, .unit = unit, .upper = args->upper);
-}
-
-// whether a unit is a character, and whether it carries a title's word on, a character, a digit or an apostrophe
-EMBED_INLINE int view_unit_character(const ViewCtx *args)
-{
-    // Explicit cast reads the byte as its code point
-    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = args->unit) &&
-           !((args->unit < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->unit}));
-}
-
-EMBED_INLINE int view_unit_word_on(const ViewCtx *args)
-{
-    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = args->unit) || (args->unit == '\'') ||
-           (args->unit == 0x2019u);
-}
-
 // the selection, or the word at the cursor, in capitals (`mode` 1), small characters (0) or with each word's first
 // character a capital and the rest small (2)
 EMBED_INLINE int view_case_change(const ViewCtx *args)
@@ -6846,63 +5251,6 @@ EMBED_INLINE void view_bracket_jump(const ViewCtx *args)
     }
 }
 
-// the span Expand Selection takes: the tree passes the least first, and the view keeps that one
-typedef struct
-{
-    int found;
-    SymbolPosition from;
-    SymbolPosition to;
-} CliViewSpan;
-
-static void view_span_save(const SpannedCfg *args)
-{
-    SymbolPosition from = args->from;
-    SymbolPosition to = args->to;
-    CliViewSpan *const span = (CliViewSpan *)args->context;
-    if (!span->found)
-    {
-        span->found = 1;
-        span->from = from;
-        span->to = to;
-    }
-}
-
-// The read of the spans for Expand Selection. It holds the view, the two ends of the selection and the span it saves.
-// It also holds the line for an error and whether the read worked
-typedef struct
-{
-    const CliView *view;
-    Position from;
-    Position to;
-    CliViewSpan span;
-    VerbaLinea *err_msg;
-    int read;
-} ViewGrowRead;
-
-// the spans that hold the selection read off the text the document gives
-static void view_grow_spans(const EachTextLengthCfg *args)
-{
-    ViewGrowRead *const grow = (ViewGrowRead *)args->context;
-    // a place in a text a view shows is below 2^32 lines and columns
-    grow->read = EMBED_CALL(
-        symbols_path_text_size_context_err_msg_from_symbol_position.spans,
-        SymbolsPathTextSizeContextErrMsgFromSymbolPositionCfg, .path = grow->view->path, .text = args->text,
-        .size = args->length,
-        .from_symbol_position = (SymbolPosition){(unsigned int)grow->from.line, (unsigned int)grow->from.col},
-        .to_symbol_position = (SymbolPosition){(unsigned int)grow->to.line, (unsigned int)grow->to.col},
-        .each_spanned = view_span_save, .context = &grow->span, .err_msg = grow->err_msg);
-}
-
-// whether the selection is Expand Selection's last, with a step to take back
-EMBED_INLINE int view_still_grow(const ViewCtx *args)
-{
-    return (args->view_read->grown_count != 0u) &&
-           (args->view_read->cursor.line == args->view_read->grown_cursor.line) &&
-           (args->view_read->cursor.col == args->view_read->grown_cursor.col) &&
-           (args->view_read->anchor.line == args->view_read->grown_anchor.line) &&
-           (args->view_read->anchor.col == args->view_read->grown_anchor.col);
-}
-
 // The selection grown to the least span the tree reads off the text that holds it and is more than it. The selection
 // it grew from stays for Shrink Selection. A paged text is not in memory whole, and has no spans to grow through
 static int view_selection_grow(const ViewCtx *args)
@@ -6957,85 +5305,6 @@ EMBED_INLINE void view_selection_shrunk(const ViewCtx *args)
         args->view->grown_cursor = args->view->cursor;
         args->view->grown_anchor = args->view->anchor;
     }
-}
-
-// The names of the menus' commands that view_command_run takes, in byte order for a binary search. Each name here has
-// its branch there, and each branch there has its name here
-static const char *const s_view_commands[] = {"all-occurrences",
-                                              "bracket",
-                                              "comment",
-                                              "copy",
-                                              "copy-line-down",
-                                              "copy-line-up",
-                                              "cursor-above",
-                                              "cursor-below",
-                                              "cut",
-                                              "delete-line",
-                                              "delete-word-end",
-                                              "delete-word-start",
-                                              "expand-line-selection",
-                                              "expand-selection",
-                                              "fill-paragraph",
-                                              "find",
-                                              "fold",
-                                              "fold-all",
-                                              "indent-line",
-                                              "insert-line-above",
-                                              "insert-line-below",
-                                              "join-lines",
-                                              "lower-case",
-                                              "move-line-down",
-                                              "move-line-up",
-                                              "next-match",
-                                              "next-occurrence",
-                                              "outdent-line",
-                                              "paste",
-                                              "previous-match",
-                                              "redo",
-                                              "replace",
-                                              "replace-all",
-                                              "replace-one",
-                                              "scroll-line-down",
-                                              "scroll-line-up",
-                                              "select-all",
-                                              "shrink-selection",
-                                              "sort-ascending",
-                                              "sort-descending",
-                                              "title-case",
-                                              "undo",
-                                              "unfold",
-                                              "unfold-all",
-                                              "unique-lines",
-                                              "upper-case"};
-
-int view_command_known(const ViewAtCfg *args)
-{
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = NAME_MAX_LEN});
-    unsigned int low = 0u;
-    unsigned int high = (unsigned int)(sizeof(s_view_commands) / sizeof(s_view_commands[0]));
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const char *const name = s_view_commands[middle];
-        const unsigned long long other = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = NAME_MAX_LEN});
-        // the compare reads the shorter name and its terminator, and stops there
-        const unsigned long long bound = ((length < other) ? length : other) + 1ULL;
-        const unsigned long long differs =
-            cellul.diff(&(CatenaFinitaCfg){.src = args->key, .cap = bound, .other = name, .other_cap = bound});
-        if (differs == bound)
-        {
-            return 1;
-        }
-        if ((unsigned char)args->key[differs] < (unsigned char)name[differs])
-        {
-            high = middle;
-        }
-        else
-        {
-            low = middle + 1u;
-        }
-    }
-    return 0;
 }
 
 // The Edit menu's own commands by `name`: Undo, Redo, Select All, Cut, Copy and Paste. Returns 1 with whether the view
@@ -7253,45 +5522,6 @@ EMBED_INLINE int view_line_run(const ViewCtx *args)
     return 1;
 }
 
-// a key's name parsed: the modifier keys down into `mod`, `shift` and `alt`, and the key's own name
-EMBED_INLINE const char *view_key_read(const ViewCtx *args)
-{
-    const char *name = args->name;
-    int *mod = args->mod_pointer;
-    int *shift = args->shift_pointer;
-    int *alt = args->alt_pointer;
-    *mod = 0;
-    *shift = 0;
-    *alt = 0;
-    for (;;)
-    {
-        if (memor.cmp(&(MemoriaCfg){.src = name, .other = "Mod+", .bytes = 4u}) == 0)
-        {
-            *mod = 1;
-            name += 4;
-        }
-        else if (memor.cmp(&(MemoriaCfg){.src = name, .other = "Shift+", .bytes = 6u}) == 0)
-        {
-            *shift = 1;
-            name += 6;
-        }
-        else if (memor.cmp(&(MemoriaCfg){.src = name, .other = "Alt+", .bytes = 4u}) == 0)
-        {
-            *alt = 1;
-            name += 4;
-        }
-        else if (memor.cmp(&(MemoriaCfg){.src = name, .other = "Ctrl+", .bytes = 5u}) == 0)
-        {
-            *mod = 1;
-            name += 5;
-        }
-        else
-        {
-            return name;
-        }
-    }
-}
-
 // The cursor moved a unit, or with `mod` a word, left, or where `forward` right. Where `shift` is not down, a selection
 // collapses to its end that way. Where it is down, the selection grows
 EMBED_INLINE void view_key_across(const ViewCtx *args)
@@ -7395,151 +5625,6 @@ EMBED_INLINE int view_move_key(const ViewCtx *args)
         return 0;
     }
     return 1;
-}
-
-// This function reads the start and the length of `line` of the stored text `one` into `start` and `length`
-EMBED_INLINE void view_line_place(const CliStoredText *one, unsigned long long line, unsigned long long *start,
-                                  unsigned long long *length)
-{
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = one->lines.starts, .offset = line * sizeof(*start), .dst = start, .bytes = sizeof(*start)});
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = one->lines.lengths, .offset = line * sizeof(*length), .dst = length, .bytes = sizeof(*length)});
-}
-
-// The span that the cursor `one` copies: its selection, or where `lines` its whole line and its line end. The text's
-// last line has no line end
-EMBED_INLINE void view_copied_span(const CliStoredText *one, const CliViewCursor *cursor, int lines, Position *from,
-                                   Position *to)
-{
-    const int anchored = EMBED_CALL(view_before, ViewCtx, .one = cursor->anchor, .other = cursor->cursor);
-    *from = anchored ? cursor->anchor : cursor->cursor;
-    *to = anchored ? cursor->cursor : cursor->anchor;
-    if (lines)
-    {
-        unsigned long long start = 0ULL;
-        unsigned long long length = 0ULL;
-        view_line_place(one, cursor->cursor.line, &start, &length);
-        *from = (Position){cursor->cursor.line, 0ULL};
-        *to = ((cursor->cursor.line + 1ULL) < one->lines.lines) ? (Position){cursor->cursor.line + 1ULL, 0ULL}
-                                                                : (Position){cursor->cursor.line, length};
-    }
-}
-
-// Whether the cursor at `at` of the `cursors` in order copies a span. With `lines`, it copies its line where the cursor
-// before it is on another line. Else it copies its selection where that is not empty
-EMBED_INLINE int view_copied_takes(const CliViewCursor *cursors, unsigned int at, int lines)
-{
-    if (lines)
-    {
-        return (at == 0u) || (cursors[at].cursor.line != cursors[at - 1u].cursor.line);
-    }
-    return (cursors[at].cursor.line != cursors[at].anchor.line) || (cursors[at].cursor.col != cursors[at].anchor.col);
-}
-
-// The units of the span from `from` to `to` of the stored text `one`: put on the clipboard where `put`, with a line
-// end between its lines. Returns how many units it holds
-EMBED_INLINE unsigned long long view_copied_units(const CliStoredText *one, Position from, Position to, int put)
-{
-    unsigned long long count = 0ULL;
-    for (unsigned long long line = from.line; line <= to.line; line += 1ULL)
-    {
-        unsigned long long start = 0ULL;
-        unsigned long long length = 0ULL;
-        view_line_place(one, line, &start, &length);
-        const unsigned long long first = (line == from.line) ? from.col : 0ULL;
-        const unsigned long long end = (line == to.line) ? to.col : length;
-        count += (end > first) ? (end - first) : 0ULL;
-        if (put)
-        {
-            (void)clipboard_units_append(
-                &(CarcerMovableCfg){.cell = one->lines.units,
-                                    .offset = (start + first) * sizeof(unsigned short),
-                                    .bytes = ((end > first) ? (end - first) : 0ULL) * sizeof(unsigned short)});
-        }
-        if (put && (line < to.line))
-        {
-            (void)clipboard_units_break(&(ClipboardUnitsCtx){.count = 0ULL});
-        }
-    }
-    return count;
-}
-
-EMBED_INLINE int view_copied_read(const ViewCtx *args)
-{
-    const CliView *const view = args->view;
-    const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = view->key);
-    if ((one == NULL) || view->paged || (one->lines.lines == 0u))
-    {
-        return 0;
-    }
-    // Every cursor in the order of the text. Where each selection is empty, each cursor's line goes, a line once. Else
-    // each selection that is not empty goes, with a line end between them
-    CliViewCursor own = {view->cursor, view->anchor, 0ULL, 0};
-    CliViewCursor *const ordered =
-        (view->others_count != 0u) ? EMBED_CALL(view_cursors_ordered, ViewCtx, .view = args->view) : NULL;
-    const CliViewCursor *const cursors = (ordered != NULL) ? ordered : &own;
-    const unsigned int count = (ordered != NULL) ? view->others_count + 1u : 1u;
-    int lines = 1;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        lines = lines && !view_copied_takes(cursors, at, 0);
-    }
-    unsigned long long units = 0ULL;
-    unsigned long long breaks = 0ULL;
-    unsigned int spans = 0u;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        Position from;
-        Position to;
-        if (view_copied_takes(cursors, at, lines))
-        {
-            view_copied_span(one, &cursors[at], lines, &from, &to);
-            units += view_copied_units(one, from, to, 0);
-            breaks += (to.line - from.line) + (((spans != 0u) && !lines) ? 1ULL : 0ULL);
-            spans += 1u;
-        }
-    }
-    int taken = clipboard_units_take(&(ClipboardUnitsCtx){.count = units, .breaks = breaks});
-    spans = 0u;
-    for (unsigned int at = 0u; taken && (at < count); at += 1u)
-    {
-        Position from;
-        Position to;
-        if (view_copied_takes(cursors, at, lines))
-        {
-            if ((spans != 0u) && !lines)
-            {
-                (void)clipboard_units_break(&(ClipboardUnitsCtx){.count = 0ULL});
-            }
-            view_copied_span(one, &cursors[at], lines, &from, &to);
-            (void)view_copied_units(one, from, to, 1);
-            spans += 1u;
-        }
-    }
-    view_copied_span(one, &own, lines, args->from_pointer, args->to_pointer);
-    g_platform_guard->buf_release(ordered, g_views_owner);
-    taken = taken && clipboard_units_put(&(ClipboardUnitsCtx){.count = 0ULL});
-    return taken;
-}
-
-// the copy, as a job of the store
-static void view_copied_job(void *context)
-{
-    // Explicit cast reads the context as the call that the caller gave
-    ViewStoreCall *const call = (ViewStoreCall *)context;
-    call->answer = view_copied_read(call->args);
-}
-
-// This function puts the selection on the system's clipboard. Where no selection is, it puts the cursor's line and
-// its line end. The clipboard reads each line's span from the text's cell, and puts its own line end between lines. It
-// writes the span it put into `from_pointer` and `to_pointer`. It gives 1, or 0 where the clipboard took nothing.
-// The read runs as a job of the store
-EMBED_INLINE int view_copied(const ViewCtx *args)
-{
-    ViewStoreCall call = {args, 0};
-    cli_document_run(view_copied_job, &call);
-    return call.answer;
 }
 
 // This function puts the clipboard's text in place of the selection, or at the cursor where no selection is. The
@@ -8078,42 +6163,6 @@ static int view_input_one(const ViewCtx *args)
                       .err_msg = args->err_msg);
 }
 
-// Whether the input `input` runs at each cursor of the view where it holds more than one, as VS Code runs it. That is
-// text typed, and a key that moves a cursor or edits at it. Find's bar takes its keys at the view's own cursor alone
-EMBED_INLINE int view_input_each(const ViewCtx *args)
-{
-    if (args->view_read->find_open && args->view_read->find_focus)
-    {
-        return 0;
-    }
-    if (args->input->type == VIEW_TEXT)
-    {
-        return 1;
-    }
-    if (args->input->type != EDITOR_VIEW_KEY)
-    {
-        return 0;
-    }
-    int mod = 0;
-    int shift = 0;
-    int alt = 0;
-    const char *const name = EMBED_CALL(view_key_read, ViewCtx, .name = args->input->name, .mod_pointer = &mod,
-                                        .shift_pointer = &shift, .alt_pointer = &alt);
-    const int across = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Left") ||
-                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Right") ||
-                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Home") ||
-                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "End") ||
-                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Backspace") ||
-                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Delete");
-    const int down = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Up") ||
-                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Down") ||
-                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "PageUp") ||
-                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "PageDown");
-    const int line = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Enter") ||
-                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Tab");
-    return !alt && (across || (down && !mod) || (line && !mod && !shift));
-}
-
 // The input taken by the view `view`, a copy of the record, which the caller writes back. Returns 1 where the view
 // keeps the input for itself, 0 where it does not or an edit failed with why into `err_msg`
 static int view_input_taken(const ViewCtx *args)
@@ -8294,20 +6343,6 @@ static int view_input_taken(const ViewCtx *args)
 // The bracket pairs that the view reads, and the frame that the view builds of its rows. Also the
 // view's map of changes, and its input.
 
-// A bracket pair read for a view: the text's key, the file's path, and the text's serial and state count. Then the
-// cursor of the read. The answer is the pair and whether one is there. `asked` numbers the request in the queue
-struct ViewPairRead
-{
-    unsigned int asked;
-    char key[NAME_MAX_LEN];
-    char path[PATH_MAX_LEN];
-    unsigned long long serial;
-    unsigned int states;
-    Position cursor;
-    Position pair[2];
-    int found;
-};
-
 // The number of the last pair request lined up. A worker skips a request with a smaller number
 static embed_atomic_u32 s_pair_asked;
 // The answers on their way from the workers to the view thread: a ticket ring of movable cells, each an answer. The
@@ -8324,112 +6359,6 @@ static Wake s_pair_room = WAKE_INIT;
 static int s_pair_ring_positioned;
 static ViewPairRead s_pair_answer;
 static ViewPairRead s_pair_request;
-
-// The pair read over the lines about a cursor: the request, the state of the first line, and the first line and the
-// cursor's line. Last, the pair and bracket the read finds
-typedef struct
-{
-    ViewPairRead *read;
-    const char *state;
-    unsigned long long first;
-    unsigned long long line;
-    SymbolPosition found[2];
-    int bracket;
-} ViewPairLines;
-
-// the bracket pair at the cursor read off the lines the document gives
-static void view_pair_lines(const EachTextLengthCfg *args)
-{
-    ViewPairLines *const lines = (ViewPairLines *)args->context;
-    // a place in a text a view shows is below 2^32 lines and columns
-    lines->read->found =
-        EMBED_CALL(symbols_path_text_size_state.pair, SymbolsPathTextSizeStateCfg, .path = lines->read->path,
-                   .state = (lines->state[0] != '\0') ? lines->state : "root", .text = args->text, .size = args->length,
-                   .at_symbol_position = (SymbolPosition){(unsigned int)(lines->line - lines->first),
-                                                          (unsigned int)lines->read->cursor.col},
-                   .pair = lines->found, .bracket_pointer = &lines->bracket);
-}
-
-// The bracket pair at the cursor of `read` within `reach` lines of it, into its `pair` and `found`. The bracket that
-// ends at the cursor comes first, else the one that starts at it, and the one it pairs with second. The lines read
-// start from the state the tree keeps for the first of them. Returns whether a bracket of a pair stands at the cursor
-// at all, which a wider reach may still pair
-static int view_pair_within(const ViewCtx *args)
-{
-    args->read->found = 0;
-    unsigned long long low = 0ULL;
-    unsigned long long high = 0ULL;
-    (void)EMBED_CALL(document_key_low.bounds, DocumentKeyLowCfg, .key = args->read->key, .low = &low, .high = &high);
-    const unsigned long long line = args->read->cursor.line;
-    const unsigned long long reach = (line > args->reach) ? (line - args->reach) : 0ULL;
-    const unsigned long long start = (reach > low) ? reach : low;
-    const unsigned long long end =
-        ((high != 0ULL) && ((line + args->reach) >= high)) ? (high - 1ULL) : (line + args->reach);
-    const unsigned long long first = (start < line) ? start : line;
-    const unsigned long long last = (end > line) ? end : line;
-    char state[CLI_VIEW_STATE];
-    state[0] = '\0';
-    ViewPairLines lines = {args->read, state, first, line, {{0u, 0u}, {0u, 0u}}, 0};
-    if (!EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->read->key, .first = first, .last = last,
-                    .state = state, .capacity = sizeof(state), .each = view_pair_lines, .context = &lines))
-    {
-        return 0;
-    }
-    for (unsigned int at = 0u; args->read->found && (at < 2u); at += 1u)
-    {
-        args->read->pair[at].line = first + lines.found[at].line;
-        args->read->pair[at].col = lines.found[at].col;
-    }
-    return lines.bracket;
-}
-
-// The bracket pair at the cursor of `read`, into its `pair` and `found`. The read takes the cursor's line alone first,
-// and a cursor on no bracket ends there, which is most cursor moves. A bracket at the cursor widens the reach a step at
-// a time, to CLI_VIEW_PAIR_LINES above and below. It stops once its peer is in the lines read. `found` is 0 where no
-// bracket of a pair is at the cursor, its peer lies past the reach, or the lines do not read
-static void view_pair_read(const ViewCtx *args)
-{
-    static const unsigned long long s_reaches[] = {0ULL, 64ULL, 512ULL, CLI_VIEW_PAIR_LINES};
-    int bracket = 1;
-    for (unsigned int at = 0u; bracket && !args->read->found && (at < (sizeof(s_reaches) / sizeof(s_reaches[0])));
-         at += 1u)
-    {
-        bracket = EMBED_CALL(view_pair_within, ViewCtx, .read = args->read, .reach = s_reaches[at]);
-    }
-}
-
-// the request of `view` at its cursor, with the text's serial and its state count, into `read`
-static void view_pair_request(const ViewCtx *args)
-{
-    memor.set(&(MemoriaCfg){.dst = args->read, .val = 0, .bytes = sizeof(*args->read)});
-    memor.cpy(&(MemoriaCfg){.dst = args->read->key, .src = args->view_read->key, .bytes = sizeof(args->read->key)});
-    memor.cpy(&(MemoriaCfg){.dst = args->read->path, .src = args->view_read->path, .bytes = sizeof(args->read->path)});
-    args->read->serial = args->serial;
-    args->read->states = args->states;
-    args->read->cursor = args->view_read->cursor;
-}
-
-// whether `one` and `other` ask for the same pair: the same text, serial, state count and cursor
-static int view_pair_same(const ViewCtx *args)
-{
-    return (args->pair_one->serial == args->pair_other->serial) &&
-           (args->pair_one->states == args->pair_other->states) &&
-           (args->pair_one->cursor.line == args->pair_other->cursor.line) &&
-           (args->pair_one->cursor.col == args->pair_other->cursor.col) &&
-           cellul.eq(
-               &(CatenaFinitaCfg){.src = args->pair_one->key, .other = args->pair_other->key, .cap = NAME_MAX_LEN});
-}
-
-// the bracket pair at the cursor, into `pair`, as view_pair_read reads it on the caller's thread: 1, or 0 where none
-static int view_pair(const ViewCtx *args)
-{
-    ViewPairRead read;
-    EMBED_CALL(view_pair_request, ViewCtx, .view_read = args->view_read, .serial = 0ULL, .states = 0u, .read = &read);
-    EMBED_CALL(view_pair_read, ViewCtx, .read = &read);
-    args->pair[0] = read.pair[0];
-    args->pair[1] = read.pair[1];
-    return read.found;
-}
 
 // A worker reads the pair a request asks for. It skips a request that a later one replaces. The answer goes into a
 // movable cell of its own. The worker pushes the cell's entry on the answers' ring under a ticket of its own. A cell
@@ -8573,41 +6502,6 @@ EMBED_INLINE int view_pair_retained(const ViewCtx *args)
     return view->pair_found;
 }
 
-// the place among the frame's rows `displayed` of the first row at or past the line `line`, by a binary search
-EMBED_INLINE unsigned long long view_rows_find(const ViewCtx *args)
-{
-    unsigned long long low = 0ULL;
-    unsigned long long high = args->displayed->count;
-    while (low < high)
-    {
-        const unsigned long long middle = low + ((high - low) / 2ULL);
-        if (args->displayed->number[middle] < args->line)
-        {
-            low = middle + 1ULL;
-        }
-        else
-        {
-            high = middle;
-        }
-    }
-    return low;
-}
-
-// A fold of the text kept among those seen where it opens on one of the frame's rows. The call comes here in a job of
-// the documents, and reads no line there
-static void view_fold_visit(const FoldEachCfg *args)
-{
-    CliViewFoldsSeen *const folds = args->context;
-    const unsigned long long low =
-        EMBED_CALL(view_rows_find, ViewCtx, .displayed = folds->displayed, .line = args->first);
-    if ((low < folds->displayed->count) && (folds->displayed->number[low] == args->first) &&
-        (folds->count < folds->displayed->count))
-    {
-        folds->seen[folds->count] = (CliViewFoldSeen){args->first, args->last, args->displayed};
-        folds->count += 1ULL;
-    }
-}
-
 // The frame's rows from the line `line` filled into `rows_out`: each line on display from it, past a closed fold's
 // lines. Where the view wraps its lines, each line is a row for each part of it. There are `count` rows at max, and
 // none past the text's `max` lines
@@ -8639,104 +6533,6 @@ EMBED_INLINE void view_rows_fill(const ViewCtx *args)
         }
         line = next;
     }
-}
-
-// The rows' texts of a paged text put in the frame after the bytes `out` holds, each cut at `width` columns. The lines
-// read a run of consecutive rows at a time
-EMBED_INLINE void view_frame_paged(const ViewCtx *args)
-{
-    const CliViewRows *const displayed = args->displayed;
-    ViewFrame *const frame = args->frame;
-    VerbaLinea *const bytes = args->out;
-    for (unsigned long long at = 0ULL; at < displayed->count;)
-    {
-        unsigned long long end = at;
-        while ((end + 1ULL < displayed->count) && (displayed->number[end + 1ULL] == displayed->number[end] + 1ULL))
-        {
-            end += 1ULL;
-        }
-        unsigned long long count = 0ULL;
-        char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = args->key,
-                                      .from = displayed->number[at], .to = displayed->number[end] + 1ULL,
-                                      .line = displayed->text + at, .count = &count, .owner = g_views_owner);
-        for (unsigned long long each = at; each <= end; each += 1ULL)
-        {
-            const char *const row_text = ((cell != NULL) && ((each - at) < count)) ? displayed->text[each] : "";
-            const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = row_text, .cap = POOL_BYTES});
-            // the columns a view shows are below 2^32
-            const unsigned long long cut = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = row_text,
-                                                      .size = whole, .col = (unsigned int)args->width);
-            frame->row[each] = (ViewFrameRow){displayed->number[each], bytes->at, cut};
-            memor.cpy(&(MemoriaCfg){.dst = frame->bytes + bytes->at, .src = row_text, .bytes = cut});
-            bytes->at += cut;
-        }
-        g_platform_guard->buf_release(cell, g_views_owner);
-        at = end + 1ULL;
-    }
-}
-
-// The rows' texts of a text the store holds put in the frame after the bytes `out` holds, each cut at `width` units.
-// The read runs as a job of the store
-EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
-{
-    const CliViewRows *const displayed = args->displayed;
-    ViewFrame *const frame = args->frame;
-    VerbaLinea *const bytes = args->out;
-    const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
-    for (unsigned long long at = 0ULL; at < displayed->count; at += 1ULL)
-    {
-        const unsigned long long line = displayed->number[at];
-        unsigned long long whole = 0ULL;
-        if ((one != NULL) && (line < one->lines.lines))
-        {
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = one->lines.lengths, .offset = line * sizeof(whole), .dst = &whole, .bytes = sizeof(whole)});
-        }
-        // a wrapped row holds its line through its own last unit
-        const unsigned long long reach = (displayed->to != NULL) ? displayed->to[at] : args->width;
-        const unsigned long long units = (whole < reach) ? whole : reach;
-        // the rows go in from the frame's row `at`, the rows displayed or the sticky rows after them
-        ViewFrameRow *const row = &frame->row[args->at + at];
-        *row = (ViewFrameRow){line, bytes->at, 0ULL, (displayed->from != NULL) ? displayed->from[at] : 0ULL,
-                              (displayed->skip != NULL) ? displayed->skip[at] : 0ULL};
-        // the row's units copied out into a cell of the temporary tier and written as UTF-8
-        unsigned short *const copied =
-            (units != 0ULL) ? g_platform_guard->temporary_buf_alloc(units * sizeof(*copied), g_views_owner) : NULL;
-        if (copied != NULL)
-        {
-            const unsigned long long began = bytes->at;
-            {
-                unsigned long long line_start = 0ULL;
-                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = (&one->lines)->starts,
-                                                                             .offset = line * sizeof(line_start),
-                                                                             .dst = &line_start,
-                                                                             .bytes = sizeof(line_start)});
-                (void)g_platform_guard->movable_buf_read(
-                    &(CarcerMovableCfg){.cell = (&one->lines)->units,
-                                        .offset = line_start * sizeof(unsigned short),
-                                        .dst = copied,
-                                        .bytes = units * sizeof(unsigned short)});
-            }
-            EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = bytes, .units = copied,
-                       .count = units);
-            row->length = bytes->at - began;
-            g_platform_guard->buf_release(copied, g_views_owner);
-        }
-    }
-}
-
-// the rows' text, as a job of the store
-static void view_frame_stored_job(void *context)
-{
-    // Explicit cast reads the context as the call that the caller gave
-    const ViewStoreCall *const call = (const ViewStoreCall *)context;
-    view_frame_stored_read(call->args);
-}
-
-EMBED_INLINE void view_frame_stored(const ViewCtx *args)
-{
-    ViewStoreCall call = {args, 0};
-    cli_document_run(view_frame_stored_job, &call);
 }
 
 // The folds that open on the frame's rows put in it, each with whether the view has it closed. Where it shows the line
@@ -8790,57 +6586,6 @@ EMBED_INLINE void view_frame_folds(const ViewCtx *args)
         g_platform_guard->buf_release(units, g_views_owner);
         frame->fold[at].closer_length = bytes->at - began;
     }
-}
-
-// find's state put in the frame: its query as UTF-8, `count` bytes at max, and its replace text, `bytes` bytes at
-// max. Then its choices, and its matches on the frame's rows
-EMBED_INLINE void view_frame_find(const ViewCtx *args)
-{
-    const CliView *const view = args->view_read;
-    ViewFrame *const frame = args->frame;
-    VerbaLinea query_line = {frame->find.query, args->count, 0ULL};
-    unsigned short *const units = EMBED_CALL(view_query_copy, ViewCtx, .view_read = view);
-    if (units != NULL)
-    {
-        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &query_line, .units = units,
-                   .count = view->find_length);
-        g_platform_guard->buf_release(units, g_views_owner);
-    }
-    frame->find.query_length = query_line.at;
-    // the replace text as UTF-8, `replace_bytes` bytes at max, where its field shows
-    VerbaLinea replace_line = {frame->find.replace, args->bytes, 0ULL};
-    unsigned short *const replace_units =
-        view->replace_open ? EMBED_CALL(view_query_copy, ViewCtx, .view_read = view, .replace = 1) : NULL;
-    if (replace_units != NULL)
-    {
-        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &replace_line, .units = replace_units,
-                   .count = view->replace_length);
-        g_platform_guard->buf_release(replace_units, g_views_owner);
-    }
-    frame->find.replace_open = view->replace_open;
-    frame->find.replace_length = replace_line.at;
-    frame->find.replace_at = view->replace_at;
-    frame->find.focus = view->find_focus;
-    frame->find.at = view->find_at;
-    frame->find.regex = view->find_regex;
-    frame->find.match_case = view->find_case;
-    frame->find.word_text = view->find_word;
-    frame->find.count = view->matches;
-    frame->find.current = view->current;
-    unsigned long long (*const match)[3] = EMBED_CALL(view_matches_copy, ViewCtx, .view_read = view);
-    for (unsigned long long at = 0ULL; (match != NULL) && (at < view->matches); at += 1ULL)
-    {
-        const unsigned long long low =
-            EMBED_CALL(view_rows_find, ViewCtx, .displayed = args->displayed, .line = match[at][0]);
-        if ((low < args->displayed->count) && (args->displayed->number[low] == match[at][0]))
-        {
-            frame->match[frame->matches][0] = match[at][0];
-            frame->match[frame->matches][1] = match[at][1];
-            frame->match[frame->matches][2] = match[at][2];
-            frame->matches += 1ULL;
-        }
-    }
-    g_platform_guard->buf_release(match, g_views_owner);
 }
 
 // whether the line's text is its brace alone, blanks either side left off
@@ -9777,14 +7522,6 @@ int view_modified(const ViewCfg *args)
     return call.result;
 }
 
-// what the file writer's line gets as a write of a text read whole: the text's lines put into it
-static int view_text_put(VerbaLinea *line, void *context)
-{
-    const ViewSaveCfg *const saving = (const ViewSaveCfg *)context;
-    return EMBED_CALL(document_out.file_put, DocumentOutCfg, .key = saving->key, .out = line,
-                      .err_msg = saving->err_msg);
-}
-
 static int cli_view_save_run(const ViewSaveCfg *args)
 {
     CliView copy;
@@ -10278,12 +8015,6 @@ const unsigned short *cli_view_vim_line(const CliViewVimCfg *args)
     return call.result;
 }
 
-void cli_view_vim_line_end(const CliViewVimCfg *args)
-{
-    // the copy is the view's temporary take, passed out read-only and given back here
-    g_platform_guard->buf_release((void *)(embed_word)args->units, g_views_owner);
-}
-
 static unsigned int cli_view_vim_rows_run(const CliViewVimCfg *args)
 {
     CliView copy;
@@ -10558,35 +8289,6 @@ int cli_view_vim_step(const CliViewVimCfg *args)
     CliViewsJobViewVimStep call = {args, 0};
     cli_view_run(cli_view_vim_step_job, &call);
     return call.result;
-}
-
-// The first of the view's matches whose start is not before `place`, by a binary search over the matches. They are in
-// the order of their starts
-EMBED_INLINE unsigned long long view_match_after(const ViewCtx *args)
-{
-    unsigned long long low = 0ULL;
-    unsigned long long high = args->view_read->matches;
-    while (low < high)
-    {
-        const unsigned long long middle = low + ((high - low) / 2ULL);
-        unsigned long long one[3];
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->view_read->match,
-                                .offset = middle * 3ULL * sizeof(unsigned long long),
-                                .dst = one,
-                                .bytes = 3ULL * sizeof(unsigned long long)});
-        const Position start = {one[0], one[1]};
-        if (EMBED_CALL(view_before, ViewCtx, .one = start, .other = args->place) ||
-            (args->exact && (start.line == args->place.line) && (start.col == args->place.col)))
-        {
-            low = middle + 1ULL;
-        }
-        else
-        {
-            high = middle;
-        }
-    }
-    return low;
 }
 
 static int cli_view_vim_find_run(const CliViewVimCfg *args)

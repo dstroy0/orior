@@ -30,6 +30,16 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/editor/view.c"
+#include "ui/cli/src/editor/view_copy.c"
+#include "ui/cli/src/editor/view_cursors.c"
+#include "ui/cli/src/editor/view_find.c"
+#include "ui/cli/src/editor/view_folds.c"
+#include "ui/cli/src/editor/view_keys.c"
+#include "ui/cli/src/editor/view_lines.c"
+#include "ui/cli/src/editor/view_pairs.c"
+#include "ui/cli/src/editor/view_rows.c"
+#include "ui/cli/src/editor/view_sort.c"
+#include "ui/cli/src/editor/view_units.c"
 #undef g_platform_guard
 
 // the movable cells that fill the tier, and how many

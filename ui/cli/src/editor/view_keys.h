@@ -1,0 +1,46 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// view_keys.h: the calls of view.c that keep no state. Each call reads its values from its arguments
+// alone. The state machine is in view.c.
+#ifndef EDITOR_VIEW_KEYS_H
+#define EDITOR_VIEW_KEYS_H
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/editor/view.h"
+#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/text/edits.h"
+#include "../../../../includes/text/text.h"
+#include "../preview/preview.h"
+#include "../remote/remote_views.h"
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "document_internal.h"
+#include "editorconfig.h"
+#include "embed_types.h"
+#include "pages.h"
+#include "view_edits.h"
+#include "view_pairs.h"
+#include "view_rows.h"
+#include "view_sort.h"
+#include "view_types.h"
+#include "view_units.h"
+#include "vim.h"
+
+int view_by_name(const ViewCtx *args);
+
+// a key's name parsed: the modifier keys down into `mod`, `shift` and `alt`, and the key's own name
+const char *view_key_read(const ViewCtx *args);
+
+// Whether the input `input` runs at each cursor of the view where it holds more than one, as VS Code runs it. That is
+// text typed, and a key that moves a cursor or edits at it. Find's bar takes its keys at the view's own cursor alone
+int view_input_each(const ViewCtx *args);
+
+#endif
