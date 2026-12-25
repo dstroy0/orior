@@ -30,7 +30,6 @@
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
-#include "../../includes/window/reader_bar.h"
 #include "../../includes/window/statusbar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"

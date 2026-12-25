@@ -22,6 +22,9 @@ typedef struct
     unsigned int at;
 } SideMenuCtx;
 
+// the beads of the tools, as a program has one side_menu
+static Buttons s_buttons;
+
 // The tools are the side_menu's, which the program gives. A list past SIDE_MENU_TOOLS_MAX draws and takes presses
 // only on the first SIDE_MENU_TOOLS_MAX tools
 _Static_assert(SIDE_MENU_TOOLS_MAX <= BEAD_TOOLS_MAX, "the bead's atlas holds frames a tool");
@@ -63,13 +66,12 @@ void side_menu_init(const SideMenuInitCfg *args)
     args->side_menu->pointed = SIDE_MENU_NONE;
     args->side_menu->panes = args->panes;
     *args->panes = (SidePanes){SIDE_MENU_NONE, SIDE_MENU_NONE, SIDE_MENU_NONE, 0};
-    args->side_menu->problems_marked = 0;
-    args->side_menu->runs_live = 0u;
-    args->side_menu->runs_panicked = 0u;
+    args->side_menu->marks_error = 0u;
+    args->side_menu->marks_signal = 0u;
     args->side_menu->tools = NULL;
     args->side_menu->tools_count = 0u;
     memor.set(&(MemoriaCfg){.dst = args->side_menu->docks, .val = 0, .bytes = sizeof(args->side_menu->docks)});
-    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &args->side_menu->buttons);
+    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_buttons);
 }
 
 // whether the frame hides the icon of the tool `at`
@@ -188,13 +190,19 @@ void side_menu_press(const SideMenuFrameXCfg *args)
         return;
     }
     // the tool's place is not negative
-    EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &args->side_menu->buttons, .tool = (unsigned int)args->at,
+    EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &s_buttons, .tool = (unsigned int)args->at,
                .time_ms = args->time_ms);
 }
 
 void side_menu_release(const SideMenuFrameXCfg *args)
 {
-    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &args->side_menu->buttons, .time_ms = args->time_ms);
+    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &s_buttons, .time_ms = args->time_ms);
+}
+
+const Buttons *side_menu_buttons(const SideMenuCfg *args)
+{
+    (void)args;
+    return &s_buttons;
 }
 
 void side_menu_draw(const SideMenuFrameRasterCfg *args)
@@ -242,7 +250,7 @@ void side_menu_draw(const SideMenuFrameRasterCfg *args)
         .tools = count};
     unsigned char *const span = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BEAD, .segment = 0u,
                                            .bytes = buttons_bake_table.bytes(&sizes));
-    (void)EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = args->buttons, .palette = args->palette,
+    (void)EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = &s_buttons, .palette = args->palette,
                      .width = sizes.width, .height = sizes.height, .pad = sizes.pad, .reach = sizes.reach,
                      .cells = rest, .tools = sizes.tools, .lights = lights, .light_count = light_count,
                      .pixels = (Color *)(void *)span);
@@ -284,20 +292,10 @@ void side_menu_draw(const SideMenuFrameRasterCfg *args)
                        .x = button.x + ((button.width - (int)icon) / 2),
                        .y = button.y + ((button.height - (int)icon) / 2), .color = color, .clip = on);
         }
-        // the mark of a tool, a dot at the top right corner of the button. The mark of the Problems tool is in the
-        // color of the error while it has its mark. The mark of the Runs tool is in signal while a run is live. It is
-        // in the color of the error while a live run panicked
-        int marked = 0;
-        Color mark_color = args->palette->error;
-        if (cellul.eq(&(CatenaFinitaCfg){.src = tools[at].name, .other = "problems", .cap = 32ULL}))
-        {
-            marked = args->side_menu_read->problems_marked;
-        }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = tools[at].name, .other = "runs", .cap = 32ULL}))
-        {
-            marked = args->side_menu_read->runs_live != 0u;
-            mark_color = (args->side_menu_read->runs_panicked != 0u) ? args->palette->error : args->palette->signal;
-        }
+        // the mark of a tool, a dot at the top right corner of the button. The mark of an error is over the other
+        const int failed = (args->side_menu_read->marks_error & (1u << at)) != 0u;
+        const int marked = failed || ((args->side_menu_read->marks_signal & (1u << at)) != 0u);
+        const Color mark_color = failed ? args->palette->error : args->palette->signal;
         if (marked)
         {
             const int mark =
@@ -310,7 +308,7 @@ void side_menu_draw(const SideMenuFrameRasterCfg *args)
                        .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = dot, .other = on),
                        .radius = (unsigned int)(mark / 2), .color = mark_color);
         }
-        EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = args->buttons, .raster = args->raster,
-                   .tool = at, .x = cells[at].x, .y = cells[at].y, .time_ms = args->time_ms, .clip = pane);
+        EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = &s_buttons, .raster = args->raster, .tool = at,
+                   .x = cells[at].x, .y = cells[at].y, .time_ms = args->time_ms, .clip = pane);
     }
 }

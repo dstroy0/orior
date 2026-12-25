@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_quick.c: the quick open's box near the top of the work. It holds the field with the typed text and its caret, and
 // the rows as the CLI lists them under it. The box passes each key, text, press and wheel to the CLI's quick open
+#include "gui_hits.h"
 #include "quick.h"
 
 #include "../../../includes/command_line/command_line_base.h"
@@ -290,11 +291,11 @@ unsigned int gui_quick_hit(const GuiQuickCfg *args)
     {
         // a pixel inside the rows is on a row that is not negative
         *args->index_out = view.scroll + (unsigned int)((args->y - layout.rows.y) / layout.row_height);
-        return WINDOW_HIT_QUICK_ROW;
+        return GUI_HIT_QUICK_ROW;
     }
     return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = layout.box, .x = args->x, .y = args->y)
-               ? WINDOW_HIT_QUICK_BOX
-               : WINDOW_HIT_QUICK_OUTSIDE;
+               ? GUI_HIT_QUICK_BOX
+               : GUI_HIT_QUICK_OUTSIDE;
 }
 
 int gui_quick_key(const GuiQuickCfg *args)

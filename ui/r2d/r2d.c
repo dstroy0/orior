@@ -38,7 +38,6 @@
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
-#include "../../includes/window/reader_bar.h"
 #include "../../includes/window/statusbar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
@@ -1750,7 +1749,7 @@ static void r2d_menus_ticked(const R2dCfg *args)
 
 // The toolbar of r2d, a row under the titles of the bar. Play, Pause and Step stand at its middle, as in
 // the Unity editor. The row is that of the reader's toolbar of tab, and the shape copies its drawing
-// (includes/window/reader_bar.c).
+// (ui/gui/src/reader_bar.c).
 //
 // Each button runs its command of the menus. Play and Pause are lit while they are on, and a button of no use now shows
 // faded. A game plays its world, and a skeleton plays its animation. A pause of a skeleton keeps the way that the
@@ -1854,7 +1853,7 @@ static void r2d_toolbar_drawn(const R2dCfg *args)
     const unsigned int radius =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = frame->scale);
     const unsigned int icon_side = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                            .pixels = WINDOW_READER_BAR_ICON, .scale = frame->scale);
+                                                            .pixels = R2D_TOOLBAR_ICON, .scale = frame->scale);
     for (unsigned int at = 0u; at < TOOLBAR_BUTTONS; at += 1u)
     {
         const Rect button = r2d_toolbar_button(frame, at);

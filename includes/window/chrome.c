@@ -11,14 +11,18 @@
 
 // The lattice's ground under the base. Then the base that the last whole frame put down, and whether it holds that
 // base. A frame of changes alone copies its part of the base from there, because the lattice and the grounds change
-// only with a whole frame. Last, the wordmark and the raster under its name. A program has one chrome. Each call of
-// this file reads and writes them
+// only with a whole frame.
+//
+// Then the wordmark and the raster under its name. Last, the beads of the tools of the bar and of the controls. A
+// program has one chrome. Each call of this file reads and writes them
 typedef struct
 {
     Background ground;
     Raster base_kept;
     int base_whole;
     Wordmark wordmark;
+    Buttons top_menu_buttons;
+    Buttons controls_buttons;
 } ChromeState;
 
 static ChromeState s_chrome;
@@ -92,12 +96,12 @@ EMBED_INLINE void chrome_base_retain(const ChromeCtx *args)
 // whether a bead of the strip, the bar, the controls or `buttons_more_read` moves at `time_ms`
 EMBED_INLINE int chrome_beads_moving(const WindowChromeCfg *args)
 {
-    const WindowChrome *const chrome = args->chrome_read;
-    return (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &chrome->side_menu.buttons,
+    return (EMBED_CALL(window_buttons.end_ms, ButtonsCfg,
+                       .buttons_read = EMBED_CALL(window_side_menu.buttons, SideMenuCfg),
                        .time_ms = args->time_ms) != 0ULL) ||
-           (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &chrome->top_menu_buttons,
+           (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &s_chrome.top_menu_buttons,
                        .time_ms = args->time_ms) != 0ULL) ||
-           (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &chrome->controls_buttons,
+           (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &s_chrome.controls_buttons,
                        .time_ms = args->time_ms) != 0ULL) ||
            ((args->buttons_more_read != NULL) &&
             (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = args->buttons_more_read,
@@ -122,6 +126,8 @@ int window_chrome_begin(const WindowChromeCfg *args)
     chrome->side_menu.tools = args->tools;
     chrome->side_menu.tools_count = args->tools_count;
     chrome->top_menu_tool_pointed = TOP_MENU_TOOL_NONE;
+    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_chrome.top_menu_buttons);
+    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_chrome.controls_buttons);
     EMBED_CALL(window_sides.init, SidesCfg, .sides = &chrome->sides);
     EMBED_CALL(window_docks.init, DocksCfg, .docks = &chrome->docks);
     EMBED_CALL(autohide_still_table.init, AutohideStillCfg, .claim = &chrome->claim, .now_ms = args->time_ms);
@@ -148,8 +154,8 @@ void window_chrome_end(const WindowChromeCfg *args)
     s_chrome.wordmark.under.height = 0u;
     s_chrome.wordmark.created_em = 0u;
     s_chrome.wordmark.positioned_width = 0u;
-    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &chrome->top_menu_buttons);
-    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &chrome->controls_buttons);
+    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_chrome.top_menu_buttons);
+    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_chrome.controls_buttons);
     EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &s_chrome.ground, .now_ms = args->time_ms);
     chrome->stages.stage = NULL;
     chrome->stages.count = 0u;
@@ -567,14 +573,13 @@ void window_chrome_parts(const WindowChromeCfg *args)
     // the parts about the work, each on its pane: the strip, the bar with its title, its tools and the controls, and
     // the status bar
     EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = raster, .palette = palette,
-               .frame = frame, .side_menu_read = &chrome->side_menu, .buttons = &chrome->side_menu.buttons,
-               .time_ms = args->time_ms);
+               .frame = frame, .side_menu_read = &chrome->side_menu, .time_ms = args->time_ms);
     EMBED_CALL(top_menu_raster.draw, TopMenuRasterCfg, .raster = raster, .palette = palette, .frame = frame,
                .title = (args->title != NULL) ? args->title : "", .tool_list = args->top_tools,
-               .buttons = &chrome->top_menu_buttons, .time_ms = args->time_ms, .pointed = chrome->top_menu_tool_pointed,
-               .marked = args->marked);
+               .buttons = &s_chrome.top_menu_buttons, .time_ms = args->time_ms,
+               .pointed = chrome->top_menu_tool_pointed, .marked = args->marked);
     EMBED_CALL(controls_raster.draw, ControlsRasterCfg, .raster = raster, .palette = palette, .frame = frame,
-               .buttons = &chrome->controls_buttons, .time_ms = args->time_ms);
+               .buttons = &s_chrome.controls_buttons, .time_ms = args->time_ms);
     if (args->status != NULL)
     {
         EMBED_CALL(window_statusbar_status.draw, WindowStatusbarStatusCfg, .raster = raster, .palette = palette,
@@ -741,7 +746,7 @@ unsigned int window_chrome_press(const WindowChromeCfg *args)
             EMBED_CALL(window_controls.hit, ControlsCfg, .frame = args->frame_read, .x = args->x, .y = args->y);
         if (control < WINDOW_CONTROLS)
         {
-            EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &chrome->controls_buttons, .tool = control,
+            EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &s_chrome.controls_buttons, .tool = control,
                        .time_ms = args->time_ms);
             chrome->buttons_moving = 1;
         }
@@ -753,6 +758,14 @@ void window_chrome_tool_press(const WindowChromeCfg *args)
 {
     EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &args->chrome->side_menu,
                .frame = args->frame_read, .at = args->at, .time_ms = args->time_ms);
+    args->chrome->buttons_moving = 1;
+}
+
+void window_chrome_top_tool_press(const WindowChromeCfg *args)
+{
+    // the place of a tool of the bar is not negative
+    EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &s_chrome.top_menu_buttons,
+               .tool = (unsigned int)args->at, .time_ms = args->time_ms);
     args->chrome->buttons_moving = 1;
 }
 
@@ -806,8 +819,8 @@ void window_chrome_release(const WindowChromeCfg *args)
     // a bead let go springs back where a press flattened it
     EMBED_CALL(side_menu_frame_x.release, SideMenuFrameXCfg, .side_menu = &chrome->side_menu, .frame = args->frame_read,
                .time_ms = args->time_ms);
-    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &chrome->top_menu_buttons, .time_ms = args->time_ms);
-    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &chrome->controls_buttons, .time_ms = args->time_ms);
+    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &s_chrome.top_menu_buttons, .time_ms = args->time_ms);
+    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &s_chrome.controls_buttons, .time_ms = args->time_ms);
     if (args->buttons_more != NULL)
     {
         EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = args->buttons_more, .time_ms = args->time_ms);

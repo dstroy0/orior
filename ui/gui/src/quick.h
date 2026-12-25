@@ -14,6 +14,7 @@
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/editor/quick.h"
 #include "embed_dispatch_layout.h"
+#include "gui_hits.h"
 #include "thread.h"
 
 typedef struct GuiQuickCfg GuiQuickCfg;
@@ -46,7 +47,7 @@ unsigned int gui_quick_displayed(const GuiQuickCfg *args);
 // it is negative
 void gui_quick_draw(const GuiQuickCfg *args);
 // what the pixel at x, y is on while the box is open, with the row's place into `index_out`. That is
-// WINDOW_HIT_QUICK_ROW, WINDOW_HIT_QUICK_BOX or WINDOW_HIT_QUICK_OUTSIDE, or WINDOW_HIT_NONE while it is not open
+// GUI_HIT_QUICK_ROW, GUI_HIT_QUICK_BOX or GUI_HIT_QUICK_OUTSIDE, or WINDOW_HIT_NONE while it is not open
 unsigned int gui_quick_hit(const GuiQuickCfg *args);
 // the key `name` for the tree at `root` and the shown view under `key` at `now_ms`. While the box is open, Up and Down
 // step the chosen row, and PageUp and PageDown step GUI_QUICK_PAGE rows. Enter chooses it into `choice_out`, Escape

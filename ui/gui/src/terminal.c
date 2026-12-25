@@ -5,6 +5,7 @@
 // the row times the height of a row
 #include "terminal.h"
 #include "embed_types.h"
+#include "gui_hits.h"
 
 #include "../../../includes/glass/glass.h"
 
@@ -246,7 +247,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
                 EMBED_CALL(terminal_cell, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
                            .view = view, .x = args->x, .y = args->y, .row = args->row, .column = args->column);
             }
-            return WINDOW_HIT_TERMINAL;
+            return GUI_HIT_TERMINAL;
         }
     }
     for (unsigned int at = 0u; at < 2u; at += 1u)
@@ -255,7 +256,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
                        .rect = EMBED_CALL(terminal_tool, TerminalCtx, .frame = args->frame, .at = at), .x = args->x,
                        .y = args->y))
         {
-            return (at == 0u) ? WINDOW_HIT_TERMINAL_NEW : WINDOW_HIT_TERMINAL_SPLIT;
+            return (at == 0u) ? GUI_HIT_TERMINAL_NEW : GUI_HIT_TERMINAL_SPLIT;
         }
     }
     for (unsigned int at = 0u; at < panel->tabs; at += 1u)
@@ -267,11 +268,11 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
         {
             *args->index = at;
             return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = close, .x = args->x, .y = args->y)
-                       ? WINDOW_HIT_TERMINAL_TAB_CLOSE
-                       : WINDOW_HIT_TERMINAL_TAB;
+                       ? GUI_HIT_TERMINAL_TAB_CLOSE
+                       : GUI_HIT_TERMINAL_TAB;
         }
     }
-    return WINDOW_HIT_TERMINAL_PANEL;
+    return GUI_HIT_TERMINAL_PANEL;
 }
 
 // the side_menu inside `place`: each tab, the tab on show on the ground with the signal under it, and the two tools.

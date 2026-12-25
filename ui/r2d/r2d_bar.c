@@ -30,7 +30,6 @@
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
-#include "../../includes/window/reader_bar.h"
 #include "../../includes/window/statusbar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
@@ -207,10 +206,10 @@ unsigned int r2d_toolbar_place(const char *command)
 // the rectangle of the button `at`. The three stand side by side at the middle of the window
 Rect r2d_toolbar_button(const WindowFrame *frame, unsigned int at)
 {
-    const int side = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_BUTTON,
-                                .scale = frame->scale);
+    const int side =
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = R2D_TOOLBAR_BUTTON, .scale = frame->scale);
     const int gap =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WINDOW_READER_BAR_GAP, .scale = frame->scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = R2D_TOOLBAR_GAP, .scale = frame->scale);
     const int buttons = (int)TOOLBAR_BUTTONS;
     const int start = ((int)frame->width - (buttons * side) - ((buttons - 1) * gap)) / 2;
     // a place among the buttons is far inside what an int represents

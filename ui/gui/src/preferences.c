@@ -61,11 +61,13 @@ typedef struct
     unsigned int total;
     unsigned int in_view;
     int rows;
-    Buttons *buttons;
     unsigned long long time_ms;
     int chosen;
     int scale;
 } PreferencesCtx;
+
+// the beads of the tabs, as the program has one Preferences
+static Buttons s_buttons;
 
 // the bits of the corners a rectangle rounds: every corner, and the top two alone
 #define PREFERENCES_CORNERS_ALL 15u
@@ -87,7 +89,7 @@ void gui_preferences_init(const GuiPreferencesSizeCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->preferences, .val = 0, .bytes = sizeof(*args->preferences)});
     args->preferences->pointer_x = -1;
     args->preferences->pointer_y = -1;
-    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &args->preferences->buttons);
+    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_buttons);
 }
 
 void gui_preferences_palettes_clear(const GuiPreferencesSizeCfg *args)
@@ -1043,7 +1045,7 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
                 EMBED_CALL(preferences_section_show, PreferencesCtx, .preferences_out = args->preferences,
                            .section = section);
             }
-            EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &args->preferences->buttons, .tool = section,
+            EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &s_buttons, .tool = section,
                        .time_ms = args->time_ms);
             return 1;
         }
@@ -1184,7 +1186,7 @@ int gui_preferences_release(const GuiPreferencesPaletteChangeCfg *args)
     const int held = args->preferences->sliding || args->preferences->scrolling;
     args->preferences->sliding = 0;
     args->preferences->scrolling = 0;
-    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &args->preferences->buttons, .time_ms = args->time_ms);
+    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &s_buttons, .time_ms = args->time_ms);
     return held;
 }
 
@@ -1877,16 +1879,12 @@ EMBED_INLINE void preferences_close_draw(const PreferencesCtx *args)
 }
 
 // The tabs' beads of water in the tabs' own shape, one over each tab as the main window's buttons have theirs. The code
-// draws them as their presses are at `time_ms`, none where the caller passes in no buttons. The code lays out the atlas
+// draws them as their presses are at `time_ms`. The code lays out the atlas
 // for the widest tab, and each tab's bead has its own width. The window's own lights light it: the key light over the
 // sheet's top left corner. A tab's frames bake the first time the code draws it
 EMBED_INLINE void preferences_tabs_beads_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const tabs = args->preferences;
-    if (args->buttons == NULL)
-    {
-        return;
-    }
     const int scale = tabs->scale;
     const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_PAD, .scale = scale);
     const int reach = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_REACH, .scale = scale);
@@ -1915,7 +1913,7 @@ EMBED_INLINE void preferences_tabs_beads_draw(const PreferencesCtx *args)
                                   .tools = GUI_PREFERENCES_SECTIONS};
     unsigned char *const span = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_TAB_BEADS, .segment = 0u,
                                            .bytes = buttons_bake_table.bytes(&sizes));
-    if (!EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = args->buttons, .palette = args->palette,
+    if (!EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = &s_buttons, .palette = args->palette,
                     .width = sizes.width, .height = sizes.height, .pad = sizes.pad, .reach = sizes.reach,
                     .shape = BEAD_SHAPE_TAB, .radius = (unsigned int)radius, .cells = cells, .tools = sizes.tools,
                     .lights = lights, .light_count = light_count, .pixels = (Color *)(void *)span))
@@ -1924,10 +1922,16 @@ EMBED_INLINE void preferences_tabs_beads_draw(const PreferencesCtx *args)
     }
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
-        EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = args->buttons, .raster = args->raster,
+        EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = &s_buttons, .raster = args->raster,
                    .tool = section, .x = cells[section].x, .y = cells[section].y, .time_ms = args->time_ms,
                    .clip = args->clip);
     }
+}
+
+const Buttons *gui_preferences_buttons(const GuiPreferencesPaletteValuesCfg *args)
+{
+    (void)args;
+    return &s_buttons;
 }
 
 void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
@@ -2018,8 +2022,8 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
             .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = command_line_message(s_sections[section])),
             .color = displayed ? palette->text : palette->text_2, .clip = clip);
     }
-    EMBED_CALL(preferences_tabs_beads_draw, PreferencesCtx, .preferences = tabs, .buttons = args->buttons,
-               .raster = raster, .palette = palette, .clip = clip, .time_ms = args->time_ms);
+    EMBED_CALL(preferences_tabs_beads_draw, PreferencesCtx, .preferences = tabs, .raster = raster, .palette = palette,
+               .clip = clip, .time_ms = args->time_ms);
     EMBED_CALL(preferences_close_draw, PreferencesCtx, .preferences = tabs, .raster = raster, .palette = palette);
     if (args->preferences_read->section == GUI_PREFERENCES_COLORS)
     {

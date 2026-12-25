@@ -244,7 +244,6 @@ typedef struct WindowWindow
     // The chosen theme's image as a raster in the window's block, at most the largest monitor's size. Then the path
     // that its pixels come from, empty where the raster holds none
     int system_scale;
-    Buttons tab_buttons;
     const char *title;
     int editing;
     // whether another window of the system has the keys: the caret stands still and sets no deadline while it does

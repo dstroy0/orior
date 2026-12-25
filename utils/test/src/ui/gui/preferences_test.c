@@ -645,13 +645,16 @@ int program_main(int word_count, char **words)
                          .y = colors_name.y + 3, .change = &change, .time_ms = 7000ULL) &&
                   (preferences.section == GUI_PREFERENCES_COLORS),
               "a press on a section's name shows it");
-    cli_check(preferences.buttons.pressed == GUI_PREFERENCES_COLORS, "and sinks its tab's bead");
+    cli_check(EMBED_CALL(gui_preferences_beads.read, GuiPreferencesPaletteValuesCfg)->pressed == GUI_PREFERENCES_COLORS,
+              "and sinks its tab's bead");
     (void)EMBED_CALL(gui_preferences_palette_change.release, GuiPreferencesPaletteChangeCfg,
                      .preferences = &preferences, .palette = palette, .x = colors_name.x + 3, .y = colors_name.y + 3,
                      .change = &change, .time_ms = 7100ULL);
-    cli_check((preferences.buttons.pressed == BEAD_TOOLS_MAX) &&
-                  (preferences.buttons.press[GUI_PREFERENCES_COLORS].to == FIXED_ONE),
-              "the press let go springs the bead back");
+    cli_check(
+        (EMBED_CALL(gui_preferences_beads.read, GuiPreferencesPaletteValuesCfg)->pressed == BEAD_TOOLS_MAX) &&
+            (EMBED_CALL(gui_preferences_beads.read, GuiPreferencesPaletteValuesCfg)->press[GUI_PREFERENCES_COLORS].to ==
+             FIXED_ONE),
+        "the press let go springs the bead back");
 
     // the palettes' list at the grid's left: Window and each language plugin named, a row a palette. The one chosen
     // gives the grid its colors, a plugin's tokens alone from the first the window passes in

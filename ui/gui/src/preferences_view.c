@@ -9,7 +9,8 @@
 #include "preferences_view_internal.h"
 
 // The raster that the window of Preferences draws into, its lattice, and the two rasters that the lattice paints. The
-// lattice keeps the places of its two rasters. Thus the four stay together. Each call of this file reads and writes them
+// lattice keeps the places of its two rasters. Thus the four stay together. Each call of this file reads and writes
+// them
 typedef struct
 {
     Raster raster;
@@ -335,7 +336,8 @@ void gui_preferences_view_tick(const GuiPreferencesViewCfg *args)
     GuiPreferencesView *const view = args->view;
     // the tabs' beads draw every frame while a press or a release runs, and once more as they come to rest
     const int tab_beads_moving =
-        EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &view->preferences.buttons,
+        EMBED_CALL(window_buttons.end_ms, ButtonsCfg,
+                   .buttons_read = EMBED_CALL(gui_preferences_beads.read, GuiPreferencesPaletteValuesCfg),
                    .time_ms = clock_milliseconds()) != 0ULL;
     const int painted = EMBED_CALL(window_ground.tick, WindowGroundCfg, .palette = &view->palette_own->colors,
                                    .ground = &s_preferences_window.ground);
@@ -358,10 +360,10 @@ void gui_preferences_view_draw(const GuiPreferencesViewCfg *args)
     const int positioned = s_preferences_window.ground.positioned && (ground->pixels != NULL) &&
                            (ground->width == s_preferences_window.raster.width) &&
                            (ground->height == s_preferences_window.raster.height);
-    EMBED_CALL(
-        gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &view->preferences,
-        .raster = &s_preferences_window.raster, .palette = gui_preferences_view_palette(args), .values = &view->values,
-        .ground = positioned ? ground : NULL, .buttons = &view->preferences.buttons, .time_ms = clock_milliseconds());
+    EMBED_CALL(gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg,
+               .preferences_read = &view->preferences, .raster = &s_preferences_window.raster,
+               .palette = gui_preferences_view_palette(args), .values = &view->values,
+               .ground = positioned ? ground : NULL, .time_ms = clock_milliseconds());
 }
 
 // The rasters point at nothing, and no draw or paint reads them. The pages of their parts go back. The lattice keeps

@@ -17,6 +17,7 @@
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
 #include "embed_dispatch_layout.h"
+#include "gui_hits.h"
 #include "thread.h"
 
 typedef struct GuiTerminalCfg GuiTerminalCfg;
@@ -62,10 +63,10 @@ typedef struct
 // The columns and rows the pane `view` shows, 0 the one on display and 1 the one beside it, into `columns` and `rows`.
 // There are two of each at the least. Returns 1, or 0 where the panel is not open or the view not on display
 int gui_terminal_size(const GuiTerminalCfg *args);
-// What the pixel at x, y is on in the panel. WINDOW_HIT_TERMINAL comes with the pane into `index`, and the row and the
-// column whose left edge the pixel is nearest into `row` and `column`. WINDOW_HIT_TERMINAL_TAB or
-// WINDOW_HIT_TERMINAL_TAB_CLOSE comes with the tab. Then WINDOW_HIT_TERMINAL_NEW or WINDOW_HIT_TERMINAL_SPLIT, and
-// WINDOW_HIT_TERMINAL_PANEL on none of these. WINDOW_HIT_NONE is outside the panel, or where it is not open
+// What the pixel at x, y is on in the panel. GUI_HIT_TERMINAL comes with the pane into `index`, and the row and the
+// column whose left edge the pixel is nearest into `row` and `column`. GUI_HIT_TERMINAL_TAB or
+// GUI_HIT_TERMINAL_TAB_CLOSE comes with the tab. Then GUI_HIT_TERMINAL_NEW or GUI_HIT_TERMINAL_SPLIT, and
+// GUI_HIT_TERMINAL_PANEL on none of these. WINDOW_HIT_NONE is outside the panel, or where it is not open
 unsigned int gui_terminal_hit(const GuiTerminalCfg *args);
 // The row and the column of the pane `view` the pixel at x, y is nearest, into `row` and `column`. A pixel outside the
 // pane takes the nearest of its rows and columns. Returns 1, or 0 where the pane is not on display

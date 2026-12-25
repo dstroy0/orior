@@ -28,7 +28,8 @@ typedef struct WindowChromeCfg WindowChromeCfg;
 //
 // Then the claim, and whether its slides or the beads ran at the last tick. Then the stages of the movement, the stage
 // on show, NULL at rest, and whether the next layout sets out the stages again. Then the strip, the side pane and the
-// terminal panel's arrival. Then the bar's beads, the bar's tool under the pointer, and the controls' beads.
+// terminal panel's arrival. Then the bar's tool under the pointer. chrome.c keeps the beads of the bar and the
+// controls.
 //
 // Then less motion as the system and the settings ask it, with the two together. Then whether the window is off the
 // screen, and whether the lattice stands still at the reader's wish. Then whether the claim takes the edges while the
@@ -49,9 +50,7 @@ typedef struct
     SideMenu side_menu;
     Sides sides;
     Docks docks;
-    Buttons top_menu_buttons;
     unsigned int top_menu_tool_pointed;
-    Buttons controls_buttons;
     int motion_system;
     int motion_saved;
     int motion_still;
@@ -148,6 +147,8 @@ int window_chrome_top_band(const WindowChromeCfg *args);
 unsigned int window_chrome_press(const WindowChromeCfg *args);
 // a press on the strip's tool `at` flattens its bead
 void window_chrome_tool_press(const WindowChromeCfg *args);
+// a press on the bar's tool `at` flattens its bead
+void window_chrome_top_tool_press(const WindowChromeCfg *args);
 // A move of the pointer to `x`, `y` at the menu's state `menu_open`: the claim, the strip and the side pane follow it.
 // The bits of WINDOW_CHROME_OWED and WINDOW_CHROME_SIDES
 unsigned int window_chrome_move(const WindowChromeCfg *args);
@@ -246,6 +247,15 @@ EMBED_TABLE_STORAGE WindowChromeNs window_chrome EMBED_UNUSED = {
     .move = window_chrome_move,
     .leave = window_chrome_leave,
     .release = window_chrome_release,
+};
+
+typedef struct
+{
+    void (*tool_press)(const WindowChromeCfg *args);
+} WindowChromeTopMenuNs;
+EMBED_TABLE_LAYOUT(WindowChromeTopMenuNs, tool_press);
+EMBED_TABLE_STORAGE WindowChromeTopMenuNs window_chrome_top_menu EMBED_UNUSED = {
+    .tool_press = window_chrome_top_tool_press,
 };
 
 typedef struct

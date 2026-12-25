@@ -32,7 +32,6 @@
 #include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
-#include "../../includes/window/reader_bar.h"
 #include "../../includes/window/statusbar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
@@ -53,6 +52,11 @@
 #include "view/projectview.h"
 #include "view/skeletonview.h"
 #include "view/viewpanels.h"
+
+// a button of the toolbar, the gap after it and its icon, in the pixels of the page
+#define R2D_TOOLBAR_BUTTON 26
+#define R2D_TOOLBAR_GAP 4
+#define R2D_TOOLBAR_ICON 16
 
 // the buttons, from the left
 #define TOOLBAR_PLAY 0u

@@ -46,9 +46,9 @@ int program_main(int word_count, char **words)
     // the check's side_menu holds the window's tools, as the window gives them as it begins
     side_menu.tools = cli_view_tools;
     side_menu.tools_count = cli_view_tools_count;
-    cli_check((side_menu.pointed == SIDE_MENU_NONE) && (side_menu.buttons.pressed == BEAD_TOOLS_MAX) &&
-                  (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &side_menu.buttons, .time_ms = 0ULL) ==
-                   0ULL),
+    const Buttons *const beads = EMBED_CALL(window_side_menu.buttons, SideMenuCfg);
+    cli_check((side_menu.pointed == SIDE_MENU_NONE) && (beads->pressed == BEAD_TOOLS_MAX) &&
+                  (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = beads, .time_ms = 0ULL) == 0ULL),
               "a side_menu starts with no tool pointed and its beads at rest");
     const unsigned int explorer = tool_at("explorer");
     const unsigned int search = tool_at("search");
@@ -72,25 +72,24 @@ int program_main(int word_count, char **words)
 
     EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame,
                .at = (int)explorer, .time_ms = 1000ULL);
-    cli_check((side_menu.buttons.pressed == explorer) && (side_menu.buttons.press[explorer].to == 2 * FIXED_ONE) &&
-                  (side_menu.buttons.press[search].to == FIXED_ONE),
+    cli_check((beads->pressed == explorer) && (beads->press[explorer].to == 2 * FIXED_ONE) &&
+                  (beads->press[search].to == FIXED_ONE),
               "a press on a tool flattens that tool's bead alone");
     EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame, .at = (int)search,
                .time_ms = 1050ULL);
-    cli_check((side_menu.buttons.pressed == search) && (side_menu.buttons.press[explorer].to == FIXED_ONE) &&
-                  (side_menu.buttons.press[search].to == 2 * FIXED_ONE),
+    cli_check((beads->pressed == search) && (beads->press[explorer].to == FIXED_ONE) &&
+                  (beads->press[search].to == 2 * FIXED_ONE),
               "a press on another tool lets the first go");
     EMBED_CALL(side_menu_frame_x.release, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame,
                .time_ms = 1100ULL);
-    cli_check((side_menu.buttons.pressed == BEAD_TOOLS_MAX) && (side_menu.buttons.press[search].to == FIXED_ONE) &&
-                  (side_menu.buttons.press[search].curve == CURVE_BEAD),
+    cli_check((beads->pressed == BEAD_TOOLS_MAX) && (beads->press[search].to == FIXED_ONE) &&
+                  (beads->press[search].curve == CURVE_BEAD),
               "the release springs the pressed bead back");
-    cli_check(EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &side_menu.buttons, .time_ms = 1100ULL) ==
-                  0ULL,
+    cli_check(EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = beads, .time_ms = 1100ULL) == 0ULL,
               "the beads' end is 0 before the atlas is arranged, the side_menu not yet drawn");
     EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame,
                .at = SIDE_MENU_NONE, .time_ms = 1200ULL);
-    cli_check(side_menu.buttons.pressed == BEAD_TOOLS_MAX, "a press past the tools does nothing");
+    cli_check(beads->pressed == BEAD_TOOLS_MAX, "a press past the tools does nothing");
 
     // the side_menu drawn positions the atlas out for every tool at its place and bakes the frame that it draws of
     // every tool
@@ -102,21 +101,21 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = palette->background_fill);
     EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = &raster, .palette = palette,
-               .frame = &frame, .side_menu_read = &side_menu, .buttons = &side_menu.buttons, .time_ms = 3000ULL);
+               .frame = &frame, .side_menu_read = &side_menu, .time_ms = 3000ULL);
     const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_PAD, .scale = frame.scale);
-    cli_check(side_menu.buttons.atlas.made && (side_menu.buttons.atlas.tools == cli_view_tools_count) &&
-                  (side_menu.buttons.atlas.width == (unsigned int)SIDE_MENU_BUTTON) &&
-                  (side_menu.buttons.atlas.origin[explorer].y == explorer_button.y - pad),
+    cli_check(beads->atlas.made && (beads->atlas.tools == cli_view_tools_count) &&
+                  (beads->atlas.width == (unsigned int)SIDE_MENU_BUTTON) &&
+                  (beads->atlas.origin[explorer].y == explorer_button.y - pad),
               "the side_menu drawn positions the atlas out for every tool at its place");
     unsigned int unbaked = 0u;
     for (unsigned int tool = 0u; tool < cli_view_tools_count; tool += 1u)
     {
-        unbaked += (side_menu.buttons.atlas.baked[tool] == 0u) ? 1u : 0u;
+        unbaked += (beads->atlas.baked[tool] == 0u) ? 1u : 0u;
     }
     cli_check(unbaked == 0u, "and bakes the frame that it draws of every tool");
     EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame, .at = (int)search,
                .time_ms = 4000ULL);
-    cli_check(EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &side_menu.buttons, .time_ms = 4000ULL) ==
+    cli_check(EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = beads, .time_ms = 4000ULL) ==
                   4000ULL + BUTTONS_PRESS_MS,
               "a press on a drawn side_menu runs its bead to the press's end");
     EMBED_CALL(window_block_size.free, BlockSizeCfg);

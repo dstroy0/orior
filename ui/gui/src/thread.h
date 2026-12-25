@@ -12,11 +12,11 @@
 #include "../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../includes/pool/pool.h"
 #include "../../../includes/raster/raster.h"
-#include "../../../includes/window/hits.h"
 #include "../../../includes/window/input_event.h"
 #include "../../../includes/window_thread/window_thread_calls.h"
 #include "embed_atomic.h"
 #include "embed_ticket_ring.h"
+#include "gui_hits.h"
 #include "memoria_anularis/memoria_anularis.h"
 
 // what the system's thread passes the view in the event ring. A resize goes in a record of its own, apart from them:

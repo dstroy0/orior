@@ -25,7 +25,6 @@
 #include "../../../../../includes/terminal/terminal_tabs.h"
 #include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/controls.h"
-#include "../../../../../includes/window/reader_bar.h"
 #include "../../../../../includes/window/top_menu.h"
 #include "../../../../../includes/window/work.h"
 #include "../../../../../ui/cli/src/builds/builds.h"
@@ -51,6 +50,7 @@
 #include "../../../../../ui/gui/src/dialog_window.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/floated_raster.h"
+#include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
 #include "../../../../../ui/gui/src/run.h"
 #include "../../../../../ui/gui/src/theme_image.h"
@@ -2962,10 +2962,10 @@ static void reader_menus_checked(void)
                   (frame->reader_bar.y == frame->top_menu.y + frame->top_menu.height) &&
                   (frame->work.y >= frame->reader_bar.y + frame->reader_bar.height),
               "the toolbar's row shows under the bar's titles, and the work starts under it");
-    const Rect button = EMBED_CALL(window_reader_bar.button, WindowReaderBarCfg, .frame = frame, .at = 0u);
+    const Rect button = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = frame, .at = 0u);
     cli_check((button.width > 0) &&
-                  (EMBED_CALL(window_reader_bar.hit, WindowReaderBarCfg, .frame = frame,
-                              .x = button.x + (button.width / 2), .y = button.y + (button.height / 2)) == 0u),
+                  (EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = frame, .x = button.x + (button.width / 2),
+                              .y = button.y + (button.height / 2)) == 0u),
               "a press on the row's button finds its item");
     cli_check(asked("toolbar", "off") && !frame->reader_bar_shown && (frame->reader_bar.height == 0) &&
                   asked("toolbar", "on") && frame->reader_bar_shown,

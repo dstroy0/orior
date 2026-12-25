@@ -32,7 +32,6 @@
 #include "../../../includes/window/lights.h"
 #include "../../../includes/window/menubar.h"
 #include "../../../includes/window/pages.h"
-#include "../../../includes/window/reader_bar.h"
 #include "../../../includes/window/statusbar.h"
 #include "../../../includes/window/top_menu.h"
 #include "../../../includes/window/window_ground.h"
@@ -94,6 +93,7 @@
 #include "diffview.h"
 #include "explorer.h"
 #include "git.h"
+#include "gui_hits.h"
 #include "gutter.h"
 #include "hover.h"
 #include "mergeview.h"
@@ -102,6 +102,7 @@
 #include "preview.h"
 #include "printform.h"
 #include "quick.h"
+#include "reader_bar.h"
 #include "reference_peek.h"
 #include "reviewview.h"
 #include "run.h"
@@ -132,33 +133,33 @@ void window_hit_read(const GuiWindowCtx *args)
     input->y = y;
     if (EMBED_CALL(gui_suggest.row_at, GuiSuggestCfg, .x = x, .y = y, .at = &input->index))
     {
-        input->hit = WINDOW_HIT_SUGGEST_ROW;
+        input->hit = GUI_HIT_SUGGEST_ROW;
         return;
     }
     if (EMBED_CALL(gui_suggest.holds, GuiSuggestCfg, .x = x, .y = y))
     {
-        input->hit = WINDOW_HIT_SUGGEST_LIST;
+        input->hit = GUI_HIT_SUGGEST_LIST;
         return;
     }
     if (EMBED_CALL(gui_hover.holds, GuiHoverCfg, .x = x, .y = y))
     {
-        input->hit = WINDOW_HIT_HOVER_BOX;
+        input->hit = GUI_HIT_HOVER_BOX;
         return;
     }
     if (EMBED_CALL(gui_signature.holds, GuiSignatureCfg, .x = x, .y = y))
     {
-        input->hit = WINDOW_HIT_SIGNATURE_BOX;
+        input->hit = GUI_HIT_SIGNATURE_BOX;
         return;
     }
     if (EMBED_CALL(gui_change_peek.hit, GuiChangePeekCfg, .x = x, .y = y, .action_out = &input->index))
     {
-        input->hit = WINDOW_HIT_CHANGE_PEEK;
+        input->hit = GUI_HIT_CHANGE_PEEK;
         return;
     }
     if (EMBED_CALL(gui_reference_peek.hit, GuiReferencePeekCfg, .x = x, .y = y, .action_out = &input->level,
                    .row_out = &input->index))
     {
-        input->hit = WINDOW_HIT_REFERENCE_PEEK;
+        input->hit = GUI_HIT_REFERENCE_PEEK;
         return;
     }
     input->hit =
@@ -172,14 +173,14 @@ void window_hit_read(const GuiWindowCtx *args)
     input->index = EMBED_CALL(window_top_menu.tools_hit, TopMenuCfg, .frame = &window->frame, .x = x, .y = y);
     if (input->index < window->frame.top_menu_tools_count)
     {
-        input->hit = WINDOW_HIT_BAR_TOOL;
+        input->hit = GUI_HIT_BAR_TOOL;
         return;
     }
     // a button of the reader's toolbar, in its row under the titles
-    input->index = EMBED_CALL(window_reader_bar.hit, WindowReaderBarCfg, .frame = &window->frame, .x = x, .y = y);
+    input->index = EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = &window->frame, .x = x, .y = y);
     if (input->index < EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u))
     {
-        input->hit = WINDOW_HIT_READER_TOOL;
+        input->hit = GUI_HIT_READER_TOOL;
         return;
     }
     input->index = 0u;
@@ -187,7 +188,7 @@ void window_hit_read(const GuiWindowCtx *args)
                    .wordmark_read = EMBED_CALL(window_chrome_wordmark_table.read, WindowChromeCfg),
                    .frame = &window->frame, .x = x, .y = y, .now_ms = clock_milliseconds()))
     {
-        input->hit = WINDOW_HIT_WORDMARK;
+        input->hit = GUI_HIT_WORDMARK;
         return;
     }
     // the rest of the name's pane takes a press to no view
@@ -199,7 +200,7 @@ void window_hit_read(const GuiWindowCtx *args)
     if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &window->chrome.side_menu,
                    .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index))
     {
-        input->hit = WINDOW_HIT_TOOL;
+        input->hit = GUI_HIT_TOOL;
         return;
     }
     // the status bar takes every press on it, those on none of its pressable items to nothing
@@ -212,7 +213,7 @@ void window_hit_read(const GuiWindowCtx *args)
         if ((input->hit == WINDOW_HIT_NONE) &&
             EMBED_CALL(gui_crumbs.hit, GuiCrumbsCfg, .x = x, .y = y, .index_out = &input->index))
         {
-            input->hit = WINDOW_HIT_STATUS_CRUMB;
+            input->hit = GUI_HIT_STATUS_CRUMB;
         }
         return;
     }
@@ -233,12 +234,12 @@ void window_hit_read(const GuiWindowCtx *args)
                                   .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
-            input->hit = WINDOW_HIT_FOOT_ACTION;
+            input->hit = GUI_HIT_FOOT_ACTION;
         }
         else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = foot, .pane_number = pane_number,
                             .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
-            input->hit = WINDOW_HIT_FOOT_ROW;
+            input->hit = GUI_HIT_FOOT_ROW;
         }
         return;
     }
@@ -255,12 +256,12 @@ void window_hit_read(const GuiWindowCtx *args)
                                   .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
-            input->hit = WINDOW_HIT_PANE_ACTION;
+            input->hit = GUI_HIT_PANE_ACTION;
         }
         else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = pane_number,
                             .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
-            input->hit = WINDOW_HIT_PANE_ROW;
+            input->hit = GUI_HIT_PANE_ROW;
         }
         return;
     }
@@ -274,12 +275,12 @@ void window_hit_read(const GuiWindowCtx *args)
                                   .pane_number = GUI_PANE_DEFINITIONS, .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
-            input->hit = WINDOW_HIT_DEFINITIONS_ACTION;
+            input->hit = GUI_HIT_DEFINITIONS_ACTION;
         }
         else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS,
                             .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
-            input->hit = WINDOW_HIT_DEFINITIONS_ROW;
+            input->hit = GUI_HIT_DEFINITIONS_ROW;
         }
         return;
     }
@@ -294,12 +295,12 @@ void window_hit_read(const GuiWindowCtx *args)
                                   .frame = &window->frame, .x = x, .y = y);
         if (input->index != 0u)
         {
-            input->hit = WINDOW_HIT_RIGHT_ACTION;
+            input->hit = GUI_HIT_RIGHT_ACTION;
         }
         else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = right, .pane_number = pane_number,
                             .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
-            input->hit = WINDOW_HIT_RIGHT_ROW;
+            input->hit = GUI_HIT_RIGHT_ROW;
         }
         return;
     }
@@ -308,7 +309,7 @@ void window_hit_read(const GuiWindowCtx *args)
     if (EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .frame = &window->frame, .x = x, .y = y,
                    .at_pointer = &input->index, .closing = &closing, .grouped = &grouped))
     {
-        input->hit = grouped ? WINDOW_HIT_TAB_GROUP : (closing ? WINDOW_HIT_TAB_CLOSE : WINDOW_HIT_TAB);
+        input->hit = grouped ? GUI_HIT_TAB_GROUP : (closing ? GUI_HIT_TAB_CLOSE : GUI_HIT_TAB);
         return;
     }
     // the view over the editor takes every pixel of the editor and the map while it is there
@@ -317,13 +318,13 @@ void window_hit_read(const GuiWindowCtx *args)
                                          .frame = &window->frame, .x = x, .y = y);
     if (work != WORK_OUTSIDE)
     {
-        input->hit = WINDOW_HIT_WORK;
+        input->hit = GUI_HIT_WORK;
         input->index = work;
         return;
     }
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.preview, .x = x, .y = y))
     {
-        input->hit = WINDOW_HIT_PREVIEW;
+        input->hit = GUI_HIT_PREVIEW;
         return;
     }
     if (window->editor.frame == NULL)
@@ -338,19 +339,19 @@ void window_hit_read(const GuiWindowCtx *args)
                    .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
                    .scale = window->frame.scale, .x = x, .y = y, .row = &input->row))
     {
-        input->hit = WINDOW_HIT_STICKY;
+        input->hit = GUI_HIT_STICKY;
     }
     else if (EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg,
                         .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
                         .scale = window->frame.scale, .x = x, .y = y, .row = &input->row, .column = &input->column))
     {
-        input->hit = WINDOW_HIT_EDITOR;
+        input->hit = GUI_HIT_EDITOR;
     }
     else if (EMBED_CALL(gui_editor_position_cell_scale.row_at, GuiEditorPositionCellScaleCfg,
                         .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
                         .scale = window->frame.scale, .x = x, .y = y, .row = &input->row))
     {
-        input->hit = WINDOW_HIT_GUTTER;
+        input->hit = GUI_HIT_GUTTER;
     }
 }
 
@@ -397,42 +398,42 @@ unsigned int window_pointer_shape(const GuiWindowCtx *args)
     GuiWindowHit hit = {WINDOW_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y, .hit = &hit);
     // each hit's shape, the arrow for a hit not named
-    static const unsigned char s_hit_shapes[WINDOW_HIT_REFERENCE_PEEK + 1u] = {
-        [WINDOW_HIT_EDITOR] = POINTER_TEXT,
-        [WINDOW_HIT_TERMINAL] = POINTER_TEXT,
-        [WINDOW_HIT_QUICK_BOX] = POINTER_TEXT,
-        [WINDOW_HIT_TERMINAL_PANEL] = POINTER_RESIZE_NS,
+    static const unsigned char s_hit_shapes[GUI_HIT_REFERENCE_PEEK + 1u] = {
+        [GUI_HIT_EDITOR] = POINTER_TEXT,
+        [GUI_HIT_TERMINAL] = POINTER_TEXT,
+        [GUI_HIT_QUICK_BOX] = POINTER_TEXT,
+        [GUI_HIT_TERMINAL_PANEL] = POINTER_RESIZE_NS,
         [WINDOW_HIT_MENU_TITLE] = POINTER_HAND,
         [WINDOW_HIT_MENU_ROW] = POINTER_HAND,
-        [WINDOW_HIT_TAB] = POINTER_HAND,
-        [WINDOW_HIT_TAB_CLOSE] = POINTER_HAND,
-        [WINDOW_HIT_TOOL] = POINTER_HAND,
-        [WINDOW_HIT_PANE_ROW] = POINTER_HAND,
-        [WINDOW_HIT_PANE_ACTION] = POINTER_HAND,
-        [WINDOW_HIT_SUGGEST_ROW] = POINTER_HAND,
-        [WINDOW_HIT_WORDMARK] = POINTER_HAND,
-        [WINDOW_HIT_TERMINAL_TAB] = POINTER_HAND,
-        [WINDOW_HIT_TERMINAL_TAB_CLOSE] = POINTER_HAND,
-        [WINDOW_HIT_TERMINAL_NEW] = POINTER_HAND,
-        [WINDOW_HIT_TERMINAL_SPLIT] = POINTER_HAND,
+        [GUI_HIT_TAB] = POINTER_HAND,
+        [GUI_HIT_TAB_CLOSE] = POINTER_HAND,
+        [GUI_HIT_TOOL] = POINTER_HAND,
+        [GUI_HIT_PANE_ROW] = POINTER_HAND,
+        [GUI_HIT_PANE_ACTION] = POINTER_HAND,
+        [GUI_HIT_SUGGEST_ROW] = POINTER_HAND,
+        [GUI_HIT_WORDMARK] = POINTER_HAND,
+        [GUI_HIT_TERMINAL_TAB] = POINTER_HAND,
+        [GUI_HIT_TERMINAL_TAB_CLOSE] = POINTER_HAND,
+        [GUI_HIT_TERMINAL_NEW] = POINTER_HAND,
+        [GUI_HIT_TERMINAL_SPLIT] = POINTER_HAND,
         [WINDOW_HIT_STATUS_NOTICE] = POINTER_HAND,
         [WINDOW_HIT_STATUS_SILENCE] = POINTER_HAND,
         [WINDOW_HIT_STATUS_FOCUS] = POINTER_HAND,
-        [WINDOW_HIT_FOOT_ROW] = POINTER_HAND,
-        [WINDOW_HIT_FOOT_ACTION] = POINTER_HAND,
-        [WINDOW_HIT_QUICK_ROW] = POINTER_HAND,
-        [WINDOW_HIT_STATUS_CRUMB] = POINTER_HAND,
-        [WINDOW_HIT_CHANGE_PEEK] = POINTER_HAND,
-        [WINDOW_HIT_STICKY] = POINTER_HAND,
-        [WINDOW_HIT_BAR_TOOL] = POINTER_HAND,
-        [WINDOW_HIT_DEFINITIONS_ROW] = POINTER_HAND,
-        [WINDOW_HIT_DEFINITIONS_ACTION] = POINTER_HAND,
-        [WINDOW_HIT_RIGHT_ROW] = POINTER_HAND,
-        [WINDOW_HIT_RIGHT_ACTION] = POINTER_HAND,
-        [WINDOW_HIT_TAB_GROUP] = POINTER_HAND,
-        [WINDOW_HIT_READER_TOOL] = POINTER_HAND,
-        [WINDOW_HIT_REFERENCE_PEEK] = POINTER_HAND,
+        [GUI_HIT_FOOT_ROW] = POINTER_HAND,
+        [GUI_HIT_FOOT_ACTION] = POINTER_HAND,
+        [GUI_HIT_QUICK_ROW] = POINTER_HAND,
+        [GUI_HIT_STATUS_CRUMB] = POINTER_HAND,
+        [GUI_HIT_CHANGE_PEEK] = POINTER_HAND,
+        [GUI_HIT_STICKY] = POINTER_HAND,
+        [GUI_HIT_BAR_TOOL] = POINTER_HAND,
+        [GUI_HIT_DEFINITIONS_ROW] = POINTER_HAND,
+        [GUI_HIT_DEFINITIONS_ACTION] = POINTER_HAND,
+        [GUI_HIT_RIGHT_ROW] = POINTER_HAND,
+        [GUI_HIT_RIGHT_ACTION] = POINTER_HAND,
+        [GUI_HIT_TAB_GROUP] = POINTER_HAND,
+        [GUI_HIT_READER_TOOL] = POINTER_HAND,
+        [GUI_HIT_REFERENCE_PEEK] = POINTER_HAND,
     };
-    const unsigned int shape = (hit.hit <= WINDOW_HIT_REFERENCE_PEEK) ? s_hit_shapes[hit.hit] : POINTER_ARROW;
+    const unsigned int shape = (hit.hit <= GUI_HIT_REFERENCE_PEEK) ? s_hit_shapes[hit.hit] : POINTER_ARROW;
     return ((shape == POINTER_ARROW) && EMBED_CALL(window_busy.state, BusyCfg)->displayed) ? POINTER_BUSY : shape;
 }

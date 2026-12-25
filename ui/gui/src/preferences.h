@@ -265,7 +265,6 @@ typedef struct
     RasterMask corner[GUI_PREFERENCES_CORNER_EDGES][4];
     unsigned char corner_cover[GUI_PREFERENCES_CORNER_EDGES][4]
                               [GUI_PREFERENCES_CORNER_MAX * GUI_PREFERENCES_CORNER_MAX];
-    Buttons buttons;
     int buttons_moving;
 } GuiPreferences;
 
@@ -334,8 +333,9 @@ int gui_preferences_release(const GuiPreferencesPaletteChangeCfg *args);
 Rect gui_preferences_control_rect(const GuiPreferencesRowCfg *args);
 // the wheel moves the grid `rows`. 1 where it moved
 int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args);
-// its window's whole client drawn on the widget's ground at `time_ms`, the tabs' beads `buttons` as their presses
-// are, none where it is NULL
+// The beads of the tabs, to read. preferences.c keeps them
+const Buttons *gui_preferences_buttons(const GuiPreferencesPaletteValuesCfg *args);
+// Its window's whole client on the ground of the widget at `time_ms`, with each bead of a tab as its press is
 void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args);
 struct GuiPreferencesPaletteValuesCfg
 {
@@ -345,7 +345,6 @@ struct GuiPreferencesPaletteValuesCfg
     unsigned int at;
     Raster *raster;
     const Raster *ground;
-    Buttons *buttons;
     unsigned long long time_ms;
 };
 
@@ -451,6 +450,15 @@ EMBED_TABLE_STORAGE GuiPreferencesSizeNs gui_preferences_size EMBED_UNUSED = {
     .plugins_clear = gui_preferences_plugins_clear,
     .plugin_add = gui_preferences_plugin_add,
     .shown = gui_preferences_shown,
+};
+
+typedef struct
+{
+    const Buttons *(*read)(const GuiPreferencesPaletteValuesCfg *args);
+} GuiPreferencesButtonsNs;
+EMBED_TABLE_LAYOUT(GuiPreferencesButtonsNs, read);
+EMBED_TABLE_STORAGE GuiPreferencesButtonsNs gui_preferences_beads EMBED_UNUSED = {
+    .read = gui_preferences_buttons,
 };
 
 typedef struct

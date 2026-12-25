@@ -85,11 +85,10 @@ typedef struct
 //   - the tool that the pointer is on, SIDE_MENU_NONE for none.
 //   - the tools whose panes show. The program that holds the side_menu keeps them, and they last as long as the
 //     side_menu. The tool of the side is unlit while its pane has no width.
-//   - whether the Problems tool has its mark, as it does while errors exist.
-//   - how many query runs are live, and how many of those panicked. These mark the Runs tool.
+//   - a bit for each tool with a mark in the color of an error, and a bit for each tool with a mark in signal. Bit n
+//     is the tool at n among the tools. The program sets them.
 //   - a bit for each tool whose window is open apart from the side, as the panel of the terminal is. Bit n lights the
 //     tool at n among the tools as a tool whose window shows.
-//   - the beads of the tools.
 //   - the tools, the top group then the foot group, and how many. The program that holds the side_menu gives them
 //     after side_menu_init, and they last as long as the side_menu. The side_menu uses SIDE_MENU_TOOLS_MAX of them at
 //     most.
@@ -99,11 +98,9 @@ typedef struct
 {
     int pointed;
     SidePanes *panes;
-    int problems_marked;
-    unsigned int runs_live;
-    unsigned int runs_panicked;
+    unsigned int marks_error;
+    unsigned int marks_signal;
     unsigned int window_lit;
-    Buttons buttons;
     const Tool *tools;
     unsigned int tools_count;
     unsigned char docks[SIDE_MENU_TOOLS_MAX];
@@ -120,6 +117,8 @@ unsigned int side_menu_dock(const SideMenuCfg *args);
 // the tool `at` of `side_menu` docked at `dock`, one of TOOL_DOCK_*. A tool past the tools or a dock past
 // TOOL_DOCK_OWN changes nothing
 void side_menu_dock_set(const SideMenuCfg *args);
+// the beads of the tools, to read. A program has one side_menu, and side_menu.c keeps its beads
+const Buttons *side_menu_buttons(const SideMenuCfg *args);
 // the tool of `side_menu_read` whose button holds the pixel at x, y: 1 with its place into `at`, else 0
 int side_menu_hit(const SideMenuFrameCfg *args);
 // the pointer moved to x, y: the tool it is on marked: 1 where that changed
@@ -131,9 +130,7 @@ void side_menu_press(const SideMenuFrameXCfg *args);
 void side_menu_release(const SideMenuFrameXCfg *args);
 // the side_menu drawn at `time_ms`:
 //   - the icon of each tool, in signal where its window shows, and bright under the pointer.
-//   - the mark of the Problems tool, in the color of the error while it has its mark.
-//   - the mark of the Runs tool, in signal while a run is live, and in the color of the error while a live run
-//     panicked.
+//   - the mark of each tool that has one, in the color of the error or in signal.
 //   - the bead of each tool over its icon, as its press is.
 void side_menu_draw(const SideMenuFrameRasterCfg *args);
 struct SideMenuFrameRasterCfg
@@ -142,7 +139,6 @@ struct SideMenuFrameRasterCfg
     Raster *raster;
     const Palette *palette;
     const SideMenu *side_menu_read;
-    Buttons *buttons;
     unsigned long long time_ms;
 };
 
@@ -195,12 +191,14 @@ typedef struct
     Rect (*button)(const SideMenuCfg *args);
     unsigned int (*dock)(const SideMenuCfg *args);
     void (*dock_set)(const SideMenuCfg *args);
+    const Buttons *(*buttons)(const SideMenuCfg *args);
 } SideMenuNs;
-EMBED_TABLE_LAYOUT(SideMenuNs, button, dock, dock_set);
+EMBED_TABLE_LAYOUT(SideMenuNs, button, dock, dock_set, buttons);
 EMBED_TABLE_STORAGE SideMenuNs window_side_menu EMBED_UNUSED = {
     .button = side_menu_button,
     .dock = side_menu_dock,
     .dock_set = side_menu_dock_set,
+    .buttons = side_menu_buttons,
 };
 
 typedef struct
