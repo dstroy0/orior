@@ -7,6 +7,7 @@
 #include "../../../includes/reddo/reddo2d/draw_order.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 // the bytes of a statement of a key of the draw order past the name of its `slot`, at most
 #define DRAWN_ADDS 32u
@@ -69,17 +70,27 @@ int r2d_skeleton_slot_order_moved(const R2dSkeletonSlotOrderCfg *args)
     {
         from += 1u;
     }
-    if ((from >= args->slots) || (args->place >= args->slots) || (from == args->place))
+    const unsigned int run = args->count;
+    if ((run == 0u) || (run > args->slots) || (from > (args->slots - run)) || (args->place > (args->slots - run)) ||
+        (from == args->place))
     {
         return 0;
     }
-    while (from != args->place)
+    unsigned int taken[REDDO2D_SLOTS];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = taken, .src = &order[from], .bytes = (size_t)run * sizeof(taken[0]));
+    // the slots between the two places go over to the other side of the run
+    if (args->place < from)
     {
-        const unsigned int next = (from < args->place) ? (from + 1u) : (from - 1u);
-        order[from] = order[next];
-        from = next;
+        EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &order[args->place + run], .src = &order[args->place],
+                   .bytes = (size_t)(from - args->place) * sizeof(taken[0]));
     }
-    order[args->place] = args->slot;
+    else
+    {
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &order[from], .src = &order[from + run],
+                   .bytes = (size_t)(args->place - from) * sizeof(taken[0]));
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &order[args->place], .src = taken,
+               .bytes = (size_t)run * sizeof(taken[0]));
     return 1;
 }
 

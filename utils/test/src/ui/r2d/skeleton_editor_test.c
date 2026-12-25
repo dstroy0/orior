@@ -9937,6 +9937,100 @@ static void folders_checked(Raster *raster, Work *work, const WindowFrame *frame
     view_ended(key);
 }
 
+// the row `at` of Draw Order, 0 for the group
+static const R2dSkeletonTreeRow *wardrobe_row(unsigned int at)
+{
+    return &shown_read().tree[tree_row_found(REDDO2D_TREE_GROUP, "Draw Order") + at];
+}
+
+// 1 where the row `at` of Draw Order has the kind `kind` and the name `name`
+static int wardrobe_shows(unsigned int at, unsigned int kind, const char *name)
+{
+    const R2dSkeletonTreeRow *const row = wardrobe_row(at);
+    return (row->kind == kind) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->name, .other = name, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// The folders of the slots under Draw Order, as Spine has them. New Folder and a drag give a `slot` its folder, and a
+// folder moves in the order with each `slot` in it. A key of the draw order can part a folder in animate mode
+static void wardrobe_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_wardrobe[] = "skeleton wardrobe\n"
+                                     "x -8\n"
+                                     "y -8\n"
+                                     "size 32 32\n"
+                                     "fps 10\n"
+                                     "bone root\n"
+                                     "slot root.back\n"
+                                     "slot root.hair/one\n"
+                                     "slot root.hair/two\n"
+                                     "slot root.face\n"
+                                     "animation swap\n"
+                                     "time 0\n"
+                                     "root.back.draworder(1)\n"
+                                     "time 1\n"
+                                     "root.back.draworder(0)\n"
+                                     "end\n";
+    file_written("skel/wardrobe.skeleton", s_wardrobe);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/wardrobe.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/wardrobe.skeleton", s_wardrobe, 1ULL);
+    (void)editor_stepped(key, "skel/wardrobe.skeleton");
+    drawn(raster, work, frame, palette);
+    cli_check(wardrobe_shows(1u, REDDO2D_TREE_DRAWN, "face") && wardrobe_shows(2u, REDDO2D_TREE_FOLDER, "hair") &&
+                  wardrobe_shows(3u, REDDO2D_TREE_DRAWN, "hair/two") && (wardrobe_row(3u)->hidden == 5u) &&
+                  wardrobe_shows(4u, REDDO2D_TREE_DRAWN, "hair/one") && (wardrobe_row(4u)->depth == 2u) &&
+                  wardrobe_shows(5u, REDDO2D_TREE_DRAWN, "back"),
+              "the slots of a folder stand under it, that in front first");
+
+    const unsigned int group = tree_row_found(REDDO2D_TREE_GROUP, "Draw Order");
+    (void)key_pressed(work, frame, R2D_SKELETONVIEW_ROWS + group + 2u, 0, 0, 0u, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((key_typed(work, frame, "+") == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.back\nslot root.face\nslot root.hair/one\nslot root.hair/two\n") &&
+                  wardrobe_shows(1u, REDDO2D_TREE_FOLDER, "hair") && (shown_read().picked_row == (group + 1u)),
+              "the key + moves the folder over the next slot, and the folder stays the pick");
+    arm_undone(work, frame, key);
+
+    (void)key_pressed(work, frame, R2D_SKELETONVIEW_ROWS + group + 1u, 0, 0, 0u, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(EMBED_CALL(r2d_skeleton_draw_order.placed, R2dSkeletonEditorCfg, .key = key, .at = group + 1u,
+                         .to = group + 4u, .part = 2u) &&
+                  view_holds(key, "slot root.back\nslot root.hair/one\nslot root.hair/face\nslot root.hair/two\n") &&
+                  wardrobe_shows(3u, REDDO2D_TREE_DRAWN, "hair/face"),
+              "a slot in a gap of the folder goes into the folder");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, "slot root.hair/two\nslot root.face\n"), "one undo takes back the order and the folder");
+    cli_check(EMBED_CALL(r2d_skeleton_draw_order.placed, R2dSkeletonEditorCfg, .key = key, .at = group + 2u,
+                         .to = group + 6u, .part = 1u) &&
+                  view_holds(key, "slot root.hair/one\nslot root.hair/two\nslot root.back\nslot root.face\n") &&
+                  wardrobe_shows(3u, REDDO2D_TREE_FOLDER, "hair"),
+              "a folder goes to the back with its slots in their order");
+    arm_undone(work, frame, key);
+    cli_check(!EMBED_CALL(r2d_skeleton_draw_order.placed, R2dSkeletonEditorCfg, .key = key, .at = group + 2u,
+                          .to = group + 4u, .part = 1u),
+              "a folder takes no place between its own slots");
+
+    (void)loom_pressed(work, frame, REDDO2D_TREE_SLOT, "back", 1u);
+    cli_check((EMBED_CALL(r2d_skeleton_tree.foldered, R2dSkeletonEditorCfg, .key = key) != 0) &&
+                  view_holds(key, "slot root.folder/back\n") && view_holds(key, "root.folder/back.draworder(1)\n") &&
+                  loom_asks(R2D_SKELETON_TREE_RENAME, "folder"),
+              "New Folder takes a slot, and its keys follow");
+    (void)key_typed(work, frame, "Escape");
+    arm_undone(work, frame, key);
+
+    (void)loom_pressed(work, frame, REDDO2D_TREE_ANIMATION, "swap", 1u);
+    cli_check(wardrobe_shows(2u, REDDO2D_TREE_FOLDER, "hair") && wardrobe_shows(3u, REDDO2D_TREE_DRAWN, "hair/two") &&
+                  wardrobe_shows(4u, REDDO2D_TREE_DRAWN, "back") && wardrobe_shows(5u, REDDO2D_TREE_FOLDER, "hair") &&
+                  wardrobe_shows(6u, REDDO2D_TREE_DRAWN, "hair/one"),
+              "a key of the draw order parts the folder");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(wardrobe_shows(5u, REDDO2D_TREE_DRAWN, "back"), "setup mode shows the setup order again");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // The properties of a constraint of each kind, as Spine gives them. Setup mode writes them into the statement. Animate
 // mode holds a value with a timeline as a change, and a key button and K key it
 static void constraints_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
@@ -11144,6 +11238,7 @@ int program_main(int word_count, char **words)
     constraints_checked(&raster, &work, &frame, palette);
     simulate_checked(&raster, &work, &frame, palette);
     folders_checked(&raster, &work, &frame, palette);
+    wardrobe_checked(&raster, &work, &frame, palette);
     choose_checked(&raster, &work, &frame, palette);
     settings_checked(&raster, &work, &frame, palette);
     bone_shape_checked(&raster, &work, &frame, palette);

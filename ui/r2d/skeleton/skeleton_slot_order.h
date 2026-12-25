@@ -25,8 +25,8 @@ unsigned int r2d_skeleton_slot_order_last(const R2dSkeletonSlotOrderCfg *args);
 // The order of `slots` slots into `order_out`, the `slot` at each place. The moves at the place `place` give it, and
 // REDDO2D_NONE gives that of the setup pose
 void r2d_skeleton_slot_order_shown(const R2dSkeletonSlotOrderCfg *args);
-// The `slot` `slot` moved to the place `place` of the order `order_out` of `slots` slots, and the others keep their
-// order. 1, or 0 where it is there or the order does not have it
+// The run of `count` slots from the `slot` `slot` on moved to the place `place` of the order `order_out` of `slots`
+// slots, and the others keep their order. 1, or 0 where it is there, or the order does not have it whole
 int r2d_skeleton_slot_order_moved(const R2dSkeletonSlotOrderCfg *args);
 // The bytes that the keys of the draw order of `skeleton_read` take in a new order of its slots, at most
 size_t r2d_skeleton_slot_order_room(const R2dSkeletonSlotOrderCfg *args);

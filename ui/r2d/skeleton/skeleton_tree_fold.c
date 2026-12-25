@@ -125,6 +125,7 @@ void r2d_skeleton_tree_fold_filtered(const R2dSkeletonTreeFoldCfg *args)
         R2dSkeletonTreeRow *const row = &args->rows_out[at];
         const unsigned int depth = fold_depth(row);
         const int ordered = (row->kind == REDDO2D_TREE_DRAWN) ||
+                            ((row->kind == REDDO2D_TREE_FOLDER) && (row->records == REDDO2D_TREE_DRAWN)) ||
                             ((row->kind == REDDO2D_TREE_GROUP) && (args->places_read[at] == REDDO2D_TREE_DRAW_ORDER));
         // the bit R2D_SKELETON_TREE_FILTERS is in no filter. Thus a row with no type stays
         row->out =

@@ -86,7 +86,8 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 #define R2D_SKELETON_EDITOR_TREE_ROWS                                                                                  \
     (REDDO2D_TREE_GROUPS + REDDO2D_BONES + (2u * REDDO2D_SLOTS) + (3u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +         \
      REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)) +              \
-     (R2D_SKELETON_FOLDERS * (REDDO2D_SKINS + REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS)) +            \
+     (R2D_SKELETON_FOLDERS *                                                                                           \
+      (REDDO2D_SLOTS + REDDO2D_SKINS + REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS)) +                   \
      (REDDO2D_MEDIA_KINDS * REDDO2D_MEDIA_MOST))
 
 // the modes of the editor

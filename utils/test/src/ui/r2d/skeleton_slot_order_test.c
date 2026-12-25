@@ -67,14 +67,25 @@ static void orders_used(const Reddo2dSkeleton *skeleton, void *context)
                .place = REDDO2D_NONE, .slots = 3u, .order_out = order);
     cli_check(ordered(order, (const unsigned int[3]){0u, 1u, 2u}, 3u), "with no key, the slots have their setup order");
     cli_check(EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = order, .slots = 3u,
-                         .slot = 2u, .place = 0u) &&
+                         .slot = 2u, .count = 1u, .place = 0u) &&
                   ordered(order, (const unsigned int[3]){2u, 0u, 1u}, 3u),
               "a move keeps the order of the other slots");
     cli_check(!EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = order, .slots = 3u,
-                          .slot = 2u, .place = 0u) &&
+                          .slot = 2u, .count = 1u, .place = 0u) &&
                   !EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = order, .slots = 3u,
-                              .slot = 2u, .place = 3u),
+                              .slot = 2u, .count = 1u, .place = 3u),
               "a move to its own place or past the last one is none");
+    unsigned int five[REDDO2D_SLOTS] = {0u, 1u, 2u, 3u, 4u};
+    cli_check(EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = five, .slots = 5u,
+                         .slot = 1u, .count = 2u, .place = 3u) &&
+                  ordered(five, (const unsigned int[5]){0u, 3u, 4u, 1u, 2u}, 5u) &&
+                  EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = five, .slots = 5u,
+                             .slot = 4u, .count = 3u, .place = 0u) &&
+                  ordered(five, (const unsigned int[5]){4u, 1u, 2u, 0u, 3u}, 5u),
+              "a run of slots moves whole to the front and to the back");
+    cli_check(!EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = five, .slots = 5u,
+                          .slot = 0u, .count = 3u, .place = 0u),
+              "a run past the end of the order is none");
     // two keys, and the names of the three slots with 32 bytes more for each
     cli_check(EMBED_CALL(r2d_skeleton_slot_order.room, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton) ==
                   (2u * 3u * (6u + 32u)),

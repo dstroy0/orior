@@ -887,7 +887,7 @@ press does nothing.
 Remove takes a bone or a constraint out of the skin of its row. After a press on a skin icon, Remove takes it out of
 each opened skin. Remove shows with no active skin too.
 
-The skins, the constraints, the events and the animations can stand in folders, as in Spine. A folder is a part of the
+The slots, the skins, the constraints, the events and the animations can stand in folders, as in Spine. A folder is a part of the
 name before a slash: the event `attacks/reload` is `reload` in the folder `attacks`. A folder can stand in a folder. No
 statement makes a folder, and thus a folder with no record in it does not stay.
 
@@ -906,7 +906,11 @@ it out of its folders. A constraint goes into the gap that shows a line. At the 
 and with the pointer further left it is outside.
 
 The constraints keep the order in which they apply. A constraint between two others of a folder parts the folder, which
-then shows twice.
+then shows twice. A drag of a folder of constraints takes each of them to the gap, in their order.
+
+The folders of the slots stand under Draw Order: `slot root.hair/long/strand` is the `slot` `strand` in `hair` and
+`long`. The folder of a `slot` does not depend on its bone. A drag of a folder, and + and - with a folder selected, move
+each `slot` in it in the draw order. In animate mode a drag changes the order alone, and a key can part a folder too.
 
 A name of the tree can start with the name of the skeleton and a slash. With Hide skeleton names on, an ellipsis shows
 in their place. With Delete confirmation off, Delete asks nothing, and Shift with Delete still asks. With Double click

@@ -1042,6 +1042,10 @@ static void skeleton_editor_drawn_rows(void);
 static void skeleton_editor_drawn_keys(const Reddo2dSkeleton *skeleton, unsigned int animation);
 // The rows under Draw Order put in the order on show, and the state of its key button
 static void skeleton_editor_drawn_states(void);
+// The rows of Draw Order laid again where the order on show is another one
+static void skeleton_editor_drawn_laid(void);
+// The order on show, which lays the rows of Draw Order for a text of `slots` slots
+static const unsigned int *skeleton_editor_drawn_order(unsigned int slots);
 // 1 where the draw order has a change that no key holds, and that change lost
 static int skeleton_editor_drawn_held(void);
 static void skeleton_editor_drawn_cleared(void);
@@ -1234,6 +1238,14 @@ static unsigned int skeleton_editor_picked_row(void);
 // text changed. Last is the place of the row `row` among the rows on show
 static int skeleton_editor_folder_offered(void);
 static int folder_written(const char *key, R2dSkeletonFolderRead *read);
+// The path of the folder of the row `row`, and the path that a record takes in the gap of a drag (skeleton_editor.c)
+static void folder_path(unsigned int row, char *path);
+static void folder_gap_read(const R2dSkeletonEditorCfg *args, char *path);
+// The `count` nodes `nodes` of a drag put into the folder `to`. `from` is the path of the folder of the drag, and is
+// empty for a record alone. With `moved` at 1 the write joins the step of undo of the move
+static int folder_dragged(const char *key, const unsigned int *nodes, unsigned int count, const char *from,
+                          const char *to, int moved);
+static int folder_picked(void);
 static unsigned int fold_place(unsigned int row);
 // The pick of the row `at` of the tree: a bone or a constraint, or none (skeleton_editor.c)
 static void skeleton_editor_link_picked(unsigned int at);
@@ -1841,6 +1853,8 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
 {
+    // a new read of the tree comes before each state of its rows
+    skeleton_editor_drawn_laid();
     skeleton_editor_cursor_hold(1);
     skeleton_editor_sync_viewed();
     skeleton_editor_deform_states();
@@ -5549,9 +5563,21 @@ static int ordered_put(const char *key, R2dSkeletonChangeOrder *ordered)
 int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    if ((args->at >= editor->rows) || (editor->tree[args->at].kind != REDDO2D_TREE_CONSTRAINT))
+    const int folder = (args->at < editor->rows) && (editor->tree[args->at].records == REDDO2D_TREE_CONSTRAINT) &&
+                       (editor->tree[args->at].kind == REDDO2D_TREE_FOLDER);
+    if (!folder && ((args->at >= editor->rows) || (editor->tree[args->at].kind != REDDO2D_TREE_CONSTRAINT)))
     {
         return 0;
+    }
+    // the nodes of the drag: the constraint, or each constraint of the folder
+    unsigned int nodes[REDDO2D_CONSTRAINTS];
+    unsigned int count = 0u;
+    for (unsigned int row = args->at; (row < editor->rows) && (count < REDDO2D_CONSTRAINTS) &&
+                                      ((row == args->at) || (editor->tree[row].depth > editor->tree[args->at].depth));
+         row += 1u)
+    {
+        nodes[count] = tree_row_node(row);
+        count += (editor->tree[row].kind == REDDO2D_TREE_CONSTRAINT) ? 1u : 0u;
     }
     // the constraint after the gap is the first one from its row on, past the rows of folders
     unsigned int gap = args->to;
@@ -5560,24 +5586,36 @@ int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args)
         gap += 1u;
     }
     const int inside = (gap < editor->rows) && (editor->tree[gap].kind == REDDO2D_TREE_CONSTRAINT);
-    R2dSkeletonChangeOrder ordered = {.run = {.drag = VIEW_DRAG_BEGUN},
-                                      .moved = editor->tree_places[args->at],
-                                      .before = inside ? editor->tree_places[gap] : REDDO2D_NONE};
-    // the folder of the gap comes from the rows before the move
+    const unsigned int before = inside ? editor->tree_places[gap] : REDDO2D_NONE;
+    unsigned int own = 0u;
+    while ((own < count) && (REDDO2D_SKELETON_INDEX(nodes[own]) != before))
+    {
+        own += 1u;
+    }
+    // a gap between two constraints of the drag is no place for it
+    if ((own != 0u) && (own < count))
+    {
+        return 0;
+    }
+    // the folders come from the rows before the move
     char path[REDDO2D_CHAIN_BYTES];
-    const unsigned int place = fold_place(args->to);
-    EMBED_CALL(r2d_skeleton_folder.dropped, R2dSkeletonFolderCfg, .rows_read = editor->tree, .count = editor->rows,
-               .above = (place != 0u) ? editor->tree_seen[place - 1u] : editor->rows, .to = args->to,
-               .level = args->part, .path_out = path);
-    const unsigned int node = tree_row_node(args->at);
-    const int moved = (ordered.moved != ordered.before) && ordered_put(args->key, &ordered);
-    R2dSkeletonFolderRead read = {.run = {.drag = moved ? VIEW_DRAG_MOVED : VIEW_DRAG_NONE},
-                                  .nodes = &node,
-                                  .count = 1u,
-                                  .lead = node,
-                                  .to = path};
-    const int foldered = (editor->mode == R2D_SKELETON_EDITOR_SETUP) && folder_written(args->key, &read);
-    return moved || foldered;
+    folder_gap_read(args, path);
+    char from[REDDO2D_CHAIN_BYTES] = "";
+    if (folder)
+    {
+        folder_path(args->at, from);
+    }
+    // the order changes no place in the file. Each constraint goes over the one after the gap, and thus they keep
+    // their order
+    int moved = 0;
+    for (unsigned int at = 0u; (own != 0u) && (at < count); at += 1u)
+    {
+        R2dSkeletonChangeOrder ordered = {.run = {.drag = moved ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN},
+                                          .moved = REDDO2D_SKELETON_INDEX(nodes[at]),
+                                          .before = before};
+        moved = ordered_put(args->key, &ordered) || moved;
+    }
+    return folder_dragged(args->key, nodes, count, from, path, moved) || moved;
 }
 
 unsigned int r2d_skeleton_constraint_noted(const R2dSkeletonEditorCfg *args)
@@ -6481,8 +6519,8 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
 // gives them back. Thus each read of the tree finds the picked slots again by their names
 
 // First come the moves of the keys, with their count. Then come the names of the slots of the text, with their count,
-// and the row of Draw Order, REDDO2D_NONE for none. Then comes the order of a change, the `slot` at each place. Last
-// come whether a change waits for a key, and whether the next put of keys keys it
+// and the row of Draw Order, REDDO2D_NONE for none. Then come the order of a change and the order of the rows, the
+// `slot` at each place. Last come whether a change waits for a key, and whether the next put of keys keys it
 typedef struct
 {
     R2dSkeletonSlotMove moves[R2D_SKELETON_EDITOR_SHEET_KEYS];
@@ -6491,6 +6529,7 @@ typedef struct
     unsigned int slots;
     unsigned int row;
     unsigned int change[REDDO2D_SLOTS];
+    unsigned int laid[REDDO2D_SLOTS];
     int changed;
     int keying;
 } SkeletonDrawn;
@@ -6553,17 +6592,79 @@ static void drawn_order_shown(unsigned int *order)
                .count = drawn->move_count, .place = drawn_key_frame(), .slots = drawn->slots, .order_out = order);
 }
 
-static void skeleton_editor_drawn_states(void)
+// the row after the last row of Draw Order
+static unsigned int drawn_rows_end(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned int end = (s_drawn.row < editor->rows) ? (s_drawn.row + 1u) : editor->rows;
+    while ((end < editor->rows) && (editor->tree[end].kind != REDDO2D_TREE_GROUP))
+    {
+        end += 1u;
+    }
+    return end;
+}
+
+// the count of the slots under Draw Order before the row `row`
+static unsigned int drawn_slots_before(unsigned int row)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned int count = 0u;
+    for (unsigned int at = s_drawn.row; (at < row) && (at < editor->rows); at += 1u)
+    {
+        count += (editor->tree[at].kind == REDDO2D_TREE_DRAWN) ? 1u : 0u;
+    }
+    return count;
+}
+
+// the row of the `slot` at the place `place` from the front, or the count of the rows for none
+static unsigned int drawn_row_at(unsigned int place)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned int over = 0u;
+    unsigned int row = s_drawn.row;
+    while ((row < editor->rows) && ((editor->tree[row].kind != REDDO2D_TREE_DRAWN) || (over != place)))
+    {
+        over += (editor->tree[row].kind == REDDO2D_TREE_DRAWN) ? 1u : 0u;
+        row += 1u;
+    }
+    return (row < editor->rows) ? row : editor->rows;
+}
+
+// The count of the slots of the row `row` under Draw Order: 1 for a `slot`, and each one of a folder. The place of the
+// first one from the front goes into `from_out`
+static unsigned int drawn_run_read(unsigned int row, unsigned int *from_out)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned int end = row + 1u;
+    while ((end < editor->rows) && (editor->tree[end].depth > editor->tree[row].depth))
+    {
+        end += 1u;
+    }
+    *from_out = drawn_slots_before(row);
+    return drawn_slots_before(end) - *from_out;
+}
+
+static const unsigned int *skeleton_editor_drawn_order(unsigned int slots)
+{
+    SkeletonDrawn *const drawn = &s_drawn;
+    for (unsigned int at = 0u; at < slots; at += 1u)
+    {
+        drawn->laid[at] = at;
+    }
+    // with a new count of slots, the order on show is that of an older text
+    if (drawn->slots == slots)
+    {
+        drawn_order_shown(drawn->laid);
+    }
+    return drawn->laid;
+}
+
+// The rows of Draw Order with no folder put into the order `order`
+static void drawn_rows_ordered(const unsigned int *order)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     const SkeletonDrawn *const drawn = &s_drawn;
-    if ((drawn->row >= editor->rows) || ((drawn->row + drawn->slots) >= editor->rows))
-    {
-        return;
-    }
     const unsigned int first = drawn->row + 1u;
-    unsigned int order[REDDO2D_SLOTS];
-    drawn_order_shown(order);
     // the row of each `slot` now
     unsigned int rows[REDDO2D_SLOTS];
     for (unsigned int at = 0u; at < drawn->slots; at += 1u)
@@ -6588,8 +6689,46 @@ static void skeleton_editor_drawn_states(void)
             rows[other] = from;
         }
     }
+}
+
+static void skeleton_editor_drawn_laid(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    SkeletonDrawn *const drawn = &s_drawn;
+    if (drawn->row >= editor->rows)
+    {
+        return;
+    }
+    unsigned int order[REDDO2D_SLOTS];
+    drawn_order_shown(order);
+    const size_t bytes = (size_t)drawn->slots * sizeof(order[0]);
+    // the answer of a compare is 0 for the same bytes
+    if ((bytes == 0u) ||
+        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = order, .other = drawn->laid, .bytes = bytes) == 0))
+    {
+        return;
+    }
+    // a text that does not read keeps its rows, and the next view does not read it again
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drawn->laid, .src = order, .bytes = bytes);
+    if ((drawn_rows_end() - (drawn->row + 1u)) == drawn->slots)
+    {
+        drawn_rows_ordered(order);
+        return;
+    }
+    // another order can part a folder or make one whole, and that is another count of rows
+    skeleton_editor_tree_read();
+}
+
+static void skeleton_editor_drawn_states(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const SkeletonDrawn *const drawn = &s_drawn;
+    if (drawn->row >= editor->rows)
+    {
+        return;
+    }
     const int own = editor->slot_drawn && (editor->slot_picked < drawn->slots);
-    editor->slot_row = own ? rows[editor->slot_picked] : editor->slot_row;
+    editor->slot_row = own ? tree_row_kept(tree_row_placed(REDDO2D_TREE_DRAWN, editor->slot_picked)) : editor->slot_row;
     const unsigned int keyed =
         (drawn_key_frame() == skeleton_editor_place()) ? R2D_SKELETON_EDITOR_KEY_KEYED : R2D_SKELETON_EDITOR_KEY_NONE;
     const unsigned int state = drawn->changed ? R2D_SKELETON_EDITOR_KEY_CHANGED : keyed;
@@ -6653,15 +6792,15 @@ static int drawn_changed(const unsigned int *order, int keys)
     return 0;
 }
 
-// The `slot` `slot` moved to the place `place` of the draw order, 0 for the back. The others keep their order. 1 where
-// the text changed
-static int drawn_moved(unsigned int slot, unsigned int place)
+// The `count` slots from the `slot` `slot` on moved to the place `place` of the draw order, 0 for the back. The others
+// keep their order. 1 where the text changed
+static int drawn_moved(unsigned int slot, unsigned int count, unsigned int place)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     unsigned int order[REDDO2D_SLOTS] = {0u};
     drawn_order_shown(order);
     if (!EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = order, .slots = s_drawn.slots,
-                    .slot = slot, .place = place))
+                    .slot = slot, .count = count, .place = place))
     {
         return 0;
     }
@@ -6671,10 +6810,12 @@ static int drawn_moved(unsigned int slot, unsigned int place)
     }
     // The cursor stays on the `slot`, or on the picked attachment. In setup mode the place of a `slot` is its number,
     // and thus its statement goes to the line of the `slot` at the new place
-    const unsigned int own =
-        (editor->slot_picked != REDDO2D_NONE) ? (s_drawn.row + s_drawn.slots - place) : editor->attachment_row;
-    R2dSkeletonChangeDrawn setup = {
-        .slots = s_drawn.slots, .order = order, .line = (own < editor->rows) ? editor->tree[own].line : 0u};
+    const int drags = (editor->slot_picked != REDDO2D_NONE) || folder_picked();
+    const unsigned int own = drags ? drawn_row_at(s_drawn.slots - 1u - place) : editor->attachment_row;
+    R2dSkeletonChangeDrawn setup = {.run = {.drag = VIEW_DRAG_BEGUN},
+                                    .slots = s_drawn.slots,
+                                    .order = order,
+                                    .line = (own < editor->rows) ? editor->tree[own].line : 0u};
     if (setup.line == 0u)
     {
         return 0;
@@ -6690,21 +6831,50 @@ static int drawn_moved(unsigned int slot, unsigned int place)
     return 1;
 }
 
+// 1 where the row `row` is a folder of slots
+static int drawn_foldered(unsigned int row)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    return (row < editor->rows) && (editor->tree[row].kind == REDDO2D_TREE_FOLDER) &&
+           (editor->tree[row].records == REDDO2D_TREE_DRAWN);
+}
+
 int r2d_skeleton_draw_order_placed(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    const int drawn = (args->at < editor->rows) && (editor->tree[args->at].kind == REDDO2D_TREE_DRAWN);
-    if (!drawn || (s_drawn.row >= editor->rows) || (args->to <= s_drawn.row) ||
-        (args->to > (s_drawn.row + 1u + s_drawn.slots)))
+    const int folder = drawn_foldered(args->at);
+    const int drawn = folder || ((args->at < editor->rows) && (editor->tree[args->at].kind == REDDO2D_TREE_DRAWN));
+    if (!drawn || (s_drawn.row >= editor->rows) || (args->to <= s_drawn.row) || (args->to > drawn_rows_end()))
     {
         return 0;
     }
-    const unsigned int from = args->at - (s_drawn.row + 1u);
-    // the rows below the gap move up by one where the `slot` comes from above it
-    const unsigned int gap = args->to - (s_drawn.row + 1u);
-    const unsigned int to = (gap > from) ? (gap - 1u) : gap;
-    return (from < s_drawn.slots) && (to < s_drawn.slots) &&
-           drawn_moved(editor->tree_places[args->at], s_drawn.slots - 1u - to);
+    unsigned int from = 0u;
+    const unsigned int count = drawn_run_read(args->at, &from);
+    const unsigned int gap = drawn_slots_before(args->to);
+    if ((count == 0u) || ((gap > from) && (gap < (from + count))))
+    {
+        return 0;
+    }
+    // the slots below the gap move up where the drag comes from above it
+    const unsigned int to = (gap > from) ? (gap - count) : gap;
+    const unsigned int place = s_drawn.slots - to - count;
+    // the folders come from the rows before the move. With the bones out, Draw Order is not on show and gives none
+    const int shown = editor->tree[args->at].out == 0u;
+    char path[REDDO2D_CHAIN_BYTES];
+    folder_gap_read(args, path);
+    char own[REDDO2D_CHAIN_BYTES] = "";
+    if (folder)
+    {
+        folder_path(args->at, own);
+    }
+    const int moved = drawn_moved(editor->tree_places[drawn_row_at(from + count - 1u)], count, place);
+    // in setup mode the place of a `slot` is its number
+    unsigned int nodes[REDDO2D_SLOTS];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        nodes[at] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, place + at);
+    }
+    return (shown && folder_dragged(args->key, nodes, count, own, path, moved)) || moved;
 }
 
 // The `slot` of the selection: the picked `slot`, or that of the picked attachment. REDDO2D_NONE for none
@@ -6722,28 +6892,27 @@ static unsigned int drawn_slot_picked(void)
 int r2d_skeleton_draw_order_offered(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
-    return drawn_slot_picked() != REDDO2D_NONE;
+    return drawn_foldered(s_skeleton_editor.folder_row) || (drawn_slot_picked() != REDDO2D_NONE);
 }
 
 int r2d_skeleton_draw_order_stepped(const R2dSkeletonEditorCfg *args)
 {
-    const unsigned int slot = drawn_slot_picked();
-    if (slot >= s_drawn.slots)
+    // a folder moves with each `slot` in it
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int row = drawn_foldered(editor->folder_row)
+                                 ? editor->folder_row
+                                 : tree_row_placed(REDDO2D_TREE_DRAWN, drawn_slot_picked());
+    unsigned int from = 0u;
+    const unsigned int count = (row < editor->rows) ? drawn_run_read(row, &from) : 0u;
+    if (count == 0u)
     {
         return 0;
     }
-    unsigned int order[REDDO2D_SLOTS] = {0u};
-    drawn_order_shown(order);
-    long long place = 0LL;
-    for (unsigned int at = 0u; at < s_drawn.slots; at += 1u)
-    {
-        place = (order[at] == slot) ? (long long)at : place;
-    }
-    const long long last = (long long)s_drawn.slots - 1LL;
-    place += (long long)args->steps;
-    place = (place < 0LL) ? 0LL : ((place > last) ? last : place);
+    const long long last = (long long)s_drawn.slots - (long long)count;
+    const long long steps = last - (long long)from + (long long)args->steps;
+    const long long place = (steps < 0LL) ? 0LL : ((steps > last) ? last : steps);
     // the place is from 0 to the last place
-    return drawn_moved(slot, (unsigned int)place);
+    return drawn_moved(editor->tree_places[drawn_row_at(from + count - 1u)], count, (unsigned int)place);
 }
 
 int r2d_skeleton_draw_order_keyed(const R2dSkeletonEditorCfg *args)
@@ -7217,6 +7386,15 @@ static void folder_path(unsigned int row, char *path)
     (void)mmgr_line_finish(&line);
 }
 
+static void folder_gap_read(const R2dSkeletonEditorCfg *args, char *path)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int place = fold_place(args->to);
+    EMBED_CALL(r2d_skeleton_folder.dropped, R2dSkeletonFolderCfg, .rows_read = editor->tree, .count = editor->rows,
+               .above = (place != 0u) ? editor->tree_seen[place - 1u] : editor->rows, .to = args->to,
+               .level = args->part, .path_out = path);
+}
+
 static int folder_written(const char *key, R2dSkeletonFolderRead *read)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -7270,6 +7448,30 @@ static void folder_path_picked(unsigned int records, const char *path)
     const unsigned int row = TREE_FOUND(r2d_skeleton_tree_find.foldered, .kind = records, .name = name);
     r2d_skeleton_tree_deselected(&(R2dSkeletonEditorCfg){.key = NULL});
     r2d_skeleton_editor_tree_picked(&(R2dSkeletonEditorCfg){.at = row});
+}
+
+static int folder_dragged(const char *key, const unsigned int *nodes, unsigned int count, const char *from,
+                          const char *to, int moved)
+{
+    if ((s_skeleton_editor.mode != R2D_SKELETON_EDITOR_SETUP) || (count == 0u))
+    {
+        return 0;
+    }
+    const int folder = from[0] != '\0';
+    R2dSkeletonFolderRead read = {.run = {.drag = moved ? VIEW_DRAG_MOVED : VIEW_DRAG_NONE},
+                                  .nodes = nodes,
+                                  .count = count,
+                                  .lead = nodes[0],
+                                  .from = folder ? from : NULL,
+                                  .strip = EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = from),
+                                  .to = to};
+    const int written = folder_written(key, &read);
+    if (folder && (written || moved))
+    {
+        const int slots = REDDO2D_SKELETON_KIND(nodes[0]) == REDDO2D_SKELETON_SLOT;
+        folder_path_picked(slots ? REDDO2D_TREE_DRAWN : REDDO2D_TREE_CONSTRAINT, written ? read.path_out : from);
+    }
+    return written;
 }
 
 // the typed path given to the picked folder. 1, or 0 where it cannot stand
@@ -7389,6 +7591,7 @@ static int skeleton_editor_folder_offered(void)
     }
     const unsigned int kind = editor->tree[row].kind;
     return (kind == REDDO2D_TREE_EVENT) || (kind == REDDO2D_TREE_ANIMATION) || (kind == REDDO2D_TREE_CONSTRAINT) ||
+           (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN) ||
            ((kind == REDDO2D_TREE_SKIN) && (editor->tree_places[row] != editor->skin_plain));
 }
 
@@ -7399,7 +7602,9 @@ int r2d_skeleton_tree_foldered(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     const unsigned int row = tree_row_one();
-    const unsigned int records = s_skeleton_editor.tree[row].kind;
+    const unsigned int kind = s_skeleton_editor.tree[row].kind;
+    // the folders of the slots stand under Draw Order
+    const unsigned int records = (kind == REDDO2D_TREE_SLOT) ? REDDO2D_TREE_DRAWN : kind;
     R2dSkeletonFolderRead read = {.lead = tree_row_node(row), .grows = 1, .to = ""};
     if (!folder_written(args->key, &read))
     {
@@ -19722,7 +19927,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         .deepest = R2D_SKELETON_EDITOR_TREE_DEEPEST, .active = active, .opened = editor->skins_opened,
         .bones_shown = hidden ? editor->bones_shown : NULL,
         .constraints_shown = hidden ? editor->constraints_shown : NULL, .every_skin = (unsigned int)(every_skin != 0),
-        .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO]);
+        .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO],
+        .order_read = skeleton_editor_drawn_order(skeleton->count.slots));
     skeleton_editor_drawn_followed(skeleton);
     skeleton_editor_constraint_picks_followed(skeleton);
     editor->link_row = REDDO2D_NONE;

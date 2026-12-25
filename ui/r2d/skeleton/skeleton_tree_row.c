@@ -206,11 +206,12 @@ static unsigned int tree_records(const Reddo2dTreeRow *from)
                                                : (group ? (REDDO2D_TREE_SKIN + from->place) : REDDO2D_NONE);
 }
 
-// The bytes of the name of the row `from` that the folders over it show
+// The bytes of the name of the row `from` that the folders over it show. A `slot` under its bone leaves them out too
 static unsigned int tree_foldered(const Reddo2dTreeRow *from, int in_skin, const char *name)
 {
     const int record = (from->kind == REDDO2D_TREE_SKIN) || (from->kind == REDDO2D_TREE_EVENT) ||
                        (from->kind == REDDO2D_TREE_ANIMATION) || (from->kind == REDDO2D_TREE_FOLDER) ||
+                       (from->kind == REDDO2D_TREE_SLOT) || (from->kind == REDDO2D_TREE_DRAWN) ||
                        ((from->kind == REDDO2D_TREE_CONSTRAINT) && !in_skin);
     return record ? EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = name) : 0u;
 }

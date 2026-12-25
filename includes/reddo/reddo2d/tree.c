@@ -37,6 +37,7 @@ typedef struct
     unsigned long long opened;
     const unsigned long long *bones_shown;
     const unsigned long long *constraints_shown;
+    const unsigned int *order;
     unsigned int child_first[REDDO2D_BONES + 1u];
     unsigned int child[REDDO2D_BONES];
     unsigned int slot_first[REDDO2D_BONES + 1u];
@@ -56,11 +57,22 @@ static unsigned int tree_files(const Reddo2dMediaFiles *files)
     return (files != NULL) ? files->count : 0u;
 }
 
-// the name of the record `place` of the kind `kind`, a skin, a constraint, an event or an animation
+// the last link of the chain `chain`, the whole chain where it has no dot
+static const char *tree_link_last(const char *chain)
+{
+    const char *const dot =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = chain, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
+    return (dot != NULL) ? (dot + 1) : chain;
+}
+
+// the name of the record `place` of the kind `kind`: a skin, a constraint, an event, an animation, or a `slot` under
+// Draw Order
 static const char *tree_record_name(const Reddo2dSkeleton *skeleton, unsigned int kind, unsigned int place)
 {
     switch (kind)
     {
+    case REDDO2D_TREE_DRAWN:
+        return tree_link_last(skeleton->slots[place].name);
     case REDDO2D_TREE_SKIN:
         return skeleton->skins[place].name;
     case REDDO2D_TREE_CONSTRAINT:
@@ -97,6 +109,7 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args)
     }
     const unsigned int each = (args->every_skin != 0u) ? 3u : 2u;
     const unsigned int folders =
+        tree_folders_counted(args->skeleton_read, REDDO2D_TREE_DRAWN, count->slots) +
         tree_folders_counted(args->skeleton_read, REDDO2D_TREE_SKIN, count->skins) +
         tree_folders_counted(args->skeleton_read, REDDO2D_TREE_CONSTRAINT, count->constraints) +
         tree_folders_counted(args->skeleton_read, REDDO2D_TREE_EVENT, count->events) +
@@ -425,16 +438,21 @@ static void tree_group_put(TreeWalk *walk, unsigned int group, unsigned int kind
     }
 }
 
-// The group Draw Order with each `slot` under it. The last `slot` of the file draws in front, and it stands first
+// The group Draw Order with each `slot` under it, in their folders. The last `slot` of the order draws in front, and
+// it stands first
 static void tree_order_put(TreeWalk *walk)
 {
     const Reddo2dSkeleton *const skeleton = walk->skeleton;
     const unsigned int slots = skeleton->count.slots;
     tree_put(walk, REDDO2D_TREE_GROUP, REDDO2D_TREE_DRAW_ORDER, 0u,
              (slots > 0u) ? skeleton->slots[slots - 1u].line : 0u);
+    const char *before = "";
     for (unsigned int at = slots; at > 0u; at -= 1u)
     {
-        tree_put(walk, REDDO2D_TREE_DRAWN, at - 1u, 1u, skeleton->slots[at - 1u].line);
+        const unsigned int slot = (walk->order != NULL) ? walk->order[at - 1u] : (at - 1u);
+        const unsigned int depth = tree_folders_put(walk, REDDO2D_TREE_DRAWN, slot, before, 1u);
+        tree_put(walk, REDDO2D_TREE_DRAWN, slot, depth, skeleton->slots[slot].line);
+        before = tree_record_name(skeleton, REDDO2D_TREE_DRAWN, slot);
     }
 }
 
@@ -500,6 +518,7 @@ unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
     walk.opened = args->opened;
     walk.bones_shown = args->bones_shown;
     walk.constraints_shown = args->constraints_shown;
+    walk.order = args->order_read;
     tree_lists_laid(&walk);
     tree_bones_put(&walk);
     tree_group_put(&walk, REDDO2D_TREE_CONSTRAINTS, REDDO2D_TREE_CONSTRAINT, skeleton->count.constraints);
@@ -510,14 +529,6 @@ unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
     tree_files_put(&walk, REDDO2D_TREE_IMAGES, REDDO2D_TREE_IMAGE, args->images_read);
     tree_files_put(&walk, REDDO2D_TREE_AUDIO, REDDO2D_TREE_SOUND, args->audio_read);
     return walk.count;
-}
-
-// the last link of the chain `chain`, the whole chain where it has no dot
-static const char *tree_link_last(const char *chain)
-{
-    const char *const dot =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = chain, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
-    return (dot != NULL) ? (dot + 1) : chain;
 }
 
 const char *reddo2d_tree_name(const Reddo2dTreeCfg *args)

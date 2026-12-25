@@ -394,7 +394,14 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
     if (lineless)
     {
-        if (file || (kind == REDDO2D_TREE_FOLDER))
+        // a folder of slots or of constraints moves in their order
+        const unsigned int records = (kind == REDDO2D_TREE_FOLDER) ? shown->tree[row].records : REDDO2D_NONE;
+        const int constrained = records == REDDO2D_TREE_CONSTRAINT;
+        if ((records == REDDO2D_TREE_DRAWN) || (constrained && (shown->mode == R2D_SKELETON_EDITOR_SETUP)))
+        {
+            EMBED_CALL(skeletonview_drawn_pressed, SkeletonviewCtx, .work = args->work, .shown = shown, .at = row);
+        }
+        else if (file || ((kind == REDDO2D_TREE_FOLDER) && !constrained))
         {
             EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
         }

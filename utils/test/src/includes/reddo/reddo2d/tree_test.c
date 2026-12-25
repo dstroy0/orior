@@ -130,6 +130,54 @@ static void tree_checked(void)
               "the kind of a skin placeholder is its word");
 }
 
+// The slots of a folder stand under it in Draw Order, in the order of the arguments. A folder shows once for each run
+// of its slots
+static void ordered_checked(void)
+{
+    static Reddo2dSlot s_slots[4];
+    static const char *const s_names[4] = {"root.hair/back", "root.body", "root.hair/front/one", "root.hair/front/two"};
+    static const char *const s_whole[7] = {"Draw Order",     "hair/back",      "hair/back", "hair/front/two",
+                                           "hair/front/two", "hair/front/one", "body"};
+    static const unsigned int s_paths[7] = {0u, 5u, 0u, 11u, 0u, 0u, 0u};
+    static Reddo2dBone s_root;
+    Reddo2dSkeleton skeleton = {.bones = &s_root, .slots = s_slots, .count = {.bones = 1u, .slots = 4u}};
+    s_root.parent = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_slots[at].name, .src = s_names[at],
+                   .cap = sizeof(s_slots[at].name));
+        s_slots[at].line = at + 2u;
+    }
+    static Reddo2dTreeRow s_rows[64];
+    const unsigned int count = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &skeleton,
+                                          .rows_out = s_rows, .room = 64u, .deepest = 8u);
+    unsigned int first = 0u;
+    while ((first < count) &&
+           ((s_rows[first].kind != REDDO2D_TREE_GROUP) || (s_rows[first].place != REDDO2D_TREE_DRAW_ORDER)))
+    {
+        first += 1u;
+    }
+    cli_check((s_rows[first + 1u].kind == REDDO2D_TREE_FOLDER) && (s_rows[first + 2u].path == 11u) &&
+                  (s_rows[first + 3u].place == 3u) && (s_rows[first + 3u].depth == 3u) &&
+                  (s_rows[first + 5u].kind == REDDO2D_TREE_DRAWN) && (s_rows[first + 5u].depth == 1u) &&
+                  (s_rows[first + 6u].kind == REDDO2D_TREE_FOLDER),
+              "a slot between two others of a folder parts the folder");
+    const unsigned int order[4] = {1u, 2u, 3u, 0u};
+    const unsigned int whole = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &skeleton,
+                                          .rows_out = s_rows, .room = 64u, .deepest = 8u, .order_read = order);
+    int matched = whole == (count - 1u);
+    for (unsigned int at = 0u; at < 7u; at += 1u)
+    {
+        const Reddo2dTreeRow *const row = &s_rows[first + at];
+        const char *const name = EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = &skeleton, .row = row);
+        matched &= (row->path == s_paths[at]) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name,
+                                                            .other = s_whole[at], .cap = REDDO2D_CHAIN_BYTES);
+    }
+    cli_check(matched, "the order of the arguments lays the slots, and makes the folder whole");
+    cli_check(EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &skeleton) >= count,
+              "the room holds a row for each folder of each slot");
+}
+
 // The active skin `red` puts its attachment under its placeholder. The skin `default` shows no attachment under a
 // placeholder, and a place past the skins gives no active skin
 static void placeholder_checked(void)
@@ -162,6 +210,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     tree_checked();
+    ordered_checked();
     placeholder_checked();
     return cli_on_check();
 }

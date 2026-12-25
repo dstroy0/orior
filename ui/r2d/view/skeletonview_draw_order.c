@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_draw_order.c: the moves of a `slot` in Draw Order of the tree, as Spine takes them. A drag of a `slot`
 // there puts it between two others at the release, and a line shows the place until then. A drag of a constraint under
-// Constraints does the same. The keys + and - move the
-// `slot` of the selection by one place toward the front or the back, and with Shift by 5
+// Constraints does the same, and a folder of either one goes with each record in it. The keys + and - move the `slot`
+// or the folder of the selection by one place toward the front or the back, and with Shift by 5
 #include "skeletonview_internal.h"
 
 // how far the pointer goes from the press before a drag begins, and the thickness of the line
@@ -14,8 +14,8 @@
 
 // The drag. It holds whether a press on a row is down, the row with its kind, the height of the press, and whether
 // the drag began. Then comes the gap of the list under the pointer, 0 over the first row, or REDDO2D_NONE. The row
-// under the gap follows, and the depth of the pointer. Last is 1 where the list is the slots of the hierarchy, which
-// stand in the draw order while the filters take the bones out
+// under the gap follows, and the depth of the pointer. Then comes 1 where the list is the slots of the hierarchy, which
+// stand in the draw order while the filters take the bones out. Last is 1 for the list of the constraints
 typedef struct
 {
     int held;
@@ -27,6 +27,7 @@ typedef struct
     unsigned int to;
     unsigned int level;
     int slots;
+    int constrained;
 } SkeletonviewDrawn;
 
 static SkeletonviewDrawn s_drawn = {.gap = REDDO2D_NONE};
@@ -46,8 +47,15 @@ void skeletonview_drawn_pressed(const SkeletonviewCtx *args)
     {
         return;
     }
-    s_drawn = (SkeletonviewDrawn){
-        .held = 1, .row = row, .kind = shown->tree[row].kind, .y = args->work->y, .gap = REDDO2D_NONE, .slots = slots};
+    const unsigned int kind = shown->tree[row].kind;
+    s_drawn = (SkeletonviewDrawn){.held = 1,
+                                  .row = row,
+                                  .kind = kind,
+                                  .y = args->work->y,
+                                  .gap = REDDO2D_NONE,
+                                  .slots = slots,
+                                  .constrained = ((kind == REDDO2D_TREE_FOLDER) ? shown->tree[row].records : kind) ==
+                                                 REDDO2D_TREE_CONSTRAINT};
     skeletonview_tree_drag_begun();
 }
 
@@ -126,7 +134,15 @@ static void drawn_row_found(const SkeletonviewCtx *args)
     }
     const unsigned int place = drawn_place(shown, first, 0u);
     const int seen = !s_drawn.slots && (s_drawn.gap < drawn_seen(shown, place, first + count));
-    const unsigned int whole = s_drawn.slots ? (first + s_drawn.gap) : (first + count);
+    // a `slot` of the hierarchy has its row under Draw Order, past the rows of the folders
+    unsigned int whole = first;
+    unsigned int over = 0u;
+    while ((whole < (first + count)) &&
+           (!s_drawn.slots || (shown->tree[whole].kind != REDDO2D_TREE_DRAWN) || (over != s_drawn.gap)))
+    {
+        over += (shown->tree[whole].kind == REDDO2D_TREE_DRAWN) ? 1u : 0u;
+        whole += 1u;
+    }
     s_drawn.to = seen ? shown->tree_seen[place + s_drawn.gap] : whole;
     // the arrow of each depth stands at the right of the one before it
     s_drawn.level = 0u;
@@ -193,7 +209,7 @@ int skeletonview_drawn_released(void)
     if (drag.gap != REDDO2D_NONE)
     {
         int (*const placed)(const R2dSkeletonEditorCfg *) =
-            (drag.kind == REDDO2D_TREE_CONSTRAINT) ? r2d_skeleton_constraint.ordered : r2d_skeleton_draw_order.placed;
+            drag.constrained ? r2d_skeleton_constraint.ordered : r2d_skeleton_draw_order.placed;
         R2dSkeletonEditorShown shown;
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
         (void)EMBED_CALL(placed, R2dSkeletonEditorCfg, .key = shown.key, .at = drag.row, .to = drag.to,
