@@ -4,6 +4,7 @@
 #include "skeleton_take.h"
 
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "skeleton_bits.h"
 #include "skeleton_sorted.h"
 
@@ -15,6 +16,9 @@
 // the bytes of a curve of its own of a write at most: its words, four handles of 24 bytes for each curve, and the
 // states
 #define TAKE_CURVE (40u + (REDDO2D_CURVES * 4u * 24u))
+
+// the place of a node that the skeleton has not, past each place of a node
+#define TAKE_LOST 0xffffffu
 
 // A selected key for the sort of Shift: its timeline and its time. The timeline comes first, and a search of the sorted
 // records reads it as the name
@@ -280,31 +284,152 @@ static unsigned int take_kind(unsigned int timeline)
 {
     const int bone = timeline <= REDDO2D_TIMELINE_SHEAR_Y;
     const int slot = (timeline >= REDDO2D_TIMELINE_ATTACHMENT) && (timeline <= REDDO2D_TIMELINE_RGB2);
-    return bone ? REDDO2D_SKELETON_BONE : (slot ? REDDO2D_SKELETON_SLOT : REDDO2D_NONE);
+    const unsigned int own = REDDO2D_TIMELINE_ATTACHED(timeline) ? REDDO2D_NODE_ATTACHMENT : REDDO2D_NONE;
+    return bone ? REDDO2D_SKELETON_BONE : (slot ? REDDO2D_SKELETON_SLOT : own);
 }
 
-int r2d_skeleton_take_pasted(const R2dSkeletonTakeCfg *args)
+// a run of the nodes of one kind among sorted nodes, and their count
+typedef struct
+{
+    const unsigned int *nodes;
+    unsigned int count;
+} TakeNodes;
+
+// the nodes of the kind `kind` among the `count` sorted nodes at `nodes`
+static TakeNodes take_nodes(const unsigned int *nodes, unsigned int count, unsigned int kind)
+{
+    const unsigned int first = EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = nodes, .count = count,
+                                          .bytes = sizeof(unsigned int), .name = REDDO2D_SKELETON_PLACE(kind, 0u));
+    const unsigned int end = EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = nodes, .count = count,
+                                        .bytes = sizeof(unsigned int), .name = REDDO2D_SKELETON_PLACE(kind + 1u, 0u));
+    return (TakeNodes){.nodes = nodes + first, .count = end - first};
+}
+
+// The place of the node `node` in `nodes`, and their count where they have it not
+static unsigned int take_node_place(const TakeNodes *nodes, unsigned int node)
+{
+    const unsigned int place = EMBED_CALL(r2d_skeleton_sorted.place, R2dSkeletonSortedCfg, .src = nodes->nodes,
+                                          .count = nodes->count, .bytes = sizeof(unsigned int), .name = node);
+    return ((place < nodes->count) && (nodes->nodes[place] == node)) ? place : nodes->count;
+}
+
+// the node that the key `key` of the clipboard is on, and a place past each node of its kind where the skeleton has
+// none
+static unsigned int take_source(const R2dSkeletonTakeCfg *args, const Reddo2dDopesheetEntry *key)
+{
+    const unsigned int kind = take_kind(key->timeline);
+    const unsigned int node = EMBED_CALL(reddo2d_dopesheet_paste_source, Reddo2dDopesheetCfg,
+                                         .skeleton_read = args->skeleton, .text = args->clip_read->text, .pasted = key);
+    return (node == REDDO2D_NONE) ? REDDO2D_SKELETON_PLACE(kind, TAKE_LOST) : node;
+}
+
+// The nodes of `targets` that take a key of the node `source`, one of the nodes `sources` of the keys of its kind. A
+// run of no node keeps the key on its own record. `left` is 1 where no node takes the key
+static TakeNodes take_targets(const TakeNodes *sources, const TakeNodes *targets, unsigned int source, int *left)
+{
+    unsigned int held = 0u;
+    for (unsigned int at = 0u; at < targets->count; at += 1u)
+    {
+        // a node that gave keys adds 1, and each other node 0
+        held += (unsigned int)(take_node_place(sources, targets->nodes[at]) < sources->count);
+    }
+    const TakeNodes own = {.nodes = NULL, .count = 0u};
+    *left = 0;
+    if ((sources->count == 1u) && (targets->count != 0u))
+    {
+        return *targets;
+    }
+    if (held == targets->count)
+    {
+        // a record that the skeleton has not takes no key
+        *left = REDDO2D_SKELETON_INDEX(source) == TAKE_LOST;
+        return own;
+    }
+    const unsigned int place = take_node_place(sources, source);
+    *left = place >= targets->count;
+    return *left ? own : (TakeNodes){.nodes = targets->nodes + place, .count = 1u};
+}
+
+// The key `key` of the clipboard put onto the node `node`, or onto its own record for REDDO2D_NONE. `number` is the
+// count of the keys that the paste tried before it. The answer is that of the paste of the key
+static int take_key_pasted(const R2dSkeletonTakeCfg *args, const Reddo2dDopesheetEntry *key, unsigned int node,
+                           unsigned int number)
+{
+    R2dSkeletonTake *const take = args->take;
+    const Reddo2dSkeleton *const skeleton = args->skeleton;
+    const R2dSkeletonTakeClip *const clip = args->clip_read;
+    const unsigned int kind = (node != REDDO2D_NONE) ? REDDO2D_SKELETON_KIND(node) : REDDO2D_NONE;
+    const unsigned int place = REDDO2D_SKELETON_INDEX(node);
+    const char *const slot = (kind == REDDO2D_SKELETON_SLOT) ? skeleton->slots[place].name : NULL;
+    return EMBED_CALL(reddo2d_dopesheet.pasted, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
+                      .entries = take->entries, .entries_count = take->count, .entries_room = R2D_SKELETON_TAKE_KEYS,
+                      .entries_count_out = &take->count, .text = clip->text, .text_out = take->text,
+                      .length = take->length, .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length,
+                      .pasted = key, .entry = number, .seconds = args->seconds + (key->time - clip->first),
+                      .record = (kind == REDDO2D_SKELETON_BONE) ? skeleton->bones[place].name : slot,
+                      .attachment = (kind == REDDO2D_NODE_ATTACHMENT) ? place : REDDO2D_NONE);
+}
+
+// the count of the new keys of the paste of `args`, with the `count` sorted nodes of the keys at `sources`
+static unsigned int take_keys_pasted(const R2dSkeletonTakeCfg *args, const unsigned int *sources, unsigned int count)
+{
+    const R2dSkeletonTakeClip *const clip = args->clip_read;
+    unsigned int made = 0u;
+    unsigned int number = 0u;
+    for (unsigned int at = 0u; at < clip->count; at += 1u)
+    {
+        const Reddo2dDopesheetEntry *const key = &clip->keys[at];
+        const unsigned int kind = take_kind(key->timeline);
+        TakeNodes onto = {.nodes = NULL, .count = 0u};
+        int left = 0;
+        if (kind != REDDO2D_NONE)
+        {
+            const TakeNodes from = take_nodes(sources, count, kind);
+            const TakeNodes targets = take_nodes(args->nodes_read, args->nodes_count, kind);
+            onto = take_targets(&from, &targets, take_source(args, key), &left);
+        }
+        // a key on its own record goes once
+        const unsigned int times = left ? 0u : ((onto.count != 0u) ? onto.count : 1u);
+        for (unsigned int each = 0u; each < times; each += 1u)
+        {
+            const int put = take_key_pasted(args, key, (onto.count != 0u) ? onto.nodes[each] : REDDO2D_NONE, number);
+            if (put == 0)
+            {
+                return 0u;
+            }
+            number += 1u;
+            made += (put != REDDO2D_DOPESHEET_LEFT) ? 1u : 0u;
+        }
+    }
+    return made;
+}
+
+unsigned int r2d_skeleton_take_pasted(const R2dSkeletonTakeCfg *args)
 {
     R2dSkeletonTake *const take = args->take;
     const R2dSkeletonTakeClip *const clip = args->clip_read;
+    unsigned int *const sources =
+        g_platform_guard->temporary_buf_alloc(((size_t)clip->count + 1u) * sizeof(unsigned int), args->owner);
+    if (sources == NULL)
+    {
+        return 0u;
+    }
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < clip->count; at += 1u)
+    {
+        sources[count] = take_source(args, &clip->keys[at]);
+        // a key that stays on its own record adds nothing
+        count += (take_kind(clip->keys[at].timeline) != REDDO2D_NONE) ? 1u : 0u;
+    }
+    count = EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = sources, .count = count,
+                       .owner = args->owner);
     for (unsigned int at = 0u; at < take->count; at += 1u)
     {
         take->entries[at].selected = 0u;
     }
-    int put = 1;
-    for (unsigned int at = 0u; put && (at < clip->count); at += 1u)
-    {
-        const Reddo2dDopesheetEntry *const key = &clip->keys[at];
-        const unsigned int kind = take_kind(key->timeline);
-        const int onto = (kind != REDDO2D_NONE) && (kind == args->kind) && (args->record[0] != '\0');
-        put = EMBED_CALL(reddo2d_dopesheet.pasted, Reddo2dDopesheetCfg, .entries = take->entries,
-                         .entries_count = take->count, .entries_room = R2D_SKELETON_TAKE_KEYS,
-                         .entries_count_out = &take->count, .text = clip->text, .text_out = take->text,
-                         .length = take->length, .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length,
-                         .pasted = key, .entry = at, .seconds = args->seconds + (key->time - clip->first),
-                         .record = onto ? args->record : NULL);
-    }
-    return put;
+    const unsigned int made = take_keys_pasted(args, sources, count);
+    g_platform_guard->buf_release(sources, args->owner);
+    return made;
 }
 
 int r2d_skeleton_take_separated(const R2dSkeletonTakeCfg *args)

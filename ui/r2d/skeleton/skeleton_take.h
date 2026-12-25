@@ -108,9 +108,14 @@ int r2d_skeleton_take_shaped(const R2dSkeletonTakeCfg *args);
 // clipboard has no room, and the clipboard then stays as it was
 int r2d_skeleton_take_copied(const R2dSkeletonTakeCfg *args);
 // The keys of the clipboard `clip_read` put into the take `take` from the time `seconds`, and they alone stand
-// selected. A key that can go onto a record of the kind `kind` goes onto `record`, empty for none. 1, or 0 where the
-// take has no room
-int r2d_skeleton_take_pasted(const R2dSkeletonTakeCfg *args);
+// selected. `nodes_read` has the `nodes_count` sorted nodes of `skeleton` that the paste goes onto. A key of a bone
+// goes onto a bone of them, and a key of a `slot` onto a `slot`. A deform key or a sequence key goes onto an
+// attachment.
+//
+// Keys of one record go onto each of the nodes of their kind. Keys of several records go in the order of the skeleton,
+// those of the first record onto the first node. Where each of the nodes gave keys, or there is none, each key goes
+// onto its own record. The answer is the count of the new keys, 0 where the take has no room
+unsigned int r2d_skeleton_take_pasted(const R2dSkeletonTakeCfg *args);
 // Separate of Spine for the tool `tool` on each bone of the set `bones_read`. The keys hold X and Y apart where
 // `separate` is 1, and together where it is 0. The keys of the `slot` hold its color and its alpha the same way,
 // REDDO2D_NONE for no `slot`. 1 where a key changed
@@ -162,8 +167,8 @@ struct R2dSkeletonTakeCfg
     R2dSkeletonTakeClip *clip;
     const R2dSkeletonTakeClip *clip_read;
     double seconds;
-    unsigned int kind;
-    const char *record;
+    const unsigned int *nodes_read;
+    unsigned int nodes_count;
     const unsigned long long *bones_read;
     unsigned int slot;
     unsigned int separate;
@@ -192,7 +197,7 @@ typedef struct
     int (*curved)(const R2dSkeletonTakeCfg *args);
     int (*shaped)(const R2dSkeletonTakeCfg *args);
     int (*copied)(const R2dSkeletonTakeCfg *args);
-    int (*pasted)(const R2dSkeletonTakeCfg *args);
+    unsigned int (*pasted)(const R2dSkeletonTakeCfg *args);
     int (*separated)(const R2dSkeletonTakeCfg *args);
     int (*written)(const R2dSkeletonTakeCfg *args);
     unsigned int (*lines)(const R2dSkeletonTakeCfg *args);

@@ -3,6 +3,7 @@
 // skeleton_take_test.c: the check of the take of the keys of an animation, with no editor. Each check fills the take
 // from one text, edits its keys, and compares the body that a write makes
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_run.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_take.h"
@@ -166,6 +167,125 @@ static void offset_checked(void)
               "the kept keys give the take back");
 }
 
+// Four bones, and attachments with 6 and 8 numbers. The lines 24 to 32 of this text have its keys
+static const char s_pairs[] = "skeleton o\nfps 10\nbone root\nbone root.a x 4\nbone root.b x 4\nbone root.c x 4\n"
+                              "bone root.d x 4\nslot root.band attachment band\nslot root.belt attachment belt\n"
+                              "skin default\nattachment root.band.band boundingbox\nvertices 0 0 4 0 0 4\nend\n"
+                              "attachment root.belt.belt boundingbox\nvertices 0 0 4 0 0 4\nend\n"
+                              "attachment root.belt.strap boundingbox\nvertices 0 0 4 0 4 4 0 4\nend\n"
+                              "attachment root.belt.flat region width 4 height 4\nend\nanimation walk\ntime 0\n"
+                              "root.a.rotate(deg 1)\nroot.b.rotate(deg 2)\nroot.belt.deform(strap offset 2)\n"
+                              "vertices 1 1 1 1 1 1\nroot.belt.deform(belt offset 2)\nvertices 5 5\ntime 1\n"
+                              "root.c.translate(px 1 2)\nroot.d.translatex(px 3)\nend\n";
+// the bytes of a write of this text at most
+#define PAIRS_BYTES 2048u
+
+// A copy of keys of the pairs and its paste. It has the sorted lines of the keys with their count. Then come the names
+// of the nodes that take the keys, and the time. `made` is the count of the new keys
+typedef struct
+{
+    unsigned int lines[2];
+    unsigned int count;
+    const char *onto[2];
+    double seconds;
+    unsigned int made;
+} PairsUse;
+
+static void pairs_used(const Reddo2dSkeleton *skeleton, void *context)
+{
+    PairsUse *const use = (PairsUse *)context;
+    unsigned int nodes[2];
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; (at < 2u) && (use->onto[at] != NULL); at += 1u)
+    {
+        unsigned int node =
+            EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = use->onto[at]);
+        for (unsigned int each = 0u; each < skeleton->count.attachments; each += 1u)
+        {
+            node = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->attachments[each].name,
+                              .other = use->onto[at], .cap = REDDO2D_CHAIN_BYTES)
+                       ? REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, each)
+                       : node;
+        }
+        nodes[count] = node;
+        count += 1u;
+    }
+    const int copied = EMBED_CALL(r2d_skeleton_take.filled, R2dSkeletonTakeCfg, .take = &s_take, .skeleton = skeleton,
+                                  .animation = 0u, .text = s_pairs, .length = (unsigned int)(sizeof(s_pairs) - 1u),
+                                  .lines_read = use->lines, .lines_count = use->count, .owner = g_view_owner) &&
+                       EMBED_CALL(r2d_skeleton_take.copied, R2dSkeletonTakeCfg, .take_read = &s_take, .clip = &s_clip);
+    use->made = copied ? EMBED_CALL(r2d_skeleton_take.pasted, R2dSkeletonTakeCfg, .take = &s_take, .clip_read = &s_clip,
+                                    .skeleton = skeleton, .seconds = use->seconds, .nodes_read = nodes,
+                                    .nodes_count = count, .owner = g_view_owner)
+                       : REDDO2D_NONE;
+}
+
+// 1 where the paste of `use` makes `made` new keys, and its write has `body`
+static int pairs(PairsUse use, unsigned int made, const char *body)
+{
+    R2dSkeletonTakeBody wrote = {NULL, 0u, 0u};
+    if (!EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_pairs, .length = sizeof(s_pairs) - 1u,
+                    .use = pairs_used, .context = &use, .owner = g_view_owner) ||
+        (use.made != made) ||
+        !EMBED_CALL(r2d_skeleton_take.written, R2dSkeletonTakeCfg, .take = &s_take, .write = REDDO2D_DOPESHEET_MOVED,
+                    .factor = 1.0, .body_out = &wrote, .owner = g_view_owner))
+    {
+        return 0;
+    }
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = PAIRS_BYTES);
+    const int held = EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = wrote.cell, .cap = wrote.bytes, .other = body,
+                                .other_cap = length + 1u, .other_len = length);
+    g_platform_guard->buf_release(wrote.cell, g_view_owner);
+    return held;
+}
+
+// The bones, slots and attachments that a paste of keys goes onto
+static void pairs_checked(void)
+{
+    static const char s_strap[] = "root.belt.deform(strap offset 2)\nvertices 1 1 1 1 1 1\n"
+                                  "root.belt.deform(belt offset 2)\nvertices 5 5\n";
+    cli_check(pairs((PairsUse){.lines = {24u, 25u}, .count = 2u, .onto = {"root.c", "root.d"}, .seconds = 0.5}, 2u,
+                    "time 0.5\nroot.c.rotate(deg 1)\nroot.d.rotate(deg 2)\ntime 1\n"),
+              "keys of two bones go onto two other bones in their order");
+    cli_check(pairs((PairsUse){.lines = {24u, 25u}, .count = 2u, .onto = {"root.b"}, .seconds = 0.5}, 2u,
+                    "time 0.5\nroot.a.rotate(deg 1)\nroot.b.rotate(deg 2)\ntime 1\n"),
+              "keys of two bones stay on their bones where the selected bone is one of them");
+    cli_check(pairs((PairsUse){.lines = {24u, 25u}, .count = 2u, .seconds = 0.5}, 2u,
+                    "time 0.5\nroot.a.rotate(deg 1)\nroot.b.rotate(deg 2)\ntime 1\n"),
+              "keys stay on their bones with no bone selected");
+    cli_check(pairs((PairsUse){.lines = {24u, 25u}, .count = 2u, .onto = {"root.c"}, .seconds = 0.5}, 1u,
+                    "time 0.5\nroot.c.rotate(deg 1)\ntime 1\n"),
+              "one other bone takes the keys of the first bone");
+    cli_check(pairs((PairsUse){.lines = {24u}, .count = 1u, .onto = {"root.c", "root.d"}, .seconds = 0.5}, 2u,
+                    "time 0.5\nroot.c.rotate(deg 1)\nroot.d.rotate(deg 1)\ntime 1\n"),
+              "a key of one bone goes onto each selected bone");
+    cli_check(pairs((PairsUse){.lines = {28u}, .count = 1u, .onto = {"band"}, .seconds = 0.5}, 1u,
+                    "time 0.5\nroot.band.deform(band offset 2)\nvertices 5 5\ntime 1\n"),
+              "a deform key goes onto the attachment of another `slot`");
+    cli_check(pairs((PairsUse){.lines = {28u}, .count = 1u, .onto = {"strap"}, .seconds = 0.0}, 1u,
+                    "root.belt.deform(belt offset 2)\nvertices 5 5\nroot.belt.deform(strap offset 2)\nvertices 5 5\n"),
+              "a deform key takes the place of the key of its new attachment, and the one that it came from stays");
+    cli_check(pairs((PairsUse){.lines = {28u}, .count = 1u, .seconds = 0.0}, 1u, s_strap),
+              "a deform key takes no key of another attachment of its `slot` away");
+    cli_check(pairs((PairsUse){.lines = {26u}, .count = 1u, .onto = {"band"}, .seconds = 0.5}, 0u, s_strap) &&
+                  pairs((PairsUse){.lines = {28u}, .count = 1u, .onto = {"flat"}, .seconds = 0.5}, 0u, s_strap),
+              "an attachment with too few vertices takes no deform key");
+    cli_check(pairs((PairsUse){.lines = {31u}, .count = 1u, .onto = {"root.d"}, .seconds = 0.5}, 0u, s_strap) &&
+                  pairs((PairsUse){.lines = {31u}, .count = 1u, .onto = {"root.a"}, .seconds = 0.5}, 1u,
+                        "time 0.5\nroot.a.translate(px 1 2)\n"),
+              "a bone with X and Y apart takes no key that has them as one");
+}
+
+// the root arm of the text of this check, for the paste of its clipboard at 1 second
+static void clip_put(const Reddo2dSkeleton *skeleton, void *context)
+{
+    const unsigned int node =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "root.arm");
+    *(unsigned int *)context =
+        EMBED_CALL(r2d_skeleton_take.pasted, R2dSkeletonTakeCfg, .take = &s_take, .clip_read = &s_clip,
+                   .skeleton = skeleton, .seconds = 1.0, .nodes_read = &node, .nodes_count = 1u, .owner = g_view_owner);
+}
+
 static void clip_checked(void)
 {
     const unsigned int lines[1] = {8u};
@@ -178,8 +298,10 @@ static void clip_checked(void)
     cli_check(EMBED_CALL(r2d_skeleton_take.copied, R2dSkeletonTakeCfg, .take_read = &s_take, .clip = &s_clip) &&
                   (s_clip.count == 1u) && (s_clip.first == 0.0),
               "a copy keeps the selected key");
-    cli_check(EMBED_CALL(r2d_skeleton_take.pasted, R2dSkeletonTakeCfg, .take = &s_take, .clip_read = &s_clip,
-                         .seconds = 1.0, .kind = REDDO2D_SKELETON_BONE, .record = "root.arm") &&
+    unsigned int made = 0u;
+    cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+                         .use = clip_put, .context = &made, .owner = g_view_owner) &&
+                  (made == 1u) &&
                   writes(0.0, "time 0\nroot.rotate(deg 1)\ntime 0.5\nroot.rotate(deg 2)\nroot.arm.rotate(deg 3)\n"
                               "time 1\nroot.rotate(deg 4)\nroot.arm.rotate(deg 1)\n"),
               "a paste puts the key onto the selected bone at the frame on show");
@@ -216,6 +338,7 @@ int program_main(int word_count, char **words)
     drag_checked();
     offset_checked();
     clip_checked();
+    pairs_checked();
     curve_checked();
     return cli_on_check();
 }

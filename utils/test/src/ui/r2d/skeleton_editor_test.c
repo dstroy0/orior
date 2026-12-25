@@ -11331,6 +11331,52 @@ static void mesh_deform_checked(Raster *raster, Work *work, const WindowFrame *f
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the first key of the record `record` of the Dopesheet selected alone
+static void sheet_record_keyed(const char *record)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    for (unsigned int row = 0u; row < shown.sheet_rows; row += 1u)
+    {
+        if ((shown.sheet[row].keys != 0u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.sheet[row].record,
+                                                        .other = record, .cap = REDDO2D_CHAIN_BYTES))
+        {
+            (void)EMBED_CALL(r2d_skeleton_sheet.keyed, R2dSkeletonEditorCfg, .at = shown.sheet[row].first);
+            return;
+        }
+    }
+}
+
+// The deform key of the `boundingbox` copied, and pasted onto the path that the tree selects. The path takes its
+// offsets, and the box has too few vertices for the offsets of the path
+static void deform_paste_checked(Work *work, const WindowFrame *frame)
+{
+    file_written("skel/plait.skeleton", s_braid);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/plait.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/plait.skeleton", s_braid, 1ULL);
+    (void)editor_stepped(key, "skel/plait.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_MODE + 1u);
+    (void)loom_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "hit", 1u);
+    sheet_record_keyed("root.hit");
+    (void)key_typed(work, frame, "Mod+C");
+    (void)loom_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "line", 1u);
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 1u);
+    cli_check((key_typed(work, frame, "Mod+V") == (int)WORK_EDITED) &&
+                  view_holds(key, "vertices 1 1\ntime 0.5\nroot.line.deform(line offset 4)\nvertices 1 1\nend\n"),
+              "Ctrl+V puts a deform key onto the selected attachment");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, s_braid), "one undo takes back the paste of the deform key");
+    (void)loom_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "line", 1u);
+    sheet_record_keyed("root.line");
+    (void)key_typed(work, frame, "Mod+C");
+    (void)loom_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "hit", 1u);
+    cli_check((key_typed(work, frame, "Mod+V") == (int)WORK_TAKEN) && view_holds(key, s_braid),
+              "a box with too few vertices takes no deform key of the path");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -11483,6 +11529,7 @@ int program_main(int word_count, char **words)
     mesh_deform_checked(&raster, &work, &frame, palette);
     bone_parent_checked(&work, &frame);
     slot_parent_checked(&work, &frame);
+    deform_paste_checked(&work, &frame);
     bone_split_checked(&work, &frame);
     bone_checked(&raster, &work, &frame, palette);
     outlines_checked(&raster, &work, &frame, palette);

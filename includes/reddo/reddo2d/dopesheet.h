@@ -304,10 +304,19 @@ int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args);
 // a curve of its own.
 //
 // Where `record` is not NULL, the key goes onto the record of that whole name. Its statement then takes that name in
-// place of its own record.
+// place of its own record. A deform key or a sequence key goes onto the attachment `attachment` of `skeleton_read`, and
+// onto its own with NULL there or REDDO2D_NONE.
 //
-// The count of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
+// The count of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room.
+// It is REDDO2D_DOPESHEET_LEFT where the record cannot take the key, and nothing changes then. An attachment needs a
+// vertex for each offset of a deform key, and a sequence for a sequence key. A bone keeps X and Y of a transform either
+// apart or as one
+#define REDDO2D_DOPESHEET_LEFT 2
 int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args);
+// The node of `skeleton_read` that has the key `pasted` of a clipboard. A deform key and a sequence key give their
+// attachment, and each other key gives its record. The lines of the key are in `text`. REDDO2D_NONE where the skeleton
+// has none (dopesheet_paste.c)
+unsigned int reddo2d_dopesheet_paste_source(const Reddo2dDopesheetCfg *args);
 // Offset of Spine: the selected keys of the `entries_count` keys at `entries` of a take moved `shift` seconds. The
 // time of each key goes into its record, and a write with no shift puts them into the body. The `length` bytes at
 // `text_out` are the bytes of the take, and new lines go after them inside `text_room` bytes.

@@ -273,7 +273,6 @@ typedef struct
     unsigned long long sheet_line;
     char sheet_record[REDDO2D_CHAIN_BYTES];
     char sheet_selected[REDDO2D_CHAIN_BYTES];
-    unsigned int sheet_selected_kind;
     int sheet_shift;
     int sheet_offset;
     int sheet_adjust;
@@ -1104,6 +1103,9 @@ static unsigned int skeleton_editor_run_put(const char *key, R2dSkeletonRun *run
 // is NULL for a use with no run (skeleton_editor.c)
 static void skeleton_editor_text_used(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
                                       void *context, R2dSkeletonRun *run);
+// the place of the record of the whole name `name` in `skeleton`, REDDO2D_NONE for an empty name or a lost record
+// (skeleton_editor.c)
+static unsigned int sheet_record_found(const Reddo2dSkeleton *skeleton, const char *name);
 // The run `run` made by `use` from the text of the view `key`, with `context`, and put there. The cursor stays, and so
 // does the pick of the tree. 1 where the text changed (skeleton_editor.c)
 static int skeleton_editor_run_stayed(const char *key, R2dSkeletonRun *run,
@@ -4508,7 +4510,8 @@ void r2d_skeleton_choose_ended(const R2dSkeletonEditorCfg *args)
 // step of undo (dopesheet_paste.c).
 //
 // A key of a bone transform goes onto the bone of the selection, as Spine pastes it. A key of the attachment or the
-// color of a `slot` goes onto the `slot` of the selection. Each other key stays on its own record
+// color of a `slot` goes onto the `slot` of the selection. A deform key and a sequence key go onto its attachment. Each
+// other key stays on its own record. Keys of several bones go onto the several selected bones (skeleton_take.c)
 
 static R2dSkeletonTakeClip s_clipboard;
 
@@ -4534,6 +4537,35 @@ int r2d_skeleton_clip_cut(const R2dSkeletonEditorCfg *args)
            EMBED_CALL(r2d_skeleton_sheet.deleted, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_SHEET_KEYS);
 }
 
+// The read of a paste: its run, the sorted nodes of the selection with their count, and the time of the first key. Last
+// is the count of the new keys
+typedef struct
+{
+    R2dSkeletonRun run;
+    const unsigned int *nodes;
+    unsigned int count;
+    double start;
+    unsigned int made;
+} ClipPasteRead;
+
+// The keys of the clipboard put into the take, onto the nodes of the paste in `skeleton`. A press on a key keeps the
+// record of the Dopesheet as the selection. That record comes in where the tree has one node at most
+static void clip_put(const Reddo2dSkeleton *skeleton, void *context)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    ClipPasteRead *const read = (ClipPasteRead *)context;
+    unsigned int alone[2] = {sheet_record_found(skeleton, editor->sheet_selected), REDDO2D_NONE};
+    // the attachment is of a kind after that of its `slot`, and thus the two are in order
+    const unsigned int held = (alone[0] != REDDO2D_NONE) ? 1u : 0u;
+    alone[held] = skeleton_editor_attachment_held() ? tree_row_node(editor->attachment_row) : REDDO2D_NONE;
+    const unsigned int count = held + ((alone[held] != REDDO2D_NONE) ? 1u : 0u);
+    const int several = read->count > 1u;
+    read->made = EMBED_CALL(r2d_skeleton_take.pasted, R2dSkeletonTakeCfg, .take = skeleton_editor_keys_take(),
+                            .clip_read = &s_clipboard, .skeleton = skeleton, .seconds = read->start,
+                            .nodes_read = several ? read->nodes : alone, .nodes_count = several ? read->count : count,
+                            .owner = g_skeleton_owner);
+}
+
 int r2d_skeleton_clip_pasted(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
@@ -4545,15 +4577,20 @@ int r2d_skeleton_clip_pasted(const R2dSkeletonEditorCfg *args)
     }
     R2dSkeletonTake *const take = skeleton_editor_keys_take();
     // a frame of an animation is far inside the places of a double
-    const double start = (double)skeleton_editor_place() / ((double)REDDO2D_DOPESHEET_PARTS * take->fps);
-    const int written =
-        EMBED_CALL(r2d_skeleton_take.pasted, R2dSkeletonTakeCfg, .take = take, .clip_read = &s_clipboard,
-                   .seconds = start, .kind = editor->sheet_selected_kind, .record = editor->sheet_selected) &&
-        skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
-    if (written)
+    ClipPasteRead read = {.start = (double)skeleton_editor_place() / ((double)REDDO2D_DOPESHEET_PARTS * take->fps)};
+    unsigned int *const nodes = tree_nodes_taken(&read.count);
+    read.nodes = nodes;
+    if (nodes != NULL)
     {
+        skeleton_editor_text_used(editor->key, clip_put, &read, &read.run);
+        g_platform_guard->buf_release(nodes, g_skeleton_owner);
+    }
+    const int written = (read.made != 0u) && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
+    if (written || (nodes != NULL))
+    {
+        // the toast counts the keys that went in
         skeleton_editor_toasted(
-            &(R2dSkeletonToast){.action = "Paste", .things = {"Keys", NULL}, .counts = {s_clipboard.count, 0u}});
+            &(R2dSkeletonToast){.action = "Paste", .things = {"Keys", NULL}, .counts = {written ? read.made : 0u, 0u}});
     }
     return written;
 }
@@ -18405,7 +18442,6 @@ void r2d_skeleton_sheet_scrolled(const R2dSkeletonEditorCfg *args)
 // the place of the record on show while a read makes the rows, REDDO2D_NONE where each record shows
 static unsigned int s_sheet_target = REDDO2D_NONE;
 
-// the place of the record of the whole name `name` in `skeleton`, REDDO2D_NONE for an empty name or a lost record
 static unsigned int sheet_record_found(const Reddo2dSkeleton *skeleton, const char *name)
 {
     return (name[0] == '\0')
@@ -18438,7 +18474,7 @@ static void skeleton_editor_sheet_target_found(const Reddo2dSkeleton *skeleton)
     const unsigned int target =
         editor->locked[R2D_SKELETON_EDITOR_DOPESHEET] ? sheet_record_found(skeleton, editor->sheet_record) : selection;
     sheet_record_put(skeleton, selection, editor->sheet_selected);
-    editor->sheet_selected_kind = (selection != REDDO2D_NONE) ? REDDO2D_SKELETON_KIND(selection) : REDDO2D_NONE;
+
     sheet_record_put(skeleton, target, editor->sheet_record);
     s_sheet_target = target;
 }

@@ -1534,8 +1534,16 @@ is not part of the text, and a change of the active animation clears it.
 
 Copy, Cut, Delete and Paste in the strip at the foot of the Dopesheet do as Ctrl+C, Ctrl+X, Delete and Ctrl+V do. A paste puts a
 key of the transform of a bone onto the bone of the selection, as Spine does. It puts a key of the attachment or the
-color of a `slot` onto the `slot` of the selection. Each other key stays on its own record, and so does a key where
-the selection is of another kind.
+color of a `slot` onto the `slot` of the selection. A deform key goes onto the attachment of the selection, and so does
+a sequence key. Each other key stays on its own record, and so does a key where the selection is of another kind.
+
+Keys of one bone go onto each selected bone. Keys of several bones go onto the selected bones in the order of the
+skeleton, those of the first bone onto the first one. Where each selected bone gave keys itself, each key goes back onto
+its own bone. The keys of slots and of attachments go the same way.
+
+A key that its new place cannot take stays out, and the toast counts the keys that went in. An attachment takes a deform
+key where it has a vertex for each offset, and a sequence key where it has a `sequence`. A bone with X and Y of a
+transform apart takes no key that has them as one, and the other way round.
 
 An edit of the text from outside the editor, such as an undo, keeps the selection on its keys. A key keeps its
 selection where its record, its timeline and its frame stay. Where the edit keeps the count of keys, a selected key
