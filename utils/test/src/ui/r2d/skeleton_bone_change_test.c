@@ -38,8 +38,9 @@ static int run_gives(R2dSkeletonRun *run, const char *line)
                                         .length_out = &length)
                            : NULL;
     // a text of this check is far inside a size
-    const int found = (made != NULL) && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = made, .other = line,
-                                                    .cap = (size_t)length) != NULL);
+    const size_t line_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PATH_MAX_LEN);
+    const int found = (made != NULL) && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = made, .cap = (size_t)length,
+                                                    .other = line, .other_len = line_length) != NULL);
     if (made != NULL)
     {
         g_platform_guard->buf_release(made, g_view_owner);
@@ -104,7 +105,7 @@ static void bones_used(const Reddo2dSkeleton *skeleton, void *context)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = names[0], .src = "root.arm", .cap = REDDO2D_CHAIN_BYTES);
     EMBED_CALL(r2d_skeleton_bone_change.parented, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton, .run = &run,
                .pose = &s_pose, .parent_name = "root.leg", .name_out = names[0]);
-    cli_check(run_gives(&run, "bone root.leg.arm x 10 y -6 length 8\n") &&
+    cli_check(run_gives(&run, "bone root.leg.arm x 10 length 8 y -6\n") &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = names[0], .other = "root.leg.arm",
                              .cap = REDDO2D_CHAIN_BYTES),
               "a bone keeps its place in the world under its new parent, and gives its new chain");
@@ -134,7 +135,7 @@ static void attachments_used(const Reddo2dSkeleton *skeleton, void *context)
     cli_check((run.line == 0u) && (run.cell == NULL), "a line with no attachment changes nothing");
     EMBED_CALL(r2d_skeleton_attachment_change.parented, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
                .run = &run, .line = 10u, .skin = 1u, .target = REDDO2D_NONE);
-    cli_check(run_gives(&run, "skin red\nattachment root.arm.body.box region"),
+    cli_check(run_gives(&run, "skin red\nattachment root.arm.body.placeholder region"),
               "an attachment goes into the active skin for a new placeholder");
     EMBED_CALL(r2d_skeleton_attachment_change.parented, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
                .run = &run, .line = 10u, .skin = REDDO2D_NONE, .target = REDDO2D_NONE);

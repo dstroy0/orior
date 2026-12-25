@@ -23,21 +23,19 @@ static void bake_refusal_said(VerbaLinea *refusal)
     EMBED_CALL(r2d_said, R2dCfg, .text = s_refusal);
 }
 
-// The file at `path` read once into a temporary cell at its size, into `text_out` with its bytes in `got_out`. The
-// answer is REDDO2D_READ, REDDO2D_UNREAD for a file that does not read, REDDO2D_TOO_LARGE past 64 MiB, or
-// REDDO2D_NO_CELL. The caller gives back the cell where it is not NULL
-static unsigned int bake_file_read(const char *path, char **text_out, unsigned long long *got_out)
+unsigned int r2d_file_read(const R2dFileCfg *args)
 {
     unsigned long long size = 0ULL;
-    unsigned int answer = !platform_file_size(path, &size) ? REDDO2D_UNREAD
-                          : (size >= REDDO2D_FILE_BYTES)   ? REDDO2D_TOO_LARGE
-                                                           : REDDO2D_READ;
+    unsigned int answer = !platform_file_size(args->path, &size) ? REDDO2D_UNREAD
+                          : (size >= REDDO2D_FILE_BYTES)         ? REDDO2D_TOO_LARGE
+                                                                 : REDDO2D_READ;
     // a file below REDDO2D_FILE_BYTES has a size that a size_t holds
     char *const text =
         (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)size + 1u, R2D_BAKE_OWNER) : NULL;
     answer = ((answer == REDDO2D_READ) && (text == NULL)) ? REDDO2D_NO_CELL : answer;
-    answer = ((answer == REDDO2D_READ) && !platform_file_read(path, text, size, got_out)) ? REDDO2D_UNREAD : answer;
-    *text_out = text;
+    answer = ((answer == REDDO2D_READ) && !platform_file_read(args->path, text, size, args->got_out)) ? REDDO2D_UNREAD
+                                                                                                      : answer;
+    *args->text_out = text;
     return answer;
 }
 
@@ -49,7 +47,7 @@ static int bake_skeleton_written(const char *path, const char *out)
     static Reddo2dSheet s_sheet;
     char *text = NULL;
     unsigned long long got = 0ULL;
-    unsigned int answer = bake_file_read(path, &text, &got);
+    unsigned int answer = EMBED_CALL(r2d_file_read, R2dFileCfg, .path = path, .text_out = &text, .got_out = &got);
     answer = ((answer == REDDO2D_READ) && !platform_folders_made(out, 0755u)) ? REDDO2D_UNWRITTEN : answer;
     char folder[PATH_MAX_LEN];
     if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
@@ -120,7 +118,7 @@ static int bake_game_written(const char *path, const char *out)
 {
     char *text = NULL;
     unsigned long long got = 0ULL;
-    unsigned int answer = bake_file_read(path, &text, &got);
+    unsigned int answer = EMBED_CALL(r2d_file_read, R2dFileCfg, .path = path, .text_out = &text, .got_out = &got);
     Reddo2dGameCounts counts;
     // the text is under REDDO2D_FILE_BYTES, as the read checked, and fits an unsigned int
     const unsigned int length = (unsigned int)got;

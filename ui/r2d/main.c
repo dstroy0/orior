@@ -52,5 +52,10 @@ int program_main(int word_count, char **words)
     {
         return r2d_baked(&given);
     }
+    if ((word_count >= 2) &&
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .other = "export", .cap = sizeof("export")))
+    {
+        return r2d_exported(&given);
+    }
     return r2d_ran(&given);
 }

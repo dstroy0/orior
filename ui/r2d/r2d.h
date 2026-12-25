@@ -211,6 +211,21 @@ typedef struct
 // The word `bake`: `r2d bake <skeleton|game> <folder>` writes the sheets into the folder. The answer is the exit of
 // the program (r2d_bake.c)
 int r2d_baked(const R2dWordsCfg *args);
+// The word `export`: `r2d export <skeleton> <folder> json[+pack]|binary[+pack] [--clean]` exports the skeleton into the
+// folder. The answer is the exit of the program (r2d_export.c)
+int r2d_exported(const R2dWordsCfg *args);
+
+// a file of a word: its path, then its text and its bytes as the read gives them
+typedef struct
+{
+    const char *path;
+    char **text_out;
+    unsigned long long *got_out;
+} R2dFileCfg;
+// The file at `path` read once into a temporary cell at its size, into `text_out` with its bytes in `got_out`. The
+// answer is REDDO2D_READ, REDDO2D_UNREAD for a file that does not read, REDDO2D_TOO_LARGE past 64 MiB, or
+// REDDO2D_NO_CELL. The caller gives back the cell where it is not NULL (r2d_bake.c)
+unsigned int r2d_file_read(const R2dFileCfg *args);
 
 // The program on the words `words`: the window of the file, until it closes. The answer is the exit of the program
 // (r2d.c)

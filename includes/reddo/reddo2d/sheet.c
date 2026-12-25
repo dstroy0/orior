@@ -171,13 +171,23 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
                       .images_out = sheet->images, .setup = args->setup);
 }
 
+unsigned int reddo2d_sheet_read(const Reddo2dSheetCfg *args)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->sheet, .val = 0u, .bytes = sizeof(Reddo2dSheet));
+    *args->line_out = 0u;
+    *args->step_out = REDDO2D_SHEET_SKELETON;
+    const unsigned int answer = sheet_skeleton_read(args, args->text, 0);
+    if (answer != REDDO2D_READ)
+    {
+        reddo2d_sheet_ended(args);
+    }
+    return answer;
+}
+
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sheet, .val = 0u, .bytes = sizeof(Reddo2dSheet));
-    *args->line_out = 0u;
-    *args->step_out = REDDO2D_SHEET_SKELETON;
-    unsigned int answer = sheet_skeleton_read(args, args->text, 0);
+    unsigned int answer = reddo2d_sheet_read(args);
     if (answer == REDDO2D_READ)
     {
         *args->step_out = REDDO2D_SHEET_ART;

@@ -65,6 +65,10 @@ typedef struct
 // The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
 // refusal gives back each cell that the make took
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args);
+// The skeleton of the `length` bytes at `text` read into `sheet`, with no art and no bake. The text and the cells are
+// as for reddo2d_sheet_made, and the art of the sheet is for the caller to read. The answer is REDDO2D_READ, or the
+// refusal of the read at the line in `line_out`
+unsigned int reddo2d_sheet_read(const Reddo2dSheetCfg *args);
 // The pose bake of the `length` bytes at `text`, the text of a skeleton in the folder `folder`, begun into `sheet` at
 // the whole scale `scale`. The text goes into a cell of the sheet. The skeleton and its art then read once, and the
 // pose bake of the bake begins (bake.h). The cells come from `owner` on the persistent tier, as the pose bake outlasts
@@ -125,6 +129,7 @@ struct Reddo2dSheetCfg
 typedef struct
 {
     unsigned int (*made)(const Reddo2dSheetCfg *args);
+    unsigned int (*read)(const Reddo2dSheetCfg *args);
     unsigned int (*pose_begun)(const Reddo2dSheetCfg *args);
     unsigned int (*posed)(const Reddo2dSheetCfg *args);
     void (*pose_ended)(const Reddo2dSheetCfg *args);
@@ -132,9 +137,10 @@ typedef struct
     unsigned int (*written)(const Reddo2dSheetCfg *args);
     void (*refusal_put)(const Reddo2dSheetCfg *args);
 } Reddo2dSheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dSheetNs, made, pose_begun, posed, pose_ended, ended, written, refusal_put);
+EMBED_TABLE_LAYOUT(Reddo2dSheetNs, made, read, pose_begun, posed, pose_ended, ended, written, refusal_put);
 EMBED_TABLE_STORAGE Reddo2dSheetNs reddo2d_sheet EMBED_UNUSED = {
     .made = reddo2d_sheet_made,
+    .read = reddo2d_sheet_read,
     .pose_begun = reddo2d_sheet_pose_begun,
     .posed = reddo2d_sheet_posed,
     .pose_ended = reddo2d_sheet_pose_ended,

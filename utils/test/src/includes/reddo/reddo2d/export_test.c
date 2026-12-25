@@ -1,0 +1,195 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// export_test.c: the check of the data export of a skeleton. The JSON and the binary go to the names of the skeleton.
+// A region with no size takes that of its image. The atlas holds each image of the attachments once, with the name that
+// the JSON gives it, and its page holds its pixels. Clean Up takes out a key that changes no pose.
+//
+// A refusal gives its line in the text of the caller, and leaves no file
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_pool.h"
+#include "../../../../../../includes/reddo/reddo2d/export.h"
+#include "../../../ui/cli/cli_check.h"
+
+#define CHECK_FILE (1u << 16u)
+#define CHECK_REGIONS 8u
+
+static char s_root[PATH_MAX_LEN];
+static Reddo2dSheet s_sheet;
+static char s_file[CHECK_FILE];
+static Reddo2dAtlasPage s_pages[2];
+static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
+static Reddo2dAtlas s_atlas;
+static unsigned int s_line;
+static unsigned int s_step;
+
+// the art: a red group of 12 by 8 pixels, and a blue one of 6 by 6
+static const char s_art[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\">"
+                            "<g id=\"body\"><rect x=\"3\" y=\"5\" width=\"12\" height=\"8\" fill=\"#ff0000\"/></g>"
+                            "<g id=\"arm.left\"><rect x=\"20\" y=\"20\" width=\"6\" height=\"6\" "
+                            "fill=\"#0000ff\"/></g></svg>";
+
+// two attachments show one image, and the key at 0.5 is on the line between the two others
+static const char s_text[] = "skeleton hero\nsize 40 40\nfps 10\nimages art.svg\nbone root\nbone root.arm x 4\n"
+                             "slot root.torso attachment body\nslot root.arm.hand attachment hand\n"
+                             "slot root.arm.other attachment hand\nskin default\n"
+                             "attachment root.torso.body region\n"
+                             "attachment root.arm.hand.hand region path arm.left\n"
+                             "attachment root.arm.other.hand region path arm.left width 3 height 9\nend\n"
+                             "animation walk\ntime 0\nroot.arm.rotate(deg 10)\ntime 0.5\nroot.arm.rotate(deg 10)\n"
+                             "time 1\nroot.arm.rotate(deg 10)\nend\n";
+
+// the image of the attachment at line 8 is not in the art
+static const char s_lost[] = "skeleton lost\nsize 40 40\nfps 10\nimages art.svg\nbone root\n"
+                             "slot root.torso attachment gone\nskin default\nattachment root.torso.gone region\nend\n";
+
+// inline shapes at line 14 are not an image of Spine. Clean Up takes out a key before them
+static const char s_shapes[] = "skeleton shapes\nsize 40 40\nfps 10\nbone root\nslot root.a attachment dot\n"
+                               "animation turn\ntime 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 0)\nend\n"
+                               "skin default\n; the shapes follow\nattachment root.a.dot region\n"
+                               "circle 0 0 4 color ff0000ff\nend\nend\n";
+
+// the path of `relative` in the folder of the check into `path`
+static void path_of(const char *relative, char *path)
+{
+    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
+    mmgr_line_put(&line, s_root);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, relative);
+    (void)mmgr_line_finish(&line);
+}
+
+// the text `text` of `length` bytes exported into the folder `out` of the check
+static unsigned int exported(const char *text, size_t length, const char *out, unsigned int form, unsigned int clean,
+                             unsigned int pack)
+{
+    char folder[PATH_MAX_LEN];
+    path_of(out, folder);
+    (void)platform_folder_made(folder);
+    // a text of the check is a few hundred bytes
+    return EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = text, .length = (unsigned int)length,
+                      .folder = s_root, .out = folder, .form = form, .clean = clean, .pack = pack, .sheet = &s_sheet,
+                      .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
+}
+
+// the file `relative` of the check read into the file of the check, 0 bytes for one that is not there
+static unsigned long long file_read(const char *relative)
+{
+    char path[PATH_MAX_LEN];
+    path_of(relative, path);
+    unsigned long long size = 0ULL;
+    const int whole = platform_file_read(path, s_file, sizeof(s_file) - 1u, &size);
+    s_file[whole ? size : 0ULL] = '\0';
+    return whole ? size : 0ULL;
+}
+
+// 1 where the last file read holds `part`
+static int file_has(const char *part)
+{
+    return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_file, .cap = CHECK_FILE, .other = part,
+                      .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_FILE)) != NULL;
+}
+
+// the place of the region `name` of the atlas of the check, REDDO2D_NONE for none
+static unsigned int region_at(const char *name)
+{
+    return EMBED_CALL(reddo2d_atlas.found, Reddo2dAtlasCfg, .atlas_read = &s_atlas, .name = name,
+                      .index = REDDO2D_ATLAS_NO_INDEX);
+}
+
+static void data_checked(void)
+{
+    cli_check(exported(s_text, sizeof(s_text) - 1u, "json", REDDO2D_EXPORT_JSON, 0u, 0u) == REDDO2D_READ,
+              "a skeleton exports as a JSON");
+    const unsigned long long whole = file_read("json/hero.json");
+    cli_check((whole != 0ULL) && file_has("\"width\":12,\"height\":8") && file_has("\"path\":\"arm/left\""),
+              "a region with no size takes the size of its image");
+    cli_check(file_has("\"width\":3,\"height\":9") && file_has("\"width\":6,\"height\":6"),
+              "a region with a size keeps it");
+    cli_check(file_read("json/hero.atlas") == 0ULL, "with no Pack, the export writes no atlas");
+    cli_check((exported(s_text, sizeof(s_text) - 1u, "clean", REDDO2D_EXPORT_JSON, 1u, 0u) == REDDO2D_READ) &&
+                  (file_read("clean/hero.json") != 0ULL) && (file_read("clean/hero.json") < whole),
+              "Clean Up takes keys out of the export");
+    cli_check((exported(s_text, sizeof(s_text) - 1u, "binary", REDDO2D_EXPORT_BINARY, 0u, 0u) == REDDO2D_READ) &&
+                  (file_read("binary/hero.skel") != 0ULL),
+              "a skeleton exports as a binary");
+}
+
+static void pack_checked(void)
+{
+    cli_check((exported(s_text, sizeof(s_text) - 1u, "pack", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ) &&
+                  (file_read("pack/hero.json") != 0ULL),
+              "with Pack, the export writes the data too");
+    const unsigned long long size = file_read("pack/hero.atlas");
+    s_atlas = (Reddo2dAtlas){.pages = s_pages, .pages_room = 2u, .regions = s_regions, .regions_room = CHECK_REGIONS};
+    // the atlas of the check is a few hundred bytes
+    const int read =
+        (size != 0ULL) && (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = s_file, .length = (unsigned int)size,
+                                      .atlas = &s_atlas, .line_out = &s_line, .owner = g_view_owner) == REDDO2D_READ);
+    const unsigned int body = region_at("body");
+    const unsigned int arm = region_at("arm/left");
+    cli_check(read && (s_atlas.regions_count == 2u) && (body != REDDO2D_NONE) && (arm != REDDO2D_NONE),
+              "the atlas has each image once, under the name of the JSON");
+    cli_check((s_atlas.pages_count == 1u) && (s_pages[0].pma == 1u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_pages[0].name, .other = "hero.png",
+                             .cap = REDDO2D_CHAIN_BYTES),
+              "the page has the name of the skeleton, and its colors carry their alpha");
+    const Reddo2dAtlasRegion red = (body != REDDO2D_NONE) ? s_regions[body] : (Reddo2dAtlasRegion){0};
+    const Reddo2dAtlasRegion blue = (arm != REDDO2D_NONE) ? s_regions[arm] : (Reddo2dAtlasRegion){0};
+    cli_check((red.width == 12u) && (red.height == 8u) && (blue.width == 6u) && (blue.original_height == 6u),
+              "a region has the size of the covered pixels of its group");
+    Raster page = {0};
+    const unsigned long long bytes = file_read("pack/hero.png");
+    const int drawn =
+        (bytes != 0ULL) && (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = (const unsigned char *)s_file,
+                                       .size = bytes, .raster_out = &page, .owner = g_view_owner) == REDDO2D_READ);
+    cli_check(drawn && (page.pixels[((size_t)red.y * page.width) + red.x] == 0xffff0000u) &&
+                  (page.pixels[((size_t)blue.y * page.width) + blue.x] == 0xff0000ffu),
+              "the page holds the pixels of each image at its place");
+    if (page.pixels != NULL)
+    {
+        g_platform_guard->buf_release(page.pixels, g_view_owner);
+    }
+}
+
+static void refused_checked(void)
+{
+    cli_check((exported(s_lost, sizeof(s_lost) - 1u, "lost", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_NAME_UNKNOWN) &&
+                  (s_line == 8u) && (file_read("lost/lost.json") == 0ULL),
+              "an image that the art does not have is a refusal at its attachment, with no file");
+    cli_check((exported(s_shapes, sizeof(s_shapes) - 1u, "shapes", REDDO2D_EXPORT_JSON, 1u, 0u) != REDDO2D_READ) &&
+                  (s_line == 14u) && (file_read("shapes/shapes.json") == 0ULL),
+              "a refusal after Clean Up gives the line in the text of the caller");
+}
+
+// Inline shapes on a region that turns them by 90 degrees. The rect is 10 by 4 at 2, 3
+static const char s_drawn[] =
+    "skeleton drawn\nsize 40 40\nfps 10\nbone root\nslot root.a attachment dot\nskin default\n"
+    "attachment root.a.dot region x 20 y 5 rotation 90\nrect 2 3 10 4 color 00ff00ff\nend\nend\n";
+
+static void shapes_checked(void)
+{
+    cli_check(exported(s_drawn, sizeof(s_drawn) - 1u, "drawn", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ,
+              "with Pack, inline shapes go out as an image");
+    // the middle of the rect is 7, 5, and the turn puts it at -5, 7 from the place. The y of Spine goes up
+    cli_check((file_read("drawn/drawn.json") != 0ULL) && file_has("\"path\":\"default/root/a/dot\"") &&
+                  file_has("\"x\":15,\"y\":-12,\"rotation\":-90,\"width\":10,\"height\":4"),
+              "the region of the image stands at the middle of the shapes, with their turn");
+    cli_check((file_read("drawn/drawn.atlas") != 0ULL) && file_has("default/root/a/dot\n  bounds: 0, 0, 10, 4"),
+              "the atlas has the box of the shapes");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    cli_check_folder("export", s_root);
+    char path[PATH_MAX_LEN];
+    path_of("art.svg", path);
+    cli_check(platform_file_written(path, s_art, sizeof(s_art) - 1u), "the art of the check is written");
+    data_checked();
+    pack_checked();
+    shapes_checked();
+    refused_checked();
+    return cli_on_check();
+}
