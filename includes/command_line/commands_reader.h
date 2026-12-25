@@ -67,28 +67,10 @@ void commands_item_words_need_job(void *context);
 
 void commands_menus_keys_name_job(void *context);
 
-// The text `src` of `length` bytes copied into the texts with its end: the copy, or "" where the texts are full. A
-// full text marks the file as past a bound
-const char *commands_reader_text(const ReaderCtx *args);
-
-// the string of the token `token` copied into the texts: the copy, or "" where the token is no string or the texts are
-// full
-const char *commands_reader_string(const ReaderCtx *args);
-
-// The member `label` of the object `token` copied into the texts: the copy, or NULL where it has no such string
-const char *commands_reader_member(const ReaderCtx *args);
-
 // whether `title`, a title or a word of a menu of orior's, is among `names`, `count` of them
 int commands_reader_among(const char *title, const char *word, const char *const *names, unsigned int count);
 
-// The reader's menu that takes the place of orior's menu of `title` and `word`, READER_MENUS where none does
-unsigned int commands_reader_menu_of(const char *title, const char *word);
-
 // FNV-1a over `size` bytes of `bytes`, into `hash_out`: the read compares it with the last
 void commands_reader_hash(const ReaderCtx *args);
-
-void commands_reader_toolbar_count_job(void *context);
-
-void commands_reader_toolbar_item_job(void *context);
 
 #endif

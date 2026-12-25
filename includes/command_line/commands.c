@@ -32,7 +32,44 @@ static const char **s_commands_string;
 // the token of each menu, in the order the list contains them, in a movable cell of their count
 static const CarcerMovableEntry *s_commands_menu;
 
+// The reader's menus as menus.json last set them out:
+//
+// - the size and the hash of the text that the code read last, and whether it read one.
+// - the items, each with the name of its icon, and how many there are. Then the lists, and how many.
+// - each menu's title and list, and how many menus there are.
+// - the titles that `hide` names, and how many. Then the toolbar's list, 1 past its number where the file has one.
+// - the bar's titles in order, each a menu of the catalog or one with MENUS_READER, and how many.
+// - the texts of the labels, titles and icons, the bytes that they use, and whether the file passed a bound.
+static struct
+{
+    unsigned long long size;
+    unsigned long long hash;
+    int read;
+    CommandLineItem item[READER_ITEMS];
+    const char *icon[READER_ITEMS];
+    unsigned int items;
+    ReaderList list[READER_LISTS];
+    unsigned int lists;
+    const char *title[READER_MENUS];
+    unsigned int menu_list[READER_MENUS];
+    unsigned int menus;
+    const char *hide[READER_HIDE];
+    unsigned int hides;
+    unsigned int toolbar;
+    unsigned int order[MENUS_MAX + READER_MENUS];
+    unsigned int ordered;
+    char text[READER_TEXT];
+    unsigned int text_used;
+    int cut;
+} s_reader;
+
 // The calls that one of the commands files makes into another. The file that defines each one describes it
+static const char *commands_reader_text(const ReaderCtx *args);
+static const char *commands_reader_string(const ReaderCtx *args);
+static const char *commands_reader_member(const ReaderCtx *args);
+static unsigned int commands_reader_menu_of(const char *title, const char *word);
+static void commands_reader_toolbar_count_job(void *context);
+static void commands_reader_toolbar_item_job(void *context);
 static const char *member_string(const CommandsCtx *args);
 static void command_line_item_read(const CommandsCtx *args);
 
@@ -3083,4 +3120,126 @@ int reader_toolbar_item(const ReaderMenusCfg *args)
     ReaderToolbarJob job = {args, 0};
     job_ring_run(&s_commands_menus_jobs, commands_reader_toolbar_item_job, &job);
     return job.out;
+}
+
+// The text `src` of `length` bytes copied into the texts with its end: the copy, or "" where the texts are full. A
+// full text marks the file as past a bound
+static const char *commands_reader_text(const ReaderCtx *args)
+{
+    if ((args->length + 1ULL) > (unsigned long long)(READER_TEXT - s_reader.text_used))
+    {
+        s_reader.cut = 1;
+        return "";
+    }
+    char *const copy = s_reader.text + s_reader.text_used;
+    memor.cpy(&(MemoriaCfg){.dst = copy, .src = args->src, .bytes = args->length});
+    copy[args->length] = '\0';
+    // the length fits the texts, whose bytes an unsigned int counts
+    s_reader.text_used += (unsigned int)args->length + 1u;
+    return copy;
+}
+
+// the string of the token `token` copied into the texts: the copy, or "" where the token is no string or the texts are
+// full
+static const char *commands_reader_string(const ReaderCtx *args)
+{
+    const CfgJsonToken *const token = &args->tokens[args->token];
+    if ((args->token == 0u) || (token->type != CFG_JSON_STRING))
+    {
+        return "";
+    }
+    char value[LABEL_MAX_LEN];
+    if (!cfg_json_string(args->json, token, value, sizeof(value)))
+    {
+        return "";
+    }
+    return EMBED_CALL(commands_reader_text, ReaderCtx, .src = value,
+                      .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = sizeof(value)}));
+}
+
+// The member `label` of the object `token` copied into the texts: the copy, or NULL where it has no such string
+static const char *commands_reader_member(const ReaderCtx *args)
+{
+    const unsigned int value = cfg_json_member(args->json, args->tokens, args->token, args->label);
+    if ((value == 0u) || (args->tokens[value].type != CFG_JSON_STRING))
+    {
+        return NULL;
+    }
+    return EMBED_CALL(commands_reader_string, ReaderCtx, .json = args->json, .tokens = args->tokens, .token = value);
+}
+
+// The reader's menu that takes the place of orior's menu of `title` and `word`, READER_MENUS where none does
+static unsigned int commands_reader_menu_of(const char *title, const char *word)
+{
+    for (unsigned int at = 0u; at < s_reader.menus; at += 1u)
+    {
+        if (commands_reader_among(title, word, &s_reader.title[at], 1u))
+        {
+            return at;
+        }
+    }
+    return READER_MENUS;
+}
+
+static void commands_reader_toolbar_count_job(void *context)
+{
+    ReaderToolbarJob *const job = context;
+    // the toolbar's count is the list's, which an int holds
+    job->out = (s_reader.toolbar != 0u) ? (int)s_reader.list[s_reader.toolbar - 1u].count : 0;
+}
+
+static void commands_reader_toolbar_item_job(void *context)
+{
+    ReaderToolbarJob *const job = context;
+    const ReaderList *const list = (s_reader.toolbar != 0u) ? &s_reader.list[s_reader.toolbar - 1u] : NULL;
+    job->out = (list != NULL) && (job->args->at < list->count);
+    if (job->out)
+    {
+        *job->args->item = s_reader.item[list->first + job->args->at];
+        *job->args->icon_out = s_reader.icon[list->first + job->args->at];
+    }
+}
+
+int reader_titles(const ReaderMenusCfg *args)
+{
+    // the reader's menus or `hide` change the bar; with neither, the catalog's own titles hold
+    *args->count_out = s_reader.ordered;
+    return (s_reader.menus != 0u) || (s_reader.hides != 0u);
+}
+
+unsigned int reader_title_menu(const ReaderMenusCfg *args)
+{
+    return (args->at < s_reader.ordered) ? s_reader.order[args->at] : 0u;
+}
+
+const char *reader_title_text(const ReaderMenusCfg *args)
+{
+    const unsigned int own = args->menu & ~MENUS_READER;
+    return (own < s_reader.menus) ? s_reader.title[own] : "";
+}
+
+unsigned int command_line_reader_list(const ReaderMenusCfg *args)
+{
+    const unsigned int own = args->menu & ~MENUS_READER;
+    return (own < s_reader.menus) ? (MENUS_READER | s_reader.menu_list[own]) : 0u;
+}
+
+unsigned int reader_list_rows(const ReaderMenusCfg *args)
+{
+    const unsigned int own = args->list & ~MENUS_READER;
+    return (own < s_reader.lists) ? s_reader.list[own].count : 0u;
+}
+
+int reader_list_row(const ReaderMenusCfg *args)
+{
+    const unsigned int own = args->list & ~MENUS_READER;
+    if ((own >= s_reader.lists) || (args->at >= s_reader.list[own].count))
+    {
+        return 0;
+    }
+    if (args->item != NULL)
+    {
+        *args->item = s_reader.item[s_reader.list[own].first + args->at];
+    }
+    return 1;
 }

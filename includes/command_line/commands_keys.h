@@ -74,37 +74,6 @@ typedef struct
     unsigned int count;
 } ReaderList;
 
-// The reader's menus as menus.json last set them out:
-//
-// - the size and the hash of the text that the code read last, and whether it read one.
-// - the items, each with the name of its icon, and how many there are. Then the lists, and how many.
-// - each menu's title and list, and how many menus there are.
-// - the titles that `hide` names, and how many. Then the toolbar's list, 1 past its number where the file has one.
-// - the bar's titles in order, each a menu of the catalog or one with MENUS_READER, and how many.
-// - the texts of the labels, titles and icons, the bytes that they use, and whether the file passed a bound.
-static struct
-{
-    unsigned long long size;
-    unsigned long long hash;
-    int read;
-    CommandLineItem item[READER_ITEMS];
-    const char *icon[READER_ITEMS];
-    unsigned int items;
-    ReaderList list[READER_LISTS];
-    unsigned int lists;
-    const char *title[READER_MENUS];
-    unsigned int menu_list[READER_MENUS];
-    unsigned int menus;
-    const char *hide[READER_HIDE];
-    unsigned int hides;
-    unsigned int toolbar;
-    unsigned int order[MENUS_MAX + READER_MENUS];
-    unsigned int ordered;
-    char text[READER_TEXT];
-    unsigned int text_used;
-    int cut;
-} s_reader;
-
 unsigned long long commands_cell_claim(const CommandsCtx *args);
 
 unsigned long long commands_text_put(const CommandsCtx *args);
