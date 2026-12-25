@@ -73,7 +73,9 @@ FORMAT_OBJECTS=()
 for source in "$INTERFACE/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
               "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_pattern.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c" "$TEST/interface_sass_probe_main.c" "$TEST/interface_sass_probe_machine.c" \
               "$TEST"/interface_sass_probe_query/*.c "$TEST/interface_sass_probe_class.c" "$TEST/interface_sass_probe_cubin.c" \
-              "$TEST/interface_sass_probe_read.c" "$TEST/interface_sass_probe_check.c"; do
+              "$TEST/interface_sass_probe_read.c" "$TEST/interface_sass_probe_check.c" \
+              "$TOP"/src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c "$TOP"/src/cu/transpiler/lstar/protocol/overseer/*.c \
+              "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c"; do
     object="$OUT/$(printf '%s' "${source#"$TOP"/}" | tr '/' '_')"
     object="${object%.c}.$EXTENSION"
     rm -f "$object"
@@ -103,6 +105,41 @@ done
 EXACT_TYPES_PROGRAM_FLAGS=(-I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" "${FILE_DEFS_MMGR_FLAGS[@]}")
 exact_types_split_link "$PROBE" "$TEST_CU"/interface_ptx_probe_{questions,runs,main}.cu "$TEST_CU/ptx_target.cu" "${CODEGEN_SOURCES[@]}" "${FORMAT_OBJECTS[@]}" "${PLATFORM_LINK[@]}"
 [ -f "$PROBE" ] || { echo "  build failed: the PTX probe did not build"; exit 1; }
+
+# The carrier of the run channel and the cross of its airlock, from the sources that includes/tools/tools.c names for
+# them. The carrier is a program of the device. The cross is a program of the host, and the vendor reads through it each
+# code before the part gets it
+NVIDIA="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia"
+LAYOUTS="$TOP/src/cu/transpiler/vendor_bin_layouts"
+TESSERA="$TOP/includes/tessera"
+EXACT_TYPES_PROGRAM_FLAGS=("${FILE_DEFS_MMGR_FLAGS[@]}")
+exact_types_device_program "$OUT/orior_cubin_run" "$NVIDIA/cubin_run.c" "$NVIDIA"/cubin_run/*.c \
+    "$TOP/includes/platform/windows/windows_mmio_read.c" "$TOP/includes/platform/windows/windows_driver_events.c" \
+    "$TOP/includes/platform/posix/posix_driver_events.c" "$NVIDIA"/cubin_safe/*.c "$NVIDIA/tables/nvidia_read.c" \
+    "$NVIDIA/tables/choices.c" "$NVIDIA/cubin_write.c" "$LAYOUTS/container_write.c" "$LAYOUTS/container_pattern.c" \
+    "$LAYOUTS/container_layout.c" "$NVIDIA"/sass_assemble/*.c "$NVIDIA"/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
+    "$TESSERA"/tessera_client_{socket,jobs}.c "$TESSERA"/tessera_{paths,frame,self}.c "${PLATFORM_TESSERA_LINK[@]}" \
+    "${PLATFORM_PROGRAMS[@]}" "$TOP"/includes/codecs/obsignatio/obsignatio_{hash,seal}.cu ||
+    { echo "  build failed: the carrier did not build"; exit 1; }
+cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -pthread \
+    -I "$TOP/src/cu/engine" "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$OUT/orior_measuring_stick_query" \
+    "$NVIDIA/measuring_stick_query.c" "$NVIDIA"/measuring_stick_query/*.c "$NVIDIA/tables/nvidia_read.c" \
+    "$NVIDIA/tables/choices.c" "$NVIDIA/tables/nvidia_print.c" "$INTERFACE/lstar_interface.c" "${PLATFORM_PROBE[@]}" \
+    "$INTERFACE/interface_names.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
+    "${EXACT_TYPES_CARCER[@]}" "${EXACT_TYPES_LIBRARIES[@]}" ||
+    { echo "  build failed: the cross did not build"; exit 1; }
+CARRIER="$OUT/orior_cubin_run"
+CROSS="$OUT/orior_measuring_stick_query"
+[ -f "$CARRIER.exe" ] && CARRIER="$CARRIER.exe"
+[ -f "$CROSS.exe" ] && CROSS="$CROSS.exe"
+TABLE="$TOP/src/cu/transpiler/lstar/protocol/table"
+FIRST="${ARCHES%% *}"
+# the words of the carrier, of its pop and of its cross, as includes/learn/pairs.c puts them (query_pairs_words_add)
+CARRIED=(--carrier "$CARRIER" --faulted "$TABLE/$FIRST.faulted.txt" --gated gated.txt "$TABLE/$FIRST.khw"
+    "$NVIDIA/elf64_nvidia.tsv"
+    --pop "$CARRIER" --dry --diff-output-against-vendor --faulted "$TABLE/$FIRST.faulted.txt" "$TABLE/$FIRST.khw"
+    "$NVIDIA/elf64_nvidia.tsv"
+    --cross "$CROSS" "$(type -P nvdisasm)" "SM${FIRST#sm_}" airlock.md gated.txt)
 source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
 qry_writer_built "$OUT"
 run_started "$OUT/qry"
@@ -111,8 +148,7 @@ run_started "$OUT/qry"
 # the machine file that the tree holds for the first architecture. The probe learns nothing again
 if [ -n "${SASS_PATTERN:-}" ]; then
     [ -f "$SASS_PATTERN/form_0.cubin" ] || { echo "  no form_0.cubin in $SASS_PATTERN"; exit 1; }
-    FIRST="${ARCHES%% *}"
-    "$BINARY" "$PROBE" "$SASS_PATTERN" loop "$TOP/src/cu/transpiler/lstar/protocol/table/$FIRST.khw"
+    "$BINARY" "$PROBE" "$SASS_PATTERN" loop "$TOP/src/cu/transpiler/lstar/protocol/table/$FIRST.khw" "${CARRIED[@]}"
     STATUS=$?
     echo "  interface sass loop exit $STATUS"
     exit "$STATUS"
@@ -121,13 +157,12 @@ mkdir -p "$OUT/sass"
 # With SASS_LEARN set, the probe learns the machine again through the disassembler, bit by bit, past half an hour.
 # With it unset, the probe puts the queries against the machine file that the tree holds for the first architecture
 if [ -z "${SASS_LEARN:-}" ]; then
-    FIRST="${ARCHES%% *}"
-    "$BINARY" "$PROBE" "$OUT/sass" queries "$TOP/src/cu/transpiler/lstar/protocol/table/$FIRST.khw"
+    "$BINARY" "$PROBE" "$OUT/sass" queries "$TOP/src/cu/transpiler/lstar/protocol/table/$FIRST.khw" "${CARRIED[@]}"
     STATUS=$?
     echo "  interface sass queries exit $STATUS"
     exit "$STATUS"
 fi
-"$BINARY" "$PROBE" "$OUT/sass" "$TOP/src/cu/transpiler/lstar/protocol/table"
+"$BINARY" "$PROBE" "$OUT/sass" "$TOP/src/cu/transpiler/lstar/protocol/table" "${CARRIED[@]}"
 STATUS=$?
 echo "  interface sass test exit $STATUS"
 exit "$STATUS"

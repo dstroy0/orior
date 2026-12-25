@@ -14,6 +14,12 @@
 # interface_sass_unprinted_forms.md.
 set -u
 
+# The probe turns bits that no vendor text names, and it starts its runner with no verdict of the vendor and no bound.
+# The run channel carries two answer words of a case, and a question of this probe reads four. Nothing goes to the part
+# until the probe puts its questions through the run channel (run_channel.h)
+echo "  not run: the questions of this probe do not go through the run channel"
+exit 1
+
 FORMS=""
 RECORD="src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_unprinted.md"
 if [ "${1:-}" = "--forms" ]; then

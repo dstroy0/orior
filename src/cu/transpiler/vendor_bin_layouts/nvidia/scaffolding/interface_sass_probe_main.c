@@ -12,6 +12,7 @@
 #include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../lstar/protocol/teacher/run_channel.h"
 #include "interface_sass_probe.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -42,7 +43,7 @@ static SassListing s_sass_resident;
 
 static SassListing s_sass_form;
 
-int program_main(int count, char **arguments)
+static int sass_probe_main(int count, char **arguments)
 {
     if (count < 3)
     {
@@ -50,7 +51,8 @@ int program_main(int count, char **arguments)
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "  interface_sass_probe: <interface_ptx_probe> <output folder> "
-                                             "[<machines> | loop <machine file> | queries <machine file>]");
+                                             "[<machines> | loop <machine file> | queries <machine file>] "
+                                             "--carrier <words>");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -302,6 +304,28 @@ int program_main(int count, char **arguments)
     // already there
     probe->failed += sass_class_write(probe->folder, s_sass_machine.part) ? 0u : 1u;
     return (probe->failed == 0u) ? 0 : 1;
+}
+
+// The words after --carrier open the run channel (run_channel.h): the carrier, its pop and its cross. Every cubin of
+// the probe goes to the part through it. With no such words, the probe launches nothing, and exits 2
+int program_main(int count, char **arguments)
+{
+    int words = count;
+    for (int at = count - 1; at > 0; at -= 1)
+    {
+        words = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = "--carrier", .ci = EMBED_FALSE)
+                    ? at
+                    : words;
+    }
+    // the channel gives each question a minute, as the learner does
+    if ((words < count) && !run_channel_open((const char *const *)&arguments[words + 1], 60000000ULL))
+    {
+        return 2;
+    }
+    const int status = sass_probe_main((words < count) ? words : 0, arguments);
+    run_channel_close();
+    return status;
 }
 
 // The forms: the listing, the operations taken and counted, a form printed, a bit

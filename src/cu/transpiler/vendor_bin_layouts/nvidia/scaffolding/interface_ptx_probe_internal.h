@@ -27,6 +27,7 @@
 // "errored" and its log, and exits 4. Exit 2 where the probe could not query at all
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/rmc/machine_ir_builder.h"
+#include "../cubin_safe.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "ptx_target.h"
@@ -109,13 +110,12 @@ void probe_case(unsigned int number, unsigned int *in);
 // the questions, `*count` of them, their bodies written once a process [BORROWS]
 const ProbeQuestion *probe_questions(ProbeWriter *writer, unsigned int *count);
 
-// the probe's runs (interface_ptx_probe_runs.cu): PTX's header into `header`, the cubins, and the membership, single,
-// clocks and cubin probes main runs
+// the probe's runs (interface_ptx_probe_runs.cu): PTX's header into `header`, the cubins, and the membership, single
+// and clocks probes main runs
 size_t probe_header(int major, int minor, char *header, size_t room);
 int probe_cubins(ProbeWriter *writer, const char *header, int major, int minor, const char *folder);
 int probe_membership(ProbeWriter *writer, const char *header, int major, int minor);
 int probe_single(ProbeWriter *writer, const char *header, const char *body, int major, int minor);
 int probe_clocks(void);
-int probe_cubin_run(const char *path, int count, char **arguments);
 
 #endif

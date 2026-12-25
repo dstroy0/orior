@@ -200,12 +200,12 @@ typedef struct
 int sass_run(const char *const *command, const char *output_path);
 
 // the cubin at `path`, which our assembler wrote, checked against cubin_safe for the machine of the probe. Where it
-// passes, it runs on the device through interface_ptx_probe over one case, with its answer into `answered`. 1, or 0
+// passes, it goes to the part through the run channel over one case, with its answer into `answered`. 1, or 0
 // with the reason printed, where cubin_safe blocked it from the part or it did not run (interface_sass_probe_query/)
 int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, size_t room);
 
 // the cubin at `path` run as sass_cubin_answer runs one, where NVIDIA's toolchain made it. Our assembler wrote none of
-// it, and the function does not check it against cubin_safe
+// it, and the gate of the carrier alone reads it
 int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, size_t room);
 
 // 1 where the cubin at `path` reads and satisfies cubin_safe against the machine of the probe. 0 otherwise, with the

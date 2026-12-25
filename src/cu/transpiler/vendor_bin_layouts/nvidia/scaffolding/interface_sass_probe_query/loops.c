@@ -283,18 +283,12 @@ unsigned int sass_cubin_loops(const SassProbe *probe, const SassMachine *machine
         double max = 0.0;
         for (unsigned int take = 0u; take < SASS_PREFER_TAKES; take += 1u)
         {
-            char repeats[32];
-            {
-                VerbaLinea buffer_line = mmgr_line_over(repeats, sizeof(repeats));
-                mmgr_line_decimal(&buffer_line, SASS_PREFER_RUNS, 1u);
-                (void)mmgr_line_finish(&buffer_line);
-            }
-            sass_environment("PROBE_REPEATS", repeats);
+            sass_cubin_launches(SASS_PREFER_RUNS);
             unsigned int word = 0u;
             const int ran = sass_loop_written(probe, machine, s_was, s_retained[index]) &&
                             sass_loop_answer(probe, SASS_LOOP_TIMED, &word) && (word == SASS_LOOP_TIMED);
             const double taken = ran ? sass_cubin_nanoseconds() : 0.0;
-            sass_environment("PROBE_REPEATS", "0");
+            sass_cubin_launches(0u);
             least = ((taken != 0.0) && ((least == 0.0) || (taken < least))) ? taken : least;
             max = (taken > max) ? taken : max;
         }

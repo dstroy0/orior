@@ -392,10 +392,21 @@ static int probe_run(void *kernel, const unsigned int *in, unsigned int *out, un
     {
         status = (bounded.status != 0) ? bounded.status : 1;
     }
+    const unsigned long long began = platform_clock_ns();
+    const int launched = (status == 0);
     while ((status == 0) && !platform_device_bounded_reached(&bounded))
     {
         status = (bounded.status != PLATFORM_DEVICE_STATUS_NOT_READY) ? bounded.status : 0;
+        // rule 7 of cubin_safe: the bound ends the read of a launch that does not end
+        status = ((status == 0) && ((platform_clock_ns() - began) > CUBIN_SAFE_LAUNCH_BOUND))
+                     ? CUBIN_SAFE_STATUS_LAUNCH_TIMEOUT
+                     : status;
         platform_paused(0ULL);
+    }
+    if (launched && (status != 0))
+    {
+        // the part can still write the two cells, and they stay taken until the process ends
+        return status;
     }
     status = (status == 0) ? (platform_device_crossed_out(out, device_out, out_bytes) ? 0 : 1) : status;
     platform_device_given(device_in, platform_place_g_program_owner);
@@ -474,8 +485,12 @@ static int probe_question_checked(ProbeWriter *writer, const char *header, const
         return -1;
     }
     const int status = probe_run(kernel, s_probe_in, s_probe_out, PROBE_CASES);
-    platform_device_library_unloaded(library);
-    if (status != 0)
+    // a launch that did not end can still run the code of the library, which then stays loaded
+    if (status == 0)
+    {
+        platform_device_library_unloaded(library);
+    }
+    else
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -644,7 +659,7 @@ int probe_single(ProbeWriter *writer, const char *header, const char *body, int 
 // Every clock that the part will name, queried of it and not assumed. A part is a clocked thing, and all that it does
 // is transitions at some rate. What rates it has is a question that it can answer, and the answer is the unit that
 // every cost reads in. That needs no own clock register of the part, and the machine has none. The clock of the host
-// times a run from outside (probe_cubin_run), and these report what one tick is worth
+// times a run from outside, and these report what one tick is worth
 int probe_clocks(void)
 {
     static const struct
@@ -688,91 +703,5 @@ int probe_clocks(void)
             platform_line_out_ended();
         }
     }
-    return 0;
-}
-
-// The cubin at `path` loaded and its kernel interface_probe run over one case, whose input words are `arguments`: the
-// four output words printed. Exit 0 where the device answers, 3 where it errors on the run, 4 where it will not load
-int probe_cubin_run(const char *path, int count, char **arguments)
-{
-    unsigned long long size = 0ULL;
-    // the cubin is ephemeral work, given back before the call returns
-    char *const cubin = ((platform_file_size(path, &size) != 0) && (size != 0ULL))
-                            ? (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                            : NULL;
-    unsigned long long read = 0ULL;
-    const int whole = (cubin != NULL) && platform_file_read(path, cubin, size, &read) && (read == size);
-    if (whole == 0)
-    {
-        platform_cell_released(cubin, platform_place_g_program_owner);
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "the cubin at ");
-            mmgr_line_put(output_line, path);
-            mmgr_line_put(output_line, " was not read");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        return 4;
-    }
-    void *library = NULL;
-    void *kernel = NULL;
-    const int loaded = platform_device_library_loaded(cubin, &library);
-    platform_cell_released(cubin, platform_place_g_program_owner);
-    if (!loaded || !platform_device_library_kernel(library, "interface_probe", &kernel))
-    {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "the cubin at ");
-            mmgr_line_put(output_line, path);
-            mmgr_line_put(output_line, " did not load");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        return 4;
-    }
-    unsigned int in[PROBE_IN_WORDS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-    for (int word = 0; (word < (count - 3)) && (word < (int)PROBE_IN_WORDS); word += 1)
-    {
-        // a word the caller gives in hex, which fits an unsigned int
-        in[word] = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[3 + word], .end = NULL,
-                                            .base = 16);
-    }
-    unsigned int out[PROBE_OUT_WORDS] = {0u, 0u, 0u, 0u};
-    const int status = probe_run(kernel, in, out, 1u);
-    if (status != 0)
-    {
-        return probe_error(status);
-    }
-    probe_answered(out);
-    // The run, timed by our own clock, which is all that a cost needs. The clock register of the part is not in the
-    // machine. A run measured from outside shows what a kernel costs, whatever the part will name. The call does not
-    // count the run above, because it carries the library load and the first launch
-    char repeats_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const repeats =
-        (platform_environment("PROBE_REPEATS", repeats_text, sizeof(repeats_text)) != 0ULL) ? repeats_text : NULL;
-    const unsigned long runs =
-        (repeats != NULL) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = repeats, .end = NULL, .base = 10)
-                          : 0UL;
-    if (runs != 0UL)
-    {
-        const unsigned long long opened = platform_clock_ns();
-        for (unsigned long run = 0UL; run < runs; run += 1UL)
-        {
-            probe_run(kernel, in, out, 1u);
-        }
-        const double taken = (double)(platform_clock_ns() - opened);
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "timed ");
-            mmgr_line_decimal(output_line, runs, 1u);
-            mmgr_line_put(output_line, " runs, ");
-            mmgr_line_fixed(output_line, (double)(taken / (double)runs), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(output_line, " ns a run");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-    }
-    platform_device_library_unloaded(library);
     return 0;
 }

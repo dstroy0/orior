@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_query_cubin.c: the container, checked safe and run. Also its answers first and whole and by the
-// toolchain, the environment, and the clock. Last, a query's text and name, and the loop or the time preferred.
+// toolchain, and the clock. Last, a query's text and name, and the loop or the time preferred.
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../lstar/protocol/teacher/run_channel.h"
+#include "../../cubin_write.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "probe_query_internal.h"
@@ -22,21 +24,15 @@ typedef struct
 
 static unsigned char s_safe_image[SASS_SAFE_CUBIN];
 
-int sass_cubin_safe(const SassProbe *probe, const char *path)
+// how many times the carrier launches a cubin again after its answer, 0 for no time, and the time of one of those
+// launches in nanoseconds
+static unsigned int s_launches;
+static double s_nanoseconds;
+
+// the cubin at `path` read into s_safe_image, where the run holds it as a stream, or from the disk
+// (qry_member_tool_path). The return is its size, 0 where it did not read
+static size_t sass_cubin_image(const char *path)
 {
-    // The airlock of cubin_run.c: no code goes to the part before the verdict of the vendor and its instruction set are
-    // in the gate. An encoding that no reader of the vendor read can fault the part
-    if (!cubin_safe_verdict_ready() || !cubin_safe_tables_ready())
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  cubin: ");
-        mmgr_line_put(output_line, path);
-        mmgr_line_put(output_line, " blocked from the part: no vendor verdict, "
-                                   "the cross must read this code before the part\n");
-        platform_line_out_ended();
-        return 0;
-    }
-    // the cubin where the run holds it as a stream, or at `path` (qry_member_tool_path)
     char resolved[1024];
     PlatformFile *const file =
         qry_member_tool_path(path, resolved, sizeof(resolved)) ? platform_file_open(resolved, "rb") : NULL;
@@ -45,6 +41,12 @@ int sass_cubin_safe(const SassProbe *probe, const char *path)
     {
         platform_file_close(file);
     }
+    return size;
+}
+
+int sass_cubin_safe(const SassProbe *probe, const char *path)
+{
+    const size_t size = sass_cubin_image(path);
     unsigned long long at = 0ULL;
     const unsigned int verdict = ((probe->machine == NULL) || (size == 0u) || (size == sizeof(s_safe_image)))
                                      ? CUBIN_SAFE_SIZE
@@ -67,66 +69,87 @@ int sass_cubin_safe(const SassProbe *probe, const char *path)
     return 1;
 }
 
-// the cubin at `path` run on the device through interface_ptx_probe over one case whose first word is `first`, its
-// answer into `answered`: 1, or 0 with the reason printed
-static int sass_cubin_run(const SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room)
+// 0, with the reason that the cubin at `path` did not run printed
+static int sass_cubin_unrun(const char *path, const char *reason)
 {
-    char output[1024];
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, "  cubin: ");
+    mmgr_line_put(output_line, path);
+    mmgr_line_put(output_line, " did not run: ");
+    mmgr_line_put(output_line, reason);
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
+    return 0;
+}
+
+// The code of the cubin at `path` put to the part through the run channel (run_channel.h), over one case whose first
+// word is `first`. The vendor reads the code first, and the carrier bounds the launch and reads the fault telemetry.
+// The two words of the answer go into `answered`. The return is 1, or 0 with the reason printed.
+//
+// The carrier puts the code of one kernel in its container. A cubin with a second code section does not go
+static int sass_cubin_run(const char *path, unsigned int first, char *answered, size_t room)
+{
+    static RunQuestion s_question;
+    // one case of eight words, none of the other seven zero, so that no question divides by zero
+    static unsigned int s_case[1][RUN_IN_WORDS] = {{0u, 7u, 3u, 5u, 2u, 9u, 1u, 4u}};
+    static unsigned long long s_answer[1];
+    const size_t size = sass_cubin_image(path);
+    if ((size == 0u) || (size == sizeof(s_safe_image)))
     {
-        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
-        mmgr_line_put(&buffer_line, probe->folder);
-        mmgr_line_put(&buffer_line, "/run.out");
-        (void)mmgr_line_finish(&buffer_line);
+        return sass_cubin_unrun(path, "it did not read");
     }
-    char first_word[16];
+    unsigned long long offset[2];
+    unsigned long long length[2];
+    if (cubin_code_sections(s_safe_image, size, offset, length, 2u) != 1u)
     {
-        VerbaLinea buffer_line = mmgr_line_over(first_word, sizeof(first_word));
-        mmgr_line_hex(&buffer_line, first, 8u);
-        (void)mmgr_line_finish(&buffer_line);
+        return sass_cubin_unrun(path, "it does not hold the code of one kernel alone");
     }
-    // the prober reads the cubin where the run holds it as a stream, or at `path` (qry_member_tool_path)
-    char read[1024];
-    if (!qry_member_tool_path(path, read, sizeof(read)))
+    s_case[0][0] = first;
+    s_answer[0] = 0ULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = sizeof(s_question), .val = 0);
+    s_question.code = &s_safe_image[offset[0]];
+    s_question.code_size = length[0];
+    s_question.registers = cubin_registers_read(s_safe_image, size, "interface_probe");
+    s_question.place = RUN_PLACE_NONE;
+    s_question.word = s_case;
+    s_question.cases = 1u;
+    s_question.launches = s_launches;
+    s_question.threads = SASS_RELATION_THREADS;
+    s_question.blocks = 1u;
+    s_question.answered = s_answer;
+    s_nanoseconds = 0.0;
+    if (s_question.registers == 0u)
     {
-        return 0;
+        return sass_cubin_unrun(path, "it gives no count of registers");
     }
-    // one case of eight words, none of the other seven zero, so that the call never queries a question that divides for
-    // a zero divisor
-    const char *const command[] = {probe->prober, "run",      read,       first_word, "00000007", "00000003",
-                                   "00000005",    "00000002", "00000009", "00000001", "00000004", NULL};
-    const int status = sass_run(command, output);
-    const char *const line = (status == 0) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sass_output(),
-                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "answered ",
-                                                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
-                                           : NULL;
-    if (line == NULL)
+    if (!run_channel_put(&s_question))
     {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  cubin: ");
-            mmgr_line_put(output_line, path);
-            mmgr_line_put(output_line, " did not run (exit ");
-            mmgr_line_decimal_signed(output_line, status);
-            mmgr_line_put(output_line, ")\n");
-            mmgr_line_put(output_line, (status > 0) ? sass_output() : "");
-            platform_line_out_ended();
-        }
-        return 0;
+        return sass_cubin_unrun(path, s_question.refused);
     }
-    {
-        VerbaLinea buffer_line = mmgr_line_over(answered, room);
-        mmgr_line_put_max(&buffer_line, line,
-                          (size_t)((int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line,
-                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\r\n")));
-        (void)mmgr_line_finish(&buffer_line);
-    }
+    s_nanoseconds = (s_launches != 0u) ? ((double)s_question.nanoseconds / (double)s_launches) : 0.0;
+    VerbaLinea line = mmgr_line_over(answered, room);
+    mmgr_line_put(&line, "answered ");
+    mmgr_line_hex(&line, s_answer[0] & 0xffffffffULL, 8u);
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_hex(&line, s_answer[0] >> 32u, 8u);
+    (void)mmgr_line_finish(&line);
     return 1;
+}
+
+void sass_cubin_launches(unsigned int launches)
+{
+    s_launches = launches;
+}
+
+double sass_cubin_nanoseconds(void)
+{
+    return s_nanoseconds;
 }
 
 // the cubin at `path`, which our assembler wrote, checked against cubin_safe and run as sass_cubin_run runs one
 int sass_cubin_answer_first(const SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room)
 {
-    return sass_cubin_safe(probe, path) && sass_cubin_run(probe, path, first, answered, room);
+    return sass_cubin_safe(probe, path) && sass_cubin_run(path, first, answered, room);
 }
 
 int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, size_t room)
@@ -136,28 +159,8 @@ int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, 
 
 int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, size_t room)
 {
-    return sass_cubin_run(probe, path, 0x0000000bu, answered, room);
-}
-
-// `name` set to `value` in this process's environment, which the runner it starts inherits
-void sass_environment(const char *name, const char *value)
-{
-    (void)platform_environment_set(name, value);
-}
-
-// The nanoseconds that a run took, as the runner timed it by the clock of the host, or 0 where it printed none. The
-// runner times a run only where the environment holds PROBE_REPEATS, and the count is what the caller set before the
-// call
-double sass_cubin_nanoseconds(void)
-{
-    const char *const line =
-        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sass_output(), .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                   .other = "timed ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    const char *const taken =
-        (line != NULL) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                    .other = ", ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
-                       : NULL;
-    return (taken != NULL) ? EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = taken + 2, .end = NULL) : 0.0;
+    (void)probe;
+    return sass_cubin_run(path, 0x0000000bu, answered, room);
 }
 
 // form_0's text with the line that begins `IADD3 ` replaced by `instruction`, into `text`: 1, or 0 where the text
@@ -253,16 +256,10 @@ static double sass_prefer_time(const SassProbe *probe, const SassMachine *machin
         mmgr_line_put(&buffer_line, "/queried.cubin");
         (void)mmgr_line_finish(&buffer_line);
     }
-    char repeats[32];
-    {
-        VerbaLinea buffer_line = mmgr_line_over(repeats, sizeof(repeats));
-        mmgr_line_decimal(&buffer_line, SASS_PREFER_RUNS, 1u);
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    sass_environment("PROBE_REPEATS", repeats);
+    sass_cubin_launches(SASS_PREFER_RUNS);
     const int ran = sass_cubin_answer(probe, path, answered, room);
     const double nanoseconds = ran ? sass_cubin_nanoseconds() : 0.0;
-    sass_environment("PROBE_REPEATS", "0");
+    sass_cubin_launches(0u);
     return nanoseconds;
 }
 

@@ -57,12 +57,6 @@ int program_main(int count, char **arguments)
     {
         return probe_cubins(&writer, header, major, minor, arguments[2]);
     }
-    if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "run",
-                    .ci = EMBED_FALSE)) &&
-        (count > 2))
-    {
-        return probe_cubin_run(arguments[2], count, arguments);
-    }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "clocks",
                    .ci = EMBED_FALSE))
     {

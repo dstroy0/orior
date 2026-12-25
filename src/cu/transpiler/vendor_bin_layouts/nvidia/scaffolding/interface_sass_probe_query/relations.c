@@ -94,10 +94,10 @@ static const SassRelated s_related[] = {
     {"frame.number 0x5a3c69a5 R6\nframe.store 0x2 R6\nframe.load R4 0x2 R7", 0x5a3c69a5u},
     {"frame.number 0x5a3c69a5 R6\nwide.store 0x1 R6 R4\nframe.load R4 0x2 R7", 0x5a3c69a5u},
     {"frame.number 0x5a3c69a5 R6\nwide.store 0x1 R6 R4\nframe.number 0x0 R7\nframe.load R4 0x3 R7", 0x00000007u},
-    // What the launch passes: the address of the case, the count of cases and the threads of a block. Then the place of
-    // the thread and of its block
+    // What the launch passes: the address of the case, the count of threads and the threads of a block. Then the place
+    // of the thread and of its block
     {"wide.parameter 0x0 R2\nframe.load R2 0x0 R7", 0x0000000bu},
-    {"frame.parameter 0x10 R7", 0x00000001u},
+    {"frame.parameter 0x10 R7", SASS_RELATION_THREADS},
     {"frame.dim R7", SASS_RELATION_THREADS},
     {"frame.lane R7", 0x00000000u},
     {"frame.block R7", 0x00000000u},
