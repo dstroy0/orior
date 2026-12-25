@@ -3282,14 +3282,14 @@ static void cursors_checked(void)
     (void)caret_ink_at(s_window.caret_blink_start_ms);
     cli_check(tick_owes_at(hidden_ms) && !s_window.caret_alone,
               "a flip of the blink with other cursors owes the frame whole, so that their carets blink too");
+    // The keys join one step, as keys within VIEW_JOINED milliseconds do at one cursor. A save between them can take
+    // longer than that, and so the one save comes after the last key
     typed("X");
-    (void)asked("save", NULL);
-    cli_check(file_reads("cursors.txt", "aXbc\naXbd\naXbe\n"), "text typed goes in at each cursor");
     key_pressed("Right");
     typed("Y");
     (void)asked("save", NULL);
-    cli_check(file_reads("cursors.txt", "aXbYc\naXbYd\naXbYe\n"), "a move and more text go at each cursor");
-    // the keys join one step, as keys within VIEW_JOINED milliseconds do at one cursor
+    cli_check(file_reads("cursors.txt", "aXbYc\naXbYd\naXbYe\n"),
+              "text typed goes in at each cursor, and so do a move and more text");
     key_pressed("Mod+Z");
     (void)asked("save", NULL);
     cli_check(file_reads("cursors.txt", "abc\nabd\nabe\n") && (editor_frame() != NULL) &&
