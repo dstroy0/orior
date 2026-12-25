@@ -288,6 +288,7 @@ static unsigned int skeletonview_lock_press(const SkeletonviewCtx *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
+    EMBED_CALL(skeletonview_line_picked, SkeletonviewCtx, .shown = &shown, .line = line);
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = line);
     return WORK_CURSOR;
 }

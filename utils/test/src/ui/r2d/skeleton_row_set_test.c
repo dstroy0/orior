@@ -1,0 +1,112 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_row_set_test.c: the check of the bones and the events whose rows show, with no editor
+#include "../../../../../includes/platform/platform.h"
+
+#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_row_set.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_run.h"
+#include "../cli/cli_check.h"
+
+void r2d_said(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+}
+
+int r2d_refused(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+    return 1;
+}
+
+// three bones, a `slot` on the second one, a constraint of the third one, and an event
+static const char s_text[] = "skeleton r\nfps 10\nbone root\nbone root.arm\nbone root.leg\nslot root.arm.hand\n"
+                             "ik reach bones root.leg target root.arm\nevent step\nanimation walk\ntime 0\n"
+                             "root.rotate(deg 0)\nroot.arm.rotate(deg 0)\nroot.arm.hand.rgba(ff0000ff)\n"
+                             "reach.mix(0.5)\nroot.arm.hand.draworder(0)\nevent step\nend\n";
+
+// the rows of a tree: the three bones, the `slot`, the constraint and the event, each with its identity
+#define CHECK_ROWS 6u
+static R2dSkeletonTreeRow s_rows[CHECK_ROWS];
+static const unsigned int s_places[CHECK_ROWS] = {0u, 1u, 2u, 0u, 0u, 0u};
+static R2dSkeletonRowSet s_set;
+static R2dSkeletonRowSet s_other;
+static R2dSkeletonRowPlaces s_placed;
+
+#define CHECK_BONE(at_) REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, at_)
+
+static void set_chosen(const Reddo2dSkeleton *skeleton, const unsigned int *nodes, unsigned int count)
+{
+    EMBED_CALL(r2d_skeleton_row_set.chosen, R2dSkeletonRowSetCfg, .skeleton_read = skeleton, .rows_read = s_rows,
+               .tree_places_read = s_places, .rows = CHECK_ROWS, .nodes_read = nodes, .nodes_count = count,
+               .set = &s_set);
+    EMBED_CALL(r2d_skeleton_row_set.placed, R2dSkeletonRowSetCfg, .skeleton_read = skeleton, .rows_read = s_rows,
+               .tree_places_read = s_places, .rows = CHECK_ROWS, .set_read = &s_set, .places_out = &s_placed,
+               .owner = g_r2d_owner);
+}
+
+// a bit for each key of the animation that shows. The keys are in the order of their records
+static unsigned int keys_shown(const Reddo2dSkeleton *skeleton)
+{
+    unsigned int shown = 0u;
+    for (unsigned int at = 0u; at < skeleton->animations[0].keys; at += 1u)
+    {
+        const int shows =
+            EMBED_CALL(r2d_skeleton_row_set.shows, R2dSkeletonRowSetCfg, .skeleton_read = skeleton,
+                       .placed_read = &s_placed, .key_read = &skeleton->keys[skeleton->animations[0].first_key + at]);
+        shown |= shows ? (1u << at) : 0u;
+    }
+    return shown;
+}
+
+static void sets_used(const Reddo2dSkeleton *skeleton, void *context)
+{
+    *(int *)context = 1;
+    static const unsigned int s_kinds[CHECK_ROWS] = {REDDO2D_TREE_BONE, REDDO2D_TREE_BONE,       REDDO2D_TREE_BONE,
+                                                     REDDO2D_TREE_SLOT, REDDO2D_TREE_CONSTRAINT, REDDO2D_TREE_EVENT};
+    for (unsigned int row = 0u; row < CHECK_ROWS; row += 1u)
+    {
+        s_rows[row].kind = s_kinds[row];
+        s_rows[row].id = 100ULL + row;
+    }
+    set_chosen(skeleton, NULL, 0u);
+    cli_check((s_placed.each != 0u) && (keys_shown(skeleton) == 63u), "a set of no record shows each key");
+    const unsigned int leg = CHECK_BONE(2u);
+    set_chosen(skeleton, &leg, 1u);
+    const unsigned int both[2] = {CHECK_BONE(0u), CHECK_BONE(2u)};
+    set_chosen(skeleton, both, 2u);
+    cli_check((s_set.count == 2u) && (s_set.ids[0] == 102ULL) && (s_set.ids[1] == 100ULL) &&
+                  (s_placed.ranks[2] < s_placed.ranks[0]) && (s_placed.ranks[0] < s_placed.ranks[1]) &&
+                  (s_placed.places[0] == CHECK_BONE(0u)) && (s_placed.places[1] == CHECK_BONE(2u)),
+              "a new bone goes after the bones that the set has, and the places are sorted");
+    cli_check(keys_shown(skeleton) == 17u, "the keys of the bones show, with the constraint of the second bone");
+    s_other = s_set;
+    cli_check(EMBED_CALL(r2d_skeleton_row_set.same, R2dSkeletonRowSetCfg, .set_read = &s_set, .other_read = &s_other),
+              "a copy of a set is the same");
+    const unsigned int slot = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, 0u);
+    set_chosen(skeleton, &slot, 1u);
+    cli_check(
+        (s_set.count == 1u) && (s_set.ids[0] == 101ULL) && (keys_shown(skeleton) == 14u) &&
+            !EMBED_CALL(r2d_skeleton_row_set.same, R2dSkeletonRowSetCfg, .set_read = &s_set, .other_read = &s_other),
+        "a slot shows the keys of its bone and those of the draw order");
+    const unsigned int event = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT, 0u);
+    set_chosen(skeleton, &event, 1u);
+    cli_check(keys_shown(skeleton) == 32u, "an event shows its own keys");
+    s_set.ids[0] = 7ULL;
+    EMBED_CALL(r2d_skeleton_row_set.placed, R2dSkeletonRowSetCfg, .skeleton_read = skeleton, .rows_read = s_rows,
+               .tree_places_read = s_places, .rows = CHECK_ROWS, .set_read = &s_set, .places_out = &s_placed,
+               .owner = g_r2d_owner);
+    cli_check(s_placed.each != 0u, "a set whose records the text lost shows each key");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    int used = 0;
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+                     .use = sets_used, .context = &used, .owner = g_view_owner);
+    cli_check(used, "the text of the check reads");
+    return cli_on_check();
+}

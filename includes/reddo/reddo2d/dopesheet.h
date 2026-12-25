@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dopesheet.h: the Dopesheet of an animation as Spine shows it, made from a skeleton that the read gives (skeleton.h).
 //
-// The first row is the overview of the animation, with each of its keys. A row follows for each bone, `slot`,
-// constraint and event with keys, in the order of their tables. The row of a record shows each key of its timelines.
-// An expanded record has a row of each of its timelines after it, with the keys of that timeline.
+// The first row is the overview of the animation, with each of its keys. A row follows for each bone with keys, in the
+// order of the bones. The keys of a `slot`, of its attachments and of a constraint go under a bone too
+// (dopesheet_row.h). The rows of the events come next, and that of the draw order is the last.
+//
+// The row of a collapsed bone shows each key under it. An expanded bone has a row of each of its timelines after it,
+// with the keys of that timeline. Its own row then shows only the keys that several of these rows have at one place.
 //
 // A key stands at its frame: its time at the fps of the skeleton, rounded. It keeps the place of its record in the
 // table of keys, its curve to the next key of its timeline, and its line.
@@ -125,8 +128,11 @@ typedef struct
 
 // A row: its kind, and the place of its record in the form of the table of names, REDDO2D_NONE for the overview. Then
 // its timeline, REDDO2D_NONE but for a row of a timeline. Then the place of its first key and the count of its keys.
-// Last come its line, and 1 for an expanded record or else 0. The line is that of the record, of the animation for the
-// overview, and of the first key for a timeline
+// Then come its line, and 1 for an expanded record or else 0. The line is that of the record, of the animation for the
+// overview, and of the first key for a timeline.
+//
+// The target of a timeline is its item: a bone, a `slot` or a constraint. Last is the place of the attachment of a
+// deform row or a sequence row, REDDO2D_NONE for each other row
 typedef struct
 {
     unsigned int kind;
@@ -136,6 +142,7 @@ typedef struct
     unsigned int keys;
     unsigned int line;
     unsigned int expanded;
+    unsigned int attachment;
 } Reddo2dDopesheetRow;
 
 // The rows of the Dopesheet of the animation `animation` of `skeleton_read` into `rows_out`, at most `rows_room`, and
@@ -150,13 +157,12 @@ typedef struct
 // full table holds the rows and the keys that fit
 //
 // The keys of the draw order have one row, a record at REDDO2D_DOPESHEET_DRAW_ORDER with the name Draw Order. It has
-// the line of its first key, and it does not expand
+// the line of its first key, and it does not expand.
+//
+// `ranks_read` has a number for each of the REDDO2D_BONES bones, each number once, and the bones go in the order of
+// their numbers. NULL gives the order of the bones
 unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args);
-// The name that the row `row` shows. It is the name of the animation, or the last link of a bone or a `slot`. Else it
-// is the name of the record, or the verb of a timeline
-const char *reddo2d_dopesheet_name(const Reddo2dDopesheetCfg *args);
-// the whole name of the record of the row `row`, empty for the overview
-const char *reddo2d_dopesheet_record(const Reddo2dDopesheetCfg *args);
+
 // The body of the animation `animation` of `skeleton_read` found in the `length` bytes of its `text`, into
 // `body_out`. Each key of the body goes into `entries_out`, at most `entries_room`, in the order of the text, and
 // their count into `entries_count_out`. A `time` leads no key where no key follows it, and the write leaves it out.
@@ -346,6 +352,7 @@ struct Reddo2dDopesheetCfg
 {
     const Reddo2dSkeleton *skeleton_read;
     unsigned int animation;
+    const unsigned int *ranks_read;
     const unsigned int *expanded;
     unsigned int expansions;
     Reddo2dDopesheetRow *rows_out;
@@ -355,7 +362,6 @@ struct Reddo2dDopesheetCfg
     unsigned int *rows_count_out;
     unsigned int *keys_count_out;
     const CellOwner *owner;
-    const Reddo2dDopesheetRow *row;
     const char *text;
     unsigned int length;
     Reddo2dDopesheetBody *body_out;
@@ -417,8 +423,7 @@ struct Reddo2dDopesheetCfg
 typedef struct
 {
     unsigned int (*made)(const Reddo2dDopesheetCfg *args);
-    const char *(*name)(const Reddo2dDopesheetCfg *args);
-    const char *(*record)(const Reddo2dDopesheetCfg *args);
+
     unsigned int (*taken)(const Reddo2dDopesheetCfg *args);
     int (*written)(const Reddo2dDopesheetCfg *args);
     unsigned int (*tool)(const Reddo2dDopesheetCfg *args);
@@ -441,13 +446,12 @@ typedef struct
     int (*reordered)(const Reddo2dDopesheetCfg *args);
     int (*evented)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted, offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted, ordered,
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, taken, written, tool, keyed, valued, handled, curved, shaped, pasted,
+                   offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted, ordered,
                    reordered, evented);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
-    .name = reddo2d_dopesheet_name,
-    .record = reddo2d_dopesheet_record,
+
     .taken = reddo2d_dopesheet_taken,
     .written = reddo2d_dopesheet_written,
     .tool = reddo2d_dopesheet_tool,

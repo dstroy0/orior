@@ -133,7 +133,7 @@ static void graph_checked(void)
                                      .key_read = translate, .value = 1u);
     const char *const one =
         EMBED_CALL(reddo2d_graph.name, Reddo2dGraphCfg, .skeleton_read = &s_skeleton, .key_read = rotate, .value = 0u);
-    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = y, .other = "y", .cap = 8u) && (one[0] == '\0'),
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = y, .other = "Y", .cap = 8u) && (one[0] == '\0'),
               "a key names each of its curves, and a key of one curve gives the empty name");
 }
 

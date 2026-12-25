@@ -1139,12 +1139,19 @@ control that plays ends the play. A new bake finds the active animation again by
 its name.
 
 Under the controls, the ruler of the frames stands over the keys of the animation (`dopesheet.h`). The first row is
-the overview, with each key. A row follows for each bone, `slot`, constraint and event with keys, in the order of the
-file. Each key stands at its frame: its time at the `fps`, rounded.
+the overview, with each key. Each key stands at its frame: its time at the `fps`, rounded.
 
-The mark at the left of a row expands it, and a row of each of its timelines follows it. A line joins two keys of a
-timeline. The line is straight for linear, dotted for stepped, and bent for bezier. An expanded row stays expanded at
-each new bake.
+A row follows for each bone with keys, as in Spine. The keys of a `slot` and of its attachments go under the bone of the
+`slot`. The keys of a constraint go under its first bone. The rows of the events come after the bones, and Draw Order
+comes last.
+
+The mark at the left of a bone expands it, and a row of each of its timelines follows it. The words of a row are those
+of Spine, as in `Rotate` and `Attach: mouth`, with the item after the colon. A deform row and a sequence row have the
+`slot` and the attachment there. A collapsed bone shows each key under it. An expanded bone shows only the keys that
+several of its rows have at one frame.
+
+A line joins two keys of a timeline. The line is straight for linear, dotted for stepped, and bent for bezier. An
+expanded row stays expanded at each new bake.
 
 A press on the ruler shows its frame. A press on a key selects it, shows its frame, and puts the cursor on its statement.
 A press on a key of the overview or of a record selects each key under it, as in Spine.
@@ -1177,8 +1184,7 @@ them in the file. A `time` with no key after it goes. The lines under a key move
 drag.
 
 The tab Graph stands beside the tab Dopesheet, and one of them is on show. The Graph shows a curve for each value of
-each timeline of the record whose statement or key holds the cursor. With no such record, it shows the curves of each
-bone. The name of each row stands at the left after its dot, and a press on a dot shows or hides its curves. The plot
+each timeline under the selected bones. With no selected bone, it shows the curves of each bone. The name of each row stands at the left after its dot, and a press on a dot shows or hides its curves. The plot
 puts the frame across and the value up.
 
 Frame fits the plot to the selected keys, and Auto fits it to each curve on show at each read. The wheel zooms the plot
@@ -1217,9 +1223,12 @@ Store of the Graph keeps the body of the active animation and each of its curves
 dim behind the same curve on show, and a second Store lets the store go. Swap puts the kept body in place of the body
 in the text, as one step of undo. The store then keeps the body that Swap replaced.
 
-The Graph shows the record of the cursor of the text, or each bone where the cursor is on no record. Lock keeps the
-records on show while the cursor moves. Refresh shows the records of the cursor again, and the lock stays. Select puts
-the cursor on the statement of the first record on show.
+The Graph shows the rows of each selected bone, or of each bone with no selection. A selected `slot`, attachment or
+constraint shows its bone. The rows go in the order of the selection. The dots of selected bones come on by themselves.
+With no selection the dots of a few bones come on, and with many bones only those of the first one.
+
+Lock keeps the bones on show while the selection changes. Refresh shows those of the selection again, and the lock
+stays. Select selects each bone on show, and the cursor goes to the statement of the first one.
 
 The filter button of the Graph opens a menu of the filters of Spine. The first four are Rotate, Translate, Scale and
 Shear, each with its X and its Y. The others are Current tool, RGBA, RGB, Alpha, Attach, Deform, Event, Draw order, IK,
@@ -1230,14 +1239,13 @@ bone transform of the tool of the main toolbar. Reset puts back each filter. Fil
 the button, turns the filters on or off. The button shows red while a filter leaves curves out.
 
 The bar of the Dopesheet holds the same lock, Refresh, Select, Key shown and filter button, and each acts on the
-Dopesheet. The cursor on the statement of a bone, a `slot` or a constraint selects that record, as a press on a bone
-selects it in Spine. The cursor on the statement of an animation selects no record. A cursor on a key or another line
-keeps the selection.
+Dopesheet. The rows follow the selection as those of the Graph do, and a selected event shows its own row. Draw Order
+shows with a selected `slot` or attachment, with Draw Order as the selection, and with no selection.
 
-Unlocked, the Dopesheet shows the record of the selection alone, or each record with no selection. Lock keeps the
-record on show while the selection changes. Refresh shows the record of the selection, and the lock stays. The filters
+The cursor on the statement of a bone, a `slot` or a constraint selects it, as a press on a bone selects it in Spine.
+The cursor on the statement of an animation selects none. A cursor on a key or another line keeps the rows. The filters
 of the Dopesheet stay apart from those of the Graph. The Dopesheet shows the keys of a timeline where its mask holds a
-filter of one of its curves. The overview shows the keys of the records on show.
+filter of one of its curves. The overview shows the keys of the rows on show.
 
 Repeat of Spine is the loop of the playback. With the loop off, the Graph shows the setup pose at the left of the first
 key. The value of the last key stands at the right of the last key. With the loop on, the animation starts again after its

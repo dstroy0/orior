@@ -4,7 +4,7 @@
 // statement for each `slot` that moves, in the place of the key that the frame has. A new order of the setup pose puts
 // the `slot` statements in that order, and each key keeps its order. The Dopesheet has one row for the draw order
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
+#include "../../../../../../includes/reddo/reddo2d/dopesheet_row.h"
 #include "../../../../../../includes/reddo/reddo2d/draw_order.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
@@ -238,11 +238,13 @@ static void row_checked(void)
                     .expanded = s_expanded, .expansions = 1u, .rows_out = rows, .rows_room = 8u, .keys_out = keys,
                     .keys_room = CHECK_KEYS, .rows_count_out = &rows_count, .keys_count_out = &keys_count,
                     .owner = g_view_owner) == REDDO2D_READ);
+    char name[REDDO2D_CHAIN_BYTES];
+    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton, .row = &rows[1],
+               .out = &line);
+    (void)mmgr_line_finish(&line);
     cli_check(made && (rows_count == 2u) && (rows[1].keys == 3u) && (rows[1].line == 12u) && (rows[1].expanded == 0u) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg,
-                             .src = EMBED_CALL(reddo2d_dopesheet.name, Reddo2dDopesheetCfg,
-                                               .skeleton_read = &s_skeleton, .row = &rows[1]),
-                             .other = "Draw Order", .cap = 16u),
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "Draw Order", .cap = 16u),
               "the draw order has one row in the Dopesheet, with the keys of each slot");
 }
 

@@ -5,7 +5,7 @@
 // has a row of each of its timelines under it. Each key stands at its frame with its curve and its line. A table with
 // too little room holds what fits, and says so. A curve of its own keeps its shape across a move and a new value
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
+#include "../../../../../../includes/reddo/reddo2d/dopesheet_row.h"
 #include "../../../ui/cli/cli_check.h"
 
 // the cell of the tables of the check, at the alignment of a double
@@ -69,8 +69,11 @@ static int rows_match(const Reddo2dDopesheetRow *rows, const DopesheetRequired *
     int matched = 1;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *const name = EMBED_CALL(reddo2d_dopesheet.name, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                                            .animation = 0u, .row = &rows[at]);
+        char name[REDDO2D_CHAIN_BYTES];
+        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                   .row = &rows[at], .out = &line);
+        (void)mmgr_line_finish(&line);
         matched &=
             (rows[at].kind == required[at].kind) && (rows[at].keys == required[at].keys) &&
             (rows[at].line == required[at].line) &&
@@ -119,13 +122,14 @@ static void dopesheet_checked(void)
               "each key stands at its frame, with its curve and its line");
     const unsigned int expanded[1] = {(REDDO2D_SKELETON_BONE << 24u) | 0u};
     static const DopesheetRequired s_expanded[6] = {
-        {REDDO2D_DOPESHEET_OVERVIEW, "walk", 5u, 7u},   {REDDO2D_DOPESHEET_RECORD, "hero", 3u, 3u},
-        {REDDO2D_DOPESHEET_TIMELINE, "rotate", 2u, 9u}, {REDDO2D_DOPESHEET_TIMELINE, "translate", 1u, 13u},
+        {REDDO2D_DOPESHEET_OVERVIEW, "walk", 5u, 7u},   {REDDO2D_DOPESHEET_RECORD, "hero", 2u, 3u},
+        {REDDO2D_DOPESHEET_TIMELINE, "Rotate", 2u, 9u}, {REDDO2D_DOPESHEET_TIMELINE, "Translate", 1u, 13u},
         {REDDO2D_DOPESHEET_RECORD, "arm", 1u, 4u},      {REDDO2D_DOPESHEET_RECORD, "step", 1u, 6u}};
     cli_check((made(rows, 8u, keys, expanded, 1u, &rows_count, &keys_count) == REDDO2D_READ) && (rows_count == 6u) &&
-                  (keys_count == 13u) && rows_match(rows, s_expanded, 6u) && (rows[1].expanded == 1u) &&
+                  (keys_count == 12u) && rows_match(rows, s_expanded, 6u) && (rows[1].expanded == 1u) &&
                   (rows[4].expanded == 0u),
-              "an expanded bone has a row of each of its timelines under it");
+              "an expanded bone has a row of each of its timelines, and it keeps the keys that two of them have at one "
+              "frame");
     cli_check((made(rows, 2u, keys, NULL, 0u, &rows_count, &keys_count) == REDDO2D_TABLE_FULL) && (rows_count == 2u) &&
                   rows_match(rows, s_collapsed, 2u),
               "a table with too little room holds the rows that fit, and says so");

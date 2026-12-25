@@ -8,7 +8,7 @@
 
 // The names of the curves of each timeline with more than one curve, as the JSON of Spine names them. The names of
 // the colors serve the light and the dark colors of rgba, rgb, rgba2 and rgb2
-static const char *const s_axes[2] = {"x", "y"};
+static const char *const s_axes[2] = {"X", "Y"};
 static const char *const s_light[4] = {"red", "green", "blue", "alpha"};
 static const char *const s_dark[6] = {"red", "green", "blue", "dark red", "dark green", "dark blue"};
 static const char *const s_dark_alpha[7] = {"red", "green", "blue", "alpha", "dark red", "dark green", "dark blue"};

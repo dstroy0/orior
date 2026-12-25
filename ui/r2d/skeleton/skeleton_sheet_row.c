@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_sheet_row.c: the rows and the keys of the Dopesheet as the view shows them
 #include "skeleton_sheet_row.h"
-#include "skeleton_sorted.h"
 
-#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../includes/reddo/reddo2d/dopesheet_row.h"
+#include "skeleton_sorted.h"
 
 void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args)
 {
@@ -20,14 +20,17 @@ void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args)
         row->line = from->line;
         row->first = from->first;
         row->keys = from->keys;
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
-                   .src = EMBED_CALL(reddo2d_dopesheet.name, Reddo2dDopesheetCfg, .skeleton_read = args->skeleton_read,
-                                     .animation = args->animation, .row = from),
-                   .cap = REDDO2D_CHAIN_BYTES);
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->record,
-                   .src = EMBED_CALL(reddo2d_dopesheet.record, Reddo2dDopesheetCfg,
-                                     .skeleton_read = args->skeleton_read, .row = from),
-                   .cap = REDDO2D_CHAIN_BYTES);
+        row->target = from->target;
+        row->timeline = from->timeline;
+        VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
+        EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
+                   .animation = args->animation, .row = from, .out = &name);
+        VerbaLinea record = mmgr_line_over(row->record, sizeof(row->record));
+        EMBED_CALL(reddo2d_dopesheet_row.whole, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton_read,
+                   .row = from, .out = &record);
+        // a text with no room ends empty
+        (void)mmgr_line_finish(&name);
+        (void)mmgr_line_finish(&record);
     }
 }
 

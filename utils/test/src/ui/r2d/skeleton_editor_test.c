@@ -509,7 +509,7 @@ static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     shown = shown_read();
     cli_check((shown.sheet_rows == 3u) && (shown.sheet[1].expanded == 1u) &&
                   (shown.sheet[2].kind == REDDO2D_DOPESHEET_TIMELINE) && (shown.sheet[2].keys == 2u) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = shown.sheet[2].name, .other = "rotate", .cap = 8ULL}),
+                  cellul.eq(&(CatenaFinitaCfg){.src = shown.sheet[2].name, .other = "Rotate", .cap = 8ULL}),
               "the mark expands the bone to its row of rotate");
     drawn(raster, work, frame, palette);
     // the frame on show is 1, and its line stands at the middle of the column. The line blends the second text color
@@ -1272,13 +1272,11 @@ static void lock_checked(Work *work, const WindowFrame *frame, const char *key)
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(shown_read().graph_rows == 3u, "the lock keeps the bone while the cursor is on the slot");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
-                  (shown_read().graph_rows == 1u) && shown_read().locked,
-              "Refresh shows the slot of the cursor, which has no keys, and the lock stays");
+                  (shown_read().graph_rows == 3u) && shown_read().locked,
+              "Refresh shows the bone of the slot of the cursor, and the lock stays");
     view_input(key, &on_bone);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
-    cli_check((shown_read().graph_rows == 1u) &&
-                  (pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 2u) == (int)WORK_TAKEN),
-              "the lock keeps the slot while the cursor is on the bone, and Select with no record does nothing");
+
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
                   (shown_read().graph_rows == 3u),
               "Refresh shows the bone of the cursor");
@@ -1452,8 +1450,8 @@ static int sheet_records_shown(unsigned int count, const char *first)
 // filter button. With no selection it shows each record. The cursor on the statement of the bone selects it, and the
 // Dopesheet shows the bone alone.
 //
-// A cursor on a key keeps the bone. The lock keeps the bone while the cursor moves to
-// the slot, and Refresh shows the slot. The statement of the animation selects no record.
+// A cursor on a key keeps the bone. The lock keeps the bone while the cursor moves to the slot, and Refresh shows the
+// bone of the slot. The statement of the animation selects no record.
 //
 // The filters of the Dopesheet stay apart from those of the Graph. One undo takes back the key of the slot
 static void sheet_rows_checked(Work *work, const WindowFrame *frame, const char *key)
@@ -1480,8 +1478,9 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, const char 
     view_input(key, &attached);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((found == 31u) && view_holds(key, "time 1\nroot.body.attachment(square)\nroot.rotate(deg 180)\nend\n") &&
-                  sheet_records_shown(2u, "root"),
-              "the bar of the Dopesheet holds Lock, Refresh, Select, Key shown and the filter, and each record shows");
+                  sheet_records_shown(1u, "root") && (shown_read().sheet[1].keys == 3u),
+              "the bar of the Dopesheet holds Lock, Refresh, Select, Key shown and the filter, and the key of the slot "
+              "is under its bone");
     cursor_stepped(key, 5ULL);
     cli_check(sheet_records_shown(1u, "root"), "the cursor on the statement of the bone shows the bone alone");
     cursor_stepped(key, 14ULL);
@@ -1491,13 +1490,13 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, const char 
     cursor_stepped(key, 6ULL);
     cli_check(sheet_records_shown(1u, "root"), "the lock keeps the bone while the cursor is on the slot");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
-                  sheet_records_shown(1u, "root.body") && shown_read().locked,
-              "Refresh shows the slot of the selection, and the lock stays");
+                  sheet_records_shown(1u, "root") && shown_read().locked,
+              "Refresh shows the bone of the slot of the selection, and the lock stays");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && !shown_read().locked &&
-                  sheet_records_shown(1u, "root.body"),
-              "a second press on the lock unlocks the Dopesheet, which follows the slot of the selection");
+                  sheet_records_shown(1u, "root"),
+              "a second press on the lock unlocks the Dopesheet");
     cursor_stepped(key, 12ULL);
-    cli_check(sheet_records_shown(2u, "root"), "the statement of the animation selects no record, and each shows");
+    cli_check(sheet_records_shown(1u, "root"), "the statement of the animation selects no record, and each shows");
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 2u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
@@ -1508,7 +1507,7 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, const char 
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_FILTERING) == (int)WORK_TAKEN) && shown_read().filter_open,
               "a press on the filter button of the Dopesheet opens its menu");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_FILTER + R2D_SKELETON_FILTER_ROTATE) == (int)WORK_TAKEN) &&
-                  shown_read().filtering && (shown_read().filter == rotate) && sheet_records_shown(1u, "root"),
+                  shown_read().filtering && (shown_read().filter == rotate) && (shown_read().sheet[1].keys == 2u),
               "a press on Rotate picks it alone, and the Dopesheet leaves out the key of the slot");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_GRAPH) == (int)WORK_TAKEN) &&
                   !shown_read().filter_open && !shown_read().filtering &&
@@ -1518,7 +1517,7 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, const char 
     cli_check(shown_read().filtering && (shown_read().filter == rotate) &&
                   (EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame,
                               .index = R2D_SKELETONVIEW_FILTERING) == WORK_TAKEN) &&
-                  !shown_read().filtering && sheet_records_shown(2u, "root"),
+                  !shown_read().filtering && (shown_read().sheet[1].keys == 3u),
               "the Dopesheet keeps its filters, and a right press turns them off");
     (void)pressed(work, frame, R2D_SKELETONVIEW_FILTER + R2D_SKELETON_FILTERS + 1u);
     cli_check(undone(work, frame, key), "one undo takes back the key of the slot");
@@ -2195,7 +2194,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     const R2dSkeletonGraphRow *const curve = &shown.graph[2];
     cli_check((shown.graph_rows == 3u) && (shown.graph[0].kind == REDDO2D_DOPESHEET_OVERVIEW) &&
                   (shown.graph[1].kind == REDDO2D_DOPESHEET_RECORD) && (curve->kind == REDDO2D_DOPESHEET_TIMELINE) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = curve->name, .other = "rotate", .cap = 8ULL}) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = curve->name, .other = "Rotate", .cap = 8ULL}) &&
                   (curve->shown == 1u) && (shown.graph[1].shown == 1u) && (curve->keys == 2u),
               "the Graph holds the overview, the bone of the cursor and its curve of rotate, each dot set");
     const R2dSkeletonGraphKey *const first = &shown.graph_keys[curve->first_key];
@@ -3658,7 +3657,7 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame)
     cli_check(shown_read().sheet_rows == 2u, "with no active skin, the Dopesheet shows the overview and root alone");
     const unsigned int crown = tree_row_found(REDDO2D_TREE_SKIN, "crown");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_ROW_BUTTONS + crown) == (int)WORK_TAKEN) &&
-                  (shown_read().sheet_rows == 4u),
+                  (shown_read().sheet_rows == 3u) && (shown_read().sheet[0].keys == 3u),
               "a press on the dot of crown shows the keys of its skin bone and the deform of its path at once");
     const unsigned int helm = tree_row_found(REDDO2D_TREE_SKIN, "helm");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_ROW_BUTTONS + helm) == (int)WORK_TAKEN) &&
@@ -3669,7 +3668,8 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame)
     cli_check(!shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_ATTACHMENTS],
               "Show all skin attachments starts off");
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
-    cli_check(shown_read().sheet_rows == 3u, "with Show all skin attachments on, the deform shows with no active skin");
+    cli_check((shown_read().sheet_rows == 2u) && (shown_read().sheet[1].keys == 2u),
+              "with Show all skin attachments on, the deform shows with no active skin");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     const unsigned int rim = tree_row_found(REDDO2D_TREE_PLACEHOLDER, "rim");
     const R2dSkeletonEditorShown every = shown_read();
@@ -9585,17 +9585,17 @@ static void draw_order_checked(Raster *raster, Work *work, const WindowFrame *fr
                   (shown_read().tree[group].key_state == R2D_SKELETON_EDITOR_KEY_KEYED) &&
                   drawn_named(3u, "red lime blue "),
               "the key button keys the order, with a statement for each slot that moves");
-    cli_check((shown_read().sheet_rows == 2u) && (shown_read().sheet[1].expands == 0u) &&
-                  (shown_read().sheet[1].keys == 2u) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().sheet[1].name, .other = "Draw Order",
+    cli_check((shown_read().sheet_rows == 3u) && (shown_read().sheet[2].expands == 0u) &&
+                  (shown_read().sheet[2].keys == 2u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().sheet[2].name, .other = "Draw Order",
                              .cap = REDDO2D_CHAIN_BYTES),
-              "the Dopesheet has one row for the draw order, with no arrow");
-    (void)EMBED_CALL(r2d_skeleton_sheet.keyed, R2dSkeletonEditorCfg, .at = shown_read().sheet[1].first);
+              "the Dopesheet has the bone of the slot, and then one row for the draw order, with no arrow");
+    (void)EMBED_CALL(r2d_skeleton_sheet.keyed, R2dSkeletonEditorCfg, .at = shown_read().sheet[2].first);
     const R2dSkeletonEditorShown chosen = shown_read();
-    cli_check((chosen.keys[chosen.sheet[1].first].selected != 0u) &&
-                  (chosen.keys[chosen.sheet[1].first + 1u].selected != 0u) && (chosen.sheet[0].keys == 2u),
+    cli_check((chosen.keys[chosen.sheet[2].first].selected != 0u) &&
+                  (chosen.keys[chosen.sheet[2].first + 1u].selected != 0u) && (chosen.sheet[0].keys == 3u),
               "a press on a key of the draw order selects each of its statements");
-    cli_check(EMBED_CALL(r2d_skeleton_sheet.deleted, R2dSkeletonEditorCfg, .at = chosen.sheet[1].first) &&
+    cli_check(EMBED_CALL(r2d_skeleton_sheet.deleted, R2dSkeletonEditorCfg, .at = chosen.sheet[2].first) &&
                   view_holds(key, "time 0\nroot.rotate(deg 0)\nend\n"),
               "a double press deletes the whole key of the draw order");
     arm_undone(work, frame, key);
@@ -10389,10 +10389,11 @@ static void constraints_checked(Raster *raster, Work *work, const WindowFrame *f
                   view_holds(key, "root.arm.rotate(deg 0)\nreach.mix(0.25 0 true false false)\ntime 1\n") &&
                   (shown_read().constraint.row[constraint_row("Mix")].state == R2D_SKELETON_EDITOR_KEY_KEYED),
               "the key button keys each value of the mix of an ik");
-    cli_check((shown_read().sheet_rows >= 2u) &&
-                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().sheet[1].name, .other = "reach",
-                             .cap = REDDO2D_CHAIN_BYTES),
-              "the Dopesheet has a row for the constraint");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_MARKS + 1u);
+    cli_check((shown_read().sheet_rows >= 3u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().sheet[shown_read().sheet_rows - 1u].name,
+                             .other = "IK: reach", .cap = REDDO2D_CHAIN_BYTES),
+              "the Dopesheet has a row for the constraint under its bone");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     cli_check(constraint_shows("Mix", "100"), "setup mode shows the mix of the statement");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
@@ -11331,14 +11332,19 @@ static void mesh_deform_checked(Raster *raster, Work *work, const WindowFrame *f
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
-// the first key of the record `record` of the Dopesheet selected alone
+// the first key of the item `record` under the first bone of the Dopesheet selected alone
 static void sheet_record_keyed(const char *record)
 {
+    if (shown_read().sheet[1].expanded == 0u)
+    {
+        EMBED_CALL(r2d_skeleton_sheet.expanded, R2dSkeletonEditorCfg, .at = 1u);
+    }
     const R2dSkeletonEditorShown shown = shown_read();
     for (unsigned int row = 0u; row < shown.sheet_rows; row += 1u)
     {
-        if ((shown.sheet[row].keys != 0u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.sheet[row].record,
-                                                        .other = record, .cap = REDDO2D_CHAIN_BYTES))
+        if ((shown.sheet[row].kind == REDDO2D_DOPESHEET_TIMELINE) &&
+            EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = shown.sheet[row].record, .other = record,
+                       .cap = REDDO2D_CHAIN_BYTES))
         {
             (void)EMBED_CALL(r2d_skeleton_sheet.keyed, R2dSkeletonEditorCfg, .at = shown.sheet[row].first);
             return;
@@ -11373,6 +11379,103 @@ static void deform_paste_checked(Work *work, const WindowFrame *frame)
     (void)loom_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "hit", 1u);
     cli_check((key_typed(work, frame, "Mod+V") == (int)WORK_TAKEN) && view_holds(key, s_braid),
               "a box with too few vertices takes no deform key of the path");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
+// 1 where the Dopesheet shows the bones of `names`, in that order, a space after each name
+static int sheet_bones_shown(const char *names)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    char said[CHECK_COPY];
+    VerbaLinea line = mmgr_line_over(said, sizeof(said));
+    for (unsigned int row = 0u; row < shown.sheet_rows; row += 1u)
+    {
+        if (shown.sheet[row].kind == REDDO2D_DOPESHEET_RECORD)
+        {
+            (void)mmgr_line_put(&line, shown.sheet[row].name);
+            (void)mmgr_line_put(&line, " ");
+        }
+    }
+    return (mmgr_line_finish(&line) != 0ULL) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = said, .other = names, .cap = sizeof(said));
+}
+
+// The rows of several selected bones. With none selected, each bone with keys has its row. Ctrl adds the row of a bone
+// after the others, in the order of the selection. A `slot` and a constraint show their bone. The lock keeps the rows,
+// and Select selects each bone on show. The Graph shows the same bones with their dots on
+static void bone_rows_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_ladder[] = "skeleton ladder\n"
+                                   "size 16 16\n"
+                                   "fps 2\n"
+                                   "bone root length 4\n"
+                                   "bone root.low x 1 length 2\n"
+                                   "bone root.mid x 2 length 2\n"
+                                   "bone root.top x 3 length 2\n"
+                                   "slot root.mid.step\n"
+                                   "ik reach bones root.top target root.low\n"
+                                   "animation climb\n"
+                                   "time 0\n"
+                                   "root.low.rotate(deg 0)\n"
+                                   "root.mid.rotate(deg 0)\n"
+                                   "root.mid.translate(px 0 0)\n"
+                                   "root.top.rotate(deg 0)\n"
+                                   "root.mid.step.rgba(ff0000ff)\n"
+                                   "time 1\n"
+                                   "root.mid.rotate(deg 9)\n"
+                                   "end\n";
+    file_written("skel/ladder.skeleton", s_ladder);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/ladder.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/ladder.skeleton", s_ladder, 1ULL);
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_MODE + 1u);
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    cli_check(sheet_bones_shown("low mid top "), "with no selection, the Dopesheet shows each bone with keys");
+    bones_selected(work, frame, "top", "");
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    cli_check(sheet_bones_shown("top "), "a selected bone shows its row alone");
+    bones_selected(work, frame, "top", "low");
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    cli_check(sheet_bones_shown("top low "),
+              "Ctrl adds the row of a bone after the others, in the order of the selection");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_LOCKING);
+    (void)loom_pressed(work, frame, REDDO2D_TREE_SLOT, "step", 1u);
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    cli_check(sheet_bones_shown("top low "), "the lock keeps the rows while the selection goes to a slot");
+    cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 2u) == (int)WORK_CURSOR), "Select takes the press");
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_LOCKING);
+    cli_check(sheet_bones_shown("top low "), "Select selects each bone on show, and so the unlocked rows stay");
+    (void)loom_pressed(work, frame, REDDO2D_TREE_SLOT, "step", 1u);
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    cli_check(sheet_bones_shown("mid ") && (shown_read().sheet[1].keys == 4u), "a slot shows the row of its bone");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_MARKS + 1u);
+    const R2dSkeletonEditorShown mid = shown_read();
+    cli_check((mid.sheet_rows == 5u) && (mid.sheet[1].keys == 3u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mid.sheet[4].name, .other = "RGBA: step",
+                             .cap = REDDO2D_CHAIN_BYTES),
+              "the expanded bone keeps the keys that several rows have at one frame, and the slot has its row");
+    (void)loom_pressed(work, frame, REDDO2D_TREE_CONSTRAINT, "reach", 1u);
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    cli_check(sheet_bones_shown("top "), "a constraint shows the row of its bone");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_GRAPH);
+    bones_selected(work, frame, "top", "mid");
+    (void)editor_stepped(key, "skel/ladder.skeleton");
+    const R2dSkeletonEditorShown graph = shown_read();
+    unsigned int records = 0u;
+    int dotted = graph.graph_rows != 0u;
+    for (unsigned int row = 0u; row < graph.graph_rows; row += 1u)
+    {
+        records += (graph.graph[row].kind == REDDO2D_DOPESHEET_RECORD) ? 1u : 0u;
+        dotted = dotted && (graph.graph[row].shown != 0u);
+    }
+    cli_check((records == 2u) && dotted, "the Graph shows each selected bone, with the dot of each curve on");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_DOPESHEET);
+    (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
     view_ended(key);
 }
@@ -11530,6 +11633,7 @@ int program_main(int word_count, char **words)
     bone_parent_checked(&work, &frame);
     slot_parent_checked(&work, &frame);
     deform_paste_checked(&work, &frame);
+    bone_rows_checked(&work, &frame);
     bone_split_checked(&work, &frame);
     bone_checked(&raster, &work, &frame, palette);
     outlines_checked(&raster, &work, &frame, palette);

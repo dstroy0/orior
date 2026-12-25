@@ -22,8 +22,11 @@ typedef struct R2dSkeletonCurvesCfg R2dSkeletonCurvesCfg;
 // A curve then holds its timeline, its place among the curves of its key, and the count of those curves. The place of
 // its first point and the count of its points follow. Then come the place of its first key and the count of its keys.
 // Then come the name that it shows, and the whole name of its record, empty for the overview. The same curve in the
-// store of the Graph comes next: the place of its first point, and the count of its points, 0 for none. Last come the
-// values of the curve at rest, in the units of its keys: the default of Spine, then the setup pose (skeleton.h)
+// store of the Graph comes next: the place of its first point, and the count of its points, 0 for none. Then come the
+// values of the curve at rest, in the units of its keys: the default of Spine, then the setup pose (skeleton.h).
+//
+// Last come its item, a place of the table of names, and the place of the attachment that it keys. Each is
+// REDDO2D_NONE where the row has none
 typedef struct
 {
     unsigned int kind;
@@ -41,6 +44,8 @@ typedef struct
     unsigned int stored_first;
     unsigned int stored_points;
     float rest[2];
+    unsigned int target;
+    unsigned int attachment;
 } R2dSkeletonGraphRow;
 
 // a point of a curve of the Graph: its frame and its value
@@ -76,20 +81,22 @@ typedef struct
     unsigned int records;
 } R2dSkeletonCurvesCount;
 
-// The overview, each record of `places`, and each curve of its timelines that `filter` shows, from the animation
+// The overview, each bone of `places`, and each curve under it that `filter` shows, from the animation
 // `animation` of `skeleton_read`. They go into the tables `rows_out`, `keys_out` and `points_out`, at the frames of the
 // skeleton. A full table keeps what fits. The counts are 0 where the pool of `owner` gives no cell
 R2dSkeletonCurvesCount r2d_skeleton_curves_made(const R2dSkeletonCurvesCfg *args);
-// the same for each bone, `slot` and constraint of the skeleton, in place of `places`
+// the same for each bone of the skeleton, in place of `places`
 R2dSkeletonCurvesCount r2d_skeleton_curves_traced(const R2dSkeletonCurvesCfg *args);
 
 struct R2dSkeletonCurvesCfg
 {
     const Reddo2dSkeleton *skeleton_read;
     unsigned int animation;
-    // the records that show their curves, each a REDDO2D_SKELETON_PLACE, sorted, and their count
+    // The bones that show their curves, each a REDDO2D_SKELETON_PLACE, sorted, and their count. Then the place of
+    // each bone in the order of the rows, NULL for the order of the bones (dopesheet.h)
     const unsigned int *places;
     unsigned int places_count;
+    const unsigned int *ranks_read;
     R2dSkeletonFilter filter;
     // 1 where the Dopesheet keeps the key `key`, NULL to keep each key (dopesheet.h)
     int (*key_kept)(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);

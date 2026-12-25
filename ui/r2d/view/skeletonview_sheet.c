@@ -14,9 +14,6 @@
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/input_event.h"
 
-// the words of the timelines of the tools, in the order of the tools of the toolbar
-static const char *const s_tools[R2D_SKELETONVIEW_TOOLS] = {"rotate", "translate", "scale", "shear"};
-
 void skeletonview_sheet_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -147,15 +144,10 @@ int skeletonview_sheet_hit(const SkeletonviewCtx *args)
 EMBED_INLINE unsigned int sheet_tool(const SkeletonviewCtx *args)
 {
     const R2dSkeletonSheetRow *const row = &args->shown->sheet[args->at];
-    unsigned int tool = R2D_SKELETONVIEW_TOOLS;
-    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TOOLS; at += 1u)
-    {
-        tool =
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->name, .other = s_tools[at], .cap = REDDO2D_CHAIN_BYTES)
-                ? at
-                : tool;
-    }
-    return (row->kind == REDDO2D_DOPESHEET_TIMELINE) ? tool : R2D_SKELETONVIEW_TOOLS;
+    const unsigned int tool = (row->kind == REDDO2D_DOPESHEET_TIMELINE)
+                                  ? EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = row->timeline)
+                                  : REDDO2D_NONE;
+    return (tool < R2D_SKELETONVIEW_TOOLS) ? tool : R2D_SKELETONVIEW_TOOLS;
 }
 
 // the cursor of the text of the view `key` put on the line `line`, from 1
