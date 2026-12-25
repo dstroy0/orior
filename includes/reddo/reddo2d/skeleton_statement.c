@@ -31,11 +31,9 @@ static const StatementKey s_slot_keys[] = {{"attachment", 0u, STATEMENT_NAME, 0u
                                            {"dark", REDDO2D_SLOT_DARK, STATEMENT_DARK, 0u},
                                            {"blend", REDDO2D_SLOT_BLEND, STATEMENT_WORD, SKELETON_WORDS_BLEND},
                                            {"visible", REDDO2D_SLOT_VISIBLE, STATEMENT_TRUTH, 0u}};
-static const StatementKey s_skin_keys[] = {{"bones", 0u, STATEMENT_LIST, 0u},
-                                           {"ik", 0u, STATEMENT_LIST, 0u},
-                                           {"transform", 0u, STATEMENT_LIST, 0u},
-                                           {"path", 0u, STATEMENT_LIST, 0u},
-                                           {"physics", 0u, STATEMENT_LIST, 0u}};
+static const StatementKey s_skin_keys[] = {{"bones", 0u, STATEMENT_LIST, 0u},     {"ik", 0u, STATEMENT_LIST, 0u},
+                                           {"transform", 0u, STATEMENT_LIST, 0u}, {"path", 0u, STATEMENT_LIST, 0u},
+                                           {"physics", 0u, STATEMENT_LIST, 0u},   {"export", 0u, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_ik_keys[] = {{"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
                                          {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
                                          {"bones", 0u, STATEMENT_LIST, 0u},
@@ -231,12 +229,18 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
         record.keys_count = (unsigned int)(sizeof(s_skin_keys) / sizeof(s_skin_keys[0]));
         record.first_link = &skin->first_link;
         record.link_count = &skin->links;
+        double exports = 1.0;
+        unsigned int given = 0u;
+        record.value = &exports;
+        record.given = &given;
         read->skin = skeleton->count.skins;
         read->block = SKELETON_SKIN;
         skeleton->count.skins += (answer == REDDO2D_READ) ? 1u : 0u;
-        return (answer == REDDO2D_READ)
-                   ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
-                   : answer;
+        answer = (answer == REDDO2D_READ)
+                     ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
+                     : answer;
+        skin->exported = (exports != 0.0) ? 1u : 0u;
+        return answer;
     }
     static const StatementKey *const tables[] = {s_ik_keys, s_transform_keys, s_path_keys, s_physics_keys};
     static const unsigned int counts[] = {(unsigned int)(sizeof(s_ik_keys) / sizeof(s_ik_keys[0])),
@@ -264,24 +268,27 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
                                     : answer;
 }
 
-// The keys `start` and `layered` of an animation, from the `count` words at `words`, in each order. The answer is
-// REDDO2D_READ, or a refusal
+// The keys `start`, `layered` and `export` of an animation, from the `count` words at `words`, in each order. The
+// answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_animation_keys(const StatementWord *words, unsigned int count, Reddo2dAnimation *animation)
 {
     unsigned int answer = ((count % 2u) == 0u) ? REDDO2D_READ : REDDO2D_WORD_COUNT;
-    // 1 for `start` and 2 for `layered`, once the statement gave it
+    // 1 for `start`, 2 for `layered` and 4 for `export`, once the statement gave it
     unsigned int seen = 0u;
+    animation->exported = 1u;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 2u)
     {
         const int starts = statement_word_is(words[at], "start");
         const int layers = statement_word_is(words[at], "layered");
+        const int exports = statement_word_is(words[at], "export");
         const int truth = statement_word_is(words[at + 1u], "true");
-        const int known = starts || (layers && (truth || statement_word_is(words[at + 1u], "false")));
+        const int known = starts || ((layers || exports) && (truth || statement_word_is(words[at + 1u], "false")));
         animation->layered = layers ? (unsigned int)truth : animation->layered;
+        animation->exported = exports ? (unsigned int)truth : animation->exported;
         answer =
             known ? (starts ? statement_number(words[at + 1u], &animation->start) : REDDO2D_READ) : REDDO2D_UNKNOWN;
         answer = ((answer == REDDO2D_READ) && (animation->start < 0.0)) ? REDDO2D_RANGE : answer;
-        const unsigned int own = starts ? 1u : 2u;
+        const unsigned int own = starts ? 1u : (layers ? 2u : 4u);
         answer = ((answer == REDDO2D_READ) && ((seen & own) != 0u)) ? REDDO2D_TWICE : answer;
         seen |= own;
     }

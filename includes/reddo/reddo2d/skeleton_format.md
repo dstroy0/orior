@@ -130,7 +130,7 @@ The first statement is `skeleton` and the name of the skeleton. These statements
 
 A skin block begins with `skin`, its name and its keys, and ends with `end`. The key `bones` names the bones of the
 skin, and the keys `ik`, `transform`, `path` and `physics` name the constraints of the skin. Each takes the words after
-it up to the next key.
+it up to the next key. `export false` keeps the skin and its attachments out of an export of data.
 
 A pose has one skin, as in the runtimes of Spine. A bone with `skin true` is active only where that skin names it. The
 skin makes the parents of each bone that it names active too, and each bone with `skin false` is active. A constraint
@@ -139,6 +139,10 @@ that is not active moves nothing, and a `slot` of a bone that is not active show
 
 A skin block holds its attachments. An attachment is `attachment <slot chain>.<name> <type>` and the keys of the type.
 The statements of its body follow it on their own lines. An attachment with a body ends with `end`.
+
+Each type takes the key `export` with a truth, `true` where it is absent, as the property `Export` of Spine. With
+`export false`, no export has the attachment, and an export of data has none of its keys. The linked meshes of a mesh go
+with it.
 
 A skin placeholder is a name of an attachment of a `slot` that each skin can fill, as in Spine. A skin that gives the
 `slot` an attachment of that name fills the placeholder. The statement `placeholder <slot chain>.<name>` stands outside
@@ -285,7 +289,8 @@ physics comes to rest there. The bake and the preview start there, then go to th
 A play in a game can give a start of its own. A start past the last key is a refusal.
 
 `animation <name> layered true` says that the animation goes on top of other animations, as the checkbox `Layered` of Spine says it. Its
-default is false. It changes no pose. Clean Up then keeps the first key of each timeline, as that key can hide the
+default is false. It changes no pose. `animation <name> export false` keeps the animation out of an export of data, and
+out of an export of all animations as images. Clean Up then keeps the first key of each timeline, as that key can hide the
 value of an animation under it.
 
 `time <seconds> curve <curve>` gives the curve from each key at that time to the next key of its timeline. The curve

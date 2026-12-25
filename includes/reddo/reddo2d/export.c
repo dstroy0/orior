@@ -7,6 +7,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet.h"
 #include "export_internal.h"
+#include "exported.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_write.h"
 #include "statement.h"
@@ -146,6 +147,10 @@ static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText
     unsigned int answer =
         EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = args->text, .length = args->length, .sheet = sheet,
                    .owner = args->owner, .line_out = args->line_out, .step_out = args->step_out);
+    if ((answer == REDDO2D_READ) && (args->every == 0u))
+    {
+        EMBED_CALL(reddo2d_exported.filtered, Reddo2dExportedCfg, .skeleton = &sheet->skeleton);
+    }
     const int imaged = (answer == REDDO2D_READ) && ((args->pack != 0u) || export_sizes_open(&sheet->skeleton));
     if (imaged)
     {
@@ -239,6 +244,7 @@ unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args)
         each.data_format = settings->data_format;
         each.essential = settings->nonessential == 0u;
         each.version = settings->version;
+        each.every = settings->every;
         each.notes_out = (settings->warnings != 0u) ? args->notes_out : NULL;
         each.extension = settings->extension;
         return reddo2d_export_data(&each);

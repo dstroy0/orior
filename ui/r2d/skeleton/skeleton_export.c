@@ -69,6 +69,7 @@ static const ExportRow s_rows[] = {
      .place = EXPORT_AT(pack),
      .when = EXPORT_AT(pack),
      .when_is = 1u},
+    {.label = "Export all", .formats = EXPORT_BIT(REDDO2D_FORMAT_JSON), .place = EXPORT_AT(every)},
     {.label = "Warnings", .formats = EXPORT_DATA, .place = EXPORT_AT(warnings)},
     {.label = "Export type",
      .form = R2D_SKELETON_EXPORT_CHOICE,

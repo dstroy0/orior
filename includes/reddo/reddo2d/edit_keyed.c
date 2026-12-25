@@ -125,7 +125,8 @@ static int keyed_list_found(const Reddo2dEditCfg *args, const StatementWord *wor
         key = statement_word_is(words[at], args->key_word) ? at : key;
     }
     unsigned int end = (key < count) ? (key + 1u) : count;
-    while ((end < count) && !keyed_skin_key(words[end]))
+    // `export` has a truth after it, and it ends a list too
+    while ((end < count) && !keyed_skin_key(words[end]) && !statement_word_is(words[end], "export"))
     {
         end += 1u;
     }

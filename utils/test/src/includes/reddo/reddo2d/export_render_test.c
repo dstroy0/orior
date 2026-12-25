@@ -35,6 +35,21 @@ static const char s_text[] = "skeleton box\nsize 40 40\nfps 10\nbone root\nbone 
                              "animation still\ntime 0\nroot.box.translate(px 0 0)\ntime 0.5\n"
                              "root.box.translate(px 0 0)\nend\n";
 
+// the skeleton of the check with `Export` off for its second animation, its second skin and a second attachment
+static const char s_partly[] =
+    "skeleton box\nsize 40 40\nfps 10\nbone root\nbone root.box\n"
+    "slot root.box.a attachment square\nslot root.box.b attachment behind\nskin default\n"
+    "attachment root.box.a.square region\nrect 0 0 10 10 color ff0000ff\nend\n"
+    "attachment root.box.b.behind region export false\nrect 0 0 30 30 color 00ff00ff\nend\nend\n"
+    "skin half export false\nattachment root.box.a.square region\n"
+    "rect 0 0 10 10 color 0000ff80\nend\nend\n"
+    "animation move\ntime 0\nroot.box.translate(px 0 0)\ntime 1\n"
+    "root.box.translate(px 20 0)\nend\n"
+    "animation still export false\ntime 0\nroot.box.translate(px 0 0)\ntime 0.5\n"
+    "root.box.translate(px 0 0)\nend\n";
+// the text that the check draws
+static const char *s_drawn = s_text;
+
 // the path of `relative` in the folder of the check into `path`
 static void path_of(const char *relative, char *path)
 {
@@ -57,9 +72,12 @@ static unsigned int drawn(const char *out, unsigned int skin)
 {
     char path[PATH_MAX_LEN];
     path_of(out, path);
-    return EMBED_CALL(reddo2d_export.rendered, Reddo2dExportCfg, .text = s_text, .length = sizeof(s_text) - 1u,
-                      .folder = s_root, .out = path, .settings_read = &s_settings, .animation = 0u, .skin = skin,
-                      .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
+    // a text of the check is a few hundred bytes
+    const unsigned int length =
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_drawn, .cap = CHECK_FILE);
+    return EMBED_CALL(reddo2d_export.rendered, Reddo2dExportCfg, .text = s_drawn, .length = length, .folder = s_root,
+                      .out = path, .settings_read = &s_settings, .animation = 0u, .skin = skin, .sheet = &s_sheet,
+                      .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
 }
 
 // the file `relative` of the check read, 0 bytes for one that is not there
@@ -134,6 +152,24 @@ static void frames_checked(void)
                   (file_read("range/move_02.png") != 0ULL) && (file_read("range/move_03.png") != 0ULL) &&
                   (file_read("range/move_04.png") == 0ULL),
               "a range keeps its frames alone");
+}
+
+static void partly_checked(void)
+{
+    s_drawn = s_partly;
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.animation_type = REDDO2D_EXPORT_ALL;
+    s_settings.skin_type = REDDO2D_EXPORT_ALL;
+    cli_check((drawn("partly/", REDDO2D_NONE) == REDDO2D_READ) && png_is("partly/move_0.png", 10u, 10u) &&
+                  (pixel(5u, 5u) == CHECK_RED) && (file_read("partly/still_0.png") == 0ULL),
+              "with Export off, an attachment does not show, and All leaves out an animation and a skin");
+    settings_begun(REDDO2D_FORMAT_PNG);
+    s_settings.animation_type = REDDO2D_EXPORT_SINGLE;
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_settings.animation, .src = "still",
+                     .cap = REDDO2D_CHAIN_BYTES);
+    cli_check((drawn("partly/", REDDO2D_NONE) == REDDO2D_READ) && (file_read("partly/still_0.png") != 0ULL),
+              "an animation that the settings name goes out with Export off too");
+    s_drawn = s_text;
 }
 
 // 1 where the last file read has the text `part`
@@ -512,8 +548,8 @@ static void refused_checked(void)
 
 int program_main(int word_count, char **words)
 {
-    static const char *const s_folders[] = {"png",  "bounds", "range", "skins",  "each",
-                                            "jpeg", "pair",   "gone",  "packed", "preview"};
+    static const char *const s_folders[] = {"png",  "bounds", "range",  "skins",   "each",  "jpeg",
+                                            "pair", "gone",   "packed", "preview", "partly"};
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
@@ -525,6 +561,7 @@ int program_main(int word_count, char **words)
         (void)platform_folder_made(path);
     }
     frames_checked();
+    partly_checked();
     packed_checked();
     previewed_checked();
     sizes_checked();

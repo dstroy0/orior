@@ -23,6 +23,7 @@
 #include "export_frames.h"
 #include "export_overlay.h"
 #include "export_sink.h"
+#include "exported.h"
 #include "memoria_operor/memoria_operor.h"
 #include "png_write.h"
 
@@ -84,7 +85,7 @@ typedef struct
     unsigned int pass;
     unsigned int skins[REDDO2D_SKINS + 1u];
     unsigned int skins_count;
-    unsigned int first_animation;
+    unsigned int walked[REDDO2D_ANIMATIONS];
     unsigned int animations;
     Reddo2dPose setup;
     Reddo2dPose pose;
@@ -219,14 +220,18 @@ static unsigned int render_found(ExportRender *render)
             const int base = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[at].name, .other = "default",
                                         .cap = REDDO2D_CHAIN_BYTES);
             render->skins[render->skins_count] = at;
-            render->skins_count += base ? 0u : 1u;
+            render->skins_count += (base || (skeleton->skins[at].exported == 0u)) ? 0u : 1u;
         }
         const int none = (settings->skin_none != 0u) || (render->skins_count == 0u);
         render->skins[render->skins_count] = none ? REDDO2D_NONE : render->skins[render->skins_count];
         render->skins_count += none ? 1u : 0u;
     }
-    render->first_animation = 0u;
-    render->animations = (render_alone(settings)) ? 1u : skeleton->count.animations;
+    render->animations = render_alone(settings) ? 1u : 0u;
+    for (unsigned int at = 0u; !render_alone(settings) && (at < skeleton->count.animations); at += 1u)
+    {
+        render->walked[render->animations] = at;
+        render->animations += (skeleton->animations[at].exported != 0u) ? 1u : 0u;
+    }
     if (!render_alone(settings) && (settings->animation_type >= REDDO2D_EXPORT_SINGLE))
     {
         const int single = settings->animation_type == REDDO2D_EXPORT_SINGLE;
@@ -234,7 +239,7 @@ static unsigned int render_found(ExportRender *render)
                                                          skeleton->count.animations, settings->animation)
                                           : render->args->animation;
         answer = (named >= skeleton->count.animations) ? REDDO2D_NAME_UNKNOWN : answer;
-        render->first_animation = named;
+        render->walked[0] = named;
         render->animations = 1u;
     }
     // a skeleton with no animation has no frame
@@ -253,7 +258,7 @@ static unsigned int render_counted(ExportRender *render)
         frames = 0ULL;
         for (unsigned int at = 0u; at < render->animations; at += 1u)
         {
-            const RenderRun run = render_run(render, render->first_animation + at);
+            const RenderRun run = render_run(render, render->walked[at]);
             const unsigned int kept = (run.first <= run.last) ? ((run.last - run.first) + 1u) : 0u;
             frames += (unsigned long long)kept * render->skins_count;
             pauses += (kept != 0u) ? ((unsigned long long)render_pause(settings) * render->skins_count) : 0ULL;
@@ -558,7 +563,7 @@ static unsigned int render_names_most(const ExportRender *render)
         {
             char name[REDDO2D_ART_PATH];
             VerbaLinea line = mmgr_line_over(name, sizeof(name));
-            const RenderFile file = {.skin = render->skins[skin], .animation = render->first_animation + at};
+            const RenderFile file = {.skin = render->skins[skin], .animation = render->walked[at]};
             render_frame_put(render, &file, 1, &line);
             const size_t length = mmgr_line_finish(&line);
             most = (length > most) ? length : most;
@@ -755,6 +760,14 @@ static unsigned int render_previewed(ExportRender *render, unsigned int at)
 // `times` frames
 static unsigned int render_visited(ExportRender *render, const RenderFile *named, unsigned int at, unsigned int times)
 {
+    // an attachment with `Export` off does not show
+    for (unsigned int slot = 0u; slot < render->skeleton->count.slots; slot += 1u)
+    {
+        unsigned int *const shown = &render->pose.slots[slot].attachment;
+        const int kept = (*shown == REDDO2D_NONE) || EMBED_CALL(reddo2d_exported.attachment, Reddo2dExportedCfg,
+                                                                .skeleton_read = render->skeleton, .at = *shown);
+        *shown = kept ? *shown : REDDO2D_NONE;
+    }
     if (render->pass == RENDER_PREVIEW)
     {
         const unsigned int last = render->frames - 1u;
@@ -847,7 +860,7 @@ static unsigned int render_walked(ExportRender *render, unsigned int pass)
         {
             for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < render->animations); at += 1u)
             {
-                named.animation = render->first_animation + at;
+                named.animation = render->walked[at];
                 answer = render_animation_walked(render, &named, &file);
             }
         }

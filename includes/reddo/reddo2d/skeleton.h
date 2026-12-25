@@ -161,7 +161,9 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_ATTACHMENT_SEQUENCE_START 14u
 #define REDDO2D_ATTACHMENT_SEQUENCE_DIGITS 15u
 #define REDDO2D_ATTACHMENT_SEQUENCE_SETUP 16u
-#define REDDO2D_ATTACHMENT_VALUES 17u
+// whether an export takes the attachment, as `Export` of Spine
+#define REDDO2D_ATTACHMENT_EXPORT 17u
+#define REDDO2D_ATTACHMENT_VALUES 18u
 
 // the most vertices of a path: three for each of 256 knots
 #define REDDO2D_PATH_VERTICES 768u
@@ -289,13 +291,15 @@ typedef struct
     double value[REDDO2D_SLOT_VALUES];
 } Reddo2dSlot;
 
-// A skin: its name, the places of the names that its keys give in the table of links, and its line
+// A skin: its name, the places of the names that its keys give in the table of links, and its line. Last is 1 where an
+// export takes it, as `Export` of Spine
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int first_link;
     unsigned int links;
     unsigned int line;
+    unsigned int exported;
 } Reddo2dSkin;
 
 // A constraint: its kind, its chain, and the chain of its target with the place of the target. Then its bones in the
@@ -382,8 +386,9 @@ typedef struct
 } Reddo2dEvent;
 
 // An animation: its name, its keys in the table of keys, the time of its last key, its start, and its line. Then the
-// bytes of its block in the text, from the line after its head to its `end`, and the line of its `end`. Last is 1 for
-// an animation that lies over other animations, as the checkbox `Layered` of Spine says it
+// bytes of its block in the text, from the line after its head to its `end`, and the line of its `end`. Then comes 1
+// for an animation that lies over other animations, as the checkbox `Layered` of Spine says it. Last is 1 where an
+// export takes it, as `Export` of Spine
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -396,6 +401,7 @@ typedef struct
     unsigned int to;
     unsigned int end_line;
     unsigned int layered;
+    unsigned int exported;
 } Reddo2dAnimation;
 
 // A key. It holds the place of its bone, `slot`, constraint or event in the table of names, and its timeline. Then come

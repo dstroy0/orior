@@ -68,6 +68,8 @@ typedef struct
 // each unit. The name of the image is the skin, the `slot` and the name of the attachment. With no Pack, such a region
 // is a refusal at its line.
 //
+// With `every` at 1, each animation, skin and attachment goes out. Else those with `Export` off stay out (exported.h).
+//
 // The cells come from `owner` on the temporary tier and the movable tier, and go back before the call returns. The
 // answer is REDDO2D_READ, or a refusal of the read, of the art or of the writer of Spine. It is REDDO2D_UNWRITTEN for a
 // file that does not write. Its line goes into `line_out` and its step into `step_out`. The caller gives the refusal
@@ -82,6 +84,8 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args);
 //
 // An export of PNG files with Pack writes a texture atlas in their place. The atlas has the name that follows the
 // folder of `out`, or that of the skeleton. The packer of the settings gives its form.
+//
+// All animations and all skins are those with `Export` on. An attachment with `Export` off does not show.
 //
 // The current animation is `animation`, and the current skins are `skin` with the `pins` pinned skins at `pins_read`.
 // The current pose is `pose_read`, a pose of the world, and the setup pose where that is NULL. The cells come from
@@ -135,6 +139,7 @@ struct Reddo2dExportCfg
     unsigned int data_format;
     int essential;
     unsigned int version;
+    unsigned int every;
     PlatformText *notes_out;
     const char *extension;
     Reddo2dSheet *sheet;

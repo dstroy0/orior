@@ -15,7 +15,7 @@ static const char s_blanks[] = " \t\r\n";
 static const double s_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
                                                             0.0, 0.0, 0.0, 0x989898ffu, 1.0, 0.0, 1.0};
 static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0xffffffffu, 0.0,
-                                                               1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
+                                                               1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0,         1.0};
 
 // The color of each type of attachment where it gives none, in the order of the codes of the types. A `boundingbox`,
 // a clip and a path take the colors of Spine, and each other type takes white

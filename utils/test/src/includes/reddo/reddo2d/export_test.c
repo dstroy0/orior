@@ -114,6 +114,49 @@ static void data_checked(void)
               "a skeleton exports as a binary");
 }
 
+// an animation, a skin and two attachments have `Export` off. The mesh takes its linked mesh with it. The attachment
+// `both` of the skin `kept` stays, and so does the key that names it
+static const char s_partly[] =
+    "skeleton partly\nsize 40 40\nfps 10\nbone root\nslot root.a attachment gone\nslot root.b attachment both\n"
+    "slot root.m\nskin default\nattachment root.a.gone region export false path x width 4 height 4\n"
+    "attachment root.b.both region width 4 height 4 export false\n"
+    "attachment root.m.net mesh width 4 height 4 hull 3 export false\nuvs 0 0 1 0 0 1\ntriangles 0 1 2\n"
+    "vertices 0 0 4 0 0 4\nend\nend\n"
+    "skin aside export false bones root\nattachment root.a.side region width 4 height 4\nend\n"
+    "skin kept\nattachment root.b.both region width 4 height 4\n"
+    "attachment root.m.link linkedmesh parent net width 4 height 4\nend\n"
+    "animation behind export false\ntime 0\nroot.rotate(deg 5)\nend\n"
+    "animation walk\ntime 0\nroot.a.attachment(gone)\ntime 1\nroot.a.attachment(side)\nend\n"
+    "animation run\ntime 0\nroot.b.attachment(both)\nroot.rotate(deg 7)\n"
+    "root.m.deform(net offset 0 1 1)\ntime 1\nroot.a.attachment(gone)\nend\n";
+
+// the skeleton above exported with Export all at `every`
+static unsigned int partly_exported(unsigned int every)
+{
+    char folder[PATH_MAX_LEN];
+    path_of("partly", folder);
+    (void)platform_folder_made(folder);
+    return EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_partly, .length = sizeof(s_partly) - 1u,
+                      .folder = s_root, .out = folder, .form = REDDO2D_EXPORT_JSON, .every = every, .sheet = &s_sheet,
+                      .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
+}
+
+static void partly_checked(void)
+{
+    cli_check((partly_exported(0u) == REDDO2D_READ) && (file_read("partly/partly.json") != 0ULL),
+              "a skeleton with records that stay out exports");
+    cli_check(!file_has("behind") && file_has("\"walk\"") && file_has("\"run\"") && !file_has("aside") &&
+                  file_has("\"kept\""),
+              "an animation and a skin with Export off stay out");
+    cli_check(!file_has("gone") && !file_has("side") && file_has("both"),
+              "an attachment with Export off stays out with its keys, and a name that another skin has stays");
+    cli_check(!file_has("\"net\"") && !file_has("link"), "the linked meshes of a mesh stay out with it");
+    cli_check((partly_exported(1u) == REDDO2D_READ) && (file_read("partly/partly.json") != 0ULL) &&
+                  file_has("behind") && file_has("aside") && file_has("gone") && file_has("\"net\"") &&
+                  file_has("linkedmesh"),
+              "Export all takes each record");
+}
+
 static void pack_checked(void)
 {
     cli_check((exported(s_text, sizeof(s_text) - 1u, "pack", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_READ) &&
@@ -273,6 +316,7 @@ int program_main(int word_count, char **words)
     path_of("art.svg", path);
     cli_check(platform_file_written(path, s_art, sizeof(s_art) - 1u), "the art of the check is written");
     data_checked();
+    partly_checked();
     pack_checked();
     packer_checked();
     shapes_checked();

@@ -150,6 +150,7 @@ row width width number always true
 row height height number always true
 row color color color default ffffffff
 err shape
+nop export
 
 record attachment at attachments type boundingbox
 row type type word default region
@@ -158,6 +159,7 @@ skip name
 row vertexCount count number always true
 list vertices vertices negate odd
 nop bind
+nop export
 
 record attachment at attachments type mesh
 row type type word default region
@@ -175,6 +177,7 @@ nop wireframe
 nop rotation
 nop scaleX
 nop scaleY
+nop export
 
 record attachment at attachments type linkedmesh
 row type type word default region
@@ -185,6 +188,7 @@ row timelines timelines truth default true
 row width width number default 0
 row height height number default 0
 row color color color default ffffffff
+nop export
 
 record attachment at attachments type path
 row type type word default region
@@ -196,6 +200,7 @@ list lengths lengths
 row vertexCount count number always true
 list vertices vertices negate odd
 nop bind
+nop export
 
 record attachment at attachments type point
 row type type word default region
@@ -204,6 +209,7 @@ row y y number negate true default 0
 row rotation rotation number negate true default 0
 row color color color default f1f100ff
 skip name
+nop export
 
 record attachment at attachments type clipping
 row type type word default region
@@ -213,6 +219,7 @@ skip name
 row vertexCount count number always true
 list vertices vertices negate odd
 nop bind
+nop export
 
 # a skin, with the bones and the constraints that it names
 record skin at skins

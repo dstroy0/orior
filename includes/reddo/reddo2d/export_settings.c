@@ -173,6 +173,8 @@ static const SettingRow s_rows[] = {
      .formats = SETTING_BIT(REDDO2D_FORMAT_JSON),
      .place = offsetof(Reddo2dExportSettings, version),
      .words = &s_version_words},
+    // Spine reads this member only between the version and the output
+    SETTING_AT(SETTING_TRUTH, SETTING_BIT(REDDO2D_FORMAT_JSON), "all", every),
     SETTING_WORD_AT(SETTING_ENCODED, "encoding", encoding, s_encoding_words),
     SETTING_AT(SETTING_NUMBER, SETTING_CODED, "compression", compression),
     SETTING_AT(SETTING_NUMBER, SETTING_GIF, "colors", colors),
@@ -190,8 +192,8 @@ static const SettingRow s_rows[] = {
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "cropX", crop_place[0]),
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "cropY", crop_place[1]),
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "warmUp", warm_up),
-    SETTING_AT(SETTING_TRUTH, SETTING_EVERY, "open", opens),
     SETTING_TEXT_AT(SETTING_EVERY, "output", output, REDDO2D_ART_PATH),
+    SETTING_AT(SETTING_TRUTH, SETTING_EVERY, "open", opens),
 };
 static const SettingTable s_table = {s_rows, SPINE_ROWS(s_rows)};
 
