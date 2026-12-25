@@ -42,6 +42,10 @@
 
 #define KHW_SECOND_REGISTER 7u
 
+// the register that no place of the plain kernel writes or reads. A form that reads it answers for what an earlier
+// thread left there
+#define KHW_FREE_REGISTER WIDE_LOW_REGISTER
+
 // a fixed register the part's .ksc does not name
 #define KHW_FIXED_NONE 0xffffffffu
 
@@ -80,6 +84,21 @@ void khw_kernel_put(unsigned char *code);
 // machine file that the pass keeps. It reads the register field of the store the same way. The .ksc gives each field
 // that covers the run of the form. The result is 1, or 0 where a field does not read, and the kernel is then plain
 int khw_wide_put(unsigned int half);
+// Whether the questions put now load the first word of the case into KHW_FREE_REGISTER too. A second copy of the first
+// load goes after it, with its destination at that register. The probe place and each place after it go one place on,
+// and the last place of the kernel goes out. The gate holds that load as the wide arrangement writes it.
+//
+// The result is 1. It is 0 where a field of the load does not read. It is also 0 where the kernel has no load before
+// the probe place, or no place after its exit. The kernel then stays as it was
+int khw_free_loaded(int on);
+// The place of a question whose probe is at `place` of the kernel, with the free load that khw_free_loaded set
+unsigned int khw_free_placed(unsigned int place);
+// 1 where the predicate form `form` holds KHW_FREE_REGISTER in a register field of the .ksc. No relation of two words
+// names that register. Thus the program asks such a form again with the register loaded
+int khw_form_free_held(const KhwAnswered *form);
+// 1 where the part answers `question` otherwise than `form`. `question` is the form put with the store guarded and the
+// free register loaded. A question that did not reach the part shows nothing, and gives 0
+int khw_free_apart(const RunQuestion *question, const KhwAnswered *form);
 // The wide relation of a form that `low` and `high` answer, the low word and the high word of its answer over the cases
 // of the union. The call keeps in `form` the first wide relation that both questions answer on every case, with no
 // relation of the ladder and no frame relation. The result is 1 where one survived, 0 where none did
@@ -184,7 +203,7 @@ unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count);
 unsigned int khw_forms_parted(KhwAnswered **forms, unsigned int count);
 // 1 where `kept`, a form of the machine file that the pass keeps, goes into the working set again. It is a ladder form
 // or a frame form of the frame round that the working set does not hold. It has a register run at a place in part of a
-// register field
+// register field. Else it is a predicate form that holds the free register (khw_form_free_held)
 int khw_form_kept_asked(const KhwAnswered *kept);
 // 1 where `asked`, the answer of the part for `kept`, answers a relation. `answered` is 1 where a read answered. A copy
 // is the answer of the plain read where the probe writes no register. Thus a predicate line that answers a register

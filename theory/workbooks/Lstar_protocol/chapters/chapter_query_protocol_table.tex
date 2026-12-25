@@ -3887,6 +3887,17 @@ The branch word is the self branch of the \texttt{measuring\_\allowbreak{}stick}
 \item \textbf{Measured} \texttt{naming\_\allowbreak{}check}, 54 checks, 0 failed. The self branch of the \texttt{measuring\_\allowbreak{}stick} prints \texttt{BRA -\allowbreak{}0x10}, and a distance of 16 steps prints \texttt{BRA 0x40}. \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes, and \texttt{cubin\_\allowbreak{}safe} holds 42 checks, 0 failed.
 \end{itemize}
 
+\section{\texorpdfstring{A form that reads the free register goes again}{A form that reads the free register goes again}}
+
+\textbf{The kernel of the teacher does not write R6.} A form that reads R6, with a text that names no R6, answers from what an earlier thread left there. The form \texttt{0x0800000700067210 0x000fc8000791e106} is one. It is an add, its answer is the carry, and R6 is its third source. It answers \texttt{ladder.\allowbreak{}at\_\allowbreak{}max} only where R6 holds the right word.
+
+\textbf{The teacher asks such a form twice.} The second question loads the first word of the case into R6 also. The load goes after the first load, and the probe goes one place on. Where the answer changes, the form keeps no relation, and its line leaves the machine file (\texttt{khw\_\allowbreak{}free\_\allowbreak{}apart}).
+
+\begin{itemize}
+\item \textbf{Built.} \texttt{relation\_\allowbreak{}check} holds the arranged kernel, the form that goes again, and the answers that take its relation, 145 checks. \texttt{stale\_\allowbreak{}check} holds 18 checks.
+\item \textbf{Open.} No live run asked the part this question. The line stays in \texttt{sm\_\allowbreak{}86.\allowbreak{}khw} until one does.
+\end{itemize}
+
 \section{\texorpdfstring{The leave step reads the files of the run}{The leave step reads the files of the run}}
 
 \textbf{The writer places each file that the run filed.} At the end of a run, the writer places each record whose name is a file of the tree (\texttt{qry\_\allowbreak{}name\_\allowbreak{}file}). A step need not name the file. Thus a file that no step named reached the tree with no diff and no answer. A run of pairs past wrote \texttt{sm\_\allowbreak{}86.\allowbreak{}krf} that way.

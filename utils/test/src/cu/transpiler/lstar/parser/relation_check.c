@@ -74,6 +74,9 @@
 //
 //              A question of a wide frame form goes over the wide cases, and one of a product does not.
 //
+//   free       the free register loads the first word one place after the first load, and the probe goes one place on.
+//              A predicate form that holds that register goes again so, and other answers take its relation.
+//
 //   listed address
 //              the listing names the address run of a load or a store. The address of the form is the register field
 //              of the part's .ksc that holds it, whole. The runs inside it give way to it. The address of a
@@ -1274,6 +1277,73 @@ static void arranged_checked(void)
     s_probe_place = 0u;
 }
 
+// The kernel arranged with the free register loaded, and the forms that it asks again. The kernel holds two loads, the
+// probe, the store, the exit and one place after the exit. The bad form is the line of the part's .khw that reads R6
+// and writes R6, and its text names no R6
+static void free_checked(void)
+{
+    static const unsigned long long s_text[6][2] = {{0x0000000402007981ULL, 0x000ea8000c1e9900ULL},
+                                                    {0x0000000402077981ULL, 0x000ea8000c1e9900ULL},
+                                                    {0x0000000700077210ULL, 0x004fca0007ffe0ffULL},
+                                                    {0x0000040704007986ULL, 0x000fe8000c101904ULL},
+                                                    {0x000000000000794dULL, 0x000fea0003800000ULL},
+                                                    {0x0000000000007918ULL, 0x000fc00000000000ULL}};
+    static unsigned char s_arranged[KHW_PLACES * KHW_INSTRUCTION];
+    static unsigned int s_free_word[GATE_CASES][RUN_IN_WORDS];
+    static unsigned long long s_free_answered[GATE_CASES];
+    static RunQuestion s_free;
+    for (unsigned int place = 0u; place < 6u; place += 1u)
+    {
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION],
+                         .val = s_text[place][0], .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                         .val = s_text[place][1], .width = MMGR_ENDIAN_64);
+    }
+    s_probe_place = 2u;
+    s_kernel_places = 5u;
+    check_that(!khw_free_loaded(1) && (khw_free_placed(2u) == 2u),
+               "free: a kernel with no place after its exit takes no free load");
+    s_kernel_places = 6u;
+    check_that(khw_free_loaded(1) && (khw_free_placed(2u) == 3u), "free: the probe goes one place on");
+    khw_code_put(s_arranged, s_probe_place, s_text[2][0], s_text[2][1]);
+    const unsigned long long free_low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_arranged[KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+    check_that((khw_run_read(free_low, 0ULL, 16u, 23u) == KHW_FREE_REGISTER) &&
+                   ((free_low & ~(0xffULL << 16u)) == (s_text[0][0] & ~(0xffULL << 16u))),
+               "free: the second place loads the first word into the free register, no bit else");
+    check_that((EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_arranged, .other = s_kernel_text,
+                           .bytes = KHW_INSTRUCTION) == 0) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_arranged[2u * KHW_INSTRUCTION],
+                               .other = &s_kernel_text[KHW_INSTRUCTION], .bytes = KHW_INSTRUCTION) == 0) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_arranged[4u * KHW_INSTRUCTION],
+                               .other = &s_kernel_text[3u * KHW_INSTRUCTION], .bytes = 2u * KHW_INSTRUCTION) == 0),
+               "free: the loads, the store and the exit stay in their order, and the last place goes out");
+    check_that(khw_free_loaded(0) && (khw_free_placed(2u) == 2u), "free: with no free load, the probe stays");
+
+    s_free.word = s_free_word;
+    s_free.answered = s_free_answered;
+    const KhwCandidate at_max = {(unsigned int)LADDER_AT_MAX, 0, 0};
+    question_answered(&s_free, &at_max);
+    KhwAnswered held;
+    form_cleared(&held);
+    held.low = 0x0800000700067210ULL;
+    held.high = 0x000fc8000791e106ULL;
+    check_that(khw_relation_of(&s_free, &held, 1) && (held.anchor == (unsigned int)LADDER_AT_MAX) &&
+                   khw_form_free_held(&held),
+               "free: the carry form that reads R6 goes again with the register loaded");
+    KhwAnswered other = held;
+    other.low = 0x000000070007720cULL;
+    other.high = 0x000fda0007f05670ULL;
+    check_that(!khw_form_free_held(&other), "free: a compare that names its registers does not go again");
+    check_that(!khw_free_apart(&s_free, &held), "free: the same answers keep the relation");
+    question_answered(&s_free, NULL);
+    check_that(khw_free_apart(&s_free, &held), "free: other answers take the relation");
+    s_free.outcome = RUN_NO_CHANNEL;
+    check_that(!khw_free_apart(&s_free, &held), "free: a question that did not reach the part shows nothing");
+    s_kernel_places = 0u;
+    s_probe_place = 0u;
+}
+
 int program_main(int argc, char **argv)
 {
     static unsigned int s_plain_word[GATE_CASES][RUN_IN_WORDS];
@@ -1415,6 +1485,7 @@ int program_main(int argc, char **argv)
             (void)mmgr_line_finish(&buffer_line);
         }
         arranged_checked();
+        free_checked();
         wide_registers_checked();
         wide_frame_seeded_checked();
         table_marked_checked();

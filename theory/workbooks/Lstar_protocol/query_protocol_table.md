@@ -2667,6 +2667,15 @@ The branch word is the self branch of the `measuring_stick` with the distance se
 - **Built.** The distance field has one home, `branch_field.c`. The assembler, the vendor's writer, the teacher and the gate read it through `sass_branch_run` and `sass_branch_distance`. `khw_text_composed` prints the distance as its signed count of bytes, as the assembler reads it.
 - **Measured** `naming_check`, 54 checks, 0 failed. The self branch of the `measuring_stick` prints `BRA -0x10`, and a distance of 16 steps prints `BRA 0x40`. `chain_check.sh` passes, and `cubin_safe` holds 42 checks, 0 failed.
 
+## A form that reads the free register goes again
+
+**The kernel of the teacher does not write R6.** A form that reads R6, with a text that names no R6, answers from what an earlier thread left there. The form `0x0800000700067210 0x000fc8000791e106` is one. It is an add, its answer is the carry, and R6 is its third source. It answers `ladder.at_max` only where R6 holds the right word.
+
+**The teacher asks such a form twice.** The second question loads the first word of the case into R6 also. The load goes after the first load, and the probe goes one place on. Where the answer changes, the form keeps no relation, and its line leaves the machine file (`khw_free_apart`).
+
+- **Built.** `relation_check` holds the arranged kernel, the form that goes again, and the answers that take its relation, 145 checks. `stale_check` holds 18 checks.
+- **Open.** No live run asked the part this question. The line stays in `sm_86.khw` until one does.
+
 ## The leave step reads the files of the run
 
 **The writer places each file that the run filed.** At the end of a run, the writer places each record whose name is a file of the tree (`qry_name_file`). A step need not name the file. Thus a file that no step named reached the tree with no diff and no answer. A run of pairs past wrote `sm_86.krf` that way.

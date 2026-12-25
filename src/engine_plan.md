@@ -313,7 +313,8 @@ reads changes.
    wide_div, calls the division of the toolchain, and the suite keeps it from the part.
 
    The question that fails is `ladder.at_max` in the form `0x0800000700067210 0x000fc8000791e106`. The form is an add,
-   and its answer is the carry. It reads R6 as its third source and writes R6, and its text names no R6.
+   and its answer is the carry. It reads R6 as its third source and writes R6, and its text names no R6. The learner
+   asks such a form again with R6 loaded, and the line stays until a live run asks it.
 
    Each cubin of the suite goes to the part through the run channel. The vendor reads its code first. The carrier
    `orior_cubin_run` then gates it, holds its launch to a bound, and reads the fault telemetry after it. The count in
