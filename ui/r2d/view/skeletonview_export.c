@@ -34,7 +34,8 @@ static const char *const s_export_buttons[R2D_SKELETONVIEW_EXPORT_BUTTONS] = {"D
 #define EXPORT_LOAD 2u
 #define EXPORT_RUN 4u
 #define EXPORT_CANCEL 5u
-static const char s_export_output[] = "Output folder";
+// the output of a data format, of one file and of more files
+static const char *const s_export_outputs[] = {"Output folder", "Output file", "Output prefix"};
 static const char *const s_pack_buttons[R2D_SKELETONVIEW_PACK_BUTTONS] = {"Defaults", "Load", "Save"};
 
 // the rows of the settings on show into `rows`, those of the texture packer where `packer` is 1, and their count
@@ -362,8 +363,12 @@ void skeletonview_export_draw(const SkeletonviewCtx *args)
     export_rows_draw(args, 0, &parts[R2D_SKELETONVIEW_EXPORT_ROW]);
     const Rect output = parts[R2D_SKELETONVIEW_EXPORT_OUTPUT];
     const int label = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = EXPORT_LABEL);
+    const int several =
+        EMBED_CALL(reddo2d_export_settings.several, Reddo2dExportSettingsCfg, .settings_read = exporter->settings);
+    const unsigned int kind = (exporter->settings->format <= REDDO2D_FORMAT_BINARY) ? 0u : (several ? 2u : 1u);
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
-               .rect = (Rect){output.x - label, output.y, label, output.height}, .text = s_export_output, .lit = 0ULL);
+               .rect = (Rect){output.x - label, output.y, label, output.height}, .text = s_export_outputs[kind],
+               .lit = 0ULL);
     EMBED_CALL(skeletonview_typed_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .rect = output,
                .text = exporter->settings->output, .at = R2D_SKELETON_FIELD_EXPORT + R2D_SKELETON_EXPORTER_OUTPUT);
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = parts[R2D_SKELETONVIEW_EXPORT_BROWSE],

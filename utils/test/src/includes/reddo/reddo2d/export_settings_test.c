@@ -48,6 +48,8 @@ static void read_checked(void)
     cli_check((s_settings.scale == 50.0) && (s_settings.fps == 15.0) && (s_settings.has_background == 0u) &&
                   same(s_settings.output, "out/run-"),
               "the numbers and the output come from the file");
+    cli_check(EMBED_CALL(reddo2d_export_settings.several, Reddo2dExportSettingsCfg, .settings_read = &s_settings) == 1,
+              "the frames of a PNG export are more than one file");
     cli_check((s_settings.smoothing == 8.0) && (s_settings.images == 1u) && (s_settings.range[1] == -1.0),
               "a member that the file leaves out has its default");
     const Reddo2dPackSettings *const packer = &s_settings.packer;
@@ -83,6 +85,11 @@ static void version_checked(void)
     cli_check((settings_read(s_late, &s_settings) == REDDO2D_READ) && (s_settings.version == 0u),
               "a version after the newest one is the newest one");
     cli_check(settings_read(s_before, &s_settings) == REDDO2D_UNKNOWN, "a version before 3.5 is a refusal");
+    static const char s_paths[] = "{\"class\":\"export-gif\",\"output\":\"out/a.gif\",\"input\":\"in/a.skeleton\"}";
+    cli_check((settings_read(s_paths, &s_settings) == REDDO2D_READ) && again() &&
+                  same(s_again.input, "in/a.skeleton") && same(s_again.output, "out/a.gif") &&
+                  !EMBED_CALL(reddo2d_export_settings.several, Reddo2dExportSettingsCfg, .settings_read = &s_settings),
+              "the input reads and is written back, and a GIF is one file");
 }
 
 static void written_checked(void)

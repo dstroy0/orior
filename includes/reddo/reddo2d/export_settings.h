@@ -73,12 +73,14 @@ typedef struct Reddo2dExportSettingsCfg Reddo2dExportSettingsCfg;
 // those of Spine: a scale in percent, a range in frames with -1 for none, and a pause in seconds.
 //
 // `background` is a straight color where `has_background` is 1, and the export is transparent where it is 0. `packer`
-// has the settings of the packer where `pack` is 1. With `opens` at 1, the output opens after the export. `every`
-// is Export all, which only the JSON of Spine has
+// has the settings of the packer where `pack` is 1. With `opens` at 1, the output opens after the export. `input` is
+// the path of the skeleton, or of a folder of skeletons, which the command line reads. `every` is Export all, which
+// only the JSON of Spine has
 typedef struct
 {
     unsigned int format;
     char output[REDDO2D_ART_PATH];
+    char input[REDDO2D_ART_PATH];
     char extension[REDDO2D_SETTING_BYTES];
     unsigned int data_format;
     unsigned int pretty;
@@ -155,6 +157,9 @@ unsigned int reddo2d_export_settings_written(const Reddo2dExportSettingsCfg *arg
 unsigned int reddo2d_export_settings_packer_written(const Reddo2dExportSettingsCfg *args);
 // the word of Spine for the format `format`, such as `export-gif`
 const char *reddo2d_export_settings_class(const Reddo2dExportSettingsCfg *args);
+// 1 where an export of images by `settings_read` can make more than one file. Its output then begins the path of each
+// file, and else it is the path of the file
+int reddo2d_export_settings_several(const Reddo2dExportSettingsCfg *args);
 
 struct Reddo2dExportSettingsCfg
 {
@@ -177,8 +182,9 @@ typedef struct
     unsigned int (*written)(const Reddo2dExportSettingsCfg *args);
     unsigned int (*packer_written)(const Reddo2dExportSettingsCfg *args);
     const char *(*class_word)(const Reddo2dExportSettingsCfg *args);
+    int (*several)(const Reddo2dExportSettingsCfg *args);
 } Reddo2dExportSettingsNs;
-EMBED_TABLE_LAYOUT(Reddo2dExportSettingsNs, begun, read, packer_read, written, packer_written, class_word);
+EMBED_TABLE_LAYOUT(Reddo2dExportSettingsNs, begun, read, packer_read, written, packer_written, class_word, several);
 EMBED_TABLE_STORAGE Reddo2dExportSettingsNs reddo2d_export_settings EMBED_UNUSED = {
     .begun = reddo2d_export_settings_begun,
     .read = reddo2d_export_settings_read,
@@ -186,6 +192,7 @@ EMBED_TABLE_STORAGE Reddo2dExportSettingsNs reddo2d_export_settings EMBED_UNUSED
     .written = reddo2d_export_settings_written,
     .packer_written = reddo2d_export_settings_packer_written,
     .class_word = reddo2d_export_settings_class,
+    .several = reddo2d_export_settings_several,
 };
 
 #endif

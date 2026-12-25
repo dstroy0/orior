@@ -249,10 +249,5 @@ unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args)
         each.extension = settings->extension;
         return reddo2d_export_data(&each);
     }
-    char out[REDDO2D_ART_PATH];
-    VerbaLinea line = mmgr_line_over(out, sizeof(out));
-    mmgr_line_put(&line, args->out);
-    mmgr_line_ch(&line, '/');
-    each.out = out;
-    return (mmgr_line_finish(&line) != 0u) ? reddo2d_export_rendered(&each) : REDDO2D_TEXT_LONG;
+    return reddo2d_export_rendered(&each);
 }

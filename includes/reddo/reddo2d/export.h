@@ -105,9 +105,9 @@ unsigned int reddo2d_export_rendered(const Reddo2dExportCfg *args);
 // color carries its alpha. A side past REDDO2D_EXPORT_PREVIEW_SIDE shrinks there. The answers are those of
 // reddo2d_export_rendered
 unsigned int reddo2d_export_previewed(const Reddo2dExportCfg *args);
-// The export that the format of `settings_read` asks for, into the folder `out`, which has no `/` at its end. A data
-// format goes through reddo2d_export_data, with the settings in place of the arguments. A format of images goes through
-// reddo2d_export_rendered. The answer is that of the call
+// The export that the format of `settings_read` asks for. A data format goes into the folder `out` through
+// reddo2d_export_data, with the settings in place of the arguments. A format of images goes through
+// reddo2d_export_rendered, which reads `out` as the output of Spine. The answer is that of the call
 unsigned int reddo2d_export_ran(const Reddo2dExportCfg *args);
 
 // The images of the folder `folder` packed into the folder `out`, which is there, as Texture Packer of Spine packs

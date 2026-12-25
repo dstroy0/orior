@@ -193,6 +193,7 @@ static const SettingRow s_rows[] = {
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "cropY", crop_place[1]),
     SETTING_AT(SETTING_NUMBER, SETTING_RENDER, "warmUp", warm_up),
     SETTING_TEXT_AT(SETTING_EVERY, "output", output, REDDO2D_ART_PATH),
+    SETTING_TEXT_AT(SETTING_EVERY, "input", input, REDDO2D_ART_PATH),
     SETTING_AT(SETTING_TRUTH, SETTING_EVERY, "open", opens),
 };
 static const SettingTable s_table = {s_rows, SPINE_ROWS(s_rows)};
@@ -773,6 +774,19 @@ unsigned int reddo2d_export_settings_written(const Reddo2dExportSettingsCfg *arg
                    SETTING_WORD_BYTES);
     setting_rows_put(&write, &s_table, settings->format, settings);
     return setting_file_closed(args, &write, size);
+}
+
+int reddo2d_export_settings_several(const Reddo2dExportSettingsCfg *args)
+{
+    const Reddo2dExportSettings *const settings = args->settings_read;
+    const int apart = (settings->format == REDDO2D_FORMAT_PNG) || (settings->format == REDDO2D_FORMAT_JPEG);
+    const int alone =
+        (settings->export_type == REDDO2D_EXPORT_POSE) || (!apart && (settings->output_type == REDDO2D_OUTPUT_FRAME));
+    // the current pose, or one frame, has a file for each skin
+    const int skins = settings->skin_type < REDDO2D_EXPORT_SINGLE;
+    const int files = apart || (settings->output_type == REDDO2D_OUTPUT_ANIMATIONS) ||
+                      (settings->output_type == REDDO2D_OUTPUT_FRAMES);
+    return alone ? skins : files;
 }
 
 unsigned int reddo2d_export_settings_packer_written(const Reddo2dExportSettingsCfg *args)

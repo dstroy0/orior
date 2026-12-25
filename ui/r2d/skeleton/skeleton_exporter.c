@@ -159,14 +159,14 @@ static const char *exporter_run_text(unsigned int at)
     return s_exporter.run_texts[at - R2D_SKELETON_EXPORTER_INPUT];
 }
 
-// the output folder of `settings` where it has none: `export` beside the skeleton
+// the output of `settings` where it has none: the folder `export` beside the skeleton. That of images ends with a slash
 static void exporter_output_put(Reddo2dExportSettings *settings)
 {
     if (settings->output[0] == '\0')
     {
         VerbaLinea line = mmgr_line_over(settings->output, sizeof(settings->output));
         mmgr_line_put(&line, s_exporter.folder);
-        mmgr_line_put(&line, "/export");
+        mmgr_line_put(&line, (settings->format > REDDO2D_FORMAT_BINARY) ? "/export/" : "/export");
         (void)mmgr_line_finish(&line);
     }
 }
@@ -347,7 +347,10 @@ static void exporter_exported(const char *text, unsigned int length, const Reddo
     SkeletonExporter *const exporter = &s_exporter;
     exporter->line = 0u;
     exporter->step = REDDO2D_SHEET_SKELETON;
-    if (!platform_folders_made(exporter->run.output, 0755u))
+    char made[REDDO2D_ART_PATH];
+    EMBED_CALL(r2d_path_foldered, R2dPathCfg, .path = exporter->run.output, .format = exporter->run.format,
+               .name_out = made);
+    if (!platform_folders_made(made, 0755u))
     {
         exporter->answer = REDDO2D_UNWRITTEN;
         return;
@@ -489,7 +492,10 @@ static void exporter_export_taken(void)
     if ((s_exporter.run.opens != 0u) && (s_exporter.opened != NULL))
     {
         VerbaLinea said = mmgr_line_over(s_exporter.refusal, sizeof(s_exporter.refusal));
-        const int opened = s_exporter.opened(s_exporter.run.output, &said);
+        char folder[REDDO2D_ART_PATH];
+        EMBED_CALL(r2d_path_foldered, R2dPathCfg, .path = s_exporter.run.output, .format = s_exporter.run.format,
+                   .name_out = folder);
+        const int opened = s_exporter.opened(folder, &said);
         (void)mmgr_line_finish(&said);
         s_exporter.refusal[0] = opened ? '\0' : s_exporter.refusal[0];
     }
@@ -597,6 +603,9 @@ static void exporter_saved(int packs)
         (line.at > end) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_exporter.picked + (line.at - end),
                                       .other = s_settings_end, .cap = sizeof(s_settings_end));
     mmgr_line_put(&line, ends ? "" : (packs ? s_settings_end : s_settings_name));
+    // the command line exports the skeleton again by the file alone
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_exporter.settings[s_exporter.format].input,
+               .src = s_exporter.path, .cap = REDDO2D_ART_PATH);
     PlatformText text;
     platform_text_begun(&text, EXPORTER_FILE_BYTES, (unsigned int)EXPORTER_OWNER->place, PLATFORM_TIER_MOVABLE);
     unsigned int answer = (mmgr_line_finish(&line) != 0ULL) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
@@ -661,8 +670,11 @@ int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args)
     }
     else
     {
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = exporter_text(s_tasks[task].text), .src = s_exporter.picked,
-                   .cap = REDDO2D_ART_PATH);
+        const int images = (task == R2D_SKELETON_EXPORTER_FOLDER) && (s_exporter.format > REDDO2D_FORMAT_BINARY);
+        VerbaLinea line = mmgr_line_over(exporter_text(s_tasks[task].text), REDDO2D_ART_PATH);
+        mmgr_line_put(&line, s_exporter.picked);
+        mmgr_line_put(&line, images ? "/" : "");
+        (void)mmgr_line_finish(&line);
     }
     return 1;
 }

@@ -222,8 +222,9 @@ typedef struct
 // The word `bake`: `r2d bake <skeleton|game> <folder>` writes the sheets into the folder. The answer is the exit of
 // the program (r2d_bake.c)
 int r2d_baked(const R2dWordsCfg *args);
-// The word `export`: `r2d export <skeleton> <folder> json[+pack]|binary[+pack] [--clean]` exports the skeleton into the
-// folder. The answer is the exit of the program (r2d_export.c)
+// The word `export`: `r2d export <skeleton> <folder> json[+pack]|binary[+pack]|<settings> [--clean]` exports the
+// skeleton into the folder, and a folder of skeletons one after the other. `r2d export <settings> [--clean]` takes both
+// paths from the settings. The answer is the exit of the program (r2d_export.c)
 int r2d_exported(const R2dWordsCfg *args);
 // The word `pack`: `r2d pack <images> <folder> <name|settings> [<name>] [--project <skeleton>]` packs the folder of
 // images into the atlas of the name. The answer is the exit of the program (r2d_pack.c)
@@ -233,15 +234,20 @@ int r2d_packed(const R2dWordsCfg *args);
 // of the atlas into the folder. The answer is the exit of the program (r2d_pack.c)
 int r2d_unpacked(const R2dWordsCfg *args);
 
-// a path, and the text for the name of its file, of REDDO2D_CHAIN_BYTES bytes
+// a path, the format of an export, and the text for the answer
 typedef struct
 {
     const char *path;
+    unsigned int format;
     char *name_out;
 } R2dPathCfg;
-// The name of the file at `path` with no folder and no end, into `name_out`. 1, or 0 where the name is empty or does
-// not fit (r2d_path.c)
+// The name of the file at `path` with no folder and no end, into `name_out` of REDDO2D_CHAIN_BYTES bytes. 1, or 0 where
+// the name is empty or does not fit (r2d_path.c)
 int r2d_path_stemmed(const R2dPathCfg *args);
+// The folder of the output `path` of an export of the format `format`, into `name_out` of REDDO2D_ART_PATH bytes. The
+// output of a data format is a folder. That of images is a file or the begin of each path, and its folder ends at the
+// last slash. With no slash it is the folder at hand (r2d_path.c)
+void r2d_path_foldered(const R2dPathCfg *args);
 
 // a file of a word: its path, then its text and its bytes as the read gives them
 typedef struct
