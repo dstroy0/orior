@@ -244,6 +244,35 @@ static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *
             REDDO2D_NONE);
 }
 
+int reddo2d_edit_bone_slot_made(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if ((args->bone >= skeleton->count.bones) || (skeleton->count.slots >= REDDO2D_SLOTS))
+    {
+        return 0;
+    }
+    char stem[REDDO2D_CHAIN_BYTES];
+    char chain[REDDO2D_CHAIN_BYTES];
+    VerbaLinea line = mmgr_line_over(stem, sizeof(stem));
+    mmgr_line_put(&line, skeleton->bones[args->bone].name);
+    mmgr_line_put(&line, ".");
+    mmgr_line_put(&line, args->value_word);
+    if ((mmgr_line_ok(&line) == EMBED_FALSE) || !edit_name_free(skeleton, stem, 1u, chain))
+    {
+        return 0;
+    }
+    EditPart slot = {.line = edit_slot_line(skeleton)};
+    edit_part_found(args, &slot, 0);
+    const EditPart *const parts[2] = {&slot, &slot};
+    edit_part_led(args, parts, 0u);
+    mmgr_line_put(args->out, "slot ");
+    statement_name_put(args->out, chain);
+    mmgr_line_ch(args->out, '\n');
+    edit_parts_ended(args, parts);
+    *args->lines_out = slot.number;
+    return mmgr_line_ok(args->out) != EMBED_FALSE;
+}
+
 int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;

@@ -249,8 +249,8 @@ void r2d_skeleton_bone_change_compensated(const R2dSkeletonBoneChangeCfg *args)
         EMBED_CALL(reddo2d_edit_compensation.written, Reddo2dEditCfg, .text = args->run->text,
                    .length = bone_change_length(args->run), .poses = args->pose, .vertex_picks = args->picks_read,
                    .changed_read = args->changed_read, .items_read = set->item, .count = set->items, .line = set->line,
-                   .bones = set->rode, .lines_out = &line, .options = args->options, .vertices_out = args->vertices_out,
-                   .out = &out, .places_out = places);
+                   .bones = set->rode, .lines_out = &line, .options = args->options, .attachment = args->attachment,
+                   .vertices_out = args->vertices_out, .out = &out, .places_out = places);
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
                .line = made ? line : 0u);
 }

@@ -38,7 +38,8 @@ void r2d_skeleton_bone_change_parented(const R2dSkeletonBoneChangeCfg *args);
 void r2d_skeleton_bone_change_split(const R2dSkeletonBoneChangeCfg *args);
 // The set `set_read` with Compensation, from the first changed statement to the last. `pose` has the pose at the press,
 // and then the pose after the change. The bits `picks_read` are the bones of the set, and `changed_read` has the bits
-// of the values of each bone that change. `options` are REDDO2D_COMPENSATE_*, and `vertices_out` is room for the work
+// of the values of each bone that change. `options` are REDDO2D_COMPENSATE_*, with `attachment` for the last one of
+// them. `vertices_out` is room for the work
 void r2d_skeleton_bone_change_compensated(const R2dSkeletonBoneChangeCfg *args);
 
 struct R2dSkeletonBoneChangeCfg
@@ -49,6 +50,7 @@ struct R2dSkeletonBoneChangeCfg
     unsigned int bone;
     unsigned int parent;
     unsigned int slot;
+    unsigned int attachment;
     float x;
     float y;
     const float *from_read;

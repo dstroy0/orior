@@ -129,11 +129,17 @@ static unsigned int properties_own(const R2dSkeletonEditorShown *shown)
     return parents ? PROPERTIES_PATH_WORDS : (s_property_counts[set] + after);
 }
 
-// The place of New Folder among the words of `shown`: after those of the set, and after `Export` where the selection
-// has it
+// The place of `Export` among the words of `shown`: after those of the set, and after Set Parent of an attachment with
+// no active skin
+static unsigned int properties_export(const R2dSkeletonEditorShown *shown)
+{
+    return properties_own(shown) + shown->attachment_parents;
+}
+
+// the place of New Folder among the words of `shown`: after `Export` where the selection has it
 static unsigned int properties_folder(const R2dSkeletonEditorShown *shown)
 {
-    return properties_own(shown) + ((shown->exports != R2D_SKELETON_EXPORT_NONE) ? 1u : 0u);
+    return properties_export(shown) + ((shown->exports != R2D_SKELETON_EXPORT_NONE) ? 1u : 0u);
 }
 
 // the count of the words of `shown`, with `Export` and New Folder where the selection has them
@@ -142,13 +148,14 @@ static unsigned int properties_count(const R2dSkeletonEditorShown *shown)
     return properties_folder(shown) + shown->folder_offered;
 }
 
-// The word `at` of the set `set` of `shown`. A linked mesh has words of its own in place of those of a mesh. The words
-// after those of the set are `Export` and New Folder
+// The word `at` of the set `set` of `shown`. A linked mesh has words of its own in place of those of a mesh. After
+// the words of the set come Set Parent, `Export` and New Folder
 static const char *properties_word(const R2dSkeletonEditorShown *shown, unsigned int set, unsigned int at)
 {
     if (at >= properties_own(shown))
     {
-        return (at < properties_folder(shown)) ? "Export" : "New Folder";
+        const char *const last = (at < properties_folder(shown)) ? "Export" : "New Folder";
+        return (at < properties_export(shown)) ? "Set Parent" : last;
     }
     // a root has no Set Parent, and Split takes its place
     const unsigned int bones = PROPERTIES_BONE_WORDS + ((set == R2D_SKELETON_PROPERTIES_LINK) ? 1u : 0u);
@@ -297,7 +304,9 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
         on[meshes + PROPERTIES_MESH_EDIT] = shown->mesh.editing;
     }
     // the set has at most PROPERTIES_SET_WORDS words, and `Export` has the place after them
-    const unsigned int last = properties_own(shown) % R2D_SKELETONVIEW_PROPERTY_WORDS;
+    const unsigned int parent = properties_own(shown) % R2D_SKELETONVIEW_PROPERTY_WORDS;
+    on[parent] = (shown->attachment_parents != 0u) ? shown->parenting : on[parent];
+    const unsigned int last = properties_export(shown) % R2D_SKELETONVIEW_PROPERTY_WORDS;
     on[last] = (shown->exports != R2D_SKELETON_EXPORT_NONE) ? (shown->exports == R2D_SKELETON_EXPORT_ON) : on[last];
     for (unsigned int at = 0u; at < properties_count(args->shown); at += 1u)
     {
@@ -356,7 +365,13 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
         return EMBED_CALL(r2d_skeleton_tree.foldered, R2dSkeletonEditorCfg, .key = args->shown->key) ? WORK_EDITED
                                                                                                      : WORK_TAKEN;
     }
-    if (index == (R2D_SKELETONVIEW_PROPERTIES + properties_own(args->shown)))
+    if ((args->shown->attachment_parents != 0u) &&
+        (index == (R2D_SKELETONVIEW_PROPERTIES + properties_own(args->shown))))
+    {
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    if (index == (R2D_SKELETONVIEW_PROPERTIES + properties_export(args->shown)))
     {
         return EMBED_CALL(r2d_skeleton_tree.exported, R2dSkeletonEditorCfg, .key = args->shown->key) ? WORK_EDITED
                                                                                                      : WORK_TAKEN;

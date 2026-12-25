@@ -466,6 +466,11 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = shown->tree[row].line);
         EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
     }
+    else if (kind == REDDO2D_TREE_ATTACHMENT)
+    {
+        // an attachment that its `slot` does not show takes a drag to another `slot`
+        EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
+    }
     if ((kind == REDDO2D_TREE_SKIN) || (kind == REDDO2D_TREE_EVENT) || (kind == REDDO2D_TREE_ANIMATION) ||
         ((kind == REDDO2D_TREE_SLOT) && !layered && (shown->mode == R2D_SKELETON_EDITOR_SETUP)))
     {

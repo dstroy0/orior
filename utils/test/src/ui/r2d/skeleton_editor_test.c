@@ -8748,6 +8748,30 @@ static void slot_parent_checked(Work *work, const WindowFrame *frame)
     cli_check(view_holds(key, "slot root.left.coat attachment coat\nslot root.right.hat\n"),
               "a drag of a `slot` onto a bone does the same");
     arm_undone(work, frame, key);
+
+    baked("skel/pegs.skeleton", s_pegs, 5ULL);
+    (void)editor_stepped(key, "skel/pegs.skeleton");
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_ATTACHMENT, "cane"),
+                 tree_row_found(REDDO2D_TREE_SLOT, "coat"));
+    cli_check(view_holds(key, "slot root.left.coat attachment coat\nslot root.left.hat\nslot root.right.cane\n") &&
+                  view_holds(key, "attachment root.left.coat.cane region width 2 height 2 x 8.12 y 2\n") &&
+                  view_holds(key, "attachment root.left.coat.coat region width 2 height 2 x 1\n"),
+              "an attachment drops on a `slot`, and keeps its place in the world");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, s_pegs), "one undo takes the attachment back");
+    baked("skel/pegs.skeleton", s_pegs, 7ULL);
+    (void)editor_stepped(key, "skel/pegs.skeleton");
+    (void)loom_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "coat", 1u);
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .text = "p", .length = 1ULL);
+    cli_check((shown_read().parenting == R2D_SKELETON_PARENTING_ATTACHMENT) &&
+                  (pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "right")) ==
+                   (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.left.coat\nslot root.left.hat\nslot root.right.cane attachment cane\n"
+                                  "slot root.right.coat attachment coat\n") &&
+                  view_holds(key, "attachment root.right.coat.coat region width 2 height 2 x -7 y -2\n"),
+              "Set Parent on a bone gives it a new `slot` with the attachment");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, s_pegs), "one undo takes back the new `slot` too");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
     view_ended(key);
 }

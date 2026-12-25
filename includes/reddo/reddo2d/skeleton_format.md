@@ -1032,11 +1032,14 @@ tip. A new bone takes the next number after the name, and the color and the icon
 
 One undo takes all of it back.
 
-A press on an attachment picks it. While a skin is active, Set Parent of Spine then stands under the tree, and `P` turns
-it on too (`edit_parent.c`). Set Parent takes the next press in the tree. A press on a skin placeholder moves the
-attachment into the active skin for that placeholder. A press on the attachment under the placeholder does the same, and
-the attachment that the skin had there goes with its `deform` keys. A region pressed onto the old region takes its `x`,
-`y`, `rotation`, `scaleX` and `scaleY`, as in Spine.
+A press on an attachment picks it. Set Parent of Spine then stands under the tree, and `P` turns it on too
+(`edit_parent.c`). It takes the next press on a `slot` or on a bone, and a drag of the attachment onto one does the
+same. The attachment goes to the `slot`, and a bone gets a new `slot` for it. It keeps its place in the world, and a
+`slot` that shows nothing shows it.
+
+With a skin active, a press on a skin placeholder moves the attachment into the active skin for that placeholder. A
+press on the attachment under the placeholder does the same, and the attachment that the skin had there goes with its
+`deform` keys. A region pressed onto the old region takes its `x`, `y`, `rotation`, `scaleX` and `scaleY`, as in Spine.
 
 The moved attachment takes the name of the placeholder, and an image keeps its own name in `path`. Its `deform` keys, its
 linked meshes and the `attachment` of its `slot` follow it, and one undo takes all of it back. A mesh with linked meshes

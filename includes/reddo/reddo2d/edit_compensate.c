@@ -279,14 +279,15 @@ static unsigned int compensate_bone_next(const Reddo2dEditCfg *args, unsigned in
 }
 
 // 1 where a bone of the write carries the attachment `at`. With slots that go to another bone, a bone with no change
-// carries those slots alone
+// carries those slots alone. An attachment that goes to another `slot` goes alone
 static int compensate_carries(const Reddo2dEditCfg *args, unsigned int at)
 {
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
     const unsigned int slot = skeleton->attachments[at].slot;
     const unsigned int bone = skeleton->slots[slot].bone;
     const int stays = (args->bones != NULL) && (args->bones[slot] == bone) && (args->changed_read[bone] == 0u);
-    return edit_bone_picked(args->vertex_picks, bone) && !stays;
+    const int other = ((args->options & REDDO2D_COMPENSATE_ALONE) != 0u) && (at != args->attachment);
+    return edit_bone_picked(args->vertex_picks, bone) && !stays && !other;
 }
 
 // the first attachment from `at` on that has its own change or that a changed bone carries, or the count of the

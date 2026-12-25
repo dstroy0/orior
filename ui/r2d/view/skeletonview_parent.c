@@ -1,7 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_parent.c: a drag of a row of the tree onto another row, as in Spine. A bone that drops on another bone
-// goes under it, and a `slot` goes to the bone. An attachment that drops on another attachment gives it its transform.
+// goes under it, and a `slot` goes to the bone. An attachment goes to the `slot`, the bone or the skin placeholder that
+// it drops on.
+//
+// An attachment that drops on another attachment gives it its transform.
 // The copy and the paste of the transforms do that, and the paste asks for World or Local (skeletonview_paste.c). The
 // row under the pointer has a frame until the release.
 //
@@ -13,8 +16,8 @@
 // constraints. The skin then takes the record.
 //
 //
-// While Set Parent is on for a bone, a `slot` or an image, a press on a bone in the viewport gives the new parent. A
-// press on no bone does nothing (skeleton_editor.c)
+// While Set Parent is on, a press on a bone in the viewport gives the new parent. A press on no bone does nothing
+// (skeleton_editor.c)
 #include "skeletonview_internal.h"
 
 // how far the pointer goes from the press before a drag begins
@@ -134,12 +137,22 @@ static unsigned int parent_row_found(const SkeletonviewCtx *args)
         return ((row != s_parent.from) && (parent_records(&shown->tree[row]) == parent_records(from))) ? row
                                                                                                        : REDDO2D_NONE;
     }
-    if (shown->tree[row].kind != from->kind)
+    const unsigned int kind = shown->tree[row].kind;
+    if ((from->kind == REDDO2D_TREE_ATTACHMENT) && (kind != REDDO2D_TREE_ATTACHMENT))
+    {
+        const int slots = (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN) || (kind == REDDO2D_TREE_BONE);
+        const int holds =
+            ((kind == REDDO2D_TREE_PLACEHOLDER) || (kind == REDDO2D_TREE_VACANT)) && (shown->parent_offered != 0u);
+        return ((slots || holds) && (shown->mode == R2D_SKELETON_EDITOR_SETUP)) ? row : REDDO2D_NONE;
+    }
+    if (kind != from->kind)
     {
         return REDDO2D_NONE;
     }
-    const int bone = shown->tree[row].kind == REDDO2D_TREE_BONE;
-    const int item = (row != s_parent.from) && (shown->tree[row].clip == R2D_SKELETON_TREE_CLIP_ON);
+    const int bone = kind == REDDO2D_TREE_BONE;
+    // the paste of a transform needs two attachments that their slots show
+    const int item = (row != s_parent.from) && (shown->tree[row].clip == R2D_SKELETON_TREE_CLIP_ON) &&
+                     (from->clip == R2D_SKELETON_TREE_CLIP_ON);
     return (bone || item) ? row : REDDO2D_NONE;
 }
 
@@ -228,6 +241,15 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
     {
         EMBED_CALL(parent_transform_dropped, SkeletonviewCtx, .shown = args->shown, .at = drag.over);
     }
+    else if (both && (args->shown->tree[drag.from].kind == REDDO2D_TREE_ATTACHMENT))
+    {
+        const unsigned int line = EMBED_CALL(r2d_skeleton_parent.attachment_put, R2dSkeletonEditorCfg,
+                                             .key = args->shown->key, .at = drag.over);
+        if (line != 0u)
+        {
+            EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = args->shown->key, .line = line);
+        }
+    }
     else if (drag.over != REDDO2D_NONE)
     {
         const int slots = (drag.from < args->shown->rows) && (args->shown->tree[drag.from].kind == REDDO2D_TREE_SLOT);
@@ -241,8 +263,7 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
 unsigned int skeletonview_parent_viewport_press(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
-    if ((shown->parenting != R2D_SKELETON_PARENTING_BONE) && (shown->parenting != R2D_SKELETON_PARENTING_IMAGE) &&
-        (shown->parenting != R2D_SKELETON_PARENTING_SLOT))
+    if (shown->parenting == 0u)
     {
         return WORK_PASSED;
     }

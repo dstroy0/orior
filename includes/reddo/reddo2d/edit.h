@@ -76,9 +76,11 @@ _Static_assert((REDDO2D_EDIT_VERTICES % 64u) == 0u, "edit.h: the bits of the sel
 #define REDDO2D_SPLIT_FIBONACCI 2u
 #define REDDO2D_SPLITS 32u
 
-// The options of Compensation of Spine, a bit for each: Images and Bones
+// The options of Compensation of Spine, a bit for each: Images and Bones. With the last one, Images takes the
+// attachment `attachment` alone
 #define REDDO2D_COMPENSATE_IMAGES 1u
 #define REDDO2D_COMPENSATE_BONES 2u
+#define REDDO2D_COMPENSATE_ALONE 4u
 
 // a matrix of the world and its place: the four numbers a, b, c and d, then x and y
 typedef struct
@@ -438,6 +440,11 @@ int reddo2d_edit_bone_slotted(const Reddo2dEditCfg *args);
 // keeps its line. The change goes onto `out` as the one of the call before, with no line into `lines_out`. 1, or 0
 // where no `slot` moves, a chain is too long or `out` is full (edit_slots.c)
 int reddo2d_edit_bone_slots_parented(const Reddo2dEditCfg *args);
+// The statement of a new `slot` on the bone `bone` of `skeleton_read` onto `out`, the last one in the draw order. Its
+// name is `value_word`, or a number after it. The line that it goes before goes into both of `places_out`, 0 for the
+// end of the text, and its own line into `lines_out`. 1, or 0 where no name is free or `out` is full
+// (edit_attachment.c)
+int reddo2d_edit_bone_slot_made(const Reddo2dEditCfg *args);
 // Set Parent of Spine for the bone `bone` of `skeleton_read`, which goes under the bone `parent`. It keeps its place in
 // the world, as the pose `poses` gives it with no constraint. What stands under its chain goes with it, and each
 // statement that names one of them takes the new chain. A bone after its new parent in the text keeps its line.
@@ -782,6 +789,7 @@ typedef struct
     int (*made)(const Reddo2dEditCfg *args);
     int (*slotted)(const Reddo2dEditCfg *args);
     int (*slots_parented)(const Reddo2dEditCfg *args);
+    int (*slot_made)(const Reddo2dEditCfg *args);
     int (*parented)(const Reddo2dEditCfg *args);
     int (*split)(const Reddo2dEditCfg *args);
     unsigned int (*splits)(const Reddo2dEditCfg *args);
@@ -795,12 +803,13 @@ typedef struct
     unsigned int (*coded)(const Reddo2dEditCfg *args);
     const char *(*inherited)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, slots_parented, parented, split, splits, drawn, stretched,
-                   followed, axed, written, keyed, checks, coded, inherited);
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, slots_parented, slot_made, parented, split, splits, drawn,
+                   stretched, followed, axed, written, keyed, checks, coded, inherited);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
     .slotted = reddo2d_edit_bone_slotted,
     .slots_parented = reddo2d_edit_bone_slots_parented,
+    .slot_made = reddo2d_edit_bone_slot_made,
     .parented = reddo2d_edit_bone_parented,
     .split = reddo2d_edit_bone_split,
     .splits = reddo2d_edit_bone_splits,

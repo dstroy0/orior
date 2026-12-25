@@ -1127,6 +1127,8 @@ static unsigned int skeleton_editor_bone_count(void);
 static void skeleton_editor_picks_put(const unsigned long long *picks, unsigned long long line);
 // 1 where Set Parent shows: a skin is active, and the pick of the tree is an attachment (skeleton_editor.c)
 static int skeleton_editor_parent_shown(void);
+// 1 where Set Parent takes the picked attachment with no active skin, in setup mode (skeleton_editor.c)
+static int skeleton_editor_attachment_parents(void);
 // 1 where the last press picked an attachment, and the cursor is still on its statement (skeleton_editor.c)
 static int skeleton_editor_attachment_held(void);
 // 1 where Set Parent shows for the selected image files, and 1 while it takes the next press (skeleton_editor.c)
@@ -2014,6 +2016,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .properties = skeleton_editor_properties(),
         .new_offered = skeleton_editor_new_offered() ? 1u : 0u,
         .parent_offered = skeleton_editor_parent_shown() ? 1u : 0u,
+        .attachment_parents = skeleton_editor_attachment_parents() ? 1u : 0u,
         .mesh_offered = skeleton_editor_mesh_offered(),
         .mesh_wireframe = (skeleton_editor_mesh_offered() != R2D_SKELETON_MESH_NONE)
                               ? editor->tree[editor->attachment_row].wireframe
@@ -3211,15 +3214,19 @@ unsigned int r2d_skeleton_parent_bone_put(const R2dSkeletonEditorCfg *args)
 // Set Parent of Spine for the selected slots, in setup mode alone. Each `slot` goes to the new bone, and its
 // attachments keep their places in the world. The two writes undo as one step, and the slots stay the selection
 
-// The read of a move of slots: its run, the new bone, the `slot` that keeps the cursor and the bits of the slots. Then
-// comes the bone that each `slot` had
+// The read of a move of slots: its run, the new bone, the line from 1 that keeps the cursor and the bits of the slots.
+// Then comes the bone that each `slot` had. Last are the options of the compensation, with the attachment that goes
+// alone
 typedef struct
 {
     R2dSkeletonRun run;
     unsigned int bone;
     unsigned int slot;
+    unsigned int line;
     unsigned long long picks[R2D_SKELETON_SLOT_WORDS];
     unsigned int rode[REDDO2D_SLOTS];
+    unsigned int options;
+    unsigned int attachment;
 } SlotParentRead;
 
 // the vertices of an attachment that goes with its `slot`
@@ -3262,15 +3269,16 @@ static void slot_parent_placed(const Reddo2dSkeleton *skeleton, void *context)
     values[read->bone] = poses[0].bones[read->bone].local;
     picks[read->bone / 64u] = 1ULL << (read->bone % 64u);
     if (EMBED_CALL(reddo2d_edit_compensation.posed, Reddo2dEditCfg, .poses = poses, .vertex_picks = picks,
-                   .values_read = values, .options = REDDO2D_COMPENSATE_IMAGES, .changed_out = changed) != 0u)
+                   .values_read = values, .options = read->options, .changed_out = changed) != 0u)
     {
         s_bone_set.count = 0u;
         s_bone_set.items = 0u;
         s_bone_set.rode = read->rode;
-        s_bone_set.line = skeleton->slots[read->slot].line;
+        s_bone_set.line = read->line;
         EMBED_CALL(r2d_skeleton_bone_change.compensated, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton,
                    .run = &read->run, .pose = poses, .set_read = &s_bone_set, .picks_read = picks,
-                   .changed_read = changed, .options = REDDO2D_COMPENSATE_IMAGES, .vertices_out = &s_slot_vertices);
+                   .changed_read = changed, .options = read->options, .attachment = read->attachment,
+                   .vertices_out = &s_slot_vertices);
         s_bone_set.rode = NULL;
     }
     g_platform_guard->buf_release(poses, g_skeleton_owner);
@@ -3298,7 +3306,8 @@ unsigned int r2d_skeleton_parent_slots_put(const R2dSkeletonEditorCfg *args)
     {
         return 0u;
     }
-    SlotParentRead read = {.bone = editor->tree[args->at].bone, .slot = editor->slot_picked};
+    SlotParentRead read = {
+        .bone = editor->tree[args->at].bone, .slot = editor->slot_picked, .options = REDDO2D_COMPENSATE_IMAGES};
     unsigned int count = 0u;
     unsigned int *const nodes = tree_nodes_taken(&count);
     unsigned int line = 0u;
@@ -3311,6 +3320,7 @@ unsigned int r2d_skeleton_parent_slots_put(const R2dSkeletonEditorCfg *args)
     if (line != 0u)
     {
         read.run = (R2dSkeletonRun){.drag = VIEW_DRAG_MOVED};
+        read.line = line;
         skeleton_editor_text_used(args->key, slot_parent_placed, &read, &read.run);
         const unsigned int placed = skeleton_editor_run_put(args->key, &read.run);
         line = (placed != 0u) ? placed : line;
@@ -12485,9 +12495,16 @@ static int skeleton_editor_parent_shown(void)
     return skeleton_editor_skinned() && skeleton_editor_attachment_held();
 }
 
+static int skeleton_editor_attachment_parents(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && !editor->skin_adding && !skeleton_editor_skinned() &&
+           skeleton_editor_attachment_held();
+}
+
 static int skeleton_editor_parenting(void)
 {
-    return s_skeleton_editor.parenting && skeleton_editor_parent_shown();
+    return s_skeleton_editor.parenting && (skeleton_editor_parent_shown() || skeleton_editor_attachment_parents());
 }
 
 void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args)
@@ -12495,8 +12512,9 @@ void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args)
     (void)args;
     const int on = skeleton_editor_parenting() || skeleton_editor_slot_parenting() ||
                    skeleton_editor_bone_parenting() || skeleton_editor_image_parenting();
-    s_skeleton_editor.parenting = !on && (skeleton_editor_parent_shown() || skeleton_editor_slot_parents() ||
-                                          skeleton_editor_bone_parents() || skeleton_editor_image_parents());
+    s_skeleton_editor.parenting =
+        !on && (skeleton_editor_parent_shown() || skeleton_editor_attachment_parents() ||
+                skeleton_editor_slot_parents() || skeleton_editor_bone_parents() || skeleton_editor_image_parents());
 }
 
 // the run of the move in `skeleton`. A press on the old attachment copies its transform, and one on the placeholder
@@ -12534,6 +12552,170 @@ static unsigned int parent_moved(const char *key, unsigned int row)
     return line;
 }
 
+// An attachment that goes to another `slot`, or to a new `slot` on a bone. It keeps its place in the world. The `slot`
+// shows it where it shows nothing else, and the old `slot` shows it no longer.
+//
+// The read of the move: its run, the line of the attachment from 1, the bone of a new `slot` and the new `slot`. Then
+// come the old `slot`, its bone, and the old name
+typedef struct
+{
+    R2dSkeletonRun run;
+    unsigned int line;
+    unsigned int bone;
+    unsigned int slot;
+    unsigned int from;
+    unsigned int rode;
+    char name[REDDO2D_CHAIN_BYTES];
+} AttachmentParentRead;
+
+// the place of the attachment of `read` in `skeleton`, REDDO2D_NONE for none
+static unsigned int attachment_parent_found(const Reddo2dSkeleton *skeleton, const AttachmentParentRead *read)
+{
+    return EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                      .kind = REDDO2D_LINE_ATTACHMENT, .line = read->line);
+}
+
+// the run of the new `slot` in `skeleton`
+static void attachment_parent_slotted(const Reddo2dSkeleton *skeleton, void *context)
+{
+    AttachmentParentRead *const read = (AttachmentParentRead *)context;
+    // the new `slot` is the last one of the table
+    read->slot = skeleton->count.slots;
+    EMBED_CALL(r2d_skeleton_attachment_change.slot_made, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
+               .run = &read->run, .line = read->line, .bone = read->bone);
+}
+
+// the run of the move to the `slot` in `skeleton`
+static void attachment_parent_moved(const Reddo2dSkeleton *skeleton, void *context)
+{
+    AttachmentParentRead *const read = (AttachmentParentRead *)context;
+    const unsigned int at = attachment_parent_found(skeleton, read);
+    if (at == REDDO2D_NONE)
+    {
+        return;
+    }
+    read->from = skeleton->attachments[at].slot;
+    read->rode = skeleton->slots[read->from].bone;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->name, .src = skeleton->attachments[at].name,
+               .cap = REDDO2D_CHAIN_BYTES);
+    EMBED_CALL(r2d_skeleton_attachment_change.slotted, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
+               .run = &read->run, .line = read->line, .slot = read->slot);
+}
+
+// The run of the attachment at its place in the world, in `skeleton`. A linked mesh has its vertices in its parent
+static void attachment_parent_placed(const Reddo2dSkeleton *skeleton, void *context)
+{
+    AttachmentParentRead *const read = (AttachmentParentRead *)context;
+    const unsigned int at = attachment_parent_found(skeleton, read);
+    const unsigned int bone = skeleton->slots[read->slot].bone;
+    if ((at == REDDO2D_NONE) || (bone == read->rode))
+    {
+        return;
+    }
+    const Reddo2dAttachment *const own = &skeleton->attachments[at];
+    SlotParentRead placed = {.run = read->run,
+                             .bone = bone,
+                             .line = read->line,
+                             .options = REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_ALONE,
+                             .attachment = (own->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? own->parent : at};
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        placed.rode[slot] = (slot == read->slot) ? read->rode : skeleton->slots[slot].bone;
+    }
+    slot_parent_placed(skeleton, &placed);
+    read->run = placed.run;
+}
+
+// the run of the `slot` that shows the attachment in `skeleton`, where it shows nothing
+static void attachment_parent_shown(const Reddo2dSkeleton *skeleton, void *context)
+{
+    AttachmentParentRead *const read = (AttachmentParentRead *)context;
+    const unsigned int at = attachment_parent_found(skeleton, read);
+    if ((at == REDDO2D_NONE) || (skeleton->slots[read->slot].attachment[0] != '\0'))
+    {
+        return;
+    }
+    R2dSkeletonChangeWord word = {.run = read->run, .slot = read->slot, .attachment = at};
+    r2d_skeleton_change.word(skeleton, &word);
+    read->run = word.run;
+}
+
+// the run of the old `slot` with no attachment in `skeleton`, where it shows the old name and no skin has it there
+static void attachment_parent_hidden(const Reddo2dSkeleton *skeleton, void *context)
+{
+    AttachmentParentRead *const read = (AttachmentParentRead *)context;
+    int shown = tree_names_equal(skeleton->slots[read->from].attachment, read->name);
+    for (unsigned int at = 0u; shown && (at < skeleton->count.attachments); at += 1u)
+    {
+        const Reddo2dAttachment *const other = &skeleton->attachments[at];
+        shown = (other->slot != read->from) || !tree_names_equal(other->name, read->name);
+    }
+    if (!shown)
+    {
+        return;
+    }
+    R2dSkeletonChangeWord word = {.run = read->run, .slot = read->from, .attachment = REDDO2D_NONE};
+    r2d_skeleton_change.word(skeleton, &word);
+    read->run = word.run;
+}
+
+// The run that `use` makes with `read`, put into the text of the view `key`. It joins the step of undo with `joins` at
+// 1. The line that the cursor takes, 0 where the text does not change
+static unsigned int attachment_parent_put(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
+                                          AttachmentParentRead *read, int joins)
+{
+    read->run = (R2dSkeletonRun){.drag = joins ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
+    skeleton_editor_text_used(key, use, read, &read->run);
+    return skeleton_editor_run_put(key, &read->run);
+}
+
+unsigned int r2d_skeleton_parent_attachment_put(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((editor->mode != R2D_SKELETON_EDITOR_SETUP) || !skeleton_editor_attachment_held() || (args->at >= editor->rows))
+    {
+        return 0u;
+    }
+    const unsigned int kind = editor->tree[args->at].kind;
+    if ((kind == REDDO2D_TREE_PLACEHOLDER) || (kind == REDDO2D_TREE_VACANT))
+    {
+        return skeleton_editor_skinned() ? parent_moved(args->key, args->at) : 0u;
+    }
+    const int renews = kind == REDDO2D_TREE_BONE;
+    if (!renews && (kind != REDDO2D_TREE_SLOT) && (kind != REDDO2D_TREE_DRAWN))
+    {
+        return 0u;
+    }
+    AttachmentParentRead read = {.line = editor->tree[editor->attachment_row].line,
+                                 .bone = renews ? editor->tree[args->at].bone : REDDO2D_NONE,
+                                 .slot = renews ? REDDO2D_NONE : editor->tree_places[args->at]};
+    if (renews)
+    {
+        const unsigned int slotted = attachment_parent_put(args->key, attachment_parent_slotted, &read, 0);
+        if (slotted == 0u)
+        {
+            return 0u;
+        }
+        // the new `slot` stands before the skins, and thus the attachment goes down by a line
+        read.line += 1u;
+    }
+    const unsigned int moved = attachment_parent_put(args->key, attachment_parent_moved, &read, renews);
+    if (moved == 0u)
+    {
+        return 0u;
+    }
+    read.line = moved;
+    const unsigned int placed = attachment_parent_put(args->key, attachment_parent_placed, &read, 1);
+    read.line = (placed != 0u) ? placed : read.line;
+    (void)attachment_parent_put(args->key, attachment_parent_shown, &read, 1);
+    (void)attachment_parent_put(args->key, attachment_parent_hidden, &read, 1);
+    editor->parenting = 0;
+    editor->attachment_row = REDDO2D_NONE;
+    skeleton_editor_cursor_placed(args->key, read.line);
+    skeleton_editor_tree_read();
+    return read.line;
+}
+
 unsigned int r2d_skeleton_parent_made(const R2dSkeletonEditorCfg *args)
 {
     return skeleton_editor_parent_shown() ? parent_moved(args->key, REDDO2D_NONE) : 0u;
@@ -12559,6 +12741,10 @@ unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
         return 0u;
     }
     const unsigned int kind = editor->tree[args->at].kind;
+    if ((kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN))
+    {
+        return r2d_skeleton_parent_attachment_put(args);
+    }
     // the attachments of each skin follow their placeholder, and those of the skin `default` follow their `slot`
     unsigned int above = args->at;
     while ((above > 0u) &&
@@ -12567,7 +12753,7 @@ unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
         above -= 1u;
     }
     const int under = (kind == REDDO2D_TREE_ATTACHMENT) && (editor->tree[above].kind == REDDO2D_TREE_PLACEHOLDER);
-    if ((kind != REDDO2D_TREE_PLACEHOLDER) && (kind != REDDO2D_TREE_VACANT) && !under)
+    if (!skeleton_editor_skinned() || ((kind != REDDO2D_TREE_PLACEHOLDER) && (kind != REDDO2D_TREE_VACANT) && !under))
     {
         return 0u;
     }
