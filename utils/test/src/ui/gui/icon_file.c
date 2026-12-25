@@ -9,6 +9,7 @@
 #include "../../../../../includes/reddo/reddo2d/reddo_icon.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/pages.h"
+#include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/window.h"
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows
@@ -173,7 +174,7 @@ int program_main(int word_count, char **words)
         put_line("icon_file: ", "the block of the window is not there");
         return 1;
     }
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = gui_icons, .shapes_count = GUI_ICONS_COUNT);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &s_window.palette_own, .scheme = SCHEME_DARK);
     s_window.palette = &s_window.palette_own.colors;
     static const IconFile s_files[] = {{"orior.ico", eye_drawn}, {"reddo.ico", prism_drawn}};

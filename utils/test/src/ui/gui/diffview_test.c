@@ -22,6 +22,7 @@
 #include "../../../../../ui/cli/src/code/review_comments.h"
 #include "../../../../../ui/cli/src/command_line/view_commands.h"
 #include "../../../../../ui/gui/src/diffview.h"
+#include "../../../../../ui/gui/src/gui_icons.h"
 #include "../cli/cli_check.h"
 
 // the lines of the check's file, and the bytes they take with their ends at max
@@ -260,7 +261,7 @@ int program_main(int word_count, char **words)
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = gui_icons, .shapes_count = GUI_ICONS_COUNT);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");

@@ -27,6 +27,7 @@
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
+#include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/view/gameview_play.h"
 #include "../cli/cli_check.h"
 #include "../gui/test_clock.h"
@@ -901,7 +902,7 @@ int program_main(int word_count, char **words)
         cli_check(0, error_text);
         return cli_on_check();
     }
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = r2d_icons, .shapes_count = R2D_ICONS_COUNT);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &r2d->palette_own, .scheme = SCHEME_DARK);
     r2d->palette = &r2d->palette_own.colors;
     cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("menu.window.r2d-setup"),

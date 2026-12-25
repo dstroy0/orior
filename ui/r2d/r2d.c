@@ -49,6 +49,7 @@
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d_bar.h"
+#include "r2d_icons.h"
 #include "r2d_pace.h"
 #include "r2d_settings.h"
 #include "r2d_started.h"
@@ -328,7 +329,7 @@ static int r2d_parts_taken(R2d *r2d)
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
     }
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = r2d_icons, .shapes_count = R2D_ICONS_COUNT);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &r2d->palette_own, .scheme = SCHEME_DARK);
     r2d->palette = &r2d->palette_own.colors;
     if (!EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = r2d))

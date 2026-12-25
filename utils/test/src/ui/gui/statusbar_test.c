@@ -13,6 +13,7 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/statusbar.h"
 #include "../../../../../ui/gui/src/crumbs.h"
+#include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/thread.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
@@ -97,7 +98,7 @@ int program_main(int word_count, char **words)
         cli_check(0, error_text);
         return cli_on_check();
     }
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = gui_icons, .shapes_count = GUI_ICONS_COUNT);
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     char text[64];
     EMBED_CALL(window_statusbar_bytes.status_memory_text, WindowStatusbarBytesCfg, .bytes = 12897484ULL, .text = text,

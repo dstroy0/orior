@@ -34,6 +34,7 @@
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_ground.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
@@ -3886,7 +3887,7 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     baked("skel/girl.skeleton", s_girl, 1ULL);
     (void)editor_stepped(key, "skel/girl.skeleton");
     // the draw takes the icons, and the check draws over a clear raster
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = r2d_icons, .shapes_count = R2D_ICONS_COUNT);
     memor.set(&(MemoriaCfg){
         .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);

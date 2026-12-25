@@ -8,6 +8,7 @@
 // its place, and bakes the frame that it draws of every tool
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/side_menu.h"
+#include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
 
@@ -94,7 +95,7 @@ int program_main(int word_count, char **words)
     // the side_menu drawn positions the atlas out for every tool at its place and bakes the frame that it draws of
     // every tool
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = gui_icons, .shapes_count = GUI_ICONS_COUNT);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "a raster the frame's size is made");

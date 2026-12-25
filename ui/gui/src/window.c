@@ -99,6 +99,7 @@
 #include "explorer.h"
 #include "floated_raster.h"
 #include "git.h"
+#include "gui_icons.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -319,7 +320,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_pane.side_menu_set, GuiPaneCfg, .side_menu_read = &args->window->chrome.side_menu);
     args->window->frame.top_menu_tools_count = s_top_menu_tools_count;
     args->window->reader_bar_pointed = -1;
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = gui_icons, .shapes_count = GUI_ICONS_COUNT);
     for (unsigned int at = 0u; at < GUI_PANE_TOOLS; at += 1u)
     {
         EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = at + 1u);

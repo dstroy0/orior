@@ -14,6 +14,7 @@
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_camera.h"
@@ -712,7 +713,7 @@ int program_main(int word_count, char **words)
         return cli_on_check();
     }
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = r2d_icons, .shapes_count = R2D_ICONS_COUNT);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     Raster raster;

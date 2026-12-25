@@ -11,6 +11,7 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/command_line/view_commands.h"
 #include "../../../../../ui/cli/src/notebooks/notebook_cells.h"
+#include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/notebook.h"
 #include "../cli/cli_check.h"
 
@@ -76,7 +77,7 @@ int program_main(int word_count, char **words)
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = gui_icons, .shapes_count = GUI_ICONS_COUNT);
     Raster raster;
     cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");

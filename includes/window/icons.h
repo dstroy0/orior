@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// icons.h: the icons of the window, the shapes that the top menu of the page shows. A folder for the files, a branch
-// for git, and a bell for notifications. Each is a path on a square of sixteen units, drawn in one line with round ends
-// and joins, its filled parts dots. Also the eye of the wordmark on its own box with its iris filled. The call draws an
-// icon once at a pixel size and line width, and saves it in a cache of coverage masks (icons.c)
+// icons.h: the draw of icons. The program gives its icons as it starts, and the library has none of its own. An icon
+// is a path on a square of sixteen units or on a box of its own. Its line has round ends and joins, and its filled
+// parts are dots. The call draws an icon once at a pixel size and line width, and saves it in a cache of coverage
+// masks (icons.c)
 #ifndef ICONS_H
 #define ICONS_H
 #include "../raster/raster.h"
@@ -18,10 +18,24 @@ typedef struct IconsCfg IconsCfg;
 #define ICON_CACHE_ENTRIES 128u
 #define ICON_UNITS 16.0f
 #define ICON_STROKE 1.1f
-// the box of the eye in its own units, its longer side, and its line in those units as the page strokes it. The width
-// of a line in pixels at a size is the stroke by the size over the side, and no thinner than a pixel
-#define LOGO_SIDE 255.2f
-#define LOGO_STROKE 2.2f
+// the paths of an icon at most
+#define ICONS_PATHS 3u
+
+// The shape of an icon. It holds its name, its paths, and its dots as `fills` triples of center x, center y and radius.
+// It holds whether it is the cog, which the code draws from its teeth.
+//
+// Where it does not draw on the square of sixteen, it holds its own box: left, top, width and height in its units. The
+// code fits the box to the square and centers it. Where it has a closed path to fill whole, it holds that path
+typedef struct
+{
+    const char *name;
+    const char *path[ICONS_PATHS];
+    const float *fill;
+    unsigned int fills;
+    int cog;
+    const float *box;
+    const char *filled;
+} IconShape;
 
 // A cache entry: whether it is in use, and its key (the icon, the pixel size and the line width). Then the coverage
 // mask, allocated in a cell of its own
@@ -34,16 +48,20 @@ typedef struct
     RasterMask mask_bits;
 } IconCacheEntry;
 
-// The icons: the cache's entries and how many of them are in use. `ready` is 1 from the init to the end
+// The icons: the cache's entries and how many of them are in use. Then the shapes of the program,
+// which last as long as the icons. `ready` is 1 from the init to the end
 typedef struct
 {
     IconCacheEntry entry[ICON_CACHE_ENTRIES];
     unsigned int count;
     unsigned long long covers_used;
+    const IconShape *shapes;
+    unsigned int shapes_count;
     int ready;
 } Icons;
 
-// the icons, with no drawn icon in them. Then each cell of theirs given back
+// the icons of the program, the `shapes_count` shapes of `shapes`, with no drawn icon in the cache. The shapes are in
+// the byte order of their names
 void icons_init(const IconsCfg *args);
 // 1 where the icon cache is ready, from the init to the end. A part with no cache draws no icon
 int icons_ready(const IconsCfg *args);
@@ -69,6 +87,8 @@ struct IconsCoverCfg
 
 struct IconsCfg
 {
+    const IconShape *shapes;
+    unsigned int shapes_count;
     const char *name;
     unsigned int size;
     float stroke;

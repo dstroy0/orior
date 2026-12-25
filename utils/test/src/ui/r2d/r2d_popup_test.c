@@ -8,6 +8,7 @@
 #include "../../../../../includes/window/pages.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
+#include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_tree.h"
 #include "../cli/cli_check.h"
@@ -488,7 +489,7 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = room);
     file_written("room/nest.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
-    EMBED_CALL(window_icons.init, IconsCfg);
+    EMBED_CALL(window_icons.init, IconsCfg, .shapes = r2d_icons, .shapes_count = R2D_ICONS_COUNT);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &s_r2d.palette_own, .scheme = SCHEME_DARK);
     s_r2d.palette = &s_r2d.palette_own.colors;
     s_r2d.game = 1;
