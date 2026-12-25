@@ -49,6 +49,7 @@
 #include "../../../../../ui/cli/src/tests/testing.h"
 #include "../../../../../ui/gui/src/dialog_window.h"
 #include "../../../../../ui/gui/src/explorer.h"
+#include "../../../../../ui/gui/src/floated_raster.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
 #include "../../../../../ui/gui/src/run.h"
@@ -1834,13 +1835,15 @@ static void floated_window_checked(void)
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
                .system_scale = SCALE_ONE);
     cli_check((s_window.floated_width == 380u) && (s_window.floated_height == 640u) && s_window.floated_pending &&
-                  (s_window.floated_raster.pixels != NULL),
+                  (EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->pixels != NULL),
               "the floated window sized by the system owes a frame and has its raster");
     EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
     unsigned int drawn = 0u;
     for (unsigned int at = 0u; at < (380u * 640u); at += 97u)
     {
-        drawn |= s_window.floated_raster.pixels[((at / 380u) * s_window.floated_raster.width) + (at % 380u)];
+        drawn |=
+            EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)
+                ->pixels[((at / 380u) * EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->width) + (at % 380u)];
     }
     cli_check(!s_window.floated_pending && (drawn != 0u), "the floated pane drawn into its raster owes no frame");
     Rect client[WINDOW_HIT_CLIENTS];
@@ -1892,7 +1895,9 @@ static void floated_window_checked(void)
     unsigned int screen = 0u;
     for (int row = views.y; row < (views.y + views.height); row += 7)
     {
-        screen |= s_window.floated_raster.pixels[((unsigned int)row * s_window.floated_raster.width) + 190u];
+        screen |=
+            EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)
+                ->pixels[((unsigned int)row * EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->width) + 190u];
     }
     cli_check(!s_window.floated_pending && (screen != 0u), "the floated terminal draws into its raster");
     cli_check(asked("float", "terminal") && (cli_view_panes()->floated == SIDE_MENU_NONE) &&
@@ -5199,10 +5204,11 @@ static void floated_parts_checked(void)
                .system_scale = SCALE_ONE);
     EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
     const Rect rect = s_floated_seen.rect;
-    cli_check(
-        (rect.y > 0) && (rect.width == 380) && ((rect.y + rect.height) == 640) &&
-            (s_window.floated_raster.pixels[(320u * s_window.floated_raster.width) + 190u] == s_window.palette->text),
-        "the floated window draws the view in its client under its title row");
+    cli_check((rect.y > 0) && (rect.width == 380) && ((rect.y + rect.height) == 640) &&
+                  (EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)
+                       ->pixels[(320u * EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->width) + 190u] ==
+                   s_window.palette->text),
+              "the floated window draws the view in its client under its title row");
     key_pressed("F24");
     cli_check(s_floated_seen.key == NULL, "the main window gives no key to a view that floats");
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window, .input = KEY_INPUT("F24"));

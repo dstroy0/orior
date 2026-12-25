@@ -8,6 +8,7 @@
 // the wake's generation, and sleeps on that generation. Thus a write after the test ends the sleep.
 #include "thread.h"
 #include "dialog_window.h"
+#include "floated_raster.h"
 
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/command_line/command_line_base.h"
@@ -894,7 +895,8 @@ static void view_floated_follow(void)
     if (s_view.floated_opened && window->floated_pending && !s_view.presenting_floated)
     {
         EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = window);
-        if ((window->floated_raster.pixels != NULL) && (window->floated_raster.width != 0u))
+        const Raster *const raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg);
+        if ((raster->pixels != NULL) && (raster->width != 0u))
         {
             ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_FLOATED);
             if (map != NULL)
@@ -904,7 +906,7 @@ static void view_floated_follow(void)
             }
             const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
                                         .surface = VIEW_FLOATED,
-                                        .raster = window->floated_raster,
+                                        .raster = *raster,
                                         .border_active = window->palette->signal,
                                         .border_inactive = window->palette->line};
             if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))

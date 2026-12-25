@@ -240,15 +240,13 @@ typedef struct WindowWindow
     // pane state of a tool in it is the tool's own in `panes`. First the frame that its pane or the terminal draws in.
     // Next the screen of the terminal that a drag began in, one past it, 0 for none.
     //
-    // Then its raster and the pixels that the raster has room for, and its pointer. Then the size of its client, the
-    // scale that the system draws it at, and whether it has the focus. Last, whether it owes a frame.
+    // Then its pointer. floated_raster.c holds its raster. Then the size of its client, the scale that the system
+    // draws it at, and whether it has the focus. Last, whether it owes a frame.
     //
     // `floated_dragged` is 1 while a press of the left button on the view holds, and GUI_FLOATED_HELD_RIGHT while a
     // press of the right button holds
     WindowFrame floated_frame;
     unsigned int floated_dragged;
-    Raster floated_raster;
-    unsigned long long floated_capacity;
     Pointer floated_pointer;
     unsigned int floated_width;
     unsigned int floated_height;

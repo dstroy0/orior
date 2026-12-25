@@ -94,6 +94,7 @@
 #include "diffview.h"
 #include "explorer.h"
 #include "faces.h"
+#include "floated_raster.h"
 #include "git.h"
 #include "gutter.h"
 #include "mergeview.h"
@@ -435,6 +436,7 @@ void gui_window_end(const GuiWindowCfg *args)
     args->window->busy.displayed = 0;
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &args->window->tab_buttons);
     EMBED_CALL(gui_theme_image.reset, ThemeImageCfg);
+    EMBED_CALL(gui_floated_raster.reset, FloatedRasterCfg);
     EMBED_CALL(gui_preferences_view.end, GuiPreferencesViewCfg, .view = &args->window->preferences_view);
     EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
@@ -2096,25 +2098,8 @@ static void window_floated_resize_called(const GuiWindowWidthCfg *args)
     window->floated_height = height;
     window->floated_pending = 1;
     EMBED_CALL(window_floated_layout, GuiWindowCtx, .window = window);
-    // The raster's pixels are for as long as the view does, as the system shows them again each time it paints. The
-    // window makes them once, with room for the largest monitor
-    if (window->floated_raster.pixels == NULL)
-    {
-        const unsigned int max_width = (width > window->display_width) ? width : window->display_width;
-        const unsigned int max_height = (height > window->display_height) ? height : window->display_height;
-        if (!EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &window->floated_raster, .width = max_width,
-                        .height = max_height, .part = BLOCK_FLOATED))
-        {
-            return;
-        }
-        window->floated_capacity = (unsigned long long)max_width * max_height;
-    }
-    if (((unsigned long long)width * height) > window->floated_capacity)
-    {
-        return;
-    }
-    window->floated_raster.width = width;
-    window->floated_raster.height = height;
+    (void)EMBED_CALL(gui_floated_raster.fit, FloatedRasterCfg, .width = width, .height = height,
+                     .width_max = window->display_width, .height_max = window->display_height);
 }
 
 void gui_window_floated_hits(const GuiWindowHitsCfg *args)
@@ -2158,33 +2143,33 @@ EMBED_INLINE void window_floated_terminal_draw(const GuiWindowCtx *args)
     const unsigned int size = (unsigned int)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window,
                                                        .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE);
     (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = &window->floated_raster, .face = FACE_HEAD,
-        .size = size,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg,
+        .raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg), .face = FACE_HEAD, .size = size,
         .x_f32 = (float)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = 15),
         .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = 0,
                         .pixel_height = head),
         .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = 64ULL}),
         .color = window->palette->text_2, .clip = frame->inside);
     EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = frame,
-               .raster = &window->floated_raster, .palette = window->palette);
+               .raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg), .palette = window->palette);
 }
 
 static void window_floated_draw_called(const GuiWindowCfg *args)
 {
     WindowWindow *const window = args->window;
+    Raster *const raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg);
     window->floated_pending = 0;
     const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
     const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
     const int part = cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL;
     // a floated tool is among the tools, and the draw below names it by its place
-    if ((window->floated_raster.pixels == NULL) ||
-        (!part && ((cli_view_panes()->floated < 0) || ((table == NULL) && !terminal))))
+    if ((raster->pixels == NULL) || (!part && ((cli_view_panes()->floated < 0) || ((table == NULL) && !terminal))))
     {
         return;
     }
     const WindowFrame *const frame = &window->floated_frame;
     const Palette *const palette = window->palette;
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &window->floated_raster, .rect = frame->inside,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = frame->inside,
                .color = palette->surface);
     if (part)
     {
@@ -2200,7 +2185,7 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
         const unsigned int tool = (unsigned int)cli_view_panes()->floated;
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table,
                    .pane_read = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .frame = frame,
-                   .raster = &window->floated_raster, .icons = &window->icons, .palette = palette,
+                   .raster = raster, .icons = &window->icons, .palette = palette,
                    .title = command_line_message(cli_view_tools[tool].label),
                    .tree = (window->title != NULL) ? window->title : "",
                    .cursor_line = (window->editor.frame != NULL) ? window->editor.frame->cursor.line : 0ULL);
@@ -2216,10 +2201,10 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
                                 window->floated_pointer.shown
                             ? palette->hover
                             : palette->text_2;
-    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = &window->floated_raster, .x0 = left, .y0 = top,
-               .x1 = left + side, .y1 = top + side, .color = color);
-    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = &window->floated_raster, .x0 = left + side, .y0 = top,
-               .x1 = left, .y1 = top + side, .color = color);
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = left, .y0 = top, .x1 = left + side,
+               .y1 = top + side, .color = color);
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = left + side, .y0 = top, .x1 = left,
+               .y1 = top + side, .color = color);
 }
 
 static void window_floated_close_called(const GuiWindowCfg *args)
@@ -2573,8 +2558,8 @@ EMBED_INLINE void window_floated_part_title(const GuiWindowCtx *args)
     const unsigned int size =
         (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE,
                                  .scale = window->floated_scale);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = &window->floated_raster,
-                     .face = FACE_HEAD, .size = size,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg,
+                     .raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg), .face = FACE_HEAD, .size = size,
                      .x_f32 = (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 15,
                                                 .scale = window->floated_scale),
                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .face = FACE_HEAD, .size = size, .top = 0,
@@ -2587,14 +2572,15 @@ EMBED_INLINE void window_floated_part_title(const GuiWindowCtx *args)
 static void window_floated_part_draw(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
+    Raster *const raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg);
     EMBED_CALL(window_floated_part_title, GuiWindowCtx, .window = window);
     if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = &args->window->work, .frame = &window->floated_frame,
-                   .raster = &window->floated_raster, .icons = &window->icons, .palette = window->palette);
+                   .raster = raster, .icons = &window->icons, .palette = window->palette);
         return;
     }
-    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = &window->floated_raster, .palette = window->palette,
+    EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .palette = window->palette,
                .frame = &window->floated_frame);
 }
 
