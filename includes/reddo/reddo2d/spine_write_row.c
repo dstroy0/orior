@@ -44,14 +44,28 @@ void spine_write_quoted(SpineWrite *write, const char *text, unsigned int length
     mmgr_line_ch(write->out, '"');
 }
 
+// a new line with a tab for each open bracket, where the write is pretty
+static void spine_write_broken(SpineWrite *write)
+{
+    if (write->pretty)
+    {
+        mmgr_line_ch(write->out, '\n');
+        for (unsigned int at = 0u; at < write->depth; at += 1u)
+        {
+            mmgr_line_ch(write->out, '\t');
+        }
+    }
+}
+
 void spine_write_member(SpineWrite *write, const char *name, unsigned int length)
 {
-    mmgr_line_put(write->out, write->first ? "" : ",");
+    mmgr_line_put(write->out, write->first ? "" : ((write->pretty && (name == NULL)) ? ", " : ","));
     write->first = 0;
     if (name != NULL)
     {
+        spine_write_broken(write);
         spine_write_quoted(write, name, length);
-        mmgr_line_ch(write->out, ':');
+        mmgr_line_put(write->out, write->pretty ? ": " : ":");
     }
 }
 
@@ -64,15 +78,30 @@ static unsigned int spine_write_length(const char *word)
 
 void spine_write_opened(SpineWrite *write, const char *name, char bracket)
 {
+    if ((name == NULL) && (write->depth != 0u))
+    {
+        mmgr_line_put(write->out, write->first ? "" : ",");
+        write->first = 1;
+        spine_write_broken(write);
+    }
     spine_write_member(write, name, (name == NULL) ? 0u : spine_write_length(name));
     mmgr_line_ch(write->out, bracket);
     write->first = 1;
+    write->nested = 0;
+    write->depth += 1u;
 }
 
 void spine_write_closed(SpineWrite *write, char bracket)
 {
+    // each close comes after its open, and the depth is above 0
+    write->depth -= 1u;
+    if (!write->first && (write->nested || (bracket == '}')))
+    {
+        spine_write_broken(write);
+    }
     mmgr_line_ch(write->out, bracket);
     write->first = 0;
+    write->nested = 1;
 }
 
 void spine_write_number(SpineWrite *write, double number)
@@ -175,9 +204,8 @@ static void spine_write_word_put(SpineWrite *write, const Reddo2dRule *rule, con
     const StatementKey *const key = spine_write_key(source, rule->key);
     const int coded = (text == NULL) && (key != NULL) && (key->type == STATEMENT_WORD) && (source->value != NULL);
     // the read of the skeleton gives each code from its table
-    const char *const word =
-        coded ? skeleton_words()[key->words].words[(unsigned int)source->value[key->place]]
-              : ((text != NULL) ? text->text : NULL);
+    const char *const word = coded ? skeleton_words()[key->words].words[(unsigned int)source->value[key->place]]
+                                   : ((text != NULL) ? text->text : NULL);
     if (word == NULL)
     {
         return;
@@ -415,8 +443,7 @@ void spine_write_record_put(SpineWrite *write, unsigned int record, const SpineS
     const Reddo2dRuleRecord *const rows = &write->rules->records[record];
     unsigned int count = 0u;
     // the rows after a timeline are the rows of its keys
-    while ((count < rows->rules) &&
-           (write->rules->rules[rows->first_rule + count].statement != REDDO2D_RULE_TIMELINE))
+    while ((count < rows->rules) && (write->rules->rules[rows->first_rule + count].statement != REDDO2D_RULE_TIMELINE))
     {
         count += 1u;
     }

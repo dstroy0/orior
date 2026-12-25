@@ -18,7 +18,8 @@
 
 typedef struct Reddo2dSpineWriteCfg Reddo2dSpineWriteCfg;
 
-// The skeleton `skeleton_read` written onto `text_out` as the JSON of the version of `rules_read`. The names and the
+// The skeleton `skeleton_read` written onto `text_out` as the JSON of the version of `rules_read`. Where `pretty` is 1,
+// each member has a line of its own, as Pretty print of Spine gives it. The names and the
 // order of the keys take cells of the temporary tier from `owner`, and give them back before the call returns. The
 // answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_UNKNOWN for a thing that the version does not hold, and for a key that the ruleset leaves open.
@@ -46,6 +47,7 @@ struct Reddo2dSpineWriteCfg
     PlatformText *text_out;
     const CellOwner *owner;
     unsigned int *line_out;
+    int pretty;
 };
 
 typedef struct

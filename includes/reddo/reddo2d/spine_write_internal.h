@@ -24,7 +24,11 @@ typedef struct
 
 // An export: the skeleton, the ruleset, and the line of the JSON. `first` is 1 where the next member is the first of
 // its bracket. Then come the names of the bones and of the `slot` records. Last are the line of the record that it
-// writes, and the first refusal
+// writes, and the first refusal.
+//
+// Where `pretty` is 1, each member has a line of its own, with a tab for each bracket round it. `depth` is the count of
+// the open brackets. `nested` is 1 where the last element of the open bracket is a bracket. A list of numbers stays on
+// one line
 typedef struct
 {
     const Reddo2dSkeleton *skeleton;
@@ -35,6 +39,9 @@ typedef struct
     const SpineName *slots;
     unsigned int line;
     unsigned int answer;
+    int pretty;
+    unsigned int depth;
+    int nested;
 } SpineWrite;
 
 // a text of a source under its key, with its length. A NULL text is not there
