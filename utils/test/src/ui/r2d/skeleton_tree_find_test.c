@@ -44,6 +44,22 @@ static const unsigned int s_places[ROWS] = {0u, 0u, 0u, 4u, REDDO2D_TREE_SKINS, 
 static Reddo2dSkin s_skins[2] = {{.name = "default"}, {.name = "red"}};
 static Reddo2dConstraint s_constraints[1] = {{.name = "reach"}};
 
+static void slotted_checked(void)
+{
+    static const unsigned int s_owners[REDDO2D_ATTACHMENTS] = {4u, 70u};
+    const unsigned int nodes[4] = {
+        REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u), REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, 1u),
+        REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, 3u), REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, 0u)};
+    unsigned long long bits[2] = {~0ULL, ~0ULL};
+    R2dSkeletonTreeFindCfg find = {
+        .nodes_read = nodes, .count = 4u, .places_read = s_owners, .slots = 80u, .bits_out = bits, .words = 2u};
+    cli_check((r2d_skeleton_tree_find.slotted(&find) == 70u) && (bits[0] == 24ULL) && (bits[1] == 64ULL),
+              "a slot and an attachment give their slot, and a bone gives none");
+    find.slots = 4u;
+    cli_check((r2d_skeleton_tree_find.slotted(&find) == 3u) && (bits[0] == 8ULL) && (bits[1] == 0ULL),
+              "a slot past the last one stays out");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -88,5 +104,6 @@ int program_main(int word_count, char **words)
     cli_check((bits[0] == 1ULL) && (bits[1] == 0ULL), "a bone with its dot off has a bit");
     FOUND(undotted, .kind = REDDO2D_TREE_SLOT, .bits_out = bits, .words = 2u);
     cli_check(bits[0] == 0ULL, "a slot with its dot on has none");
+    slotted_checked();
     return cli_on_check();
 }

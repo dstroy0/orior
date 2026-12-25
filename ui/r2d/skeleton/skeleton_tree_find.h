@@ -40,6 +40,11 @@ unsigned int r2d_skeleton_tree_find_slot(const R2dSkeletonTreeFindCfg *args);
 // a bit into the `words` words at `bits_out` for the place of each row of the kind `kind` with its visibility dot off
 void r2d_skeleton_tree_find_undotted(const R2dSkeletonTreeFindCfg *args);
 
+// The bits of the slots of the `count` nodes at `nodes_read` into `bits_out`, `words` words. An attachment gives its
+// `slot`, from `places_read` for each attachment. The answer is the `slot` of the first of them under `slots`,
+// REDDO2D_NONE for none
+unsigned int r2d_skeleton_tree_find_slotted(const R2dSkeletonTreeFindCfg *args);
+
 struct R2dSkeletonTreeFindCfg
 {
     const R2dSkeletonTreeRow *rows_read;
@@ -57,6 +62,8 @@ struct R2dSkeletonTreeFindCfg
     unsigned int *ordinal_out;
     unsigned long long *bits_out;
     unsigned int words;
+    const unsigned int *nodes_read;
+    unsigned int slots;
 };
 
 typedef struct
@@ -71,9 +78,10 @@ typedef struct
     unsigned int (*skin)(const R2dSkeletonTreeFindCfg *args);
     unsigned int (*slot)(const R2dSkeletonTreeFindCfg *args);
     void (*undotted)(const R2dSkeletonTreeFindCfg *args);
+    unsigned int (*slotted)(const R2dSkeletonTreeFindCfg *args);
 } R2dSkeletonTreeFindNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonTreeFindNs, lined, placed, named, identified, animation, node, noded, skin, slot,
-                   undotted);
+                   undotted, slotted);
 EMBED_TABLE_STORAGE R2dSkeletonTreeFindNs r2d_skeleton_tree_find EMBED_UNUSED = {
     .lined = r2d_skeleton_tree_find_lined,
     .placed = r2d_skeleton_tree_find_placed,
@@ -85,6 +93,7 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeFindNs r2d_skeleton_tree_find EMBED_UNUSED = 
     .skin = r2d_skeleton_tree_find_skin,
     .slot = r2d_skeleton_tree_find_slot,
     .undotted = r2d_skeleton_tree_find_undotted,
+    .slotted = r2d_skeleton_tree_find_slotted,
 };
 
 #endif

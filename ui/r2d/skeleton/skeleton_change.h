@@ -119,6 +119,57 @@ void r2d_skeleton_change_tint(const Reddo2dSkeleton *skeleton, void *context);
 // the change of a R2dSkeletonChangeWord
 void r2d_skeleton_change_word(const Reddo2dSkeleton *skeleton, void *context);
 
+// One key in the statement of each picked bone or each picked `slot`. First come the run, and the count of the bones or
+// of the slots at the last read. Then come the word of the key, the bits of the picked ones, and the word of each
+// value, NULL for the default. Last comes the line that the cursor takes, 0 for the first line that changes
+typedef struct
+{
+    R2dSkeletonRun run;
+    unsigned int count;
+    const char *key_word;
+    unsigned long long picks[REDDO2D_BONES / 64u];
+    const char *words[REDDO2D_BONES];
+    unsigned int line;
+} R2dSkeletonChangeKeys;
+_Static_assert(REDDO2D_SLOTS <= REDDO2D_BONES, "skeleton_change.h: the picks and the words have room for each slot");
+
+// A new draw order of the setup pose. First come its run and the count of the slots at the last read. Then come the
+// order, and the line that the cursor takes
+typedef struct
+{
+    R2dSkeletonRun run;
+    unsigned int slots;
+    const unsigned int *order;
+    unsigned int line;
+} R2dSkeletonChangeDrawn;
+
+// the bytes of a statement of a bone that a drag writes at most
+#define R2D_SKELETON_LINE_BYTES 1024u
+
+// New values in the statement of a bone or of a region. First come the values, the bits of those that change, and the
+// line of the statement from 0. Then come the new line with its length, and the UTF-16 units of the line that it
+// replaces. Last comes 1 where the line changes
+typedef struct
+{
+    const Reddo2dPoseValues *values;
+    unsigned int changed;
+    unsigned long long line;
+    char put[R2D_SKELETON_LINE_BYTES];
+    unsigned long long length;
+    unsigned long long units;
+    int differs;
+} R2dSkeletonChangeLine;
+
+// the change of a R2dSkeletonChangeKeys on the bones. A text with another count of bones takes no change
+void r2d_skeleton_change_boned(const Reddo2dSkeleton *skeleton, void *context);
+// the change of a R2dSkeletonChangeKeys on the slots. A text with another count of slots takes no change
+void r2d_skeleton_change_slotted(const Reddo2dSkeleton *skeleton, void *context);
+// The change of a R2dSkeletonChangeDrawn: the `slot` statements and the keys of the draw order
+void r2d_skeleton_change_drawn(const Reddo2dSkeleton *skeleton, void *context);
+// The new line of a R2dSkeletonChangeLine, the context of `args`, from the text of `args`. The caller puts it into the
+// view after the walk of the text
+void r2d_skeleton_change_stated(const EachTextLengthCfg *args);
+
 typedef struct
 {
     void (*attachment)(const Reddo2dSkeleton *skeleton, void *context);
@@ -130,8 +181,13 @@ typedef struct
     void (*block)(const Reddo2dSkeleton *skeleton, void *context);
     void (*tint)(const Reddo2dSkeleton *skeleton, void *context);
     void (*word)(const Reddo2dSkeleton *skeleton, void *context);
+    void (*boned)(const Reddo2dSkeleton *skeleton, void *context);
+    void (*slotted)(const Reddo2dSkeleton *skeleton, void *context);
+    void (*drawn)(const Reddo2dSkeleton *skeleton, void *context);
+    void (*stated)(const EachTextLengthCfg *args);
 } R2dSkeletonChangeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonChangeNs, attachment, bones, order, cleaned, layered, rate, block, tint, word);
+EMBED_TABLE_LAYOUT(R2dSkeletonChangeNs, attachment, bones, order, cleaned, layered, rate, block, tint, word, boned,
+                   slotted, drawn, stated);
 EMBED_TABLE_STORAGE R2dSkeletonChangeNs r2d_skeleton_change EMBED_UNUSED = {
     .attachment = r2d_skeleton_change_attachment,
     .bones = r2d_skeleton_change_bones,
@@ -142,6 +198,10 @@ EMBED_TABLE_STORAGE R2dSkeletonChangeNs r2d_skeleton_change EMBED_UNUSED = {
     .block = r2d_skeleton_change_block,
     .tint = r2d_skeleton_change_tint,
     .word = r2d_skeleton_change_word,
+    .boned = r2d_skeleton_change_boned,
+    .slotted = r2d_skeleton_change_slotted,
+    .drawn = r2d_skeleton_change_drawn,
+    .stated = r2d_skeleton_change_stated,
 };
 
 #endif

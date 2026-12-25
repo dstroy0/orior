@@ -5,6 +5,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_change.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_skin_copy.h"
 #include "../cli/cli_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -172,6 +173,55 @@ static void numbers_checked(void)
               "a skeleton with no constraint has no order");
 }
 
+static void keys_checked(void)
+{
+    R2dSkeletonChangeKeys keys = {
+        .count = 2u, .key_word = "color", .picks = {2ULL}, .words = {NULL, "112233ff"}, .line = 4u};
+    cli_check((changed(s_bones, r2d_skeleton_change.boned, &keys, &keys.run) == 4u) &&
+                  made_has("bone root.arm x 4 color 112233ff\n"),
+              "a picked bone takes the key");
+    R2dSkeletonChangeKeys aged = {.count = 3u, .key_word = "color", .picks = {2ULL}, .words = {NULL, "112233ff"}};
+    cli_check(changed(s_bones, r2d_skeleton_change.boned, &aged, &aged.run) == 0u,
+              "a text with another count of bones takes no key");
+    R2dSkeletonChangeKeys tint = {.count = 1u, .key_word = "color", .picks = {1ULL}, .words = {"112233ff"}};
+    cli_check((changed(s_bones, r2d_skeleton_change.slotted, &tint, &tint.run) == 5u) && made_has(" color 112233ff"),
+              "a picked slot takes the key, and the cursor goes to the first change");
+    static const char s_slots[] = "skeleton o\nbone root\nslot root.a\nslot root.b\n";
+    const unsigned int order[2] = {1u, 0u};
+    R2dSkeletonChangeDrawn drawn = {.slots = 2u, .order = order, .line = 3u};
+    cli_check((changed(s_slots, r2d_skeleton_change.drawn, &drawn, &drawn.run) == 3u) &&
+                  made_has("slot root.b\nslot root.a\n"),
+              "the slots take a new draw order");
+    R2dSkeletonChangeDrawn late = {.slots = 3u, .order = order, .line = 3u};
+    cli_check(changed(s_slots, r2d_skeleton_change.drawn, &late, &late.run) == 0u,
+              "a text with another count of slots keeps its order");
+
+    const Reddo2dPoseValues values = {.x = 7.0f};
+    R2dSkeletonChangeLine line = {.values = &values, .changed = REDDO2D_EDIT_BIT(REDDO2D_BONE_X), .line = 3ULL};
+    r2d_skeleton_change.stated(&(EachTextLengthCfg){.text = s_bones, .length = text_length(s_bones), .context = &line});
+    cli_check(line.differs && (line.units == 17ULL) && (line.length == 17ULL) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line.put, .other = "bone root.arm x 7", .bytes = 17u) == 0),
+              "a statement takes its new values");
+    const Reddo2dPoseValues same = {.x = 4.0f};
+    R2dSkeletonChangeLine stays = {.values = &same, .changed = REDDO2D_EDIT_BIT(REDDO2D_BONE_X), .line = 3ULL};
+    r2d_skeleton_change.stated(
+        &(EachTextLengthCfg){.text = s_bones, .length = text_length(s_bones), .context = &stays});
+    cli_check(!stays.differs, "the same values change no statement");
+
+    static const char s_skins[] = "skeleton o\nbone root\nslot root.a\nskin red\nattachment root.a.box boundingbox\n"
+                                  "vertices 0 0 9 0 9 9\nend\nend\n";
+    R2dSkeletonSkinCopy copy = {.skin = "red", .options = 15u};
+    R2dSkeletonRunUse used = {.use = r2d_skeleton_skin_copy.offered, .context = &copy, .owner = g_view_owner};
+    r2d_skeleton_run_used(&(EachTextLengthCfg){.text = s_skins, .length = text_length(s_skins), .context = &used});
+    cli_check(used.read && (copy.options == 0u), "a skin with no image and no key has no option");
+    cli_check((changed(s_skins, r2d_skeleton_skin_copy.made, &copy, &copy.run) != 0u) && (copy.name[0] != '\0') &&
+                  !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = copy.name, .other = "red", .cap = REDDO2D_CHAIN_BYTES),
+              "the copy of a skin has a name of its own");
+    R2dSkeletonSkinCopy none = {.skin = "blue"};
+    cli_check(changed(s_skins, r2d_skeleton_skin_copy.made, &none, &none.run) == 0u,
+              "a skin that is not there has no copy");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -182,5 +232,6 @@ int program_main(int word_count, char **words)
     bones_checked();
     animations_checked();
     numbers_checked();
+    keys_checked();
     return cli_on_check();
 }

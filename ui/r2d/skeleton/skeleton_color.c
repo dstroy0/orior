@@ -4,6 +4,7 @@
 #include "skeleton_color.h"
 
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/reddo/reddo2d/statement.h"
 
 #include "verba_scribo/verba_linea.h"
 
@@ -11,6 +12,8 @@
 #define COLOR_TURN 6.28318531f
 // the hex digits of a color with its alpha
 #define COLOR_DIGITS 8u
+// the hex digits of a color with no alpha
+#define COLOR_DIGITS_PLAIN 6u
 
 unsigned int r2d_skeleton_color_rgb(const R2dSkeletonColorCfg *args)
 {
@@ -186,4 +189,31 @@ R2dSkeletonColorMark r2d_skeleton_color_marked(const R2dSkeletonColorCfg *args)
     const float *const own = marks[args->field % R2D_SKELETON_TINT_CHANNELS];
     return (R2dSkeletonColorMark){arith_clamp_f32(own[0], 0.0f, 1.0f), arith_clamp_f32(own[1], 0.0f, 1.0f),
                                   arith_clamp_f32(own[2], 0.0f, 1.0f)};
+}
+
+void r2d_skeleton_color_digits(const R2dSkeletonColorCfg *args)
+{
+    VerbaLinea line = mmgr_line_over(args->text_out, R2D_SKELETON_FIELD_BYTES);
+    mmgr_line_hex(&line, args->color, args->count);
+    (void)mmgr_line_finish(&line);
+}
+
+unsigned int r2d_skeleton_color_typed(const R2dSkeletonColorCfg *args)
+{
+    const int alphas = args->length == COLOR_DIGITS;
+    if (!alphas && (args->length != COLOR_DIGITS_PLAIN))
+    {
+        return 0u;
+    }
+    // the length is 6 or 8
+    const StatementWord word = {.text = args->text, .length = (unsigned int)args->length};
+    double number = 0.0;
+    if (statement_color(word, word.length, &number) != REDDO2D_READ)
+    {
+        return 0u;
+    }
+    // eight hex digits fit an unsigned int
+    const unsigned int color = (unsigned int)number;
+    *args->color_out = alphas ? color : ((color << 8u) | args->pick.alpha);
+    return word.length;
 }

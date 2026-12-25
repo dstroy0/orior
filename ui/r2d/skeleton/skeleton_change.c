@@ -8,6 +8,8 @@
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
+#include "../../../includes/text/text.h"
+#include "skeleton_slot_order.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -28,6 +30,8 @@
 #define CHANGE_TINT_ADDS 256u
 // the bytes that the new value of a `slot` adds at most: the key, and the name with a mark on each byte
 #define CHANGE_WORD_ADDS ((2u * REDDO2D_CHAIN_BYTES) + 32u)
+// the bytes that one key and its value add to a statement at most
+#define CHANGE_KEY_ADDS 64u
 
 // the cell of `run` of `room` bytes, and the line `out` over it. 1, or 0 where the pool has no room
 static int change_begun(R2dSkeletonRun *run, size_t room, VerbaLinea *out)
@@ -327,4 +331,80 @@ void r2d_skeleton_change_word(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int places[2] = {line, line + 1u};
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places, .bytes = out.at,
                .line = fits ? line : 0u);
+}
+
+// The statements of the picked records of `change` as one run, where the skeleton has `count` records. `keyed` writes
+// them
+static void change_keyed(const Reddo2dSkeleton *skeleton, R2dSkeletonChangeKeys *change, unsigned int count,
+                         int (*keyed)(const Reddo2dEditCfg *))
+{
+    VerbaLinea out;
+    if ((count != change->count) ||
+        !change_begun(&change->run, (size_t)change->run.length + ((size_t)count * CHANGE_KEY_ADDS), &out))
+    {
+        return;
+    }
+    unsigned int places[2] = {0u, 0u};
+    const int made =
+        EMBED_CALL(keyed, Reddo2dEditCfg, .skeleton_read = skeleton, .text = change->run.text,
+                   .length = change_length(&change->run), .vertex_picks = change->picks, .key_word = change->key_word,
+                   .words_read = change->words, .out = &out, .places_out = places);
+    const unsigned int line = (change->line != 0u) ? change->line : places[0];
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
+}
+
+void r2d_skeleton_change_boned(const Reddo2dSkeleton *skeleton, void *context)
+{
+    change_keyed(skeleton, (R2dSkeletonChangeKeys *)context, skeleton->count.bones, reddo2d_edit_bone.keyed);
+}
+
+void r2d_skeleton_change_slotted(const Reddo2dSkeleton *skeleton, void *context)
+{
+    change_keyed(skeleton, (R2dSkeletonChangeKeys *)context, skeleton->count.slots, reddo2d_edit_slots.keyed);
+}
+
+void r2d_skeleton_change_drawn(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonChangeDrawn *const change = (R2dSkeletonChangeDrawn *)context;
+    // the last line can have no line end, and each `slot` statement takes one
+    const size_t room = (size_t)change->run.length +
+                        EMBED_CALL(r2d_skeleton_slot_order.room, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton) +
+                        1u;
+    VerbaLinea out;
+    if ((skeleton->count.slots != change->slots) || !change_begun(&change->run, room, &out))
+    {
+        return;
+    }
+    unsigned int places[2] = {0u, 0u};
+    const int made = EMBED_CALL(reddo2d_dopesheet.reordered, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
+                                .order_read = change->order, .text = change->run.text,
+                                .length = change_length(&change->run), .out = &out, .lines_out = places);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places, .bytes = out.at,
+               .line = made ? change->line : 0u);
+}
+
+void r2d_skeleton_change_stated(const EachTextLengthCfg *args)
+{
+    R2dSkeletonChangeLine *const change = (R2dSkeletonChangeLine *)args->context;
+    const char *const end = args->text + args->length;
+    const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = args->text,
+                                        .end = end, .lines = change->line);
+    if (from == NULL)
+    {
+        return;
+    }
+    // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
+    const unsigned int length =
+        (unsigned int)(EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = from, .end = end) - from);
+    VerbaLinea out = mmgr_line_over(change->put, sizeof(change->put));
+    if (!EMBED_CALL(reddo2d_edit.written, Reddo2dEditCfg, .text = from, .length = length, .values_read = change->values,
+                    .changed = change->changed, .out = &out))
+    {
+        return;
+    }
+    change->length = out.at;
+    change->units = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = from, .size = length);
+    change->differs = (out.at != length) ||
+                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = change->put, .other = from, .bytes = length) != 0);
 }

@@ -318,3 +318,26 @@ void r2d_skeleton_sequence_made(const Reddo2dSkeleton *skeleton, void *context)
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &write->run, .places_read = places, .bytes = out.at,
                .line = made ? write->line : 0u);
 }
+
+void r2d_skeleton_sequence_posed(const R2dSkeletonSequenceCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->pose->skeleton;
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        const unsigned int at = args->pose->slots[slot].attachment;
+        const unsigned int images = (at < skeleton->count.attachments)
+                                        ? EMBED_CALL(r2d_skeleton_sequence.images, R2dSkeletonSequenceCfg,
+                                                     .attachment = &skeleton->attachments[at])
+                                        : 0u;
+        const unsigned int keyer =
+            (images != 0u) ? EMBED_CALL(r2d_skeleton_deform.keyer, R2dSkeletonDeformCfg, .skeleton = skeleton, .at = at)
+                           : REDDO2D_NONE;
+        if (EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = args->changed_read,
+                       .words = REDDO2D_ATTACHMENTS / 64u, .at = keyer))
+        {
+            args->pose->slots[slot].sequence =
+                EMBED_CALL(reddo2d_sequence.image, Reddo2dSequenceCfg, .amounts_read = args->changes_read[keyer],
+                           .passed = 0.0, .images = images);
+        }
+    }
+}

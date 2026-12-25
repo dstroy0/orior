@@ -119,6 +119,27 @@ static void areas_checked(void)
     cli_check(same, "a drag to the mark of a color gives that color for each channel");
 }
 
+// the color of the `length` digits at `text`, 0 where they are no color
+static unsigned int typed(const char *text, unsigned long long length)
+{
+    const R2dSkeletonColorPick pick = {.alpha = 0x40u};
+    unsigned int color = 0u;
+    return (EMBED_CALL(r2d_skeleton_color.typed, R2dSkeletonColorCfg, .text = text, .length = length, .pick = pick,
+                       .color_out = &color) == length)
+               ? color
+               : 0u;
+}
+
+static void texts_checked(void)
+{
+    cli_check(typed("ff8000", 6ULL) == 0xff800040u, "six digits keep the alpha");
+    cli_check(typed("ff800010", 8ULL) == 0xff800010u, "eight digits give the alpha");
+    cli_check((typed("ff80", 4ULL) == 0u) && (typed("ff80zz", 6ULL) == 0u), "a text that is no color gives none");
+    char text[R2D_SKELETON_FIELD_BYTES];
+    EMBED_CALL(r2d_skeleton_color.digits, R2dSkeletonColorCfg, .color = 0x0080ffu, .count = 6u, .text_out = text);
+    cli_check(typed(text, 6ULL) == 0x0080ff40u, "the digits of a color give that color");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -126,5 +147,6 @@ int program_main(int word_count, char **words)
     picks_checked();
     fields_checked();
     areas_checked();
+    texts_checked();
     return cli_on_check();
 }

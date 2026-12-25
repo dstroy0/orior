@@ -59,3 +59,16 @@ void r2d_skeleton_bits_keyed(const R2dSkeletonBitsCfg *args)
         args->keying[word] = 0ULL;
     }
 }
+
+void r2d_skeleton_bits_alike(const R2dSkeletonBitsCfg *args)
+{
+    // the words turn where the set does not have the record, and a bit past the last record stays 0
+    const unsigned long long turn = r2d_skeleton_bits_held(args) ? 0ULL : ~0ULL;
+    for (unsigned int word = 0u; word < args->words; word += 1u)
+    {
+        const unsigned int before = word * 64u;
+        const unsigned int left = (args->count > before) ? (args->count - before) : 0u;
+        const unsigned long long own = (left >= 64u) ? ~0ULL : ((1ULL << left) - 1ULL);
+        args->bits[word] = (args->bits_read[word] ^ turn) & own;
+    }
+}

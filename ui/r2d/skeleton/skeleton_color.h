@@ -64,6 +64,12 @@ void r2d_skeleton_color_texted(const R2dSkeletonColorCfg *args);
 // The mark of `pick` for the channel `field` of the bar. `channels` are the red, the green and the blue
 R2dSkeletonColorMark r2d_skeleton_color_marked(const R2dSkeletonColorCfg *args);
 
+// The hex digits of `color` into `text_out`, R2D_SKELETON_FIELD_BYTES bytes. `count` is their count, 6 or 8
+void r2d_skeleton_color_digits(const R2dSkeletonColorCfg *args);
+// The color 0xRRGGBBAA of the `length` hex digits at `text`, into `color_out`. Six digits take the alpha of `pick`. The
+// answer is the count of the digits, 0 for a text that is no color
+unsigned int r2d_skeleton_color_typed(const R2dSkeletonColorCfg *args);
+
 struct R2dSkeletonColorCfg
 {
     R2dSkeletonColorPick pick;
@@ -75,6 +81,9 @@ struct R2dSkeletonColorCfg
     float y;
     float number;
     char *text_out;
+    const char *text;
+    unsigned long long length;
+    unsigned int *color_out;
 };
 
 typedef struct
@@ -89,8 +98,11 @@ typedef struct
     float (*most)(const R2dSkeletonColorCfg *args);
     void (*texted)(const R2dSkeletonColorCfg *args);
     R2dSkeletonColorMark (*marked)(const R2dSkeletonColorCfg *args);
+    void (*digits)(const R2dSkeletonColorCfg *args);
+    unsigned int (*typed)(const R2dSkeletonColorCfg *args);
 } R2dSkeletonColorNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonColorNs, rgb, rgba, picked, packed, area, dragged, numbered, most, texted, marked);
+EMBED_TABLE_LAYOUT(R2dSkeletonColorNs, rgb, rgba, picked, packed, area, dragged, numbered, most, texted, marked, digits,
+                   typed);
 EMBED_TABLE_STORAGE R2dSkeletonColorNs r2d_skeleton_color EMBED_UNUSED = {
     .rgb = r2d_skeleton_color_rgb,
     .rgba = r2d_skeleton_color_rgba,
@@ -102,6 +114,8 @@ EMBED_TABLE_STORAGE R2dSkeletonColorNs r2d_skeleton_color EMBED_UNUSED = {
     .most = r2d_skeleton_color_most,
     .texted = r2d_skeleton_color_texted,
     .marked = r2d_skeleton_color_marked,
+    .digits = r2d_skeleton_color_digits,
+    .typed = r2d_skeleton_color_typed,
 };
 
 #endif

@@ -155,3 +155,26 @@ void r2d_skeleton_tree_find_undotted(const R2dSkeletonTreeFindCfg *args)
         }
     }
 }
+
+unsigned int r2d_skeleton_tree_find_slotted(const R2dSkeletonTreeFindCfg *args)
+{
+    unsigned int lead = REDDO2D_NONE;
+    for (unsigned int word = 0u; word < args->words; word += 1u)
+    {
+        args->bits_out[word] = 0ULL;
+    }
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const unsigned int kind = REDDO2D_SKELETON_KIND(args->nodes_read[at]);
+        const unsigned int place = REDDO2D_SKELETON_INDEX(args->nodes_read[at]);
+        const int attached = (kind == REDDO2D_NODE_ATTACHMENT) && (place < REDDO2D_ATTACHMENTS);
+        const unsigned int owner = attached ? args->places_read[place] : REDDO2D_NONE;
+        const unsigned int slot = (kind == REDDO2D_SKELETON_SLOT) ? place : owner;
+        if ((slot < args->slots) && ((slot / 64u) < args->words))
+        {
+            args->bits_out[slot / 64u] |= 1ULL << (slot % 64u);
+            lead = (lead == REDDO2D_NONE) ? slot : lead;
+        }
+    }
+    return lead;
+}

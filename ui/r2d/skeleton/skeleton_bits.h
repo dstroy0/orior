@@ -24,6 +24,10 @@ void r2d_skeleton_bits_moved(const R2dSkeletonBitsCfg *args);
 // changes
 void r2d_skeleton_bits_keyed(const R2dSkeletonBitsCfg *args);
 
+// Into `bits`, the records under `count` that are as the record `at` is in the set `bits_read`: those that the set has,
+// or those that it does not have
+void r2d_skeleton_bits_alike(const R2dSkeletonBitsCfg *args);
+
 struct R2dSkeletonBitsCfg
 {
     const unsigned long long *bits_read;
@@ -43,14 +47,16 @@ typedef struct
     unsigned int (*lowest)(const R2dSkeletonBitsCfg *args);
     void (*moved)(const R2dSkeletonBitsCfg *args);
     void (*keyed)(const R2dSkeletonBitsCfg *args);
+    void (*alike)(const R2dSkeletonBitsCfg *args);
 } R2dSkeletonBitsNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonBitsNs, held, any, lowest, moved, keyed);
+EMBED_TABLE_LAYOUT(R2dSkeletonBitsNs, held, any, lowest, moved, keyed, alike);
 EMBED_TABLE_STORAGE R2dSkeletonBitsNs r2d_skeleton_bits EMBED_UNUSED = {
     .held = r2d_skeleton_bits_held,
     .any = r2d_skeleton_bits_any,
     .lowest = r2d_skeleton_bits_lowest,
     .moved = r2d_skeleton_bits_moved,
     .keyed = r2d_skeleton_bits_keyed,
+    .alike = r2d_skeleton_bits_alike,
 };
 
 #endif

@@ -81,6 +81,10 @@ void r2d_skeleton_sequence_amounts(const R2dSkeletonSequenceCfg *args);
 // the run of a R2dSkeletonSequenceWrite on `skeleton`, for skeleton_run.h
 void r2d_skeleton_sequence_made(const Reddo2dSkeleton *skeleton, void *context);
 
+// The changes of the attachments in the pose `pose`: each `slot` that shows one of `changed_read` takes the image of
+// its amounts in `changes_read`
+void r2d_skeleton_sequence_posed(const R2dSkeletonSequenceCfg *args);
+
 struct R2dSkeletonSequenceCfg
 {
     const Reddo2dSkeleton *skeleton;
@@ -101,6 +105,7 @@ struct R2dSkeletonSequenceCfg
     char *text_out;
     double *amounts_out;
     Reddo2dSequence *sequence_out;
+    Reddo2dPose *pose;
 };
 
 typedef struct
@@ -115,8 +120,9 @@ typedef struct
     int (*ranged)(const R2dSkeletonSequenceCfg *args);
     int (*path)(const R2dSkeletonSequenceCfg *args);
     void (*amounts)(const R2dSkeletonSequenceCfg *args);
+    void (*posed)(const R2dSkeletonSequenceCfg *args);
 } R2dSkeletonSequenceNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonSequenceNs, images, read, rows, text, fps, number, ended, ranged, path, amounts);
+EMBED_TABLE_LAYOUT(R2dSkeletonSequenceNs, images, read, rows, text, fps, number, ended, ranged, path, amounts, posed);
 EMBED_TABLE_STORAGE R2dSkeletonSequenceNs r2d_skeleton_sequence EMBED_UNUSED = {
     .images = r2d_skeleton_sequence_images,
     .read = r2d_skeleton_sequence_read,
@@ -128,6 +134,7 @@ EMBED_TABLE_STORAGE R2dSkeletonSequenceNs r2d_skeleton_sequence EMBED_UNUSED = {
     .ranged = r2d_skeleton_sequence_ranged,
     .path = r2d_skeleton_sequence_path,
     .amounts = r2d_skeleton_sequence_amounts,
+    .posed = r2d_skeleton_sequence_posed,
 };
 
 #endif

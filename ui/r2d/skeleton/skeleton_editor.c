@@ -40,6 +40,7 @@
 #include "skeleton_separate.h"
 #include "skeleton_sequence.h"
 #include "skeleton_sheet_view.h"
+#include "skeleton_skin_copy.h"
 #include "skeleton_skin_link.h"
 #include "skeleton_slot_order.h"
 #include "skeleton_sorted.h"
@@ -2546,7 +2547,6 @@ static void skeleton_editor_bone_released(void)
 // the digits of a color, and the bytes of its word with the alpha and its end
 #define COLOR_DIGITS 6u
 #define COLOR_DIGITS_ALPHA 8u
-#define COLOR_BYTES 16u
 
 // The open pane, one of R2D_SKELETON_BONE_PANE_*, and the color of the picker. Then come the part that a press holds,
 // REDDO2D_NONE for none, and whether the drag wrote the text
@@ -2586,9 +2586,8 @@ static int color_picking(void)
 static void color_digits(unsigned int color, unsigned int alpha, char *text)
 {
     const int alphas = color_alphas();
-    VerbaLinea line = mmgr_line_over(text, R2D_SKELETON_FIELD_BYTES);
-    mmgr_line_hex(&line, alphas ? ((color << 8u) | alpha) : color, skeleton_editor_bone_color_digits());
-    (void)mmgr_line_finish(&line);
+    EMBED_CALL(r2d_skeleton_color.digits, R2dSkeletonColorCfg, .color = alphas ? ((color << 8u) | alpha) : color,
+               .count = skeleton_editor_bone_color_digits(), .text_out = text);
 }
 
 // The color 0xRRGGBB and the alpha `alpha` given to the owner of the open picker. A bone and a dark color take no alpha
@@ -2606,15 +2605,10 @@ static int color_put(unsigned int color, unsigned int alpha, unsigned int drag)
         return skeleton_editor_slot_colored(dark ? color : ((color << 8u) | alpha), dark, drag);
     }
     char digits[R2D_SKELETON_FIELD_BYTES];
-    color_digits(color, alpha, digits);
-    char word[COLOR_BYTES];
-    VerbaLinea line = mmgr_line_over(word, sizeof(word));
-    (void)mmgr_line_put_n(&line, digits, COLOR_DIGITS);
-    mmgr_line_put(&line, "ff");
-    (void)mmgr_line_finish(&line);
-    const int plain = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = "989898ff", .cap = sizeof(word));
+    EMBED_CALL(r2d_skeleton_color.digits, R2dSkeletonColorCfg, .color = (color << 8u) | 0xffu,
+               .count = COLOR_DIGITS_ALPHA, .text_out = digits);
     // the gray of Spine is the default, and has no key
-    return skeleton_editor_bone_key_put("color", plain ? NULL : word, drag);
+    return skeleton_editor_bone_key_put("color", (color == 0x989898u) ? NULL : digits, drag);
 }
 
 static void skeleton_editor_picker_shown(const R2dSkeletonBoneShown *bone, const R2dSkeletonSlotShown *slot,
@@ -2665,20 +2659,17 @@ static unsigned int skeleton_editor_bone_color_digits(void)
 
 static int skeleton_editor_bone_color_typed(const char *text, unsigned long long length)
 {
-    const unsigned long long digits =
-        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = R2D_SKELETON_COLOR_DIGITS);
-    const int alphas = (length == COLOR_DIGITS_ALPHA) && (length == skeleton_editor_bone_color_digits());
-    double number = 0.0;
-    // the length is a few digits, far inside an unsigned int
-    const StatementWord word = {.text = text, .length = (unsigned int)length};
-    if (!color_picking() || (digits != length) || !((length == COLOR_DIGITS) || alphas) ||
-        (statement_color(word, word.length, &number) != REDDO2D_READ))
+    unsigned int color = 0u;
+    const unsigned int digits = color_picking()
+                                    ? EMBED_CALL(r2d_skeleton_color.typed, R2dSkeletonColorCfg, .text = text,
+                                                 .length = length, .pick = s_color.pick, .color_out = &color)
+                                    : 0u;
+    // a picker with no alpha takes six digits
+    if ((digits == 0u) || (digits > skeleton_editor_bone_color_digits()))
     {
         return 0;
     }
-    // eight hex digits fit an unsigned int. Six digits keep the alpha
-    const unsigned int color = (unsigned int)number;
-    return color_put(alphas ? (color >> 8u) : color, alphas ? (color & 0xffu) : s_color.pick.alpha, VIEW_DRAG_NONE);
+    return color_put(color >> 8u, color & 0xffu, VIEW_DRAG_NONE);
 }
 
 void r2d_skeleton_bone_color_opened(const R2dSkeletonEditorCfg *args)
@@ -2751,20 +2742,8 @@ static void skeleton_editor_bone_color_released(void)
 // passes over the bone, and the tree still selects it. Length is a value of the setup pose, and so animate mode locks
 // it. Inherit takes keys there (skeleton_editor.c)
 
-// the bytes that a key and its value add to a statement at most
-#define BONE_KEYS_ADDS 64u
 // the places after the point of a length, as a factor
 #define BONE_KEYS_PLACES 100.0
-
-// the write of a key: its word, and the word of the value for each bone, NULL for the default
-typedef struct
-{
-    const char *key_word;
-    const char *words[REDDO2D_BONES];
-    unsigned long long picks[REDDO2D_POSE_BONE_WORDS];
-    unsigned int line;
-    R2dSkeletonRun run;
-} BoneKeysWrite;
 
 static R2dSkeletonBoneFact s_bone_keys[REDDO2D_BONES];
 static unsigned int s_bone_keys_count;
@@ -2819,8 +2798,9 @@ static unsigned int skeleton_editor_bone_lead(void)
 }
 
 // the bones of a change into `write`: the bone `lead` and each selected bone, without those that Inherit locks
-static void bone_keys_picked(BoneKeysWrite *write, unsigned int lead, int inherits)
+static void bone_keys_picked(R2dSkeletonChangeKeys *write, unsigned int lead, int inherits)
 {
+    write->count = s_bone_keys_count;
     write->line = s_skeleton_editor.head.bone_lines[lead];
     for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
     {
@@ -2830,34 +2810,12 @@ static void bone_keys_picked(BoneKeysWrite *write, unsigned int lead, int inheri
     }
 }
 
-// the statements of the bones of the write in `skeleton` as one run
-static void bone_keys_made(const Reddo2dSkeleton *skeleton, void *context)
-{
-    BoneKeysWrite *const write = (BoneKeysWrite *)context;
-    const size_t room = (size_t)write->run.length + ((size_t)skeleton->count.bones * BONE_KEYS_ADDS);
-    write->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
-    // a text that changed since the last read of the bones takes no write
-    if ((write->run.cell == NULL) || (skeleton->count.bones != s_bone_keys_count))
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(write->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_bone.keyed, Reddo2dEditCfg, .skeleton_read = skeleton, .text = write->run.text,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .length = (unsigned int)write->run.length, .vertex_picks = write->picks, .key_word = write->key_word,
-                   .words_read = write->words, .out = &out, .places_out = places);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &write->run, .places_read = places, .bytes = out.at,
-               .line = made ? write->line : 0u);
-}
-
 // The write put into the text of the view, with the cursor still on the statement of the bone on show. The rows of the
 // tree and the properties follow the text before the next bake. 1 where the text changed
-static int bone_keys_put(BoneKeysWrite *write)
+static int bone_keys_put(R2dSkeletonChangeKeys *write)
 {
     const char *const key = s_skeleton_editor.key;
-    skeleton_editor_text_used(key, bone_keys_made, write, &write->run);
+    skeleton_editor_text_used(key, r2d_skeleton_change.boned, write, &write->run);
     const unsigned int line = skeleton_editor_run_put(key, &write->run);
     if (line != 0u)
     {
@@ -2874,7 +2832,7 @@ static int skeleton_editor_bone_key_put(const char *key_word, const char *word, 
     {
         return 0;
     }
-    BoneKeysWrite write = {.key_word = key_word, .run = {.drag = drag}};
+    R2dSkeletonChangeKeys write = {.key_word = key_word, .run = {.drag = drag}};
     bone_keys_picked(&write, lead, 0);
     for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
     {
@@ -2909,7 +2867,7 @@ int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args)
         const char *const word = name ? (on ? "true" : NULL) : (on ? NULL : "false");
         return skeleton_editor_bone_key_put(name ? "name" : "select", word, VIEW_DRAG_NONE);
     }
-    BoneKeysWrite write = {.key_word = "inherit"};
+    R2dSkeletonChangeKeys write = {.key_word = "inherit"};
     bone_keys_picked(&write, lead, inherits);
     const unsigned int check = s_checks[args->at];
     unsigned int codes[REDDO2D_BONES] = {0u};
@@ -2934,7 +2892,7 @@ int r2d_skeleton_bone_keys_keyed(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    BoneKeysWrite write = {.key_word = NULL};
+    R2dSkeletonChangeKeys write = {.key_word = NULL};
     bone_keys_picked(&write, lead, 1);
     unsigned int codes[REDDO2D_BONES] = {0u};
     for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
@@ -2964,7 +2922,7 @@ static int bone_length_put(char act, float operand)
     {
         return 0;
     }
-    BoneKeysWrite write = {.key_word = "length"};
+    R2dSkeletonChangeKeys write = {.key_word = "length"};
     bone_keys_picked(&write, lead, 0);
     for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
     {
@@ -5987,9 +5945,6 @@ static const unsigned long long *skeleton_editor_deform_marks(void)
 // that no key holds (skeleton_editor.c). While Adjust is on, they change the selected keys of the bone in place
 // of that (skeleton_editor.c)
 
-// the bytes of a statement of a bone that a drag writes at most
-#define SKELETON_DRAG_LINE_BYTES 1024u
-
 // The drag that a press began: whether one holds, and whether it is a drag of the Pose tool on a chain. Then come
 // whether a write of it went to the
 // view, and the place of the press in the units of the pose. Last comes the drag of the edit
@@ -6019,19 +5974,6 @@ typedef struct
     int begun;
     int chained;
 } SkeletonDragRead;
-
-// The write of a move: the values of the bone and the bits of those that changed, and the line of the statement. Then
-// the new line, its length, and the UTF-16 units of the line that it replaces. Last, whether the line changed
-typedef struct
-{
-    const Reddo2dPoseValues *values;
-    unsigned int changed;
-    unsigned long long line;
-    char put[SKELETON_DRAG_LINE_BYTES];
-    unsigned long long length;
-    unsigned long long units;
-    int differs;
-} SkeletonDragWrite;
 
 // The pose of `skeleton` that the editor shows, in a temporary cell. The drag of the bone whose statement is at the
 // line of the read then begins from that pose, and the pose goes back
@@ -6108,33 +6050,6 @@ int r2d_skeleton_editor_grabbed(const R2dSkeletonEditorCfg *args)
 
 // the move of the pointer to the place of `args` given to what the press holds, 1 where the view changed
 static int drag_moved(const R2dSkeletonEditorCfg *args);
-
-// The statement at the line of the write found in the text of the view, and its new line written. The view takes the
-// line after the walk of its text ends
-static void drag_line_written(const EachTextLengthCfg *args)
-{
-    SkeletonDragWrite *const write = (SkeletonDragWrite *)args->context;
-    const char *const end = args->text + args->length;
-    const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = args->text,
-                                        .end = end, .lines = write->line);
-    if (from == NULL)
-    {
-        return;
-    }
-    // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
-    const unsigned int length =
-        (unsigned int)(EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = from, .end = end) - from);
-    VerbaLinea out = mmgr_line_over(write->put, sizeof(write->put));
-    if (!EMBED_CALL(reddo2d_edit.written, Reddo2dEditCfg, .text = from, .length = length, .values_read = write->values,
-                    .changed = write->changed, .out = &out))
-    {
-        return;
-    }
-    write->length = out.at;
-    write->units = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = from, .size = length);
-    write->differs = (out.at != length) ||
-                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = write->put, .other = from, .bytes = length) != 0);
-}
 
 int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
 {
@@ -6214,8 +6129,9 @@ static int drag_moved(const R2dSkeletonEditorCfg *args)
 static int skeleton_editor_line_written(const char *key, unsigned long long line, const Reddo2dPoseValues *values,
                                         unsigned int changed, unsigned int drag)
 {
-    SkeletonDragWrite write = {.values = values, .changed = changed, .line = line};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = drag_line_written, .context = &write);
+    R2dSkeletonChangeLine write = {.values = values, .changed = changed, .line = line};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = r2d_skeleton_change.stated,
+                     .context = &write);
     if (!write.differs)
     {
         return 0;
@@ -6447,42 +6363,6 @@ static int drawn_changed(const unsigned int *order, int keys)
     return 0;
 }
 
-// A new order of the setup pose: the run of the text that it changes, the order, and the line that the cursor takes
-typedef struct
-{
-    R2dSkeletonRun run;
-    const unsigned int *order;
-    unsigned int line;
-} DrawnSetup;
-
-// the `slot` statements and the keys of the draw order as one run
-static void drawn_setup_made(const Reddo2dSkeleton *skeleton, void *context)
-{
-    DrawnSetup *const setup = (DrawnSetup *)context;
-    // a text that changed since the last read of the tree takes no write
-    if (skeleton->count.slots != s_drawn.slots)
-    {
-        return;
-    }
-    // the last line can have no line end, and each `slot` statement takes one
-    const size_t room = (size_t)setup->run.length +
-                        EMBED_CALL(r2d_skeleton_slot_order.room, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton) +
-                        1u;
-    setup->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
-    if (setup->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(setup->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made = EMBED_CALL(reddo2d_dopesheet.reordered, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
-                                .order_read = setup->order, .text = setup->run.text,
-                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .length = (unsigned int)setup->run.length, .out = &out, .lines_out = places);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &setup->run, .places_read = places, .bytes = out.at,
-               .line = made ? setup->line : 0u);
-}
-
 // The `slot` `slot` moved to the place `place` of the draw order, 0 for the back. The others keep their order. 1 where
 // the text changed
 static int drawn_moved(unsigned int slot, unsigned int place)
@@ -6503,12 +6383,13 @@ static int drawn_moved(unsigned int slot, unsigned int place)
     // and thus its statement goes to the line of the `slot` at the new place
     const unsigned int own =
         (editor->slot_picked != REDDO2D_NONE) ? (s_drawn.row + s_drawn.slots - place) : editor->attachment_row;
-    DrawnSetup setup = {.order = order, .line = (own < editor->rows) ? editor->tree[own].line : 0u};
+    R2dSkeletonChangeDrawn setup = {
+        .slots = s_drawn.slots, .order = order, .line = (own < editor->rows) ? editor->tree[own].line : 0u};
     if (setup.line == 0u)
     {
         return 0;
     }
-    skeleton_editor_text_used(editor->key, drawn_setup_made, &setup, &setup.run);
+    skeleton_editor_text_used(editor->key, r2d_skeleton_change.drawn, &setup, &setup.run);
     const unsigned int line = skeleton_editor_run_put(editor->key, &setup.run);
     if (line == 0u)
     {
@@ -6592,51 +6473,6 @@ int r2d_skeleton_draw_order_keyed(const R2dSkeletonEditorCfg *args)
 // for a skin with deform keys. Rename attachments shows for a skin with an image. The options that are on stay on for
 // the next skin. OK puts the new skin into the text as one step of undo (edit_duplicate.c), and Cancel closes the pane
 
-// the bytes that a copied statement adds at most, past its own bytes: three names, a number and the words between them
-#define DUPLICATE_ADDS ((3u * REDDO2D_CHAIN_BYTES) + 64u)
-
-// the read of a duplicate: the run of the text that it changes, and the name of the new skin
-typedef struct
-{
-    R2dSkeletonRun run;
-    char name[REDDO2D_CHAIN_BYTES];
-} DuplicateRead;
-
-// the place of the picked skin in `skeleton`, REDDO2D_NONE where no skin has its name
-static unsigned int duplicate_skin_found(const Reddo2dSkeleton *skeleton)
-{
-    const char *const name = s_skeleton_editor.skin_picked;
-    const unsigned int found = (name[0] != '\0') ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                                              .skeleton_read = skeleton, .name = name)
-                                                 : REDDO2D_NONE;
-    return ((found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_SKIN))
-               ? REDDO2D_SKELETON_INDEX(found)
-               : REDDO2D_NONE;
-}
-
-// the options that the picked skin of `skeleton` has a use for, into the bits at `context`
-static void duplicate_offers_read(const Reddo2dSkeleton *skeleton, void *context)
-{
-    const unsigned int skin = duplicate_skin_found(skeleton);
-    unsigned int offers = 0u;
-    for (unsigned int at = 0u; (skin != REDDO2D_NONE) && (at < skeleton->count.attachments); at += 1u)
-    {
-        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-        const int mesh = attachment->type == REDDO2D_ATTACHMENT_MESH;
-        const int imaged = mesh || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ||
-                           ((attachment->type == REDDO2D_ATTACHMENT_REGION) && (attachment->shapes == 0u));
-        const int held = attachment->skin == skin;
-        offers |= (held && mesh) ? (REDDO2D_DUPLICATE_LINKED | REDDO2D_DUPLICATE_INHERIT) : 0u;
-        offers |= (held && imaged) ? REDDO2D_DUPLICATE_RENAME : 0u;
-    }
-    for (unsigned int at = 0u; (skin != REDDO2D_NONE) && (at < skeleton->count.keys); at += 1u)
-    {
-        const Reddo2dKey *const key = &skeleton->keys[at];
-        offers |= (REDDO2D_TIMELINE_ATTACHED(key->timeline) && (key->skin == skin)) ? REDDO2D_DUPLICATE_KEYS : 0u;
-    }
-    *(unsigned int *)context = offers;
-}
-
 static unsigned int skeleton_editor_duplicate_offers(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -6652,8 +6488,9 @@ int r2d_skeleton_duplicate_opened(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    editor->duplicate_offers = 0u;
-    skeleton_editor_text_used(args->key, duplicate_offers_read, &editor->duplicate_offers, NULL);
+    R2dSkeletonSkinCopy copy = {.skin = editor->skin_picked};
+    skeleton_editor_text_used(args->key, r2d_skeleton_skin_copy.offered, &copy, NULL);
+    editor->duplicate_offers = copy.options;
     editor->duplicate_open = 1;
     return 1;
 }
@@ -6694,38 +6531,6 @@ static unsigned int skeleton_editor_run_put(const char *key, R2dSkeletonRun *run
     return taken ? run->line : 0u;
 }
 
-// The change of the duplicate of `skeleton` into a cell of the temporary tier. A copied statement is a statement of the
-// text with new names. Thus the text twice, with the names of each copy, bounds the change
-static void duplicate_made(const Reddo2dSkeleton *skeleton, void *context)
-{
-    DuplicateRead *const read = (DuplicateRead *)context;
-    const unsigned int skin = duplicate_skin_found(skeleton);
-    const unsigned int options = s_skeleton_editor.duplicate_options & skeleton_editor_duplicate_offers();
-    if (skin == REDDO2D_NONE)
-    {
-        return;
-    }
-    const size_t keys = ((options & REDDO2D_DUPLICATE_KEYS) != 0u) ? skeleton->count.keys : 0u;
-    // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
-    const size_t room =
-        (2u * (size_t)read->run.length) + (((size_t)skeleton->count.attachments + keys + 2u) * DUPLICATE_ADDS);
-    read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
-    if (read->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(read->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    unsigned int line = 0u;
-    const int made = EMBED_CALL(reddo2d_edit.skin_duplicated, Reddo2dEditCfg, .skeleton_read = skeleton,
-                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .text = read->run.text, .length = (unsigned int)read->run.length, .skin = skin,
-                                .options = options, .out = &out, .places_out = places, .lines_out = &line,
-                                .name_out = read->name, .owner = g_skeleton_owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-               .line = made ? line : 0u);
-}
-
 unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -6734,8 +6539,9 @@ unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args)
         return 0u;
     }
     editor->duplicate_open = 0;
-    DuplicateRead read = {.run = {.line = 0u}};
-    skeleton_editor_text_used(args->key, duplicate_made, &read, &read.run);
+    R2dSkeletonSkinCopy read = {.skin = editor->skin_picked,
+                                .options = editor->duplicate_options & skeleton_editor_duplicate_offers()};
+    skeleton_editor_text_used(args->key, r2d_skeleton_skin_copy.made, &read, &read.run);
     const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
     if (line != 0u)
     {
@@ -11385,18 +11191,12 @@ static unsigned int origin_vertex(float x, float y, float grip, float *place)
 {
     unsigned int count = 0u;
     const float *const places = origin_vertices(&count);
-    float nearest = grip * grip;
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int vertex = 0u; vertex < count; vertex += 1u)
+    const unsigned int found = EMBED_CALL(reddo2d_mesh_place.nearest, Reddo2dMeshPlaceCfg, .places_read = places,
+                                          .count = count, .x = x, .y = y, .grip = grip);
+    if (found != REDDO2D_NONE)
     {
-        const float across = places[2u * vertex] - x;
-        const float down = places[(2u * vertex) + 1u] - y;
-        const float far = (across * across) + (down * down);
-        const int nearer = far <= nearest;
-        place[0] = nearer ? places[2u * vertex] : place[0];
-        place[1] = nearer ? places[(2u * vertex) + 1u] : place[1];
-        nearest = nearer ? far : nearest;
-        found = nearer ? vertex : found;
+        place[0] = places[2u * found];
+        place[1] = places[(2u * found) + 1u];
     }
     return found;
 }
@@ -16107,25 +15907,8 @@ static void skeleton_editor_sequence_keyed(int written)
 
 static void skeleton_editor_sequence_posed(Reddo2dPose *pose)
 {
-    const Reddo2dSkeleton *const skeleton = pose->skeleton;
-    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
-    {
-        const unsigned int at = pose->slots[slot].attachment;
-        const unsigned int images = (at < skeleton->count.attachments)
-                                        ? EMBED_CALL(r2d_skeleton_sequence.images, R2dSkeletonSequenceCfg,
-                                                     .attachment = &skeleton->attachments[at])
-                                        : 0u;
-        const unsigned int keyer =
-            (images != 0u) ? EMBED_CALL(r2d_skeleton_deform.keyer, R2dSkeletonDeformCfg, .skeleton = skeleton, .at = at)
-                           : REDDO2D_NONE;
-        if (EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = s_sequence.changed,
-                       .words = R2D_SKELETON_DEFORM_WORDS, .at = keyer))
-        {
-            pose->slots[slot].sequence =
-                EMBED_CALL(reddo2d_sequence.image, Reddo2dSequenceCfg, .amounts_read = s_sequence.change[keyer],
-                           .passed = 0.0, .images = images);
-        }
-    }
+    EMBED_CALL(r2d_skeleton_sequence.posed, R2dSkeletonSequenceCfg, .pose = pose, .changed_read = s_sequence.changed,
+               .changes_read = s_sequence.change);
 }
 
 static int skeleton_editor_sequence_put(const R2dSkeletonKeyPutCfg *put)
@@ -17819,9 +17602,8 @@ static int skeleton_editor_slot_colored(unsigned int color, int dark, unsigned i
     if (!shown.locked)
     {
         char word[R2D_SKELETON_FIELD_BYTES];
-        VerbaLinea line = mmgr_line_over(word, sizeof(word));
-        mmgr_line_hex(&line, color, dark ? 6u : 8u);
-        (void)mmgr_line_finish(&line);
+        EMBED_CALL(r2d_skeleton_color.digits, R2dSkeletonColorCfg, .color = color,
+                   .count = dark ? COLOR_DIGITS : COLOR_DIGITS_ALPHA, .text_out = word);
         // white with a whole alpha is the default, and has no key. A dark color says that Tint Black is on, and stays
         return slot_written(dark ? "dark" : "color", (!dark && (color == 0xffffffffu)) ? NULL : word, drag);
     }
@@ -17871,37 +17653,17 @@ typedef struct
 } SkeletonTint;
 static SkeletonTint s_tint = {.picker = {.held = REDDO2D_NONE}, .channel = R2D_SKELETON_TINT_BRIGHTNESS};
 
-// The write of the colors: the word of each `slot`, NULL for the default, and the bits of the slots
-typedef struct
-{
-    const char *words[REDDO2D_SLOTS];
-    unsigned long long picks[R2D_SKELETON_SLOT_WORDS];
-    R2dSkeletonRun run;
-} TintWrite;
-static char s_tint_words[REDDO2D_SLOTS][COLOR_BYTES];
+static char s_tint_words[REDDO2D_SLOTS][R2D_SKELETON_FIELD_BYTES];
 
 // The bits of the selected slots into `picks`, with the `slot` of each selected attachment. The answer is the first
 // `slot`, or REDDO2D_NONE
 static unsigned int tint_picked(unsigned long long *picks)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = picks, .val = 0,
-               .bytes = R2D_SKELETON_SLOT_WORDS * sizeof(unsigned long long));
     unsigned int count = 0u;
     unsigned int *const nodes = tree_nodes_taken(&count);
-    unsigned int lead = REDDO2D_NONE;
-    for (unsigned int at = 0u; (nodes != NULL) && (at < count); at += 1u)
-    {
-        const unsigned int kind = REDDO2D_SKELETON_KIND(nodes[at]);
-        const unsigned int place = REDDO2D_SKELETON_INDEX(nodes[at]);
-        const unsigned int owner =
-            ((kind == REDDO2D_NODE_ATTACHMENT) && (place < REDDO2D_ATTACHMENTS)) ? s_slot.owners[place] : REDDO2D_NONE;
-        const unsigned int slot = (kind == REDDO2D_SKELETON_SLOT) ? place : owner;
-        if (slot < s_slot.count)
-        {
-            picks[slot / 64u] |= 1ULL << (slot % 64u);
-            lead = (lead == REDDO2D_NONE) ? slot : lead;
-        }
-    }
+    const unsigned int lead = EMBED_CALL(r2d_skeleton_tree_find.slotted, R2dSkeletonTreeFindCfg, .nodes_read = nodes,
+                                         .count = (nodes != NULL) ? count : 0u, .places_read = s_slot.owners,
+                                         .slots = s_slot.count, .bits_out = picks, .words = R2D_SKELETON_SLOT_WORDS);
     if (nodes != NULL)
     {
         g_platform_guard->buf_release(nodes, g_skeleton_owner);
@@ -17943,36 +17705,13 @@ static R2dSkeletonTintShown skeleton_editor_tint_shown(void)
     return shown;
 }
 
-// the statements of the slots of the write in `skeleton` as one run
-static void tint_made(const Reddo2dSkeleton *skeleton, void *context)
-{
-    TintWrite *const write = (TintWrite *)context;
-    const size_t room = (size_t)write->run.length + ((size_t)skeleton->count.slots * BONE_KEYS_ADDS);
-    // a text that changed since the last read of the slots takes no write
-    write->run.cell =
-        (skeleton->count.slots == s_slot.count) ? g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner) : NULL;
-    if (write->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(write->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_slots.keyed, Reddo2dEditCfg, .skeleton_read = skeleton, .text = write->run.text,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .length = (unsigned int)write->run.length, .vertex_picks = write->picks, .key_word = "color",
-                   .words_read = write->words, .out = &out, .places_out = places);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &write->run, .places_read = places, .bytes = out.at,
-               .line = made ? places[0] : 0u);
-}
-
 // The parts `parts` of the color `color`, 0xRRGGBBAA, put on each selected `slot`. `drag` is the step of undo. 1 where
 // the text changed
 static int tint_put(unsigned int parts, unsigned int color, unsigned int drag)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
     const int sets = editor->mode == R2D_SKELETON_EDITOR_SETUP;
-    TintWrite write = {.run = {.drag = drag}};
+    R2dSkeletonChangeKeys write = {.run = {.drag = drag}, .count = s_slot.count, .key_word = "color"};
     if ((parts == 0u) || (!sets && !skeleton_editor_inherit_animates()) || (tint_picked(write.picks) == REDDO2D_NONE))
     {
         return 0;
@@ -17999,13 +17738,12 @@ static int tint_put(unsigned int parts, unsigned int color, unsigned int drag)
                             keys);
             continue;
         }
-        VerbaLinea line = mmgr_line_over(s_tint_words[slot], COLOR_BYTES);
-        mmgr_line_hex(&line, own, COLOR_DIGITS_ALPHA);
-        (void)mmgr_line_finish(&line);
+        EMBED_CALL(r2d_skeleton_color.digits, R2dSkeletonColorCfg, .color = own, .count = COLOR_DIGITS_ALPHA,
+                   .text_out = s_tint_words[slot]);
         // white with a whole alpha is the default, and has no key
         write.words[slot] = (own != 0xffffffffu) ? s_tint_words[slot] : NULL;
     }
-    return sets ? skeleton_editor_run_stayed(editor->key, &write.run, tint_made, &write)
+    return sets ? skeleton_editor_run_stayed(editor->key, &write.run, r2d_skeleton_change.slotted, &write)
                 : slot_changes_shown(keys, drag);
 }
 
@@ -18102,20 +17840,15 @@ static int skeleton_editor_tint_typed(unsigned int field, const char *text, unsi
                            asked / EMBED_CALL(r2d_skeleton_color.most, R2dSkeletonColorCfg, .field = field), 1.0f));
         return tint_picker_put(before, VIEW_DRAG_NONE);
     }
-    double number = 0.0;
-    // the length is a few digits, far inside an unsigned int
-    const StatementWord word = {.text = text, .length = (unsigned int)length};
-    if (((length != COLOR_DIGITS) && (length != COLOR_DIGITS_ALPHA)) ||
-        (statement_color(word, word.length, &number) != REDDO2D_READ))
+    unsigned int color = 0u;
+    if (EMBED_CALL(r2d_skeleton_color.typed, R2dSkeletonColorCfg, .text = text, .length = length,
+                   .pick = s_tint.picker.pick, .color_out = &color) == 0u)
     {
         return 0;
     }
-    // eight hex digits fit an unsigned int. Six digits keep the alpha
-    const unsigned int color = (unsigned int)number;
-    const int alphas = length == COLOR_DIGITS_ALPHA;
-    s_tint.picker.pick = EMBED_CALL(r2d_skeleton_color.picked, R2dSkeletonColorCfg, .pick = s_tint.picker.pick,
-                                    .color = alphas ? (color >> 8u) : color);
-    s_tint.picker.pick.alpha = alphas ? (color & 0xffu) : s_tint.picker.pick.alpha;
+    s_tint.picker.pick =
+        EMBED_CALL(r2d_skeleton_color.picked, R2dSkeletonColorCfg, .pick = s_tint.picker.pick, .color = color >> 8u);
+    s_tint.picker.pick.alpha = color & 0xffu;
     return tint_picker_put(before, VIEW_DRAG_NONE);
 }
 
@@ -19603,16 +19336,8 @@ int r2d_skeleton_vertices_alike(const R2dSkeletonEditorCfg *args)
     {
         count = (editor->outlines[at].slot == slot) ? editor->outlines[at].count : count;
     }
-    // the words turn where the vertex has no mark, and a bit past the last vertex stays 0
-    const int deformed = ((marks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
-    const unsigned long long turn = deformed ? 0ULL : ~0ULL;
-    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
-    {
-        const unsigned int before = word * 64u;
-        const unsigned int left = (count > before) ? (count - before) : 0u;
-        const unsigned long long own = (left >= 64u) ? ~0ULL : ((1ULL << left) - 1ULL);
-        editor->vertex_picks[word] = (marks[word] ^ turn) & own;
-    }
+    EMBED_CALL(r2d_skeleton_bits.alike, R2dSkeletonBitsCfg, .bits_read = marks, .words = REDDO2D_EDIT_VERTEX_WORDS,
+               .at = vertex, .count = count, .bits = editor->vertex_picks);
     skeleton_editor_order_followed();
     return 1;
 }

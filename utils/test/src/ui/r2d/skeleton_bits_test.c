@@ -54,6 +54,18 @@ static void changes_checked(void)
     cli_check((changed[0] == 5ULL) && (keying[0] == 0ULL), "a change stays where no key goes into the text");
 }
 
+static void alike_checked(void)
+{
+    const unsigned long long marks[2] = {5ULL, 1ULL};
+    unsigned long long picks[2] = {~0ULL, ~0ULL};
+    EMBED_CALL(r2d_skeleton_bits.alike, R2dSkeletonBitsCfg, .bits_read = marks, .words = 2u, .at = 2u, .count = 66u,
+               .bits = picks);
+    cli_check((picks[0] == 5ULL) && (picks[1] == 1ULL), "a record of the set gives the set");
+    EMBED_CALL(r2d_skeleton_bits.alike, R2dSkeletonBitsCfg, .bits_read = marks, .words = 2u, .at = 1u, .count = 66u,
+               .bits = picks);
+    cli_check((picks[0] == ~5ULL) && (picks[1] == 2ULL), "a record out of the set gives the others under the count");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -61,5 +73,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(1u << 26u);
     sets_checked();
     changes_checked();
+    alike_checked();
     return cli_on_check();
 }
