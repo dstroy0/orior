@@ -1477,7 +1477,7 @@ static void r2d_chrome_ticked(const R2dCfg *args)
     }
     r2d_menus_ticked(args);
     // the paint of the lattice that ended, shown
-    r2d->owed = EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &r2d->chrome.background_fill) || r2d->owed;
+    r2d->owed = EMBED_CALL(gui_chrome_ground_table.shown, GuiChromeCfg, .chrome = &r2d->chrome) || r2d->owed;
     const unsigned int bits =
         EMBED_CALL(gui_chrome.tick, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .icons = &r2d->icons,
                    .palette = r2d->palette, .menubar = &r2d->menubar, .buttons_more_read = NULL,

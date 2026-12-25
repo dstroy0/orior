@@ -9,16 +9,17 @@
 #include "../../../includes/window/window_calls.h"
 #include "window_ground.h"
 
-// The base that the last whole frame put down, and whether it holds that base. A frame of changes alone copies its part
-// of the base from there, because the lattice and the grounds change only with a whole frame. A program has one
-// chrome. Each call of this file reads and writes the base
+// The lattice's ground under the base. Then the base that the last whole frame put down, and whether it holds that
+// base. A frame of changes alone copies its part of the base from there, because the lattice and the grounds change
+// only with a whole frame. A program has one chrome. Each call of this file reads and writes them
 typedef struct
 {
-    Raster raster;
-    int whole;
-} ChromeBase;
+    Background ground;
+    Raster base_kept;
+    int base_whole;
+} ChromeState;
 
-static ChromeBase s_chrome_base;
+static ChromeState s_chrome;
 
 // The chrome of a call, the raster that it draws on and the part of the raster that the call copies
 typedef struct
@@ -32,7 +33,7 @@ typedef struct
 // The ground's raster where it has the size of `raster`, else NULL. The base then takes the deep color
 EMBED_INLINE const Raster *chrome_ground_read(const ChromeCtx *args)
 {
-    const Raster *const ground = &args->chrome_read->background_fill.raster;
+    const Raster *const ground = &s_chrome.ground.raster;
     if ((ground->pixels == NULL) || (ground->width != args->raster->width) || (ground->height != args->raster->height))
     {
         return NULL;
@@ -43,8 +44,8 @@ EMBED_INLINE const Raster *chrome_ground_read(const ChromeCtx *args)
 // whether the chrome keeps a whole base at the size of `raster`
 EMBED_INLINE int chrome_retained_fits(const ChromeCtx *args)
 {
-    const Raster *const retained = &s_chrome_base.raster;
-    return s_chrome_base.whole && (retained->pixels != NULL) && (retained->width == args->raster->width) &&
+    const Raster *const retained = &s_chrome.base_kept;
+    return s_chrome.base_whole && (retained->pixels != NULL) && (retained->width == args->raster->width) &&
            (retained->height == args->raster->height);
 }
 
@@ -52,7 +53,7 @@ EMBED_INLINE int chrome_retained_fits(const ChromeCtx *args)
 // size, and its sides are not negative
 EMBED_INLINE void chrome_base_copy(const ChromeCtx *args)
 {
-    const Raster *const retained = &s_chrome_base.raster;
+    const Raster *const retained = &s_chrome.base_kept;
     Raster *const raster = args->raster;
     const Rect part = args->part;
     for (int y = part.y; y < part.y + part.height; y += 1)
@@ -68,8 +69,8 @@ EMBED_INLINE void chrome_base_copy(const ChromeCtx *args)
 EMBED_INLINE void chrome_base_retain(const ChromeCtx *args)
 {
     const Raster *const raster = args->raster;
-    Raster *const retained = &s_chrome_base.raster;
-    s_chrome_base.whole = 0;
+    Raster *const retained = &s_chrome.base_kept;
+    s_chrome.base_whole = 0;
     if ((retained->pixels == NULL) || (retained->width != raster->width) || (retained->height != raster->height))
     {
         retained->pixels = NULL;
@@ -83,7 +84,7 @@ EMBED_INLINE void chrome_base_retain(const ChromeCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = retained->pixels,
                             .src = raster->pixels,
                             .bytes = (embed_word)raster->width * raster->height * sizeof(Color)});
-    s_chrome_base.whole = 1;
+    s_chrome.base_whole = 1;
 }
 
 // whether a bead of the strip, the bar, the controls or `buttons_more_read` moves at `time_ms`
@@ -124,7 +125,7 @@ int gui_chrome_begin(const GuiChromeCfg *args)
     EMBED_CALL(autohide_still_table.init, AutohideStillCfg, .claim = &chrome->claim, .now_ms = args->time_ms);
     EMBED_CALL(wordmark_still_table.init, WordmarkStillCfg, .wordmark = &chrome->wordmark);
     chrome->pressed = HIT_CLIENT;
-    return EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &chrome->background_fill,
+    return EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &s_chrome.ground,
                       .now_ms = args->time_ms);
 }
 
@@ -132,7 +133,7 @@ void gui_chrome_end(const GuiChromeCfg *args)
 {
     GuiChrome *const chrome = args->chrome;
     // no paint draws into the ground as the chrome lets its rasters go
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &chrome->background_fill);
+    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_chrome.ground);
     chrome->wordmark.flight_first = NULL;
     chrome->wordmark.flight_span = NULL;
     chrome->wordmark.flight_cover = NULL;
@@ -147,12 +148,12 @@ void gui_chrome_end(const GuiChromeCfg *args)
     chrome->wordmark.positioned_width = 0u;
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &chrome->top_menu_buttons);
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &chrome->controls_buttons);
-    EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &chrome->background_fill,
-               .now_ms = args->time_ms);
+    EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &s_chrome.ground, .now_ms = args->time_ms);
     chrome->stages.stage = NULL;
     chrome->stages.count = 0u;
     chrome->stage = NULL;
-    s_chrome_base = (ChromeBase){0};
+    s_chrome.base_kept = (Raster){0};
+    s_chrome.base_whole = 0;
     chrome->base.tile_red_blue = NULL;
     chrome->base.tile_green = NULL;
     chrome->base.tile_remainder = NULL;
@@ -178,11 +179,11 @@ int gui_chrome_resized(const GuiChromeCfg *args)
     EMBED_CALL(base_width.resize, BaseWidthCfg, .base = &chrome->base,
                .width = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = args->width),
                .height = args->height);
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &chrome->background_fill);
-    const int positioned = EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = args->time_ms,
-                                      .background_fill = &chrome->background_fill, .raster = args->ground,
-                                      .raster_next = args->ground_next, .width = args->width, .height = args->height,
-                                      .scale = args->scale, .palette = args->palette);
+    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_chrome.ground);
+    const int positioned =
+        EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = args->time_ms,
+                   .background_fill = &s_chrome.ground, .raster = args->ground, .raster_next = args->ground_next,
+                   .width = args->width, .height = args->height, .scale = args->scale, .palette = args->palette);
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = args->frame, .width = args->width, .height = args->height,
                .scale = args->scale);
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = args->frame,
@@ -333,7 +334,7 @@ void gui_chrome_motion(const GuiChromeCfg *args)
                .now_ms = args->time_ms);
     EMBED_CALL(wordmark_still_table.still, WordmarkStillCfg, .wordmark = &chrome->wordmark,
                .still = chrome->motion_still);
-    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &chrome->background_fill,
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &s_chrome.ground,
                .paused = chrome->motion_still || chrome->off_screen || chrome->lattice_frozen, .now_ms = args->time_ms);
     if (chrome->stage != NULL)
     {
@@ -345,8 +346,14 @@ void gui_chrome_shown(const GuiChromeCfg *args)
 {
     GuiChrome *const chrome = args->chrome;
     chrome->off_screen = !args->on;
-    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &chrome->background_fill,
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &s_chrome.ground,
                .paused = !args->on || chrome->motion_still || chrome->lattice_frozen, .now_ms = args->time_ms);
+}
+
+int gui_chrome_ground_shown(const GuiChromeCfg *args)
+{
+    (void)args;
+    return EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &s_chrome.ground);
 }
 
 unsigned int gui_chrome_tick(const GuiChromeCfg *args)
@@ -384,7 +391,7 @@ unsigned int gui_chrome_tick(const GuiChromeCfg *args)
         bits |= GUI_CHROME_OWED;
     }
     // the ground where its loop shows a change
-    if (EMBED_CALL(gui_ground.tick, GuiGroundCfg, .ground = &chrome->background_fill, .palette = args->palette))
+    if (EMBED_CALL(gui_ground.tick, GuiGroundCfg, .ground = &s_chrome.ground, .palette = args->palette))
     {
         bits |= GUI_CHROME_OWED;
     }
@@ -413,7 +420,7 @@ void gui_chrome_deadlines(const GuiChromeCfg *args)
                                           ? args->time_ms + GUI_STAGE_MS
                                           : 0ULL;
     deadline[GUI_CHROME_WAKE_GROUND] = EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
-                                                  .background_fill = &chrome->background_fill, .now_ms = args->time_ms);
+                                                  .background_fill = &s_chrome.ground, .now_ms = args->time_ms);
     deadline[GUI_CHROME_WAKE_WORDMARK] = EMBED_CALL(wordmark_reads.next_deadline_ms, WordmarkReadCfg,
                                                     .wordmark_read = &chrome->wordmark, .now_ms = args->time_ms);
     deadline[GUI_CHROME_WAKE_SIDES] = EMBED_CALL(window_sides.next_deadline_ms, SidesCfg, .sides_read = &chrome->sides);

@@ -6757,7 +6757,7 @@ static void window_ground_step(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     window->pending =
-        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->chrome.background_fill) || window->pending;
+        EMBED_CALL(gui_chrome_ground_table.shown, GuiChromeCfg, .chrome = &window->chrome) || window->pending;
     EMBED_CALL(gui_preferences_view.shown, GuiPreferencesViewCfg, .view = &window->preferences_view);
     EMBED_CALL(gui_dialog_window.shown, DialogWindowCfg);
 }

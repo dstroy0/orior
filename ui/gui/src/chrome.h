@@ -23,8 +23,8 @@
 
 typedef struct GuiChromeCfg GuiChromeCfg;
 
-// The chrome. It holds the base every frame starts from and the ground under it. chrome.c keeps the base that the
-// last whole frame put down.
+// The chrome. It holds the base every frame starts from. chrome.c keeps the lattice's ground under it and the base
+// that the last whole frame put down.
 //
 // Then the claim, and whether its slides or the beads ran at the last tick. Then the stages of the movement, the stage
 // on show, NULL at rest, and whether the next layout sets out the stages again. Then the strip, the side pane and the
@@ -41,7 +41,6 @@ typedef struct GuiChromeCfg GuiChromeCfg;
 typedef struct
 {
     Base base;
-    Background background_fill;
     Autohide claim;
     int autohide_moving;
     int buttons_moving;
@@ -109,6 +108,8 @@ int gui_chrome_over(const GuiChromeCfg *args);
 void gui_chrome_motion(const GuiChromeCfg *args);
 // the window on the screen where `on` is 1, and off it where 0: the lattice's clock stands still while it is off
 void gui_chrome_shown(const GuiChromeCfg *args);
+// The paint of the lattice's ground shown where it ended. 1 where it showed, and the window then owes a frame
+int gui_chrome_ground_shown(const GuiChromeCfg *args);
 // One tick at the menu's state `menu_open`: the claim, the side's waits, the wordmark, the ground and the beads. The
 // beads of `buttons_more_read` move with those of the chrome. The bits of GUI_CHROME_OWED and the rest
 unsigned int gui_chrome_tick(const GuiChromeCfg *args);
@@ -240,6 +241,15 @@ EMBED_TABLE_STORAGE GuiChromeNs gui_chrome EMBED_UNUSED = {
     .move = gui_chrome_move,
     .leave = gui_chrome_leave,
     .release = gui_chrome_release,
+};
+
+typedef struct
+{
+    int (*shown)(const GuiChromeCfg *args);
+} GuiChromeGroundNs;
+EMBED_TABLE_LAYOUT(GuiChromeGroundNs, shown);
+EMBED_TABLE_STORAGE GuiChromeGroundNs gui_chrome_ground_table EMBED_UNUSED = {
+    .shown = gui_chrome_ground_shown,
 };
 
 #endif
