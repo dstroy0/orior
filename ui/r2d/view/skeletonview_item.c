@@ -40,7 +40,7 @@ unsigned int skeletonview_item_held(const SkeletonviewCtx *args)
 
 int skeletonview_item_dragged(const SkeletonviewCtx *args)
 {
-    const int row = (args->laid->row > 0) ? args->laid->row : 1;
+    const int row = (args->laid->foot_row > 0) ? args->laid->foot_row : 1;
     // a place in the view is a few thousand pixels, far inside a float
     return EMBED_CALL(r2d_skeleton_rows.dragged, R2dSkeletonEditorCfg,
                       .row_place = (float)(args->work->y - args->laid->names.y) / (float)row);

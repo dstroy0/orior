@@ -39,8 +39,11 @@ typedef struct GuiPreferencesViewCfg GuiPreferencesViewCfg;
 //
 // `colored` takes the color of `change` where the program keeps the colors of its own theme, and gives 1. `tokened`
 // takes the color `color` of the token `name` of the plugin `key`. `switched` gives 1 where the switch `key` is on with
-// no saved value. Each of the three is NULL where the program has no use for it. Last comes the command that opens
-// Preferences
+// no saved value.
+//
+// `ranged` gives 1 where the count `key` has a range. It puts the ends of the range into the row
+// `row_out`, and into `percent_out` the value that the count starts with. Each of the four is NULL where the program
+// has no use for it. Last comes the command that opens Preferences
 typedef struct
 {
     void (*applied)(const GuiPreferencesViewCfg *args);
@@ -49,6 +52,7 @@ typedef struct
     int (*colored)(const GuiPreferencesViewCfg *args);
     void (*tokened)(const GuiPreferencesViewCfg *args);
     int (*switched)(const GuiPreferencesViewCfg *args);
+    int (*ranged)(const GuiPreferencesViewCfg *args);
     const char *command;
 } GuiPreferencesProgram;
 
@@ -89,6 +93,7 @@ struct GuiPreferencesViewCfg
     unsigned int step;
     unsigned int percent;
     unsigned int *percent_out;
+    GuiPreferenceRow *row_out;
     int on;
     Color color;
     const CommandLineItem *item;

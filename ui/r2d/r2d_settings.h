@@ -73,6 +73,12 @@ unsigned int r2d_spine_states(void);
 // the view setting whose key is `key`, and R2D_SKELETON_SETTINGS where none is
 unsigned int r2d_spine_setting(const char *key);
 
+// the setting that is a number whose key is `key`, R2D_SKELETON_SIZE_*, and R2D_SKELETON_SIZES where none is
+unsigned int r2d_spine_number(const char *key);
+
+// The range of the count `key`, where it is a setting of the skeleton editor. 1 where it is
+int r2d_preferences_ranged(const GuiPreferencesViewCfg *args);
+
 // the number of the state `at` of the play now
 unsigned int r2d_play_state(unsigned int at);
 

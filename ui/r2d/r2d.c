@@ -54,6 +54,7 @@
 #include "r2d_started.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
+#include "skeleton/skeleton_size.h"
 #include "view/gameview.h"
 #include "view/gameview_play.h"
 #include "view/projectview.h"
@@ -2231,6 +2232,26 @@ static int r2d_play_applied(const char *key, const char *value)
     return 1;
 }
 
+// The number of the skeleton editor taken from the setting `key`. 1 where the key names one, or 0
+static int r2d_number_applied(const char *key, const char *value)
+{
+    const unsigned int at = r2d_spine_number(key);
+    if (at == R2D_SKELETON_SIZES)
+    {
+        return 0;
+    }
+    const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 8ULL);
+    unsigned long long end = 0ULL;
+    const unsigned long long number =
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = value, .at = 0ULL, .size = size, .end = &end);
+    if ((size != 0ULL) && (size <= 5ULL) && (end == size))
+    {
+        // no more than five digits, far inside an unsigned int
+        EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = at, .value = (unsigned int)number);
+    }
+    return 1;
+}
+
 static void r2d_preferences_play_saved(void)
 {
     for (unsigned int at = 0u; at < R2D_PLAY_STATES; at += 1u)
@@ -2296,7 +2317,8 @@ static void r2d_preferences_applied(const GuiPreferencesViewCfg *args)
         EMBED_CALL(r2d_preferences_layout, GuiPreferencesViewCfg, .view = args->view, .on = 0);
         return;
     }
-    if (r2d_panel_applied(args->key, args->value) || r2d_play_applied(args->key, args->value))
+    if (r2d_panel_applied(args->key, args->value) || r2d_play_applied(args->key, args->value) ||
+        r2d_number_applied(args->key, args->value))
     {
         r2d->owed = 1;
         return;
@@ -2323,6 +2345,7 @@ static const GuiPreferencesProgram s_r2d_program = {
     .run = r2d_preferences_run,
     .layout = r2d_preferences_layout,
     .switched = r2d_preferences_switched,
+    .ranged = r2d_preferences_ranged,
     .command = R2D_COMMAND_PREFERENCES,
 };
 

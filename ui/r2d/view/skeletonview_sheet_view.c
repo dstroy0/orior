@@ -63,7 +63,7 @@ EMBED_INLINE SkeletonviewPlotPlace sheet_share(const SkeletonviewCtx *args)
     const SkeletonviewLaid *const laid = args->laid;
     // a place in the view is a few thousand pixels, far inside a float
     const float across = (float)((laid->ruler.width > 0) ? laid->ruler.width : 1);
-    const float row = (float)((laid->row > 0) ? laid->row : 1);
+    const float row = (float)((laid->foot_row > 0) ? laid->foot_row : 1);
     return (SkeletonviewPlotPlace){(float)(args->work->x - laid->ruler.x) / across,
                                    (float)(args->work->y - laid->names.y) / row};
 }

@@ -44,6 +44,7 @@
 #include "r2d_started.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
+#include "skeleton/skeleton_size.h"
 #include "view/gameview.h"
 #include "view/gameview_play.h"
 #include "view/projectview.h"
@@ -109,6 +110,30 @@ unsigned int r2d_spine_setting(const char *key)
         at += 1u;
     }
     return at;
+}
+
+// The keys of the settings that are numbers in orior's folder, in the order of R2D_SKELETON_SIZE_*
+static const char *const s_number_keys[R2D_SKELETON_SIZES] = {"spine.row-height", "spine.tree-indentation"};
+
+unsigned int r2d_spine_number(const char *key)
+{
+    unsigned int at = 0u;
+    while ((at < R2D_SKELETON_SIZES) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = s_number_keys[at], .cap = LABEL_MAX_LEN))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+int r2d_preferences_ranged(const GuiPreferencesViewCfg *args)
+{
+    const unsigned int at = r2d_spine_number(args->key);
+    const R2dSkeletonSizeRange range = EMBED_CALL(r2d_skeleton_size.range, R2dSkeletonSizeCfg, .at = at);
+    args->row_out->least = range.least;
+    args->row_out->most = range.most;
+    *args->percent_out = range.first;
+    return at < R2D_SKELETON_SIZES;
 }
 
 // the number of the state `at` of the play now

@@ -15,6 +15,7 @@
 #include "../../../includes/window/icons.h"
 #include "../../gui/src/pane.h"
 #include "../skeleton/skeleton_editor.h"
+#include "../skeleton/skeleton_size.h"
 
 _Static_assert(R2D_SKELETONVIEW_FIELDS == R2D_SKELETON_FIELDS, "the view has a part for each field of the bar");
 _Static_assert(R2D_SKELETONVIEW_CONTROLS == R2D_SKELETON_EDITOR_CONTROLS,
@@ -126,6 +127,7 @@ typedef struct
     float units;
     Rect tree;
     int row;
+    int foot_row;
     unsigned int first;
     Rect modes[R2D_SKELETONVIEW_MODES];
     Rect sheet;
@@ -268,12 +270,21 @@ EMBED_INLINE void skeletonview_fill(const SkeletonviewCtx *args)
                .color = args->color);
 }
 
+// the way that a depth of the tree steps in, by Tree indentation
+EMBED_INLINE int skeletonview_indent(const SkeletonviewCtx *args)
+{
+    // an indentation is a few pixels, far inside an int
+    return EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work,
+                      .pixels =
+                          (int)EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_INDENT));
+}
+
 // The box of the arrow of the row `rect` of the tree at the depth `at`, as the tree of tabvla steps it in
 // (ui/gui/src/explorer.c). The name of the row starts at its right
 EMBED_INLINE Rect skeletonview_row_arrow(const SkeletonviewCtx *args)
 {
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = GUI_PANE_PAD_LEFT);
-    const int guide = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = GUI_PANE_GUIDE);
+    const int guide = EMBED_CALL(skeletonview_indent, SkeletonviewCtx, .work = args->work);
     const int twisty =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_TWISTY);
     // a depth is R2D_SKELETON_EDITOR_TREE_DEEPEST at most

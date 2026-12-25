@@ -716,6 +716,12 @@ static int r2d_row_at(const R2d *r2d, const char *key, const char *value)
                       .cap = GUI_PREFERENCES_TEXT);
 }
 
+// the setting `at` that is a number, as the editor has it
+static unsigned int r2d_number_now(unsigned int at)
+{
+    return EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = at);
+}
+
 // The settings read from a folder of the check. Each view setting shows the state that the editor starts with, and a
 // step of its row changes the editor and the folder. A zoom changes the scale of the frame. A second read of the
 // folder gives the same settings, for a game too
@@ -744,6 +750,22 @@ static void r2d_preferences_checked(R2d *r2d)
     r2d_viewed(r2d);
     cli_check(r2d_row_at(r2d, "spine.sync", "on") && r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
               "a step of the row Sync turns Sync on in the editor");
+    const GuiPreferenceChange whole = {
+        .type = GUI_PREFERENCE_SLID, .at = r2d_row_of(r2d, "spine.row-height"), .share = 1000u};
+    const int first = r2d_row_at(r2d, "spine.row-height", "22") && r2d_row_at(r2d, "spine.tree-indentation", "12");
+    EMBED_CALL(gui_preferences_view_change, GuiPreferencesViewCfg, .view = view, .change = &whole);
+    const GuiPreferenceChange less = {
+        .type = GUI_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.tree-indentation"), .by = -1};
+    EMBED_CALL(gui_preferences_view_change, GuiPreferencesViewCfg, .view = view, .change = &less);
+    cli_check(first && r2d_row_at(r2d, "spine.row-height", "32") && r2d_row_at(r2d, "spine.tree-indentation", "11") &&
+                  (r2d_number_now(R2D_SKELETON_SIZE_ROW) == 32u) && (r2d_number_now(R2D_SKELETON_SIZE_INDENT) == 11u),
+              "the sliders of Row height and Tree indentation set the numbers of the editor");
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_ROW, .value = 22u);
+    EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
+    cli_check((r2d_number_now(R2D_SKELETON_SIZE_ROW) == 32u) && r2d_row_at(r2d, "spine.row-height", "32"),
+              "a second read of the folder gives Row height back");
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_ROW, .value = 22u);
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_INDENT, .value = 12u);
     const int scale = r2d->frame.scale;
     EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .by = 1);
     const int zoomed = r2d->frame.scale;

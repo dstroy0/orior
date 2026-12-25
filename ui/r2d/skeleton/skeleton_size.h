@@ -1,0 +1,49 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_size.h: the settings of the skeleton editor that are numbers, as Spine names them. Each has its range and
+// the value that it starts with. Preferences sets them, and the views take them (skeleton_size.c)
+#ifndef R2D_SKELETON_SIZE_H
+#define R2D_SKELETON_SIZE_H
+#include "../../../includes/callback_cfg/callback_cfg.h"
+
+// The settings, each in unscaled pixels. The first is the height of a row of the Dopesheet and of the Graph. The second
+// is the way that a depth of the tree steps in. Then their count
+#define R2D_SKELETON_SIZE_ROW 0u
+#define R2D_SKELETON_SIZE_INDENT 1u
+#define R2D_SKELETON_SIZES 2u
+
+// the least and the greatest value of a setting, and the value that it starts with
+typedef struct
+{
+    unsigned int least;
+    unsigned int most;
+    unsigned int first;
+} R2dSkeletonSizeRange;
+
+typedef struct
+{
+    unsigned int at;
+    unsigned int value;
+} R2dSkeletonSizeCfg;
+
+// the value of the setting `at` now, 0 past the last setting
+unsigned int r2d_skeleton_size_value(const R2dSkeletonSizeCfg *args);
+// the setting `at` set to `value`, or to the end of its range that `value` is past
+void r2d_skeleton_size_put(const R2dSkeletonSizeCfg *args);
+// the range of the setting `at`, all 0 past the last setting
+R2dSkeletonSizeRange r2d_skeleton_size_range(const R2dSkeletonSizeCfg *args);
+
+typedef struct
+{
+    unsigned int (*value)(const R2dSkeletonSizeCfg *args);
+    void (*put)(const R2dSkeletonSizeCfg *args);
+    R2dSkeletonSizeRange (*range)(const R2dSkeletonSizeCfg *args);
+} R2dSkeletonSizeNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonSizeNs, value, put, range);
+EMBED_TABLE_STORAGE R2dSkeletonSizeNs r2d_skeleton_size EMBED_UNUSED = {
+    .value = r2d_skeleton_size_value,
+    .put = r2d_skeleton_size_put,
+    .range = r2d_skeleton_size_range,
+};
+
+#endif

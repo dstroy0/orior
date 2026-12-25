@@ -52,8 +52,8 @@ EMBED_INLINE unsigned int sheet_row_at(const SkeletonviewCtx *args)
 {
     const SkeletonviewLaid *const laid = args->laid;
     // the place is inside the rows, and the row under it is not negative
-    const unsigned int row =
-        args->shown->sheet_first + (unsigned int)((args->y - laid->names.y) / ((laid->row > 0) ? laid->row : 1));
+    const unsigned int row = args->shown->sheet_first +
+                             (unsigned int)((args->y - laid->names.y) / ((laid->foot_row > 0) ? laid->foot_row : 1));
     return (row < args->shown->sheet_rows) ? row : args->shown->sheet_rows;
 }
 
@@ -71,7 +71,7 @@ EMBED_INLINE SheetPlace sheet_place(const SkeletonviewCtx *args)
     // a place in the view and a row of the Dopesheet are far inside the places of a float
     return (SheetPlace){EMBED_CALL(skeletonview_sheet_column, SkeletonviewCtx, .laid = laid, .x = args->x) - 0.5f,
                         (float)args->shown->sheet_first +
-                            ((float)(args->y - laid->names.y) / (float)((laid->row > 0) ? laid->row : 1))};
+                            ((float)(args->y - laid->names.y) / (float)((laid->foot_row > 0) ? laid->foot_row : 1))};
 }
 
 // The key of the row `at` nearest to the place `x`, within half a key and the reach of a press. R2D_SKELETONVIEW_SHEET
@@ -415,8 +415,10 @@ EMBED_INLINE void sheet_box_draw(const SkeletonviewCtx *args)
     // a corner of a box is a few thousand pixels from the ruler at most, far inside an int
     const int one_x = laid->ruler.x + (int)arith_floor_f32((box[0] + 0.5f - laid->from) * laid->step);
     const int other_x = laid->ruler.x + (int)arith_floor_f32((box[2] + 0.5f - laid->from) * laid->step);
-    const int one_y = laid->names.y + (int)arith_floor_f32((box[1] - (float)shown->sheet_first) * (float)laid->row);
-    const int other_y = laid->names.y + (int)arith_floor_f32((box[3] - (float)shown->sheet_first) * (float)laid->row);
+    const int one_y =
+        laid->names.y + (int)arith_floor_f32((box[1] - (float)shown->sheet_first) * (float)laid->foot_row);
+    const int other_y =
+        laid->names.y + (int)arith_floor_f32((box[3] - (float)shown->sheet_first) * (float)laid->foot_row);
     const int left = (one_x < other_x) ? one_x : other_x;
     const int top = (one_y < other_y) ? one_y : other_y;
     const int width = ((one_x < other_x) ? (other_x - one_x) : (one_x - other_x)) + 1;
@@ -452,7 +454,7 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
     // a row that the foot of the names cuts stays above it
     WorkCfg listed = *work;
     listed.rect = (Rect){laid->names.x, laid->names.y, laid->names.width + laid->keys.width, laid->names.height};
-    Rect rect = {laid->names.x, laid->names.y, laid->names.width + laid->keys.width, laid->row};
+    Rect rect = {laid->names.x, laid->names.y, laid->names.width + laid->keys.width, laid->foot_row};
     for (unsigned int at = shown->sheet_first; (at < shown->sheet_rows) && (rect.y < bottom); at += 1u)
     {
         const Rect name = {rect.x, rect.y, laid->names.width, rect.height};
@@ -467,7 +469,7 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
                    .rect = name);
         EMBED_CALL(sheet_keys_draw, SkeletonviewCtx, .work = &listed, .shown = shown, .laid = laid, .at = at,
                    .rect = (Rect){laid->keys.x, rect.y, laid->keys.width, rect.height});
-        rect.y += laid->row;
+        rect.y += laid->foot_row;
     }
     // the frame on show is a line of the signal color down the ruler and the keys, where its column is on show
     const int x = EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = laid, .place = shown->moment);

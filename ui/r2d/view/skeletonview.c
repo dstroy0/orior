@@ -24,6 +24,10 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     laid->tree = laid->panels.body[R2D_PANEL_HIERARCHY];
     laid->inspector = laid->panels.body[R2D_PANEL_INSPECTOR];
     laid->row = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_ROW);
+    // Row height is that of the rows of the Dopesheet and the Graph alone, a few pixels
+    laid->foot_row =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work,
+                   .pixels = (int)EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_ROW));
     EMBED_CALL(skeletonview_search_laid, SkeletonviewCtx, .work = work, .laid_out = laid);
     // the last row of the tree stands at its foot at the most, also after an arrow closes rows. The height is not
     // negative

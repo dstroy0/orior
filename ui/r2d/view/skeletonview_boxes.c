@@ -21,7 +21,7 @@ static int boxes_x(const SkeletonviewLaid *laid, float place)
 static int boxes_y(const SkeletonviewLaid *laid, const R2dSkeletonEditorShown *shown, float place)
 {
     // a row's place is a few thousand pixels from the top of the rows at most, far inside an int
-    return laid->names.y + (int)arith_floor_f32((place - (float)shown->sheet_first) * (float)laid->row);
+    return laid->names.y + (int)arith_floor_f32((place - (float)shown->sheet_first) * (float)laid->foot_row);
 }
 
 // the rectangle of the kept box `at`

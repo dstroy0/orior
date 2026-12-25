@@ -337,8 +337,9 @@ EMBED_INLINE void preferences_force_add(const GuiPreferencesViewCfg *args)
 // One row of the section `section` for the catalog's setting `item`, where the chain `name` puts the item in that
 // section. Its key is the chain and the item's command, and its value comes from `entries`. The item's arguments give
 // its type: the zoom's own key the zoom, `<percent>` a percent, `[on|off]` a switch, `<count>` a count, and any other
-// text. The zoom and the two opacities the window draws with read their values from what the window is at. An
-// opacity with no value is 100%, and a switch with no value is as the program starts it
+// text. A count with a range from the program is a range. The zoom and the two opacities the window draws with read
+// their values from what the window is at. An opacity with no value is 100%, and a switch with no value is as the
+// program starts it
 EMBED_INLINE void preferences_row_add(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
@@ -406,11 +407,25 @@ EMBED_INLINE void preferences_row_add(const GuiPreferencesViewCfg *args)
     }
     else
     {
-        row->type = EMBED_CALL(preferences_is, GuiPreferencesViewCfg, .name = takes, .key = "<count>")
-                        ? GUI_PREFERENCE_TYPE_COUNT
-                        : GUI_PREFERENCE_TYPE_TEXT;
+        const int counts = EMBED_CALL(preferences_is, GuiPreferencesViewCfg, .name = takes, .key = "<count>");
+        unsigned int number = 0u;
+        const int ranges = counts && (view->program->ranged != NULL) &&
+                           EMBED_CALL(view->program->ranged, GuiPreferencesViewCfg, .view = view, .key = row->key,
+                                      .row_out = row, .percent_out = &number);
+        row->type =
+            ranges ? GUI_PREFERENCE_TYPE_RANGE : (counts ? GUI_PREFERENCE_TYPE_COUNT : GUI_PREFERENCE_TYPE_TEXT);
         VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
-        mmgr_line_put(&value, (saved != NULL) ? saved : "");
+        if (ranges)
+        {
+            EMBED_CALL(gui_preferences_view_percent_read, GuiPreferencesViewCfg, .value = saved,
+                       .percent_out = &number);
+            number = (number < row->least) ? row->least : ((number > row->most) ? row->most : number);
+            mmgr_line_decimal(&value, number, 1u);
+        }
+        else
+        {
+            mmgr_line_put(&value, (saved != NULL) ? saved : "");
+        }
         (void)mmgr_line_finish(&value);
     }
     values->rows += 1u;

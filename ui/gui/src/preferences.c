@@ -1115,7 +1115,8 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
         {
             preferences->capturing = 1;
         }
-        else if ((type == GUI_PREFERENCE_TYPE_PERCENT) || (type == GUI_PREFERENCE_TYPE_ZOOM))
+        else if ((type == GUI_PREFERENCE_TYPE_PERCENT) || (type == GUI_PREFERENCE_TYPE_ZOOM) ||
+                 (type == GUI_PREFERENCE_TYPE_RANGE))
         {
             // a press on a slider takes its value where it lands, and the pointer drags it on from there
             preferences->sliding = 1;
@@ -1397,7 +1398,7 @@ EMBED_INLINE int preferences_text_width(const PreferencesCtx *args)
 
 // A slider in the row `row`: its track, with the part up to the thumb in the signal and the rest in the line. Also the
 // thumb, a disc in the signal, and the value at its right. The share is the percent of the whole, or the zoom's step of
-// its steps
+// its steps, or the place of a range between its ends
 EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
@@ -1419,6 +1420,13 @@ EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
         EMBED_CALL(gui_preferences.preference_zoom_step, GuiPreferencesCfg, .percent = percent, .step_pointer = &step))
     {
         thousandths = (step * 1000u) / (GUI_PREFERENCE_ZOOM_STEPS - 1u);
+    }
+    if ((row->type == GUI_PREFERENCE_TYPE_RANGE) && (row->most > row->least))
+    {
+        // a value that the row shows is inside its range
+        const unsigned int past = (percent > row->least) ? (percent - row->least) : 0u;
+        const unsigned int whole = row->most - row->least;
+        thousandths = (((past < whole) ? past : whole) * 1000u) / whole;
     }
     // the thumb's place along the track is far inside what an int represents
     const int along = (int)(((unsigned int)track.width * thousandths) / 1000u);
@@ -1620,7 +1628,8 @@ EMBED_INLINE void preferences_row_draw(const PreferencesCtx *args)
                      .color = marked ? args->palette->text : args->palette->text_3,
                      .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = label, .other = row_clip));
     const Color said = marked ? args->palette->text : args->palette->text_2;
-    if ((row->type == GUI_PREFERENCE_TYPE_ZOOM) || (row->type == GUI_PREFERENCE_TYPE_PERCENT))
+    if ((row->type == GUI_PREFERENCE_TYPE_ZOOM) || (row->type == GUI_PREFERENCE_TYPE_PERCENT) ||
+        (row->type == GUI_PREFERENCE_TYPE_RANGE))
     {
         EMBED_CALL(preferences_slider_draw, PreferencesCtx, .preferences = preferences, .raster = args->raster,
                    .palette = args->palette, .values = args->values, .row = args->row, .color = said, .clip = row_clip);

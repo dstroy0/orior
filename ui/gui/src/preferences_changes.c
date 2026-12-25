@@ -76,8 +76,20 @@ EMBED_INLINE void preferences_percent_set(const GuiPreferencesViewCfg *args)
     EMBED_CALL(view->program->layout, GuiPreferencesViewCfg, .view = view, .on = 0);
 }
 
+// The range row `at` set to the number `percent`: the number saved, the row's value said, and the program told
+EMBED_INLINE void preferences_range_set(const GuiPreferencesViewCfg *args)
+{
+    GuiPreferencesView *const view = args->view;
+    GuiPreferenceRow *const row = &view->values.row[args->at];
+    VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+    mmgr_line_decimal(&value, args->percent, 1u);
+    (void)mmgr_line_finish(&value);
+    EMBED_CALL(gui_preferences_view_setting_save, GuiPreferencesViewCfg, .key = row->key, .value = row->value);
+    EMBED_CALL(view->program->applied, GuiPreferencesViewCfg, .view = view, .key = row->key, .value = row->value);
+}
+
 // A slider dragged: the zoom's or the percent's value at the share of its track the pointer is at, in thousandths.
-// The value goes to the nearest step of the zoom, and to the nearest whole percent
+// The value goes to the nearest step of the zoom, to the nearest whole percent, and to the nearest number of a range
 EMBED_INLINE void preferences_slid(const GuiPreferencesViewCfg *args)
 {
     const GuiPreferenceValues *const values = &args->view->values;
@@ -106,6 +118,18 @@ EMBED_INLINE void preferences_slid(const GuiPreferencesViewCfg *args)
         {
             EMBED_CALL(preferences_percent_set, GuiPreferencesViewCfg, .view = args->view, .at = args->change->at,
                        .percent = percent);
+        }
+    }
+    else if (row->type == GUI_PREFERENCE_TYPE_RANGE)
+    {
+        const unsigned int number = row->least + (((share * (row->most - row->least)) + 500u) / 1000u);
+        unsigned int located = 0u;
+        EMBED_CALL(gui_preferences_view_percent_read, GuiPreferencesViewCfg, .value = row->value,
+                   .percent_out = &located);
+        if (number != located)
+        {
+            EMBED_CALL(preferences_range_set, GuiPreferencesViewCfg, .view = args->view, .at = args->change->at,
+                       .percent = number);
         }
     }
 }
@@ -252,6 +276,17 @@ EMBED_INLINE void preferences_step(const GuiPreferencesViewCfg *args)
         EMBED_CALL(preferences_percent_set, GuiPreferencesViewCfg, .view = view, .at = args->change->at,
                    .percent = EMBED_CALL(gui_preferences_percent.preference_opacity_move, GuiPreferencesPercentCfg,
                                          .percent = located, .by = args->change->by, .round = args->change->round));
+    }
+    else if (row->type == GUI_PREFERENCE_TYPE_RANGE)
+    {
+        unsigned int located = row->least;
+        EMBED_CALL(gui_preferences_view_percent_read, GuiPreferencesViewCfg, .value = row->value,
+                   .percent_out = &located);
+        // a step stops at each end of the range
+        const unsigned int up = (located < row->most) ? (located + 1u) : row->most;
+        const unsigned int down = (located > row->least) ? (located - 1u) : row->least;
+        EMBED_CALL(preferences_range_set, GuiPreferencesViewCfg, .view = view, .at = args->change->at,
+                   .percent = (args->change->by < 0) ? down : up);
     }
     else if (row->type == GUI_PREFERENCE_TYPE_COUNT)
     {

@@ -256,7 +256,7 @@ static Rect lists_name_box(const SkeletonviewCtx *args)
     {
         return args->rect;
     }
-    const int step = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_PANE_GUIDE);
+    const int step = EMBED_CALL(skeletonview_indent, SkeletonviewCtx, .work = work);
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_PANE_ARROW);
     // a record stands one deep under its group, and a depth is a few steps, far inside an int
     const int in = (row->depth > 1u) ? ((int)(row->depth - 1u) * step) : 0;

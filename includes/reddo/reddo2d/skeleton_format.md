@@ -1387,6 +1387,9 @@ The gear at the foot of the strip of r2d opens and closes Preferences, and the g
 window is that of tabvla. Settings holds the view settings of the Dopesheet, and then those of the tree. A press on a view
 setting turns it on or off, and orior's folder keeps it for the next start of r2d.
 
+Two settings are numbers, each on a slider. Row height is the height of a row of the Dopesheet and the Graph, 16 to 32
+pixels. Tree indentation is the way that a depth of the tree steps in, 4 to 24 pixels.
+
 Preview in the strip of r2d opens and closes the floating Preview. It plays the text on the tracks of the animation
 state, while the viewport stays the view of the edits. The list of animations is at the bottom left of the pane, and
 the track controls at its bottom right.

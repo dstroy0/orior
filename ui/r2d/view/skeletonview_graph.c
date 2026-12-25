@@ -39,7 +39,7 @@ EMBED_INLINE unsigned int graph_row_at(const SkeletonviewCtx *args)
     // the place is inside the names, and the row under it is not negative
     return EMBED_CALL(r2d_skeleton_graph_row.stepped, R2dSkeletonGraphRowCfg, .rows = args->shown->graph,
                       .count = args->shown->graph_rows, .at = args->shown->graph_first,
-                      .steps = (args->y - laid->names.y) / ((laid->row > 0) ? laid->row : 1));
+                      .steps = (args->y - laid->names.y) / ((laid->foot_row > 0) ? laid->foot_row : 1));
 }
 
 int skeletonview_graph_hit(const SkeletonviewCtx *args)
@@ -63,7 +63,7 @@ int skeletonview_graph_hit(const SkeletonviewCtx *args)
         return 0;
     }
     const unsigned int row = EMBED_CALL(graph_row_at, SkeletonviewCtx, .shown = shown, .laid = laid, .y = work->y);
-    const int dot = work->x < laid->names.x + laid->row;
+    const int dot = work->x < laid->names.x + laid->foot_row;
     *work->index_out = (row == shown->graph_rows) ? R2D_SKELETONVIEW_SHEET
                                                   : ((dot ? R2D_SKELETONVIEW_DOTS : R2D_SKELETONVIEW_CURVES) + row);
     return 1;
@@ -145,7 +145,8 @@ EMBED_INLINE SkeletonviewPlotPlace graph_share(const SkeletonviewCtx *args)
 EMBED_INLINE float graph_row_place(const SkeletonviewCtx *args)
 {
     // a place in the view is a few thousand pixels, far inside a float
-    return (float)(args->work->y - args->laid->names.y) / (float)((args->laid->row > 0) ? args->laid->row : 1);
+    return (float)(args->work->y - args->laid->names.y) /
+           (float)((args->laid->foot_row > 0) ? args->laid->foot_row : 1);
 }
 
 unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args)
@@ -421,7 +422,7 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
     // a row that the foot of the names cuts stays above it
     WorkCfg listed = *work;
     listed.rect = laid->names;
-    Rect rect = {laid->names.x, laid->names.y, laid->names.width, laid->row};
+    Rect rect = {laid->names.x, laid->names.y, laid->names.width, laid->foot_row};
     for (unsigned int at = shown->graph_first; (at < shown->graph_rows) && (rect.y < bottom); at += 1u)
     {
         // a curve after the first of its property has no name
@@ -436,7 +437,7 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
         }
         EMBED_CALL(graph_name_draw, SkeletonviewCtx, .work = &listed, .shown = shown, .laid = laid, .at = at,
                    .rect = rect);
-        rect.y += laid->row;
+        rect.y += laid->foot_row;
     }
     // the frame on show is a line of the signal color down the ruler and the plot
     const int x =

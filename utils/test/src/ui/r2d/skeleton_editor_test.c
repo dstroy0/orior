@@ -2053,6 +2053,14 @@ static void foot_settings_checked(Work *work, const WindowFrame *frame, const ch
     const unsigned int last = foot_clicked(work, frame, R2D_SKELETONVIEW_KEYS + 1u, x[1], y[1]);
     cli_check(found && (first == 0u) && (room == 1u) && (last == 2u),
               "a click on a key of the Dopesheet or in its empty room shows the frame there");
+    int row_x[2] = {0, 0};
+    int row_y[2] = {0, 0};
+    (void)part_found(work, frame, R2D_SKELETONVIEW_NAMES, &row_x[0], &row_y[0]);
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_ROW, .value = 30u);
+    const int lower = part_found(work, frame, R2D_SKELETONVIEW_NAMES + 1u, &row_x[1], &row_y[1]);
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_ROW, .value = R2D_SKELETONVIEW_ROW);
+    cli_check(lower && (row_y[1] - row_y[0] >= 29) && (row_y[1] - row_y[0] <= 31),
+              "Row height moves the rows of the Dopesheet apart");
     setting_put(R2D_SKELETON_SETTING_SHEET_FRAME, 0);
     setting_put(R2D_SKELETON_SETTING_SHEET_KEY, 0);
     cli_check((foot_clicked(work, frame, R2D_SKELETONVIEW_SHEET, between, y[0]) == 2u) &&

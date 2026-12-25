@@ -50,7 +50,9 @@ typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 // percent on a slider, a switch, a count, or text typed in place. Or it is one of a list of choices that `note` holds,
 // each choice with '|' at its end. A row of a command is a button that runs the command. A row of a command's keys
 // holds the keys, and a press or Enter takes the next keys pressed as its keys. A line tells a setting in force, its
-// value and its file
+// value and its file.
+//
+// A range is a count between two ends, on a slider
 #define GUI_PREFERENCE_TYPE_ZOOM 0u
 #define GUI_PREFERENCE_TYPE_PERCENT 1u
 #define GUI_PREFERENCE_TYPE_SWITCH 2u
@@ -60,6 +62,7 @@ typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 #define GUI_PREFERENCE_TYPE_ACTION 6u
 #define GUI_PREFERENCE_TYPE_KEY 7u
 #define GUI_PREFERENCE_TYPE_LINE 8u
+#define GUI_PREFERENCE_TYPE_RANGE 9u
 // the max rows every section holds together
 #define GUI_PREFERENCE_ROWS_MAX 1024u
 #define GUI_PREFERENCE_ZOOM_STEPS 13u
@@ -116,7 +119,7 @@ typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 // One row of a section: its label, and the setting's key in settings.json, or the command that a button runs. Also its
 // type, and the section that shows it. Then its value as the row tells it, an empty value where nothing sets it. Last,
 // what more it tells: the choices of a choice, the text that a button carries, or the file that a line's setting comes
-// from
+// from. `least` and `most` are the ends of a range
 typedef struct
 {
     char label[GUI_PREFERENCES_TEXT];
@@ -125,6 +128,8 @@ typedef struct
     unsigned int section;
     char value[GUI_PREFERENCES_TEXT];
     char note[GUI_PREFERENCES_TEXT * 2u];
+    unsigned int least;
+    unsigned int most;
 } GuiPreferenceRow;
 
 // What the rows of Settings are at: the zoom's step, and the bar's and the editor's opacity in percent. Also whether
