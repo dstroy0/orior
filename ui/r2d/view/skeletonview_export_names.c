@@ -15,8 +15,8 @@ static unsigned int names_list(unsigned int row)
 {
     R2dSkeletonExportPlace place = {0};
     EMBED_CALL(r2d_skeleton_export.placed, R2dSkeletonExportCfg, .at = row, .place_out = &place);
-    return (place.names == R2D_SKELETON_EXPORT_ANIMATIONS) ? R2D_SKELETON_LIST_ANIMATIONS
-           : (place.names == R2D_SKELETON_EXPORT_SKINS)    ? R2D_SKELETON_LIST_SKINS
+    return (place.names == R2D_SKELETON_EXPORT_ANIMATIONS) ? R2D_SKELETON_LIST_ANIMATION_NAMES
+           : (place.names == R2D_SKELETON_EXPORT_SKINS)    ? R2D_SKELETON_LIST_SKIN_NAMES
                                                            : REDDO2D_NONE;
 }
 
@@ -118,7 +118,7 @@ void skeletonview_export_names_started(const SkeletonviewCtx *args)
             continue;
         }
         const char *const text = EMBED_CALL(r2d_skeleton_exporter.text, R2dSkeletonExporterCfg, .at = rows[at]);
-        const char *const active = names_named(shown, shown->lists.active[list]);
+        const char *const active = names_named(shown, shown->lists.active[list - R2D_SKELETON_LIST_ANIMATION_NAMES]);
         const char *const name = (active != NULL) ? active : names_named(shown, shown->lists.rows[list][0]);
         if ((text != NULL) && (text[0] == '\0') && (name != NULL))
         {

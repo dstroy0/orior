@@ -9905,6 +9905,27 @@ static void folders_checked(Raster *raster, Work *work, const WindowFrame *frame
     arm_undone(work, frame, key);
     cli_check(!view_holds(key, "hair2") && !view_holds(key, "red2"), "one undo takes back the copy of the skins");
 
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_SKINS);
+    drawn(raster, work, frame, palette);
+    const unsigned int skins = R2D_SKELETON_LIST_SKINS;
+    cli_check((shown_read().lists.count[skins] == 3u) && list_holds(skins, 1u, "hair") &&
+                  list_holds(skins, 2u, "hair/red"),
+              "the Skins view shows the folders of the skins");
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_PIN + 1u, 1u);
+    cli_check(list_holds(R2D_SKELETON_LIST_PINS, 0u, "hair/red") && (shown_read().lists.pinned == 6u),
+              "the pin of a folder pins its skins");
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_PIN + 1u, 1u);
+    cli_check(shown_read().lists.count[R2D_SKELETON_LIST_PINS] == 0u, "and a second press takes the pins off");
+    (void)right_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_NAME + 1u);
+    cli_check((shown_read().lists.count[skins] == 2u) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_FOLDER, "hair")].closed == 1u),
+              "a right press collapses the folder in the view and in the tree");
+    (void)right_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_NAME + 1u);
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_NAME + 1u, 2u);
+    cli_check(loom_asks(R2D_SKELETON_TREE_RENAME, "hair"), "a double press on a folder opens Rename");
+    (void)key_typed(work, frame, "Escape");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_SKINS);
+
     drawn(raster, work, frame, palette);
     file_dropped(work, frame, tree_row_found(REDDO2D_TREE_ANIMATION, "run"),
                  tree_row_found(REDDO2D_TREE_FOLDER, "emotes"));

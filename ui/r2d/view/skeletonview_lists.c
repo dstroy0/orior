@@ -7,6 +7,10 @@
 // A press on a name makes that animation or that skin the active one. A double press opens Rename, and a right press
 // selects the name in the tree. Each skin but `default` has a pin at the right edge of its name.
 //
+// The folders stand in the list as in the tree. A press selects a folder in the tree, and a right press expands or
+// collapses it. The pin of a folder is that of each skin in it.
+//
+//
 // The pinned skins stand in a second list at the foot of the Skins pane, and the top one wins. A drag of a name there
 // changes their order, and a press on a pin takes it off
 #include "skeletonview_internal.h"
@@ -62,6 +66,13 @@ static void lists_laid(const SkeletonviewCtx *args)
 static unsigned int lists_row_picked(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
+    if (shown->tree[args->at].kind == REDDO2D_TREE_FOLDER)
+    {
+        // a folder has no statement, and the selection ends before the pick
+        const unsigned int ended = EMBED_CALL(skeletonview_selection_ended, SkeletonviewCtx, .shown = shown);
+        EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = args->at);
+        return ended;
+    }
     // a row on show keeps its line past the pick
     const unsigned int line = shown->tree[args->at].line;
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = args->at);
@@ -124,6 +135,11 @@ static unsigned int lists_name_press(const SkeletonviewCtx *args)
         return EMBED_CALL(lists_edited, SkeletonviewCtx, .work = args->work, .shown = shown, .laid = args->laid,
                           .at = args->at, .lit = R2D_SKELETON_TREE_RENAME);
     }
+    if (shown->tree[args->at].kind == REDDO2D_TREE_FOLDER)
+    {
+        return EMBED_CALL(lists_row_picked, SkeletonviewCtx, .work = args->work, .shown = shown, .laid = args->laid,
+                          .at = args->at);
+    }
     if (args->lit == R2D_SKELETON_LIST_SKINS)
     {
         (void)EMBED_CALL(r2d_skeleton_lists.skinned, R2dSkeletonEditorCfg, .at = args->at);
@@ -164,6 +180,11 @@ static unsigned int lists_press(const SkeletonviewCtx *args, int right)
     const unsigned int row = lists_row(shown, pinned ? R2D_SKELETON_LIST_PINS : list, entry);
     if (row >= shown->rows)
     {
+        return WORK_TAKEN;
+    }
+    if (right && (shown->tree[row].kind == REDDO2D_TREE_FOLDER))
+    {
+        EMBED_CALL(r2d_skeleton_fold.turned, R2dSkeletonEditorCfg, .at = row);
         return WORK_TAKEN;
     }
     if (right)
@@ -225,7 +246,33 @@ static void lists_pin_draw(const SkeletonviewCtx *args)
     }
 }
 
-// The names of the list `lit` in the parts from `at` on. The active one is lit, and so is the pin that a drag holds
+// The box of the name of the row `at` of the tree in the part `rect`, stepped in by its depth. With `lit` at 1 the list
+// has folders, and each name leaves the room of an arrow. A folder draws its arrow there
+static Rect lists_name_box(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const R2dSkeletonTreeRow *const row = &args->shown->tree[args->at];
+    if (args->lit == 0ULL)
+    {
+        return args->rect;
+    }
+    const int step = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_PANE_GUIDE);
+    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_PANE_ARROW);
+    // a record stands one deep under its group, and a depth is a few steps, far inside an int
+    const int in = (row->depth > 1u) ? ((int)(row->depth - 1u) * step) : 0;
+    if (row->kind == REDDO2D_TREE_FOLDER)
+    {
+        EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = work->raster,
+                   .x = args->rect.x + in + ((step - side) / 2), .y = args->rect.y + ((args->rect.height - side) / 2),
+                   .side = side, .open = row->closed == 0u, .color = work->palette->text_2, .clip = work->rect);
+    }
+    const int over = in + step;
+    return (Rect){args->rect.x + over, args->rect.y, (args->rect.width > over) ? (args->rect.width - over) : 0,
+                  args->rect.height};
+}
+
+// The names of the list `lit` in the parts from `at` on. The active one is lit, and so is the pin that a drag holds. A
+// picked folder is lit too
 static void lists_names_draw(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
@@ -236,6 +283,16 @@ static void lists_names_draw(const SkeletonviewCtx *args)
     const int skins = list != R2D_SKELETON_LIST_ANIMATIONS;
     const Rect *const parts =
         args->laid->panes[skins ? R2D_SKELETON_PANE_SKINS : R2D_SKELETON_PANE_ANIMATIONS] + args->at;
+    // the list of the names has an entry for each record, and thus more entries in this list are its folders
+    const unsigned int names = skins ? R2D_SKELETON_LIST_SKIN_NAMES : R2D_SKELETON_LIST_ANIMATION_NAMES;
+    int foldered = 0;
+    for (unsigned int entry = 0u; !pins && (entry < R2D_SKELETON_LIST_ROWS); entry += 1u)
+    {
+        const unsigned int row = lists_row(shown, list, entry);
+        foldered = foldered || ((row < shown->rows) &&
+                                ((shown->tree[row].kind == REDDO2D_TREE_FOLDER) || (shown->tree[row].depth > 1u)));
+    }
+    foldered = foldered || (!pins && (lists->count[list] > lists->count[names]));
     for (unsigned int entry = 0u; entry < R2D_SKELETON_LIST_ROWS; entry += 1u)
     {
         const unsigned int row = lists_row(shown, list, entry);
@@ -244,11 +301,17 @@ static void lists_names_draw(const SkeletonviewCtx *args)
             continue;
         }
         const int held = pins && (lists->held == (lists->first[list] + entry + 1u));
-        const int active = !pins && (lists->active[skins ? R2D_SKELETON_LIST_SKINS : list] == row);
-        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = args->work, .rect = parts[entry],
-                   .text = shown->tree[row].name, .lit = (held || active) ? 1ULL : 0ULL);
+        const int folder = shown->tree[row].kind == REDDO2D_TREE_FOLDER;
+        const int active = !pins && ((lists->active[skins ? R2D_SKELETON_LIST_SKINS : list] == row) ||
+                                     (folder && (shown->picked_row == row)));
+        // a pinned skin shows its folders with its name, as it stands alone
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = args->work,
+                   .rect = EMBED_CALL(lists_name_box, SkeletonviewCtx, .work = args->work, .shown = shown,
+                                      .rect = parts[entry], .at = row, .lit = foldered ? 1ULL : 0ULL),
+                   .text = shown->tree[row].name + (pins ? 0u : shown->tree[row].hidden),
+                   .lit = (held || active) ? 1ULL : 0ULL);
         // the skin `default` has no visibility dot, and so it has no pin
-        if (skins && (shown->tree[row].dot != R2D_SKELETON_TREE_DOT_NONE))
+        if (skins && (folder || (shown->tree[row].dot != R2D_SKELETON_TREE_DOT_NONE)))
         {
             const int on = pins || (((lists->pinned >> entry) & 1u) != 0u);
             EMBED_CALL(lists_pin_draw, SkeletonviewCtx, .work = args->work,

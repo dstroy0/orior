@@ -18626,44 +18626,15 @@ static void skins_pin_moved(unsigned int from, unsigned int to)
 static R2dSkeletonListsShown skeleton_editor_lists_shown(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    R2dSkeletonListsShown shown = {.active = {REDDO2D_NONE, REDDO2D_NONE}, .held = s_skins.held};
-    // REDDO2D_NONE has each bit on
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = shown.rows, .val = 0xff, .bytes = sizeof(shown.rows));
+    R2dSkeletonListsShown shown = {.held = s_skins.held};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.first, .src = s_skins.first, .bytes = sizeof(shown.first));
     // the Export pane has the names in its fields Animation and Skin
     const int open = s_panes.pane[R2D_SKELETON_PANE_ANIMATIONS].open || s_panes.pane[R2D_SKELETON_PANE_SKINS].open ||
                      s_panes.pane[R2D_SKELETON_PANE_EXPORT].open;
-    const unsigned int rows = open ? editor->rows : 0u;
-    for (unsigned int row = 0u; row < rows; row += 1u)
-    {
-        const unsigned int kind = editor->tree[row].kind;
-        if ((kind != REDDO2D_TREE_ANIMATION) && (kind != REDDO2D_TREE_SKIN))
-        {
-            continue;
-        }
-        const int skin = kind == REDDO2D_TREE_SKIN;
-        const unsigned int list = skin ? R2D_SKELETON_LIST_SKINS : R2D_SKELETON_LIST_ANIMATIONS;
-        // an entry over the first on show wraps past the rows on show
-        const unsigned int entry = shown.count[list] - shown.first[list];
-        shown.count[list] += 1u;
-        const int active =
-            skin ? (editor->tree_places[row] == editor->skin)
-                 : ((editor->span.frames != 0u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->tree[row].name,
-                                                              .other = editor->span.name, .cap = REDDO2D_CHAIN_BYTES));
-        shown.active[list] = active ? row : shown.active[list];
-        const unsigned int pin = skin ? skins_pin(editor->tree_places[row]) : s_skins.count;
-        if (entry < R2D_SKELETON_LIST_ROWS)
-        {
-            shown.rows[list][entry] = row;
-            shown.pinned |= (pin < s_skins.count) ? (1u << entry) : 0u;
-        }
-        const unsigned int place = pin - shown.first[R2D_SKELETON_LIST_PINS];
-        if ((pin < s_skins.count) && (place < R2D_SKELETON_LIST_ROWS))
-        {
-            shown.rows[R2D_SKELETON_LIST_PINS][place] = row;
-        }
-    }
-    shown.count[R2D_SKELETON_LIST_PINS] = s_skins.count;
+    EMBED_CALL(r2d_skeleton_list.read, R2dSkeletonListCfg, .rows_read = editor->tree,
+               .places_read = editor->tree_places, .count = open ? editor->rows : 0u, .skin = editor->skin,
+               .animation = (editor->span.frames != 0u) ? editor->span.name : NULL, .pins_read = s_skins.places,
+               .pins = s_skins.count, .shown_out = &shown);
     return shown;
 }
 
@@ -18701,14 +18672,11 @@ int r2d_skeleton_lists_skinned(const R2dSkeletonEditorCfg *args)
     return 1;
 }
 
-int r2d_skeleton_lists_pinned(const R2dSkeletonEditorCfg *args)
+// the pin of the skin of the row `row` of the tree put on over the other pins, or taken off
+static void skins_pin_turned(unsigned int row)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    if ((args->at >= editor->rows) || !skin_dotted(args->at))
-    {
-        return 0;
-    }
-    const unsigned int place = editor->tree_places[args->at];
+    const unsigned int place = editor->tree_places[row];
     const unsigned int pin = skins_pin(place);
     if (pin < s_skins.count)
     {
@@ -18718,10 +18686,41 @@ int r2d_skeleton_lists_pinned(const R2dSkeletonEditorCfg *args)
     else if (s_skins.count < REDDO2D_SKINS)
     {
         s_skins.places[pin] = place;
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_skins.names[pin], .src = editor->tree[args->at].name,
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_skins.names[pin], .src = editor->tree[row].name,
                    .cap = REDDO2D_CHAIN_BYTES);
         s_skins.count += 1u;
         skins_pin_moved(pin, 0u);
+    }
+}
+
+int r2d_skeleton_lists_pinned(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int folder = (args->at < editor->rows) && (editor->tree[args->at].kind == REDDO2D_TREE_FOLDER) &&
+                       (editor->tree[args->at].records == REDDO2D_TREE_SKIN);
+    if (!folder && ((args->at >= editor->rows) || !skin_dotted(args->at)))
+    {
+        return 0;
+    }
+    unsigned int end = args->at + 1u;
+    while (folder && (end < editor->rows) && (editor->tree[end].depth > editor->tree[args->at].depth))
+    {
+        end += 1u;
+    }
+    int whole = 1;
+    for (unsigned int row = args->at; row < end; row += 1u)
+    {
+        whole = whole && ((editor->tree[row].kind != REDDO2D_TREE_SKIN) ||
+                          (skins_pin(editor->tree_places[row]) < s_skins.count));
+    }
+    // each new pin goes on top, and thus the last skin goes first and the pins have the order of the tree
+    for (unsigned int row = end; row > args->at; row -= 1u)
+    {
+        const int pinned = skins_pin(editor->tree_places[row - 1u]) < s_skins.count;
+        if ((editor->tree[row - 1u].kind == REDDO2D_TREE_SKIN) && (pinned == whole))
+        {
+            skins_pin_turned(row - 1u);
+        }
     }
     s_skins.held = 0u;
     skins_changed();

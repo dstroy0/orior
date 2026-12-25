@@ -59,6 +59,7 @@
 #include "skeleton_filter.h"
 #include "skeleton_ghost.h"
 #include "skeleton_key_put.h"
+#include "skeleton_list.h"
 #include "skeleton_number.h"
 #include "skeleton_replace.h"
 #include "skeleton_sheet_key.h"
@@ -203,27 +204,6 @@ typedef struct
     unsigned int held;
     float grip[2];
 } R2dSkeletonPanesShown;
-
-// The lists of the Animations view and of the Skins view of Spine, and the rows of each on show
-#define R2D_SKELETON_LIST_ANIMATIONS 0u
-#define R2D_SKELETON_LIST_SKINS 1u
-#define R2D_SKELETON_LIST_PINS 2u
-#define R2D_SKELETON_LISTS 3u
-#define R2D_SKELETON_LIST_ROWS 8u
-
-// The lists as the view shows them. First come the count of each list and its first entry on show. Then come the row of
-// the tree of each entry on show, REDDO2D_NONE for none. The row of the active animation and that of the active skin
-// follow, REDDO2D_NONE for none. Last come a bit for each skin on show that has a pin, and the pin that a drag holds
-// plus 1, 0 for none
-typedef struct
-{
-    unsigned int count[R2D_SKELETON_LISTS];
-    unsigned int first[R2D_SKELETON_LISTS];
-    unsigned int rows[R2D_SKELETON_LISTS][R2D_SKELETON_LIST_ROWS];
-    unsigned int active[2];
-    unsigned int pinned;
-    unsigned int held;
-} R2dSkeletonListsShown;
 
 // what a press of Slot Color holds: the bar of the alpha, the area, or the bar of the channel
 #define R2D_SKELETON_TINT_HELD_ALPHA 0u
@@ -2733,8 +2713,9 @@ void r2d_skeleton_lists_scrolled(const R2dSkeletonEditorCfg *args);
 // The skin of the row `at` of the tree made the active skin, or no skin active where it is the active one. The skin
 // `default` makes no skin active. 1, or 0 where the row is no skin (skeleton_editor.c)
 int r2d_skeleton_lists_skinned(const R2dSkeletonEditorCfg *args);
-// The pin of the skin of the row `at` of the tree put on over the other pins, or taken off. 1, or 0 where the row is no
-// skin or is the skin `default` (skeleton_editor.c)
+// The pin of the skin of the row `at` of the tree put on over the other pins, or taken off. A folder pins each of its
+// skins, or takes their pins off where each one has a pin. 1, or 0 where the row is neither, or is the skin `default`
+// (skeleton_editor.c)
 int r2d_skeleton_lists_pinned(const R2dSkeletonEditorCfg *args);
 // a drag of the pin `at` begun, the top pin 0 (skeleton_editor.c)
 void r2d_skeleton_lists_held(const R2dSkeletonEditorCfg *args);
