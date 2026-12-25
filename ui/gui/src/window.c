@@ -342,7 +342,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     {
         args->window->glide[hand].active = 0;
     }
-    EMBED_CALL(gui_hover.init, GuiHoverCfg, .hover = &args->window->hover);
+    EMBED_CALL(gui_hover.init, GuiHoverCfg);
     EMBED_CALL(gui_signature.init, GuiSignatureCfg, .signature = &args->window->signature);
     EMBED_CALL(window_tip.init, TipCfg, .tip = &args->window->tip);
     EMBED_CALL(gui_suggest.init, GuiSuggestCfg, .suggest = &args->window->suggest);
@@ -413,7 +413,7 @@ void gui_window_end(const GuiWindowCfg *args)
     window->minimap.lines = 0;
     window->terminal.frame[0] = NULL;
     window->terminal.frame[1] = NULL;
-    window->hover.panel = NULL;
+    EMBED_CALL(gui_hover.end, GuiHoverCfg);
     window->suggest.panel = NULL;
     window->signature.panel = NULL;
     s_window = NULL;
@@ -6828,15 +6828,14 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
                                                        .pixels = GUI_CODE_SIZE, .scale = frame->scale);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
     Rect anchor;
-    const HoverPanel *const hover = args->window->hover.panel;
-    args->window->hover.rect = (Rect){0, 0, 0, 0};
+    const HoverPanel *const hover = EMBED_CALL(gui_hover.shown, GuiHoverCfg);
+    EMBED_CALL(gui_hover.box_clear, GuiHoverCfg);
     if ((hover != NULL) && EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg,
                                       .editor_read = &args->window->editor, .place = frame->editor, .cell = cell,
                                       .scale = frame->scale, .line = hover->line, .col = hover->from, .rect = &anchor))
     {
-        EMBED_CALL(gui_hover_raster.draw, GuiHoverRasterCfg, .hover = &args->window->hover,
-                   .raster = args->window->raster, .palette = args->window->palette, .anchor = anchor,
-                   .bounds = frame->inside, .scale = frame->scale);
+        EMBED_CALL(gui_hover_raster.draw, GuiHoverRasterCfg, .raster = args->window->raster,
+                   .palette = args->window->palette, .anchor = anchor, .bounds = frame->inside, .scale = frame->scale);
     }
     const CompletionPanel *const completions = args->window->suggest.panel;
     args->window->suggest.rect = (Rect){0, 0, 0, 0};
@@ -7230,16 +7229,15 @@ unsigned int gui_window_hit(const GuiWindowInputCfg *args)
 static void window_panels_take(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const int hovered = window->hover.panel != NULL;
+    const int hovered = EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL;
     const int suggested = window->suggest.panel != NULL;
     const int signature_displayed = window->signature.panel != NULL;
-    window->hover.panel =
-        servers_panels_hover(&(ServersPanelsCfg){.hover_out = &window->hover_panel}) ? &window->hover_panel : NULL;
+    const int hover_displayed = EMBED_CALL(gui_hover.take, GuiHoverCfg);
     window->suggest.panel = servers_panels_completion(&(ServersPanelsCfg){.panel = &window->completion_panel})
                                 ? &window->completion_panel
                                 : NULL;
     window->signature.panel = servers_panels_signature();
-    window->pending = ((window->hover.panel != NULL) != hovered) || ((window->suggest.panel != NULL) != suggested) ||
+    window->pending = (hover_displayed != hovered) || ((window->suggest.panel != NULL) != suggested) ||
                       ((window->signature.panel != NULL) != signature_displayed) || window->pending;
 }
 
@@ -7247,7 +7245,8 @@ static void window_panels_take(const GuiWindowCtx *args)
 static void window_panels_hide(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window;
-    if ((window->hover.panel == NULL) && (window->suggest.panel == NULL) && (window->signature.panel == NULL))
+    if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (window->suggest.panel == NULL) &&
+        (window->signature.panel == NULL))
     {
         servers_panels_hide();
         return;

@@ -158,7 +158,6 @@ typedef struct WindowWindow
     GuiPane definitions_pane;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
     int definitions_job;
-    GuiHover hover;
     GuiSuggest suggest;
     GuiSignature signature;
     GuiRename rename;
@@ -174,7 +173,6 @@ typedef struct WindowWindow
     int chord_ended;
     Tip tip;
     GuiTerminal terminal;
-    HoverPanel hover_panel;
     CompletionPanel completion_panel;
     unsigned long long caret_blink_start_ms;
     unsigned int caret_color;

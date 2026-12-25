@@ -4962,12 +4962,12 @@ static void hover_checked(void)
     cli_check(!s_window.pending, "nor does one moved onto the word's cell");
     stepped();
     unsigned int waits = 0u;
-    while ((s_window.hover.panel == NULL) && (waits < 200u))
+    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (waits < 200u))
     {
         stepped_for(50ULL);
         waits += 1u;
     }
-    if ((s_window.hover.panel == NULL) || (s_window.hover_panel.line != 3ULL))
+    if ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) || (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line != 3ULL))
     {
         // the word's box, the pointer's rest, the waits, and the panel that landed, for the failure below
         EngineNote engine_note;
@@ -4987,11 +4987,11 @@ static void hover_checked(void)
         mmgr_line_put(&engine_note.line, ", waits ");
         mmgr_line_decimal(&engine_note.line, waits, 1u);
         mmgr_line_put(&engine_note.line, ", panel ");
-        mmgr_line_put(&engine_note.line, (s_window.hover.panel != NULL) ? "shown" : "none");
+        mmgr_line_put(&engine_note.line, (EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) ? "shown" : "none");
         mmgr_line_put(&engine_note.line, ", its line ");
-        mmgr_line_decimal(&engine_note.line, s_window.hover_panel.line, 1u);
+        mmgr_line_decimal(&engine_note.line, EMBED_CALL(gui_hover.held, GuiHoverCfg)->line, 1u);
         mmgr_line_put(&engine_note.line, ", its bytes ");
-        mmgr_line_decimal(&engine_note.line, s_window.hover_panel.length, 1u);
+        mmgr_line_decimal(&engine_note.line, EMBED_CALL(gui_hover.held, GuiHoverCfg)->length, 1u);
         // the tree's own count of the word's declarations, and whether its first read still runs
         unsigned int declarations = 0u;
         const int reading = code_tree_declarations_each(&(SymbolsQueryMaxCfg){
@@ -5008,7 +5008,8 @@ static void hover_checked(void)
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-    cli_check((s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
+    cli_check((EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) &&
+                  (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line == 3ULL),
               "the pointer at rest on area brings the tree's hover of it, landed from a worker");
     s_window.pending = 0;
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
@@ -5021,26 +5022,28 @@ static void hover_checked(void)
     cursor_put(3ULL, 12ULL);
     const int asked_doc = asked("show-or-focus-hover", NULL);
     waits = 0u;
-    while ((s_window.hover.panel == NULL) && (waits < 200u))
+    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (waits < 200u))
     {
         stepped_for(50ULL);
         waits += 1u;
     }
-    cli_check(asked_doc && (s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
+    cli_check(asked_doc && (EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) &&
+                  (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line == 3ULL),
               "Show or Focus Hover brings the hover of the word at the cursor");
     key_pressed("Escape");
     // its keys of two strokes, Ctrl+K Ctrl+I, ask the same hover
-    cli_check(s_window.hover.panel == NULL, "Escape closes the hover");
+    cli_check(EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL, "Escape closes the hover");
     cursor_put(3ULL, 12ULL);
     key_pressed("Mod+K");
     key_pressed("Mod+I");
     waits = 0u;
-    while ((s_window.hover.panel == NULL) && (waits < 200u))
+    while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (waits < 200u))
     {
         stepped_for(50ULL);
         waits += 1u;
     }
-    cli_check((s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
+    cli_check((EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) &&
+                  (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line == 3ULL),
               "Ctrl+K Ctrl+I brings the hover of the word at the cursor");
     key_pressed("Escape");
     // Trigger Parameter Hints asks the signature of the call the cursor is in, inside its brackets. The symbols check

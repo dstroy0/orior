@@ -141,7 +141,7 @@ void window_hit_read(const GuiWindowCtx *args)
         input->hit = CLI_HIT_SUGGEST_LIST;
         return;
     }
-    if (EMBED_CALL(gui_hover_x.holds, GuiHoverXCfg, .hover_read = &window->hover, .x = x, .y = y))
+    if (EMBED_CALL(gui_hover.holds, GuiHoverCfg, .x = x, .y = y))
     {
         input->hit = CLI_HIT_HOVER_BOX;
         return;

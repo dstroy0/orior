@@ -6,21 +6,71 @@
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/window/frame.h"
 
+// The hover of the program. It keeps the panel that the panels gave last, and the panel shown (NULL for none). It
+// also keeps the rectangle of the box that the call drew last
+typedef struct
+{
+    HoverPanel held;
+    const HoverPanel *panel;
+    Rect rect;
+} GuiHover;
+
+static GuiHover s_hover;
+
 void gui_hover_init(const GuiHoverCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = args->hover, .val = 0, .bytes = sizeof(*args->hover)});
+    (void)args;
+    memor.set(&(MemoriaCfg){.dst = &s_hover, .val = 0, .bytes = sizeof(s_hover)});
 }
 
-int gui_hover_holds(const GuiHoverXCfg *args)
+int gui_hover_take(const GuiHoverCfg *args)
 {
-    return (args->hover_read->panel != NULL) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                                                           .rect = args->hover_read->rect, .x = args->x, .y = args->y);
+    (void)args;
+    s_hover.panel = servers_panels_hover(&(ServersPanelsCfg){.hover_out = &s_hover.held}) ? &s_hover.held : NULL;
+    return s_hover.panel != NULL;
+}
+
+void gui_hover_end(const GuiHoverCfg *args)
+{
+    (void)args;
+    s_hover.panel = NULL;
+}
+
+const HoverPanel *gui_hover_shown(const GuiHoverCfg *args)
+{
+    (void)args;
+    return s_hover.panel;
+}
+
+const HoverPanel *gui_hover_held(const GuiHoverCfg *args)
+{
+    (void)args;
+    return &s_hover.held;
+}
+
+void gui_hover_box_clear(const GuiHoverCfg *args)
+{
+    (void)args;
+    s_hover.rect = (Rect){0, 0, 0, 0};
+}
+
+int gui_hover_holds(const GuiHoverCfg *args)
+{
+    return (s_hover.panel != NULL) &&
+           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_hover.rect, .x = args->x, .y = args->y);
+}
+
+int gui_hover_meets(const GuiHoverCfg *args)
+{
+    return (s_hover.panel != NULL) && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                                                  .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                                                     .one = s_hover.rect, .other = args->rect));
 }
 
 void gui_hover_draw(const GuiHoverRasterCfg *args)
 {
     int scale = args->scale;
-    const HoverPanel *const panel = args->hover->panel;
+    const HoverPanel *const panel = s_hover.panel;
     if (panel == NULL)
     {
         return;
@@ -36,16 +86,16 @@ void gui_hover_draw(const GuiHoverRasterCfg *args)
     int pixel_height = measured + (2 * pad_y);
     const int max = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_HOVER_HEIGHT, .scale = scale);
     pixel_height = (pixel_height > max) ? max : pixel_height;
-    args->hover->rect =
+    s_hover.rect =
         EMBED_CALL(panel_width.place, PanelWidthCfg, .anchor = args->anchor, .pixel_width = pixel_width,
                    .pixel_height = pixel_height, .back = 0, .bounds = args->bounds, .above = 0, .scale = scale);
-    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = args->raster, .palette = args->palette,
-               .rect = args->hover->rect, .scale = scale);
-    const Rect clip = EMBED_CALL(
-        raster_one.rect_intersect, RasterOneCfg,
-        .one = (Rect){args->hover->rect.x + pad_x, args->hover->rect.y + pad_y, inner, pixel_height - (2 * pad_y)},
-        .other = args->bounds);
+    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = args->raster, .palette = args->palette, .rect = s_hover.rect,
+               .scale = scale);
+    const Rect clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){s_hover.rect.x + pad_x, s_hover.rect.y + pad_y, inner, pixel_height - (2 * pad_y)},
+                   .other = args->bounds);
     (void)EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = args->raster, .palette = args->palette,
-                     .text = panel->text, .length = panel->length, .x = args->hover->rect.x + pad_x,
-                     .y = args->hover->rect.y + pad_y, .pixel_width = inner, .scale = scale, .clip = clip);
+                     .text = panel->text, .length = panel->length, .x = s_hover.rect.x + pad_x,
+                     .y = s_hover.rect.y + pad_y, .pixel_width = inner, .scale = scale, .clip = clip);
 }
