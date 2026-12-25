@@ -6,7 +6,7 @@
 //
 // The draw of a frame poses the scene between the last two steps and composes the dirty tiles of the view. The texts
 // of the game do not compose, and the caller draws them where it shows the view. The game compositor and the preview
-// of TABVLA each run a game through this one record.
+// each run a game through this one record.
 //
 // A crop of the game that is open past the view, or an upscale, needs a second raster at the size that the window
 // shows. The runner makes this picture from its view in each draw. Stretch Fill has a picture too, at the whole scale

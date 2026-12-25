@@ -5,15 +5,15 @@
 // posix_query.c), and the functions that one module reads from another
 #ifndef QUERY_INTERNAL_H
 #define QUERY_INTERNAL_H
-#include "query_calls.h"
+#include "../callback_cfg/callback_cfg.h"
 #include "../file_defs/qry/qry_read.h"
 #include "../file_defs/qry/writer/qry_member.h"
-#include "../callback_cfg/callback_cfg.h"
 #include "../pool/pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "memoria_operor/memoria_operor.h"
 #include "query.h"
+#include "query_calls.h"
 
 // what the query's modules occupy in the cellblock, their own count, every cell the query takes and gives back counted
 
@@ -25,28 +25,29 @@
 // their device pass beside a tool's .cu files, as exact_types_device_line compiles them. The hook of the vendor's
 // tables (tables_intercept.c) also builds them, into a library that Linux loads before the C library
 static const char *const query_mmgr_line[] = {"includes/mmgr/src/ascii_persona_bitorum/*.c",
-                                         "includes/mmgr/src/verba_scribo/*.c",
-                                         "includes/mmgr/src/cellularum_laboro/*.c",
-                                         "includes/mmgr/src/clz/*.c",
-                                         "includes/mmgr/src/fractio/*.c",
-                                         "includes/mmgr/src/memoria_operor/*.c",
-                                         "includes/mmgr/src/proximus_operor/*.c",
-                                         "includes/mmgr/src/transformo/*.c",
-                                         "includes/mmgr/src/verbum_scrutor/*.c",
-                                         "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
-                                         "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
-                                         NULL};
+                                              "includes/mmgr/src/verba_scribo/*.c",
+                                              "includes/mmgr/src/cellularum_laboro/*.c",
+                                              "includes/mmgr/src/clz/*.c",
+                                              "includes/mmgr/src/fractio/*.c",
+                                              "includes/mmgr/src/memoria_operor/*.c",
+                                              "includes/mmgr/src/proximus_operor/*.c",
+                                              "includes/mmgr/src/transformo/*.c",
+                                              "includes/mmgr/src/verbum_scrutor/*.c",
+                                              "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
+                                              "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
+                                              NULL};
 // MMgr's include folders and settings, which every compile of MMgr's sources gets
 static const char *const query_mmgr_includes[] = {"includes/mmgr/include", "includes/mmgr/src",
-                                             "includes/embedded_types/include", "includes/mmgr/test/support", NULL};
-static const char *const query_mmgr_settings[] = {"-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32",
-                                             "-DMMGR_CARCER_OWNERS=1024u",
+                                                  "includes/embedded_types/include", "includes/mmgr/test/support",
+                                                  NULL};
+static const char *const query_mmgr_settings[] = {"-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
+                                                  "-DMMGR_ALIGN_BYTES=32", "-DMMGR_CARCER_OWNERS=1024u",
 #if defined(__linux__) && defined(__aarch64__)
-                                             // the atomics inline, as atomic_words_of in ui/cli/build.sh writes them:
-                                             // the outline helpers need the C library
-                                             "-mno-outline-atomics",
+                                                  // the atomics inline, as the build of the library writes them:
+                                                  // the outline helpers need the C library
+                                                  "-mno-outline-atomics",
 #endif
-                                             NULL};
+                                                  NULL};
 
 #define QUERY_RUNS_MAX 4096u
 

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_service.c: the jobs of the system's tessera daemon as a service (tessera_service.h). The call reads the job's
 // word, builds the daemon with the reader's rights, and runs the job with the system's. A process that holds the rights
-// runs the job itself. Else orior's own program runs again as `imp tessera-raised`, and writes its account to a file.
+// runs the job itself. Else orior's own program runs again as `tessera-raised`, and writes its account to a file.
 // This process prints that account once the raised one ends
 #include "tessera_service.h"
-#include "../messages/messages.h"
 #include "../executables/executables.h"
+#include "../messages/messages.h"
 
 // the jobs, as the reader names them
 #define TESSERA_SERVICE_JOB_COUNT 5u
@@ -56,10 +56,10 @@ int tessera_service_path(const TesseraServicePathCfg *args)
     if (mmgr_line_finish(&line) == 0ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.path-orior-s-tree",
-                                         .out = args->job->err_msg,
-                                         .names = (const char *const[]){"root"},
-                                         .values = (const char *const[]){args->job->root},
-                                         .count = 1u});
+                                               .out = args->job->err_msg,
+                                               .names = (const char *const[]){"root"},
+                                               .values = (const char *const[]){args->job->root},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -93,10 +93,10 @@ long long tessera_service_ran(const TesseraServiceRunCfg *args)
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
-                                         .out = args->job->err_msg,
-                                         .names = (const char *const[]){"words"},
-                                         .values = (const char *const[]){args->words[0]},
-                                         .count = 1u});
+                                               .out = args->job->err_msg,
+                                               .names = (const char *const[]){"words"},
+                                               .values = (const char *const[]){args->words[0]},
+                                               .count = 1u});
         return -1LL;
     }
     // A program's lines, each said as it ends, or its output kept whole. The account hears a line past the room in
@@ -208,8 +208,8 @@ static void tessera_service_account_said(const TesseraServiceCfg *args, const ch
     }
 }
 
-// The job run with the rights that the system prompts the reader for: orior's own program again, as `imp
-// tessera-raised`. Its account goes to a file in a folder of the reader's own, and this process says it after. 1, or 0
+// The job run with the rights that the system prompts the reader for: orior's own program again, as
+// `tessera-raised`. Its account goes to a file in a folder of the reader's own, and this process says it after. 1, or 0
 // with why
 static int tessera_service_raised_run(const TesseraServiceCfg *args)
 {
@@ -252,10 +252,10 @@ static int tessera_service_raised_run(const TesseraServiceCfg *args)
     if (ran && (code != 0LL))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.tessera-failed",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"job"},
-                                         .values = (const char *const[]){args->job},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"job"},
+                                               .values = (const char *const[]){args->job},
+                                               .count = 1u});
     }
     return ran && (code == 0LL);
 }
@@ -266,10 +266,10 @@ int tessera_service_asked(const TesseraServiceCfg *args)
     if (!tessera_service_known(args->job))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.tessera-takes",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"jobs"},
-                                         .values = (const char *const[]){TESSERA_SERVICE_JOBS},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"jobs"},
+                                               .values = (const char *const[]){TESSERA_SERVICE_JOBS},
+                                               .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(tessera_service_path, TesseraServicePathCfg, .job = args, .part = TESSERA_SERVICE_FILES,
@@ -280,10 +280,10 @@ int tessera_service_asked(const TesseraServiceCfg *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = files))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.not-orior-s-tree",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"root"},
-                                         .values = (const char *const[]){args->root},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"root"},
+                                               .values = (const char *const[]){args->root},
+                                               .count = 1u});
         return 0;
     }
     // A process that holds the rights builds nothing, since its build would leave files that the reader cannot change.
@@ -330,19 +330,19 @@ int tessera_service_program(const char *const *words, unsigned int count)
         if (!tessera_service_known(words[1]))
         {
             command_line_message_put(&(MessageCfg){.id = "tessera-service.tessera-takes",
-                                             .out = &err_msg,
-                                             .names = (const char *const[]){"jobs"},
-                                             .values = (const char *const[]){TESSERA_SERVICE_JOBS},
-                                             .count = 1u});
+                                                   .out = &err_msg,
+                                                   .names = (const char *const[]){"jobs"},
+                                                   .values = (const char *const[]){TESSERA_SERVICE_JOBS},
+                                                   .count = 1u});
         }
         if (mmgr_line_finish(&err_msg) == 0ULL)
         {
             err_msg.at = 0ULL;
             command_line_message_put(&(MessageCfg){.id = "tessera-service.tessera-failed",
-                                             .out = &err_msg,
-                                             .names = (const char *const[]){"job"},
-                                             .values = (const char *const[]){words[1]},
-                                             .count = 1u});
+                                                   .out = &err_msg,
+                                                   .names = (const char *const[]){"job"},
+                                                   .values = (const char *const[]){words[1]},
+                                                   .count = 1u});
             (void)mmgr_line_finish(&err_msg);
         }
         tessera_service_account_line(NULL, why);

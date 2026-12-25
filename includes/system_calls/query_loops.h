@@ -1,17 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// query_loops.h: the loops of `imp protocol`, each run under a context with its words, the context's calls they
+// query_loops.h: the loops of the protocol, each run under a context with its words, the context's calls they
 // share (query_commands.c), and the dispatch (commands_list.c). A loop gives its exit code, or -1 with why it could not
 // run written into `err_msg`
 #ifndef QUERY_LOOPS_H
 #define QUERY_LOOPS_H
-#include "query_calls.h"
 #include "embed_dispatch_layout.h"
+#include "query_calls.h"
 #include "query_internal.h"
-
-#define QUERY_USAGE                                                                                                    \
-    "imp protocol takes one of course, tables, decode, query, learn, cross, write, pairs, stick, retention, "          \
-    "sweep"
 
 // the folder the bridge, the rulesets and the part's files are in
 #define QUERY_TABLE "src/cu/transpiler/lstar/protocol/table"

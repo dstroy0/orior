@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// net.h: each address that impero reaches over the network, asked for here first (net.c). The program reaches one only
-// for what the reader asked of it. That is a request sent, a database connected, or a repository pulled or pushed. It
-// is also a machine linked or deployed to, settings carried, and an error report that the reader let file on its own.
+// net.h: each address that the program reaches over the network, asked for here first (net.c). The program reaches one
+// only for what the reader asked of it. That is a request sent, a database connected, or a repository pulled or pushed.
+// It is also a machine linked or deployed to, settings carried, and an error report that the reader let file on its
+// own.
 //
 // The setting `network`, `off`, blocks orior from the network entirely. Then the call refuses each reach, and tells
 // what it was for. The call logs each reached address in `network.jsonl` in orior's own folder, with when and what for,
@@ -19,9 +20,10 @@ typedef struct NetMaxCfg NetMaxCfg;
 typedef struct NetCfg NetCfg;
 typedef struct NetHostCfg NetHostCfg;
 
-// impero blocked from the network, or let on, as the window's setting says
+// the program blocked from the network, or let on, as the window's setting says
 void net_disable(const NetCfg *args);
-// whether impero is off the network: as the window set it, or as settings.json says where the window did not set it
+// whether the program is off the network: as the window set it, or as settings.json says where the window did not set
+// it
 int net_is_disable(void);
 // the host of `address` into `host`, sized for PATH_MAX_LEN: a URL's, an ssh address's after its user, or the
 // address itself, without a port
@@ -30,8 +32,8 @@ void net_host_get(const NetAddressHostCfg *args);
 int net_local(const NetHostCfg *args);
 // whether `address` is a folder or a file of this machine's, as a repository's remote may be
 int net_path(const NetAddressCfg *args);
-// `address`, asked for a reach for `purpose`. 1 where the reach may go, with a log entry where impero is on the
-// network. 0 with why where impero is off it. This machine's own addresses and paths may go, with no log entry
+// `address`, asked for a reach for `purpose`. 1 where the reach may go, with a log entry where the program is on the
+// network. 0 with why where the program is off it. This machine's own addresses and paths may go, with no log entry
 int net_reach(const NetAddressCfg *args);
 struct NetAddressCfg
 {

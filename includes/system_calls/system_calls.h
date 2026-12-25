@@ -280,7 +280,7 @@ unsigned long long wall_milliseconds(void);
 // one character written in UTF-8 (words.c)
 void platform_utf8_append(const LineLetterCtx *args);
 // the staged file `from`, copied over `to` with the rights that the system requires of the reader. On Windows, the own
-// program of orior runs again as `imp write-raised`, raised. On Linux, cp runs through pkexec, and on macOS, cp runs
+// program of orior runs again as `write-raised`, raised. On Linux, cp runs through pkexec, and on macOS, cp runs
 // with the authorization of the system. The return is 1, or 0 with the reason
 int command_line_raised_platform(const ErrMsgFromCtx *args);
 // the max words of a program that runs raised, the program among them

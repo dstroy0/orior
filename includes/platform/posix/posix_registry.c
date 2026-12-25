@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_registry.c: only Windows has a registry. Here the PATH stays as impero found it at the start. A folder for
+// posix_registry.c: only Windows has a registry. Here the PATH stays as the program found it at the start. A folder for
 // the reader's PATH goes into their shell's profile instead
 #include "../../messages/messages.h"
 #include "../../pool/pool.h"

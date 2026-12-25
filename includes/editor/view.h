@@ -414,7 +414,7 @@ void view_fill_set(const ViewAtCfg *args);
 // The view goes on display, and the one on display before it stays kept. Its cursor goes to `place` where it is not
 // NULL. Else it goes to the line and the column the path ends in, each a colon and digits counted from 1. A line alone
 // goes to its start. Returns the view's place, or -1 where the window refused the file, why written into `err_msg`. In
-// the remote mode it returns VIEW_FILE_WAITS while the far imp sends the text, and an open again after the text
+// the remote mode it returns VIEW_FILE_WAITS while the far program sends the text, and an open again after the text
 // came opens the view.
 //
 // Then the view at `at` closed and its text let go. Last, the session: the views' paths in order, a line each, the

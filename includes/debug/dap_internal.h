@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dap_internal.h: what the debug adapter sources share. That is the open adapters, each with its process or connection,
-// its readers, and the requests that wait on answers. Also the queues through which an adapter in impero connects
+// its readers, and the requests that wait on answers. Also the queues through which an adapter in the program connects
 #ifndef DAP_INTERNAL_H
 #define DAP_INTERNAL_H
-#include "../servers/lsp.h"
+#include "../command_line/command_line_base.h"
 #include "../json_tree/json_tree.h"
+#include "../servers/lsp.h"
 #include "../toolchains/toolchains.h"
 #include "dap.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
-#include "../command_line/command_line_base.h"
 
 typedef struct DebugDapCtx DebugDapCtx;
 

@@ -100,9 +100,9 @@ enum
 };
 
 // What a step runs: a bash script or a Python script by its path in the tree. Also a program that a build job writes
-// under one of the build folders, by its name. Also the program `program` of the toolchain `tool`, and impero itself.
-// Also the program that the job's build made, found once the steps before it end. That program runs with the PATH that
-// a program opened on its own gets, where `system` asks for it
+// under one of the build folders, by its name. Also the program `program` of the toolchain `tool`, and the program
+// itself. Also the program that the job's build made, found once the steps before it end. That program runs with the
+// PATH that a program opened on its own gets, where `system` asks for it
 enum
 {
     PROGRAM_BASH,

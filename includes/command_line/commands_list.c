@@ -3,12 +3,14 @@
 // commands_list.c: the commands of the query, the one list that the command line and the window read. Each has its
 // params and the words that run it. Also the dispatch of a command's name to its loop
 #include "../callback_cfg/callback_cfg.h"
-#include "../text/text.h"
+#include "../messages/messages.h"
 #include "../system_calls/query_loops.h"
+#include "../text/text.h"
 
 // the steps of the course by name, in order, as the window offers them to start from (course.c)
-static const char *const s_course_names[QUERY_COURSE_STEPS] = {"vendor tables", "discover",    "turns",      "registers", "write krs",
-                                              "stick engine",  "pairs stick", "pairs past", "costs",     "write krs"};
+static const char *const s_course_names[QUERY_COURSE_STEPS] = {
+    "vendor tables", "discover",    "turns",      "registers", "write krs",
+    "stick engine",  "pairs stick", "pairs past", "costs",     "write krs"};
 
 // the max names the bridge's folder contains whole of one set of types, and the longest one
 #define QUERY_NAMES_MAX 64u
@@ -58,8 +60,8 @@ static void query_names_walk(const EachNameIsFolderCfg *args)
         }
     }
     unsigned int at = walk->count;
-    while ((at > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = walk->names[at - 1u],
-                                    .other_pointer = stem) > 0))
+    while ((at > 0u) &&
+           (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = walk->names[at - 1u], .other_pointer = stem) > 0))
     {
         memor.cpy(&(MemoriaCfg){.dst = walk->names[at], .src = walk->names[at - 1u], .bytes = QUERY_NAME_MAX_LEN});
         at -= 1u;
@@ -303,6 +305,6 @@ int query_loop_run(const QueryLoopsContextErrMsgNameCfg *args)
                               .err_msg = args->err_msg);
         }
     }
-    mmgr_line_put(args->err_msg, QUERY_USAGE);
+    mmgr_line_put(args->err_msg, command_line_message("query.usage"));
     return -1;
 }

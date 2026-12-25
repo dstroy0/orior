@@ -5,7 +5,7 @@
 // A folder lists its PNG files and the PNG files of its folders, counted first. Each names a part (png_art.h), and each
 // reads into a raster, and then the parts sort once.
 //
-// The preview, the Build job and impero all read art through this (art.c)
+// The preview, the Build job and each program read art through this (art.c)
 #ifndef REDDO2D_ART_H
 #define REDDO2D_ART_H
 #include "png_art.h"

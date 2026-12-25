@@ -42,7 +42,8 @@ void toolchains_found_ref(void);
 // the end of such a check. The code writes the cache once, as the last check ends (toolchains_chosen.c)
 void toolchains_found_let(void);
 
-// the file `name` in orior's own folder, into `path`: 1, or 0 with `path` empty where impero has no folder of its own
+// the file `name` in orior's own folder, into `path`: 1, or 0 with `path` empty where the program has no folder of its
+// own
 int toolchains_file(const ToolchainsToolchainsCtx *args);
 // the file at `path`, read into the tree in a cell sized to it: its node. The cell has `nodes_more` nodes and
 // `text_more` bytes over for what the caller puts in it, and buf_release releases it. The tree is an empty

@@ -35,7 +35,7 @@ static const char *const s_query_device_cellblock[] = {"includes/platform/platfo
 static const char *const s_mmgr_link[] = {"-lsynchronization", NULL};
 static const char *const s_threads_link[] = {NULL};
 #elif defined(__linux__)
-// a static image with no C library, as ui/cli/build.sh links it
+// a static image with no C library, as the build of the library links it
 static const char *const s_mmgr_link[] = {"-nostdlib", "-static", NULL};
 static const char *const s_threads_link[] = {"-static", "-lpthread", NULL};
 #else
@@ -92,7 +92,7 @@ static const char *const s_query_mmgr[] = {
     "includes/platform/posix/linux/platform_linux.c", "includes/platform/posix/macos/platform_macos.c",
     "includes/platform/platform_shared.c",
     // The calls of the kernel with no C library. On Linux, also the entry of the image and its thread storage
-    // (linux_runtime.c), as ui/cli/build.sh links every program. On macOS the same calls go through libSystem
+    // (linux_runtime.c), as each program links. On macOS the same calls go through libSystem
     // (macos_calls.c). Each file compiles to nothing on the other system
     "includes/platform/posix/posix_kernel_shared.c", "includes/platform/posix/posix_resolver.c",
     "includes/platform/posix/posix_zone.c", "includes/platform/posix/linux/linux_calls.c",

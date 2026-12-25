@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers.h: the language servers that the editor talks to, one for each toolchain whose `server` in toolchains.json
 // names a program. An example is clangd for C, C++ and CUDA. A server starts with the first file of its languages that
-// the editor opens, at the tree's top folder. It stops when the editor opens another tree, or impero ends. The editor
-// does not try again a server that it cannot find or that does not start, until the tree changes. The file opens
+// the editor opens, at the tree's top folder. It stops when the editor opens another tree, or the program ends. The
+// editor does not try again a server that it cannot find or that does not start, until the tree changes. The file opens
 // without it.
 //
 // What the servers return comes back as orior's own shapes. A hover comes back as Markdown, and a definition as a path
@@ -31,8 +31,8 @@
 #ifndef SERVERS_H
 #define SERVERS_H
 #include "../callback_cfg/callback_cfg.h"
-#include "../text/edits.h"
 #include "../json_tree/json_tree.h"
+#include "../text/edits.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct ServersRootCfg ServersRootCfg;
@@ -88,7 +88,7 @@ typedef struct
 } ServerStoredDiagnostic;
 
 // where the diagnostic `at_` of a report is in its cell
-#define SERVER_REPORT_ITEM_AT(at_)                                                                                 \
+#define SERVER_REPORT_ITEM_AT(at_)                                                                                     \
     (sizeof(ServerReportHead) + ((unsigned long long)(at_) * sizeof(ServerStoredDiagnostic)))
 
 // A file's diagnostics passed to the sink's function, in place of its last, on the thread that found them. The call

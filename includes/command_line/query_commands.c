@@ -5,9 +5,9 @@
 // programs
 #include "../callback_cfg/callback_cfg.h"
 #include "../messages/messages.h"
-#include "../text/text.h"
 #include "../system_calls/query_internal.h"
 #include "../system_calls/query_loops.h"
+#include "../text/text.h"
 
 // the max bytes of a program's output a run records
 #define QUERY_OUTPUT_MAX (64ULL << 20u)
@@ -18,8 +18,8 @@ static char s_console[QRY_NAME_MAX_LEN + 1u];
 void query_print(const QueryTextCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
-    EMBED_CALL(args->context->sink.print, EachLineSizeCfg, .context = args->context->sink.context,
-               .line = args->text, .size = length);
+    EMBED_CALL(args->context->sink.print, EachLineSizeCfg, .context = args->context->sink.context, .line = args->text,
+               .size = length);
     // the line passed to the run that this process is a member of, as the caller gives it. Nothing where it is a member
     // of none
     if ((s_console[0] != '\0') && (qry_member_run() != NULL))
@@ -122,10 +122,10 @@ int query_context_run(const QueryLoopsContextErrMsgNameRunCfg *args)
                     .folder = args->context->root, .output = QUERY_OUTPUT_OWN))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"words"},
-                                         .values = (const char *const[]){words[0]},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"words"},
+                                               .values = (const char *const[]){words[0]},
+                                               .count = 1u});
         return 0;
     }
     *code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &process);
@@ -151,10 +151,10 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
                     .folder = args->context->root, .output = QUERY_OUTPUT_PIPED))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"words"},
-                                         .values = (const char *const[]){words[0]},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"words"},
+                                               .values = (const char *const[]){words[0]},
+                                               .count = 1u});
         return 0;
     }
     // the output read to its end into a cell of the max that it holds. The call reads past that and lets it go, for the
@@ -184,10 +184,10 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
     {
         g_platform_guard->buf_release(output, g_query_owner);
         command_line_message_put(&(MessageCfg){.id = "commands.output-could-not-stored",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"words"},
-                                         .values = (const char *const[]){words[0]},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"words"},
+                                               .values = (const char *const[]){words[0]},
+                                               .count = 1u});
         return 0;
     }
     const int appended =
@@ -240,10 +240,10 @@ int query_leave_alloc(const QueryLoopsErrMsgWordsCountInputCfg *args)
         else
         {
             command_line_message_put(&(MessageCfg){.id = "commands.leave-takes-all-none-2",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"word"},
-                                             .values = (const char *const[]){word_text},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"word"},
+                                                   .values = (const char *const[]){word_text},
+                                                   .count = 1u});
             return 0;
         }
         memor.move_down(&(MemoriaCfg){.dst = &args->words_read[at],
@@ -291,7 +291,7 @@ int query_run(const QueryCfg *args)
     }
     else if (word_count == 0u)
     {
-        mmgr_line_put(&err_msg, QUERY_USAGE);
+        mmgr_line_put(&err_msg, command_line_message("query.usage"));
     }
     else
     {

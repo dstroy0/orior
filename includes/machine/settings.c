@@ -3,13 +3,13 @@
 // settings.c: a settings file's own keys, the settings that a tree's file does not set, and `${name}` read. Also a
 // chain of files, each of which takes the next, read and written as the window reads it
 #include "../callback_cfg/callback_cfg.h"
+#include "../command_line/command_line_base_calls.h"
 #include "../command_line/commands.h"
-#include "../pool/pool.h"
 #include "../deploy/devcontainer.h"
 #include "../messages/messages.h"
+#include "../pool/pool.h"
 #include "../text/text.h"
 #include "settings_internal.h"
-#include "../command_line/command_line_base_calls.h"
 
 // A file of a chain, as the walk takes it. It keeps the path that the window shows it by, and its text without its
 // comments, in a cell no larger than the file. It keeps that text's bytes, and the count of nodes the read makes of it,
@@ -76,7 +76,7 @@ int settings_is_file_key(const SettingsKeyCfg *args)
 }
 
 // whether `key` is a setting that a tree's file does not set, its node in commands.json marked `reader`. Such a setting
-// runs a program, names the reader's own, lets impero or a plugin reach out, or takes the reader's machine. A tree
+// runs a program, names the reader's own, lets the program or a plugin reach out, or takes the reader's machine. A tree
 // cloned from anywhere would otherwise set it
 int settings_tree_scope(const SettingsKeyCtx *args)
 {
@@ -216,10 +216,10 @@ EMBED_INLINE void machine_problem(const SettingsCtx *args)
         VerbaLinea line = {args->chain->problem[args->chain->problems], PATH_MAX_LEN * 2u, 0ULL};
         command_line_message_put(
             &(MessageCfg){.id = args->detail,
-                             .out = &line,
-                             .names = (const char *const[]){"file", "reason"},
-                             .values = (const char *const[]){args->named, (args->text != NULL) ? args->text : ""},
-                             .count = 2u});
+                          .out = &line,
+                          .names = (const char *const[]){"file", "reason"},
+                          .values = (const char *const[]){args->named, (args->text != NULL) ? args->text : ""},
+                          .count = 2u});
         mmgr_line_finish(&line);
         args->chain->problems += 1u;
     }
@@ -232,8 +232,8 @@ EMBED_INLINE void machine_show(const SettingsCtx *args)
     const unsigned long long length =
         (args->root != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) : 0ULL;
     const int under = (args->root != NULL) &&
-                      EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path,
-                                 .other_pointer = args->root, .size = length) &&
+                      EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path, .other_pointer = args->root,
+                                 .size = length) &&
                       ((args->path[length] == '/') || (args->path[length] == '\\') || (args->path[length] == '\0'));
     const char *from = under ? (args->path + length) : args->path;
     from += (under && ((from[0] == '/') || (from[0] == '\\'))) ? 1 : 0;
@@ -290,10 +290,9 @@ EMBED_INLINE void machine_chain_read(const SettingsCtx *args)
         {
             break;
         }
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->chain->file[args->chain->files],
-                          .src = file->named,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = file->named, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->chain->file[args->chain->files],
+                                .src = file->named,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = file->named, .cap = POOL_BYTES}) + 1u});
         args->chain->values[args->chain->files] = values;
         args->chain->files += 1u;
     }
@@ -324,8 +323,7 @@ EMBED_INLINE void takes_followed(const SettingsCtx *args)
     char folder[PATH_MAX_LEN];
     char joined[PATH_MAX_LEN];
     VerbaLinea join = {joined, sizeof(joined), 0ULL};
-    if (!absolute &&
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = folder))
+    if (!absolute && EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = folder))
     {
         mmgr_line_put(&join, folder);
         mmgr_line_ch(&join, '/');
@@ -354,9 +352,8 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = next, .full = full,
                     .capacity = sizeof(full)))
     {
-        memor.cpy(&(MemoriaCfg){.dst = full,
-                                .src = next,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = next, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = full, .src = next, .bytes = cellul.len(&(CatenaFinitaCfg){.src = next, .cap = POOL_BYTES}) + 1u});
     }
     if (EMBED_CALL(walked_twice, SettingsCtx, .walk = walk, .path = full))
     {
@@ -395,21 +392,21 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
     Json own;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &own, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int values =
-        mmgr_line_ok(&plain) ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                          .json = &own, .text = plain_text, .size = plain.at, .nodes_more = 0u,
-                                          .text_more = 0ULL, .err_msg = &reason, .owner = g_settings_owner)
-                             : JSON_NONE;
-    if ((values == JSON_NONE) || !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                 .json_read = &own, .node = values, .type = CFG_JSON_OBJECT))
+    const unsigned int values = mmgr_line_ok(&plain)
+                                    ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
+                                                 .json = &own, .text = plain_text, .size = plain.at, .nodes_more = 0u,
+                                                 .text_more = 0ULL, .err_msg = &reason, .owner = g_settings_owner)
+                                    : JSON_NONE;
+    if ((values == JSON_NONE) || !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &own,
+                                             .node = values, .type = CFG_JSON_OBJECT))
     {
         mmgr_line_finish(&reason);
         EMBED_CALL(machine_problem, SettingsCtx, .chain = args->chain, .named = named,
                    .detail = (values == JSON_NONE) ? "settings.file-invalid-json" : "settings.file-not-object",
                    .text = why);
         g_platform_guard->buf_release(own.node, mmgr_owner_of_buf(platform_pool_series(), own.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&own),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&own), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(plain_text, g_settings_owner);
         return 0;
     }
@@ -426,8 +423,8 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
     const unsigned int allocs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &own,
                                            .object = values, .name = s_allocs);
     unsigned long long length = 0ULL;
-    const char *const reserved = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = &own, .node = allocs, .length_pointer = &length);
+    const char *const reserved = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &own,
+                                            .node = allocs, .length_pointer = &length);
     if ((allocs != JSON_NONE) && (reserved == NULL))
     {
         EMBED_CALL(machine_problem, SettingsCtx, .chain = args->chain, .named = named,
@@ -438,8 +435,8 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
         EMBED_CALL(takes_followed, SettingsCtx, .text = reserved, .length = length, .path = next, .out = next);
     }
     g_platform_guard->buf_release(own.node, mmgr_owner_of_buf(platform_pool_series(), own.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&own),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&own), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return reserved != NULL;
 }
 
@@ -461,8 +458,8 @@ void settings_chain(const SettingsPathCfg *args)
     int going = 1;
     while (going)
     {
-        going = EMBED_CALL(chain_step, SettingsCtx, .walking = walk, .next = next, .first = &first,
-                           .root = args->root, .chain = args->chain);
+        going = EMBED_CALL(chain_step, SettingsCtx, .walking = walk, .next = next, .first = &first, .root = args->root,
+                           .chain = args->chain);
     }
     EMBED_CALL(machine_chain_read, SettingsCtx, .chain = args->chain, .walk = walk);
     for (unsigned int at = 0u; at < walk->count; at += 1u)
@@ -483,10 +480,9 @@ void settings_chain(const SettingsPathCfg *args)
             .dst = args->chain->file[at],
             .src = args->chain->file[other],
             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->chain->file[other], .cap = POOL_BYTES}) + 1u});
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->chain->file[other],
-                          .src = saved_path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = saved_path, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->chain->file[other],
+                                .src = saved_path,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = saved_path, .cap = POOL_BYTES}) + 1u});
         const unsigned int values = args->chain->values[at];
         args->chain->values[at] = args->chain->values[other];
         args->chain->values[other] = values;

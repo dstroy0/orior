@@ -84,7 +84,7 @@ int command_line_job_run(const CommandLineRootCtx *args);
 // the jobs of the menu's groups, with their places in the catalog into `list_entries`, sized for LINE_JOBS. Returns
 // their count (command_line_menus.c)
 unsigned int command_line_menu_jobs(const CommandLineCatalogMenuCtx *args);
-// a menu's commands, and the jobs of a menu of jobs, listed as `imp <menu>` alone shows them. Its jobs come from the
+// a menu's commands, and the jobs of a menu of jobs, listed as `<menu>` alone shows them. Its jobs come from the
 // tree at `root`, NULL where there is none. Returns the code to exit with (command_line_menus.c)
 int command_line_menu_lines(const CommandLineWordCtx *args);
 // a job of a menu of jobs, displayed as the window shows it when a person chooses it. Returns the code to exit with
@@ -116,7 +116,7 @@ int command_line_console(const CommandLineWordsCountCtx *args);
 // tree. The window takes it into what it draws with, and reads no file for it. With no words, it writes out the value
 // that the settings hold now. Returns the code to exit with (command_line_console.c)
 int command_line_console_setting(const CommandLineWordsCountCtx *args);
-// `imp edit search [--case] [--word] [--regex] <text>`: every line in the tree's files that contains the text, as
+// `edit search [--case] [--word] [--regex] <text>`: every line in the tree's files that contains the text, as
 // path:line:column: line. Returns the code to exit with, 1 where no line does, as grep exits (command_line_search.c)
 int command_line_console_search(const CommandLineWordsCountCtx *args);
 // a word that names a file of the tree, as path, path:line or path:line:column. The call writes the path in the tree,
@@ -124,7 +124,7 @@ int command_line_console_search(const CommandLineWordsCountCtx *args);
 // tree. Returns -1 where it names no file (command_line_console.c)
 int command_line_file_word(const CommandLineOutCtx *args);
 
-// the commands of `imp file` and `imp run` that work on plugins and toolchains. Each returns the code to exit with
+// the commands of `file` and `run` that work on plugins and toolchains. Each returns the code to exit with
 // (command_line_tools.c, command_line_toolchains.c)
 int plugins_list(void);
 int command_line_new_plugin(const CommandLineWordsCountCtx *args);
@@ -136,7 +136,7 @@ int command_line_line_program(const CommandLineWordsCtx *args);
 // the toolchain that `add` describes, added: its name, then each flag and its value. Returns 1 with a report of the
 // addition into `out`, or 0 with why given (command_line_tools.c)
 int command_line_toolchain_add(const CommandLineOutErrMsgCtx *args);
-// the commands of `imp file` and `imp run` that work on files and repositories. Each returns the code to exit with
+// the commands of `file` and `run` that work on files and repositories. Each returns the code to exit with
 // (command_line_files.c, command_line_clone.c)
 int command_line_run_file_words(const CommandLineWordsCountCtx *args);
 int command_line_clone_words(const CommandLineWordsCountCtx *args);

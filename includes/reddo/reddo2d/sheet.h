@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sheet.h: the sheet of a skeleton, the one road from the text of a `.skeleton` to its baked atlas. The text reads
 // into a skeleton at its counts (skeleton.h). The art that `images` names reads from the folder of the file (art.h).
-// Then the bake gives each page to the caller and fills the atlas (bake.h). The preview of TABVLA, its Build job and
-// impero each make a sheet through this one call, and each step is here once (sheet.c).
+// Then the bake gives each page to the caller and fills the atlas (bake.h). A preview, a Build job and
+// a command line each make a sheet through this one call, and each step is here once (sheet.c).
 //
 // A pose bake of a sheet reads the text and the art once. It then draws one pose at a time while it stays open. The
 // skeleton editor draws a pose that no key holds through it

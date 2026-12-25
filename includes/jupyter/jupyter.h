@@ -1,24 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jupyter.h: Jupyter's kernels, in each language that the machine has one for. The file finds them where Jupyter
-// keeps their specs, and in the Pythons that impero finds. It starts each with a connection file of orior's. It speaks
-// with each through Jupyter's message protocol over ZMTP, and the key of the kernel signs each message.
+// keeps their specs, and in the Pythons that the program finds. It starts each with a connection file of orior's. It
+// speaks with each through Jupyter's message protocol over ZMTP, and the key of the kernel signs each message.
 //
 // The file reads the specs of kernels in Jupyter's order, and the first of a name wins. The order is the folders that
-// JUPYTER_PATH names, the user's own Jupyter folder, the folder of each Python, and the system's. A Python that impero
-// finds with ipykernel and no spec of its own is a kernel too. The list shows a Python with no ipykernel, with the
-// line that installs it.
+// JUPYTER_PATH names, the user's own Jupyter folder, the folder of each Python, and the system's. A Python that the
+// program finds with ipykernel and no spec of its own is a kernel too. The list shows a Python with no ipykernel, with
+// the line that installs it.
 //
 // An interrupt reaches a kernel as its spec asks: by a message on its control socket, or else by SIGINT. On Windows
-// it reaches the kernel by the event that ipykernel waits on. The program impero makes that event, and names it in
+// it reaches the kernel by the event that ipykernel waits on. The program makes that event, and names it in
 // JPY_INTERRUPT_EVENT as it starts the kernel. The file ends a kernel that does not stop when asked (jupyter.c,
 // jupyter_folders.c, jupyter_specs.c, jupyter_readers.c, jupyter_requests.c, jupyter_wire.c, jupyter_debug.c)
 #ifndef JUPYTER_H
 #define JUPYTER_H
-#include "jupyter_calls.h"
 #include "../callback_cfg/callback_cfg.h"
 #include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
+#include "jupyter_calls.h"
 
 typedef struct JupyterErrMsgCfg JupyterErrMsgCfg;
 typedef struct JupyterErrMsgKernelCfg JupyterErrMsgKernelCfg;

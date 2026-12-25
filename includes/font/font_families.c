@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// font_families.c: the font files of a family found in the system's font folders, and the monospace fonts impero draws
-// with
+// font_families.c: the font files of a family found in the system's font folders, and the monospace fonts the program
+// draws with
 #include "font_families.h"
 #include "../callback_cfg/callback_cfg.h"
 #include "../command_line/command_line_base.h"

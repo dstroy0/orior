@@ -536,7 +536,6 @@ static unsigned int run_bits_counted(const embed_u32 *bits, unsigned int words)
 
 // The bits of the layers that start a group. The bit `layer` is 1 where a lamp or an edge acts on `layer` or on the
 // layer before it, and not on the other. The light batches of the editor part the layers in the same way
-// (ui/r2d/game/game_editor.c)
 static embed_u32 run_groups_found(const CompositorSurface *surface)
 {
     embed_u32 apart = 0u;

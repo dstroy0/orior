@@ -7,8 +7,8 @@
 //
 // Then each entry's median over every recorded sweep. Once QUERY_SWEEP_MIN sweeps report, the call writes
 // platform_host.h for the writer and files_host.js for the window, from the fastest
-#include "../file_defs/qry/writer/qry_writer_internal.h"
 #include "../callback_cfg/callback_cfg.h"
+#include "../file_defs/qry/writer/qry_writer_internal.h"
 #include "../messages/messages.h"
 #include "../text/text.h"
 #include "retention_internal.h"
@@ -278,7 +278,7 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
                   "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
                   "LicenseRef-Commercial OR LicenseRef-Educational\n// platform_host.h: this host's sizes for the "
                   "platform's file writes, the fastest "
-                  "of each size's median over the host's\n// sweeps, written by `imp protocol sweep` and "
+                  "of each size's median over the host's\n// sweeps, written by the sweep of the protocol and "
                   "read by platform.h\n#ifndef PLATFORM_HOST_H\n#define PLATFORM_HOST_H\n\n#define "
                   "PLATFORM_FILE_PIECE_BYTES ");
     mmgr_line_decimal(&header, write, 0u);
@@ -351,10 +351,9 @@ void query_swept_again(const QueryRetentionContextCtx *args)
     unsigned long long hours = 0ULL;
     const int supplied = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
                                     .name = "QRY_SWEEP_HOURS", .value_out = text, .capacity = sizeof(text));
-    hours = supplied
-                ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = 0ULL,
-                             .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .end = NULL)
-                : 0ULL;
+    hours = supplied ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = 0ULL,
+                                  .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .end = NULL)
+                     : 0ULL;
     hours = (hours != 0ULL) ? hours : 12ULL;
     char folder[QUERY_PATH_MAX_LEN];
     EMBED_CALL(sweep_path, SweepCtx, .context_read = context, .relative = QUERY_SWEEPS, .path = folder);

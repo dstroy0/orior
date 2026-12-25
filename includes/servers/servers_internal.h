@@ -108,7 +108,7 @@ typedef struct ServersRootTypeCtx ServersRootTypeCtx;
 #define SERVERS_RESTARTS_WITHIN 60000ULL
 #define SERVERS_LARGEST (2ULL << 20u)
 
-// the name that stores the findings of the files that impero reads itself, beside those of the checkers
+// the name that stores the findings of the files that the program reads itself, beside those of the checkers
 #define SERVERS_OWN "orior"
 
 // the max bytes of a text written from the answer of one server or the findings of one file (SERVERS_ANSWER). Then
@@ -548,13 +548,13 @@ void servers_plugin_folder_append(const ServersTextCtx *args);
 void servers_plugin_args(const ServersJsonServerCtx *args);
 // one file, checked with each checker named for its language, on a thread of its own (servers_start.c)
 void servers_run_checkers(const ServersPathSizeRootSinkCtx *args);
-// a file that impero reads itself, checked as its text is
+// a file that the program reads itself, checked as its text is
 void servers_check_own(const ServersPathSizeRootSinkCtx *args);
-// every file of the tree that impero reads itself, checked as the disk stores it
+// every file of the tree that the program reads itself, checked as the disk stores it
 void servers_check_tree_own(const ServersServersFilesCtx *args);
 // each checker that reads a whole tree, run over the tree as a job of the servers
 void servers_check_tree_with_checkers(const ServersServersFilesCtx *args);
-// whether impero reads the file at `path` itself, as a build file or as JSON by its schema (servers_start.c)
+// whether the program reads the file at `path` itself, as a build file or as JSON by its schema (servers_start.c)
 int servers_own_reads(const ServersPathSizeRootSinkCtx *args);
 // whether the check of the tree is on (servers_check.c)
 int servers_check_on(void);

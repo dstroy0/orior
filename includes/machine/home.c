@@ -138,7 +138,7 @@ int command_line_settings_ensure(const PathErrMsgTypeCtx *args)
 int command_line_home_reveal(const PathErrMsgNameCtx *args)
 {
     const char *const words[3] = {system_facts()->file_opener, args->path, NULL};
-    // the file manager or the program it opens in is the reader's, and stays as impero ends
+    // the file manager or the program it opens in is the reader's, and stays as the program ends
     unsigned int id = 0u;
     if (!EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id))
     {

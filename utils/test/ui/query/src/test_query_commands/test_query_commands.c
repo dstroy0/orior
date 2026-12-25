@@ -13,13 +13,13 @@
 // The steps run the protocol in order. The cross accepts the base word and no other.
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
-#include "includes/file_defs/qry/writer/qry_member.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
-#include "includes/text/text.h"
+#include "includes/file_defs/qry/writer/qry_member.h"
 #include "includes/learn/tables_internal.h"
+#include "includes/messages/messages.h"
 #include "includes/system_calls/query_internal.h"
 #include "includes/system_calls/query_loops.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -649,7 +649,7 @@ void test_words_that_name_no_loop_print_why(void)
     TEST_ASSERT_EQUAL_INT(-1, words_run("--leave maybe"));
     TEST_ASSERT_EQUAL_STRING("--leave takes all, none or prompt, not maybe", s_printed);
     TEST_ASSERT_EQUAL_INT(-1, words_run("--leave all"));
-    TEST_ASSERT_EQUAL_STRING(QUERY_USAGE, s_printed);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("query.usage"), s_printed);
     TEST_ASSERT_EQUAL_STRING("", s_calls);
 }
 

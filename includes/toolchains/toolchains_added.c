@@ -8,7 +8,8 @@
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
-// The reader's file read with orior's own tools beside it: 1, or 0 with why given where impero has no folder of its own
+// The reader's file read with orior's own tools beside it: 1, or 0 with why given where the program has no folder of
+// its own
 typedef struct
 {
     char path[PATH_MAX_LEN];
@@ -20,7 +21,7 @@ typedef struct
     unsigned int added_tools;
 } Added;
 
-// the file `name` in orior's own folder into `path`: 1, or 0 where impero has no folder of its own
+// the file `name` in orior's own folder into `path`: 1, or 0 where the program has no folder of its own
 int toolchains_file(const ToolchainsToolchainsCtx *args)
 {
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = args->path))

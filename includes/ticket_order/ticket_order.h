@@ -4,7 +4,7 @@
 // takes a ticket, waits for the room of its place, then grants and pushes it. The consumer waits for the push of each
 // ticket in turn, pops it and releases its place. A producer that must know its ticket ended waits for that release.
 //
-// The impero program, its window and the tessera daemon each run rings of this kind. Each reads the stamps of its
+// The program, its window and the tessera daemon each run rings of this kind. Each reads the stamps of its
 // rings through these calls alone.
 //
 // The ring's proofs need each live ticket within one lap of the ring. The room test keeps them there: a ticket's place

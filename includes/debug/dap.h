@@ -6,8 +6,8 @@
 //
 // A response that names the sequence number of a request answers it. An event goes to the function that the adapter
 // started with. The adapter is a program started for the session, or one that listens at an address that the client
-// connects to. It can also run in impero itself, with the same frames. The client refuses a request from the adapter,
-// such as one to run the program in a terminal. The adapter then runs it itself (dap.c).
+// connects to. It can also run in the program itself, with the same frames. The client refuses a request from the
+// adapter, such as one to run the program in a terminal. The adapter then runs it itself (dap.c).
 #ifndef DAP_H
 #define DAP_H
 #include "../command_line/command_line_base.h"
@@ -52,7 +52,7 @@ Dap *dap_start(const DapProgramCfg *args);
 // a connection to the adapter that listens at `host`:`port`, within 5 s. The call references it once for its starter.
 // Or NULL, with why (dap.c)
 Dap *dap_connect(const DapEndsProgramCfg *args);
-// an adapter that runs in impero, started on a thread of its own, with each request passed to `serve`. The call
+// an adapter that runs in the program, started on a thread of its own, with each request passed to `serve`. The call
 // references it once for its starter. Or NULL, with why (dap.c)
 Dap *dap_within(const DapEmitCfg *args);
 // the adapter referenced once more (dap.c)
@@ -60,10 +60,10 @@ void dap_ref(const DapCfg *args);
 // a reference given back. The last one ends the adapter
 void dap_unref(const DapCfg *args);
 
-// what an adapter in impero sends to the client, `size` bytes of a message's JSON. 1, or 0 where it could not, as where
-// the client let it go (dap.c)
+// what an adapter in the program sends to the client, `size` bytes of a message's JSON. 1, or 0 where it could not, as
+// where the client let it go (dap.c)
 int dap_send(const DapMessageCfg *args);
-// what an adapter in impero passes itself, the same way
+// what an adapter in the program passes itself, the same way
 int dap_itself(const DapMessageCfg *args);
 
 // a request of `command` sent, with `length` bytes of JSON arguments, an empty object for none. Its sequence number

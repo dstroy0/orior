@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// reddo_icon.h: the icon of reddo, a prism that splits a beam into three. The windows of r2d and of the games show it.
-// reddo.ico holds it for the programs on Windows. Its shape is one path, and thus it draws at each size (reddo_icon.c)
+// reddo_icon.h: the icon of reddo, a prism that splits a beam into three. The windows of the editor and of the games
+// show it. reddo.ico holds it for the programs on Windows. Its shape is one path, and thus it draws at each size
+// (reddo_icon.c)
 #ifndef REDDO_ICON_H
 #define REDDO_ICON_H
 #include "../../raster/raster.h"

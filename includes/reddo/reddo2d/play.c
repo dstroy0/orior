@@ -375,7 +375,7 @@ static embed_bool play_of_spine(const char *path)
 // The JSON or the binary of Spine at `path`, `length` bytes at `text`, written onto `skeleton_out` as the text of a
 // skeleton. The skeleton takes the name of the file without its end. Then the atlas beside the JSON cuts into the
 // folder of the art, before the bake reads that art. A head with no box takes the box of its setup pose. A
-// folder with more atlases gives the images that the skeleton names. An import of r2d does the same.
+// folder with more atlases gives the images that the skeleton names. An import into a project does the same.
 //
 // The answer is REDDO2D_READ, or a refusal put into the play. A refusal of the import names its line in the JSON. A
 // refusal of the cut names its file and its line in the atlas

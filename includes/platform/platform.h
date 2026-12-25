@@ -371,7 +371,7 @@ int platform_file_relocated(const char *from, const char *to);
 // ---- a file written through its handle ----
 
 // The host's own sizes, the fastest that its sweeps of timings found, are in platform_host.h beside this file. That
-// file exists where a sweep wrote one (`imp protocol sweep`), and it sets the sizes that it names. The rest take the
+// file exists where a sweep wrote one (includes/runs/sweep.c), and it sets the sizes that it names. The rest take the
 // values below
 #if defined(__has_include)
 #if __has_include("platform_host.h")
@@ -832,12 +832,12 @@ typedef struct
 // The return is 1, or 0 with the reason given
 int platform_program_started(const PlatformStart *start, PlatformProgram *program);
 
-// The remote mode: this process starts no program from now on, and its link to a far imp runs each one. Each call that
-// starts a program refuses from then on: platform_program_started, platform_program_shared, platform_program_terminal
-// and platform_program_run_in. A start of platform_program_started whose `link` is 1 still starts, as that program
-// carries the link to the far imp. A process sets the mode once, before its first thread. A system that starts no
-// process of any kind, as iOS, builds with PLATFORM_STARTS_PROGRAMS 0, and its process takes the remote mode from the
-// start
+// The remote mode: this process starts no program from now on, and its link to a far program runs each one. Each call
+// that starts a program refuses from then on: platform_program_started, platform_program_shared,
+// platform_program_terminal and platform_program_run_in. A start of platform_program_started whose `link` is 1 still
+// starts, as that program carries the link to the far program. A process sets the mode once, before its first thread. A
+// system that starts no process of any kind, as iOS, builds with PLATFORM_STARTS_PROGRAMS 0, and its process takes the
+// remote mode from the start
 void platform_programs_closed(void);
 
 // 1 where this process starts programs, and 0 in the remote mode

@@ -4,16 +4,16 @@
 // and the requests that wait on replies. Also the wire: keys, ids, frames signed and messages read back
 #ifndef JUPYTER_INTERNAL_H
 #define JUPYTER_INTERNAL_H
-#include "jupyter_calls.h"
+#include "../command_line/command_line_base.h"
 #include "../json_tree/json_tree.h"
 #include "../toolchains/toolchains.h"
 #include "embed_dispatch_layout.h"
 #include "jupyter.h"
+#include "jupyter_calls.h"
 #include "zmtp.h"
-#include "../command_line/command_line_base.h"
 
-// the max bytes of content that a request of impero carries. Also how long the code waits for a kernel's readers when
-// it lets the kernel go, in milliseconds
+// the max bytes of content that a request of the program carries. Also how long the code waits for a kernel's readers
+// when it lets the kernel go, in milliseconds
 #define KERNEL_CONTENT (1u << 20u)
 #define KERNEL_READERS_WAIT 5000ULL
 

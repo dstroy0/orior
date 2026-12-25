@@ -19,8 +19,8 @@
 // with `${system}`. A tree's file does not set the settings that are the reader's alone
 #ifndef SETTINGS_H
 #define SETTINGS_H
-#include "../pool/pool.h"
 #include "../json_tree/json_tree.h"
+#include "../pool/pool.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct SettingsRootCfg SettingsRootCfg;
@@ -119,7 +119,7 @@ typedef struct
     PlatformText grown;
 } Layers;
 
-// the system that impero runs on, as a settings file names it
+// the system that the program runs on, as a settings file names it
 const char *settings_system(void);
 // whether `key` is one of a settings file's own keys and no setting: `takes`, a system's, `machine` or a type's
 int settings_is_file_key(const SettingsKeyCfg *args);

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// net.c: a request to reach an address. The call refuses it where the window blocks impero from the network, and logs
-// it where the window lets impero on
+// net.c: a request to reach an address. The call refuses it where the window blocks the program from the network, and
+// logs it where the window lets the program on
 #include "net.h"
 #include "../deploy/devcontainer.h"
 #include "../job_ring/job_ring.h"
@@ -17,9 +17,9 @@
 
 #define NET_LINE_MORE (4ULL << 10u)
 
-// Whether the window blocks impero from the network: 0 where the window did not set it, and the call reads
-// settings.json. 1 where it lets impero on, and 2 where it blocks impero from it. It is an atomic word. Then the jobs
-// that write the file of addresses, one at a time, on a claim and job ring of their own
+// Whether the window blocks the program from the network: 0 where the window did not set it, and the call reads
+// settings.json. 1 where it lets the program on, and 2 where it blocks the program from it. It is an atomic word. Then
+// the jobs that write the file of addresses, one at a time, on a claim and job ring of their own
 static embed_atomic_u32 s_disabled;
 static JobRing s_net_jobs = JOB_RING_INIT(s_net_jobs);
 

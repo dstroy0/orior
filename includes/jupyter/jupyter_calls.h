@@ -41,7 +41,7 @@ typedef struct
     int full;
 } KernelSpec;
 
-// A running kernel and the sockets impero communicates with it on
+// A running kernel and the sockets the program communicates with it on
 typedef struct JupyterKernel JupyterKernel;
 
 // what a kernel sent, as the page reads a message, `{"channel", "msg_type", "msg_id", "parent", "content"}`, passed to
@@ -219,8 +219,8 @@ typedef struct
     int (*interrupt)(const JupyterSystemCtx *args);
     unsigned int (*folder_append)(const JupyterSystemCtx *args);
 } JupyterSystemNs;
-EMBED_TABLE_LAYOUT(JupyterSystemNs, reader_folders, shared_folders, status, env_python, interrupt_setting,
-                   children_end, interrupt, folder_append);
+EMBED_TABLE_LAYOUT(JupyterSystemNs, reader_folders, shared_folders, status, env_python, interrupt_setting, children_end,
+                   interrupt, folder_append);
 EMBED_TABLE_STORAGE JupyterSystemNs jupyter_system EMBED_UNUSED = {
     .reader_folders = jupyter_reader_folders,
     .shared_folders = jupyter_shared_folders,

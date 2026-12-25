@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// query.h: the query, that is the run's lifecycle and every loop of the protocol, each a command of `imp protocol`. The
+// query.h: the query, that is the run's lifecycle and every loop of the protocol, each a command of the protocol. The
 // writer, the carrier, the cross and the teacher are C programs. The query builds them where their sources are newer,
 // and runs them as processes, with the run a database they share. The query records which program runs after which and
 // with what words. Every program it needs comes by role through QueryPrograms, which the command line gives over its
 // toolchains.
 #ifndef QUERY_H
 #define QUERY_H
-#include "query_calls.h"
 #include "../bounds/bounds.h"
 #include "../callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
+#include "query_calls.h"
 
 typedef struct QueryCfg QueryCfg;
 
@@ -53,7 +53,7 @@ extern "C"
         const char *third;
     } QueryWord;
 
-    // One command of `imp protocol`
+    // One command of the protocol
     typedef struct
     {
         const char *id;

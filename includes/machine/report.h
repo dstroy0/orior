@@ -94,8 +94,8 @@ void report_recent(const ReportRootOutCfg *args);
 void report_page(const ReportRootOutCfg *args);
 // a page of orior's repository opened in the browser. The call refuses any other address (report_file.c)
 int report_open_page(const ReportErrMsgCfg *args);
-// the address `url` opened in the reader's browser, which starts outside orior's container. Thus it stays as impero
-// ends (report_file.c)
+// the address `url` opened in the reader's browser, which starts outside orior's container. Thus it stays as the
+// program ends (report_file.c)
 int report_open_url(const ReportErrMsgCfg *args);
 // a report filed. That is an issue, through the reporter's GitHub CLI where that CLI has a login, or nothing where its
 // error is already an open issue. Else it is the filled-in page, opened (report_file.c)

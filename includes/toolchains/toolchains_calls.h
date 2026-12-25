@@ -61,7 +61,7 @@ const char *toolchains_system(void);
 // makes after, and buf_release releases it. Returns the array of them, or JSON_NONE where the tree is
 // full (toolchains.c)
 unsigned int toolchains_manifest(const ToolchainsJsonNodesMoreCfg *args);
-// the toolchain of `id`, or JSON_NONE with why given where impero knows none (toolchains.c)
+// the toolchain of `id`, or JSON_NONE with why given where the program knows none (toolchains.c)
 unsigned int toolchains_tool(const ToolchainsJsonManifestCfg *args);
 // the member of a map this system's key names, else its "any", JSON_NONE where it has neither
 unsigned int toolchains_for_system(const ToolchainsJsonMapCfg *args);
@@ -109,7 +109,8 @@ void toolchains_set_environment(const ToolchainsEnvironmentCfg *args);
 int toolchains_environment(const ToolchainsCfg *args);
 // the PATH's folders, in order and each once, into `folders`, sized for `capacity`: their count. First come the tree's
 // own tools' folders, then on Windows the system's and the reader's as the registry stores them now. Then the PATH that
-// impero started with, then the folders that the login shell's PATH adds, once the code read it (toolchains_path.c)
+// the program started with, then the folders that the login shell's PATH adds, once the code read it
+// (toolchains_path.c)
 unsigned int toolchains_path_folders(const ToolchainsCountCfg *args);
 // the PATH's folders as toolchains_path_folders reads them, in a cell counted to `owner` and sized to the max that
 // their texts name. The call buf_release gives the cell back. Returns the folders, with their count into
@@ -119,8 +120,8 @@ char (*toolchains_path_allocated(unsigned int *count, const CellOwner *owner))[P
 // PATH_MAX_LEN: 1, or 0 where none contains one
 int toolchains_on_path(const ToolchainsNamesCfg *args);
 // the PATH that a program gets when the reader opens it on its own and not from orior, as its folders. On Windows that
-// is the system's and the reader's as the registry stores them. Elsewhere it is the PATH that impero started with,
-// without the folders that impero puts ahead of it for its jobs (toolchains_path.c)
+// is the system's and the reader's as the registry stores them. Elsewhere it is the PATH that the program started with,
+// without the folders that the program puts ahead of it for its jobs (toolchains_path.c)
 unsigned int toolchains_system_path(const ToolchainsCountCfg *args);
 // the PATH that every step runs with, into `path`, sized for `size`. That is the tree's environment's folders, its own
 // tools' folders, the folders that the reader gave for toolchains, then the PATH's folders (toolchains_path.c)

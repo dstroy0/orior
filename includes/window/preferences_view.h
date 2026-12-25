@@ -4,7 +4,7 @@
 // program, its settings and its plugins (preferences_rows.c). A change saves in orior's folder (preferences_changes.c).
 // The input, the draw and the rasters are in preferences_view.c. preferences.h draws the rows.
 //
-// Tabvla and r2d each hold one record. What differs between them goes through the calls of the record.
+// Each program holds one record. What differs between programs goes through the calls of the record.
 #ifndef WINDOW_PREFERENCES_VIEW_H
 #define WINDOW_PREFERENCES_VIEW_H
 #include "../callback_cfg/callback_cfg.h"

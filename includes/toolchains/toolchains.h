@@ -1,24 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains.h: the toolchains that impero and the tree use, as toolchains.json lists them. That is the use of each,
-// the programs that name it, the page to install it from on each system, and its usual install folders. The program
-// impero installs none of them. It finds them, opens their install pages, and puts their folders on the reader's PATH
+// toolchains.h: the toolchains that the program and the tree use, as toolchains.json lists them. That is the use of
+// each, the programs that name it, the page to install it from on each system, and its usual install folders. The
+// program installs none of them. It finds them, opens their install pages, and puts their folders on the reader's PATH
 // on request. The file toolchains.c reads the manifest and its folders, and toolchains_added.c stores what the reader
 // added. Also toolchains_chosen.c stores the folders that the reader chose, toolchains_path.c makes the PATH,
 // toolchains_own.c changes the reader's own PATH, and toolchains_find.c finds each tool
 //
 // The code finds a tool in this order: the program that its variable names, such as ORIOR_PYTHON, then the reader's
 // folder for it. Then the PATH, then its usual install folders. On Windows, the PATH that the code reads is what the
-// registry stores now, the system's and the reader's. That comes ahead of the PATH that impero started with. Thus a
-// folder that the reader added since shows without a new start of impero. The code passes over a program in a folder
-// that `notIn` names: the bash in System32, WSL's, and the python in WindowsApps, the Store's stand-in
+// registry stores now, the system's and the reader's. That comes ahead of the PATH that the program started with. Thus
+// a folder that the reader added since shows without a new start of the program. The code passes over a program in a
+// folder that `notIn` names: the bash in System32, WSL's, and the python in WindowsApps, the Store's stand-in
 //
 // A tree uses a tool that its jobs need, and one that the reader added. It uses one whose `uses` names a file's ending,
 // such as `*.lean`, or a file's name, such as `CMakeLists.txt`, that the tree's view saw in its read. The window
 // requests the versions of only those
 //
 // The code stores the folders that the reader gave in toolchains.json in orior's own folder, by tool. Every job and
-// terminal that impero starts has them at the front of its PATH
+// terminal that the program starts has them at the front of its PATH
 //
 // The reader adds toolchains and groups of their own. The code stores them in user_toolchains.json in orior's own
 // folder as { "groups": [...], "tools": [...] }, each tool written as toolchains.json writes one. They come after
@@ -29,22 +29,22 @@
 // keys. The modules that start a tool's server, debugger, checker or formatter read those keys by name
 #ifndef TOOLCHAINS_H
 #define TOOLCHAINS_H
-#include "toolchains_calls.h"
 #include "../callback_cfg/callback_cfg.h"
 #include "../json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
+#include "toolchains_calls.h"
 
 // the bytes of toolchains.json in the program (plugins_bundled.c, which the build writes)
 const unsigned char *bundled_toolchains_json(void);
 unsigned long long bundled_toolchains_json_size(void);
 
-// the max folders a PATH contains as impero reads it, and the max bytes of a PATH
+// the max folders a PATH contains as the program reads it, and the max bytes of a PATH
 #define PATH_FOLDERS 512u
 
-// A tool as impero finds it. Its `state` is `"env"`, `"tree"`, `"chosen"`, `"path"`, `"found"` or `"missing"`. Those
-// mean: by its variable, the tree's environment's Python, in the folder that the reader gave, or on the PATH. Else in
-// one of its usual install folders but not on the PATH, or not found. Also the program that the code found and its
-// folder, where it found one
+// A tool as the program finds it. Its `state` is `"env"`, `"tree"`, `"chosen"`, `"path"`, `"found"` or `"missing"`.
+// Those mean: by its variable, the tree's environment's Python, in the folder that the reader gave, or on the PATH.
+// Else in one of its usual install folders but not on the PATH, or not found. Also the program that the code found and
+// its folder, where it found one
 typedef struct
 {
     const char *state;
@@ -67,11 +67,11 @@ int toolchains_add_group(const ToolchainsErrMsgNameCfg *args);
 int toolchains_remove(const ToolchainsIdErrMsgCfg *args);
 // an empty group of the reader's, taken out. 1, or 0 with why given (toolchains_added.c)
 int toolchains_remove_group(const ToolchainsErrMsgNameCfg *args);
-// the folder that the reader gave impero for tool `id`, into `folder`, sized for PATH_MAX_LEN. Returns 1, or 0
+// the folder that the reader gave the program for tool `id`, into `folder`, sized for PATH_MAX_LEN. Returns 1, or 0
 // where they gave none, or one past that room (toolchains_chosen.c)
 int toolchains_on_choose(const ToolchainsIdFolderCfg *args);
-// impero made to use `folder` for tool `id`, which must contain one of the tool's programs. The program that the code
-// finds there goes into `program`. 1, or 0 with why given (toolchains_chosen.c)
+// the program made to use `folder` for tool `id`, which must contain one of the tool's programs. The program that the
+// code finds there goes into `program`. 1, or 0 with why given (toolchains_chosen.c)
 int toolchains_choose(const ToolchainsIdCfg *args);
 // the folder for tool `id` forgotten. 1, or 0 with why given (toolchains_chosen.c)
 int toolchains_forget(const ToolchainsIdErrMsgCfg *args);
@@ -79,10 +79,10 @@ int toolchains_forget(const ToolchainsIdErrMsgCfg *args);
 void toolchains_toolchains_chosen_each(const ToolchainsContextCfg *args);
 // whether the reader added the tool `id`
 int toolchains_on_add(const ToolchainsIdFolderCfg *args);
-// the folder of the program that imp finds for tool `id`, found as toolchains_where finds it, into `folder`, sized
-// for PATH_MAX_LEN. 1, or 0 where it finds none (toolchains_find.c)
+// the folder of the executable found for tool `id`, found as toolchains_where finds it, into `folder`,
+// sized for PATH_MAX_LEN. 1, or 0 where it finds none (toolchains_find.c)
 int toolchains_found_folder(const ToolchainsIdFolderCfg *args);
-// the program impero runs for tool `id` where the reader gave a folder for it, into `path`: 1, or 0 where none
+// the executable that runs for tool `id` where the reader gave a folder for it, into `path`: 1, or 0 where none
 int toolchains_chosen_program(const ToolchainsIdPathCfg *args);
 
 // the max folders of the tree's own tools
@@ -91,7 +91,7 @@ int toolchains_chosen_program(const ToolchainsIdPathCfg *args);
 // a tool as the module's opening declares, and Python as the tree's environment has it first where the tree has one.
 // Its folders found on `path`, `count` of them, go into `found` (toolchains_find.c)
 void toolchains_find(const ToolchainsJsonCfg *args);
-// every toolchain, as impero finds it now, written as the window reads it. Each has its version where the window
+// every toolchain, as the program finds it now, written as the window reads it. Each has its version where the window
 // requested one and `versions` asks for versions. It also says whether the tree uses it, as `seen` reports of a name or
 // an ending that its view saw, given `context`. That is none where `seen` is NULL (toolchains_find.c)
 void toolchains_check(const ToolchainsVersionsCfg *args);

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line.h: the command line: the window's menus as words. `imp <menu> <command>` is the command of that
-// menu, `imp <menu> <job>` the job of a menu of jobs, and the help is the menus listed.
+// command_line.h: the command line: the window's menus as words. `<menu> <command>` is the command of that
+// menu, `<menu> <job>` the job of a menu of jobs, and the help is the menus listed.
 //
 // A command that the terminal can do runs here. That is the start of a job, the list and show commands, the bridge, the
 // keys and the version. Every other command acts in the window, and the words come to the window to open with the
@@ -23,8 +23,8 @@ typedef struct
 // the command line run on the words that the program started with, as the system gives them: the code to exit with. The
 // field `window` is 1 where the words open the window in its place
 int command_line_window(const CommandLineWindowCfg *args);
-// the tree that the window opens on, found and readied. Where the window is in a Flatpak's sandbox, imp runs on the
-// machine, and every process that it starts stays under it. The code opens the interface for the command line, and
+// the tree that the window opens on, found and readied. Where the window is in a Flatpak's sandbox, the program runs on
+// the machine, and every process that it starts stays under it. The code opens the interface for the command line, and
 // calls `woken` from the interface's thread as a command comes. It watches the tree, and notes each batch of files
 // changed outside the window among its runs. It walks each batch into the tree's branches and passes it to the servers,
 // on the watch's own thread

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_service.h: the system's tessera daemon as a service of the system (tessera_service.c). A job runs only where
-// the reader asks for it by name, `imp file tessera <job>`. No build and no test runs one:
+// the reader asks for it by name, `file tessera <job>`. No build and no test runs one:
 //
 // - install: the daemon built in orior's tree and put in the system's folder of programs, then its service started
 // - start: the service started
@@ -13,7 +13,7 @@
 //
 // install, reinstall and clean act only once the daemon ends: each stops the service first and waits. The rights of
 // the system are the reader's to give. Where this process does not hold them, the call runs orior's own program again
-// as `imp tessera-raised`, with the rights that the system prompts the reader for. The build runs first, with the
+// as `tessera-raised`, with the rights that the system prompts the reader for. The build runs first, with the
 // reader's own rights. The file of each system runs the job: systemd on Linux, launchd on macOS, and the service
 // manager on Windows (linux_tessera_service.c, macos_tessera_service.c, windows_tessera_service.c)
 #ifndef TESSERA_SERVICE_H
@@ -70,7 +70,7 @@ int tessera_service_asked(const TesseraServiceCfg *args);
 // The job run with the rights of the system, by the file of the system: 1, or 0 with why (linux_tessera_service.c,
 // macos_tessera_service.c, windows_tessera_service.c)
 int tessera_service_raised(const TesseraServiceCfg *args);
-// `imp tessera-raised <job> <tree> <account>`: the job run, with the rights that the call before raised it with. Its
+// `tessera-raised <job> <tree> <account>`: the job run, with the rights that the call before raised it with. Its
 // account and its failure go into the file `account`, which the reader's process prints. `count` is 4 or more. The
 // code to exit with
 int tessera_service_program(const char *const *words, unsigned int count);

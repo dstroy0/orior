@@ -21,7 +21,7 @@ struct Tls
     void *ssl;
 };
 #endif
-// the values that impero passes to the calls of libssl. First the load of the error strings and ciphers of the
+// the values that the program passes to the calls of libssl. First the load of the error strings and ciphers of the
 // library. Then the name of a host as the SSL_ctrl that sets the server name. Last, the option that reads an end with
 // no close as an end, and what SSL_get_error returns
 #define SSL_NOW 2
@@ -38,8 +38,8 @@ struct Tls
 
 #define SSL_ZERO_RETURN 6
 
-// The calls of libssl impero makes, found in the system's libssl as it runs; `set_options` and `verify_text` may be
-// none
+// The calls of libssl the program makes, found in the system's libssl as it runs; `set_options` and `verify_text` may
+// be none
 typedef struct
 {
     int (*init)(unsigned long long options, const void *settings);

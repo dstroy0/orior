@@ -103,7 +103,7 @@ int report_open_url(const ReportErrMsgCfg *args)
     const char *const word = system_facts()->opener_word;
     const char *const words[4] = {system_facts()->opener, (word != NULL) ? word : args->url,
                                   (word != NULL) ? args->url : NULL, NULL};
-    // the browser is the reader's, and stays as impero ends
+    // the browser is the reader's, and stays as the program ends
     unsigned int id = 0u;
     if (!EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id))
     {

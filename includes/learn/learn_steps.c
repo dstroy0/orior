@@ -58,10 +58,10 @@ EMBED_INLINE int query_learn_clock(const LearnStepsCtx *args)
                    .under = "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/install_bar0.ps1",
                    .path_out = script);
         command_line_message_put(&(MessageCfg){.id = "learn-steps.bar0-driver-s-service",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"listener", "script"},
-                                         .values = (const char *const[]){QUERY_LISTENER, script},
-                                         .count = 2u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"listener", "script"},
+                                               .values = (const char *const[]){QUERY_LISTENER, script},
+                                               .count = 2u});
         return -1;
     }
     static char s_clock[QUERY_PATH_MAX_LEN];
@@ -216,10 +216,9 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
 EMBED_INLINE int query_offline_files(const LearnStepsCtx *args)
 {
     const QueryFiles *const files = args->files;
-    memor.cpy(
-        &(MemoriaCfg){.dst = args->machine,
-                      .src = files->machine,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->machine, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = args->machine,
+                            .src = files->machine,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->machine, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = args->costs,
                             .src = files->costs,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->costs, .cap = POOL_BYTES}) + 1u});
@@ -248,10 +247,10 @@ EMBED_INLINE int query_offline_files(const LearnStepsCtx *args)
         if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from[at], .to = to[at]))
         {
             command_line_message_put(&(MessageCfg){.id = "learn-steps.could-not-copied-under",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"from"},
-                                             .values = (const char *const[]){from[at]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"from"},
+                                                   .values = (const char *const[]){from[at]},
+                                                   .count = 1u});
             return 0;
         }
     }
@@ -414,7 +413,7 @@ EMBED_INLINE int query_offline_checked(const LearnStepsCtx *args)
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = line);
     }
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context,
-               .text = "  cross-check them: imp protocol cross [--base <cu>]");
+               .text = command_line_message("learn-steps.cross-check"));
     return 1;
 }
 
@@ -527,10 +526,10 @@ int query_learn_run(const QueryLoopCfg *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = work))
     {
         command_line_message_put(&(MessageCfg){.id = "learn-steps.could-not-made",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"work"},
-                                         .values = (const char *const[]){work},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"work"},
+                                               .values = (const char *const[]){work},
+                                               .count = 1u});
         return -1;
     }
     if (step.type == QUERY_LEARN_CLOCK)

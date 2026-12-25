@@ -70,7 +70,7 @@ typedef struct
     VerbaLinea *out;
     char **struck;
 } ReportCtx;
-// settings.json's path into `path`, sized for PATH_MAX_LEN: 1, or 0 where impero has no folder of its own
+// settings.json's path into `path`, sized for PATH_MAX_LEN: 1, or 0 where the program has no folder of its own
 EMBED_INLINE int settings_path(const ReportCtx *args)
 {
     char home[PATH_MAX_LEN];
