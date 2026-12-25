@@ -1882,11 +1882,11 @@ static void floated_window_checked(void)
               "float jobs floats the Runs tool");
     cli_check(asked("float", "jobs") && (cli_view_panes()->floated == SIDE_MENU_NONE),
               "and float jobs again puts it back");
-    const int panel_before = s_window.terminal.panel.open;
+    const int panel_before = gui_terminal.state()->panel.open;
     cli_check(asked("float", "terminal") && (cli_view_panes()->floated >= 0) &&
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = cli_view_tools[cli_view_panes()->floated].name, .other = "terminal", .cap = 32ULL}) &&
-                  s_window.terminal.panel.open,
+                  gui_terminal.state()->panel.open,
               "float terminal floats the terminal, and its panel is open for the floated window");
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
                .system_scale = SCALE_ONE);
@@ -1903,9 +1903,9 @@ static void floated_window_checked(void)
     }
     cli_check(!s_window.floated_pending && (screen != 0u), "the floated terminal draws into its raster");
     cli_check(asked("float", "terminal") && (cli_view_panes()->floated == SIDE_MENU_NONE) &&
-                  s_window.terminal.panel.open,
+                  gui_terminal.state()->panel.open,
               "and float terminal again puts it back in the main window's panel");
-    cli_check(asked("float", "terminal") && asked("toggle", NULL) && !s_window.terminal.panel.open &&
+    cli_check(asked("float", "terminal") && asked("toggle", NULL) && !gui_terminal.state()->panel.open &&
                   (cli_view_panes()->floated == SIDE_MENU_NONE),
               "a closed panel ends the terminal's float");
     if (panel_before)
@@ -3069,7 +3069,7 @@ static void solo_checked(void)
 {
     const int side_before = s_window.chrome.side_menu.panes->displayed;
     const int foot_before = s_window.chrome.side_menu.panes->foot;
-    const int panel_before = s_window.terminal.panel.open;
+    const int panel_before = gui_terminal.state()->panel.open;
     cli_check(asked("solo", "explorer") && (s_window.frame.solo == FRAME_SOLO_SIDE) && s_window.chrome.sides.held,
               "solo explorer makes the side the solo part");
     stepped_for(SIDES_REST_MS + SIDES_SLIDE_MS + 100ULL);
@@ -3081,7 +3081,7 @@ static void solo_checked(void)
                   (frame->editor.width > 0),
               "solo explorer again gives the editor its room back");
     // the panel takes the whole inside while it arrives, as the stages of its arrival read the solo part
-    cli_check(asked("solo", "terminal") && (frame->solo == FRAME_SOLO_FOOT) && s_window.terminal.panel.open &&
+    cli_check(asked("solo", "terminal") && (frame->solo == FRAME_SOLO_FOOT) && gui_terminal.state()->panel.open &&
                   (frame->terminal.height == frame->inside.height) && (frame->editor.height == 0),
               "solo terminal makes the panel take the whole inside");
     cli_check(asked("solo", NULL) && (frame->solo == FRAME_SOLO_OFF) && (frame->terminal.height < frame->inside.height),
@@ -3103,7 +3103,7 @@ static void solo_checked(void)
         const char *const runs_off[2] = {"runs", "off"};
         (void)asked_words("pane-show", runs_off, 2u);
     }
-    if (s_window.terminal.panel.open != panel_before)
+    if (gui_terminal.state()->panel.open != panel_before)
     {
         (void)asked("toggle", NULL);
     }

@@ -13,9 +13,11 @@
 #include "../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
+// the terminal of the program, as the window last read it
+static GuiTerminal s_terminal;
+
 typedef struct
 {
-    const GuiTerminal *terminal_read;
     const WindowFrame *frame;
     Raster *raster;
     const Palette *palette;
@@ -153,9 +155,24 @@ EMBED_INLINE Rect terminal_tab(const TerminalCtx *args)
     }
 }
 
+const GuiTerminal *gui_terminal_state(void)
+{
+    return &s_terminal;
+}
+
+void gui_terminal_set(const GuiTerminalCfg *args)
+{
+    s_terminal = *args->terminal_read;
+}
+
+void gui_terminal_frame_set(const GuiTerminalCfg *args)
+{
+    s_terminal.frame[args->view] = args->text_frame;
+}
+
 int gui_terminal_size(const GuiTerminalCfg *args)
 {
-    const TerminalPanel *const panel = &args->terminal_read->panel;
+    const TerminalPanel *const panel = &s_terminal.panel;
     const Rect views = args->frame->terminal_views;
     if (!panel->open || (args->view >= panel->views) || (views.height <= 0))
     {
@@ -186,7 +203,7 @@ EMBED_INLINE Rect terminal_view(const TerminalCtx *args)
     const Rect views = args->frame->terminal_views;
     const int line = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = TERMINAL_LINE);
     // the views are one or two, which an int counts
-    const int count = (int)args->terminal_read->panel.views;
+    const int count = (int)s_terminal.panel.views;
     const int width = (views.width - ((count - 1) * line)) / count;
     return (args->view == 0u) ? (Rect){views.x, views.y, width, views.height}
                               : (Rect){views.x + width + line, views.y, views.width - width - line, views.height};
@@ -196,9 +213,8 @@ EMBED_INLINE Rect terminal_view(const TerminalCtx *args)
 // `row` and `column`, within the rows and columns of the pane
 EMBED_INLINE void terminal_cell(const TerminalCtx *args)
 {
-    const TerminalView *const displayed = &args->terminal_read->view[args->view];
-    const Rect place = EMBED_CALL(terminal_view, TerminalCtx, .terminal_read = args->terminal_read,
-                                  .frame = args->frame, .view = args->view);
+    const TerminalView *const displayed = &s_terminal.view[args->view];
+    const Rect place = EMBED_CALL(terminal_view, TerminalCtx, .frame = args->frame, .view = args->view);
     const int cell = EMBED_CALL(terminal_cell_width, TerminalCtx, .frame = args->frame);
     const int row = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_ROW);
     const int left =
@@ -216,19 +232,19 @@ EMBED_INLINE void terminal_cell(const TerminalCtx *args)
 
 int gui_terminal_cell_at(const GuiTerminalCfg *args)
 {
-    const TerminalPanel *const panel = &args->terminal_read->panel;
+    const TerminalPanel *const panel = &s_terminal.panel;
     if (!panel->open || (args->view >= panel->views))
     {
         return 0;
     }
-    EMBED_CALL(terminal_cell, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
-               .view = args->view, .x = args->x, .y = args->y, .row = args->row, .column = args->column);
+    EMBED_CALL(terminal_cell, TerminalCtx, .frame = args->frame, .view = args->view, .x = args->x, .y = args->y,
+               .row = args->row, .column = args->column);
     return 1;
 }
 
 unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
 {
-    const TerminalPanel *const panel = &args->terminal_read->panel;
+    const TerminalPanel *const panel = &s_terminal.panel;
     if (!panel->open || !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->terminal,
                                     .x = args->x, .y = args->y))
     {
@@ -237,15 +253,14 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
     for (unsigned int view = 0u; view < panel->views; view += 1u)
     {
         if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                       .rect = EMBED_CALL(terminal_view, TerminalCtx, .terminal_read = args->terminal_read,
-                                          .frame = args->frame, .view = view),
-                       .x = args->x, .y = args->y))
+                       .rect = EMBED_CALL(terminal_view, TerminalCtx, .frame = args->frame, .view = view), .x = args->x,
+                       .y = args->y))
         {
             *args->index = view;
             if ((args->row != NULL) && (args->column != NULL))
             {
-                EMBED_CALL(terminal_cell, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
-                           .view = view, .x = args->x, .y = args->y, .row = args->row, .column = args->column);
+                EMBED_CALL(terminal_cell, TerminalCtx, .frame = args->frame, .view = view, .x = args->x, .y = args->y,
+                           .row = args->row, .column = args->column);
             }
             return GUI_HIT_TERMINAL;
         }
@@ -262,8 +277,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
     for (unsigned int at = 0u; at < panel->tabs; at += 1u)
     {
         Rect close;
-        const Rect tab = EMBED_CALL(terminal_tab, TerminalCtx, .terminal_read = args->terminal_read,
-                                    .frame = args->frame, .at = at, .close = &close);
+        const Rect tab = EMBED_CALL(terminal_tab, TerminalCtx, .frame = args->frame, .at = at, .close = &close);
         if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = tab, .x = args->x, .y = args->y))
         {
             *args->index = at;
@@ -279,7 +293,7 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
 // Each color is at the share of its alpha that the panel reaches
 EMBED_INLINE void terminal_strip_draw(const TerminalCtx *args)
 {
-    const TerminalPanel *const panel = &args->terminal_read->panel;
+    const TerminalPanel *const panel = &s_terminal.panel;
     const Palette *const palette = args->palette;
     const int share = args->frame->terminal_share;
     const Rect side_menu = EMBED_CALL(terminal_strip, TerminalCtx, .frame = args->frame);
@@ -300,8 +314,7 @@ EMBED_INLINE void terminal_strip_draw(const TerminalCtx *args)
     for (unsigned int at = 0u; at < panel->tabs; at += 1u)
     {
         Rect close;
-        const Rect tab = EMBED_CALL(terminal_tab, TerminalCtx, .terminal_read = args->terminal_read,
-                                    .frame = args->frame, .at = at, .close = &close);
+        const Rect tab = EMBED_CALL(terminal_tab, TerminalCtx, .frame = args->frame, .at = at, .close = &close);
         const Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = tab, .other = tabs_clip);
         if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = on))
         {
@@ -618,11 +631,10 @@ EMBED_INLINE int terminal_token_read(const TerminalCtx *args)
 // Each cell takes the ground of the selection where the view chose it. Then the cursor
 EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
 {
-    const TerminalPanel *const panel = &args->terminal_read->panel;
-    const TerminalView *const displayed = &args->terminal_read->view[args->view];
+    const TerminalPanel *const panel = &s_terminal.panel;
+    const TerminalView *const displayed = &s_terminal.view[args->view];
     const Palette *const palette = args->palette;
-    const Rect place = EMBED_CALL(terminal_view, TerminalCtx, .terminal_read = args->terminal_read,
-                                  .frame = args->frame, .view = args->view);
+    const Rect place = EMBED_CALL(terminal_view, TerminalCtx, .frame = args->frame, .view = args->view);
     // the pixels of the pane inside `place`, and the panel's within the inside of the work. Its colors are at the share
     // of their alpha that the panel reaches
     const Rect inside = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = place, .other = args->place);
@@ -649,7 +661,7 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
     const int top =
         place.y + EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_PAD_TOP);
     const int solid = panel->keys && displayed->focused;
-    const ViewFrame *const frame = args->terminal_read->frame[args->view];
+    const ViewFrame *const frame = s_terminal.frame[args->view];
     // the selection's ends in order, nothing chosen where they are together
     const int anchored =
         (frame != NULL) && ((frame->anchor.line < frame->cursor.line) ||
@@ -753,7 +765,7 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
 
 void gui_terminal_draw(const GuiTerminalCfg *args)
 {
-    const TerminalPanel *const panel = &args->terminal_read->panel;
+    const TerminalPanel *const panel = &s_terminal.panel;
     const Rect place = args->frame->terminal;
     if (!panel->open || EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
     {
@@ -774,21 +786,20 @@ void gui_terminal_draw(const GuiTerminalCfg *args)
                                   .one = (Rect){place.x, side_menu.y + side_menu.height, place.width, line},
                                   .other = inside),
                .color = line_color);
-    EMBED_CALL(terminal_strip_draw, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
-               .raster = args->raster, .palette = args->palette, .place = inside);
+    EMBED_CALL(terminal_strip_draw, TerminalCtx, .frame = args->frame, .raster = args->raster, .palette = args->palette,
+               .place = inside);
     for (unsigned int view = 0u; view < panel->views; view += 1u)
     {
         if (view == 1u)
         {
-            const Rect beside = EMBED_CALL(terminal_view, TerminalCtx, .terminal_read = args->terminal_read,
-                                           .frame = args->frame, .view = 1u);
+            const Rect beside = EMBED_CALL(terminal_view, TerminalCtx, .frame = args->frame, .view = 1u);
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                        .rect =
                            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                                       .one = (Rect){beside.x - line, beside.y, line, beside.height}, .other = inside),
                        .color = line_color);
         }
-        EMBED_CALL(terminal_view_draw, TerminalCtx, .terminal_read = args->terminal_read, .frame = args->frame,
-                   .raster = args->raster, .palette = args->palette, .view = view, .place = inside);
+        EMBED_CALL(terminal_view_draw, TerminalCtx, .frame = args->frame, .raster = args->raster,
+                   .palette = args->palette, .view = view, .place = inside);
     }
 }

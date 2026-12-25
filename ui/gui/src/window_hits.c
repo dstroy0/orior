@@ -224,9 +224,8 @@ void window_hit_read(const GuiWindowCtx *args)
         const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
         if (foot == NULL)
         {
-            input->hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal,
-                                    .frame = &window->frame, .x = x, .y = y, .index = &input->index, .row = &input->row,
-                                    .column = &input->column);
+            input->hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &window->frame, .x = x, .y = y,
+                                    .index = &input->index, .row = &input->row, .column = &input->column);
             return;
         }
         const unsigned int pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window);

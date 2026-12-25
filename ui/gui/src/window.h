@@ -115,8 +115,8 @@ typedef struct
 // They flip as a frame goes up, and the one on display is NULL before any. Then the chrome round the work (chrome.h),
 // the glyphs, the icons and the palette.
 //
-// Then the parts and the side pane's waits, and the editor and the terminal's panes. Each reads its view's frame for
-// one call of the window, and the window gives the frame back as that call returns. Then the editor's token table and
+// Then the parts and the side pane's waits, and the editor. The editor reads its view's frame for one call of the
+// window, and the window gives the frame back as that call returns. Then the editor's token table and
 // map, and the hover and the completion as the panels last had them.
 //
 // Then when the caret's blink begins, as each frame of the view puts it an input rest later. Then the caret's ink in
@@ -157,7 +157,6 @@ typedef struct WindowWindow
     // last keys ended a chord, and the window drops the text that those keys type
     char chord[GUI_WINDOW_CHORD];
     int chord_ended;
-    GuiTerminal terminal;
     unsigned long long caret_blink_start_ms;
     unsigned int caret_color;
     int caret_alone;

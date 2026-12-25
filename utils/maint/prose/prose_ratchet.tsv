@@ -896,7 +896,6 @@ utils/test/src/ui/gui/pointer_test.c	4
 utils/test/src/ui/gui/preview_test.c	8
 utils/test/src/ui/gui/scrollbar_test.c	5
 utils/test/src/ui/gui/suggest_test.c	1
-utils/test/src/ui/gui/terminal_test.c	1
 utils/test/src/ui/gui/xsettings_test.c	1
 utils/test/src/ui/sanitized.sh	6
 utils/test/test_motion_read.py	2

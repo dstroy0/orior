@@ -420,8 +420,8 @@ void gui_window_end(const GuiWindowCfg *args)
     view_map_release(&(ViewMapCfg){.key = NULL});
     window->editor.frame = NULL;
     EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = 0);
-    window->terminal.frame[0] = NULL;
-    window->terminal.frame[1] = NULL;
+    EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 0u, .text_frame = NULL);
+    EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 1u, .text_frame = NULL);
     EMBED_CALL(gui_hover.end, GuiHoverCfg);
     EMBED_CALL(gui_suggest.end, GuiSuggestCfg);
     EMBED_CALL(gui_signature.end, GuiSignatureCfg);
@@ -586,12 +586,13 @@ static void window_beside_frame_read(const GuiWindowCtx *args)
 // The frame of the terminal's pane `at` read anew where the pane has one, in place of the one the call read before
 EMBED_INLINE void window_terminal_frame_read(const GuiWindowCtx *args)
 {
-    GuiTerminal *const terminal = &args->window->terminal;
+    const GuiTerminal *const terminal = gui_terminal.state();
     g_platform_guard->buf_release(s_frames.cell[1u + args->at], g_view_owner);
     s_frames.cell[1u + args->at] = NULL;
-    terminal->frame[args->at] = terminal->framed[args->at]
-                                    ? window_frame_read(terminal->view[args->at].key, &s_frames.cell[1u + args->at])
-                                    : NULL;
+    const ViewFrame *const frame = terminal->framed[args->at]
+                                       ? window_frame_read(terminal->view[args->at].key, &s_frames.cell[1u + args->at])
+                                       : NULL;
+    EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = args->at, .text_frame = frame);
 }
 
 // A call of the window begins: the outermost call reads the frames of the editor, of the terminal's panes and of the
@@ -628,8 +629,8 @@ static void window_frames_given(void)
     if (s_window != NULL)
     {
         s_window->editor.frame = NULL;
-        s_window->terminal.frame[0] = NULL;
-        s_window->terminal.frame[1] = NULL;
+        EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 0u, .text_frame = NULL);
+        EMBED_CALL(gui_terminal.frame_set, GuiTerminalCfg, .view = 1u, .text_frame = NULL);
         s_window->beside.frame = NULL;
     }
 }
@@ -638,15 +639,17 @@ static void window_frames_given(void)
 // of its runs' tokens, taken anew in place of those it gave back
 static void window_terminal_take(const GuiWindowCtx *args)
 {
-    GuiTerminal *const terminal = &args->window->terminal;
-    terminal->panel = terminal_tabs_panel();
+    GuiTerminal terminal = *gui_terminal.state();
+    terminal.panel = terminal_tabs_panel();
     for (unsigned int view = 0u; view < 2u; view += 1u)
     {
-        const int displayed = terminal_tabs_view(&(TerminalTabsCfg){.view = view, .out = &terminal->view[view]});
-        const char *const key = displayed ? terminal->view[view].key : NULL;
-        terminal->framed[view] = (key != NULL) && (view_frame_build(&(ViewAtCfg){.key = key}) != 0ULL);
-        EMBED_CALL(window_terminal_frame_read, GuiWindowCtx, .window = args->window, .at = view);
+        const int displayed = terminal_tabs_view(&(TerminalTabsCfg){.view = view, .out = &terminal.view[view]});
+        const char *const key = displayed ? terminal.view[view].key : NULL;
+        terminal.framed[view] = (key != NULL) && (view_frame_build(&(ViewAtCfg){.key = key}) != 0ULL);
     }
+    EMBED_CALL(gui_terminal.set, GuiTerminalCfg, .terminal_read = &terminal);
+    EMBED_CALL(window_terminal_frame_read, GuiWindowCtx, .window = args->window, .at = 0u);
+    EMBED_CALL(window_terminal_frame_read, GuiWindowCtx, .window = args->window, .at = 1u);
     args->window->pending = 1;
 }
 
@@ -664,8 +667,8 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
     {
         unsigned int columns = 0u;
         unsigned int rows = 0u;
-        const int displayed = EMBED_CALL(gui_terminal.size, GuiTerminalCfg, .terminal_read = &window->terminal,
-                                         .frame = frame, .view = view, .columns = &columns, .rows = &rows);
+        const int displayed = EMBED_CALL(gui_terminal.size, GuiTerminalCfg, .frame = frame, .view = view,
+                                         .columns = &columns, .rows = &rows);
         if (displayed && ((columns != window->terminal_columns[view]) || (rows != window->terminal_rows[view])))
         {
             terminal_tabs_size(&(TerminalTabsCfg){.view = view, .columns = columns, .rows = rows});
@@ -1306,7 +1309,7 @@ static void window_autohide(const GuiWindowCtx *args)
 static void window_terminal(const GuiWindowCtx *args)
 {
     EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = args->window);
-    const TerminalPanel *const panel = &args->window->terminal.panel;
+    const TerminalPanel *const panel = &gui_terminal.state()->panel;
     const int foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window) != NULL;
     // The floated terminal is in its own window, and the main window has no panel for it. A closed panel ends the float
     const int floated = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = args->window);
@@ -2114,7 +2117,7 @@ EMBED_INLINE void window_floated_terminal_draw(const GuiWindowCtx *args)
                         .pixel_height = head),
         .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = 64ULL}),
         .color = window->palette->text_2, .clip = frame->inside);
-    EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = frame,
+    EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .frame = frame,
                .raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg), .palette = window->palette);
 }
 
@@ -2183,9 +2186,8 @@ EMBED_INLINE void window_floated_terminal_pointed(const GuiWindowCtx *args)
     unsigned long long row = 0ULL;
     unsigned long long column = 0ULL;
     const unsigned int view = window->floated_dragged - 1u;
-    (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &window->terminal,
-                     .frame = &window->floated_frame, .view = view, .x = args->x, .y = args->y, .row = &row,
-                     .column = &column);
+    (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .frame = &window->floated_frame, .view = view, .x = args->x,
+                     .y = args->y, .row = &row, .column = &column);
     const TerminalTabsPressCfg pointed = {TERMINAL_HIT_PANE, view, row, column, 1u, 0, args->on};
     if (terminal_tabs_pointer(&pointed))
     {
@@ -2227,9 +2229,8 @@ EMBED_INLINE void window_floated_terminal_press(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     GuiWindowHit hit = {WINDOW_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
-    hit.hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal,
-                         .frame = &window->floated_frame, .x = args->x, .y = args->y, .index = &hit.index,
-                         .row = &hit.row, .column = &hit.column);
+    hit.hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &window->floated_frame, .x = args->x, .y = args->y,
+                         .index = &hit.index, .row = &hit.row, .column = &hit.column);
     const unsigned int terminal_hit = EMBED_CALL(window_terminal_hit, GuiWindowCtx, .hit = &hit);
     if (terminal_hit == 0u)
     {
@@ -2302,9 +2303,8 @@ static void window_floated_wheel(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     unsigned int view = 0u;
     if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window) &&
-        (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal,
-                    .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y,
-                    .index = &view) == GUI_HIT_TERMINAL))
+        (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &window->floated_frame, .x = args->input->x,
+                    .y = args->input->y, .index = &view) == GUI_HIT_TERMINAL))
     {
         terminal_tabs_wheel(&(TerminalTabsCfg){.view = view, .notches = args->input->rows});
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
@@ -2931,7 +2931,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     EMBED_CALL(window_panels_hide, GuiWindowCtx, .window = window);
     // a press on the terminal is the terminal's; one elsewhere takes the keys from it
     const unsigned int terminal_hit = EMBED_CALL(window_terminal_hit, GuiWindowCtx, .hit = (GuiWindowHit *)hit);
-    if ((terminal_hit != 0u) || window->terminal.panel.keys)
+    if ((terminal_hit != 0u) || gui_terminal.state()->panel.keys)
     {
         const TerminalTabsPressCfg pressed = {terminal_hit,   hit->index, hit->row, hit->column,
                                               window->clicks, args->on,   0};
@@ -3226,8 +3226,8 @@ static void window_wheel(const InputHandlerCfg *args)
     }
     // over a terminal's pane, its view
     unsigned int pane = 0u;
-    if (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = &window->frame,
-                   .x = args->input->x, .y = args->input->y, .index = &pane) == GUI_HIT_TERMINAL)
+    if (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &window->frame, .x = args->input->x, .y = args->input->y,
+                   .index = &pane) == GUI_HIT_TERMINAL)
     {
         terminal_tabs_wheel(&(TerminalTabsCfg){.view = pane, .notches = args->input->rows});
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
@@ -4013,9 +4013,8 @@ static void window_move(const InputHandlerCfg *args)
     if (window->terminal_dragged != 0u)
     {
         GuiWindowHit moved = {GUI_HIT_TERMINAL, 0u, window->terminal_dragged - 1u, 0ULL, 0ULL};
-        if (EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &window->terminal,
-                       .frame = &window->frame, .view = moved.index, .x = args->input->x, .y = args->input->y,
-                       .row = &moved.row, .column = &moved.column) &&
+        if (EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .frame = &window->frame, .view = moved.index,
+                       .x = args->input->x, .y = args->input->y, .row = &moved.row, .column = &moved.column) &&
             ((moved.row != window->moved.row) || (moved.column != window->moved.column)))
         {
             window->moved = moved;
@@ -4223,9 +4222,8 @@ static void window_release(const InputHandlerCfg *args)
     if (window->terminal_dragged != 0u)
     {
         GuiWindowHit released = {GUI_HIT_TERMINAL, 0u, window->terminal_dragged - 1u, 0ULL, 0ULL};
-        (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &window->terminal,
-                         .frame = &window->frame, .view = released.index, .x = args->input->x, .y = args->input->y,
-                         .row = &released.row, .column = &released.column);
+        (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .frame = &window->frame, .view = released.index,
+                         .x = args->input->x, .y = args->input->y, .row = &released.row, .column = &released.column);
         window->terminal_dragged = 0u;
         const TerminalTabsPressCfg pointed = {
             TERMINAL_HIT_PANE, released.index, released.row, released.column, window->clicks, 0, 1};
@@ -7019,8 +7017,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     }
     else
     {
-        EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &args->window->terminal, .frame = &arriving,
-                   .raster = raster, .palette = palette);
+        EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .frame = &arriving, .raster = raster, .palette = palette);
     }
     // the change peek over the editor, under the lines of the change the CLI shows
     {
@@ -7461,8 +7458,8 @@ static void window_panes_follow(const GuiWindowCtx *args)
     window->displays_moved = now.displays;
     window->closing = window->closing || (now.closes != before.closes);
     const TerminalPanel panel = terminal_tabs_panel();
-    const int terminal = panel.open != window->terminal.panel.open;
-    const int tabs = panel.open && (panel.tabs != window->terminal.panel.tabs);
+    const int terminal = panel.open != gui_terminal.state()->panel.open;
+    const int tabs = panel.open && (panel.tabs != gui_terminal.state()->panel.tabs);
     const int right = now.sides.right != before.sides.right;
     const int foot = now.sides.foot != before.sides.foot;
     const int floats = (now.floated != before.floated) || (now.part != before.part);

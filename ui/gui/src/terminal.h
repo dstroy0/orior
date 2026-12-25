@@ -60,6 +60,12 @@ typedef struct
     int framed[2];
 } GuiTerminal;
 
+// the terminal of the program, which terminal.c holds
+const GuiTerminal *gui_terminal_state(void);
+// the terminal taken from `terminal_read`, its frames too
+void gui_terminal_set(const GuiTerminalCfg *args);
+// the frame of the pane `view` set to `text_frame`, NULL for none
+void gui_terminal_frame_set(const GuiTerminalCfg *args);
 // The columns and rows the pane `view` shows, 0 the one on display and 1 the one beside it, into `columns` and `rows`.
 // There are two of each at the least. Returns 1, or 0 where the panel is not open or the view not on display
 int gui_terminal_size(const GuiTerminalCfg *args);
@@ -76,6 +82,7 @@ void gui_terminal_draw(const GuiTerminalCfg *args);
 struct GuiTerminalCfg
 {
     const GuiTerminal *terminal_read;
+    const ViewFrame *text_frame;
     const WindowFrame *frame;
     Raster *raster;
     const Palette *palette;
@@ -91,13 +98,19 @@ struct GuiTerminalCfg
 
 typedef struct
 {
+    const GuiTerminal *(*state)(void);
+    void (*set)(const GuiTerminalCfg *args);
+    void (*frame_set)(const GuiTerminalCfg *args);
     int (*size)(const GuiTerminalCfg *args);
     unsigned int (*hit)(const GuiTerminalCfg *args);
     int (*cell_at)(const GuiTerminalCfg *args);
     void (*draw)(const GuiTerminalCfg *args);
 } GuiTerminalNs;
-EMBED_TABLE_LAYOUT(GuiTerminalNs, size, hit, cell_at, draw);
+EMBED_TABLE_LAYOUT(GuiTerminalNs, state, set, frame_set, size, hit, cell_at, draw);
 EMBED_TABLE_STORAGE GuiTerminalNs gui_terminal EMBED_UNUSED = {
+    .state = gui_terminal_state,
+    .set = gui_terminal_set,
+    .frame_set = gui_terminal_frame_set,
     .size = gui_terminal_size,
     .hit = gui_terminal_hit,
     .cell_at = gui_terminal_cell_at,
