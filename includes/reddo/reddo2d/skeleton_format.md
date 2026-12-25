@@ -1493,6 +1493,87 @@ The floated window names the tab on display in its title row. Each press, drag, 
 editor or to the preview. A key that the editor passes goes to the text. The same command, or the close mark, puts
 it back in the main window.
 
+## The export
+
+`Export` in the menu File, or Ctrl+E, opens the Export dialog of a skeleton. Ctrl+Shift+E runs the last export again.
+The formats stand at the left under Data, Image and Video. The settings of the format stand at the right, and each
+format keeps its own.
+
+| Format | Output |
+|---|---|
+| `JSON`, `Binary` | the data of Spine, in the output folder |
+| `GIF`, `APNG` | an animated image |
+| `PNG`, `JPEG` | an image for each frame |
+| `PSD` | one file with a layer for each frame, or a file for each frame |
+| `AVI`, `MOV` | a video, with the sounds of its event keys |
+
+A press on a check turns it, and a press on a choice takes its next word. A number has a field, which also takes `+`,
+`-`, `*` or `/` before a number. The slider beside the field goes over the usual range, and the field takes a number
+past its end. Defaults puts the settings of the format back and keeps the output.
+
+Save writes the settings as a file `<name>.export.json` with the members of Spine, and Load reads such a file. A file of
+Spine loads here, and a file from here loads in Spine.
+
+**Data.** The output folder starts as the folder `export` beside the skeleton. The file has the name of the skeleton
+and the extension. These are the settings:
+
+- Format is the JSON itself, JavaScript, or Minimal with no quotes where none are necessary.
+- Version is the version of Spine that reads the file, from 4.2 down to 3.5. Warnings shows each thing of the skeleton
+  that this version does not hold, with its line.
+- Nonessential data has the values that only the editor of Spine reads. Animation clean up takes out the keys that
+  change nothing, and the text of the skeleton stays as it is.
+- Export all also takes the animations, the skins and the attachments with `export false`.
+- Pack makes a texture atlas beside the data. Pack source is the images that the attachments show, or each image of the
+  folder of `images`. Pack target is one atlas with the name of the file, or an atlas for each skeleton.
+
+Spine has no inline shapes. With Pack, a region of inline shapes goes out as an image with one pixel for each unit.
+With no Pack, such a region is a refusal.
+
+**Images and video.** Export type is the frames of animations, or the current pose. Animations and Skins are the current
+one, all of them, or a single one from the list under its field. Output type makes one file, a file for each animation
+or a file for each frame. An output of more files is the start of each path, and the names of the skin, the animation
+and the frame follow it.
+
+- Animation repeat plays each animation more than one time. Pause after holds its last frame for some seconds.
+- Render draws the bones, the images and the other attachments. Others are the attachments `path`, `clipping`,
+  `boundingbox` and `point`.
+- Smoothing takes the images from the nearest pixel at 0 to bicubic at 11. Multisample AA smooths the edges.
+- Crop exports a box of the world. Maximum bounds gives each file the box of all of them.
+- Size is a scale in percent, or a box that the image fits. Enlarge lets a small image grow to the box, and Pad fills
+  the image to the whole box.
+- Range takes the frames from its start to its end, and -1 is no end. Warm Up plays the animation some times before the
+  first frame, and thus the physics comes to its motion.
+- Background is transparent or a color. A GIF has a pixel that is clear or full, and Matte is the color under its
+  translucent pixels.
+- FPS is the frames of a second. Include last frame adds the frame at the end of the animation. Forever repeats the
+  animated image with no end.
+- Pack puts the frames of a PNG export into a texture atlas.
+
+Preview opens a panel with a frame of the export, its size, and about the bytes of all the files. The slider and the
+arrows pick the frame. With Crop, the box has orange corners, and a drag moves the box or its corner.
+
+### The texture packer
+
+Texture Packer in the menu File packs a folder of images into the pages of an atlas. Its Settings are those of the
+`pack.json` of Spine. A `pack.json` in a folder of images changes the settings for that folder. Images from a mesh of
+the skeleton keep their hull with Polygons, and Grid puts them into cells of one size. An image whose name ends in
+`.9.png` keeps its splits and its pads.
+
+Texture Unpacker writes each image of an atlas into a folder. Unpremultiply alpha takes the alpha out of the colors.
+
+### The words of the command line
+
+| Word | Work |
+|---|---|
+| `r2d export <skeleton> <folder> json` | the JSON. `binary`, `json+pack` and `binary+pack` are the other kinds |
+| `r2d export <skeleton> <folder> <settings>` | the export of a settings file |
+| `r2d export <settings>` | the same, with `input` and `output` from the settings |
+| `r2d pack <images> <folder> <name>` | an atlas of a folder of images. A settings file can stand for the name |
+| `r2d unpack <atlas> <folder>` | the images of an atlas |
+
+A folder of skeletons in place of the skeleton exports each of them. `--clean` turns on Animation clean up. `--project
+<skeleton>` gives the pack the hulls of the meshes of that skeleton.
+
 ## The answers
 
 | Answer | Reason |
