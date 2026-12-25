@@ -73,8 +73,8 @@ typedef struct
 
 // The mixer: the sounds that its voices play. Then each voice with its sound, its next frame and the gain of each of
 // its channels, and the count of the voices that play. The sum of one pass comes next, then the ring of the orders and
-// its bytes. Then
-// comes the state, an AUDIO_SOUNDING, AUDIO_MUTED or AUDIO_PAUSED. Last is the gain of all voices, in 1/32768
+// its bytes. Then comes the state, an AUDIO_SOUNDING, AUDIO_MUTED or AUDIO_PAUSED. Last is the gain of all voices, in
+// 1/32768
 typedef struct
 {
     const AudioSound *sounds;

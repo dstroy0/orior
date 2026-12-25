@@ -289,6 +289,7 @@ static const IconShape s_shapes[] = {
      0u,
      0},
     {"multiplier", {"M2.4 13.6V9h4.6v4.6z", "M9.4 2.6l4.2 4.2M13.6 2.6 9.4 6.8", NULL}, NULL, 0u, 0},
+    {"mute", {"M2.4 6.2h2.4L8 3.4v9.2L4.8 9.8H2.4z", "M10.4 6.2l3.6 3.6M14 6.2l-3.6 3.6", NULL}, NULL, 0u, 0},
     {"next", {"M6 3.5 10.5 8 6 12.5", NULL, NULL}, NULL, 0u, 0},
     {"origin", {"M8 3v10M3 8h10", NULL, NULL}, NULL, 0u, 0},
     {"origin_held", {"M8 3v10M3 8h10", "M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2z", NULL}, NULL, 0u, 0},

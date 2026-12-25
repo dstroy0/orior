@@ -752,6 +752,26 @@ unsigned int skeletonview_timeline_right_press(const SkeletonviewCtx *args);
 int skeletonview_timeline_wheel(const SkeletonviewCtx *args);
 int skeletonview_timeline_dragged(const SkeletonviewCtx *args);
 void skeletonview_timeline_draw(const SkeletonviewCtx *args);
+// The parts that the Timeline pane and the Audio pane share, in the pane `at` (skeletonview_timeline.c). The first call
+// lays them in the content `rect`: the controls at its top, the slider at its foot, and the ruler at the right. The
+// next gives the ruler as that of a Dopesheet with no rows, into `laid_out`
+void skeletonview_ruled_laid(const SkeletonviewCtx *args);
+void skeletonview_ruled_port(const SkeletonviewCtx *args);
+// A press on the part `at` of the pane `lit`. A press of the right button, the wheel and a drag in the pane `at` follow
+unsigned int skeletonview_ruled_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_ruled_right_press(const SkeletonviewCtx *args);
+int skeletonview_ruled_wheel(const SkeletonviewCtx *args);
+int skeletonview_ruled_dragged(const SkeletonviewCtx *args);
+// the parts drawn, with the ticks of the ruler in its top `pixels` pixels
+void skeletonview_ruled_draw(const SkeletonviewCtx *args);
+// The open Audio pane laid out in `laid_out` (skeletonview_audio.c). Then come a press on its part `at`, and a press of
+// the right button. The wheel, a drag that the press holds, and the draw follow
+void skeletonview_audio_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_audio_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_audio_right_press(const SkeletonviewCtx *args);
+int skeletonview_audio_wheel(const SkeletonviewCtx *args);
+int skeletonview_audio_dragged(const SkeletonviewCtx *args);
+void skeletonview_audio_draw(const SkeletonviewCtx *args);
 // a move of the pointer in a scrub on the ruler of the Dopesheet or of the Graph: 1, or 0 with no such scrub
 int skeletonview_timeline_scrubbed(const SkeletonviewCtx *args);
 // The marks of the keys on the ruler of `laid`, as in Spine. An orange diamond stands at each frame with a key, and an
@@ -1203,6 +1223,8 @@ int skeletonview_sheet_dragged(const SkeletonviewCtx *args);
 // The ruler of the Dopesheet: a tick at each frame on show where the columns have room for it. The number of each frame
 // at a step of the ruler stands over its tick (skeletonview_sheet_view.c)
 void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args);
+// the frames between two numbers of the ruler of `laid` (skeletonview_sheet_view.c)
+unsigned int skeletonview_sheet_step(const SkeletonviewCtx *args);
 // A move of the pointer while a press on the Dopesheet holds: a drag of keys or of a box. WORK_EDITED where the
 // text changed, WORK_CURSOR where the box moved, and else WORK_PASSED (skeletonview_sheet.c)
 unsigned int skeletonview_sheet_swept(const SkeletonviewCtx *args);

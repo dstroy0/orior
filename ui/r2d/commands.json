@@ -138,6 +138,7 @@
         { "label": "menu.window.r2d-metrics", "command": "r2d-metrics" },
         { "label": "menu.window.r2d-outline", "command": "r2d-outline" },
         { "label": "menu.window.r2d-timeline", "command": "r2d-timeline" },
+        { "label": "menu.window.r2d-audio", "command": "r2d-audio" },
         "-",
         { "label": "menu.window.r2d-batching", "command": "r2d-batching" },
         { "label": "menu.window.r2d-profiler", "command": "r2d-profiler" },

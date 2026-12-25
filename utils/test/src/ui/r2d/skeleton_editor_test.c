@@ -7790,6 +7790,105 @@ static void places_keyed(Work *work, const WindowFrame *frame, const char *key)
               "a key goes past the end of the animation, and makes it longer");
 }
 
+// The Audio pane: the list with its colors, the wave from the key on, the volume with Mute, and the scrub on its plot
+static void audio_pane_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_rest[] = "/skel\n"
+                                 "size 16 16\n"
+                                 "fps 10\n"
+                                 "bone root length 4\n"
+                                 "event step audio step\n"
+                                 "event clap audio clap\n"
+                                 "animation walk\n"
+                                 "time 0\n"
+                                 "root.rotate(deg 0)\n"
+                                 "time 0.2\n"
+                                 "event step\n"
+                                 "time 0.5\n"
+                                 "event clap\n"
+                                 "time 1\n"
+                                 "root.rotate(deg 10)\n"
+                                 "end\n";
+    static unsigned char s_wave[44u + 9600u] = {'R', 'I', 'F',   'F',   0xa4u, 0x25u, 0u,  0u,    'W',   'A', 'V',
+                                                'E', 'f', 'm',   't',   ' ',   16u,   0u,  0u,    0u,    1u,  0u,
+                                                1u,  0u,  0x80u, 0xbbu, 0u,    0u,    0u,  0x77u, 1u,    0u,  2u,
+                                                0u,  16u, 0u,    'd',   'a',   't',   'a', 0x80u, 0x25u, 0u,  0u};
+    char wave_path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/step.wav", .joined = wave_path);
+    cli_check(platform_file_written(wave_path, s_wave, sizeof(s_wave)), "skel/step.wav");
+    // the folder of the sounds is whole, as the check opens its files by short paths
+    char sounding[PATH_MAX_LEN + sizeof(s_rest) + 32u];
+    VerbaLinea line = mmgr_line_over(sounding, sizeof(sounding));
+    mmgr_line_put(&line, "skeleton sounding\naudio ");
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, s_rest);
+    cli_check(mmgr_line_finish(&line) != 0u, "the skeleton of the sounds is whole");
+    file_written("skel/sounding.skeleton", sounding);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/sounding.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/sounding.skeleton", sounding, 1ULL);
+    (void)editor_stepped(key, "skel/sounding.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_AUDIO);
+    const unsigned int first = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_AUDIO);
+    cli_check(shown_read().audio.row_count == 2u, "the Audio pane lists the audio keys of the active animation");
+    (void)list_pressed(work, frame, first + R2D_SKELETONVIEW_TIMELINE_KEYS, 1u);
+    (void)list_pressed(work, frame, first + R2D_SKELETONVIEW_AUDIO_ROW + 1u, 1u);
+    const R2dSkeletonEditorShown chosen = shown_read();
+    (void)list_pressed(work, frame, first + R2D_SKELETONVIEW_AUDIO_ROW + 1u, 1u);
+    cli_check((chosen.at == 5u) && (chosen.audio.chosen == 1u) && (shown_read().audio.chosen == REDDO2D_NONE),
+              "a press on a key of the list shows its frame and chooses it, and a second press lets it go");
+    (void)slider_typed(work, frame, first + R2D_SKELETONVIEW_AUDIO_VOLUME, "40");
+    (void)list_pressed(work, frame, first + R2D_SKELETONVIEW_AUDIO_MUTE, 1u);
+    const R2dSkeletonAudioShown quiet = shown_read().audio;
+    (void)list_pressed(work, frame, first + R2D_SKELETONVIEW_AUDIO_MUTE, 1u);
+    (void)slider_typed(work, frame, first + R2D_SKELETONVIEW_AUDIO_VOLUME, "100");
+    cli_check((quiet.volume == 40u) && (quiet.muted == 1u) && (shown_read().audio.volume == 100u) &&
+                  (shown_read().audio.muted == 0u),
+              "the slider takes a typed volume, and Mute turns on and off");
+    int x = 0;
+    int y = 0;
+    const unsigned int ruler = first + R2D_SKELETONVIEW_TIMELINE_RULER;
+    const int found = part_found(work, frame, ruler, &x, &y);
+    int right = x;
+    while (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = right + 1, .y = y) == ruler)
+    {
+        right += 1;
+    }
+    int foot = y;
+    while (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = x, .y = foot + 1) == ruler)
+    {
+        foot += 1;
+    }
+    const R2dSkeletonEditorShown wide = shown_read();
+    const float step = (float)(right + 1 - x) / wide.sheet_across;
+    const int third = x + (int)((3.5f - wide.sheet_from) * step);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .index = ruler, .x = third,
+                     .y = foot - 4);
+    const unsigned int pressed_at = shown_read().at;
+    (void)moved_to(work, frame, third + (int)step, foot - 4, 0u);
+    const unsigned int moved_at = shown_read().at;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(found && (pressed_at == 3u) && (moved_at == 4u), "a press on the plot scrubs as one on the ruler");
+    int row_x = 0;
+    int row_y = 0;
+    (void)part_found(work, frame, first + R2D_SKELETONVIEW_AUDIO_ROW, &row_x, &row_y);
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 9u);
+    drawn(raster, work, frame, palette);
+    // the wave of silence is a line at the foot of the plot, and it starts at its key
+    const Color color = pixel_at(raster, row_x + 10, row_y + 10);
+    const int start = x + (int)((2.5f - wide.sheet_from) * step);
+    cli_check((color != palette->surface) && (pixel_at(raster, start + 1, foot) == color) &&
+                  (pixel_at(raster, start - 2, foot) != color),
+              "the wave starts at its key, in the color of the key in the list");
+    EMBED_CALL(r2d_skeleton_hide.turned, R2dSkeletonEditorCfg, .at = tree_row_found(REDDO2D_TREE_EVENT, "step"));
+    cli_check(shown_read().audio.row_count == 1u, "an event with its dot off leaves the Audio pane");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_AUDIO);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 static void timeline_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
 {
     static const char s_timed[] = "skeleton timed\n"
@@ -10529,6 +10628,7 @@ int program_main(int word_count, char **words)
     metrics_checked(&work, &frame);
     export_checked(&work, &frame);
     timeline_checked(&raster, &work, &frame, palette);
+    audio_pane_checked(&raster, &work, &frame, palette);
     folds_checked(&raster, &work, &frame, palette);
     parent_checked(&work, &frame);
     duplicate_checked(&work, &frame);

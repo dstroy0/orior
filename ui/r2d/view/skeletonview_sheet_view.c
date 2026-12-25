@@ -90,19 +90,26 @@ int skeletonview_sheet_dragged(const SkeletonviewCtx *args)
     return EMBED_CALL(r2d_skeleton_sheet.panned, R2dSkeletonEditorCfg, .x = share.frame, .y = share.value);
 }
 
+unsigned int skeletonview_sheet_step(const SkeletonviewCtx *args)
+{
+    const int apart =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_TICKS);
+    unsigned int step = s_steps[SHEET_STEPS - 1u];
+    for (unsigned int at = SHEET_STEPS; at > 0u; at -= 1u)
+    {
+        // a step of frames is a few hundred, far inside a float
+        step = (((float)s_steps[at - 1u] * args->laid->step) >= (float)apart) ? s_steps[at - 1u] : step;
+    }
+    return step;
+}
+
 void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const Palette *const palette = work->palette;
     const SkeletonviewLaid *const laid = args->laid;
-    const int apart = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_TICKS);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
-    unsigned int step = s_steps[SHEET_STEPS - 1u];
-    for (unsigned int at = SHEET_STEPS; at > 0u; at -= 1u)
-    {
-        // a step of frames is a few hundred, far inside a float
-        step = (((float)s_steps[at - 1u] * laid->step) >= (float)apart) ? s_steps[at - 1u] : step;
-    }
+    const unsigned int step = skeletonview_sheet_step(args);
     const int ticks = laid->step >= (float)gap;
     const int foot = laid->ruler.y + laid->ruler.height;
     const int right = laid->ruler.x + laid->ruler.width;

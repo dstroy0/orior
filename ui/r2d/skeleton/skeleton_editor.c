@@ -367,7 +367,7 @@ static R2dSkeletonPanesShown s_panes = {
               R2D_SKELETON_PANE_ANIMATIONS, R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
               R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING, R2D_SKELETON_PANE_METRICS,
               R2D_SKELETON_PANE_OUTLINE, R2D_SKELETON_PANE_TIMELINE, R2D_SKELETON_PANE_EXPORT, R2D_SKELETON_PANE_PACK,
-              R2D_SKELETON_PANE_PACKER, R2D_SKELETON_PANE_UNPACKER}};
+              R2D_SKELETON_PANE_PACKER, R2D_SKELETON_PANE_UNPACKER, R2D_SKELETON_PANE_AUDIO}};
 static void pane_opened(unsigned int pane);
 
 // The skins on show in the viewport, as the Skins view of Spine keeps them. A read of the text can move a skin in its
@@ -924,6 +924,8 @@ static void skeleton_editor_event_keyed(int written);
 static void skeleton_editor_event_passed(unsigned long long now_ms);
 // the sounds of the event keys read again for a play (skeleton_editor.c)
 static void skeleton_editor_event_sounded(void);
+// what the Audio pane shows (skeleton_editor.c)
+static R2dSkeletonAudioShown skeleton_editor_audio_shown(void);
 // the folder of the file of the editor, or `.`, put into the PATH_MAX_LEN bytes at `folder` (skeleton_editor.c)
 static void skeleton_editor_folder(char *folder);
 static int skeleton_editor_event_faded(unsigned long long now_ms);
@@ -1855,6 +1857,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .outline = skeleton_editor_outline_shown(),
         .toast = s_toast.text,
         .timeline = skeleton_editor_timeline_shown(),
+        .audio = skeleton_editor_audio_shown(),
         .moment = skeleton_editor_moment(),
         .part = skeleton_editor_part(),
         .picture = skeleton_editor_picture_frame(),
@@ -6216,6 +6219,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     s_skeleton_editor.plot_hold = 0;
     s_skeleton_editor.sheet_hold = 0;
     skeleton_editor_timeline_released();
+    EMBED_CALL(r2d_skeleton_audio.released, R2dSkeletonAudioCfg, .event = 0u);
     s_panes.held = 0u;
     s_skins.held = 0u;
     skeleton_editor_soft_released();
@@ -7213,9 +7217,9 @@ static void skeleton_editor_event_keys(const Reddo2dSkeleton *skeleton, unsigned
 {
     s_event.key_count = 0u;
     s_event.serial += 1ULL;
-    if (s_skeleton_editor.playing != 0)
+    if ((s_skeleton_editor.playing != 0) || s_panes.pane[R2D_SKELETON_PANE_AUDIO].open)
     {
-        // the text can change while the play goes on
+        // the text can change while a play goes on, and while the Audio pane shows the keys
         event_audio_read(skeleton, NULL);
     }
     const Reddo2dAnimation *const held = &skeleton->animations[animation];
@@ -7485,6 +7489,13 @@ static void event_audio_read(const Reddo2dSkeleton *skeleton, void *context)
     skeleton_editor_folder(folder);
     EMBED_CALL(r2d_skeleton_audio.read, R2dSkeletonAudioCfg, .skeleton_read = skeleton,
                .animation = skeleton_editor_animation_found(skeleton), .folder = folder, .owner = g_skeleton_owner);
+}
+
+static R2dSkeletonAudioShown skeleton_editor_audio_shown(void)
+{
+    R2dSkeletonAudioShown shown;
+    EMBED_CALL(r2d_skeleton_audio.view, R2dSkeletonAudioCfg, .shown_out = &shown);
+    return shown;
 }
 
 static void skeleton_editor_event_sounded(void)
@@ -8846,11 +8857,12 @@ static void skeleton_editor_handle_released(void)
 #define HIDE_SLOT_WORDS (REDDO2D_SLOTS / 64u)
 _Static_assert((REDDO2D_SLOTS % 64u) == 0u, "skeleton_editor.c: the bits of the slots fill whole words");
 
-// a bit for each bone whose dot is off, and a bit for each `slot` whose dot is off
+// a bit for each bone whose dot is off, one for each `slot`, and one for each event
 typedef struct
 {
     unsigned long long bones[REDDO2D_POSE_BONE_WORDS];
     unsigned long long slots[HIDE_SLOT_WORDS];
+    unsigned long long events[REDDO2D_EVENTS / 64u];
 } SkeletonHidden;
 
 static SkeletonHidden s_hidden;
@@ -8862,6 +8874,9 @@ static void skeleton_editor_hidden_read(void)
                .words = REDDO2D_POSE_BONE_WORDS);
     TREE_FOUND(r2d_skeleton_tree_find.undotted, .kind = REDDO2D_TREE_SLOT, .bits_out = s_hidden.slots,
                .words = HIDE_SLOT_WORDS);
+    TREE_FOUND(r2d_skeleton_tree_find.undotted, .kind = REDDO2D_TREE_EVENT, .bits_out = s_hidden.events,
+               .words = REDDO2D_EVENTS / 64u);
+    EMBED_CALL(r2d_skeleton_audio.hidden, R2dSkeletonAudioCfg, .hidden = s_hidden.events);
     // the rows of the draw order stand after the hierarchy, and take the dots of its slots
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
@@ -16823,7 +16838,7 @@ static int skeleton_editor_sheet_tracked(void)
     const unsigned long long line = skeleton_editor_cursor_line();
     // the marks of the keys on a timeline are those of the overview of the Dopesheet
     const int sheet = (editor->tab == R2D_SKELETON_EDITOR_DOPESHEET) || skeleton_editor_synced() ||
-                      s_panes.pane[R2D_SKELETON_PANE_TIMELINE].open;
+                      s_panes.pane[R2D_SKELETON_PANE_TIMELINE].open || s_panes.pane[R2D_SKELETON_PANE_AUDIO].open;
     if (!sheet || (editor->span.frames == 0u) || (line == editor->sheet_line))
     {
         return 0;
@@ -16894,10 +16909,11 @@ void r2d_skeleton_sheet_zoomed(const R2dSkeletonEditorCfg *args)
 // The timeline of Spine. A press on a ruler of frames holds a scrub, and each move of it puts the frame on show under
 // the pointer. The Timeline pane has the columns of the Dopesheet
 
-// what the press holds, and 1 where a scrub goes on from the first frame past the last one
+// What the press holds and its pane, and 1 where a scrub goes on from the first frame past the last one
 typedef struct
 {
     unsigned int hold;
+    unsigned int pane;
     int loops;
 } SkeletonTimeline;
 
@@ -16906,7 +16922,8 @@ static SkeletonTimeline s_timeline;
 static R2dSkeletonTimelineShown skeleton_editor_timeline_shown(void)
 {
     const R2dSkeletonSheetViewCfg read = sheet_view_read();
-    return (R2dSkeletonTimelineShown){.hold = s_timeline.hold, .share = r2d_skeleton_sheet_view.share(&read)};
+    return (R2dSkeletonTimelineShown){
+        .hold = s_timeline.hold, .pane = s_timeline.pane, .share = r2d_skeleton_sheet_view.share(&read)};
 }
 
 static void skeleton_editor_timeline_released(void)
@@ -16932,6 +16949,7 @@ int r2d_skeleton_timeline_held(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     s_timeline.hold = args->at;
+    s_timeline.pane = args->control;
     // the frames of an animation are a few thousand at most, far inside the places of a float
     s_timeline.loops = scrubs && editor->loop && (args->place < (float)editor->span.frames);
     const unsigned int place = timeline_place(args->place, args->on);
@@ -16964,6 +16982,7 @@ void r2d_skeleton_timeline_slid(const R2dSkeletonEditorCfg *args)
         return;
     }
     s_timeline.hold = R2D_SKELETON_TIMELINE_SLIDES;
+    s_timeline.pane = args->control;
     R2dSkeletonSheetViewCfg read = sheet_view_read();
     read.share = args->place;
     sheet_view_put(r2d_skeleton_sheet_view.slid(&read));
@@ -21460,6 +21479,10 @@ void r2d_skeleton_panes_turned(const R2dSkeletonEditorCfg *args)
     {
         weights_turned(opens);
     }
+    else if ((args->at == R2D_SKELETON_PANE_AUDIO) && opens)
+    {
+        skeleton_editor_event_sounded();
+    }
 }
 
 void r2d_skeleton_panes_held(const R2dSkeletonEditorCfg *args)
@@ -21570,6 +21593,7 @@ static const unsigned int s_slider_counts[R2D_SKELETON_PANES] = {
     [R2D_SKELETON_PANE_PLAYBACK] = R2D_SKELETON_PLAYBACK_SLIDERS,
     [R2D_SKELETON_PANE_GHOSTING] = R2D_SKELETON_GHOST_SLIDERS,
     [R2D_SKELETON_PANE_EXPORT] = 1u,
+    [R2D_SKELETON_PANE_AUDIO] = 1u,
 };
 _Static_assert((R2D_SKELETON_GHOST_SLIDERS <= R2D_SKELETON_PANE_SLIDERS) &&
                    (R2D_SKELETON_WEIGHTS_SLIDERS <= R2D_SKELETON_PANE_SLIDERS),
@@ -21605,6 +21629,9 @@ static float slider_number(unsigned int pane, unsigned int at)
     case R2D_SKELETON_PANE_EXPORT:
         // the frames of an export are 2^20 at most, and a float holds each whole
         return (float)skeleton_editor_exporter_shown().preview.at;
+    case R2D_SKELETON_PANE_AUDIO:
+        // the volume is 100 at most
+        return (float)skeleton_editor_audio_shown().volume;
     default:
         return s_ghosts.settings.sliders[at];
     }
@@ -21641,6 +21668,13 @@ static int slider_number_put(unsigned int pane, unsigned int at, float number)
             .at = at,
             .to = (unsigned int)arith_round_f32(arith_clamp_f32(number, 0.0f, (float)R2D_SKELETON_FRAMES_MOST))});
         changed = r2d_skeleton_playback_released(&(R2dSkeletonEditorCfg){.key = key});
+    }
+    else if (pane == R2D_SKELETON_PANE_AUDIO)
+    {
+        // the volume goes from 0 to 100
+        const float volume = arith_clamp_f32(number, 0.0f, (float)R2D_SKELETON_AUDIO_VOLUME_MOST);
+        EMBED_CALL(r2d_skeleton_audio.loudness, R2dSkeletonAudioCfg, .volume = (unsigned int)arith_round_f32(volume),
+                   .muted = skeleton_editor_audio_shown().muted);
     }
     else if (pane == R2D_SKELETON_PANE_EXPORT)
     {

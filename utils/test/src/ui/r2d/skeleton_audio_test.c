@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_audio_test.c: the check of the sound of the skeleton editor. The sound files of the check are silence. A
+// skeleton_audio_test.c: the check of the sound of the skeleton editor. The check mutes its sounds. A
 // play starts the sound of each key in its frame, a stop closes the device, and the end gives each cell back
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo/reddo2d/dopesheet.h"
@@ -35,7 +35,7 @@ static const char s_text[] =
     "time 0.55\nevent step\ntime 1\nroot.translate(px 4 0)\nend\n"
     "animation still\ntime 0\nroot.translate(px 4 0)\nend\n";
 
-// a WAV file `relative` of silence, one channel at 48000 samples a second
+// a WAV file `relative` of one sound among silence, one channel at 48000 samples a second
 static void silence_written(const char *relative)
 {
     static const unsigned char s_head[CHECK_WAVE_HEAD] = {
@@ -43,6 +43,8 @@ static void silence_written(const char *relative)
         1u,  0u,  128u, 187u, 0u,   0u, 0u, 119u, 1u,  0u,  2u,  0u,  16u, 0u,  'd', 'a', 't', 'a', 128u, 0u, 0u, 0u};
     static unsigned char s_wave[CHECK_WAVE_HEAD + (2u * CHECK_SAMPLES)];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_wave, .src = s_head, .bytes = CHECK_WAVE_HEAD);
+    // the tenth sample is half of the most, and the mute of the check keeps it from the speakers
+    s_wave[CHECK_WAVE_HEAD + 21u] = 0x40u;
     char path[PATH_MAX_LEN];
     VerbaLinea line = mmgr_line_over(path, sizeof(path));
     mmgr_line_put(&line, s_root);
@@ -63,6 +65,40 @@ static void animation_read(unsigned int animation)
 {
     EMBED_CALL(r2d_skeleton_audio.read, R2dSkeletonAudioCfg, .skeleton_read = &s_sheet.skeleton, .animation = animation,
                .folder = s_root, .owner = g_r2d_owner);
+}
+
+static R2dSkeletonAudioShown shown_read(void)
+{
+    R2dSkeletonAudioShown shown;
+    EMBED_CALL(r2d_skeleton_audio.view, R2dSkeletonAudioCfg, .shown_out = &shown);
+    return shown;
+}
+
+// the list of the Audio pane: a press, a dot that is off, and the volume
+static void view_checked(void)
+{
+    static unsigned long long s_hidden[REDDO2D_EVENTS / 64u];
+    const R2dSkeletonAudioShown begun = shown_read();
+    // the keys are step, gone, step, step
+    cli_check((begun.row_count == 4u) && (begun.chosen == REDDO2D_NONE) && (begun.fps == 10.0) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = begun.keys[1].name, .other = "gone",
+                             .cap = REDDO2D_CHAIN_BYTES),
+              "the list has each key of an event with an audio path, by the name of its event");
+    const unsigned int picked = EMBED_CALL(r2d_skeleton_audio.picked, R2dSkeletonAudioCfg, .row = 2u);
+    animation_read(0u);
+    const unsigned int stays = shown_read().chosen;
+    s_hidden[0] = 2ULL;
+    EMBED_CALL(r2d_skeleton_audio.hidden, R2dSkeletonAudioCfg, .hidden = s_hidden);
+    const R2dSkeletonAudioShown fewer = shown_read();
+    cli_check((picked == 2u) && (stays == 2u) && (fewer.row_count == 3u) && (fewer.rows[1] == 2u) &&
+                  (fewer.chosen == 2u),
+              "a read keeps the chosen key, and an event with its dot off leaves the list");
+    s_hidden[0] = 1ULL;
+    EMBED_CALL(r2d_skeleton_audio.hidden, R2dSkeletonAudioCfg, .hidden = s_hidden);
+    cli_check((shown_read().row_count == 1u) && (shown_read().chosen == REDDO2D_NONE),
+              "a chosen key that leaves the list is chosen no more");
+    s_hidden[0] = 0ULL;
+    EMBED_CALL(r2d_skeleton_audio.hidden, R2dSkeletonAudioCfg, .hidden = s_hidden);
 }
 
 int program_main(int argument_count, char **argument_values)
@@ -92,6 +128,11 @@ int program_main(int argument_count, char **argument_values)
         animation_read(0u);
         cli_check((mmgr_owner_in_use(g_r2d_owner) == banked) && (played(0u, 0u) == 1u),
                   "a second read of the same files keeps the sounds");
+        const float peak = EMBED_CALL(r2d_skeleton_audio.peak, R2dSkeletonAudioCfg, .sound = 0u, .to = 63u);
+        const float past =
+            EMBED_CALL(r2d_skeleton_audio.peak, R2dSkeletonAudioCfg, .sound = 0u, .from = 64u, .to = 90u);
+        cli_check((peak == 0.5f) && (past == 0.0f), "the peak of a sound is its strongest sample, and 0 past its end");
+        view_checked();
         EMBED_CALL(r2d_skeleton_audio.stopped, R2dSkeletonAudioCfg, .event = 0u);
         cli_check(!EMBED_CALL(r2d_skeleton_audio.sounding, R2dSkeletonAudioCfg, .event = 0u),
                   "a stop closes the device");

@@ -46,6 +46,7 @@
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
 #include "../sheets/sheets.h"
+#include "skeleton_audio.h"
 #include "skeleton_bone_fact.h"
 #include "skeleton_choose.h"
 #include "skeleton_color.h"
@@ -174,7 +175,8 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_PANE_PACK 12u
 #define R2D_SKELETON_PANE_PACKER 13u
 #define R2D_SKELETON_PANE_UNPACKER 14u
-#define R2D_SKELETON_PANES 15u
+#define R2D_SKELETON_PANE_AUDIO 15u
+#define R2D_SKELETON_PANES 16u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct
@@ -794,8 +796,8 @@ typedef struct
     int rulers;
 } R2dSkeletonCamera;
 
-// What a press on a timeline holds: a scrub on the ruler of the Dopesheet, of the Graph or of the Timeline pane. Then
-// come a pan and the slider of the zoom of that pane
+// What a press on a timeline holds: a scrub on the ruler of the Dopesheet, of the Graph or of a pane. The panes are
+// Timeline and Audio. Then come a pan and the slider of the zoom of that pane
 #define R2D_SKELETON_TIMELINE_FREE 0u
 #define R2D_SKELETON_TIMELINE_SHEET 1u
 #define R2D_SKELETON_TIMELINE_PLOT 2u
@@ -803,10 +805,12 @@ typedef struct
 #define R2D_SKELETON_TIMELINE_PANS 4u
 #define R2D_SKELETON_TIMELINE_SLIDES 5u
 
-// The timeline of Spine: what a press holds, and the share of the slider of the zoom from 0 to 1
+// The timeline of Spine: what a press holds, and the pane of that press. Then the share of the slider of the zoom, from
+// 0 to 1
 typedef struct
 {
     unsigned int hold;
+    unsigned int pane;
     float share;
 } R2dSkeletonTimelineShown;
 
@@ -968,6 +972,7 @@ typedef struct
     // the text of the toast, empty for none
     const char *toast;
     R2dSkeletonTimelineShown timeline;
+    R2dSkeletonAudioShown audio;
     // the frame on show, with the part of a frame that a play or a press is past it. Then the parts of a press alone
     float moment;
     unsigned int part;
@@ -1883,12 +1888,13 @@ EMBED_TABLE_STORAGE R2dSkeletonCameraNs r2d_skeleton_camera EMBED_UNUSED = {
 };
 
 // A press on a timeline, which holds `at`, R2D_SKELETON_TIMELINE_*. A press on a ruler puts the frame on show at the
-// column `place`. 1 where a frame shows (skeleton_editor.c). The next calls are in that file too
+// column `place`. `control` is the floating pane of the press, for a press on one. 1 where a frame shows
+// (skeleton_editor.c). The next calls are in that file too
 int r2d_skeleton_timeline_held(const R2dSkeletonEditorCfg *args);
 // The frame on show at the column `place` in a scrub. With Repeat on, a scrub that began on a frame of the animation
 // goes on from its first frame past its last one. 1 while a press holds
 int r2d_skeleton_timeline_scrubbed(const R2dSkeletonEditorCfg *args);
-// the zoom of the columns from the share `place` of the slider, round the middle of the ruler
+// the zoom of the columns from the share `place` of the slider in the pane `control`, round the middle of the ruler
 void r2d_skeleton_timeline_slid(const R2dSkeletonEditorCfg *args);
 // Zoom Keys of Spine: the columns from the first key to the last one across the ruler
 void r2d_skeleton_timeline_fitted(const R2dSkeletonEditorCfg *args);

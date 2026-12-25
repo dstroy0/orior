@@ -1,11 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_audio.c: the bank, the mixer and the device of the editor. The device reads the sounds on a thread of its
-// own. Thus the device closes before the bank changes, and it opens again at the next sound
+// own. Thus the device closes before the bank changes, and it opens again at the next sound.
+//
+// The list of the Audio pane is here too, with the peaks of each sound. The pane draws the wave of a sound from them
+// (skeletonview_audio.c)
 #include "skeleton_audio.h"
 
 #include "../../../includes/reddo/audio/audio_device.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The sound of the editor: the bank with the digest of its files, and 1 after its read. Then the keys with their
@@ -26,6 +30,97 @@ typedef struct
 } SkeletonAudio;
 
 static SkeletonAudio s_audio = {.volume = R2D_SKELETON_AUDIO_VOLUME_MOST};
+
+// The list of the Audio pane. It holds a bit for each event with its visibility dot off. Next are the places of the
+// keys on show, with their count. Then come the first one in the list, the chosen key, and the frames a second. `held`
+// is 1 while a drag holds the slider. Last is the cell of the peaks of all sounds, and the first peak of each
+typedef struct
+{
+    unsigned long long hidden[REDDO2D_EVENTS / 64u];
+    unsigned int rows[R2D_SKELETON_AUDIO_KEYS];
+    unsigned int row_count;
+    unsigned int first;
+    unsigned int chosen;
+    double fps;
+    int held;
+    embed_u16 *peaks;
+    unsigned int peak_first[REDDO2D_BANK_SOUNDS];
+} SkeletonAudioList;
+
+static SkeletonAudioList s_list = {.chosen = REDDO2D_NONE};
+_Static_assert((REDDO2D_EVENTS % 64u) == 0u, "skeleton_audio.c: the bits of the events fill whole words");
+
+// the peaks of a sound of `frames` frames
+static unsigned int audio_peaks_counted(unsigned int frames)
+{
+    return (frames + R2D_SKELETON_AUDIO_PEAK - 1u) / R2D_SKELETON_AUDIO_PEAK;
+}
+
+// The peaks of the sound `sound` into its place of the cell. A peak is the strongest sample of its frames, of the left
+// and of the right
+static void audio_peaks_put(unsigned int sound)
+{
+    const AudioSound *const read = &s_audio.bank.sounds[sound];
+    embed_u16 *const peaks = &s_list.peaks[s_list.peak_first[sound]];
+    const unsigned int count = audio_peaks_counted(read->count);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int first = at * R2D_SKELETON_AUDIO_PEAK;
+        const unsigned int room = read->count - first;
+        const unsigned int samples =
+            AUDIO_CHANNELS * ((room < R2D_SKELETON_AUDIO_PEAK) ? room : R2D_SKELETON_AUDIO_PEAK);
+        const embed_i16 *const from = &read->frames[first * AUDIO_CHANNELS];
+        int strongest = 0;
+        for (unsigned int each = 0u; each < samples; each += 1u)
+        {
+            const int sample = from[each];
+            const int high = (sample < 0) ? -sample : sample;
+            strongest = (high > strongest) ? high : strongest;
+        }
+        // a sample is 32768 at most, which 16 bits hold
+        peaks[at] = (embed_u16)strongest;
+    }
+}
+
+// The peaks of all sounds of the bank, in one cell at their count. The cell lives as long as the sounds, whose cells
+// have the same tier. With no cell the plot is empty
+static void audio_peaks_read(void)
+{
+    size_t count = 0u;
+    for (unsigned int sound = 0u; sound < s_audio.bank.count; sound += 1u)
+    {
+        // the peaks of a sound are AUDIO_FRAMES_MOST / 64 at most, and those of 256 sounds fit 32 bits
+        s_list.peak_first[sound] = (unsigned int)count;
+        count += audio_peaks_counted(s_audio.bank.sounds[sound].count);
+    }
+    if (count == 0u)
+    {
+        return;
+    }
+    s_list.peaks = (embed_u16 *)g_platform_guard->persistent_buf_alloc(count * sizeof(embed_u16), s_audio.owner);
+    for (unsigned int sound = 0u; (s_list.peaks != NULL) && (sound < s_audio.bank.count); sound += 1u)
+    {
+        audio_peaks_put(sound);
+    }
+}
+
+// the keys on show put into the list, and a chosen key that leaves it chosen no more
+static void audio_rows_put(void)
+{
+    unsigned int count = 0u;
+    int stays = 0;
+    for (unsigned int at = 0u; at < s_audio.count; at += 1u)
+    {
+        const unsigned int event = s_audio.keys[at].event;
+        const int off = ((s_list.hidden[event / 64u] >> (event % 64u)) & 1ULL) != 0ULL;
+        s_list.rows[count] = at;
+        count += off ? 0u : 1u;
+        stays |= !off && (at == s_list.chosen);
+    }
+    s_list.row_count = count;
+    s_list.first = (s_list.first < count) ? s_list.first : 0u;
+    s_list.chosen = stays ? s_list.chosen : REDDO2D_NONE;
+}
 
 // the volume and the silence of the editor put on the mixer
 static void audio_loudness_put(void)
@@ -56,6 +151,7 @@ static void audio_bank_read(const R2dSkeletonAudioCfg *args)
     s_audio.owner = args->owner;
     // past the bound of the bank, the sounds inside it play
     (void)reddo2d_sound_bank.read(&bank);
+    audio_peaks_read();
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_audio.digest, .src = digest, .bytes = sizeof(digest));
     s_audio.banked = known;
 }
@@ -71,10 +167,17 @@ static embed_i32 audio_gain(double value)
 void r2d_skeleton_audio_read(const R2dSkeletonAudioCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    // the chosen key stays chosen where the text has it at the same place
+    const int chosen = s_list.chosen < s_audio.count;
+    const unsigned int event_before = chosen ? s_audio.keys[s_list.chosen].event : REDDO2D_NONE;
+    const unsigned int place_before = chosen ? s_audio.keys[s_list.chosen].place : 0u;
+    s_list.chosen = REDDO2D_NONE;
+    s_list.fps = skeleton->fps;
     s_audio.count = 0u;
     audio_bank_read(args);
     if (args->animation >= skeleton->count.animations)
     {
+        audio_rows_put();
         return;
     }
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
@@ -87,15 +190,20 @@ void r2d_skeleton_audio_read(const R2dSkeletonAudioCfg *args)
         {
             continue;
         }
-        s_audio.keys[s_audio.count] =
-            (R2dSkeletonAudioKey){.event = event,
-                                  .place = EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg,
-                                                      .seconds = key->time, .fps = skeleton->fps),
-                                  .sound = sound,
-                                  .gain = audio_gain(key->value[REDDO2D_EVENT_VOLUME]),
-                                  .balance = audio_gain(key->value[REDDO2D_EVENT_BALANCE])};
+        R2dSkeletonAudioKey *const put = &s_audio.keys[s_audio.count];
+        *put = (R2dSkeletonAudioKey){.event = event,
+                                     .place = EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg,
+                                                         .seconds = key->time, .fps = skeleton->fps),
+                                     .sound = sound,
+                                     .gain = audio_gain(key->value[REDDO2D_EVENT_VOLUME]),
+                                     .balance = audio_gain(key->value[REDDO2D_EVENT_BALANCE])};
+        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = put->name, .src = skeleton->events[event].name,
+                         .cap = REDDO2D_CHAIN_BYTES);
+        const int same = (put->event == event_before) && (put->place == place_before);
+        s_list.chosen = same ? s_audio.count : s_list.chosen;
         s_audio.count += 1u;
     }
+    audio_rows_put();
 }
 
 unsigned int r2d_skeleton_audio_played(const R2dSkeletonAudioCfg *args)
@@ -147,7 +255,83 @@ void r2d_skeleton_audio_loudness(const R2dSkeletonAudioCfg *args)
 void r2d_skeleton_audio_ended(const R2dSkeletonAudioCfg *args)
 {
     r2d_skeleton_audio_stopped(args);
+    if (s_list.peaks != NULL)
+    {
+        g_platform_guard->buf_release(s_list.peaks, s_audio.owner);
+        s_list.peaks = NULL;
+    }
     EMBED_CALL(reddo2d_sound_bank.ended, Reddo2dSoundBankCfg, .bank = &s_audio.bank, .owner = s_audio.owner);
     s_audio.count = 0u;
     s_audio.banked = 0;
+    s_list.row_count = 0u;
+}
+
+void r2d_skeleton_audio_hidden(const R2dSkeletonAudioCfg *args)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_list.hidden, .src = args->hidden, .bytes = sizeof(s_list.hidden));
+    audio_rows_put();
+}
+
+void r2d_skeleton_audio_view(const R2dSkeletonAudioCfg *args)
+{
+    *args->shown_out = (R2dSkeletonAudioShown){.keys = s_audio.keys,
+                                               .rows = s_list.rows,
+                                               .row_count = s_list.row_count,
+                                               .first = s_list.first,
+                                               .chosen = s_list.chosen,
+                                               .sounds = s_audio.bank.sounds,
+                                               .fps = s_list.fps,
+                                               .volume = s_audio.volume,
+                                               .muted = s_audio.muted,
+                                               .held = s_list.held};
+}
+
+unsigned int r2d_skeleton_audio_picked(const R2dSkeletonAudioCfg *args)
+{
+    if (args->row >= s_list.row_count)
+    {
+        return REDDO2D_NONE;
+    }
+    const unsigned int key = s_list.rows[args->row];
+    s_list.chosen = (key == s_list.chosen) ? REDDO2D_NONE : key;
+    return key;
+}
+
+void r2d_skeleton_audio_scrolled(const R2dSkeletonAudioCfg *args)
+{
+    // the keys are R2D_SKELETON_AUDIO_KEYS at most, and a turn of the wheel is a few rows
+    const int most = (int)s_list.row_count - (int)R2D_SKELETON_AUDIO_ROWS;
+    const int asked = (int)s_list.first + args->rows;
+    const int low = (asked < most) ? asked : most;
+    s_list.first = (low > 0) ? (unsigned int)low : 0u;
+}
+
+void r2d_skeleton_audio_slid(const R2dSkeletonAudioCfg *args)
+{
+    s_list.held = 1;
+    EMBED_CALL(r2d_skeleton_audio.loudness, R2dSkeletonAudioCfg, .volume = args->volume, .muted = s_audio.muted);
+}
+
+void r2d_skeleton_audio_released(const R2dSkeletonAudioCfg *args)
+{
+    (void)args;
+    s_list.held = 0;
+}
+
+float r2d_skeleton_audio_peak(const R2dSkeletonAudioCfg *args)
+{
+    const unsigned int count = ((args->sound < s_audio.bank.count) && (s_list.peaks != NULL))
+                                   ? audio_peaks_counted(s_audio.bank.sounds[args->sound].count)
+                                   : 0u;
+    const unsigned int first = args->from / R2D_SKELETON_AUDIO_PEAK;
+    const unsigned int past = (args->to / R2D_SKELETON_AUDIO_PEAK) + 1u;
+    const unsigned int last = (past < count) ? past : count;
+    unsigned int strongest = 0u;
+    for (unsigned int at = first; at < last; at += 1u)
+    {
+        const unsigned int peak = s_list.peaks[s_list.peak_first[args->sound] + at];
+        strongest = (peak > strongest) ? peak : strongest;
+    }
+    // a peak is 32768 at most, which a float holds
+    return (float)strongest / 32768.0f;
 }

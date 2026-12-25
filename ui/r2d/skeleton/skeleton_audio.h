@@ -14,9 +14,12 @@ typedef struct R2dSkeletonAudioCfg R2dSkeletonAudioCfg;
 // the event keys with a sound at most, and the most of the volume, in percent
 #define R2D_SKELETON_AUDIO_KEYS 1024u
 #define R2D_SKELETON_AUDIO_VOLUME_MOST 100u
+// the rows of the list of the Audio pane, and the frames of a sound that one peak of its wave covers
+#define R2D_SKELETON_AUDIO_ROWS 4u
+#define R2D_SKELETON_AUDIO_PEAK 64u
 
 // An event key with a sound. It holds the place of its event in the table, its place in parts of a frame, and the sound
-// in the bank. Then come its gain and its balance, as the mixer takes them
+// in the bank. Then come its gain and its balance, as the mixer takes them, and the name of its event
 typedef struct
 {
     unsigned int event;
@@ -24,7 +27,25 @@ typedef struct
     unsigned int sound;
     embed_i32 gain;
     embed_i32 balance;
+    char name[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonAudioKey;
+
+// What the Audio pane shows: the keys, and the places of those whose event has its visibility dot on, with their count.
+// Then come the first of them in the list, and the chosen key, REDDO2D_NONE for none. The sounds, the frames a second,
+// the volume and the silence are next. Last is 1 while a drag holds the slider
+typedef struct
+{
+    const R2dSkeletonAudioKey *keys;
+    const unsigned int *rows;
+    unsigned int row_count;
+    unsigned int first;
+    unsigned int chosen;
+    const AudioSound *sounds;
+    double fps;
+    unsigned int volume;
+    unsigned int muted;
+    int held;
+} R2dSkeletonAudioShown;
 
 // The event keys of the animation `animation` of `skeleton_read` read, with their sounds. The folder of the skeleton
 // file is `folder`. The sounds read again only where a file or a path is another one, and the sounds that play then
@@ -41,6 +62,22 @@ int r2d_skeleton_audio_sounding(const R2dSkeletonAudioCfg *args);
 void r2d_skeleton_audio_loudness(const R2dSkeletonAudioCfg *args);
 // the sounds given back, for a file that closes
 void r2d_skeleton_audio_ended(const R2dSkeletonAudioCfg *args);
+// The events with their visibility dot off, a bit each in the REDDO2D_EVENTS bits at `hidden`. Their keys leave the
+// list and the plot
+void r2d_skeleton_audio_hidden(const R2dSkeletonAudioCfg *args);
+// what the Audio pane shows, into `shown_out`
+void r2d_skeleton_audio_view(const R2dSkeletonAudioCfg *args);
+// The key in the row `row` of the list chosen, or no key chosen where it was the chosen one. The answer is its place,
+// and REDDO2D_NONE for a row with no key
+unsigned int r2d_skeleton_audio_picked(const R2dSkeletonAudioCfg *args);
+// the list scrolled by `rows` rows
+void r2d_skeleton_audio_scrolled(const R2dSkeletonAudioCfg *args);
+// the volume `volume` from a drag of the slider, which holds it up to the release
+void r2d_skeleton_audio_slid(const R2dSkeletonAudioCfg *args);
+void r2d_skeleton_audio_released(const R2dSkeletonAudioCfg *args);
+// The strongest sample of the sound `sound` from its frame `from` up to `to`, from 0 to 1. The peaks that hold the two
+// frames count whole
+float r2d_skeleton_audio_peak(const R2dSkeletonAudioCfg *args);
 
 struct R2dSkeletonAudioCfg
 {
@@ -52,6 +89,13 @@ struct R2dSkeletonAudioCfg
     unsigned int parts;
     unsigned int volume;
     unsigned int muted;
+    const unsigned long long *hidden;
+    R2dSkeletonAudioShown *shown_out;
+    unsigned int row;
+    int rows;
+    unsigned int sound;
+    unsigned int from;
+    unsigned int to;
     const CellOwner *owner;
 };
 
@@ -63,8 +107,16 @@ typedef struct
     int (*sounding)(const R2dSkeletonAudioCfg *args);
     void (*loudness)(const R2dSkeletonAudioCfg *args);
     void (*ended)(const R2dSkeletonAudioCfg *args);
+    void (*hidden)(const R2dSkeletonAudioCfg *args);
+    void (*view)(const R2dSkeletonAudioCfg *args);
+    unsigned int (*picked)(const R2dSkeletonAudioCfg *args);
+    void (*scrolled)(const R2dSkeletonAudioCfg *args);
+    void (*slid)(const R2dSkeletonAudioCfg *args);
+    void (*released)(const R2dSkeletonAudioCfg *args);
+    float (*peak)(const R2dSkeletonAudioCfg *args);
 } R2dSkeletonAudioNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonAudioNs, read, played, stopped, sounding, loudness, ended);
+EMBED_TABLE_LAYOUT(R2dSkeletonAudioNs, read, played, stopped, sounding, loudness, ended, hidden, view, picked, scrolled,
+                   slid, released, peak);
 EMBED_TABLE_STORAGE R2dSkeletonAudioNs r2d_skeleton_audio EMBED_UNUSED = {
     .read = r2d_skeleton_audio_read,
     .played = r2d_skeleton_audio_played,
@@ -72,6 +124,13 @@ EMBED_TABLE_STORAGE R2dSkeletonAudioNs r2d_skeleton_audio EMBED_UNUSED = {
     .sounding = r2d_skeleton_audio_sounding,
     .loudness = r2d_skeleton_audio_loudness,
     .ended = r2d_skeleton_audio_ended,
+    .hidden = r2d_skeleton_audio_hidden,
+    .view = r2d_skeleton_audio_view,
+    .picked = r2d_skeleton_audio_picked,
+    .scrolled = r2d_skeleton_audio_scrolled,
+    .slid = r2d_skeleton_audio_slid,
+    .released = r2d_skeleton_audio_released,
+    .peak = r2d_skeleton_audio_peak,
 };
 
 #endif
