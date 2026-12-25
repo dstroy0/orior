@@ -4354,3 +4354,7 @@ number	source
 0x1104	ui/cli/src/databases/db_pane_cells.h
 0x1105	src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel_lines.c
 0x1106	src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel_lines.h
+0x1107	includes/command_line/commands_keys.c
+0x1108	includes/command_line/commands_keys.h
+0x1109	includes/command_line/commands_reader.c
+0x110a	includes/command_line/commands_reader.h

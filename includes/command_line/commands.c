@@ -22,56 +22,9 @@
 #include "reader_menus.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "commands_keys.h"
+#include "commands_reader.h"
 #include "embed_types.h"
-
-// the place that commands_cell_claim returns where the cells refuse the growth
-#define TEXT_NONE 0xffffffffffffffffULL
-
-typedef struct CommandsCell CommandsCell;
-
-// A movable cell of records that grows as the code adds records: the cell, how many bytes are in use, and its capacity
-struct CommandsCell
-{
-    const CarcerMovableEntry *cell;
-    unsigned long long used;
-    unsigned long long capacity;
-};
-typedef struct
-{
-    unsigned int object;
-    const char *name;
-    char *out;
-    embed_word capacity;
-    unsigned int at;
-    CommandLineItem *item;
-    unsigned int list;
-    const char *word_text;
-    CommandLineItem *items;
-    unsigned int count;
-    unsigned int capacity_u32;
-    const char *keys_tail;
-    CommandsCell *held;
-    unsigned long long bytes;
-    const char *text;
-    unsigned long long length;
-    const char *command;
-    unsigned int level;
-    int from;
-    int by;
-    const CommandLineItem *own;
-    unsigned int rows;
-    unsigned long long cap;
-    CommandLineItem *chosen;
-    char character;
-    const char *required;
-    int *alt;
-    int *modded;
-    int *chose;
-    unsigned int *mods;
-    unsigned long long *rest;
-    int by_command;
-    int by_first;
-} CommandsCtx;
 
 // The state that more than one of the commands files reads. The file that defines each one describes it
 static const char *s_commands_text;
@@ -81,8 +34,6 @@ static const CarcerMovableEntry *s_commands_menu;
 
 // The calls that one of the commands files makes into another. The file that defines each one describes it
 static const char *member_string(const CommandsCtx *args);
-static unsigned long long commands_cell_claim(const CommandsCtx *args);
-static unsigned long long commands_text_put(const CommandsCtx *args);
 static void command_line_item_read(const CommandsCtx *args);
 
 static unsigned long long s_commands_size;
@@ -451,63 +402,6 @@ static const char *member_string(const CommandsCtx *args)
     return ((value != 0u) && (s_commands_tokens[value].type == CFG_JSON_STRING)) ? s_commands_string[value] : "";
 }
 
-// the `bytes` more of `held` claimed. Returns where they start, or TEXT_NONE where the cells refuse the growth.
-// Where they outgrow a cell, the code puts one of twice the capacity in its place until they fit. It copies the bytes
-// through and gives the old back
-static unsigned long long commands_cell_claim(const CommandsCtx *args)
-{
-    if (args->held->used + args->bytes > args->held->capacity)
-    {
-        unsigned long long capacity = (args->held->capacity != 0ULL) ? args->held->capacity : 1024ULL;
-        while (capacity < args->held->used + args->bytes)
-        {
-            capacity *= 2ULL;
-        }
-        const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(capacity, g_command_line_owner);
-        if (grown == NULL)
-        {
-            return TEXT_NONE;
-        }
-        for (unsigned long long at = 0ULL; at < args->held->used; at += LABEL_MAX_LEN)
-        {
-            char piece[LABEL_MAX_LEN];
-            const unsigned long long left = args->held->used - at;
-            const unsigned long long size = (left < sizeof(piece)) ? left : sizeof(piece);
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = args->held->cell, .offset = (embed_word)at, .dst = piece, .bytes = (embed_word)size});
-            (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = grown, .offset = (embed_word)at, .src = piece, .bytes = (embed_word)size});
-        }
-        if (args->held->cell != NULL)
-        {
-            (void)g_platform_guard->movable_buf_release(args->held->cell, g_command_line_owner);
-        }
-        args->held->cell = grown;
-        args->held->capacity = capacity;
-    }
-    const unsigned long long at = args->held->used;
-    args->held->used += args->bytes;
-    return at;
-}
-
-// `length` bytes of `text` and a zero after them written at the end of `held`: where they start, or TEXT_NONE
-// where the cells refuse the growth
-static unsigned long long commands_text_put(const CommandsCtx *args)
-{
-    const unsigned long long at =
-        EMBED_CALL(commands_cell_claim, CommandsCtx, .held = args->held, .bytes = args->length + 1ULL);
-    if (at == TEXT_NONE)
-    {
-        return at;
-    }
-    const char zero = '\0';
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = args->held->cell, .offset = (embed_word)at, .src = args->text, .bytes = (embed_word)args->length});
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = args->held->cell, .offset = (embed_word)(at + args->length), .src = &zero, .bytes = 1u});
-    return at;
-}
-
 // The reader's own keys, each a command and the keys that `keys.<command>` in settings.json gives it, laid over the
 // keys that the list gives the command. That is the pairs of where each command and its keys start in the keys' text,
 // in a movable cell. Also how many pairs there are, and the keys' text in a movable cell of its own
@@ -871,27 +765,10 @@ CommandLineItem *command_line_items_alloc(const MenusCfg *args)
     return job.out;
 }
 
-static void items_release_run(const MenusCfg *args)
-{
-    g_platform_guard->buf_release(args->items, g_command_line_owner);
-}
-
-// One items_release as a job: what the caller asks
-typedef struct
-{
-    const MenusCfg *args;
-} ItemsReleaseJob;
-
-static void items_release_job(void *context)
-{
-    const ItemsReleaseJob *const job = context;
-    items_release_run(job->args);
-}
-
 void items_release(const MenusCfg *args)
 {
     ItemsReleaseJob job = {args};
-    job_ring_run(&s_commands_menus_jobs, items_release_job, &job);
+    job_ring_run(&s_commands_menus_jobs, commands_items_release_job, &job);
 }
 
 static unsigned int menu_rows_run(const MenusCfg *args)
@@ -1227,41 +1104,10 @@ int chain_item(const CommandsMenuCfg *args)
     return job.out;
 }
 
-static unsigned int item_words_need_run(const CommandsItemCfg *args)
-{
-    unsigned int needed = 0u;
-    unsigned int depth = 0u;
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->item_read->args, .cap = POOL_BYTES});
-    for (unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                            .text = args->item_read->args, .at = 0ULL, .size = size, .set = "[]<");
-         at < size; at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->item_read->args,
-                                    .at = at + 1ULL, .size = size, .set = "[]<"))
-    {
-        const char mark = args->item_read->args[at];
-        depth += (mark == '[') ? 1u : 0u;
-        depth -= ((mark == ']') && (depth > 0u)) ? 1u : 0u;
-        needed += ((mark == '<') && (depth == 0u)) ? 1u : 0u;
-    }
-    return needed;
-}
-
-// One command_line_item_words_need as a job: what the caller asks, and what the job gives back
-typedef struct
-{
-    const CommandsItemCfg *args;
-    unsigned int out;
-} ItemWordsNeedJob;
-
-static void item_words_need_job(void *context)
-{
-    ItemWordsNeedJob *const job = context;
-    job->out = item_words_need_run(job->args);
-}
-
 unsigned int command_line_item_words_need(const CommandsItemCfg *args)
 {
     ItemWordsNeedJob job = {args, 0};
-    job_ring_run(&s_commands_menus_jobs, item_words_need_job, &job);
+    job_ring_run(&s_commands_menus_jobs, commands_item_words_need_job, &job);
     return job.out;
 }
 
@@ -2568,21 +2414,6 @@ int menus_rest(void)
     return job.out;
 }
 
-// a character in lower case
-EMBED_INLINE char commands_lower(const CommandsCtx *args)
-{
-    // Explicit cast reads the byte as its code point
-    return (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character}))
-               ? (char)(args->character - 'A' + 'a')
-               : args->character;
-}
-
-// whether the key `name` is `required`
-EMBED_INLINE int commands_is(const CommandsCtx *args)
-{
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->required, .cap = 32ULL});
-}
-
 // the title on the bar whose character is the single character `name`, -1 for none. Each title's character is the first
 // of its characters from a to z that no title before it has
 static int commands_title_character(const CommandsCtx *args)
@@ -2621,36 +2452,6 @@ static int commands_title_character(const CommandsCtx *args)
         }
     }
     return -1;
-}
-
-// a key's name read: whether Alt is down, whether any other modifier is, and the key's own name after them
-static const char *commands_key_read(const CommandsCtx *args)
-{
-    const char *name = args->name;
-    *args->alt = 0;
-    *args->modded = 0;
-    for (;;)
-    {
-        if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "Alt+", .cap = 64ULL}))
-        {
-            *args->alt = 1;
-            name += 4;
-        }
-        else if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "Mod+", .cap = 64ULL}))
-        {
-            *args->modded = 1;
-            name += 4;
-        }
-        else if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "Shift+", .cap = 64ULL}))
-        {
-            *args->modded = 1;
-            name += 6;
-        }
-        else
-        {
-            return name;
-        }
-    }
 }
 
 // the key `name`, taken by the menu open last, `level`. Left and Right step between the menus, or out of and into the
@@ -2798,119 +2599,10 @@ int command_line_menus_key(const MenusCfg *args)
     return job.out;
 }
 
-// the modifiers of a key's name read off its front, into `mods`, with Ctrl and Mod the same bit. Also the key's own
-// name after them, with its bytes into `rest`
-static const char *commands_mods_read(const CommandsCtx *args)
-{
-    const char *name = args->name;
-    unsigned long long length = args->length;
-    static const struct
-    {
-        const char *mark;
-        unsigned long long bytes;
-        unsigned int bit;
-    } s_marks[] = {{"Ctrl+", 5ULL, 1u}, {"Mod+", 4ULL, 1u}, {"Alt+", 4ULL, 2u}, {"Shift+", 6ULL, 4u}};
-    *args->mods = 0u;
-    for (unsigned int at = 0u; at < (sizeof(s_marks) / sizeof(s_marks[0]));)
-    {
-        if ((length >= s_marks[at].bytes) &&
-            (memor.cmp(&(MemoriaCfg){.src = name, .other = s_marks[at].mark, .bytes = s_marks[at].bytes}) == 0))
-        {
-            *args->mods |= s_marks[at].bit;
-            name += s_marks[at].bytes;
-            length -= s_marks[at].bytes;
-            at = 0u;
-        }
-        else
-        {
-            at += 1u;
-        }
-    }
-    *args->rest = length;
-    return name;
-}
-
-// Whether the `bytes` of the stroke `text` name the `length` bytes of the stroke `name`. A stroke is one press, its
-// modifiers and its key
-static int commands_stroke_is(const CommandsCtx *args)
-{
-    unsigned int keys_mods = 0u;
-    unsigned long long keys_rest = 0ULL;
-    const char *const keys_key = EMBED_CALL(commands_mods_read, CommandsCtx, .name = args->text, .length = args->bytes,
-                                            .mods = &keys_mods, .rest = &keys_rest);
-    unsigned int mods = 0u;
-    unsigned long long rest = 0ULL;
-    const char *const key = EMBED_CALL(commands_mods_read, CommandsCtx, .name = args->name, .length = args->length,
-                                       .mods = &mods, .rest = &rest);
-    return (keys_rest != 0ULL) && (keys_rest == rest) && (keys_mods == mods) &&
-           (memor.cmp(&(MemoriaCfg){.src = keys_key, .other = key, .bytes = rest}) == 0);
-}
-
-// the bytes of the first stroke of `left` bytes at `text`, up to its space, all of them where no space comes
-static unsigned long long commands_stroke_bytes(const char *text, unsigned long long left)
-{
-    const char *const space = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = (size_t)left, .byte = ' '});
-    // a space found lies inside the text
-    return (space != NULL) ? (unsigned long long)(space - text) : left;
-}
-
-// The keys of a chord are strokes after spaces, as Ctrl+K V. `keys` names `name` where each stroke names its stroke
-// and the two have as many
-static int menus_keys_name_run(const MenusCfg *args)
-{
-    const char *keys = args->keys;
-    const char *name = args->name;
-    unsigned long long keys_left = cellul.len(&(CatenaFinitaCfg){.src = keys, .cap = LABEL_MAX_LEN});
-    unsigned long long name_left = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 64ULL});
-    while (1)
-    {
-        const unsigned long long keys_stroke = commands_stroke_bytes(keys, keys_left);
-        const unsigned long long name_stroke = commands_stroke_bytes(name, name_left);
-        if (!EMBED_CALL(commands_stroke_is, CommandsCtx, .text = keys, .bytes = keys_stroke, .name = name,
-                        .length = name_stroke))
-        {
-            return 0;
-        }
-        const int keys_more = keys_stroke < keys_left;
-        const int name_more = name_stroke < name_left;
-        if (!keys_more || !name_more)
-        {
-            return keys_more == name_more;
-        }
-        keys += keys_stroke + 1ULL;
-        keys_left -= keys_stroke + 1ULL;
-        name += name_stroke + 1ULL;
-        name_left -= name_stroke + 1ULL;
-    }
-}
-
-// Whether the keys `keys` are a chord whose first stroke names the one stroke `name`
-static int commands_chord_first(const char *keys, const char *name)
-{
-    const unsigned long long keys_left = cellul.len(&(CatenaFinitaCfg){.src = keys, .cap = LABEL_MAX_LEN});
-    const unsigned long long keys_stroke = commands_stroke_bytes(keys, keys_left);
-    return (keys_stroke < keys_left) &&
-           EMBED_CALL(commands_stroke_is, CommandsCtx, .text = keys, .bytes = keys_stroke, .name = name,
-                      .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 64ULL}));
-}
-
-// One menus_keys_name as a job: what the caller asks, and what the job gives back
-typedef struct
-{
-    const MenusCfg *args;
-    int out;
-} MenusKeysNameJob;
-
-static void menus_keys_name_job(void *context)
-{
-    MenusKeysNameJob *const job = context;
-    job->out = menus_keys_name_run(job->args);
-}
-
 int menus_keys_name(const MenusCfg *args)
 {
     MenusKeysNameJob job = {args, 0};
-    job_ring_run(&s_commands_menus_jobs, menus_keys_name_job, &job);
+    job_ring_run(&s_commands_menus_jobs, commands_menus_keys_name_job, &job);
     return job.out;
 }
 
@@ -3068,106 +2760,6 @@ int menus_named(const MenusCfg *args)
 // bar's titles goes into a table of its own as the code reads the file. A job of the catalog sets the tables out, and
 // only such a job reads them
 
-// A list of the reader's: its first item in the table, and how many it holds
-typedef struct
-{
-    unsigned int first;
-    unsigned int count;
-} ReaderList;
-
-// The reader's menus as menus.json last set them out:
-//
-// - the size and the hash of the text that the code read last, and whether it read one.
-// - the items, each with the name of its icon, and how many there are. Then the lists, and how many.
-// - each menu's title and list, and how many menus there are.
-// - the titles that `hide` names, and how many. Then the toolbar's list, 1 past its number where the file has one.
-// - the bar's titles in order, each a menu of the catalog or one with MENUS_READER, and how many.
-// - the texts of the labels, titles and icons, the bytes that they use, and whether the file passed a bound.
-static struct
-{
-    unsigned long long size;
-    unsigned long long hash;
-    int read;
-    CommandLineItem item[READER_ITEMS];
-    const char *icon[READER_ITEMS];
-    unsigned int items;
-    ReaderList list[READER_LISTS];
-    unsigned int lists;
-    const char *title[READER_MENUS];
-    unsigned int menu_list[READER_MENUS];
-    unsigned int menus;
-    const char *hide[READER_HIDE];
-    unsigned int hides;
-    unsigned int toolbar;
-    unsigned int order[MENUS_MAX + READER_MENUS];
-    unsigned int ordered;
-    char text[READER_TEXT];
-    unsigned int text_used;
-    int cut;
-} s_reader;
-
-typedef struct
-{
-    const char *json;
-    const CfgJsonToken *tokens;
-    unsigned int token;
-    const char *src;
-    unsigned long long length;
-    const char *label;
-    unsigned int at;
-    const char *bytes;
-    unsigned long long size;
-    unsigned long long *hash_out;
-    VerbaLinea *err_msg;
-    int *changed_out;
-} ReaderCtx;
-
-// The text `src` of `length` bytes copied into the texts with its end: the copy, or "" where the texts are full. A
-// full text marks the file as past a bound
-EMBED_INLINE const char *reader_text(const ReaderCtx *args)
-{
-    if ((args->length + 1ULL) > (unsigned long long)(READER_TEXT - s_reader.text_used))
-    {
-        s_reader.cut = 1;
-        return "";
-    }
-    char *const copy = s_reader.text + s_reader.text_used;
-    memor.cpy(&(MemoriaCfg){.dst = copy, .src = args->src, .bytes = args->length});
-    copy[args->length] = '\0';
-    // the length fits the texts, whose bytes an unsigned int counts
-    s_reader.text_used += (unsigned int)args->length + 1u;
-    return copy;
-}
-
-// the string of the token `token` copied into the texts: the copy, or "" where the token is no string or the texts are
-// full
-EMBED_INLINE const char *reader_string(const ReaderCtx *args)
-{
-    const CfgJsonToken *const token = &args->tokens[args->token];
-    if ((args->token == 0u) || (token->type != CFG_JSON_STRING))
-    {
-        return "";
-    }
-    char value[LABEL_MAX_LEN];
-    if (!cfg_json_string(args->json, token, value, sizeof(value)))
-    {
-        return "";
-    }
-    return EMBED_CALL(reader_text, ReaderCtx, .src = value,
-                      .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = sizeof(value)}));
-}
-
-// The member `label` of the object `token` copied into the texts: the copy, or NULL where it has no such string
-EMBED_INLINE const char *reader_member(const ReaderCtx *args)
-{
-    const unsigned int value = cfg_json_member(args->json, args->tokens, args->token, args->label);
-    if ((value == 0u) || (args->tokens[value].type != CFG_JSON_STRING))
-    {
-        return NULL;
-    }
-    return EMBED_CALL(reader_string, ReaderCtx, .json = args->json, .tokens = args->tokens, .token = value);
-}
-
 // a line of a menu
 static const CommandLineItem s_separator = {.label = "",
                                             .command = "",
@@ -3200,7 +2792,7 @@ static CommandLineItem reader_named(const char *command, const char *label)
     const unsigned long long length = mmgr_line_finish(&line);
     CommandLineItem refused = s_separator;
     refused.line = 0;
-    refused.label = EMBED_CALL(reader_text, ReaderCtx, .src = said, .length = length);
+    refused.label = EMBED_CALL(commands_reader_text, ReaderCtx, .src = said, .length = length);
     refused.needs = "never";
     return refused;
 }
@@ -3215,7 +2807,8 @@ static CommandLineItem reader_item(const char *json, const CfgJsonToken *tokens,
     *icon = "";
     if (read->type == CFG_JSON_STRING)
     {
-        const char *const name = EMBED_CALL(reader_string, ReaderCtx, .json = json, .tokens = tokens, .token = token);
+        const char *const name =
+            EMBED_CALL(commands_reader_string, ReaderCtx, .json = json, .tokens = tokens, .token = token);
         return cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "-", .cap = 2u}) ? s_separator
                                                                                    : reader_named(name, NULL);
     }
@@ -3224,9 +2817,9 @@ static CommandLineItem reader_item(const char *json, const CfgJsonToken *tokens,
         return reader_named("?", NULL);
     }
     const char *const label =
-        EMBED_CALL(reader_member, ReaderCtx, .json = json, .tokens = tokens, .token = token, .label = "label");
+        EMBED_CALL(commands_reader_member, ReaderCtx, .json = json, .tokens = tokens, .token = token, .label = "label");
     const char *const named =
-        EMBED_CALL(reader_member, ReaderCtx, .json = json, .tokens = tokens, .token = token, .label = "icon");
+        EMBED_CALL(commands_reader_member, ReaderCtx, .json = json, .tokens = tokens, .token = token, .label = "icon");
     *icon = (named != NULL) ? named : "";
     const unsigned int items = cfg_json_member(json, tokens, token, "items");
     if ((items != 0u) && (tokens[items].type == CFG_JSON_ARRAY))
@@ -3238,8 +2831,8 @@ static CommandLineItem reader_item(const char *json, const CfgJsonToken *tokens,
         list.list = (under != 0u) ? (MENUS_READER | (under - 1u)) : 0u;
         return list;
     }
-    const char *const command =
-        EMBED_CALL(reader_member, ReaderCtx, .json = json, .tokens = tokens, .token = token, .label = "command");
+    const char *const command = EMBED_CALL(commands_reader_member, ReaderCtx, .json = json, .tokens = tokens,
+                                           .token = token, .label = "command");
     return reader_named((command != NULL) ? command : ((label != NULL) ? label : "?"), label);
 }
 
@@ -3269,31 +2862,6 @@ static unsigned int reader_list(const char *json, const CfgJsonToken *tokens, un
     return number + 1u;
 }
 
-// whether `title`, a title or a word of a menu of orior's, is among `names`, `count` of them
-static int reader_among(const char *title, const char *word, const char *const *names, unsigned int count)
-{
-    int among = 0;
-    for (unsigned int at = 0u; !among && (at < count); at += 1u)
-    {
-        among = cellul.eq(&(CatenaFinitaCfg){.src = names[at], .other = title, .cap = LABEL_MAX_LEN}) ||
-                cellul.eq(&(CatenaFinitaCfg){.src = names[at], .other = word, .cap = LABEL_MAX_LEN});
-    }
-    return among;
-}
-
-// The reader's menu that takes the place of orior's menu of `title` and `word`, READER_MENUS where none does
-static unsigned int reader_menu_of(const char *title, const char *word)
-{
-    for (unsigned int at = 0u; at < s_reader.menus; at += 1u)
-    {
-        if (reader_among(title, word, &s_reader.title[at], 1u))
-        {
-            return at;
-        }
-    }
-    return READER_MENUS;
-}
-
 // The bar's titles in order. Each of orior's menus that the bar shows is there, or the reader's menu that takes its
 // place, unless `hide` names it. The reader's other menus go before Help, else at the end
 static void reader_ordered(void)
@@ -3312,12 +2880,12 @@ static void reader_ordered(void)
         const char *const title = menu_title_text(&(MenusCfg){.menu = menu});
         char word[LABEL_MAX_LEN];
         command_line_menu_word(&(CommandsMenuWordCfg){.menu = menu, .word_out = word});
-        const unsigned int own = reader_menu_of(title, word);
+        const unsigned int own = commands_reader_menu_of(title, word);
         if (own < READER_MENUS)
         {
             placed[own] = 1;
         }
-        if (reader_among(title, word, s_reader.hide, s_reader.hides))
+        if (commands_reader_among(title, word, s_reader.hide, s_reader.hides))
         {
             continue;
         }
@@ -3355,8 +2923,8 @@ static void reader_set(const char *json, const CfgJsonToken *tokens)
          (menus != 0u) && (tokens[menus].type == CFG_JSON_ARRAY) && (each < tokens[menus].count); each += 1u)
     {
         const unsigned int items = cfg_json_member(json, tokens, token, "items");
-        const char *const title =
-            EMBED_CALL(reader_member, ReaderCtx, .json = json, .tokens = tokens, .token = token, .label = "title");
+        const char *const title = EMBED_CALL(commands_reader_member, ReaderCtx, .json = json, .tokens = tokens,
+                                             .token = token, .label = "title");
         if ((tokens[token].type == CFG_JSON_OBJECT) && (title != NULL) && (items != 0u) &&
             (tokens[items].type == CFG_JSON_ARRAY) && (tokens[items].count != 0u))
         {
@@ -3383,7 +2951,7 @@ static void reader_set(const char *json, const CfgJsonToken *tokens)
         if (s_reader.hides < READER_HIDE)
         {
             s_reader.hide[s_reader.hides] =
-                EMBED_CALL(reader_string, ReaderCtx, .json = json, .tokens = tokens, .token = token);
+                EMBED_CALL(commands_reader_string, ReaderCtx, .json = json, .tokens = tokens, .token = token);
             s_reader.hides += 1u;
         }
         s_reader.cut = s_reader.cut || (s_reader.hides >= READER_HIDE);
@@ -3459,18 +3027,6 @@ static void reader_read_job(void *context)
     g_platform_guard->buf_release(tokens, g_command_line_owner);
 }
 
-// FNV-1a over `size` bytes of `bytes`, into `hash_out`: the read compares it with the last
-EMBED_INLINE void reader_hash(const ReaderCtx *args)
-{
-    unsigned long long hash = 0xcbf29ce484222325ULL;
-    for (unsigned long long at = 0ULL; at < args->size; at += 1ULL)
-    {
-        hash ^= (unsigned char)args->bytes[at];
-        hash *= 0x100000001b3ULL;
-    }
-    *args->hash_out = hash;
-}
-
 int reader_menus_read(const ReaderMenusCfg *args)
 {
     *args->changed_out = 0;
@@ -3506,7 +3062,7 @@ int reader_menus_read(const ReaderMenusCfg *args)
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_command_line_owner);
     const unsigned long long plain_size = (plain_text != NULL) ? mmgr_line_finish(&plain) : 0ULL;
     unsigned long long hash = 0ULL;
-    EMBED_CALL(reader_hash, ReaderCtx, .bytes = plain_text, .size = plain_size, .hash_out = &hash);
+    EMBED_CALL(commands_reader_hash, ReaderCtx, .bytes = plain_text, .size = plain_size, .hash_out = &hash);
     ReaderReadJob job = {plain_text, plain_size, hash, args->err_msg, 0, 0};
     job_ring_run(&s_commands_menus_jobs, reader_read_job, &job);
     g_platform_guard->buf_release(plain_text, g_command_line_owner);
@@ -3514,93 +3070,17 @@ int reader_menus_read(const ReaderMenusCfg *args)
     return job.done;
 }
 
-int reader_menus_file(const ReaderMenusCfg *args)
-{
-    return path_err_msg_type_internal.home_ensure_menus(
-        &(PathErrMsgTypeCtx){.path_out = args->path_out, .err_msg = args->err_msg});
-}
-
-// One read of the toolbar as a job: what the caller asks, and what the job gives back
-typedef struct
-{
-    const ReaderMenusCfg *args;
-    int out;
-} ReaderToolbarJob;
-
-static void reader_toolbar_count_job(void *context)
-{
-    ReaderToolbarJob *const job = context;
-    // the toolbar's count is the list's, which an int holds
-    job->out = (s_reader.toolbar != 0u) ? (int)s_reader.list[s_reader.toolbar - 1u].count : 0;
-}
-
 unsigned int reader_toolbar_count(const ReaderMenusCfg *args)
 {
     ReaderToolbarJob job = {args, 0};
-    job_ring_run(&s_commands_menus_jobs, reader_toolbar_count_job, &job);
+    job_ring_run(&s_commands_menus_jobs, commands_reader_toolbar_count_job, &job);
     // a count is never negative
     return (unsigned int)job.out;
-}
-
-static void reader_toolbar_item_job(void *context)
-{
-    ReaderToolbarJob *const job = context;
-    const ReaderList *const list = (s_reader.toolbar != 0u) ? &s_reader.list[s_reader.toolbar - 1u] : NULL;
-    job->out = (list != NULL) && (job->args->at < list->count);
-    if (job->out)
-    {
-        *job->args->item = s_reader.item[list->first + job->args->at];
-        *job->args->icon_out = s_reader.icon[list->first + job->args->at];
-    }
 }
 
 int reader_toolbar_item(const ReaderMenusCfg *args)
 {
     ReaderToolbarJob job = {args, 0};
-    job_ring_run(&s_commands_menus_jobs, reader_toolbar_item_job, &job);
+    job_ring_run(&s_commands_menus_jobs, commands_reader_toolbar_item_job, &job);
     return job.out;
-}
-
-int reader_titles(const ReaderMenusCfg *args)
-{
-    // the reader's menus or `hide` change the bar; with neither, the catalog's own titles hold
-    *args->count_out = s_reader.ordered;
-    return (s_reader.menus != 0u) || (s_reader.hides != 0u);
-}
-
-unsigned int reader_title_menu(const ReaderMenusCfg *args)
-{
-    return (args->at < s_reader.ordered) ? s_reader.order[args->at] : 0u;
-}
-
-const char *reader_title_text(const ReaderMenusCfg *args)
-{
-    const unsigned int own = args->menu & ~MENUS_READER;
-    return (own < s_reader.menus) ? s_reader.title[own] : "";
-}
-
-unsigned int command_line_reader_list(const ReaderMenusCfg *args)
-{
-    const unsigned int own = args->menu & ~MENUS_READER;
-    return (own < s_reader.menus) ? (MENUS_READER | s_reader.menu_list[own]) : 0u;
-}
-
-unsigned int reader_list_rows(const ReaderMenusCfg *args)
-{
-    const unsigned int own = args->list & ~MENUS_READER;
-    return (own < s_reader.lists) ? s_reader.list[own].count : 0u;
-}
-
-int reader_list_row(const ReaderMenusCfg *args)
-{
-    const unsigned int own = args->list & ~MENUS_READER;
-    if ((own >= s_reader.lists) || (args->at >= s_reader.list[own].count))
-    {
-        return 0;
-    }
-    if (args->item != NULL)
-    {
-        *args->item = s_reader.item[s_reader.list[own].first + args->at];
-    }
-    return 1;
 }
