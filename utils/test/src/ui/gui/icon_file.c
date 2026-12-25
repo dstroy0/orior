@@ -8,7 +8,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo/reddo2d/reddo_icon.h"
 #include "../../../../../includes/window/block.h"
-#include "../../../../../ui/gui/src/pages.h"
+#include "../../../../../includes/window/pages.h"
 #include "../../../../../ui/gui/src/window.h"
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows

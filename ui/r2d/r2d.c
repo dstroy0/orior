@@ -31,21 +31,21 @@
 #include "../../includes/window/icons.h"
 #include "../../includes/window/input_event.h"
 #include "../../includes/window/lights.h"
+#include "../../includes/window/pages.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/pointer.h"
+#include "../../includes/window/reader_bar.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
+#include "../../includes/window/window_ground.h"
 #include "../../includes/window/work.h"
 #include "../cli/src/editor/files.h"
 #include "../gui/src/chrome.h"
 #include "../gui/src/faces.h"
 #include "../gui/src/menubar.h"
-#include "../gui/src/pages.h"
 #include "../gui/src/preferences_view.h"
-#include "../gui/src/reader_bar.h"
 #include "../gui/src/statusbar.h"
 #include "../gui/src/thread.h"
-#include "../gui/src/window_ground.h"
 #include "console.h"
 #include "game/game_editor.h"
 #include "r2d_bar.h"
@@ -1747,7 +1747,7 @@ static void r2d_menus_ticked(const R2dCfg *args)
 
 // The toolbar of r2d, a row under the titles of the bar. Play, Pause and Step stand at its middle, as in
 // the Unity editor. The row is that of the reader's toolbar of tab, and the shape copies its drawing
-// (ui/gui/src/reader_bar.c).
+// (includes/window/reader_bar.c).
 //
 // Each button runs its command of the menus. Play and Pause are lit while they are on, and a button of no use now shows
 // faded. A game plays its world, and a skeleton plays its animation. A pause of a skeleton keeps the way that the

@@ -4,8 +4,8 @@
 // past the rows selects the room. The menu opens at the pointer, and a press on one of its rows runs its command. A
 // right press on the Scene moves the camera and opens no menu
 #include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/pages.h"
 #include "../../../../../ui/gui/src/faces.h"
-#include "../../../../../ui/gui/src/pages.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/view/gameview.h"

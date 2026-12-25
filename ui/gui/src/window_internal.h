@@ -24,7 +24,10 @@
 #include "../../../includes/runner/job_runs.h"
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/controls.h"
+#include "../../../includes/window/pages.h"
+#include "../../../includes/window/reader_bar.h"
 #include "../../../includes/window/top_menu.h"
+#include "../../../includes/window/window_ground.h"
 #include "../../cli/src/builds/builds.h"
 #include "../../cli/src/builds/maven.h"
 #include "../../cli/src/builds/maven_internal.h"
@@ -99,12 +102,10 @@
 #include "git.h"
 #include "gutter.h"
 #include "mergeview.h"
-#include "pages.h"
 #include "plugin_panels.h"
 #include "preview.h"
 #include "printform.h"
 #include "quick.h"
-#include "reader_bar.h"
 #include "reference_peek.h"
 #include "reviewview.h"
 #include "run.h"
@@ -112,7 +113,6 @@
 #include "search.h"
 #include "structure.h"
 #include "window.h"
-#include "window_ground.h"
 
 // orior's repository, which a press on the name opens. Then the keys in orior's folder for the settings, the
 // session's wordmark and the side_menu's group. Then the seconds two starts of one session's boot times can read

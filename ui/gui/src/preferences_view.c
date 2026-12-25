@@ -5,8 +5,8 @@
 #include "../../../includes/system_calls/system_calls.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/window_calls.h"
+#include "../../../includes/window/window_ground.h"
 #include "preferences_view_internal.h"
-#include "window_ground.h"
 
 // The raster that the window of Preferences draws into, its lattice, and the two rasters that the lattice paints. The
 // lattice keeps the places of its two rasters. Thus the four stay together. Each call of this file reads and writes them

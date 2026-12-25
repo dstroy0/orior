@@ -9,9 +9,9 @@
 #include "../../../includes/system_calls/system_calls.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/window_calls.h"
+#include "../../../includes/window/window_ground.h"
 #include "chrome.h"
 #include "window.h"
-#include "window_ground.h"
 
 // The dialog's system window. Each call of this file reads and writes it
 static DialogWindow s_dialog_window;

@@ -4,7 +4,7 @@
 // (gui_pages.c)
 #ifndef GUI_PAGES_H
 #define GUI_PAGES_H
-#include "../../../includes/window/block.h"
+#include "block.h"
 
 const BlockPages *gui_block_pages(void);
 

@@ -4,9 +4,9 @@
 // paint runs on the grounds' thread, and the window's thread shows the paint as it ends (window_ground.c)
 #ifndef GUI_WINDOW_GROUND_H
 #define GUI_WINDOW_GROUND_H
-#include "../../../includes/window/ground.h"
-#include "../../../includes/window/palette.h"
 #include "embed_dispatch_layout.h"
+#include "ground.h"
+#include "palette.h"
 
 typedef struct GuiGroundCfg GuiGroundCfg;
 
