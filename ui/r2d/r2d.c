@@ -2247,8 +2247,8 @@ static void r2d_preferences_layout(const GuiPreferencesViewCfg *args)
                .bar_percent = view->values.bar_percent, .editor_percent = view->values.editor_percent);
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
                .menubar = &r2d->menubar, .time_ms = clock_milliseconds());
-    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &view->ground,
-               .paused = !view->preferences.displayed || r2d->chrome.lattice_frozen, .now_ms = clock_milliseconds());
+    EMBED_CALL(gui_preferences_view.paused, GuiPreferencesViewCfg,
+               .on = !view->preferences.displayed || r2d->chrome.lattice_frozen);
     view->pending = 1;
     if ((r2d->frame.width != 0u) && args->on)
     {
@@ -2474,12 +2474,13 @@ static void r2d_preferences_framed(const R2dCfg *args)
     {
         return;
     }
-    view->pending = EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &view->ground) || view->pending;
+    EMBED_CALL(gui_preferences_view.shown, GuiPreferencesViewCfg, .view = view);
     EMBED_CALL(gui_preferences_view.tick, GuiPreferencesViewCfg, .view = view);
-    if (view->pending && (view->raster.pixels != NULL))
+    const Raster *const raster = EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg);
+    if (view->pending && (raster->pixels != NULL))
     {
         EMBED_CALL(gui_preferences_view.draw, GuiPreferencesViewCfg, .view = view);
-        EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->preferences_system, .raster = &view->raster,
+        EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->preferences_system, .raster = raster,
                    .border_active = r2d->palette->signal, .border_inactive = r2d->palette->line);
     }
 }

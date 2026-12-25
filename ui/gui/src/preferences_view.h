@@ -52,19 +52,15 @@ typedef struct
     const char *command;
 } GuiPreferencesProgram;
 
-// Preferences of a program: its layout, and the values of its rows. Then the raster of its window, and the lattice with
-// the two rasters that it paints. Then the pointer over the window, whether the window owes a frame, and the scale of
-// the system there. Then the colors of the chosen plugin.
+// Preferences of a program: its layout, and the values of its rows. Then the pointer over the window, whether the
+// window owes a frame, and the scale of the system there. Then the colors of the chosen plugin. preferences_view.c
+// holds the raster of the window and its lattice.
 //
 // The program gives the rest: its glyphs, its own palette, its chrome and its calls, with a context for the calls
 typedef struct
 {
     GuiPreferences preferences;
     GuiPreferenceValues values;
-    Raster raster;
-    Background ground;
-    Raster ground_raster;
-    Raster ground_next;
     Pointer pointer;
     int pending;
     int system_scale;
@@ -159,6 +155,14 @@ void gui_preferences_view_tick(const GuiPreferencesViewCfg *args);
 void gui_preferences_view_draw(const GuiPreferencesViewCfg *args);
 // the rasters of the closed window given back to the block
 void gui_preferences_view_given(const GuiPreferencesViewCfg *args);
+// the lattice of the window still where `on` is 1, and running where it is 0
+void gui_preferences_view_paused(const GuiPreferencesViewCfg *args);
+// The window of `view` owes a frame where its lattice painted while the window did not show
+void gui_preferences_view_shown(const GuiPreferencesViewCfg *args);
+// the next time in milliseconds that the lattice of the window paints
+unsigned long long gui_preferences_view_deadline_ms(const GuiPreferencesViewCfg *args);
+// The raster of the window, to present. Its pixels are NULL until the window has a size
+const Raster *gui_preferences_view_raster(const GuiPreferencesViewCfg *args);
 
 typedef struct
 {
@@ -182,10 +186,14 @@ typedef struct
     void (*tick)(const GuiPreferencesViewCfg *args);
     void (*draw)(const GuiPreferencesViewCfg *args);
     void (*given)(const GuiPreferencesViewCfg *args);
+    void (*paused)(const GuiPreferencesViewCfg *args);
+    void (*shown)(const GuiPreferencesViewCfg *args);
+    unsigned long long (*deadline_ms)(const GuiPreferencesViewCfg *args);
+    const Raster *(*raster)(const GuiPreferencesViewCfg *args);
 } GuiPreferencesViewNs;
 EMBED_TABLE_LAYOUT(GuiPreferencesViewNs, begin, end, settings_read, setting_apply, setting_save, scale, rows_read,
                    rights_read, zoom_stepped, palette_choose, toggle, want, resize, layout, input, hits, hit, tick,
-                   draw, given);
+                   draw, given, paused, shown, deadline_ms, raster);
 EMBED_TABLE_STORAGE GuiPreferencesViewNs gui_preferences_view EMBED_UNUSED = {
     .begin = gui_preferences_view_begin,
     .end = gui_preferences_view_end,
@@ -207,6 +215,10 @@ EMBED_TABLE_STORAGE GuiPreferencesViewNs gui_preferences_view EMBED_UNUSED = {
     .tick = gui_preferences_view_tick,
     .draw = gui_preferences_view_draw,
     .given = gui_preferences_view_given,
+    .paused = gui_preferences_view_paused,
+    .shown = gui_preferences_view_shown,
+    .deadline_ms = gui_preferences_view_deadline_ms,
+    .raster = gui_preferences_view_raster,
 };
 
 #endif

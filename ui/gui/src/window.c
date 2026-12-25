@@ -1508,9 +1508,8 @@ static void window_motion_layout(const GuiWindowCtx *args)
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
                .palette = window->palette, .menubar = &window->menubar, .time_ms = clock_milliseconds());
     EMBED_CALL(busy_still_table.still, BusyStillCfg, .busy = &window->busy, .still = window->chrome.motion_still);
-    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &window->preferences_view.ground,
-               .paused = !window->preferences_view.preferences.displayed || window->chrome.lattice_frozen,
-               .now_ms = clock_milliseconds());
+    EMBED_CALL(gui_preferences_view.paused, GuiPreferencesViewCfg,
+               .on = !window->preferences_view.preferences.displayed || window->chrome.lattice_frozen);
     window->pending = 1;
 }
 
@@ -1713,8 +1712,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         chrome[GUI_CHROME_WAKE_SLIDE],
         chrome[GUI_CHROME_WAKE_GROUND],
         window->preferences_view.preferences.displayed
-            ? EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
-                         .background_fill = &window->preferences_view.ground, .now_ms = clock_milliseconds())
+            ? EMBED_CALL(gui_preferences_view.deadline_ms, GuiPreferencesViewCfg)
             : 0ULL,
         EMBED_CALL(gui_dialog_window.deadline_ms, DialogWindowCfg),
         chrome[GUI_CHROME_WAKE_WORDMARK],
@@ -6760,9 +6758,7 @@ static void window_ground_step(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     window->pending =
         EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->chrome.background_fill) || window->pending;
-    window->preferences_view.pending =
-        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->preferences_view.ground) ||
-        window->preferences_view.pending;
+    EMBED_CALL(gui_preferences_view.shown, GuiPreferencesViewCfg, .view = &window->preferences_view);
     EMBED_CALL(gui_dialog_window.shown, DialogWindowCfg);
 }
 

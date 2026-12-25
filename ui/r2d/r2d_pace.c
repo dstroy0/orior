@@ -72,8 +72,7 @@ static unsigned long long r2d_preferences_deadline_ms(const R2dReadCfg *args)
     const unsigned long long now_ms = clock_milliseconds();
     return (view->preferences.buttons_moving || view->pending)
                ? (now_ms + 1ULL)
-               : EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg, .background_fill = &view->ground,
-                            .now_ms = now_ms);
+               : EMBED_CALL(gui_preferences_view.deadline_ms, GuiPreferencesViewCfg);
 }
 
 embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)

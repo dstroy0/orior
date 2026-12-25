@@ -1933,14 +1933,15 @@ static void preferences_window_checked(void)
                .height = 700u, .system_scale = SCALE_ONE);
     cli_check((s_window.preferences_view.preferences.width == 900u) &&
                   (s_window.preferences_view.preferences.height == 700u) && s_window.preferences_view.pending &&
-                  (s_window.preferences_view.raster.pixels != NULL),
+                  (EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg)->pixels != NULL),
               "Preferences sized by the system owes a frame and has its raster");
     EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = &s_window);
     unsigned int drawn = 0u;
     for (unsigned int at = 0u; at < (900u * 700u); at += 97u)
     {
-        drawn |= s_window.preferences_view.raster
-                     .pixels[((at / 900u) * s_window.preferences_view.raster.width) + (at % 900u)];
+        drawn |= EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg)
+                     ->pixels[((at / 900u) * EMBED_CALL(gui_preferences_view.raster, GuiPreferencesViewCfg)->width) +
+                              (at % 900u)];
     }
     cli_check(!s_window.preferences_view.pending && (drawn != 0u), "Preferences drawn into its raster owes no frame");
     const Rect close = EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg,

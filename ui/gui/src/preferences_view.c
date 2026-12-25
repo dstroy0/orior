@@ -8,18 +8,31 @@
 #include "preferences_view_internal.h"
 #include "window_ground.h"
 
+// The raster that the window of Preferences draws into, its lattice, and the two rasters that the lattice paints. The
+// lattice keeps the places of its two rasters. Thus the four stay together. Each call of this file reads and writes them
+typedef struct
+{
+    Raster raster;
+    Background ground;
+    Raster ground_raster;
+    Raster ground_next;
+} PreferencesWindow;
+
+static PreferencesWindow s_preferences_window;
+
 int gui_preferences_view_begin(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
+    s_preferences_window = (PreferencesWindow){0};
     EMBED_CALL(gui_preferences_size.init, GuiPreferencesSizeCfg, .preferences = &view->preferences);
     view->values.zoom_step = GUI_PREFERENCE_ZOOM_DEFAULT_STEP;
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &view->pointer);
-    if (!EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &view->ground,
+    if (!EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &s_preferences_window.ground,
                     .now_ms = clock_milliseconds()))
     {
         return 0;
     }
-    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &view->ground, .paused = 1,
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &s_preferences_window.ground, .paused = 1,
                .now_ms = clock_milliseconds());
     return 1;
 }
@@ -28,11 +41,12 @@ void gui_preferences_view_end(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
     // no paint draws into the ground as the program lets its rasters go
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &view->ground);
-    view->raster = (Raster){0};
-    EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &view->ground, .now_ms = clock_milliseconds());
-    view->ground_raster = (Raster){0};
-    view->ground_next = (Raster){0};
+    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_preferences_window.ground);
+    s_preferences_window.raster = (Raster){0};
+    EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &s_preferences_window.ground,
+               .now_ms = clock_milliseconds());
+    s_preferences_window.ground_raster = (Raster){0};
+    s_preferences_window.ground_next = (Raster){0};
 }
 
 const Palette *gui_preferences_view_palette(const GuiPreferencesViewCfg *args)
@@ -83,7 +97,7 @@ void gui_preferences_view_toggle(const GuiPreferencesViewCfg *args)
                          .y = pointer->y, .shape = pointer->shape, .shown = 0);
     }
     // Preferences' own lattice runs while its window shows, and its clock stays still while the window does not show
-    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &view->ground,
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &s_preferences_window.ground,
                .paused = !view->preferences.displayed || view->chrome->lattice_frozen, .now_ms = clock_milliseconds());
 }
 
@@ -110,10 +124,10 @@ void gui_preferences_view_resize(const GuiPreferencesViewCfg *args)
     // commits their pages as far as that size reaches. A size past a segment of the block keeps the rasters as they
     // are. The pages go back as the window closes. No paint draws into the ground's rasters while the block makes them
     // again
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &view->ground);
-    Raster drawn = view->raster;
-    Raster ground = view->ground_raster;
-    Raster ground_next = view->ground_next;
+    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_preferences_window.ground);
+    Raster drawn = s_preferences_window.raster;
+    Raster ground = s_preferences_window.ground_raster;
+    Raster ground_next = s_preferences_window.ground_next;
     if (!EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &drawn, .width = width, .height = height,
                     .part = BLOCK_PREFERENCES) ||
         !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &ground, .width = width, .height = height,
@@ -123,20 +137,20 @@ void gui_preferences_view_resize(const GuiPreferencesViewCfg *args)
     {
         return;
     }
-    view->raster = drawn;
+    s_preferences_window.raster = drawn;
     // Preferences' own lattice positioned over its window at its scale, as the main window's is over the main window
-    view->ground_raster = ground;
-    view->ground_next = ground_next;
+    s_preferences_window.ground_raster = ground;
+    s_preferences_window.ground_next = ground_next;
     (void)EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
-                     .background_fill = &view->ground, .raster = &view->ground_raster,
-                     .raster_next = &view->ground_next, .width = width, .height = height, .scale = scale,
+                     .background_fill = &s_preferences_window.ground, .raster = &s_preferences_window.ground_raster,
+                     .raster_next = &s_preferences_window.ground_next, .width = width, .height = height, .scale = scale,
                      .palette = &view->palette_own->colors);
 }
 
 void gui_preferences_view_layout(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
-    if (view->raster.pixels != NULL)
+    if (s_preferences_window.raster.pixels != NULL)
     {
         EMBED_CALL(gui_preferences_view_resize, GuiPreferencesViewCfg, .view = view, .width = view->preferences.width,
                    .height = view->preferences.height, .system_scale = view->system_scale);
@@ -322,8 +336,8 @@ void gui_preferences_view_tick(const GuiPreferencesViewCfg *args)
     const int tab_beads_moving =
         EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &view->preferences.buttons,
                    .time_ms = clock_milliseconds()) != 0ULL;
-    const int painted =
-        EMBED_CALL(gui_ground.tick, GuiGroundCfg, .palette = &view->palette_own->colors, .ground = &view->ground);
+    const int painted = EMBED_CALL(gui_ground.tick, GuiGroundCfg, .palette = &view->palette_own->colors,
+                                   .ground = &s_preferences_window.ground);
     view->pending = painted || tab_beads_moving || view->preferences.buttons_moving || view->pending;
     view->preferences.buttons_moving = tab_beads_moving;
 }
@@ -332,19 +346,20 @@ void gui_preferences_view_draw(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
     view->pending = 0;
-    if (view->raster.pixels == NULL)
+    if (s_preferences_window.raster.pixels == NULL)
     {
         return;
     }
     view->values.reduced = view->chrome->motion_still;
     // the lattice under the panes where its last layout was at the window's size, else none, with the deep color for
     // it
-    const Raster *const ground = &view->ground.raster;
-    const int positioned = view->ground.positioned && (ground->pixels != NULL) &&
-                           (ground->width == view->raster.width) && (ground->height == view->raster.height);
+    const Raster *const ground = &s_preferences_window.ground.raster;
+    const int positioned = s_preferences_window.ground.positioned && (ground->pixels != NULL) &&
+                           (ground->width == s_preferences_window.raster.width) &&
+                           (ground->height == s_preferences_window.raster.height);
     EMBED_CALL(
         gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &view->preferences,
-        .raster = &view->raster, .palette = gui_preferences_view_palette(args), .values = &view->values,
+        .raster = &s_preferences_window.raster, .palette = gui_preferences_view_palette(args), .values = &view->values,
         .ground = positioned ? ground : NULL, .buttons = &view->preferences.buttons, .time_ms = clock_milliseconds());
 }
 
@@ -353,13 +368,38 @@ void gui_preferences_view_draw(const GuiPreferencesViewCfg *args)
 void gui_preferences_view_given(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &view->ground);
-    view->raster = (Raster){0};
-    view->ground_raster = (Raster){0};
-    view->ground_next = (Raster){0};
+    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &s_preferences_window.ground);
+    s_preferences_window.raster = (Raster){0};
+    s_preferences_window.ground_raster = (Raster){0};
+    s_preferences_window.ground_next = (Raster){0};
     EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_PREFERENCES, .segment = 0u);
     EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_PREFERENCES_GROUND, .segment = 0u);
     EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_PREFERENCES_GROUND, .segment = 1u);
-    EMBED_CALL(window_background.given, BackgroundCfg, .background_fill = &view->ground,
+    EMBED_CALL(window_background.given, BackgroundCfg, .background_fill = &s_preferences_window.ground,
                .now_ms = clock_milliseconds());
+}
+
+void gui_preferences_view_paused(const GuiPreferencesViewCfg *args)
+{
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &s_preferences_window.ground,
+               .paused = args->on, .now_ms = clock_milliseconds());
+}
+
+void gui_preferences_view_shown(const GuiPreferencesViewCfg *args)
+{
+    args->view->pending =
+        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &s_preferences_window.ground) || args->view->pending;
+}
+
+unsigned long long gui_preferences_view_deadline_ms(const GuiPreferencesViewCfg *args)
+{
+    (void)args;
+    return EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
+                      .background_fill = &s_preferences_window.ground, .now_ms = clock_milliseconds());
+}
+
+const Raster *gui_preferences_view_raster(const GuiPreferencesViewCfg *args)
+{
+    (void)args;
+    return &s_preferences_window.raster;
 }
