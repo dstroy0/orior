@@ -600,14 +600,15 @@ int platform_file_placed(const char *beside, const char *placed)
 
 // `count` bytes of `data` written to the file at the UTF-8 `path`. Where `fresh` is 1, the call makes the file new in
 // place of any file there. Where `fresh` is 0, it writes after the end of the file there. The return is 1 where every
-// byte went
+// byte went. While a write goes after the end, another handle can read the bytes before it
 static int platform_path_put(const char *path, const void *data, unsigned long long count, int fresh)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
-                            ? CreateFileW(wide, (fresh != 0) ? GENERIC_WRITE : FILE_APPEND_DATA, 0u, NULL,
-                                          (fresh != 0) ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
-                            : INVALID_HANDLE_VALUE;
+    const HANDLE file =
+        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+            ? CreateFileW(wide, (fresh != 0) ? GENERIC_WRITE : FILE_APPEND_DATA, (fresh != 0) ? 0u : FILE_SHARE_READ,
+                          NULL, (fresh != 0) ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+            : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
