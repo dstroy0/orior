@@ -128,7 +128,8 @@ unsigned int reddo2d_edit_tree_listed(const Reddo2dEditTreeCfg *args);
 //
 // The change goes onto `out` and into `places_out` as that of Delete does. 1, or 0 where a node
 // is a skin or a bone with no parent, or where a name is too long. 0 too where the new text does not read, and
-// where `out` or the pool of `owner` is full
+// where `out` or the pool of `owner` is full. Where `lines` is not NULL, it gives the lines that take copies, as for
+// Delete
 int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args);
 // The name that Rename takes for the first node at `nodes_read`, as the tree shows it, or NULL for no such node
 const char *reddo2d_edit_tree_named(const Reddo2dEditTreeCfg *args);

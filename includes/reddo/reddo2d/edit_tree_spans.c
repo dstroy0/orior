@@ -56,3 +56,159 @@ int tree_spans_read(const Reddo2dEditTreeCfg *args, TreeSpans *spans)
     platform_text_ended(&lines);
     return spans->text != NULL;
 }
+
+// the last line of the text that a record outside of the animations has
+static unsigned int spans_last_line(const Reddo2dSkeleton *skeleton)
+{
+    const Reddo2dSkeletonCounts *const count = &skeleton->count;
+    // the records of a table are in the order of their lines, but the attachments go by their skins
+    const unsigned int lines[5] = {(count->bones != 0u) ? skeleton->bones[count->bones - 1u].line : 0u,
+                                   (count->slots != 0u) ? skeleton->slots[count->slots - 1u].line : 0u,
+                                   (count->constraints != 0u) ? skeleton->constraints[count->constraints - 1u].line
+                                                              : 0u,
+                                   (count->events != 0u) ? skeleton->events[count->events - 1u].line : 0u,
+                                   (count->skins != 0u) ? skeleton->skins[count->skins - 1u].end_line : 0u};
+    unsigned int last = 0u;
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        last = (lines[at] > last) ? lines[at] : last;
+    }
+    for (unsigned int at = 0u; at < count->attachments; at += 1u)
+    {
+        last = (skeleton->attachments[at].end_line > last) ? skeleton->attachments[at].end_line : last;
+    }
+    return last;
+}
+
+// 1 where the walk takes the whole block of the animation `at`
+static int spans_block_taken(const TreeNamesWalk *walk, unsigned int at)
+{
+    return walk->copies && (walk->names->animation[at] != NULL);
+}
+
+// The lines of the walk `walk` put into `spans`, or counted alone where its table is NULL. Those are the lines outside
+// of the animations with the statement of each animation, the blocks that take a copy, and the keys that `keyed` takes.
+// With `copies`, a key of `deform` has the rest of its block. The answer is 1 where such a key is there
+static int spans_found(const TreeNamesWalk *walk, TreeSpans *spans)
+{
+    const Reddo2dSkeleton *const skeleton = walk->names->args->skeleton_read;
+    const unsigned int last = spans_last_line(skeleton);
+    unsigned int first = 1u;
+    unsigned int count = 0u;
+    int bodied = 0;
+    for (unsigned int at = 0u; at <= skeleton->count.animations; at += 1u)
+    {
+        const int tail = at == skeleton->count.animations;
+        const Reddo2dAnimation *const animation = tail ? NULL : &skeleton->animations[at];
+        const int block = !tail && spans_block_taken(walk, at);
+        const TreeSpan span = {.line = first, .last = tail ? last : (block ? animation->end_line : animation->line)};
+        const int some = span.last >= span.line;
+        if ((spans->span != NULL) && some)
+        {
+            spans->span[count] = span;
+        }
+        count += some ? 1u : 0u;
+        first = tail ? first : (animation->end_line + 1u);
+        const unsigned int keys = (tail || block) ? 0u : animation->keys;
+        for (unsigned int each = 0u; each < keys; each += 1u)
+        {
+            const Reddo2dKey *const key = &skeleton->keys[animation->first_key + each];
+            const int taken = walk->keyed(walk->context, key);
+            const int body = taken && walk->copies && (key->timeline == REDDO2D_TIMELINE_DEFORM);
+            if ((spans->span != NULL) && taken)
+            {
+                spans->span[count] =
+                    (TreeSpan){.line = key->line, .last = body ? (animation->end_line - 1u) : key->line};
+            }
+            bodied = bodied || body;
+            count += taken ? 1u : 0u;
+        }
+    }
+    spans->count = count;
+    return bodied;
+}
+
+static int spans_order(const void *left, const void *right)
+{
+    const TreeSpan *const one = (const TreeSpan *)left;
+    const TreeSpan *const other = (const TreeSpan *)right;
+    return (int)(one->line > other->line) - (int)(one->line < other->line);
+}
+
+// Each span of a key of `deform` cut before the next key of the text. The spans are in the order of the text
+static void spans_bodies_cut(const TreeNamesWalk *walk, TreeSpans *spans)
+{
+    const Reddo2dSkeleton *const skeleton = walk->names->args->skeleton_read;
+    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
+    {
+        const Reddo2dAnimation *const animation = &skeleton->animations[at];
+        const unsigned int keys = spans_block_taken(walk, at) ? 0u : animation->keys;
+        for (unsigned int each = 0u; each < keys; each += 1u)
+        {
+            const unsigned int line = skeleton->keys[animation->first_key + each].line;
+            unsigned int low = 0u;
+            unsigned int high = spans->count;
+            while (low < high)
+            {
+                const unsigned int middle = low + ((high - low) >> 1u);
+                const int below = spans->span[middle].line < line;
+                low = below ? (middle + 1u) : low;
+                high = below ? high : middle;
+            }
+            if (low != 0u)
+            {
+                TreeSpan *const before = &spans->span[low - 1u];
+                before->last = ((line - 1u) < before->last) ? (line - 1u) : before->last;
+            }
+        }
+    }
+}
+
+int tree_names_walked(const TreeNamesWalk *walk)
+{
+    TreeNames *const names = walk->names;
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    const CellOwner *const owner = names->args->owner;
+    if (names->args->lines == NULL)
+    {
+        walk->walked(walk->context, (TreeSpan){.line = 1u, .end = names->args->length}, 0);
+        return 1;
+    }
+    TreeSpans spans = {.span = NULL};
+    const int bodied = spans_found(walk, &spans);
+    spans.span = g_platform_guard->temporary_buf_alloc(((size_t)spans.count + 1u) * sizeof(TreeSpan), owner);
+    if (spans.span == NULL)
+    {
+        return 0;
+    }
+    (void)spans_found(walk, &spans);
+    const int sorted = statement_sorted(spans.span, spans.count, sizeof(TreeSpan), spans_order, owner) != REDDO2D_NONE;
+    if (sorted && bodied)
+    {
+        spans_bodies_cut(walk, &spans);
+    }
+    tree_spans_joined(&spans);
+    const int read = sorted && tree_spans_read(names->args, &spans);
+    unsigned int animation = 0u;
+    for (unsigned int at = 0u; read && (at < spans.count); at += 1u)
+    {
+        const TreeSpan span = spans.span[at];
+        while ((animation < skeleton->count.animations) && (skeleton->animations[animation].end_line < span.line))
+        {
+            animation += 1u;
+        }
+        const int inside =
+            (animation < skeleton->count.animations) && (skeleton->animations[animation].line < span.line);
+        names->own.text = spans.text;
+        names->own.length = span.end;
+        names->edit.text = spans.text;
+        names->edit.length = span.end;
+        walk->walked(walk->context, span, inside);
+    }
+    if (read)
+    {
+        g_platform_guard->buf_release(spans.text, owner);
+    }
+    g_platform_guard->buf_release(spans.span, owner);
+    return read;
+}

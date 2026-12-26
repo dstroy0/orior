@@ -151,6 +151,21 @@ static int copied(const unsigned int *nodes, unsigned int count, unsigned int op
               "the pieces of the run alone give the same text");
     cli_check(pieces_follow(pieces, s_text, s_length, s_change, s_made, REDDO2D_PIECES_COME),
               "the pieces put into the skeleton give that of the new text");
+    // the same copies from the lines that the edit asks for
+    static char s_asked[CHECK_TEXT];
+    static PlatformArray s_own;
+    unsigned int given = 0u;
+    const PiecesLines lines = {.text = s_text, .length = s_length, .given = &given};
+    VerbaLinea own = mmgr_line_over(s_asked, sizeof(s_asked));
+    platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+                         PLATFORM_TIER_MOVABLE);
+    cli_check(EMBED_CALL(reddo2d_edit_tree.duplicated, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
+                         .lines = pieces_line_read, .context = &lines, .nodes_read = nodes, .names_out = s_names,
+                         .nodes = count, .options = options, .out = &own, .places_out = places, .pieces_out = &s_own,
+                         .owner = g_view_owner) &&
+                  pieces_same(pieces, s_change, &s_own, s_asked),
+              "the copies from the lines that the edit asks for have the same pieces");
+    platform_array_ended(&s_own);
     return begun(s_made);
 }
 
@@ -256,6 +271,36 @@ static void others_checked(void)
               "a bone with no parent, a skin and no node are refusals");
 }
 
+// a copy whose name takes the attachment of another `slot` is a refusal
+static void taken_checked(void)
+{
+    cli_check(begun("skeleton o\nbone root\nslot root.s\nslot root.s.b\nskin default\n"
+                    "attachment root.s.b2.c region width 4 height 4\nend\n") &&
+                  !copied_one(named("root.s.b"), 0u) && copied_one(named("root.s"), 0u),
+              "a copy of a slot does not take the attachment of another slot");
+}
+
+// a copy of a bone with one key of a long animation. The setup and the lines of that key come in alone
+static void long_checked(void)
+{
+    Reddo2dSkeleton skeleton;
+    PiecesLines lines;
+    unsigned int given = 0u;
+    const int ready = pieces_long_read(&skeleton, &lines, &given);
+    const unsigned int node = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u);
+    unsigned int places[2] = {0u, 0u};
+    char change[256];
+    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    PlatformArray *const pieces = pieces_begun();
+    cli_check(ready &&
+                  EMBED_CALL(reddo2d_edit_tree.duplicated, Reddo2dEditTreeCfg, .skeleton_read = &skeleton,
+                             .lines = pieces_line_read, .context = &lines, .nodes_read = &node, .names_out = s_names,
+                             .nodes = 1u, .out = &out, .places_out = places, .pieces_out = pieces,
+                             .owner = g_view_owner) &&
+                  (pieces->count == 2ULL) && (given <= 8u),
+              "a copy of a bone takes its one key of a long animation, and no other key");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -265,6 +310,8 @@ int program_main(int word_count, char **words)
     slot_checked();
     attachment_checked();
     others_checked();
+    taken_checked();
+    long_checked();
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no duplicate needs a read of the whole text");
     return cli_on_check();
 }

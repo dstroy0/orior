@@ -19,8 +19,8 @@
 // the bytes of the line that says what else a delete takes away
 #define R2D_SKELETON_TREE_NOTE 96u
 
-// A read of an edit of the tree. First comes the run of the text. Delete and Rename take the lines that they need from
-// the run, and its text is for Duplicate alone. Then come the edit, the node that Rename asks for, the options that are
+// A read of an edit of the tree. First comes the run of the text. Each edit takes the lines that it
+// needs from the run, and the run has no text. Then come the edit, the node that Rename asks for, the options that are
 // on, and the skin `default`, REDDO2D_NONE for none. The name of the node and its typed name
 // follow. Then come the nodes with their count, and the names of the copies, a row for each node.
 //

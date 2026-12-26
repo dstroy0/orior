@@ -16,6 +16,9 @@
 #define PIECES_CELL_DOUBLES (1u << 17u)
 #define PIECES_MORE 64u
 #define PIECES_MOST 1024u
+// the keys of a long animation, and the bytes of its text
+#define LONG_KEYS 400u
+#define LONG_TEXT 32768u
 
 // the pieces of the edit on show, begun with none
 static PlatformArray *pieces_begun(void)
@@ -156,6 +159,29 @@ static int pieces_line_read(const Reddo2dSkeletonLinesCfg *args)
     (void)mmgr_line_put_n(args->out, lines->text + from, to - from - end);
     *lines->given += args->last - args->first + 1u;
     return 1;
+}
+
+// The skeleton of a long animation into `skeleton`, and its text into `lines` with the count `given`. The bone 2 has
+// one key in the middle, and the two events have one key each at one time. The bone 1 has each other key. 1, or 0 where
+// the text does not read
+static int pieces_long_read(Reddo2dSkeleton *skeleton, PiecesLines *lines, unsigned int *given)
+{
+    static char s_long[LONG_TEXT];
+    static double s_cells[PIECES_CELL_DOUBLES];
+    VerbaLinea text = mmgr_line_over(s_long, sizeof(s_long));
+    mmgr_line_put(&text, "skeleton l\nbone root\nbone root.a\nbone root.b\nevent step\nevent stop\nanimation walk\n");
+    for (unsigned int time = 1u; time <= LONG_KEYS; time += 1u)
+    {
+        mmgr_line_put(&text, "time ");
+        mmgr_line_decimal(&text, time, 1u);
+        const char *const key = (time == (LONG_KEYS / 4u)) ? "\nevent step\nevent stop\n" : "\nroot.a.rotate(deg 1)\n";
+        mmgr_line_put(&text, (time == (LONG_KEYS / 2u)) ? "\nroot.b.rotate(deg 1)\n" : key);
+    }
+    mmgr_line_put(&text, "end\n");
+    // the text is below LONG_TEXT bytes
+    const unsigned int length = (unsigned int)text.at;
+    *lines = (PiecesLines){.text = s_long, .length = length, .given = given};
+    return (mmgr_line_finish(&text) != EMBED_FALSE) && pieces_read(s_long, length, skeleton, s_cells);
 }
 
 // whether the pieces `one` of the text `one_text` are the pieces `other` of the text `other_text`

@@ -485,11 +485,8 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
         read.names =
             g_platform_guard->temporary_buf_alloc(((size_t)read.count + 1u) * REDDO2D_CHAIN_BYTES, g_skeleton_owner);
     }
-    skeleton_text_used(&(SkeletonTextCfg){.key = args->args->key,
-                                          .use = r2d_skeleton_tree_edit_put,
-                                          .context = &read,
-                                          .run = &read.run,
-                                          .lined = action != R2D_SKELETON_TREE_DUPLICATE});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->args->key, .use = r2d_skeleton_tree_edit_put, .context = &read, .run = &read.run, .lined = 1});
     unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     if ((line != 0u) && (read.gone_keys != 0u))

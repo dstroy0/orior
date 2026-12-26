@@ -4,11 +4,12 @@
 // Duplicate of the tree of Spine use it. Rename puts the new statement in the place of the old one, and Duplicate puts
 // it after the old one.
 //
-// Duplicate reads the new text once, and it refuses a text that does not read
+// The names after an edit show whether the new text reads, and no edit reads that text
 #include "edit_tree_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "skeleton_internal.h"
 
 TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args)
 {
@@ -28,14 +29,6 @@ TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args)
     return names;
 }
 
-void tree_names_spanned(TreeNames *names, const char *text, unsigned int end)
-{
-    names->own.text = text;
-    names->own.length = end;
-    names->edit.text = text;
-    names->edit.length = end;
-}
-
 int tree_piece_ended(const Reddo2dEditTreeCfg *args, Reddo2dSkeletonPiece *piece)
 {
     piece->bytes = args->out->at - piece->from;
@@ -48,8 +41,8 @@ void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, uns
     if (names->begun)
     {
         names->fits = (names->copies || tree_piece_ended(args, &names->piece)) && names->fits;
-        // the pieces of a run of lines alone have no text between them
-        edit_text_put(&names->edit, (args->lines != NULL) ? at : names->put, at);
+        // the pieces of a run of lines alone have no text between them, but the copy of a block has its own
+        edit_text_put(&names->edit, ((args->lines != NULL) && !names->copies) ? at : names->put, at);
     }
     else
     {
@@ -514,58 +507,188 @@ void tree_names_line_put(const TreeNames *names, StatementLine line)
     mmgr_line_ch(out, '\n');
 }
 
-// 1 where the `length` bytes at `text` read as a skeleton
-static int names_text_reads(const TreeNames *names, const char *text, unsigned int length)
+// the bit of the index of a copy among the names of a check
+#define NAMES_COPY 0x800000u
+
+// The names of a check. `names` has those of the edit, and `named` is the skeleton with the names after it alone.
+// `copy` is the bit of the copies, 0 for new names that take the place of the old ones
+typedef struct
 {
-    const CellOwner *const owner = names->args->owner;
-    Reddo2dSkeletonCounts counts;
-    Reddo2dSkeleton made;
-    unsigned int line = 0u;
-    if (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
-                   .counts_out = &counts) != REDDO2D_READ)
-    {
-        return 0;
-    }
-    void *const cell = g_platform_guard->temporary_buf_alloc(
-        EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &made);
-    const int reads = (EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
-                                  .skeleton = &made, .owner = owner, .line_out = &line) == REDDO2D_READ);
-    g_platform_guard->buf_release(cell, owner);
-    return reads;
+    const TreeNames *names;
+    Reddo2dSkeleton named;
+    unsigned int copy;
+} NamesCheck;
+
+// the count of the things of the kind `kind`
+static unsigned int names_count(const Reddo2dSkeleton *skeleton, unsigned int kind)
+{
+    const Reddo2dSkeletonCounts *const count = &skeleton->count;
+    const unsigned int counts[REDDO2D_NODE_ATTACHMENT] = {
+        0u, count->bones, count->slots, count->constraints, count->events, count->skins, count->animations};
+    return counts[kind];
 }
 
-int tree_names_run_reads(const TreeNames *names, size_t first)
+// the name of the thing `at` of the kind `kind` before the edit
+static const char *names_before(const Reddo2dSkeleton *skeleton, unsigned int kind, unsigned int at)
 {
-    const Reddo2dEditTreeCfg *const args = names->args;
-    const size_t run = args->out->at - first;
-    const size_t bytes = (size_t)args->length + run;
-    if ((mmgr_line_ok(args->out) == EMBED_FALSE) || (bytes >= REDDO2D_FILE_BYTES))
+    switch (kind)
+    {
+    case REDDO2D_SKELETON_BONE:
+        return skeleton->bones[at].name;
+    case REDDO2D_SKELETON_SLOT:
+        return skeleton->slots[at].name;
+    case REDDO2D_SKELETON_CONSTRAINT:
+        return skeleton->constraints[at].name;
+    case REDDO2D_SKELETON_EVENT:
+        return skeleton->events[at].name;
+    case REDDO2D_SKELETON_SKIN:
+        return skeleton->skins[at].name;
+    default:
+        return skeleton->animations[at].name;
+    }
+}
+
+const char *tree_names_after(const TreeNames *names, unsigned int kind, unsigned int at)
+{
+    const char *const given = tree_names_new(names, REDDO2D_SKELETON_PLACE(kind, at));
+    return (given != NULL) ? given : names_before(names->args->skeleton_read, kind, at);
+}
+
+const char *tree_names_attachment_after(const TreeNames *names, unsigned int at)
+{
+    return (names->attachment[at] != NULL) ? names->attachment[at] : names->args->skeleton_read->attachments[at].name;
+}
+
+// the name `name` of the thing at `place` put after the names of `check`
+static void names_key_added(NamesCheck *check, const char *name, unsigned int place)
+{
+    Reddo2dNameKey *const key = &check->named.names[check->named.count.names];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = sizeof(*key));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = key->name, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    key->place = place;
+    check->named.count.names += 1u;
+}
+
+// The names after the edit into the table of `check`, which has room for them. 1, or 0 where a table of the skeleton
+// has no room for the copies
+static int names_keys_made(NamesCheck *check)
+{
+    static const unsigned int s_most[REDDO2D_NODE_ATTACHMENT] = {
+        0u, REDDO2D_BONES, REDDO2D_SLOTS, REDDO2D_CONSTRAINTS, REDDO2D_EVENTS, REDDO2D_SKINS, REDDO2D_ANIMATIONS};
+    const Reddo2dSkeleton *const skeleton = check->names->args->skeleton_read;
+    int fits = 1;
+    for (unsigned int kind = REDDO2D_SKELETON_BONE; kind < REDDO2D_NODE_ATTACHMENT; kind += 1u)
+    {
+        const unsigned int first = check->named.count.names;
+        const unsigned int count = names_count(skeleton, kind);
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            const unsigned int place = REDDO2D_SKELETON_PLACE(kind, at);
+            const char *const given = tree_names_new(check->names, place);
+            if ((given == NULL) || (check->copy != 0u))
+            {
+                names_key_added(check, names_before(skeleton, kind, at), place);
+            }
+            if (given != NULL)
+            {
+                names_key_added(check, given, place | check->copy);
+            }
+        }
+        fits = fits && ((check->named.count.names - first) <= s_most[kind]);
+    }
+    return fits;
+}
+
+// Whether the name `name` finds the thing at `place` of the kind `kind` as its parent among the names of `check`
+static int names_fronted(const NamesCheck *check, const char *name, unsigned int kind, unsigned int place)
+{
+    unsigned int cut = 0u;
+    return skeleton_front(&check->named, name, kind, &cut) == place;
+}
+
+// Whether the thing at `place` finds its parent at `parent` of the kind `kind`. A thing with a copy finds it for both.
+// The copy goes to the copy of the parent where the parent has one
+static int names_parent_kept(const NamesCheck *check, unsigned int place, unsigned int kind, unsigned int parent)
+{
+    const char *const given = tree_names_new(check->names, place);
+    const char *const before =
+        names_before(check->names->args->skeleton_read, REDDO2D_SKELETON_KIND(place), REDDO2D_SKELETON_INDEX(place));
+    const int moved = (parent != REDDO2D_NONE) && (tree_names_new(check->names, parent) != NULL);
+    const int stays = (given == NULL) || (check->copy != 0u);
+    return (!stays || names_fronted(check, before, kind, parent)) &&
+           ((given == NULL) || names_fronted(check, given, kind, moved ? (parent | check->copy) : parent));
+}
+
+// the same for the attachment `at` and its `slot`
+static int names_slot_kept(const NamesCheck *check, unsigned int at)
+{
+    const TreeNames *const names = check->names;
+    const Reddo2dAttachment *const attachment = &names->args->skeleton_read->attachments[at];
+    const unsigned int slot = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, attachment->slot);
+    const char *const given = tree_names_new(names, slot);
+    const int changes = (given != NULL) || (names->attachment[at] != NULL);
+    char chain[REDDO2D_CHAIN_BYTES];
+    const int stays = !changes || (check->copy != 0u);
+    const int before = !stays || (tree_names_chain_put(names->args->skeleton_read->slots[attachment->slot].name,
+                                                       attachment->name, chain) &&
+                                  names_fronted(check, chain, REDDO2D_SKELETON_SLOT, slot));
+    return before &&
+           (!changes ||
+            (tree_names_chain_put(tree_names_after(names, REDDO2D_SKELETON_SLOT, attachment->slot),
+                                  tree_names_attachment_after(names, at), chain) &&
+             names_fronted(check, chain, REDDO2D_SKELETON_SLOT, (given != NULL) ? (slot | check->copy) : slot)));
+}
+
+// Whether each bone, each `slot` and each attachment finds its parent among the names of `check`. 0 too where the
+// attachments with their copies pass their table
+static int names_parents_kept(const NamesCheck *check)
+{
+    const TreeNames *const names = check->names;
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    int kept = 1;
+    for (unsigned int at = 0u; kept && (at < skeleton->count.bones); at += 1u)
+    {
+        const unsigned int parent = skeleton->bones[at].parent;
+        const unsigned int place =
+            (parent != REDDO2D_NONE) ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, parent) : REDDO2D_NONE;
+        kept =
+            names_parent_kept(check, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, at), REDDO2D_SKELETON_BONE, place);
+    }
+    for (unsigned int at = 0u; kept && (at < skeleton->count.slots); at += 1u)
+    {
+        kept = names_parent_kept(check, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, at), REDDO2D_SKELETON_BONE,
+                                 REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, skeleton->slots[at].bone));
+    }
+    unsigned int attachments = skeleton->count.attachments;
+    for (unsigned int at = 0u; kept && (at < skeleton->count.attachments); at += 1u)
+    {
+        const unsigned int slot = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, skeleton->attachments[at].slot);
+        const int copied =
+            (check->copy != 0u) && ((names->attachment[at] != NULL) || (tree_names_new(names, slot) != NULL));
+        attachments += copied ? 1u : 0u;
+        kept = names_slot_kept(check, at);
+    }
+    return kept && (attachments <= REDDO2D_ATTACHMENTS);
+}
+
+int tree_names_read(const TreeNames *names, int copies)
+{
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    // each thing has its name, and at most one more for its copy
+    const size_t room = (2u * (size_t)skeleton->count.names) + 1u;
+    NamesCheck check = {.names = names, .named = *skeleton, .copy = copies ? NAMES_COPY : 0u};
+    Reddo2dNameKey *const keys =
+        g_platform_guard->temporary_buf_alloc(2u * room * sizeof(Reddo2dNameKey), names->args->owner);
+    if (keys == NULL)
     {
         return 0;
     }
-    char *const cell = (char *)g_platform_guard->temporary_buf_alloc(bytes + 1u, args->owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    unsigned int from = 0u;
-    for (unsigned int passed = 1u; passed < args->places_out[0]; passed += 1u)
-    {
-        const StatementLine line = statement_line(args->text, args->length, from);
-        from = edit_text_next(&names->edit, &line);
-    }
-    VerbaLinea text = mmgr_line_over(cell, bytes + 1u);
-    (void)mmgr_line_put_n(&text, args->text, from);
-    (void)mmgr_line_put_n(&text, args->out->out + first, run);
-    (void)mmgr_line_put_n(&text, args->text + names->put, (size_t)args->length - names->put);
-    // the text is under REDDO2D_FILE_BYTES
-    const unsigned int length = (unsigned int)text.at;
-    const int reads = (mmgr_line_finish(&text) != EMBED_FALSE) && names_text_reads(names, cell, length);
-    g_platform_guard->buf_release(cell, args->owner);
+    check.named.names = keys;
+    check.named.count.names = 0u;
+    const int reads = names_keys_made(&check) &&
+                      (EMBED_CALL(reddo2d_chain.names_sorted, Reddo2dChainCfg, .keys = keys,
+                                  .names_count = check.named.count.names, .scratch = keys + room) == 0u) &&
+                      names_parents_kept(&check);
+    g_platform_guard->buf_release(keys, names->args->owner);
     return reads;
 }

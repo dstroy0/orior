@@ -12,9 +12,6 @@
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
 #define CHECK_TEXT 8192u
-// the keys of a long animation, and the bytes of its text
-#define LONG_KEYS 400u
-#define LONG_TEXT 32768u
 static double s_cell[CHECK_CELL_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dPose s_pose;
@@ -271,28 +268,15 @@ static void others_checked(void)
 // animation does
 static void long_checked(void)
 {
-    static char s_long[LONG_TEXT];
-    static double s_cells[PIECES_CELL_DOUBLES];
     static Reddo2dPose s_still;
     Reddo2dSkeleton skeleton;
-    VerbaLinea text = mmgr_line_over(s_long, sizeof(s_long));
-    mmgr_line_put(&text, "skeleton l\nbone root\nbone root.a\nbone root.b\nanimation walk\n");
-    for (unsigned int time = 1u; time <= LONG_KEYS; time += 1u)
-    {
-        mmgr_line_put(&text, "time ");
-        mmgr_line_decimal(&text, time, 1u);
-        mmgr_line_put(&text, (time == (LONG_KEYS / 2u)) ? "\nroot.b.rotate(deg 1)\n" : "\nroot.a.rotate(deg 1)\n");
-    }
-    mmgr_line_put(&text, "end\n");
-    // the text is below LONG_TEXT bytes
-    const unsigned int length = (unsigned int)text.at;
-    const int ready = (mmgr_line_finish(&text) != EMBED_FALSE) && pieces_read(s_long, length, &skeleton, s_cells);
+    unsigned int given = 0u;
+    PiecesLines lines;
+    const int ready = pieces_long_read(&skeleton, &lines, &given);
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &skeleton, .pose = &s_still, .skin = REDDO2D_NONE);
     const unsigned int node = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u);
-    unsigned int given = 0u;
     unsigned int places[2] = {0u, 0u};
     char change[256];
-    const PiecesLines lines = {.text = s_long, .length = length, .given = &given};
     VerbaLinea out = mmgr_line_over(change, sizeof(change));
     PlatformArray *const pieces = pieces_begun();
     cli_check(ready &&

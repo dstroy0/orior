@@ -673,6 +673,36 @@ static int copy_orders_taken(TreeCopies *copies)
     return statement_sorted(copies->order, count, sizeof(CopyOrder), copy_order_order, args->owner) != REDDO2D_NONE;
 }
 
+// 1 where the key `key` can take a copy, or where it is of the draw order and a `slot` takes one
+static int copy_key_taken(const void *context, const Reddo2dKey *key)
+{
+    const TreeCopies *const copies = (const TreeCopies *)context;
+    const unsigned int kind = REDDO2D_SKELETON_KIND(key->target);
+    const unsigned int at = REDDO2D_SKELETON_INDEX(key->target);
+    const int keys = (copies->names->args->options & REDDO2D_DUPLICATE_KEYS) != 0u;
+    if (key->timeline == REDDO2D_TIMELINE_DRAWORDER)
+    {
+        return copies->orders != 0u;
+    }
+    switch (kind)
+    {
+    case REDDO2D_SKELETON_BONE:
+        return copies->bone[at] != 0u;
+    case REDDO2D_SKELETON_SLOT:
+        return (copies->slot[at] != 0u) ||
+               (keys && REDDO2D_TIMELINE_ATTACHED(key->timeline) && (copies->names->slot_named[at] != 0u));
+    case REDDO2D_SKELETON_CONSTRAINT:
+        return keys && (copies->constraint[at] != 0u);
+    default:
+        return 0;
+    }
+}
+
+static void copy_span_walked(void *context, TreeSpan span, int animated)
+{
+    copy_walked((TreeCopies *)context, span.at, span.end, span.line, animated);
+}
+
 int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args)
 {
     TreeNames *const names = tree_names_begun(args);
@@ -684,18 +714,16 @@ int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args)
     TreeCopies copies;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &copies, .val = 0, .bytes = sizeof(copies));
     copies.names = names;
-    const size_t first = args->out->at;
-    int made = copy_marked(&copies) && copy_nodes_named(&copies) && copy_orders_taken(&copies);
-    if (made)
-    {
-        copy_walked(&copies, 0u, args->length, 1u, 0);
-    }
+    int made =
+        copy_marked(&copies) && copy_nodes_named(&copies) && copy_orders_taken(&copies) && tree_names_read(names, 1) &&
+        tree_names_walked(&(TreeNamesWalk){
+            .names = names, .context = &copies, .keyed = copy_key_taken, .walked = copy_span_walked, .copies = 1});
     if (copies.order != NULL)
     {
         g_platform_guard->buf_release(copies.order, args->owner);
     }
     made = made && names->begun && names->fits && tree_piece_ended(args, &names->piece) &&
-           tree_names_run_reads(names, first);
+           (mmgr_line_ok(args->out) != EMBED_FALSE);
     g_platform_guard->buf_release(names, args->owner);
     return made;
 }

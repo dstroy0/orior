@@ -278,6 +278,28 @@ static void others_checked(void)
     cli_check(!renamed_one(named("root.arm.hand"), "rotate", 0u), "a bone does not take the word of its keys");
 }
 
+// a rename of a bone with one key of a long animation. The setup and that key come in alone
+static void long_checked(void)
+{
+    Reddo2dSkeleton skeleton;
+    PiecesLines lines;
+    unsigned int given = 0u;
+    const int ready = pieces_long_read(&skeleton, &lines, &given);
+    const unsigned int node = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u);
+    const char *const name = "tail";
+    unsigned int places[2] = {0u, 0u};
+    char change[256];
+    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    PlatformArray *const pieces = pieces_begun();
+    cli_check(ready &&
+                  EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = &skeleton,
+                             .lines = pieces_line_read, .context = &lines, .nodes_read = &node, .names_read = &name,
+                             .nodes = 1u, .out = &out, .places_out = places, .pieces_out = pieces,
+                             .owner = g_view_owner) &&
+                  (pieces->count == 2ULL) && (given <= 8u),
+              "a rename of a bone takes its one key of a long animation, and no other key");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -287,6 +309,7 @@ int program_main(int word_count, char **words)
     attachment_checked();
     same_checked();
     others_checked();
+    long_checked();
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 1u),
               "only two names that change places need a read of the whole text");
     return cli_on_check();

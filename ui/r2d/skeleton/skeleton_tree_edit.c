@@ -13,11 +13,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 
-// The room of the change of Duplicate. It is some times the text for the copies and their new names. Then comes a part
-// for the keys of the draw order
-#define TREE_COPY_TIMES 8u
-#define TREE_COPY_ADDS (1u << 16u)
-
 // the options of the panes in the order of their rows, and those of each edit
 static const unsigned int s_tree_options[R2D_SKELETON_TREE_OPTIONS] = {
     REDDO2D_DELETE_PLACEHOLDERS, REDDO2D_RENAME_SLOT,           REDDO2D_RENAME_ATTACHMENT, REDDO2D_RENAME_KEEP_PATH,
@@ -192,25 +187,18 @@ static void tree_duplicated(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEdit
         (read->folder != NULL) &&
         EMBED_CALL(r2d_skeleton_folder.vacant, R2dSkeletonFolderCfg, .skeleton_read = skeleton,
                    .kind = REDDO2D_SKELETON_KIND(read->nodes[0]), .path = read->folder, .path_out = read->folder_made);
-    const size_t room = (TREE_COPY_TIMES * (size_t)read->run.length) + TREE_COPY_ADDS;
-    read->run.cell = g_platform_guard->temporary_buf_alloc(room, read->run.owner);
-    if (read->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(read->run.cell, room);
+    // the copies grow through the edit, and thus they go onto the movable tier
+    PlatformText lines;
+    platform_text_begun(&lines, REDDO2D_FILE_BYTES, platform_owner_place(read->run.owner), PLATFORM_TIER_MOVABLE);
     unsigned int places[2] = {0u, 0u};
+    PlatformArray *const pieces =
+        EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run, .way = REDDO2D_PIECES_COME);
     const int made = EMBED_CALL(
-        reddo2d_edit_tree.duplicated, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-        // a text under REDDO2D_FILE_BYTES fits an unsigned int
-        .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
-        .names_out = read->names, .nodes = read->count, .options = read->options & read->offers, .out = &out,
-        .folder_read = foldered ? read->folder : NULL, .folder_made = read->folder_made, .places_out = places,
-        .pieces_out =
-            EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run, .way = REDDO2D_PIECES_COME),
-        .owner = read->run.owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-               .line = made ? 1u : 0u);
+        reddo2d_edit_tree.duplicated, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .lines = read->run.lines,
+        .context = read->run.key, .nodes_read = read->nodes, .names_out = read->names, .nodes = read->count,
+        .options = read->options & read->offers, .out = &lines.line, .folder_read = foldered ? read->folder : NULL,
+        .folder_made = read->folder_made, .places_out = places, .pieces_out = pieces, .owner = read->run.owner);
+    (void)EMBED_CALL(r2d_skeleton_run.filled, R2dSkeletonRunCfg, .run = &read->run, .text_out = &lines, .made = made);
     // the first attachment keeps the names of its `slot` and of its skin, as its copy stands there
     for (unsigned int node = read->count; node > 0u; node -= 1u)
     {

@@ -113,10 +113,14 @@ void tree_names_line_put(const TreeNames *names, StatementLine line);
 void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, unsigned int to, unsigned int next);
 // The new name of the thing at `place`, a REDDO2D_SKELETON_PLACE, NULL where it stays
 const char *tree_names_new(const TreeNames *names, unsigned int place);
-// The bytes from `at` to before `end` of the text of `names` made the text of the walk
-void tree_names_spanned(TreeNames *names, const char *text, unsigned int end);
-// 1 where the whole text reads with the run of `out` from its byte `first` in its place
-int tree_names_run_reads(const TreeNames *names, size_t first);
+// The name of the thing `at` of the kind `kind` after the edit. That is its new name, or its own name where it stays
+const char *tree_names_after(const TreeNames *names, unsigned int kind, unsigned int at);
+// the same for the attachment `at`
+const char *tree_names_attachment_after(const TreeNames *names, unsigned int at);
+// Whether the skeleton with the new names reads. No two things have one name, and each `slot`, bone and attachment
+// finds its parent. With `copies` at 1, each new name is that of a copy, and its source stays. The tables then have
+// room for the copies too. 0 too where the pool has no cell
+int tree_names_read(const TreeNames *names, int copies);
 
 // Lines of a text from `line` to `last`, from 1, that an edit needs. The bytes from `at` to before `end` of the text of
 // the spans are those lines, each with its line end
@@ -141,5 +145,21 @@ typedef struct
 // (edit_tree_spans.c)
 void tree_spans_joined(TreeSpans *spans);
 int tree_spans_read(const Reddo2dEditTreeCfg *args, TreeSpans *spans);
+
+// A walk of the lines that new names change, with its context. `keyed` is 1 for a key whose lines the walk takes.
+// `walked` does the lines of one span, and `animated` is 1 where the span starts inside of an animation. With `copies`,
+// the walk takes the whole block of an animation with a new name, and each line of a key of `deform`
+typedef struct
+{
+    TreeNames *names;
+    void *context;
+    int (*keyed)(const void *context, const Reddo2dKey *key);
+    void (*walked)(void *context, TreeSpan span, int animated);
+    int copies;
+} TreeNamesWalk;
+
+// The walk `walk` of the lines that the caller gives, or of the whole text where the caller gives that. 1, or 0 where a
+// line does not read or the pool has no cell (edit_tree_spans.c)
+int tree_names_walked(const TreeNamesWalk *walk);
 
 #endif
