@@ -157,10 +157,21 @@ typedef struct
     unsigned char does;
 } CliLeaf;
 
+// The max names of a grammar whose leaves a read keeps. A read works out a name past them at each leaf
+#define CLI_LEAF_NAMES 512u
+
+// What a leaf of each name of a grammar is. The read works it out at the first leaf of the name. The name's place in
+// the grammar is its place here, and `known` is 1 there. A leaf here has no bytes and no line
+typedef struct
+{
+    CliLeaf leaf[CLI_LEAF_NAMES];
+    unsigned char known[CLI_LEAF_NAMES];
+} CliLeafNames;
+
 // A text's leaves that the code saved: the text, its leaves in a cell at their max, how many, the capacity and the
 // lines read. Also whether the cells refused a leaf, and where each declaration that a leaf names goes when the code
 // saves it, NULL for nowhere. Also whether the leaves' first cell is on the lane that the thread is on. That is for a
-// read that the code gives back before it rewinds the lane
+// read that the code gives back before it rewinds the lane. Last, the names of its grammar while the read goes on
 typedef struct
 {
     const char *text;
@@ -174,6 +185,7 @@ typedef struct
     void *declared_context;
     int temporary;
     unsigned long long size;
+    CliLeafNames *names;
 } CliLeafRead;
 
 // the leaves of `size` bytes of `text` in the language of the file at `path`, the first line in `state`, saved in

@@ -53,7 +53,10 @@ int cli_highlight_color(const CliHighlightKeyErrMsgCfg *args);
 // One line's leaves as the colorer passes them over: the line, and its runs. Each run has the column that it starts at
 // in UTF-16 units, and its token's name. It runs to the next run's column, or to `end`, the column that the colored
 // line ends at. A run's name is `text` from `name_at[name[run]]`, or the empty name, the first, where the grammar gives
-// none. Also the state that the line ends in, as `states` writes it
+// none. Also the state that the line ends in, as `states` writes it. Last, the line's place among the lines of the
+// call.
+//
+// The names and their text stay the same from the first line of a call to its last
 typedef struct
 {
     const char *line;
@@ -64,6 +67,7 @@ typedef struct
     const char *text;
     const char *ended;
     unsigned int end;
+    unsigned int at;
 } CliLeaves;
 
 typedef struct

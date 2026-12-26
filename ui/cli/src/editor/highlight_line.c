@@ -643,7 +643,8 @@ void cli_highlight_leaves_get(const CliHighlightWorkStateStateCtx *args)
                                   args->grammar->name,
                                   args->grammar->text,
                                   inner_ended,
-                                  args->work_state->cols[coloring.characters]};
+                                  args->work_state->cols[coloring.characters],
+                                  line};
         EMBED_CALL(args->each, CliLeavesEachCfg, .context = args->context, .leaves = &leaves);
     }
     EMBED_CALL(cli_state_write, HighlightLineCtx, .work_state = args->work_state, .grammar = args->grammar,

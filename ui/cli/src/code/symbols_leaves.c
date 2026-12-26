@@ -260,6 +260,29 @@ EMBED_INLINE int cli_leaves_alloc(const SymbolsLeavesCtx *args)
     return 1;
 }
 
+// What a leaf of the name at the place `name` among the names of the line's grammar is, into `leaf`, its bytes and its
+// line left alone. The read keeps the answer for the next leaf of that name
+EMBED_INLINE void cli_leaf_named(const CliLeavesEachCfg *args, unsigned int name, CliLeaf *leaf)
+{
+    CliLeafNames *const names = ((const CliLeafRead *)args->context)->names;
+    const char *const text = args->leaves->text + args->leaves->name_at[name];
+    if ((names == NULL) || (name >= CLI_LEAF_NAMES))
+    {
+        EMBED_CALL(cli_leaf_get, SymbolsLeavesCtx, .name = text, .leaf = leaf);
+        return;
+    }
+    CliLeaf *const one = &names->leaf[name];
+    if (names->known[name] == 0u)
+    {
+        EMBED_CALL(cli_leaf_get, SymbolsLeavesCtx, .name = text, .leaf = one);
+        names->known[name] = 1u;
+    }
+    leaf->is = one->is;
+    leaf->binds = one->binds;
+    leaf->base = one->base;
+    leaf->does = one->does;
+}
+
 // One line's leaves saved after those before, each at its bytes in the text, and a mark for a leaf of no bytes. The
 // copy that the colorer reads holds each line at the text's own bytes, its first line at the copy's first byte
 static void cli_leaves_line(const CliLeavesEachCfg *args)
@@ -269,6 +292,11 @@ static void cli_leaves_line(const CliLeavesEachCfg *args)
     if (read->first == NULL)
     {
         read->first = line;
+    }
+    // each call of the colorer reads the grammar anew, and thus its names start over at its first line
+    if ((read->names != NULL) && (args->leaves->at == 0u))
+    {
+        mmgr_buf_zero(read->names->known, sizeof(read->names->known));
     }
     // the line is in the copy at or past its first byte
     const unsigned long long start = (unsigned long long)(line - read->first);
@@ -300,7 +328,7 @@ static void cli_leaves_line(const CliLeavesEachCfg *args)
         leaf->from = start + from;
         leaf->to = start + to;
         const char *const name = args->leaves->text + args->leaves->name_at[args->leaves->name[run]];
-        EMBED_CALL(cli_leaf_get, SymbolsLeavesCtx, .name = name, .leaf = leaf);
+        cli_leaf_named(args, args->leaves->name[run], leaf);
         read->count += 1u;
         const char *const type = ((leaf->is & CLI_LEAF_DECLARES) != 0u)
                                      ? EMBED_CALL(cli_symbols_name_internal.declares, CliSymbolsNameCtx, .name = name)
@@ -327,10 +355,13 @@ int cli_symbols_leaves_declare(const CliSymbolsPathCtx *args)
     CliLeafRead *read = args->read;
     *read = (CliLeafRead){args->text, NULL, 0u, 0u, 0u, NULL, 0, args->each, args->context, 0};
     read->size = size;
-    return EMBED_CALL(cli_symbols_path_read_languages_text_internal.leaves_in, CliSymbolsPathReadLanguagesTextCtx,
-                      .path = args->path, .state = args->state, .text = args->text, .size = size,
-                      .each_leaves_each = cli_leaves_line, .context = read) &&
-           !read->refused;
+    CliLeafNames names;
+    read->names = &names;
+    const int leaved = EMBED_CALL(
+        cli_symbols_path_read_languages_text_internal.leaves_in, CliSymbolsPathReadLanguagesTextCtx, .path = args->path,
+        .state = args->state, .text = args->text, .size = size, .each_leaves_each = cli_leaves_line, .context = read);
+    read->names = NULL;
+    return leaved && !read->refused;
 }
 
 int cli_symbols_leaves_temporary(const CliSymbolsPathCtx *args)
@@ -339,10 +370,13 @@ int cli_symbols_leaves_temporary(const CliSymbolsPathCtx *args)
     CliLeafRead *read = args->read;
     *read = (CliLeafRead){args->text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 1};
     read->size = size;
-    return EMBED_CALL(cli_symbols_path_read_languages_text_internal.leaves_in, CliSymbolsPathReadLanguagesTextCtx,
-                      .path = args->path, .state = args->state, .text = args->text, .size = size,
-                      .each_leaves_each = cli_leaves_line, .context = read) &&
-           !read->refused;
+    CliLeafNames names;
+    read->names = &names;
+    const int leaved = EMBED_CALL(
+        cli_symbols_path_read_languages_text_internal.leaves_in, CliSymbolsPathReadLanguagesTextCtx, .path = args->path,
+        .state = args->state, .text = args->text, .size = size, .each_leaves_each = cli_leaves_line, .context = read);
+    read->names = NULL;
+    return leaved && !read->refused;
 }
 
 int cli_symbols_language_leaves_save(const CliSymbolsTextCtx *args)
@@ -351,10 +385,14 @@ int cli_symbols_language_leaves_save(const CliSymbolsTextCtx *args)
     CliLeafRead *read = args->read;
     *read = (CliLeafRead){args->text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 0};
     read->size = size;
-    return EMBED_CALL(cli_symbols_read_languages_text_internal.language_leaves_in, CliSymbolsReadLanguagesTextCtx,
-                      .id = args->id, .state = (args->state != NULL) ? args->state : "root", .text = args->text,
-                      .size = size, .each_leaves_each = cli_leaves_line, .context = read) &&
-           !read->refused;
+    CliLeafNames names;
+    read->names = &names;
+    const int leaved =
+        EMBED_CALL(cli_symbols_read_languages_text_internal.language_leaves_in, CliSymbolsReadLanguagesTextCtx,
+                   .id = args->id, .state = (args->state != NULL) ? args->state : "root", .text = args->text,
+                   .size = size, .each_leaves_each = cli_leaves_line, .context = read);
+    read->names = NULL;
+    return leaved && !read->refused;
 }
 
 const char *cli_leaf_text(const CliSymbolsReadLeafCtx *args)
