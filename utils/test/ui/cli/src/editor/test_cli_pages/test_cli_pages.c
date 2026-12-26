@@ -82,11 +82,11 @@ static unsigned long long s_wide_total;
 // a whole number member of a node of the shared tree, 0 where it has none
 static unsigned long long integer_member(const Json *json, unsigned int node, const char *name)
 {
-    const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = node, .name = name);
+    const unsigned int number =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = node, .name = name);
     unsigned long long value = 0ULL;
-    for (unsigned long long at = 0ULL; EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                  .json_read = json, .node = number, .type = CFG_JSON_NUMBER) &&
+    for (unsigned long long at = 0ULL; EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                                  .node = number, .type = CFG_JSON_NUMBER) &&
                                        (at < json->node[number].length);
          at += 1ULL)
     {
@@ -302,8 +302,8 @@ static void wide_run_result(void)
         s_wide[(line * 8192u) - 1u] = '\n';
     }
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "wide.txt", .joined = path);
-    int written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = "",
-                             .size = 0ULL, .fresh = 1);
+    int written =
+        EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = "", .size = 0ULL, .fresh = 1);
     for (unsigned int part = 0u; written && (part < 282u); part += 1u)
     {
         written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_wide,
@@ -326,8 +326,7 @@ static void wide_run_result(void)
     err_msg.at = 0ULL;
     s_wide_saved = EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = "wide", .out = &out, .err_msg = &err_msg);
     text_stored(s_wide_save_error, sizeof(s_wide_save_error), s_error, err_msg.at);
-    s_wide_sized =
-        EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &s_wide_size);
+    s_wide_sized = EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &s_wide_size);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "wide");
 }
 
@@ -362,8 +361,7 @@ void test_a_key_past_the_room_of_a_name_is_kept_cut_in_it(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = path, .out = &out, .err_msg = &err_msg));
     const CliPaged *one = s_cli_paged;
-    while ((one != NULL) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = one->paged.path, .other = path, .cap = PATH_MAX_LEN}))
+    while ((one != NULL) && !cellul.eq(&(CatenaFinitaCfg){.src = one->paged.path, .other = path, .cap = PATH_MAX_LEN}))
     {
         one = one->next;
     }
@@ -490,6 +488,193 @@ void test_a_save_writes_every_byte_of_every_wide_line(void)
     TEST_ASSERT_EQUAL_UINT64(s_wide_total, s_wide_size);
 }
 
+// ---- a save, and the edits that come while it goes on ----
+
+// the file of the saves, its bytes, and the reason of the last call
+static char s_save_path[PATH_MAX_LEN];
+
+static void save_opened(const char *text)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    file_written("saved.txt", text, CLI_UNITY_LENGTH(text), s_save_path);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "saved", .path = s_save_path, .out = &out,
+                                .err_msg = &err_msg));
+    (void)shape_indexed("saved");
+}
+
+// `text` typed at the start of the line `line` from 0
+static void save_typed(unsigned long long line, const char *text)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    const Edit edit = {.from = {line, 0ULL}, .to = {line, 0ULL}, .text = text, .length = CLI_UNITY_LENGTH(text)};
+    const Edit *const changes[1] = {&edit};
+    const unsigned int edits[1] = {1u};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_edit, CliPagesOutErrMsgCfg, .key = "saved", .changes = changes,
+                                .edits = edits, .count_u32 = 1u, .err_msg = &err_msg));
+}
+
+static void save_begun(void)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    TEST_ASSERT_TRUE_MESSAGE(
+        EMBED_CALL(cli_pages_path.save_begin, CliPagesPathCfg, .key = "saved", .err_msg = &err_msg), s_error);
+}
+
+// how the save ended, its reason in s_error
+static CliPagesSave save_ended(void)
+{
+    CliPagesSave state = CLI_PAGES_SAVE_GOES_ON;
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while ((state == CLI_PAGES_SAVE_GOES_ON) && (clock_milliseconds() < until))
+    {
+        VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+        state = EMBED_CALL(cli_pages_path.save_state, CliPagesPathCfg, .key = "saved", .err_msg = &err_msg);
+        (void)mmgr_line_finish(&err_msg);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return state;
+}
+
+static void save_file_is(const char *expected)
+{
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(s_save_path, s_out, sizeof(s_out), &size));
+    CLI_TEST_ASSERT_TEXT(expected, s_out, size);
+}
+
+static void save_line_is(unsigned long long line, const char *expected)
+{
+    const char *start = NULL;
+    unsigned long long count = 0ULL;
+    char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = "saved", .from = line,
+                                  .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
+    TEST_ASSERT_NOT_NULL(cell);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, count);
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_error, .src = start, .cap = sizeof(s_error)});
+    g_platform_guard->buf_release(cell, g_checks_owner);
+    TEST_ASSERT_EQUAL_STRING(expected, s_error);
+}
+
+// the text let go, and no file of the save left beside its file
+static void save_let_go(void)
+{
+    EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "saved");
+    static const char *const s_beside[3] = {".saved.txt.~", ".saved.txt.~before", ".saved.txt.saving"};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        unsigned long long size = 0ULL;
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = s_beside[at], .joined = path);
+        TEST_ASSERT_FALSE_MESSAGE(platform_file_size(path, &size), s_beside[at]);
+    }
+}
+
+void test_a_save_begun_ends_on_its_worker_and_is_told_once(void)
+{
+    save_opened("one\ntwo\n");
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_NONE, save_ended());
+    save_typed(1ULL, "A ");
+    save_begun();
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_NONE, save_ended());
+    save_file_is("one\nA two\n");
+    save_line_is(1ULL, "A two");
+    save_let_go();
+}
+
+void test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file(void)
+{
+    save_opened("one\ntwo\nthree\n");
+    save_typed(0ULL, "A ");
+    save_begun();
+    save_typed(2ULL, "B ");
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_file_is("A one\ntwo\nthree\n");
+    save_line_is(0ULL, "A one");
+    save_line_is(1ULL, "two");
+    save_line_is(2ULL, "B three");
+    // an edit after the end, and a second save with an edit of its own while it goes on
+    save_typed(1ULL, "C ");
+    save_begun();
+    save_typed(1ULL, "D ");
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_file_is("A one\nC two\nB three\n");
+    save_line_is(1ULL, "D C two");
+    // a save with no edit after it gives the text its own file back
+    save_begun();
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_file_is("A one\nD C two\nB three\n");
+    save_line_is(2ULL, "B three");
+    save_let_go();
+}
+
+void test_a_text_let_go_while_its_save_goes_on_has_its_file_saved(void)
+{
+    save_opened("one\ntwo\n");
+    save_typed(0ULL, "A ");
+    save_begun();
+    save_typed(1ULL, "B ");
+    save_let_go();
+    save_file_is("A one\ntwo\n");
+}
+
+void test_a_save_after_a_save_that_goes_on_has_the_later_text(void)
+{
+    save_opened("one\n");
+    save_typed(0ULL, "A ");
+    save_begun();
+    save_typed(0ULL, "B ");
+    save_begun();
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_file_is("B A one\n");
+    save_line_is(0ULL, "B A one");
+    save_let_go();
+}
+
+void test_a_save_that_cannot_write_leaves_the_file_and_the_text(void)
+{
+    char beside[PATH_MAX_LEN];
+    save_opened("one\n");
+    save_typed(0ULL, "A ");
+    // a folder has the name of the file that the save writes
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = ".saved.txt.saving", .joined = beside);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = beside));
+    save_begun();
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_REFUSED, save_ended());
+    TEST_ASSERT_TRUE(s_error[0] != '\0');
+    save_file_is("one\n");
+    save_line_is(0ULL, "A one");
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = beside));
+    save_begun();
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_file_is("A one\n");
+    save_let_go();
+}
+
+void test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text(void)
+{
+    char before[PATH_MAX_LEN];
+    save_opened("one\ntwo\n");
+    save_typed(0ULL, "A ");
+    // a folder has the name that the file takes beside where an edit comes
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = ".saved.txt.~before",
+               .joined = before);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = before));
+    save_begun();
+    save_typed(1ULL, "B ");
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_REFUSED, save_ended());
+    TEST_ASSERT_TRUE(s_error[0] != '\0');
+    save_file_is("one\ntwo\n");
+    save_line_is(0ULL, "A one");
+    save_line_is(1ULL, "B two");
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = before));
+    save_begun();
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_file_is("A one\nB two\n");
+    save_let_go();
+}
+
 // ---- the cases of the first suite test_terminal ----
 
 static TerminalXterm s_xterm;
@@ -549,11 +734,10 @@ static void xterm_open(unsigned int columns, unsigned int rows)
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
     }
     TEST_ASSERT_TRUE_MESSAGE(whole, "the index of the xterm's file is whole within ten seconds");
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
     TEST_ASSERT_EQUAL_UINT64(rows, text_lines());
-    TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &s_xterm,
-                                .columns = columns, .rows = rows, .key = s_key, .paged = 1, .history = 0ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = columns,
+                                .rows = rows, .key = s_key, .paged = 1, .history = 0ULL));
 }
 
 // the bytes of the line `line` of the paged text under `key` into terminal_s_text, as many as terminal_s_text fits and
@@ -564,9 +748,8 @@ static unsigned long long line_raw(const char *key, unsigned long long line)
     unsigned long long count = 0ULL;
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
-    const unsigned long long size = ((cell != NULL) && (count != 0ULL))
-                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
-                                        : 0ULL;
+    const unsigned long long size =
+        ((cell != NULL) && (count != 0ULL)) ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}) : 0ULL;
     const unsigned long long fits = (size < (sizeof(terminal_s_text) - 1u)) ? size : (sizeof(terminal_s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = terminal_s_text, .src = start, .bytes = fits});
     terminal_s_text[fits] = '\0';
@@ -622,7 +805,13 @@ static const char *const s_fixture_pages[] = {
     "test_a_file_of_long_lines_has_its_lines_counted",
     "test_a_file_of_wide_lines_opens_and_is_indexed_complete",
     "test_a_key_past_the_room_of_a_name_is_kept_cut_in_it",
+    "test_a_save_after_a_save_that_goes_on_has_the_later_text",
+    "test_a_save_begun_ends_on_its_worker_and_is_told_once",
+    "test_a_save_that_cannot_write_leaves_the_file_and_the_text",
+    "test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text",
     "test_a_save_writes_every_byte_of_every_wide_line",
+    "test_a_text_let_go_while_its_save_goes_on_has_its_file_saved",
+    "test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file",
     "test_a_step_into_long_lines_is_as_many_as_its_bytes_reach",
     "test_a_view_at_remainder_among_long_lines_is_positioned_its_rows_as_far_as_its_bytes_reach",
     "test_a_view_moving_far_through_short_lines_is_positioned_no_more_than_a_step_each_side",

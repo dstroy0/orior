@@ -4,6 +4,7 @@
 // lines written over it. That is for the page and for the walk of its colors
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/job_ring/job_workers.h"
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/develop/file_paging/file_paging.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
@@ -27,6 +28,12 @@ typedef struct CliPagesAnswerCtx CliPagesAnswerCtx;
 
 // the end of the shadow's name, after a dot and the file's name, beside the file
 #define CLI_PAGE_SHADOW ".~"
+
+// the end of the name that the file before a save takes beside, where edits came while the save went on
+#define CLI_PAGE_BEFORE ".~before"
+
+// the bytes of the reason that a save gives, its room beside a path
+#define CLI_PAGE_SAVE_WHY (PATH_MAX_LEN + 256u)
 
 // The numbers of a view's place (cli_pages_on_view). That is the lines about a moving view's rows that the code gives
 // it. Also one more for each SPREAD lines of the step that it moved. That reaches as far as its next step can differ
@@ -62,10 +69,19 @@ typedef struct CliPaged
     int viewed;
     unsigned long long view_top;
     unsigned long long view_at;
+    // The file that the text saves to, and whether the text reads the file before its last save, beside it. Then the
+    // serial of the edits of the text, and how its save stands, with the reason of a refusal
+    char file[PATH_MAX_LEN];
+    int before;
+    unsigned int edits;
+    CliPagesSave save;
+    char save_why[CLI_PAGE_SAVE_WHY];
 } CliPaged;
 
 // `run` with `context` run as one job of the pages (cli_pages.c)
 static void cli_pages_run(void (*run)(void *context), void *context);
+// The end of the save that goes on, where one does, after the wait for its work. The caller runs in a job of the pages
+static void pages_saving_ended(void);
 
 // the paged text stored under `key`, or NULL with why given. The callers of this and of the calls below run in a
 // job of the pages (cli_pages.c)
@@ -240,6 +256,7 @@ typedef struct
 // its reader writes into them. Then it closes the file, which removes its shadow, and gives its place back
 EMBED_INLINE void pages_let_go(const PagesCtx *args)
 {
+    pages_saving_ended();
     CliPaged **link = &s_cli_paged;
     while ((*link != NULL) && (*link != args->one))
     {
@@ -258,6 +275,10 @@ EMBED_INLINE void pages_let_go(const PagesCtx *args)
         wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_cli_index_wake);
     }
     EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &args->one->paged);
+    if (args->one->before)
+    {
+        (void)platform_file_removed(args->one->paged.path);
+    }
     args->one->reserved = 0;
 }
 
@@ -418,6 +439,9 @@ static int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
         return 0;
     }
     one->reserved = 1;
+    VerbaLinea file = {one->file, sizeof(one->file), 0ULL};
+    mmgr_line_put(&file, args->path);
+    (void)mmgr_line_finish(&file);
     // a view's key holds its file's path, and the record keeps it in a name's room, as the view keeps its own
     VerbaLinea keyed = {one->key, sizeof(one->key), 0ULL};
     mmgr_line_put(&keyed, args->key);
@@ -1120,6 +1144,7 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     }
     const FilePageAnswer put = EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &one->paged,
                                           .from = args->edit->from.line, .to = reach, .text = text, .size = written.at);
+    one->edits += 1u;
     g_platform_guard->buf_release(text, g_editor_owner);
     return EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = put, .one = one,
                       .err_msg = err_msg);
@@ -1405,47 +1430,205 @@ int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args)
     return call.result;
 }
 
-static int cli_pages_save_run(const CliPagesPathCfg *args)
+// The one save that goes on: its text, and the serial of the text's edits as the save began. Then the copy that the
+// worker writes and the file that it writes beside the text's. Then that file open with its index, and the answers of
+// the write and the open. Last, the ticket of the worker's job
+static struct
 {
-    VerbaLinea *err_msg = args->err_msg;
+    CliPaged *one;
+    unsigned int edits;
+    FilePaged copy;
+    char adjacent[PATH_MAX_LEN];
+    FilePaged next;
+    FilePageAnswer written;
+    FilePageAnswer opened;
+    embed_u32 ticket;
+} s_saving;
+
+// The work of a save: the copy written beside the file, and that file opened and indexed. It takes no claim. Where the
+// pool closed first, the process ends. The answer is then 0, and the worker ends
+static int pages_saving_ran(void *job)
+{
+    (void)job;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return 0;
+    }
+    s_saving.written =
+        EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &s_saving.copy, .path = s_saving.adjacent);
+    if (s_saving.written == FILE_PAGE_DONE)
+    {
+        s_saving.opened =
+            EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_saving.next, .path = s_saving.adjacent,
+                       .shadow = s_saving.copy.shadow, .owner = g_editor_owner);
+    }
+    platform_pool_pass_left(&pass);
+    if ((s_saving.written == FILE_PAGE_DONE) && (s_saving.opened == FILE_PAGE_DONE))
+    {
+        EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_saving.next);
+    }
+    return 1;
+}
+
+// the worker of the saves and the places of its ring, of which one job at most is in flight
+#define CLI_PAGES_SAVING_SHIFT 1u
+static EmbedTicketRingSlot s_saving_jobs[1u << CLI_PAGES_SAVING_SHIFT];
+static JobWorkers s_saving_worker = JOB_WORKERS_INIT(pages_saving_ran, s_saving_jobs, CLI_PAGES_SAVING_SHIFT);
+
+// The new file put in the place of the text's file, `why` told where the system refuses. With no edit since the save
+// began, the text takes the new file and its index, and the file before it goes. With an edit, the text goes on in the
+// file before, which first takes a name beside. No edit moves from one to the other
+static int pages_saving_placed(CliPaged *one, VerbaLinea *why)
+{
+    const int edited = one->edits != s_saving.edits;
+    char before[PATH_MAX_LEN];
+    EMBED_CALL(cli_pages_path_internal.page_adjacent, CliPagesPathCtx, .path = one->file, .ending = CLI_PAGE_BEFORE,
+               .adjacent = before);
+    // a text that an earlier save left in the file before stays there
+    const int moves = edited && !one->before;
+    if (moves && !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = one->file, .to = before))
+    {
+        (void)platform_file_removed(s_saving.adjacent);
+        return EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = FILE_PAGE_UNWRITTEN,
+                          .one = one, .path = one->file, .err_msg = why);
+    }
+    if (!EMBED_CALL(cli_files_path.save, FilesPathCfg, .adjacent_read = s_saving.adjacent, .path = one->file,
+                    .file = one->file, .err_msg = why))
+    {
+        if (moves)
+        {
+            (void)EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = before, .to = one->file);
+        }
+        return 0;
+    }
+    if (edited)
+    {
+        VerbaLinea path = mmgr_line_over(one->paged.path, sizeof(one->paged.path));
+        mmgr_line_put(&path, before);
+        (void)mmgr_line_finish(&path);
+        one->before = 1;
+        return 1;
+    }
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &one->paged);
+    if (one->before)
+    {
+        (void)platform_file_removed(before);
+        one->before = 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = &one->paged, .src = &s_saving.next, .bytes = sizeof(one->paged)});
+    VerbaLinea path = mmgr_line_over(one->paged.path, sizeof(one->paged.path));
+    mmgr_line_put(&path, one->file);
+    (void)mmgr_line_finish(&path);
+    memor.set(&(MemoriaCfg){.dst = &s_saving.next, .val = 0, .bytes = sizeof(s_saving.next)});
+    return 1;
+}
+
+static void pages_saving_ended(void)
+{
+    CliPaged *const one = s_saving.one;
+    if (one == NULL)
+    {
+        return;
+    }
+    job_workers_waited(&s_saving_worker, s_saving.ticket);
+    VerbaLinea why = {one->save_why, sizeof(one->save_why), 0ULL};
+    const FilePageAnswer answer = (s_saving.written != FILE_PAGE_DONE) ? s_saving.written : s_saving.opened;
+    const int whole = (answer == FILE_PAGE_DONE) && EMBED_ATOMIC_LOAD(&s_saving.next.index.done);
+    int saved = 0;
+    if (whole)
+    {
+        saved = pages_saving_placed(one, &why);
+    }
+    else
+    {
+        (void)EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx,
+                         .answer = (answer != FILE_PAGE_DONE) ? answer : FILE_PAGE_UNREAD, .one = one,
+                         .path = s_saving.adjacent, .err_msg = &why);
+        (void)platform_file_removed(s_saving.adjacent);
+    }
+    (void)mmgr_line_finish(&why);
+    if (s_saving.next.piece != NULL)
+    {
+        EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_saving.next);
+    }
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &s_saving.copy);
+    one->save = saved ? CLI_PAGES_SAVE_DONE : CLI_PAGES_SAVE_REFUSED;
+    s_saving.one = NULL;
+}
+
+// A save of the text `key` begun, after the end of the one that goes on. 1, or 0 with the reason written
+static int cli_pages_save_begin_run(const CliPagesPathCfg *args)
+{
+    VerbaLinea *const err_msg = args->err_msg;
     CliPaged *const one =
         EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = err_msg);
     if (one == NULL)
     {
         return 0;
     }
-    if (!EMBED_ATOMIC_LOAD(&one->paged.index.done))
-    {
-        mmgr_line_put(err_msg, command_line_message("pages-edit.file-still-being-read"));
-        return 0;
-    }
-    // the text goes to the file as the tree writes every file: beside it, then moved over it once whole
-    char adjacent[PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_files_path_err_msg.saving_adjacent, FilesPathErrMsgCfg, .path = one->paged.path,
-                    .file = one->paged.path, .adjacent = adjacent, .err_msg = err_msg))
+    pages_saving_ended();
+    if (!EMBED_CALL(cli_files_path_err_msg.saving_adjacent, FilesPathErrMsgCfg, .path = one->file, .file = one->file,
+                    .adjacent = s_saving.adjacent, .err_msg = err_msg) ||
+        !EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx,
+                    .answer = EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &one->paged,
+                                         .copy = &s_saving.copy),
+                    .one = one, .err_msg = err_msg))
     {
         return 0;
     }
-    const FilePageAnswer write =
-        EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &one->paged, .path = adjacent);
-    if (!EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = write, .one = one,
-                    .path = adjacent, .err_msg = err_msg))
+    if (job_workers_started(&s_saving_worker, 1u) == 0u)
+    {
+        EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &s_saving.copy);
+        mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
+        return 0;
+    }
+    memor.set(&(MemoriaCfg){.dst = &s_saving.next, .val = 0, .bytes = sizeof(s_saving.next)});
+    s_saving.opened = FILE_PAGE_DONE;
+    s_saving.edits = one->edits;
+    s_saving.one = one;
+    one->save = CLI_PAGES_SAVE_GOES_ON;
+    s_saving.ticket = job_workers_push(&s_saving_worker, &s_saving);
+    return 1;
+}
+
+// how the save of the text `key` stands, with its end run where its work ended. A read of an end clears it
+static CliPagesSave cli_pages_save_state_run(const CliPagesPathCfg *args)
+{
+    CliPaged *const one =
+        EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = args->err_msg);
+    if (one == NULL)
+    {
+        return CLI_PAGES_SAVE_NONE;
+    }
+    if ((one == s_saving.one) && job_workers_idle(&s_saving_worker))
+    {
+        pages_saving_ended();
+    }
+    const CliPagesSave state = one->save;
+    if (state == CLI_PAGES_SAVE_REFUSED)
+    {
+        mmgr_line_put(args->err_msg, one->save_why);
+    }
+    one->save = (state == CLI_PAGES_SAVE_GOES_ON) ? state : CLI_PAGES_SAVE_NONE;
+    return state;
+}
+
+static int cli_pages_save_run(const CliPagesPathCfg *args)
+{
+    if (!cli_pages_save_begin_run(args))
     {
         return 0;
     }
-    if (!EMBED_CALL(cli_files_path.save, FilesPathCfg, .adjacent_read = adjacent, .path = one->paged.path,
-                    .file = one->paged.path, .err_msg = err_msg))
+    pages_saving_ended();
+    if (cli_pages_save_state_run(args) != CLI_PAGES_SAVE_DONE)
     {
         return 0;
     }
-    char path[PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){
-        .dst = path,
-        .src = one->paged.path,
-        .bytes = cellul.len(&(CatenaFinitaCfg){.src = one->paged.path, .cap = sizeof(one->paged.path)}) + 1u});
-    const int opened = EMBED_CALL(cli_pages_err_msg_internal.page_open_read_state, CliPagesErrMsgCtx, .key = args->key,
-                                  .path = path, .behind = 0, .out = args->out, .err_msg = err_msg);
-    return opened;
+    EMBED_CALL(cli_pages_one_internal.page_shape_write, CliPagesOneCtx, .out = args->out,
+               .one = EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key,
+                                 .err_msg = args->err_msg));
+    return 1;
 }
 
 // One call of cli_pages_save as a job of the pages: its arguments, and its result as the job ends
@@ -1467,6 +1650,43 @@ int cli_pages_save(const CliPagesPathCfg *args)
 {
     CliPagesJobPagesSave call = {args, 0};
     cli_pages_run(cli_pages_save_job, &call);
+    return call.result;
+}
+
+// the job of cli_pages_save_begin, run by the thread that holds the claim of the pages
+static void cli_pages_save_begin_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesSave *const call = (CliPagesJobPagesSave *)context;
+    call->result = cli_pages_save_begin_run(call->args);
+}
+
+int cli_pages_save_begin(const CliPagesPathCfg *args)
+{
+    CliPagesJobPagesSave call = {args, 0};
+    cli_pages_run(cli_pages_save_begin_job, &call);
+    return call.result;
+}
+
+// One call of cli_pages_save_state as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesPathCfg *args;
+    CliPagesSave result;
+} CliPagesJobPagesSaveState;
+
+// the job of cli_pages_save_state, run by the thread that holds the claim of the pages
+static void cli_pages_save_state_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesSaveState *const call = (CliPagesJobPagesSaveState *)context;
+    call->result = cli_pages_save_state_run(call->args);
+}
+
+CliPagesSave cli_pages_save_state(const CliPagesPathCfg *args)
+{
+    CliPagesJobPagesSaveState call = {args, CLI_PAGES_SAVE_NONE};
+    cli_pages_run(cli_pages_save_state_job, &call);
     return call.result;
 }
 

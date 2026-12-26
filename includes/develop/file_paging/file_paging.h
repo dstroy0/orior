@@ -24,6 +24,7 @@ typedef struct FilePagingReadCfg FilePagingReadCfg;
 typedef struct FilePagingBlockCfg FilePagingBlockCfg;
 typedef struct FilePagingPutCfg FilePagingPutCfg;
 typedef struct FilePagingPieceCfg FilePagingPieceCfg;
+typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 
 // How many lines apart the index records a start, and how many bytes apart at max. Thus a read of long lines starts
 // near them. Also the max starts that the index records, and the lines that a write reads at a time. Also the max
@@ -174,6 +175,12 @@ unsigned long long file_paging_shadow_at(const FilePagingPieceCfg *args);
 // every line of `paged` written to the file at `path`, which the call makes or replaces. The lines end in the end of
 // line of the file's first line. The index must be whole (file_paging_edit.c)
 FilePageAnswer file_paging_write(const FilePagingOpenCfg *args);
+// The text of `paged_read` as it is now, into `copy`, whose index must be whole. The copy has its own pieces, and it
+// reads the file, the shadow and the index of `paged_read`. Thus a write of the copy gives this text while edits change
+// `paged_read`, which must stay open. The free gives back the pieces of the copy, and no other cell
+// (file_paging_edit.c)
+FilePageAnswer file_paging_copy(const FilePagingCopyCfg *args);
+void file_paging_copy_free(const FilePagingCopyCfg *args);
 
 struct FilePagingOpenCfg
 {
@@ -181,6 +188,12 @@ struct FilePagingOpenCfg
     const char *path;
     const char *shadow;
     const CellOwner *owner;
+};
+
+struct FilePagingCopyCfg
+{
+    const FilePaged *paged_read;
+    FilePaged *copy;
 };
 
 struct FilePagingCfg

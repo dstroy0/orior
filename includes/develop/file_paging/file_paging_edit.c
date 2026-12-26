@@ -272,3 +272,34 @@ FilePageAnswer file_paging_write(const FilePagingOpenCfg *args)
     }
     return (answer != FILE_PAGE_DONE) ? answer : (written ? FILE_PAGE_DONE : FILE_PAGE_UNWRITTEN);
 }
+
+FilePageAnswer file_paging_copy(const FilePagingCopyCfg *args)
+{
+    const FilePaged *const paged = args->paged_read;
+    const embed_word bytes = (embed_word)paged->pieces * sizeof(FilePagePiece);
+    if (!EMBED_ATOMIC_LOAD(&paged->index.done))
+    {
+        return FILE_PAGE_INDEX_OPEN;
+    }
+    FilePagePiece *const pieces = g_platform_guard->temporary_buf_alloc(bytes, paged->owner);
+    const CarcerMovableEntry *const kept =
+        (pieces != NULL) ? g_platform_guard->movable_buf_alloc(bytes, paged->owner) : NULL;
+    if (kept == NULL)
+    {
+        g_platform_guard->buf_release(pieces, paged->owner);
+        return FILE_PAGE_NO_ROOM;
+    }
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = paged->piece, .offset = 0u, .dst = pieces, .bytes = bytes});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = kept, .src = pieces, .bytes = bytes});
+    g_platform_guard->buf_release(pieces, paged->owner);
+    memor.cpy(&(MemoriaCfg){.dst = args->copy, .src = paged, .bytes = sizeof(*paged)});
+    args->copy->piece = kept;
+    return FILE_PAGE_DONE;
+}
+
+void file_paging_copy_free(const FilePagingCopyCfg *args)
+{
+    (void)g_platform_guard->movable_buf_release(args->copy->piece, args->copy->owner);
+    memor.set(&(MemoriaCfg){.dst = args->copy, .val = 0, .bytes = sizeof(*args->copy)});
+}

@@ -18,6 +18,15 @@
 #include "../../../../includes/develop/editor/document.h"
 #include "embed_dispatch_layout.h"
 
+// how the save of a paged text stands: none, one that goes on, one at its end, or a refusal
+typedef enum
+{
+    CLI_PAGES_SAVE_NONE = 0,
+    CLI_PAGES_SAVE_GOES_ON,
+    CLI_PAGES_SAVE_DONE,
+    CLI_PAGES_SAVE_REFUSED
+} CliPagesSave;
+
 typedef struct CliPagesOutCfg CliPagesOutCfg;
 typedef struct CliPagesOutErrMsgCfg CliPagesOutErrMsgCfg;
 typedef struct CliPagesFromCfg CliPagesFromCfg;
@@ -103,6 +112,12 @@ int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args);
 // the text saved to its file through a file beside it, and the file read again. Its index is whole before the save
 // answers, and the code writes its shape. 1, or 0 with the reason written (cli_pages.c)
 int cli_pages_save(const CliPagesPathCfg *args);
+// The save of the text begun, and its work left to a worker. The save is of the text as it is now, and an edit after it
+// stays an edit. A save that goes on ends first. 1, or 0 with the reason written (cli_pages.c)
+int cli_pages_save_begin(const CliPagesPathCfg *args);
+// How the save of the text stands. The first call after its work ends puts the new file in its place. The call gives
+// an end or a refusal once, and it writes the reason of a refusal (cli_pages.c)
+CliPagesSave cli_pages_save_state(const CliPagesPathCfg *args);
 
 struct CliPagesOutCfg
 {
@@ -172,13 +187,17 @@ typedef struct
     int (*shape)(const CliPagesPathCfg *args);
     int (*change)(const CliPagesPathCfg *args);
     int (*save)(const CliPagesPathCfg *args);
+    int (*save_begin)(const CliPagesPathCfg *args);
+    CliPagesSave (*save_state)(const CliPagesPathCfg *args);
 } CliPagesPathNs;
-EMBED_TABLE_LAYOUT(CliPagesPathNs, open, shape, change, save);
+EMBED_TABLE_LAYOUT(CliPagesPathNs, open, shape, change, save, save_begin, save_state);
 EMBED_TABLE_STORAGE CliPagesPathNs cli_pages_path EMBED_UNUSED = {
     .open = cli_pages_open,
     .shape = cli_pages_shape,
     .change = cli_pages_change,
     .save = cli_pages_save,
+    .save_begin = cli_pages_save_begin,
+    .save_state = cli_pages_save_state,
 };
 
 typedef struct
