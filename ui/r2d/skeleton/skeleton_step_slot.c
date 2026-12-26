@@ -946,6 +946,7 @@ int skeleton_step_visible_written(const SkeletonStepCfg *args)
                                                        .owns = args->owns,
                                                        .key = args->key,
                                                        .run = &args->read_change_word->run,
+                                                       .lined = 1,
                                                        .use = r2d_skeleton_change.word,
                                                        .context = args->read_change_word});
 }

@@ -4,7 +4,9 @@
 // edit has no view, and the text stands in for it
 #ifndef SKELETON_LINES_CHECK_H
 #define SKELETON_LINES_CHECK_H
+#include "../../../../../includes/platform/platform_pool.h"
 #include "../../../../../includes/reddo/reddo2d/skeleton_line.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_run.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -28,6 +30,30 @@ static int text_lines(const Reddo2dSkeletonLinesCfg *args)
     // the lines lie inside the text
     (void)mmgr_line_put_n(args->out, from, (size_t)(stop - from));
     return 1;
+}
+
+// The pieces of the run `run` put into the terminated text `text`, onto `out`. They lie in the order of the text
+static inline void lines_pieces_put(const R2dSkeletonRun *run, const char *text, VerbaLinea *out)
+{
+    const char *const end = text + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = LINES_TEXT);
+    const char *at = text;
+    unsigned int line = 1u;
+    for (unsigned long long each = 0ULL; (at != NULL) && (each < run->pieces.count); each += 1ULL)
+    {
+        Reddo2dSkeletonPiece piece = {0u, 0u, 0u, 0u};
+        (void)platform_array_read(&run->pieces, each, &piece);
+        const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = at,
+                                            .end = end, .lines = piece.line - line);
+        const char *const to = (from != NULL) ? EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg,
+                                                           .text = from, .end = end, .lines = piece.out)
+                                              : NULL;
+        // the pieces lie inside the text
+        (void)mmgr_line_put_n(out, at, (from != NULL) ? (size_t)(from - at) : 0u);
+        (void)mmgr_line_put_n(out, run->cell + piece.from, piece.bytes);
+        at = to;
+        line = piece.line + piece.out;
+    }
+    (void)mmgr_line_put_n(out, at, (at != NULL) ? (size_t)(end - at) : 0u);
 }
 
 #endif

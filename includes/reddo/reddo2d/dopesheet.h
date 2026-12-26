@@ -430,8 +430,8 @@ struct Reddo2dDopesheetCfg
     const char *string_read;
     unsigned int string_length;
     const unsigned long long *animations_read;
+    unsigned char *unused_out;
     unsigned int *places_out;
-    unsigned int *gone_out;
 };
 
 typedef struct
@@ -508,26 +508,22 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetConstraintNs reddo2d_dopesheet_constraint EM
     .keyed = reddo2d_dopesheet_constrained,
 };
 
-// Clean Up of Spine: each key that changes no pose deleted from the animations of `skeleton_read` with a bit in
-// `animations_read`, which has REDDO2D_ANIMATIONS bits. The `length` bytes at `text` are the text of the skeleton. The
-// count of the deleted keys goes into `gone_out`.
-//
-// The change goes onto `out` as one run of the text. The first line goes into `places_out`, and then the line after the
-// last. Where no key goes, `out` stays empty. The answer is 1, or 0 where a cell or `out` has no room
-// (dopesheet_clean.c)
-int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args);
+// The keys that Clean Up of Spine deletes, which change no pose. Those are keys of the animations of `skeleton_read`
+// with a bit in `animations_read`, which has REDDO2D_ANIMATIONS bits. Each key of the skeleton has a byte of
+// `unused_out`, 1 for one that goes. The answer is the count of them (dopesheet_clean.c)
+unsigned int reddo2d_dopesheet_unused(const Reddo2dDopesheetCfg *args);
 // 1 where the pose changes from the key `from_read` of `skeleton_read` to the key `to_read`, the next one of its
 // timeline. 0 where the two keys have one value, or where the timeline has no curve and thus no transition
 int reddo2d_dopesheet_joined(const Reddo2dDopesheetCfg *args);
 
 typedef struct
 {
-    int (*cleaned)(const Reddo2dDopesheetCfg *args);
+    unsigned int (*unused)(const Reddo2dDopesheetCfg *args);
     int (*joined)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetCleanNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetCleanNs, cleaned, joined);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetCleanNs, unused, joined);
 EMBED_TABLE_STORAGE Reddo2dDopesheetCleanNs reddo2d_dopesheet_clean EMBED_UNUSED = {
-    .cleaned = reddo2d_dopesheet_cleaned,
+    .unused = reddo2d_dopesheet_unused,
     .joined = reddo2d_dopesheet_joined,
 };
 

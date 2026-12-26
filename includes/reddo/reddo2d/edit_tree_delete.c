@@ -5,6 +5,7 @@
 // lines. One walk of the text writes each change, as one run from the first line that changes to the last.
 //
 // A line of a block that goes has no record of its own, as the block has one
+#include "dopesheet.h"
 #include "draw_order.h"
 #include "edit_mesh_internal.h"
 #include "edit_tree_internal.h"
@@ -440,7 +441,8 @@ static void tree_animations_changed(TreeDelete *tree)
                 at = next;
                 continue;
             }
-            const int lost = tree_key_lost(tree, key);
+            const int lost =
+                tree_key_lost(tree, key) || ((tree->args->keys_read != NULL) && (tree->args->keys_read[at] != 0u));
             unsigned int weights = REDDO2D_NONE;
             for (unsigned int one = 0u; !lost && (key->timeline == REDDO2D_TIMELINE_DEFORM) && (one < tree->weighted);
                  one += 1u)
@@ -1043,7 +1045,9 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)
                                  .out = args->out,
                                  .owner = args->owner};
     tree.fits = 1;
-    if (!tree_nodes_marked(&tree))
+    // the keys of Clean Up can go with no node
+    const int keyed = (args->keys_read != NULL) && (args->nodes == 0u);
+    if (!keyed && !tree_nodes_marked(&tree))
     {
         return 0;
     }
@@ -1066,4 +1070,25 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)
     const int deleted = tree_weights_put(&tree, count) && tree_changes_run(&tree);
     g_platform_guard->buf_release(tree.weights, args->owner);
     return deleted;
+}
+
+int reddo2d_edit_tree_cleaned(const Reddo2dEditTreeCfg *args)
+{
+    unsigned char *const keys =
+        g_platform_guard->temporary_buf_alloc((size_t)args->skeleton_read->count.keys + 1u, args->owner);
+    if (keys == NULL)
+    {
+        return 0;
+    }
+    Reddo2dEditTreeGone gone = {0u, 0u, 0u};
+    Reddo2dEditTreeCfg own = *args;
+    own.nodes = 0u;
+    own.keys_read = keys;
+    own.gone_out = &gone;
+    const int cleaned =
+        (EMBED_CALL(reddo2d_dopesheet_clean.unused, Reddo2dDopesheetCfg, .skeleton_read = args->skeleton_read,
+                    .animations_read = args->animations_read, .unused_out = keys) != 0u) &&
+        reddo2d_edit_tree_deleted(&own);
+    g_platform_guard->buf_release(keys, args->owner);
+    return cleaned;
 }

@@ -5,7 +5,7 @@
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "dopesheet.h"
+#include "edit_tree.h"
 #include "export_internal.h"
 #include "exported.h"
 #include "memoria_operor/memoria_operor.h"
@@ -66,21 +66,19 @@ static unsigned int export_cleaned(const Reddo2dExportCfg *args, char **cell_out
     {
         VerbaLinea out = mmgr_line_over(run, room);
         unsigned int places[2] = {0u, 0u};
-        unsigned int gone = 0u;
-        const int made =
-            EMBED_CALL(reddo2d_dopesheet_clean.cleaned, Reddo2dDopesheetCfg, .skeleton_read = &args->sheet->skeleton,
-                       .text = args->text, .length = args->length, .animations_read = every, .out = &out,
-                       .places_out = places, .gone_out = &gone, .owner = args->owner);
+        const int gone = EMBED_CALL(reddo2d_edit_tree.cleaned, Reddo2dEditTreeCfg,
+                                    .skeleton_read = &args->sheet->skeleton, .text = args->text, .length = args->length,
+                                    .animations_read = every, .out = &out, .places_out = places, .owner = args->owner);
         // with no key to delete, the text stays whole
-        const unsigned int first = (gone != 0u) ? export_line_place(args, places[0]) : args->length;
-        const unsigned int last = (gone != 0u) ? export_line_place(args, places[1]) : args->length;
+        const unsigned int first = gone ? export_line_place(args, places[0]) : args->length;
+        const unsigned int last = gone ? export_line_place(args, places[1]) : args->length;
         VerbaLinea line = mmgr_line_over(whole, room);
         mmgr_line_put_n(&line, args->text, first);
-        mmgr_line_put_n(&line, run, (gone != 0u) ? out.at : 0ULL);
+        mmgr_line_put_n(&line, run, gone ? out.at : 0ULL);
         mmgr_line_put_n(&line, args->text + last, args->length - last);
         // the text is under its room, which an unsigned int holds
         *length_out = (unsigned int)line.at;
-        answer = (made && mmgr_line_ok(&line)) ? REDDO2D_READ : REDDO2D_NO_CELL;
+        answer = mmgr_line_ok(&line) ? REDDO2D_READ : REDDO2D_NO_CELL;
         g_platform_guard->buf_release(run, args->owner);
     }
     *cell_out = whole;

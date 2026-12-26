@@ -173,7 +173,7 @@ void skeleton_text_used(const SkeletonTextCfg *args)
     SkeletonTextCfg use = *args;
     DocumentMarks marks;
     const int kept = document_marks(args->key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads;
-    if (use.lined)
+    if (use.run != NULL)
     {
         use.run->key = args->key;
         use.run->lines = skeleton_text_lines;

@@ -7,6 +7,7 @@
 #include "../../../../../ui/r2d/skeleton/skeleton_change.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_skin_copy.h"
 #include "../cli/cli_check.h"
+#include "skeleton_lines_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -47,8 +48,16 @@ static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton 
 {
     R2dSkeletonRunUse used = {.use = use, .context = context, .run = run, .owner = g_view_owner};
     s_made[0] = '\0';
+    run->key = text;
+    run->lines = text_lines;
     r2d_skeleton_run_used(&(EachTextLengthCfg){.text = text, .length = text_length(text), .context = &used});
-    if (used.read && (run->line != 0u))
+    if (used.read && (run->line != 0u) && (run->pieces.count != 0ULL))
+    {
+        VerbaLinea out = mmgr_line_over(s_made, sizeof(s_made));
+        lines_pieces_put(run, text, &out);
+        (void)mmgr_line_finish(&out);
+    }
+    else if (used.read && (run->line != 0u))
     {
         const char *ends[2];
         for (unsigned int at = 0u; at < 2u; at += 1u)
@@ -70,6 +79,7 @@ static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton 
         (void)mmgr_line_put(&out, ends[1]);
         (void)mmgr_line_finish(&out);
     }
+    EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = run);
     if (run->cell != NULL)
     {
         g_platform_guard->buf_release(run->cell, g_view_owner);

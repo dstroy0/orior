@@ -11,7 +11,9 @@
 // stays where another timeline of the animation moves the same value. The keys of the draw order go by time, all the
 // keys of one time together. An event, a sequence and a reset of physics have no value that lasts, and they stay.
 //
-// The animation keeps its time. Where each of its last keys goes, one of them stays
+// The animation keeps its time. Where each of its last keys goes, one of them stays.
+//
+// The records of the skeleton give the keys that go, and Delete of the tree takes their lines (edit_tree_delete.c)
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
 #include "draw_order.h"
@@ -357,92 +359,6 @@ static unsigned int clean_found(CleanWalk *walk)
     return gone;
 }
 
-// a key that goes, by the line of its statement
-static int clean_line_order(const void *left, const void *right)
-{
-    const unsigned int one = *(const unsigned int *)left;
-    const unsigned int other = *(const unsigned int *)right;
-    return (one < other) ? -1 : ((one > other) ? 1 : 0);
-}
-
-// The entries of a take that stand at the `count` lines at `lines` selected. Both go by line
-static void clean_entries_picked(Reddo2dDopesheetEntry *entries, unsigned int taken, const unsigned int *lines,
-                                 unsigned int count)
-{
-    unsigned int line = 0u;
-    for (unsigned int at = 0u; at < taken; at += 1u)
-    {
-        while ((line < count) && (lines[line] < entries[at].statement))
-        {
-            line += 1u;
-        }
-        entries[at].selected = ((line < count) && (lines[line] == entries[at].statement)) ? 1u : 0u;
-    }
-}
-
-// The body of the animation `animation` onto `out` with no key of the walk that goes. The text before it goes first,
-// from the byte `put`. The byte after the body goes into `put`. 1, or 0 where a cell or `out` has no room
-static int clean_body_put(const Reddo2dDopesheetCfg *args, CleanWalk *walk, unsigned int animation, unsigned int gone,
-                          unsigned int *put)
-{
-    const unsigned int keys = walk->animation->keys;
-    unsigned int *const lines = (unsigned int *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)gone * sizeof(unsigned int), args->owner);
-    Reddo2dDopesheetEntry *const entries =
-        (lines != NULL) ? (Reddo2dDopesheetEntry *)g_platform_guard->temporary_buf_alloc(
-                              (unsigned long long)keys * sizeof(Reddo2dDopesheetEntry), args->owner)
-                        : NULL;
-    int written = 0;
-    if (entries != NULL)
-    {
-        unsigned int count = 0u;
-        for (unsigned int key = 0u; key < keys; key += 1u)
-        {
-            if (walk->gone[key] != 0u)
-            {
-                lines[count] = walk->keys[key].line;
-                count += 1u;
-            }
-        }
-        Reddo2dDopesheetBody body;
-        unsigned int taken = 0u;
-        Reddo2dDopesheetCfg read = *args;
-        read.animation = animation;
-        read.body_out = &body;
-        read.entries_out = entries;
-        read.entries_room = keys;
-        read.entries_count_out = &taken;
-        const int whole =
-            (statement_sorted(lines, gone, sizeof(unsigned int), clean_line_order, args->owner) != REDDO2D_NONE) &&
-            (reddo2d_dopesheet_taken(&read) == REDDO2D_READ);
-        if (whole)
-        {
-            const int first = *put == REDDO2D_NONE;
-            args->places_out[0] = first ? body.line : args->places_out[0];
-            args->places_out[1] = walk->animation->end_line;
-            (void)mmgr_line_put_n(args->out, args->text + (first ? body.from : *put), first ? 0u : (body.from - *put));
-            clean_entries_picked(entries, taken, lines, gone);
-            unsigned int line_count = 0u;
-            Reddo2dDopesheetCfg write = {.text = args->text + body.from,
-                                         .body = &body,
-                                         .entries = entries,
-                                         .entries_count = taken,
-                                         .write = REDDO2D_DOPESHEET_DELETED,
-                                         .out = args->out,
-                                         .lines_out = &line_count,
-                                         .owner = args->owner};
-            written = reddo2d_dopesheet_written(&write);
-            *put = body.from + body.bytes;
-        }
-        g_platform_guard->buf_release(entries, args->owner);
-    }
-    if (lines != NULL)
-    {
-        g_platform_guard->buf_release(lines, args->owner);
-    }
-    return written;
-}
-
 int reddo2d_dopesheet_joined(const Reddo2dDopesheetCfg *args)
 {
     const unsigned int curves = EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg,
@@ -450,36 +366,23 @@ int reddo2d_dopesheet_joined(const Reddo2dDopesheetCfg *args)
     return (curves != 0u) && !clean_same(args->skeleton_read, args->from_read, args->to_read);
 }
 
-int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args)
+unsigned int reddo2d_dopesheet_unused(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    unsigned int put = REDDO2D_NONE;
-    int whole = 1;
-    *args->gone_out = 0u;
-    args->places_out[0] = 0u;
-    args->places_out[1] = 0u;
-    // the animations of the table go in the order of the text
-    for (unsigned int at = 0u; whole && (at < skeleton->count.animations); at += 1u)
+    unsigned int gone = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->unused_out, .val = 0, .bytes = skeleton->count.keys);
+    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
         const Reddo2dAnimation *const animation = &skeleton->animations[at];
         const int picked = ((args->animations_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL;
-        if (!picked || (animation->keys == 0u))
+        if (picked && (animation->keys != 0u))
         {
-            continue;
+            CleanWalk walk = {.skeleton = skeleton,
+                              .animation = animation,
+                              .keys = &skeleton->keys[animation->first_key],
+                              .gone = &args->unused_out[animation->first_key]};
+            gone += clean_found(&walk);
         }
-        CleanWalk walk = {.skeleton = skeleton,
-                          .animation = animation,
-                          .keys = &skeleton->keys[animation->first_key],
-                          .gone = (unsigned char *)g_platform_guard->temporary_buf_alloc(animation->keys, args->owner)};
-        if (walk.gone == NULL)
-        {
-            return 0;
-        }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = walk.gone, .val = 0, .bytes = animation->keys);
-        const unsigned int gone = clean_found(&walk);
-        whole = (gone == 0u) || clean_body_put(args, &walk, at, gone, &put);
-        *args->gone_out += gone;
-        g_platform_guard->buf_release(walk.gone, args->owner);
     }
-    return whole && (mmgr_line_ok(args->out) != EMBED_FALSE);
+    return gone;
 }

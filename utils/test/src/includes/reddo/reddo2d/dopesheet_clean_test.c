@@ -6,6 +6,7 @@
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -134,26 +135,46 @@ static int begun(const char *animations)
 static unsigned int cleaned(unsigned long long animations)
 {
     static char s_change[CHECK_TEXT];
+    static char s_asked[CHECK_TEXT];
     static char s_whole[CHECK_TEXT];
+    static unsigned char s_keys[CHECK_TEXT];
+    static PlatformArray s_own;
     const unsigned long long picks[REDDO2D_ANIMATIONS / 64u] = {animations};
     unsigned int places[2] = {0u, 0u};
-    unsigned int gone = 0u;
+    unsigned int given = 0u;
+    const PiecesLines lines = {.text = s_text, .length = s_length, .given = &given};
     VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
-    if (!EMBED_CALL(reddo2d_dopesheet_clean.cleaned, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                    .animations_read = picks, .text = s_text, .length = s_length, .out = &out, .places_out = places,
-                    .gone_out = &gone, .owner = g_view_owner))
+    VerbaLinea own = mmgr_line_over(s_asked, sizeof(s_asked));
+    const unsigned int gone = EMBED_CALL(reddo2d_dopesheet_clean.unused, Reddo2dDopesheetCfg,
+                                         .skeleton_read = &s_skeleton, .animations_read = picks, .unused_out = s_keys);
+    PlatformArray *const pieces = pieces_begun();
+    platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+                         PLATFORM_TIER_MOVABLE);
+    // the same Clean Up from the lines that it asks for
+    const int asked = EMBED_CALL(reddo2d_edit_tree.cleaned, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
+                                 .animations_read = picks, .lines = pieces_line_read, .context = &lines, .out = &own,
+                                 .places_out = places, .pieces_out = &s_own, .owner = g_view_owner);
+    const int made = EMBED_CALL(reddo2d_edit_tree.cleaned, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
+                                .animations_read = picks, .text = s_text, .length = s_length, .out = &out,
+                                .places_out = places, .pieces_out = pieces, .owner = g_view_owner);
+    const int same = (asked == made) && (!made || pieces_same(pieces, s_change, &s_own, s_asked));
+    platform_array_ended(&s_own);
+    if (!same || (made != (gone != 0u)))
     {
         return REDDO2D_NONE;
     }
     if (gone == 0u)
     {
-        return ((places[0] == 0u) && (out.at == 0u)) ? 0u : REDDO2D_NONE;
+        return (out.at == 0u) ? 0u : REDDO2D_NONE;
     }
     VerbaLinea all = mmgr_line_over(s_whole, sizeof(s_whole));
     const unsigned int to = line_byte(places[1]);
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
     (void)mmgr_line_put_n(&all, s_text + to, s_length - to);
+    (void)mmgr_line_finish(&all);
+    cli_check(pieces_follow(pieces, s_text, s_length, s_change, s_whole, REDDO2D_PIECES_GO),
+              "the pieces put into the skeleton give that of the new text");
     // the new text is no longer than the text of the check
     s_length = (unsigned int)all.at;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_whole, .bytes = s_length);
@@ -465,5 +486,6 @@ int program_main(int count, char **words)
     rate_checked();
     stepped_checked();
     joined_checked();
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no Clean Up needs a read of the whole text");
     return cli_on_check();
 }

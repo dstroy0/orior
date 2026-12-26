@@ -552,7 +552,8 @@ int skeleton_step_nodes_written(const SkeletonStepCfg *args)
     }
     read.nodes = nodes;
     read.lead = own;
-    skeleton_text_used(&(SkeletonTextCfg){.key = args->key, .use = args->use, .context = &read, .run = &read.run});
+    skeleton_text_used(
+        &(SkeletonTextCfg){.key = args->key, .use = args->use, .context = &read, .run = &read.run, .lined = 1});
     const int written =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &read.run}) != 0u;
     g_platform_guard->buf_release(nodes, g_skeleton_owner);
