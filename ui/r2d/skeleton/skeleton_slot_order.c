@@ -9,9 +9,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the bytes of a statement of a key of the draw order past the name of its `slot`, at most
-#define DRAWN_ADDS 32u
-
 unsigned int r2d_skeleton_slot_order_keys(const R2dSkeletonSlotOrderCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -92,32 +89,6 @@ int r2d_skeleton_slot_order_moved(const R2dSkeletonSlotOrderCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &order[args->place], .src = taken,
                .bytes = (size_t)run * sizeof(taken[0]));
     return 1;
-}
-
-// each key can move each `slot`, and a new time begins a key
-size_t r2d_skeleton_slot_order_room(const R2dSkeletonSlotOrderCfg *args)
-{
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    size_t each = 0u;
-    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
-    {
-        each += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = skeleton->slots[slot].name, .cap = REDDO2D_CHAIN_BYTES) +
-                DRAWN_ADDS;
-    }
-    size_t keys = 0u;
-    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
-    {
-        const Reddo2dAnimation *const animation = &skeleton->animations[at];
-        double time = -1.0;
-        for (unsigned int place = 0u; place < animation->keys; place += 1u)
-        {
-            const Reddo2dKey *const key = &skeleton->keys[animation->first_key + place];
-            const int begins = (key->timeline == REDDO2D_TIMELINE_DRAWORDER) && (key->time != time);
-            keys += begins ? 1u : 0u;
-            time = begins ? key->time : time;
-        }
-    }
-    return keys * each;
 }
 
 int r2d_skeleton_slot_order_renumbered(const R2dSkeletonSlotOrderCfg *args)

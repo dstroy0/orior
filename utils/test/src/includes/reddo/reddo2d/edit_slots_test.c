@@ -5,6 +5,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -110,18 +111,6 @@ static int text_read(const char *text, unsigned int length)
                       .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
 }
 
-// the byte of the start of the line `line` from 1 of the `length` bytes at `text`, the end of the text for 0
-static size_t line_byte(const char *text, size_t length, unsigned int line)
-{
-    size_t at = (line != 0u) ? 0u : length;
-    for (unsigned int step = 1u; step < line; step += 1u)
-    {
-        const char *const end = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
-        at = (end != NULL) ? ((size_t)(end - text) + 1u) : length;
-    }
-    return at;
-}
-
 // the place of the record `name` in its table, or REDDO2D_NONE
 static unsigned int place_of(const char *name)
 {
@@ -130,34 +119,67 @@ static unsigned int place_of(const char *name)
     return (code != REDDO2D_NONE) ? REDDO2D_SKELETON_INDEX(code) : REDDO2D_NONE;
 }
 
+// The pieces of a change of the text `text` into `made`: 1 where they give a text, and its skeleton from that of
+// `text`. `way` is what they do
+static int pieces_made(const PlatformArray *pieces, const char *text, size_t length, const char *change, char *made,
+                       unsigned int way)
+{
+    VerbaLinea out = mmgr_line_over(made, CHECK_TEXT);
+    s_pieces_left = 0u;
+    // a text of the check is a few hundred bytes
+    return pieces_applied(pieces, text, length, change, &out) &&
+           pieces_follow(pieces, text, (unsigned int)length, change, made, way) && (s_pieces_left == 0u);
+}
+
 // The slots of the bits `picks` of `text` on a new bone under the bone `parent`, with the name of the `slot` `first`. 1
 // where the text changes to `whole`, and `whole` reads with the bone `bone` at the line of the call
 static int boned(const char *text, size_t length, const char *parent, const char *first, unsigned long long picks,
                  const char *whole, const char *bone)
 {
     static char s_put[CHECK_TEXT];
+    static char s_named[CHECK_TEXT];
     static char s_new[CHECK_TEXT];
-    const unsigned long long words[REDDO2D_SLOTS / 64u] = {picks};
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    static char s_chains[REDDO2D_SLOTS + 1u][REDDO2D_CHAIN_BYTES];
+    unsigned int nodes[REDDO2D_SLOTS];
+    unsigned int count = 0u;
+    for (unsigned int slot = 0u; slot < 64u; slot += 1u)
+    {
+        nodes[count] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, slot);
+        count += (((picks >> slot) & 1ULL) != 0ULL) ? 1u : 0u;
+    }
     unsigned int places[2] = {REDDO2D_NONE, REDDO2D_NONE};
     unsigned int line = 0u;
+    unsigned int given = 0u;
+    PiecesLines lines = {.text = text, .length = length, .given = &given};
+    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    PlatformArray *pieces = pieces_begun();
     // a text of the check is a few hundred bytes
-    const unsigned int size = (unsigned int)length;
-    if (!text_read(text, size) ||
-        !EMBED_CALL(reddo2d_edit_bone.slotted, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = text,
-                    .length = size, .bone = place_of(parent), .slot = place_of(first), .vertex_picks = words,
-                    .out = &out, .places_out = places, .lines_out = &line, .owner = g_view_owner))
+    if (!text_read(text, (unsigned int)length) ||
+        !EMBED_CALL(reddo2d_edit_tree.boned, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
+                    .parent = place_of(parent), .lead = place_of(first), .nodes_read = nodes, .nodes = count,
+                    .names_out = s_chains, .lines = pieces_line_read, .context = &lines, .out = &out,
+                    .places_out = places, .pieces_out = pieces, .owner = g_view_owner) ||
+        !pieces_made(pieces, text, length, s_put, s_named, REDDO2D_PIECES_RENAME))
     {
         return 0;
     }
-    VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
-    const size_t after = line_byte(text, length, places[1]);
-    (void)mmgr_line_put_n(&joined, text, line_byte(text, length, places[0]));
-    (void)mmgr_line_put_n(&joined, s_put, out.at);
-    (void)mmgr_line_put_n(&joined, text + after, length - after);
+    lines.text = s_named;
+    lines.length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_named, .cap = sizeof(s_named));
+    given = 0u;
+    out = mmgr_line_over(s_put, sizeof(s_put));
+    pieces = pieces_begun();
+    if (!text_read(s_named, (unsigned int)lines.length) ||
+        !EMBED_CALL(reddo2d_edit_bone.named, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .bone = place_of(parent),
+                    .name_read = s_chains[count], .lines = pieces_line_read, .context = &lines, .out = &out,
+                    .places_out = places, .lines_out = &line, .pieces_out = pieces, .owner = g_view_owner) ||
+        (given != 1u) || !pieces_made(pieces, s_named, lines.length, s_put, s_new, REDDO2D_PIECES_COME))
+    {
+        return 0;
+    }
     const int same =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = sizeof(s_new)) != EMBED_FALSE;
-    const int reads = text_read(s_new, (unsigned int)joined.at);
+    const int reads =
+        text_read(s_new, (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_new, .cap = sizeof(s_new)));
     const unsigned int made = reads ? place_of(bone) : REDDO2D_NONE;
     return same && (made != REDDO2D_NONE) && (s_skeleton.bones[made].line == line);
 }

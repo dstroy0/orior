@@ -3,6 +3,29 @@
 // skeleton_step_bone.c: the changes of the bones, their tools and their numbers
 #include "skeleton_step.h"
 
+// The new bone of a press of Create for the selected slots, put into the text. The first run gives the slots their new
+// chains, and the second one has the bone. The answer is the line of the bone, 0 for none. `read` has the parent of it,
+// REDDO2D_NONE where no selected bone takes one
+static unsigned int bone_slots_put(const SkeletonStepCfg *args, SkeletonBoneRead *read)
+{
+    unsigned int line = 1u;
+    for (unsigned int step = 0u; (line != 0u) && (step < 2u); step += 1u)
+    {
+        read->run = (R2dSkeletonRun){.drag = (step == 0u) ? VIEW_DRAG_BEGUN : VIEW_DRAG_MOVED};
+        skeleton_text_used(&(SkeletonTextCfg){
+            .key = args->args->key,
+            .use = skeleton_text_use,
+            .context = &(SkeletonTextUse){skeleton_call_bone_slotted_used,
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, read},
+            .run = &read->run,
+            .lined = 1});
+        line = (read->bone != REDDO2D_NONE) ? skeleton_read_run_put(&(SkeletonReadCfg){
+                                                  .state = args->state, .key = args->args->key, .run = &read->run})
+                                            : 0u;
+    }
+    return line;
+}
+
 unsigned long long skeleton_step_bone_created_called(const SkeletonStepCfg *args)
 {
     if (args->state->editor->mode != R2D_SKELETON_EDITOR_SETUP)
@@ -12,15 +35,20 @@ unsigned long long skeleton_step_bone_created_called(const SkeletonStepCfg *args
     args->owns->bone->cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
     args->owns->bone->slotted = 0;
     SkeletonBoneRead read = {.args = args->args, .bone = REDDO2D_NONE};
-    // the slots that a new bone takes have keys, and those take the new chains
-    const int takes = skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state}) != REDDO2D_NONE;
-    skeleton_text_used(&(SkeletonTextCfg){
-        .key = args->args->key,
-        .use = skeleton_text_use,
-        .context = &(SkeletonTextUse){skeleton_call_bone_pressed_used,
-                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-        .run = &read.run,
-        .setup = !takes});
+    const int takes = ((args->args->keep & R2D_SKELETON_CREATE_AGAIN) == 0u) &&
+                      (skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state}) != REDDO2D_NONE);
+    unsigned int line = takes ? bone_slots_put(args, &read) : 0u;
+    const int taken = read.bone != REDDO2D_NONE;
+    if (!taken)
+    {
+        skeleton_text_used(&(SkeletonTextCfg){
+            .key = args->args->key,
+            .use = skeleton_text_use,
+            .context = &(SkeletonTextUse){skeleton_call_bone_pressed_used,
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
+            .run = &read.run,
+            .setup = 1});
+    }
     if ((args->args->keep & R2D_SKELETON_CREATE_AGAIN) != 0u)
     {
         if (read.bone == REDDO2D_NONE)
@@ -36,9 +64,12 @@ unsigned long long skeleton_step_bone_created_called(const SkeletonStepCfg *args
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = args->args});
         return args->owns->bone->cursor;
     }
-    read.run.drag = VIEW_DRAG_BEGUN;
-    const unsigned int line =
-        skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
+    if (!taken)
+    {
+        read.run.drag = VIEW_DRAG_BEGUN;
+        line =
+            skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
+    }
     if (line == 0u)
     {
         return 0ULL;

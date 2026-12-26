@@ -86,13 +86,24 @@ static void bones_used(const Reddo2dSkeleton *skeleton, void *context)
                .pose = &s_pose, .bone = 1u);
     cli_check(run_gives(&run, " x 8"), "a new bone stands at the tip of its parent");
 
+    run.key = s_text;
+    run.lines = text_lines;
     unsigned int rode[REDDO2D_SLOTS] = {0u};
     const unsigned long long slots[1] = {1ULL};
-    cli_check(EMBED_CALL(r2d_skeleton_bone_change.slotted, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton,
-                         .run = &run, .bone = 0u, .slot = 0u, .slot_picks_read = slots, .rode_out = rode) &&
-                  run_gives(&run, "bone root.body"),
-              "a new bone takes a slot and its name");
-    cli_check(rode[0] != 0u, "the slot keeps the bone that it had");
+    char name[REDDO2D_CHAIN_BYTES];
+    const R2dSkeletonBoneChangeCfg boned = {.skeleton_read = skeleton,
+                                            .run = &run,
+                                            .bone = 0u,
+                                            .slot = 0u,
+                                            .slot_picks_read = slots,
+                                            .name_out = name,
+                                            .rode_out = rode};
+    cli_check(r2d_skeleton_bone_change.boned(&boned) && run_gives(&run, "slot root.body.body attachment box\n") &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "root.body", .cap = REDDO2D_CHAIN_BYTES),
+              "a slot takes the chain of a new bone with its name");
+    cli_check(rode[0] == 1u, "the slot keeps the bone that it had");
+    cli_check(r2d_skeleton_bone_change.slotted(&boned) && run_gives(&run, "bone root.body x 0 y 0\n"),
+              "the new bone comes after the bones of its parent");
 
     const float from[2] = {18.0f, 0.0f};
     const unsigned long long arm[REDDO2D_POSE_BONE_WORDS] = {2ULL};
@@ -116,8 +127,6 @@ static void bones_used(const Reddo2dSkeleton *skeleton, void *context)
               "a bone does not go under its own child bone");
     posed(skeleton);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = names[0], .src = "root.arm", .cap = REDDO2D_CHAIN_BYTES);
-    run.key = s_text;
-    run.lines = text_lines;
     EMBED_CALL(r2d_skeleton_bone_change.ordered, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton, .run = &run,
                .pose = &s_pose, .parent_name = "root.leg", .count = 1u, .names_out = names);
     cli_check(

@@ -555,7 +555,7 @@ typedef struct
 } SkeletonBone;
 
 // The read of a press or of a move: the arguments of the call, and the run of its write. Then come the place of the
-// bone in the table, its new values and the bits of those that change
+// bone in the table, its new values and the bits of those that change. Last is the chain of a new bone that takes slots
 typedef struct
 {
     const R2dSkeletonEditorCfg *args;
@@ -563,6 +563,7 @@ typedef struct
     unsigned int bone;
     Reddo2dPoseValues values;
     unsigned int changed;
+    char name[REDDO2D_CHAIN_BYTES];
 } SkeletonBoneRead;
 
 // the digits of a color, and the bytes of its word with the alpha and its end

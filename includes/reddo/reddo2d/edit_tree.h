@@ -149,6 +149,14 @@ int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args);
 // change. It is 0 too for a root, for a parent under a node, and where a chain is too long (edit_tree_parent.c)
 int reddo2d_edit_tree_ordered(const Reddo2dEditTreeCfg *args);
 int reddo2d_edit_tree_parented(const Reddo2dEditTreeCfg *args);
+// Create of Spine with selected attachments, for the slots of the `nodes` nodes at `nodes_read`. They take the chains
+// under a new bone of the bone `parent`. The statement of that bone comes with the edit after this one
+// (reddo2d_edit_bone.named). The bone takes the last link of the `slot` `lead`, with a number where another thing has
+// the chain. The new chain of each node goes into its row of `names_out`, and that of the bone into the row after them.
+//
+// The change goes onto `out` and into `places_out` as that of Delete does, and `lines` gives the lines. 1, or 0 where
+// the bones are at their bound, a chain is too long, or `lead` is not among the nodes (edit_slots.c)
+int reddo2d_edit_tree_boned(const Reddo2dEditTreeCfg *args);
 // The name that Rename takes for the first node at `nodes_read`, as the tree shows it, or NULL for no such node
 const char *reddo2d_edit_tree_named(const Reddo2dEditTreeCfg *args);
 // The options of Delete, Rename and Duplicate that the `nodes` nodes at `nodes_read` have a use for. An option that
@@ -162,6 +170,7 @@ struct Reddo2dEditTreeCfg
     const Reddo2dPose *pose_read;
     Reddo2dPose *poses;
     unsigned int parent;
+    unsigned int lead;
     const char *text;
     unsigned int length;
     int (*lines)(const Reddo2dSkeletonLinesCfg *args);
@@ -197,13 +206,14 @@ typedef struct
     int (*duplicated)(const Reddo2dEditTreeCfg *args);
     int (*ordered)(const Reddo2dEditTreeCfg *args);
     int (*parented)(const Reddo2dEditTreeCfg *args);
+    int (*boned)(const Reddo2dEditTreeCfg *args);
     const char *(*named)(const Reddo2dEditTreeCfg *args);
     unsigned int (*offered)(const Reddo2dEditTreeCfg *args);
     int (*judged)(const Reddo2dEditTreeCfg *args);
     unsigned int (*listed)(const Reddo2dEditTreeCfg *args);
 } Reddo2dEditTreeNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, cleaned, renamed, duplicated, ordered, parented, named, offered, judged,
-                   listed);
+EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, cleaned, renamed, duplicated, ordered, parented, boned, named, offered,
+                   judged, listed);
 EMBED_TABLE_STORAGE Reddo2dEditTreeNs reddo2d_edit_tree EMBED_UNUSED = {
     .deleted = reddo2d_edit_tree_deleted,
     .cleaned = reddo2d_edit_tree_cleaned,
@@ -211,6 +221,7 @@ EMBED_TABLE_STORAGE Reddo2dEditTreeNs reddo2d_edit_tree EMBED_UNUSED = {
     .duplicated = reddo2d_edit_tree_duplicated,
     .ordered = reddo2d_edit_tree_ordered,
     .parented = reddo2d_edit_tree_parented,
+    .boned = reddo2d_edit_tree_boned,
     .named = reddo2d_edit_tree_named,
     .offered = reddo2d_edit_tree_offered,
     .judged = reddo2d_edit_tree_judged,

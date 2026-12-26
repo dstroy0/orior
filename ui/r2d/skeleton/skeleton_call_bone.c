@@ -9,19 +9,6 @@ void skeleton_call_bone_pressed(const SkeletonCallCfg *args)
     read->bone = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton,
                             .kind = REDDO2D_SKELETON_BONE, .line = args->owns->bone->cursor);
     const int first = args->skeleton->count.bones == 0u;
-    const unsigned int parent = skeleton_read_bone_first(&(SkeletonReadCfg){.state = args->state});
-    if (((read->args->keep & R2D_SKELETON_CREATE_AGAIN) == 0u) && (parent < args->skeleton->count.bones) &&
-        (skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state}) < args->skeleton->count.slots))
-    {
-        read->bone = parent;
-        args->owns->bone->cursor = args->skeleton->bones[parent].line;
-        args->owns->bone->slotted =
-            EMBED_CALL(r2d_skeleton_bone_change.slotted, R2dSkeletonBoneChangeCfg, .skeleton_read = args->skeleton,
-                       .run = &read->run, .bone = parent,
-                       .slot = skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state}),
-                       .slot_picks_read = args->state->picks->slot_picks, .rode_out = args->owns->bone->rode);
-        return;
-    }
     if (((read->args->keep & R2D_SKELETON_CREATE_AGAIN) != 0u) || ((read->bone == REDDO2D_NONE) && !first))
     {
         return;
@@ -42,6 +29,39 @@ void skeleton_call_bone_pressed_used(const void *call, const Reddo2dSkeleton *sk
     own.skeleton = skeleton;
     own.context = context;
     skeleton_call_bone_pressed(&own);
+}
+
+void skeleton_call_bone_slotted(const SkeletonCallCfg *args)
+{
+    SkeletonBoneRead *const read = (SkeletonBoneRead *)args->context;
+    R2dSkeletonBoneChangeCfg change = {.skeleton_read = args->skeleton,
+                                       .run = &read->run,
+                                       .bone = read->bone,
+                                       .slot_picks_read = args->state->picks->slot_picks,
+                                       .name_out = read->name,
+                                       .rode_out = args->owns->bone->rode};
+    if (read->bone != REDDO2D_NONE)
+    {
+        // the first run moved the cursor, and the selection went with it
+        args->owns->bone->slotted = r2d_skeleton_bone_change.slotted(&change);
+        return;
+    }
+    change.bone = skeleton_read_bone_first(&(SkeletonReadCfg){.state = args->state});
+    change.slot = skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state});
+    if ((change.bone < args->skeleton->count.bones) && (change.slot < args->skeleton->count.slots))
+    {
+        read->bone = change.bone;
+        args->owns->bone->cursor = args->skeleton->bones[change.bone].line;
+        (void)r2d_skeleton_bone_change.boned(&change);
+    }
+}
+
+void skeleton_call_bone_slotted_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
+{
+    SkeletonCallCfg own = *(const SkeletonCallCfg *)call;
+    own.skeleton = skeleton;
+    own.context = context;
+    skeleton_call_bone_slotted(&own);
 }
 
 void skeleton_call_bone_drawn(const SkeletonCallCfg *args)

@@ -426,15 +426,11 @@ int reddo2d_edit_compensation_deformed(const Reddo2dEditCfg *args);
 // `lines_out`. 1, or 0 where the bones are at their bound, no name is free, the matrix of the parent has no inverse or
 // `out` is full (edit_bone.c)
 int reddo2d_edit_bone_made(const Reddo2dEditCfg *args);
-// A new bone under the bone `bone` of `skeleton_read` for the slots whose bits are in `vertex_picks`, as the Create
-// tool makes it for selected attachments. The slots go to the new bone, which takes the name of the `slot` `slot` of
-// them, or a number after it. What names a `slot` takes its new chain. The new bone has no transform of its own.
-//
-// The change goes onto `out` as one run of the `length` bytes at `text`. The first line goes into `places_out`, and
-// then the line after the last, 0 for the end of the text. The line of the new bone in the new text goes into
-// `lines_out`. 1, or 0 where the bones are at their bound, a chain is too long, `slot` is not among them or `out` is
-// full (edit_slots.c)
-int reddo2d_edit_bone_slotted(const Reddo2dEditCfg *args);
+// A new bone with the chain `name_read` after the bones under the bone `bone` of `skeleton_read`, with no transform of
+// its own. The slots with a chain under it go to it. `lines` gives the line before the new one, and the two go onto
+// `out` and into `pieces_out`. The line of the new bone goes into `lines_out`. 1, or 0 where the bones are at their
+// bound or `out` is full (edit_slots.c)
+int reddo2d_edit_bone_named(const Reddo2dEditCfg *args);
 // The statement of a new `slot` on the bone `bone` of `skeleton_read` onto `out`, the last one in the draw order. Its
 // name is `value_word`, or a number after it. The line that it goes before goes into both of `places_out`, 0 for the
 // end of the text, and its own line into `lines_out`. 1, or 0 where no name is free or `out` is full
@@ -565,6 +561,7 @@ struct Reddo2dEditCfg
     unsigned int options;
     unsigned int *places_out;
     char *name_out;
+    const char *name_read;
     float image_width;
     float image_height;
     const Reddo2dEditMesh *mesh_read;
@@ -775,7 +772,7 @@ EMBED_TABLE_STORAGE Reddo2dEditTransformNs reddo2d_edit_transform EMBED_UNUSED =
 typedef struct
 {
     int (*made)(const Reddo2dEditCfg *args);
-    int (*slotted)(const Reddo2dEditCfg *args);
+    int (*named)(const Reddo2dEditCfg *args);
     int (*slot_made)(const Reddo2dEditCfg *args);
     int (*split)(const Reddo2dEditCfg *args);
     unsigned int (*splits)(const Reddo2dEditCfg *args);
@@ -789,11 +786,11 @@ typedef struct
     unsigned int (*coded)(const Reddo2dEditCfg *args);
     const char *(*inherited)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, slot_made, split, splits, drawn, stretched, followed, axed,
-                   written, keyed, checks, coded, inherited);
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, named, slot_made, split, splits, drawn, stretched, followed, axed, written,
+                   keyed, checks, coded, inherited);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
-    .slotted = reddo2d_edit_bone_slotted,
+    .named = reddo2d_edit_bone_named,
     .slot_made = reddo2d_edit_bone_slot_made,
     .split = reddo2d_edit_bone_split,
     .splits = reddo2d_edit_bone_splits,
@@ -811,14 +808,22 @@ EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
 // The statements of the slots of `skeleton_read` whose bits are in `vertex_picks` onto `out`, each with a new value for
 // the key `key_word`, as `reddo2d_edit_bone_keyed` does it for bones (edit_bone.c)
 int reddo2d_edit_slots_keyed(const Reddo2dEditCfg *args);
+// The draw order `order_read` given to the setup pose of `skeleton_read`, the `slot` at each place. The `slot`
+// statements take their new order on the same lines, and each key of the draw order keeps its order. `lines` gives the
+// lines from the first `slot` that moves to the last one. The change goes onto `out` and into `pieces_out`, and the
+// first line that changes into `lines_out`. 1, or 0 where the order is not new, does not hold each `slot` once, or has
+// no room (dopesheet_order.c)
+int reddo2d_edit_slots_ordered(const Reddo2dEditCfg *args);
 
 typedef struct
 {
     int (*keyed)(const Reddo2dEditCfg *args);
+    int (*ordered)(const Reddo2dEditCfg *args);
 } Reddo2dEditSlotsNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditSlotsNs, keyed);
+EMBED_TABLE_LAYOUT(Reddo2dEditSlotsNs, keyed, ordered);
 EMBED_TABLE_STORAGE Reddo2dEditSlotsNs reddo2d_edit_slots EMBED_UNUSED = {
     .keyed = reddo2d_edit_slots_keyed,
+    .ordered = reddo2d_edit_slots_ordered,
 };
 
 // the tools of the toolbar on a region

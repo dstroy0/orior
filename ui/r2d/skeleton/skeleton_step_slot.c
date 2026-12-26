@@ -104,8 +104,8 @@ int skeleton_step_drawn_moved(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    skeleton_text_used(
-        &(SkeletonTextCfg){.key = editor->key, .use = r2d_skeleton_change.drawn, .context = &setup, .run = &setup.run});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = editor->key, .use = r2d_skeleton_change.drawn, .context = &setup, .run = &setup.run, .lined = 1});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = editor->key, .run = &setup.run});
     if (line == 0u)

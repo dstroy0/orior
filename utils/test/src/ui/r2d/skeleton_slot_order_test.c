@@ -86,10 +86,6 @@ static void orders_used(const Reddo2dSkeleton *skeleton, void *context)
     cli_check(!EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = five, .slots = 5u,
                           .slot = 0u, .count = 3u, .place = 0u),
               "a run past the end of the order is none");
-    // two keys, and the names of the three slots with 32 bytes more for each
-    cli_check(EMBED_CALL(r2d_skeleton_slot_order.room, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton) ==
-                  (2u * 3u * (6u + 32u)),
-              "the room holds each slot at each key");
     static const char s_names[3][REDDO2D_CHAIN_BYTES] = {"root.b", "root.x", "root.c"};
     cli_check(EMBED_CALL(r2d_skeleton_slot_order.renumbered, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton,
                          .names_read = s_names, .slots = 3u, .order_out = order) &&

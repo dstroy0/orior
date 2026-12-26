@@ -8,6 +8,7 @@
 #include "../../../../../../includes/reddo/reddo2d/draw_order.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -177,19 +178,26 @@ static void setup_checked(void)
                                  "root.a.draworder(0)\n";
     static const char s_wanted[] = "time 0\nroot.rotate(deg 0)\nroot.a.draworder(0)\nroot.d.draworder(-3)\ntime 1\n"
                                    "root.a.draworder(-1)\n";
-    // the lines of the text before the first statement that moves, and the bytes of those lines
-    static const char s_before[] = "skeleton o\nfps 10\nbone root\n";
     char whole[CHECK_TEXT];
+    char change[CHECK_TEXT];
     char text[CHECK_TEXT];
     const unsigned int length = body_read(s_head, s_body, whole);
-    VerbaLinea out = mmgr_line_over(text, sizeof(text));
-    (void)mmgr_line_put(&out, s_before);
-    unsigned int lines[2] = {0u, 0u};
-    const int made = (length != 0u) && EMBED_CALL(reddo2d_dopesheet.reordered, Reddo2dDopesheetCfg,
-                                                  .skeleton_read = &s_skeleton, .order_read = s_order, .text = whole,
-                                                  .length = length, .out = &out, .lines_out = lines);
-    // the run ends with the last key, and the `end` of the animation follows it
-    (void)mmgr_line_put(&out, "end\n");
+    unsigned int given = 0u;
+    const PiecesLines asked = {.text = whole, .length = length, .given = &given};
+    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    VerbaLinea all = mmgr_line_over(text, sizeof(text));
+    unsigned int line = 0u;
+    unsigned int places[2] = {0u, 0u};
+    PlatformArray *const pieces = pieces_begun();
+    const int made =
+        (length != 0u) &&
+        EMBED_CALL(reddo2d_edit_slots.ordered, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .order_read = s_order,
+                   .lines = pieces_line_read, .context = &asked, .out = &out, .places_out = places, .lines_out = &line,
+                   .pieces_out = pieces, .owner = g_view_owner) &&
+        pieces_applied(pieces, whole, length, change, &all);
+    cli_check(made && (given == 2u) && pieces_follow(pieces, whole, length, change, text, REDDO2D_PIECES_ORDER) &&
+                  (s_pieces_left == 0u),
+              "the pieces of a new order put into the skeleton give that of the new text, from two lines of it");
     char wanted[CHECK_TEXT];
     char first[2][REDDO2D_CHAIN_BYTES * CHECK_SLOTS];
     const char *names[CHECK_SLOTS];
@@ -209,17 +217,19 @@ static void setup_checked(void)
         }
         (void)mmgr_line_finish(&named);
     }
-    cli_check(made && (lines[0] == 4u) && (lines[1] == 16u) && text_same(text, out.at, wanted),
+    cli_check(made && (line == 4u) && text_same(text, all.at, wanted),
               "a new order of the setup pose puts the slot statements in it, and gives each key new moves");
     cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first[0],
                          .other = "root.d root.a root.b root.arm.c root.a root.b root.arm.c root.d ",
                          .cap = sizeof(first[0])) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first[0], .other = first[1], .cap = sizeof(first[0])),
               "each key keeps its order across a new order of the setup pose");
-    VerbaLinea none = mmgr_line_over(text, sizeof(text));
+    VerbaLinea none = mmgr_line_over(change, sizeof(change));
     cli_check((body_read(s_head, s_body, whole) != 0u) &&
-                  !EMBED_CALL(reddo2d_dopesheet.reordered, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                              .order_read = s_same, .text = whole, .length = length, .out = &none, .lines_out = lines),
+                  !EMBED_CALL(reddo2d_edit_slots.ordered, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
+                              .order_read = s_same, .lines = pieces_line_read, .context = &asked, .out = &none,
+                              .places_out = places, .lines_out = &line, .pieces_out = pieces_begun(),
+                              .owner = g_view_owner),
               "the order that the setup pose has changes nothing");
 }
 

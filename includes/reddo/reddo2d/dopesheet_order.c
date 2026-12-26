@@ -10,6 +10,7 @@
 #include "dopesheet_internal.h"
 
 #include "draw_order.h"
+#include "edit_internal.h"
 #include "statement.h"
 
 // whether the key `key` is a key of the draw order
@@ -47,24 +48,20 @@ int reddo2d_dopesheet_ordered(const Reddo2dDopesheetCfg *args)
     return 1;
 }
 
-// The walk of a new order of the setup pose. First come its arguments, and the new place of each `slot`. Then come the
-// first and the last line that change
+// A new order of the setup pose: its arguments, and the new place of each `slot`
 typedef struct
 {
-    const Reddo2dDopesheetCfg *args;
+    const Reddo2dEditCfg *args;
     unsigned int place[REDDO2D_SLOTS];
-    unsigned int first;
-    unsigned int last;
 } OrderWalk;
 
-// The statements of one key of the draw order in the table of the keys. First come the place of the first and
-// the place after the last. Then come the first and the last line of them, 0 after the last key
+// The statements of one key of the draw order in the table of the keys. First come the place of the first and the place
+// after the last. Then comes the first line of them, 0 after the last key
 typedef struct
 {
     unsigned int from;
     unsigned int end;
     unsigned int first_line;
-    unsigned int last_line;
 } OrderKey;
 
 // The next key of the draw order from the place `from` of the keys of `skeleton`. The keys of an animation go by their
@@ -79,7 +76,7 @@ static OrderKey order_key_next(const Reddo2dSkeleton *skeleton, unsigned int fro
     }
     if (at >= skeleton->count.keys)
     {
-        return (OrderKey){at, at, 0u, 0u};
+        return (OrderKey){at, at, 0u};
     }
     // the next animation can begin with the time that this one ends with
     unsigned int last = skeleton->count.keys;
@@ -89,27 +86,15 @@ static OrderKey order_key_next(const Reddo2dSkeleton *skeleton, unsigned int fro
         const int holds = (at >= animation->first_key) && (at < (animation->first_key + animation->keys));
         last = holds ? (animation->first_key + animation->keys) : last;
     }
-    OrderKey key = {at, at, skeleton->keys[at].line, skeleton->keys[at].line};
+    OrderKey key = {at, at, skeleton->keys[at].line};
     while ((key.end < last) && (skeleton->keys[key.end].timeline == REDDO2D_TIMELINE_DRAWORDER) &&
            (skeleton->keys[key.end].time == skeleton->keys[at].time))
     {
         const unsigned int line = skeleton->keys[key.end].line;
         key.first_line = (line < key.first_line) ? line : key.first_line;
-        key.last_line = (line > key.last_line) ? line : key.last_line;
         key.end += 1u;
     }
     return key;
-}
-
-// 1 where the line `line` has a statement of the key `key`
-static int order_key_holds(const Reddo2dSkeleton *skeleton, const OrderKey *key, unsigned int line)
-{
-    int holds = 0;
-    for (unsigned int at = key->from; !holds && (at < key->end); at += 1u)
-    {
-        holds = skeleton->keys[at].line == line;
-    }
-    return holds;
 }
 
 // The statements of the key `key` of the draw order onto the text, with the moves from the new setup pose
@@ -140,7 +125,63 @@ static void order_key_put(const OrderWalk *walk, const OrderKey *key)
     draw_order_put(skeleton, order, names, slots, walk->args->out, &lines);
 }
 
-int reddo2d_dopesheet_reordered(const Reddo2dDopesheetCfg *args)
+static int order_piece_order(const void *left, const void *right)
+{
+    const unsigned int one = ((const Reddo2dSkeletonPiece *)left)->line;
+    const unsigned int other = ((const Reddo2dSkeletonPiece *)right)->line;
+    return (int)(one > other) - (int)(one < other);
+}
+
+// The lines from `first` to `last` onto the text with each `slot` statement in its new order, and their piece into
+// `piece`. 1, or 0 where a line does not read or the pool has no cell
+static int order_slots_put(const Reddo2dEditCfg *args, unsigned int first, unsigned int last,
+                           Reddo2dSkeletonPiece *piece)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    TreeSpan span = {.line = first, .last = last};
+    TreeSpans spans = {.span = &span, .count = 1u};
+    if (!tree_spans_read(args, &spans))
+    {
+        return 0;
+    }
+    StatementLine statements[REDDO2D_SLOTS] = {{NULL, 0u, 0u, 0u}};
+    // the first walk finds the statement of each `slot`, and the second one writes the lines
+    for (unsigned int pass = 0u; pass < 2u; pass += 1u)
+    {
+        unsigned int at = span.at;
+        unsigned int slot = 0u;
+        for (unsigned int number = first; number <= last; number += 1u)
+        {
+            const StatementLine line = statement_line(spans.text, span.end, at);
+            while ((slot < skeleton->count.slots) && (skeleton->slots[slot].line < number))
+            {
+                slot += 1u;
+            }
+            const int slotted = (slot < skeleton->count.slots) && (skeleton->slots[slot].line == number);
+            if (slotted && (pass == 0u))
+            {
+                statements[slot] = line;
+            }
+            else if (slotted)
+            {
+                // a `slot` that moves lies between the first and the last of them, and so does the one in its place
+                const StatementLine moved = statements[args->order_read[slot]];
+                (void)mmgr_line_put_n(args->out, moved.text, moved.length);
+                mmgr_line_ch(args->out, '\n');
+            }
+            else if (pass != 0u)
+            {
+                (void)mmgr_line_put_n(args->out, spans.text + at, line.next - at);
+            }
+            at = line.next;
+        }
+    }
+    g_platform_guard->buf_release(spans.text, args->owner);
+    piece->bytes = args->out->at - piece->from;
+    return 1;
+}
+
+int reddo2d_edit_slots_ordered(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const unsigned int slots = skeleton->count.slots;
@@ -148,75 +189,60 @@ int reddo2d_dopesheet_reordered(const Reddo2dDopesheetCfg *args)
     {
         return 0;
     }
-    // each line of a statement in its place, and of the `slot` that goes there
-    OrderWalk walk = {.args = args, .first = REDDO2D_NONE, .last = 0u};
+    OrderWalk walk = {.args = args};
+    unsigned int first = REDDO2D_NONE;
+    unsigned int last = 0u;
     for (unsigned int place = 0u; place < slots; place += 1u)
     {
         walk.place[args->order_read[place]] = place;
         const unsigned int line = skeleton->slots[place].line;
         const int moves = args->order_read[place] != place;
-        walk.first = (moves && (line < walk.first)) ? line : walk.first;
-        walk.last = (moves && (line > walk.last)) ? line : walk.last;
+        first = (moves && (line < first)) ? line : first;
+        last = (moves && (line > last)) ? line : last;
     }
-    if (walk.first == REDDO2D_NONE)
+    if (first == REDDO2D_NONE)
     {
         return 0;
     }
+    unsigned int count = 1u;
     for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
     {
-        const int hit = skeleton->keys[at].timeline == REDDO2D_TIMELINE_DRAWORDER;
-        walk.last = (hit && (skeleton->keys[at].line > walk.last)) ? skeleton->keys[at].line : walk.last;
+        count += (skeleton->keys[at].timeline == REDDO2D_TIMELINE_DRAWORDER) ? 1u : 0u;
     }
-    // the place of the first byte of each `slot` statement, and its bytes with no line end
-    StatementLine statements[REDDO2D_SLOTS];
-    unsigned int slot_at = 0u;
-    unsigned int at = 0u;
-    for (unsigned int number = 1u; (at < args->length) && (slot_at < slots); number += 1u)
-    {
-        const StatementLine line = statement_line(args->text, args->length, at);
-        if (number == skeleton->slots[slot_at].line)
-        {
-            statements[slot_at] = line;
-            slot_at += 1u;
-        }
-        at = line.next;
-    }
-    if (slot_at < slots)
+    Reddo2dSkeletonPiece *const pieces =
+        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dSkeletonPiece), args->owner);
+    if (pieces == NULL)
     {
         return 0;
     }
-    // The read gives the slots and the keys of the draw order in the order of their lines. Thus one pass meets each of
-    // them
-    OrderKey key = order_key_next(skeleton, 0u);
-    slot_at = 0u;
-    at = 0u;
-    for (unsigned int number = 1u; (at < args->length) && (number <= walk.last); number += 1u)
+    pieces[0] = (Reddo2dSkeletonPiece){.line = first, .out = (last - first) + 1u, .from = args->out->at};
+    int made = order_slots_put(args, first, last, &pieces[0]);
+    unsigned int put = 1u;
+    // the first statement of a key takes the new moves, and each other one goes
+    for (OrderKey key = order_key_next(skeleton, 0u); made && (key.end != key.from);
+         key = order_key_next(skeleton, key.end))
     {
-        const StatementLine line = statement_line(args->text, args->length, at);
-        while ((key.end != key.from) && (key.last_line < number))
+        for (unsigned int at = key.from; at < key.end; at += 1u)
         {
-            key = order_key_next(skeleton, key.end);
+            const unsigned int line = skeleton->keys[at].line;
+            pieces[put] = (Reddo2dSkeletonPiece){.line = line, .out = 1u, .from = args->out->at};
+            if (line == key.first_line)
+            {
+                order_key_put(&walk, &key);
+            }
+            pieces[put].bytes = args->out->at - pieces[put].from;
+            put += 1u;
         }
-        const int keyed = order_key_holds(skeleton, &key, number);
-        const int slotted = (slot_at < slots) && (skeleton->slots[slot_at].line == number);
-        if (slotted && (number >= walk.first))
-        {
-            const StatementLine moved = statements[args->order_read[slot_at]];
-            (void)mmgr_line_put_n(args->out, moved.text, moved.length);
-            mmgr_line_ch(args->out, '\n');
-        }
-        else if (keyed && (number == key.first_line))
-        {
-            order_key_put(&walk, &key);
-        }
-        else if (!keyed && (number >= walk.first))
-        {
-            (void)mmgr_line_put_n(args->out, args->text + at, line.next - at);
-        }
-        slot_at += slotted ? 1u : 0u;
-        at = line.next;
     }
-    args->lines_out[0] = walk.first;
-    args->lines_out[1] = walk.last + 1u;
-    return mmgr_line_ok(args->out) != EMBED_FALSE;
+    made = made && (statement_sorted(pieces, put, sizeof(Reddo2dSkeletonPiece), order_piece_order, args->owner) !=
+                    REDDO2D_NONE);
+    for (unsigned int at = 0u; made && (at < put); at += 1u)
+    {
+        made = platform_array_appended(args->pieces_out, &pieces[at]);
+    }
+    g_platform_guard->buf_release(pieces, args->owner);
+    *args->lines_out = first;
+    args->places_out[0] = first;
+    args->places_out[1] = last + 1u;
+    return made && (mmgr_line_ok(args->out) != EMBED_FALSE);
 }

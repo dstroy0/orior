@@ -70,6 +70,10 @@ void skeleton_call_adjust_skeleton_used_used(const void *call, const Reddo2dSkel
 // under that bone
 void skeleton_call_bone_pressed(const SkeletonCallCfg *args);
 void skeleton_call_bone_pressed_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
+// The press of Create in `skeleton` with slots selected. The first run gives the slots the chains of a new bone under
+// the first selected bone, and the next one makes the bone. The read has no bone where no selected bone takes one
+void skeleton_call_bone_slotted(const SkeletonCallCfg *args);
+void skeleton_call_bone_slotted_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
 // the bone of the press drawn from its press to the pointer in `skeleton`
 void skeleton_call_bone_drawn(const SkeletonCallCfg *args);
 void skeleton_call_bone_drawn_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);

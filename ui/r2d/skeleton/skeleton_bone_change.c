@@ -65,17 +65,6 @@ void r2d_skeleton_bone_change_grown(const R2dSkeletonBoneChangeCfg *args)
     r2d_skeleton_bone_change_made(&tip);
 }
 
-// The run of a change that gives slots new chains begun. Each record names two slots at most, and a chain is under
-// REDDO2D_CHAIN_BYTES
-static int bone_change_slots_begun(const R2dSkeletonBoneChangeCfg *args, VerbaLinea *out)
-{
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    const size_t names = (size_t)skeleton->count.slots + skeleton->count.constraints + skeleton->count.keys +
-                         (2u * (size_t)skeleton->count.attachments);
-    return bone_change_begun(args->run, (size_t)args->run->length + (names * REDDO2D_CHAIN_BYTES) + BONE_CHANGE_ADDS,
-                             out);
-}
-
 // The nodes of the arguments under the bone `parent`, by the call `edit` of the tree onto the run. `way` is what its
 // pieces do. The new chains go into `names_out`. 1, or 0 for no change
 static int bone_change_parented(const R2dSkeletonBoneChangeCfg *args, int (*edit)(const Reddo2dEditTreeCfg *own),
@@ -88,25 +77,26 @@ static int bone_change_parented(const R2dSkeletonBoneChangeCfg *args, int (*edit
     PlatformArray *const pieces = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = args->run, .way = way);
     const int made =
         EMBED_CALL(edit, Reddo2dEditTreeCfg, .skeleton_read = args->skeleton_read, .poses = args->pose,
-                   .parent = args->parent, .lines = args->run->lines, .context = args->run->key,
+                   .parent = args->parent, .lead = args->slot, .lines = args->run->lines, .context = args->run->key,
                    .nodes_read = args->nodes_read, .names_out = args->names_out, .nodes = args->count,
                    .out = &lines.line, .places_out = places, .pieces_out = pieces, .owner = args->run->owner);
     return EMBED_CALL(r2d_skeleton_run.filled, R2dSkeletonRunCfg, .run = args->run, .text_out = &lines, .made = made);
 }
 
-void r2d_skeleton_bone_change_slots_parented(const R2dSkeletonBoneChangeCfg *args)
+// The slots with a bit in `slot_picks_read` with new chains by the call `edit` of the tree. The bone that each `slot`
+// had goes into `rode_out`. The chain after those of the slots goes into `name_out`, NULL for none. 1, or 0 for no
+// change
+static int bone_change_slots_moved(const R2dSkeletonBoneChangeCfg *args, int (*edit)(const Reddo2dEditTreeCfg *own))
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     unsigned int nodes[REDDO2D_SLOTS];
     char (*const chains)[REDDO2D_CHAIN_BYTES] =
-        g_platform_guard->temporary_buf_alloc((size_t)REDDO2D_SLOTS * REDDO2D_CHAIN_BYTES, args->run->owner);
-    if ((chains == NULL) || (args->slot >= skeleton->count.slots))
+        (args->slot < skeleton->count.slots) ? g_platform_guard->temporary_buf_alloc(
+                                                   (size_t)(REDDO2D_SLOTS + 1u) * REDDO2D_CHAIN_BYTES, args->run->owner)
+                                             : NULL;
+    if (chains == NULL)
     {
-        if (chains != NULL)
-        {
-            g_platform_guard->buf_release(chains, args->run->owner);
-        }
-        return;
+        return 0;
     }
     R2dSkeletonBoneChangeCfg own = *args;
     own.parent = args->bone;
@@ -119,9 +109,25 @@ void r2d_skeleton_bone_change_slots_parented(const R2dSkeletonBoneChangeCfg *arg
         nodes[own.count] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, slot);
         own.count += (((args->slot_picks_read[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL) ? 1u : 0u;
     }
-    const int made = bone_change_parented(&own, reddo2d_edit_tree.parented, REDDO2D_PIECES_RENAME);
+    const int made = bone_change_parented(&own, edit, REDDO2D_PIECES_RENAME);
+    if (made && (args->name_out != NULL))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->name_out, .src = chains[own.count],
+                   .bytes = REDDO2D_CHAIN_BYTES);
+    }
     args->run->line = made ? skeleton->slots[args->slot].line : 0u;
     g_platform_guard->buf_release(chains, args->run->owner);
+    return made;
+}
+
+void r2d_skeleton_bone_change_slots_parented(const R2dSkeletonBoneChangeCfg *args)
+{
+    (void)bone_change_slots_moved(args, reddo2d_edit_tree.parented);
+}
+
+int r2d_skeleton_bone_change_boned(const R2dSkeletonBoneChangeCfg *args)
+{
+    return bone_change_slots_moved(args, reddo2d_edit_tree.boned);
 }
 
 int r2d_skeleton_bone_change_slots_picked(const R2dSkeletonBoneChangeCfg *args)
@@ -140,25 +146,15 @@ int r2d_skeleton_bone_change_slots_picked(const R2dSkeletonBoneChangeCfg *args)
 int r2d_skeleton_bone_change_slotted(const R2dSkeletonBoneChangeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    VerbaLinea out;
-    if (!bone_change_slots_begun(args, &out))
-    {
-        return 0;
-    }
-    unsigned int places[2] = {0u, 0u};
-    unsigned int line = 0u;
-    const int made = EMBED_CALL(reddo2d_edit_bone.slotted, Reddo2dEditCfg, .skeleton_read = skeleton,
-                                .bone = args->bone, .slot = args->slot, .vertex_picks = args->slot_picks_read,
-                                .text = args->run->text, .length = bone_change_length(args->run), .out = &out,
-                                .places_out = places, .lines_out = &line, .owner = args->run->owner);
-    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    const Reddo2dEditCfg values = {.skeleton_read = skeleton, .bone = args->bone, .name_read = args->name_out};
+    const int made = EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = args->run,
+                                .way = REDDO2D_PIECES_COME, .edit = reddo2d_edit_bone.named, .values_read = &values);
+    for (unsigned int slot = 0u; made && (slot < skeleton->count.slots); slot += 1u)
     {
         // the new bone moves each bone after it one place on in the table
-        const unsigned int rode = skeleton->slots[slot].bone;
-        args->rode_out[slot] = rode + ((skeleton->bones[rode].line >= line) ? 1u : 0u);
+        const unsigned int rode = args->rode_out[slot];
+        args->rode_out[slot] = rode + ((skeleton->bones[rode].line >= args->run->line) ? 1u : 0u);
     }
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
-               .line = made ? line : 0u);
     return made;
 }
 

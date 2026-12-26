@@ -250,11 +250,6 @@ int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args);
 // `slot` that moves. The answer is 1, or 0 where the order does not hold each `slot` once or a room is full
 // (dopesheet_order.c)
 int reddo2d_dopesheet_ordered(const Reddo2dDopesheetCfg *args);
-// The draw order `order_read` given to the setup pose of `skeleton_read`. The `length` bytes at `text` are the text of
-// the skeleton. The `slot` statements take their new order on the same lines, and each key of the draw order keeps its
-// order. The changed lines go onto `out` as one run, and `lines_out` takes its lines, as `tinted` gives them. The
-// answer is 1, or 0 where the order is not new, does not hold each `slot` once, or has no room (dopesheet_order.c)
-int reddo2d_dopesheet_reordered(const Reddo2dDopesheetCfg *args);
 // A key of the event `event` of `skeleton_read`, at the frame `frame` of the animation `animation`. `amounts_read` has
 // the values of the key at the places REDDO2D_EVENT_INT to REDDO2D_EVENT_BALANCE, and `string_read` its string,
 // `string_length` bytes. The key holds each of them, the volume and the balance only for an event with an audio path.
@@ -458,12 +453,11 @@ typedef struct
     int (*faded)(const Reddo2dDopesheetCfg *args);
     int (*tinted)(const Reddo2dDopesheetCfg *args);
     int (*ordered)(const Reddo2dDopesheetCfg *args);
-    int (*reordered)(const Reddo2dDopesheetCfg *args);
     int (*evented)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, taken, written, tool, keyed, valued, handled, curved, shaped, pasted, onto,
                    offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted, ordered,
-                   reordered, evented);
+                   evented);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
 
@@ -487,7 +481,6 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .faded = reddo2d_dopesheet_faded,
     .tinted = reddo2d_dopesheet_tinted,
     .ordered = reddo2d_dopesheet_ordered,
-    .reordered = reddo2d_dopesheet_reordered,
     .evented = reddo2d_dopesheet_evented,
 };
 

@@ -10,7 +10,6 @@
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/text/text.h"
-#include "skeleton_slot_order.h"
 #include "skeleton_sorted.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -528,21 +527,16 @@ void r2d_skeleton_change_slotted(const Reddo2dSkeleton *skeleton, void *context)
 void r2d_skeleton_change_drawn(const Reddo2dSkeleton *skeleton, void *context)
 {
     R2dSkeletonChangeDrawn *const change = (R2dSkeletonChangeDrawn *)context;
-    // the last line can have no line end, and each `slot` statement takes one
-    const size_t room = (size_t)change->run.length +
-                        EMBED_CALL(r2d_skeleton_slot_order.room, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton) +
-                        1u;
-    VerbaLinea out;
-    if ((skeleton->count.slots != change->slots) || !change_begun(&change->run, room, &out))
+    if (skeleton->count.slots != change->slots)
     {
         return;
     }
-    unsigned int places[2] = {0u, 0u};
-    const int made = EMBED_CALL(reddo2d_dopesheet.reordered, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
-                                .order_read = change->order, .text = change->run.text,
-                                .length = change_length(&change->run), .out = &out, .lines_out = places);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places, .bytes = out.at,
-               .line = made ? change->line : 0u);
+    const Reddo2dEditCfg values = {.skeleton_read = skeleton, .order_read = change->order};
+    if (EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = &change->run, .way = REDDO2D_PIECES_ORDER,
+                   .edit = reddo2d_edit_slots.ordered, .values_read = &values))
+    {
+        change->run.line = change->line;
+    }
 }
 
 void r2d_skeleton_change_stated(const EachTextLengthCfg *args)
