@@ -18304,93 +18304,22 @@ static int skeleton_editor_link_held(void)
 static unsigned int skeleton_editor_properties(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    const int skinned = editor->skin != REDDO2D_NONE;
-    // The selected attachment of the viewport shows its properties before each pick of the tree. A mesh and a region
-    // show those of their row
-    if ((editor->shape != 0u) && !skeleton_editor_mesh_shaped() && (editor->shape_type != REDDO2D_ATTACHMENT_REGION))
-    {
-        const unsigned int polygon = (editor->shape_type == REDDO2D_ATTACHMENT_CLIPPING)
-                                         ? R2D_SKELETON_PROPERTIES_CLIPPING
-                                         : R2D_SKELETON_PROPERTIES_BOUNDINGBOX;
-        return (editor->shape_type == REDDO2D_ATTACHMENT_PATH) ? R2D_SKELETON_PROPERTIES_PATH : polygon;
-    }
-    // Add to Skin takes the active skin, and Remove the skins of the rows of the pick
-    const int held = skeleton_editor_link_held();
-    if (folder_picked())
-    {
-        // a folder takes the new records of its group
-        static const unsigned int s_folders[REDDO2D_TREE_KINDS] = {
-            [REDDO2D_TREE_SKIN] = R2D_SKELETON_PROPERTIES_SKINS,
-            [REDDO2D_TREE_EVENT] = R2D_SKELETON_PROPERTIES_EVENTS,
-            [REDDO2D_TREE_ANIMATION] = R2D_SKELETON_PROPERTIES_ANIMATIONS};
-        const unsigned int records = editor->tree[editor->folder_row].records;
-        // Reset of a folder of constraints is an edit of setup mode
-        return ((records == REDDO2D_TREE_CONSTRAINT) && (editor->mode == R2D_SKELETON_EDITOR_SETUP))
-                   ? R2D_SKELETON_PROPERTIES_CONSTRAINTS
-                   : s_folders[records % REDDO2D_TREE_KINDS];
-    }
-    if (editor->group_picked == REDDO2D_TREE_SKINS)
-    {
-        return R2D_SKELETON_PROPERTIES_SKINS;
-    }
-    if (editor->group_picked == REDDO2D_TREE_EVENTS)
-    {
-        return R2D_SKELETON_PROPERTIES_EVENTS;
-    }
-    if (editor->group_picked == REDDO2D_TREE_ANIMATIONS)
-    {
-        return R2D_SKELETON_PROPERTIES_ANIMATIONS;
-    }
-    if (editor->group_picked == REDDO2D_TREE_CONSTRAINTS)
-    {
-        const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
-        return setup ? R2D_SKELETON_PROPERTIES_CONSTRAINTS : R2D_SKELETON_PROPERTIES_NONE;
-    }
-    if (skeleton_editor_files_offered())
-    {
-        return R2D_SKELETON_PROPERTIES_FILES;
-    }
-    if (editor->file_row < editor->rows)
-    {
-        const int sound = editor->tree[editor->file_row].kind == REDDO2D_TREE_SOUND;
-        const unsigned int image =
-            skeleton_editor_image_parents() ? R2D_SKELETON_PROPERTIES_IMAGE : R2D_SKELETON_PROPERTIES_NONE;
-        return sound ? R2D_SKELETON_PROPERTIES_SOUND : image;
-    }
-    if (editor->event_picked != REDDO2D_NONE)
-    {
-        return R2D_SKELETON_PROPERTIES_NONE;
-    }
-    if (editor->slot_picked != REDDO2D_NONE)
-    {
-        return R2D_SKELETON_PROPERTIES_SLOT;
-    }
-    if (!editor->skin_adding && skeleton_editor_animation_led())
-    {
-        return R2D_SKELETON_PROPERTIES_ANIMATION;
-    }
-    // Add to Skin stays while its mode is on
-    if ((editor->skin_row != REDDO2D_NONE) && !editor->skin_adding)
-    {
-        return R2D_SKELETON_PROPERTIES_SKIN;
-    }
-    if (!editor->skin_adding && skeleton_editor_parent_shown())
-    {
-        return R2D_SKELETON_PROPERTIES_ATTACHMENT;
-    }
-    if (!editor->skin_adding && (skeleton_editor_mesh_offered() != R2D_SKELETON_MESH_NONE))
-    {
-        return R2D_SKELETON_PROPERTIES_MESH;
-    }
-    if (skinned && (editor->skin_adding || (held && !editor->link_under)))
-    {
-        return R2D_SKELETON_PROPERTIES_LINK;
-    }
-    if (held && editor->link_under)
-    {
-        return R2D_SKELETON_PROPERTIES_UNLINK;
-    }
-    return skeleton_editor_new_offered() ? R2D_SKELETON_PROPERTIES_BONE : R2D_SKELETON_PROPERTIES_NONE;
+    const int foldered = folder_picked();
+    const int filed = editor->file_row < editor->rows;
+    return EMBED_CALL(
+        r2d_skeleton_properties.shown, R2dSkeletonPropertiesCfg, .setup = editor->mode == R2D_SKELETON_EDITOR_SETUP,
+        .shaped = (editor->shape != 0u) && !skeleton_editor_mesh_shaped() &&
+                  (editor->shape_type != REDDO2D_ATTACHMENT_REGION),
+        .shape_type = editor->shape_type, .foldered = foldered,
+        .records = foldered ? editor->tree[editor->folder_row].records : 0u, .group = editor->group_picked,
+        .files = skeleton_editor_files_offered(), .filed = filed,
+        .sound = filed && (editor->tree[editor->file_row].kind == REDDO2D_TREE_SOUND),
+        .parents_image = skeleton_editor_image_parents(), .event = editor->event_picked != REDDO2D_NONE,
+        .slot = editor->slot_picked != REDDO2D_NONE, .adding = editor->skin_adding,
+        .animation = skeleton_editor_animation_led(), .skin = editor->skin_row != REDDO2D_NONE,
+        .parents = skeleton_editor_parent_shown(), .meshed = skeleton_editor_mesh_offered() != R2D_SKELETON_MESH_NONE,
+        .skinned = editor->skin != REDDO2D_NONE, .linked = skeleton_editor_link_held(), .under = editor->link_under,
+        .bone = skeleton_editor_new_offered());
 }
 
 static unsigned int skeleton_editor_picked_row(void)

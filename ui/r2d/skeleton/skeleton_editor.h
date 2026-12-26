@@ -61,6 +61,7 @@
 #include "skeleton_key_put.h"
 #include "skeleton_list.h"
 #include "skeleton_number.h"
+#include "skeleton_properties.h"
 #include "skeleton_replace.h"
 #include "skeleton_sheet_key.h"
 #include "skeleton_sheet_row.h"
@@ -645,34 +646,6 @@ typedef struct
 #define R2D_SKELETON_TREE_CLIP_NONE 0u
 #define R2D_SKELETON_TREE_CLIP_OFF 1u
 #define R2D_SKELETON_TREE_CLIP_ON 2u
-
-// The properties under the tree, as the selection gives them: none, those of a path, those of the group Skins, and
-// those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin. Set
-// Parent of an attachment follows, those of a `boundingbox` and of a clip, and those of a bone. Last is Mesh of a
-// region or of a mesh while no skin is active
-#define R2D_SKELETON_PROPERTIES_NONE 0u
-#define R2D_SKELETON_PROPERTIES_PATH 1u
-#define R2D_SKELETON_PROPERTIES_SKINS 2u
-#define R2D_SKELETON_PROPERTIES_SLOT 3u
-#define R2D_SKELETON_PROPERTIES_LINK 4u
-#define R2D_SKELETON_PROPERTIES_UNLINK 5u
-#define R2D_SKELETON_PROPERTIES_SKIN 6u
-#define R2D_SKELETON_PROPERTIES_ATTACHMENT 7u
-#define R2D_SKELETON_PROPERTIES_BOUNDINGBOX 8u
-#define R2D_SKELETON_PROPERTIES_CLIPPING 9u
-#define R2D_SKELETON_PROPERTIES_BONE 10u
-#define R2D_SKELETON_PROPERTIES_MESH 11u
-#define R2D_SKELETON_PROPERTIES_EVENTS 12u
-#define R2D_SKELETON_PROPERTIES_CONSTRAINTS 13u
-// Clean Up and `Layered` of an animation
-#define R2D_SKELETON_PROPERTIES_ANIMATION 14u
-// New Animation of the group Animations
-#define R2D_SKELETON_PROPERTIES_ANIMATIONS 15u
-// Refresh and Browse of the groups Images and Audio, and New Event of a file under Audio
-#define R2D_SKELETON_PROPERTIES_FILES 16u
-#define R2D_SKELETON_PROPERTIES_SOUND 17u
-// Set Parent of a file under Images, in setup mode
-#define R2D_SKELETON_PROPERTIES_IMAGE 18u
 
 // The words of Edit Mesh of Spine in their order. Modify, Create and Delete are its tools. New, Reset, Generate and
 // Trace follow, and then the options. Each option is a bit in the order of its word
