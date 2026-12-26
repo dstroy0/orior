@@ -58,7 +58,8 @@ unsigned int skeleton_call_tree_row_one(const SkeletonCallCfg *args)
     const unsigned int row = skeleton_call_tree_row_lined(
         &(SkeletonCallCfg){.state = args->state, .kinds = R2D_SKELETON_TREE_KINDS_RECORDS, .line_u64 = line});
     // the cursor stands on the active animation while nothing is the selection
-    const int active = args->state->picked->deselected && (row < args->state->tree->rows) && (args->state->tree->tree[row].kind == REDDO2D_TREE_ANIMATION);
+    const int active = args->state->picked->deselected && (row < args->state->tree->rows) &&
+                       (args->state->tree->tree[row].kind == REDDO2D_TREE_ANIMATION);
     return active ? args->state->tree->rows : row;
 }
 
@@ -180,11 +181,12 @@ void skeleton_call_link_text_read(const SkeletonCallCfg *args)
     // a text of a view is under REDDO2D_FILE_BYTES and fits an unsigned int
     read->text = args->args->text;
     read->length = (unsigned int)args->args->length;
-    (void)EMBED_CALL(
-        r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text, .length = args->args->length,
+    skeleton_text_read(&(SkeletonTextCfg){
+        .key = args->state->editor->key,
+        .text = args->args->text,
+        .length = args->args->length,
         .use = skeleton_text_use,
-        .context = &(SkeletonTextUse){skeleton_call_link_put_used, &(SkeletonCallCfg){.state = args->state}, read},
-        .owner = g_skeleton_owner);
+        .context = &(SkeletonTextUse){skeleton_call_link_put_used, &(SkeletonCallCfg){.state = args->state}, read}});
 }
 
 void skeleton_call_link_text_read_used(const EachTextLengthCfg *args)
@@ -200,9 +202,9 @@ void skeleton_call_link_text_read_used(const EachTextLengthCfg *args)
 void skeleton_call_link_skins_read(const SkeletonCallCfg *args)
 {
     const int bone = args->state->picked->link_kind == REDDO2D_TREE_BONE;
-    *(unsigned long long *)args->context =
-        EMBED_CALL(reddo2d_skeleton_line.skins, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton,
-                   .kind = bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, .place = args->state->picked->link_place);
+    *(unsigned long long *)args->context = EMBED_CALL(
+        reddo2d_skeleton_line.skins, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton,
+        .kind = bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, .place = args->state->picked->link_place);
 }
 
 void skeleton_call_link_skins_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
@@ -219,14 +221,16 @@ void skeleton_call_parent_made(const SkeletonCallCfg *args)
     const int renewed = read->row == REDDO2D_NONE;
     const unsigned int target = renewed ? REDDO2D_NONE : args->state->tree->tree_places[read->row];
     // the row is of the last read of the tree, and an edit of the text can move its record
-    const int stays = renewed || ((target < args->skeleton->count.attachments) &&
-                                  (args->skeleton->attachments[target].line == args->state->tree->tree[read->row].line));
+    const int stays =
+        renewed || ((target < args->skeleton->count.attachments) &&
+                    (args->skeleton->attachments[target].line == args->state->tree->tree[read->row].line));
     if (stays)
     {
         EMBED_CALL(r2d_skeleton_attachment_change.parented, R2dSkeletonAttachmentChangeCfg,
                    .skeleton_read = args->skeleton, .run = &read->run, .line = read->line,
                    .skin = skeleton_read_skin_of(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton}),
-                   .target = target, .copies = !renewed && (args->state->tree->tree[read->row].kind == REDDO2D_TREE_ATTACHMENT));
+                   .target = target,
+                   .copies = !renewed && (args->state->tree->tree[read->row].kind == REDDO2D_TREE_ATTACHMENT));
     }
 }
 
@@ -344,9 +348,10 @@ int skeleton_call_rows_held_called(const SkeletonCallCfg *args)
     {
         return 0;
     }
-    const unsigned int kind = graph ? args->state->graph->graph[args->args_read->at].kind : args->state->dopesheet->sheet[args->args_read->at].kind;
-    const unsigned int target =
-        graph ? args->state->graph->graph[args->args_read->at].target : args->state->dopesheet->sheet[args->args_read->at].target;
+    const unsigned int kind = graph ? args->state->graph->graph[args->args_read->at].kind
+                                    : args->state->dopesheet->sheet[args->args_read->at].kind;
+    const unsigned int target = graph ? args->state->graph->graph[args->args_read->at].target
+                                      : args->state->dopesheet->sheet[args->args_read->at].target;
     const int bone = (kind == REDDO2D_DOPESHEET_RECORD) && (REDDO2D_SKELETON_KIND(target) == REDDO2D_SKELETON_BONE);
     args->owns->row_sets->held = bone ? target : REDDO2D_NONE;
     args->owns->row_sets->held_line = graph ? args->state->graph->graph[args->args_read->at].item

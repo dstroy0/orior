@@ -65,8 +65,8 @@ int skeleton_call_graph_grabbed_called(const SkeletonCallCfg *args)
     const R2dSkeletonTake *const take =
         skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     drag->count = EMBED_CALL(r2d_skeleton_curve_drag.kept, R2dSkeletonCurveDragCfg, .rows = args->state->graph->graph,
-                             .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys, .take_read = take,
-                             .curves_out = drag->curves);
+                             .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys,
+                             .take_read = take, .curves_out = drag->curves);
     skeleton_work_curve_drag_begun(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .take = take, .args = args->args_read});
     drag->copies = args->args_read->copies;
@@ -97,7 +97,8 @@ int skeleton_call_graph_edged_called(const SkeletonCallCfg *args)
     // the box of the selected keys of the curves on show, from its first frame to its last
     float ends[2] = {0.0f, 0.0f};
     const int boxed = EMBED_CALL(r2d_skeleton_plot.ends, R2dSkeletonPlotCfg, .rows = args->state->graph->graph,
-                                 .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys, .box_out = ends);
+                                 .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys,
+                                 .box_out = ends);
     if ((args->args_read->at > 1u) || !boxed ||
         !skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
     {
@@ -119,7 +120,9 @@ int skeleton_call_graph_edged_called(const SkeletonCallCfg *args)
 unsigned int skeleton_call_animation_row_led(const SkeletonCallCfg *args)
 {
     const unsigned int row = skeleton_call_tree_row_one(args);
-    return ((row < args->state->tree->rows) && (args->state->tree->tree[row].kind == REDDO2D_TREE_ANIMATION)) ? row : args->state->tree->rows;
+    return ((row < args->state->tree->rows) && (args->state->tree->tree[row].kind == REDDO2D_TREE_ANIMATION))
+               ? row
+               : args->state->tree->rows;
 }
 
 int skeleton_call_animation_led(const SkeletonCallCfg *args)
@@ -158,12 +161,14 @@ void skeleton_call_keys_body_taken_used(const void *call, const Reddo2dSkeleton 
 void skeleton_call_keys_text_taken(const SkeletonCallCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text, .length = args->args->length,
-                     .use = skeleton_text_use,
-                     .context = &(SkeletonTextUse){skeleton_call_keys_body_taken_used,
-                                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   (void *)args->args},
-                     .owner = g_skeleton_owner);
+    skeleton_text_read(
+        &(SkeletonTextCfg){.key = args->state->editor->key,
+                           .text = args->args->text,
+                           .length = args->args->length,
+                           .use = skeleton_text_use,
+                           .context = &(SkeletonTextUse){skeleton_call_keys_body_taken_used,
+                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                                         (void *)args->args}});
 }
 
 void skeleton_call_keys_text_taken_used(const EachTextLengthCfg *args)

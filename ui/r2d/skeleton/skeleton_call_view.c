@@ -67,12 +67,14 @@ void skeleton_call_adjust_skeleton_used_used(const void *call, const Reddo2dSkel
 void skeleton_call_adjust_text_read(const SkeletonCallCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text, .length = args->args->length,
-                     .use = skeleton_text_use,
-                     .context = &(SkeletonTextUse){skeleton_call_adjust_skeleton_used_used,
-                                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   (void *)args->args},
-                     .owner = g_skeleton_owner);
+    skeleton_text_read(
+        &(SkeletonTextCfg){.key = args->state->editor->key,
+                           .text = args->args->text,
+                           .length = args->args->length,
+                           .use = skeleton_text_use,
+                           .context = &(SkeletonTextUse){skeleton_call_adjust_skeleton_used_used,
+                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                                         (void *)args->args}});
 }
 
 void skeleton_call_adjust_text_read_used(const EachTextLengthCfg *args)
@@ -108,15 +110,16 @@ int skeleton_call_clip_copied_called(const SkeletonCallCfg *args)
 void skeleton_call_clip_put(const SkeletonCallCfg *args)
 {
     ClipPasteRead *const read = (ClipPasteRead *)args->context;
-    unsigned int alone[2] = {skeleton_read_sheet_record_found(&(SkeletonReadCfg){
-                                 .state = args->state, .skeleton = args->skeleton, .name = args->state->dopesheet->sheet_selected}),
-                             REDDO2D_NONE};
+    unsigned int alone[2] = {
+        skeleton_read_sheet_record_found(&(SkeletonReadCfg){
+            .state = args->state, .skeleton = args->skeleton, .name = args->state->dopesheet->sheet_selected}),
+        REDDO2D_NONE};
     // the attachment is of a kind after that of its `slot`, and thus the two are in order
     const unsigned int held = (alone[0] != REDDO2D_NONE) ? 1u : 0u;
-    alone[held] =
-        skeleton_read_attachment_held(&(SkeletonReadCfg){.state = args->state})
-            ? skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = args->state->picked->attachment_row})
-            : REDDO2D_NONE;
+    alone[held] = skeleton_read_attachment_held(&(SkeletonReadCfg){.state = args->state})
+                      ? skeleton_read_tree_row_node(
+                            &(SkeletonReadCfg){.state = args->state, .row = args->state->picked->attachment_row})
+                      : REDDO2D_NONE;
     const unsigned int count = held + ((alone[held] != REDDO2D_NONE) ? 1u : 0u);
     const int several = read->count > 1u;
     read->made =
@@ -193,12 +196,13 @@ unsigned long long skeleton_call_deadline_ms_called(const SkeletonCallCfg *args)
 {
     (void)args->args_read;
     const SkeletonEditor *const editor = args->state->editor;
-    const int plays =
-        (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->playing != 0) && (args->state->play->span.frames != 0u);
+    const int plays = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->playing != 0) &&
+                      (args->state->play->span.frames != 0u);
     // the poses between two frames come before the next frame
     const int between = plays && skeleton_read_playback_between(&(SkeletonReadCfg){.state = args->state}) &&
                         (args->state->playback->next_ms < args->state->play->due_ms);
-    const unsigned long long played = plays ? (between ? args->state->playback->next_ms : args->state->play->due_ms) : 0ULL;
+    const unsigned long long played =
+        plays ? (between ? args->state->playback->next_ms : args->state->play->due_ms) : 0ULL;
     const unsigned long long previewed = skeleton_read_preview_deadline(&(SkeletonReadCfg){.state = args->state});
     // the sounds of a play that stopped end at once, and the time 1 is long past
     const int sounds = !plays && EMBED_CALL(r2d_skeleton_audio.sounding, R2dSkeletonAudioCfg, .event = 0u);
@@ -220,13 +224,16 @@ const R2dSkeletonPosition *skeleton_call_positions(const SkeletonCallCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     DocumentMarks marks;
     const int placed = (editor->key[0] != '\0') && document_marks(editor->key, &marks);
-    const int shows = placed && args->state->viewport->framed && !args->state->play->playing && (args->state->shape->shape != 0u) &&
-                      (args->state->shape->shape_type == REDDO2D_ATTACHMENT_PATH);
-    const unsigned long long seen[POSITION_MARKS] = {
-        shows ? 1ULL : 0ULL, shows ? marks.serial : 0ULL,
-        editor->mode,        skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
-        args->state->shape->shape,       args->state->skins->serial,
-        args->state->viewport->pose_serial, args->state->play->span.frames};
+    const int shows = placed && args->state->viewport->framed && !args->state->play->playing &&
+                      (args->state->shape->shape != 0u) && (args->state->shape->shape_type == REDDO2D_ATTACHMENT_PATH);
+    const unsigned long long seen[POSITION_MARKS] = {shows ? 1ULL : 0ULL,
+                                                     shows ? marks.serial : 0ULL,
+                                                     editor->mode,
+                                                     skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
+                                                     args->state->shape->shape,
+                                                     args->state->skins->serial,
+                                                     args->state->viewport->pose_serial,
+                                                     args->state->play->span.frames};
     if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->owns->position->marks, .bytes = sizeof(seen)) !=
         0)
     {
@@ -280,20 +287,23 @@ unsigned int skeleton_call_properties(const SkeletonCallCfg *args)
     const int filed = args->state->picked->file_row < args->state->tree->rows;
     return EMBED_CALL(
         r2d_skeleton_properties.shown, R2dSkeletonPropertiesCfg, .setup = editor->mode == R2D_SKELETON_EDITOR_SETUP,
-        .shaped = (args->state->shape->shape != 0u) && !skeleton_read_mesh_shaped(&(SkeletonReadCfg){.state = args->state}) &&
+        .shaped = (args->state->shape->shape != 0u) &&
+                  !skeleton_read_mesh_shaped(&(SkeletonReadCfg){.state = args->state}) &&
                   (args->state->shape->shape_type != REDDO2D_ATTACHMENT_REGION),
         .shape_type = args->state->shape->shape_type, .foldered = foldered,
-        .records = foldered ? args->state->tree->tree[args->state->picked->folder_row].records : 0u, .group = args->state->picked->group_picked,
+        .records = foldered ? args->state->tree->tree[args->state->picked->folder_row].records : 0u,
+        .group = args->state->picked->group_picked,
         .files = skeleton_read_files_offered(&(SkeletonReadCfg){.state = args->state}), .filed = filed,
         .sound = filed && (args->state->tree->tree[args->state->picked->file_row].kind == REDDO2D_TREE_SOUND),
         .parents_image = skeleton_read_image_parents(&(SkeletonReadCfg){.state = args->state}),
-        .event = args->state->picked->event_picked != REDDO2D_NONE, .slot = args->state->picked->slot_picked != REDDO2D_NONE,
-        .adding = args->state->picked->skin_adding, .animation = skeleton_call_animation_led(args),
-        .skin = args->state->picked->skin_row != REDDO2D_NONE,
+        .event = args->state->picked->event_picked != REDDO2D_NONE,
+        .slot = args->state->picked->slot_picked != REDDO2D_NONE, .adding = args->state->picked->skin_adding,
+        .animation = skeleton_call_animation_led(args), .skin = args->state->picked->skin_row != REDDO2D_NONE,
         .parents = skeleton_read_parent_shown(&(SkeletonReadCfg){.state = args->state}),
         .meshed = skeleton_read_mesh_offered(&(SkeletonReadCfg){.state = args->state}) != R2D_SKELETON_MESH_NONE,
         .skinned = editor->skin != REDDO2D_NONE,
-        .linked = skeleton_read_link_held(&(SkeletonReadCfg){.state = args->state}), .under = args->state->picked->link_under,
+        .linked = skeleton_read_link_held(&(SkeletonReadCfg){.state = args->state}),
+        .under = args->state->picked->link_under,
         .bone = skeleton_read_new_offered(&(SkeletonReadCfg){.state = args->state}));
 }
 

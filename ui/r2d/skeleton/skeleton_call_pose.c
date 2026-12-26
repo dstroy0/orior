@@ -6,8 +6,8 @@
 unsigned int skeleton_call_exports_row_led(const SkeletonCallCfg *args)
 {
     const unsigned int row = skeleton_call_tree_row_one(args);
-    const int shows =
-        !args->state->picked->skin_adding && (row < args->state->tree->rows) && (args->state->tree->tree[row].exports != R2D_SKELETON_EXPORT_NONE);
+    const int shows = !args->state->picked->skin_adding && (row < args->state->tree->rows) &&
+                      (args->state->tree->tree[row].exports != R2D_SKELETON_EXPORT_NONE);
     return shows ? row : args->state->tree->rows;
 }
 
@@ -36,7 +36,8 @@ unsigned int skeleton_call_physics_mode(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     return EMBED_CALL(r2d_skeleton_physics.mode, R2dSkeletonPhysicsCfg, .state_read = args->state->physics,
-                      .animates = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u));
+                      .animates =
+                          (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u));
 }
 
 int skeleton_call_physics_shown(const SkeletonCallCfg *args)
@@ -204,12 +205,14 @@ void skeleton_call_exports_skeleton_used_used(const void *call, const Reddo2dSke
 
 void skeleton_call_exports_text_read(const SkeletonCallCfg *args)
 {
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text, .length = args->args->length,
-                     .use = skeleton_text_use,
-                     .context = &(SkeletonTextUse){skeleton_call_exports_skeleton_used_used,
-                                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   (void *)args->args},
-                     .owner = g_skeleton_owner);
+    skeleton_text_read(
+        &(SkeletonTextCfg){.key = args->state->editor->key,
+                           .text = args->args->text,
+                           .length = args->args->length,
+                           .use = skeleton_text_use,
+                           .context = &(SkeletonTextUse){skeleton_call_exports_skeleton_used_used,
+                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                                         (void *)args->args}});
 }
 
 void skeleton_call_exports_text_read_used(const EachTextLengthCfg *args)
@@ -231,9 +234,9 @@ void skeleton_call_exporter_followed(const SkeletonCallCfg *args)
     }
     const R2dSkeletonExporterShown shown = skeleton_read_exporter_shown(&(SkeletonReadCfg){.state = args->state});
     if (EMBED_CALL(r2d_skeleton_export_preview.due, R2dSkeletonExportPreviewCfg, .settings_read = shown.settings,
-                   .puts = editor->head.puts, .poses = args->state->viewport->pose_serial, .name = args->state->play->span.name,
-                   .skin = editor->skin, .pins_read = args->state->skins->pins.places,
-                   .pins = args->state->skins->pins.count))
+                   .puts = editor->head.puts, .poses = args->state->viewport->pose_serial,
+                   .name = args->state->play->span.name, .skin = editor->skin,
+                   .pins_read = args->state->skins->pins.places, .pins = args->state->skins->pins.count))
     {
         SkeletonExports exports = {.key = editor->key, .preview = 1};
         (void)EMBED_CALL(
@@ -299,12 +302,14 @@ void skeleton_call_pose_text_keyed_used(const void *call, const Reddo2dSkeleton 
 void skeleton_call_pose_text_taken(const SkeletonCallCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text, .length = args->args->length,
-                     .use = skeleton_text_use,
-                     .context = &(SkeletonTextUse){skeleton_call_pose_text_keyed_used,
-                                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   (void *)args->args},
-                     .owner = g_skeleton_owner);
+    skeleton_text_read(
+        &(SkeletonTextCfg){.key = args->state->editor->key,
+                           .text = args->args->text,
+                           .length = args->args->length,
+                           .use = skeleton_text_use,
+                           .context = &(SkeletonTextUse){skeleton_call_pose_text_keyed_used,
+                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                                         (void *)args->args}});
 }
 
 void skeleton_call_pose_text_taken_used(const EachTextLengthCfg *args)

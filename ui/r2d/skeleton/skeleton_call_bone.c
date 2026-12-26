@@ -240,12 +240,14 @@ void skeleton_call_compensate_text_kept(const SkeletonCallCfg *args)
         g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = args->owns->compensate->cell, .offset = 0u, .src = args->args->text, .bytes = bytes}))
     {
-        (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text,
-                         .length = args->args->length, .use = skeleton_text_use,
-                         .context = &(SkeletonTextUse){skeleton_call_compensate_posed_used,
-                                                       &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                       args->args->context},
-                         .owner = g_skeleton_owner);
+        skeleton_text_read(&(SkeletonTextCfg){
+            .key = args->state->editor->key,
+            .text = args->args->text,
+            .length = args->args->length,
+            .use = skeleton_text_use,
+            .context =
+                &(SkeletonTextUse){skeleton_call_compensate_posed_used,
+                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, args->args->context}});
     }
 }
 

@@ -223,7 +223,8 @@ int skeleton_call_constraint_copied_called(const SkeletonCallCfg *args)
 
 unsigned int skeleton_call_constraint_noted_called(const SkeletonCallCfg *args)
 {
-    if ((args->args_read->at >= args->state->tree->rows) || (args->args_read->to >= args->state->tree->tree[args->args_read->at].note_count))
+    if ((args->args_read->at >= args->state->tree->rows) ||
+        (args->args_read->to >= args->state->tree->tree[args->args_read->at].note_count))
     {
         return args->state->tree->rows;
     }
@@ -426,12 +427,14 @@ void skeleton_call_separate_skeleton_used_used(const void *call, const Reddo2dSk
 void skeleton_call_separate_text_read(const SkeletonCallCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text, .length = args->args->length,
-                     .use = skeleton_text_use,
-                     .context = &(SkeletonTextUse){skeleton_call_separate_skeleton_used_used,
-                                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   (void *)args->args},
-                     .owner = g_skeleton_owner);
+    skeleton_text_read(
+        &(SkeletonTextCfg){.key = args->state->editor->key,
+                           .text = args->args->text,
+                           .length = args->args->length,
+                           .use = skeleton_text_use,
+                           .context = &(SkeletonTextUse){skeleton_call_separate_skeleton_used_used,
+                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                                         (void *)args->args}});
 }
 
 void skeleton_call_separate_text_read_used(const EachTextLengthCfg *args)
@@ -557,7 +560,8 @@ void skeleton_call_slot_read_used(const void *call, const Reddo2dSkeleton *skele
 void skeleton_call_slot_followed(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    if ((args->state->picked->slot_picked == REDDO2D_NONE) && !args->state->panes->pane[R2D_SKELETON_PANE_SLOT_COLOR].open)
+    if ((args->state->picked->slot_picked == REDDO2D_NONE) &&
+        !args->state->panes->pane[R2D_SKELETON_PANE_SLOT_COLOR].open)
     {
         return;
     }

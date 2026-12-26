@@ -198,11 +198,13 @@ void skeleton_act_mesh_text(const SkeletonActCfg *args)
     MeshEditRead read = {
         .run = {.text = args->args_each_text_length_cfg->text, .length = args->args_each_text_length_cfg->length},
         .line = args->state->tree->tree[args->state->picked->attachment_row].line};
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args_each_text_length_cfg->text,
-                     .length = args->args_each_text_length_cfg->length, .use = skeleton_text_use,
-                     .context = &(SkeletonTextUse){skeleton_act_mesh_corners_put_used,
-                                                   &(SkeletonActCfg){.state = args->state, .owns = args->owns}, &read},
-                     .owner = g_skeleton_owner);
+    skeleton_text_read(&(SkeletonTextCfg){
+        .key = args->state->editor->key,
+        .text = args->args_each_text_length_cfg->text,
+        .length = args->args_each_text_length_cfg->length,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_act_mesh_corners_put_used,
+                                      &(SkeletonActCfg){.state = args->state, .owns = args->owns}, &read}});
     if (read.run.line != 0u)
     {
         unsigned long long length = 0ULL;
