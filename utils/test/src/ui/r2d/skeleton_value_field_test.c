@@ -63,6 +63,23 @@ static float shown(unsigned int at, float number, int setup)
                       .setup = setup);
 }
 
+static void arrows_checked(void)
+{
+    R2dSkeletonValueFieldCfg key = {.name = "Up", .tool = REDDO2D_TOOL_TRANSLATE};
+    R2dSkeletonValueArrow arrow = r2d_skeleton_value_field.arrow(&key);
+    cli_check(arrow.found && (arrow.at == FIELD_Y) && (arrow.steps == -1.0f) && !arrow.fine,
+              "Up moves a bone up the screen");
+    key = (R2dSkeletonValueFieldCfg){.name = "Shift+Left", .tool = REDDO2D_TOOL_SCALE};
+    arrow = r2d_skeleton_value_field.arrow(&key);
+    cli_check(arrow.found && (arrow.at == FIELD_SCALE_X) && (arrow.steps == -1.0f) && arrow.fine,
+              "Shift makes the steps smaller");
+    key = (R2dSkeletonValueFieldCfg){.name = "Up", .tool = REDDO2D_TOOL_ROTATE};
+    arrow = r2d_skeleton_value_field.arrow(&key);
+    cli_check((arrow.at == FIELD_ROTATE) && (arrow.steps == 1.0f), "Rotate has one number for each arrow");
+    key.name = "Home";
+    cli_check(!r2d_skeleton_value_field.arrow(&key).found, "another key is no arrow");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -82,6 +99,7 @@ int program_main(int word_count, char **words)
     cli_check((shown(FIELD_ROTATE, -30.0f, 1) == 330.0f) && (shown(FIELD_ROTATE, 360.0f, 1) == 0.0f) &&
                   (shown(FIELD_ROTATE, -30.0f, 0) == -30.0f) && (shown(FIELD_X, -30.0f, 1) == -30.0f),
               "setup mode shows a rotation from 0 to 360, and animate mode as it is");
+    arrows_checked();
     int read = 0;
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
                      .use = fields_used, .context = &read, .owner = g_view_owner);

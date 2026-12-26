@@ -3,6 +3,8 @@
 // skeleton_value_field.c: the numbers of the transform tools in the toolbar
 #include "skeleton_value_field.h"
 
+#include "cellularum_laboro/cellularum_laboro.h"
+
 #include "../../../includes/base/arith/arith.h"
 
 unsigned int r2d_skeleton_value_field_tool(const R2dSkeletonValueFieldCfg *args)
@@ -77,4 +79,32 @@ unsigned int r2d_skeleton_value_field_put(const R2dSkeletonValueFieldCfg *args)
     return EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = args->pose, .drag = args->drag,
                       .tool = tool, .axes = args->axes, .options = second,
                       .x = value_shown(args->at, number, args->setup), .values_out = args->values_out);
+}
+
+R2dSkeletonValueArrow r2d_skeleton_value_field_arrow(const R2dSkeletonValueFieldCfg *args)
+{
+    // each arrow key, with 1 for the second number of the tool, its steps, and 1 for the smaller steps of Shift
+    static const struct
+    {
+        const char *name;
+        unsigned int second;
+        float steps;
+        int fine;
+    } s_arrows[8] = {{"Up", 1u, 1.0f, 0},          {"Down", 1u, -1.0f, 0},      {"Right", 0u, 1.0f, 0},
+                     {"Left", 0u, -1.0f, 0},       {"Shift+Up", 1u, 1.0f, 1},   {"Shift+Down", 1u, -1.0f, 1},
+                     {"Shift+Right", 0u, 1.0f, 1}, {"Shift+Left", 0u, -1.0f, 1}};
+    R2dSkeletonValueArrow found = {0};
+    for (unsigned int each = 0u; each < 8u; each += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = s_arrows[each].name, .cap = 16ULL))
+        {
+            const int down = (args->tool == REDDO2D_TOOL_TRANSLATE) && (s_arrows[each].second != 0u);
+            found = (R2dSkeletonValueArrow){
+                .found = 1,
+                .at = (args->tool == REDDO2D_TOOL_ROTATE) ? 0u : ((2u * args->tool) - 1u + s_arrows[each].second),
+                .steps = down ? -s_arrows[each].steps : s_arrows[each].steps,
+                .fine = s_arrows[each].fine};
+        }
+    }
+    return found;
 }

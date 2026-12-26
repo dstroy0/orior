@@ -52,6 +52,7 @@
 #include "skeleton_media.h"
 #include "skeleton_physics.h"
 #include "skeleton_picked_drag.h"
+#include "skeleton_pins.h"
 #include "skeleton_play.h"
 #include "skeleton_plot.h"
 #include "skeleton_preview_name.h"
@@ -63,6 +64,7 @@
 #include "skeleton_sheet_view.h"
 #include "skeleton_skin_copy.h"
 #include "skeleton_skin_link.h"
+#include "skeleton_slot_color.h"
 #include "skeleton_slot_order.h"
 #include "skeleton_sorted.h"
 #include "skeleton_split.h"
@@ -392,8 +394,8 @@ static void pane_opened(unsigned int pane);
 
 // The skins on show in the viewport, as the Skins view of Spine keeps them. A read of the text can move a skin in its
 // table, and so the editor keeps the name of each. First come the name of the active skin and the count of the skins at
-// the last read. Then come the pinned skins, the top one first: their places in the table, their names and their
-// count. The pin that a drag holds follows, plus 1, and 0 for none. Then comes the first entry on show of each list.
+// the last read. Then come the pinned skins. The pin that a drag holds follows, plus 1, and 0 for none. Then comes the
+// first entry on show of each list.
 //
 // Then come the count of the changes of these skins, and that count at the last pose of the Preview. Last comes a bit
 // for each attachment that the active skin and the skin `default` do not have. A press in the viewport takes none of
@@ -402,9 +404,7 @@ typedef struct
 {
     char active[REDDO2D_CHAIN_BYTES];
     unsigned int known;
-    unsigned int places[REDDO2D_SKINS];
-    char names[REDDO2D_SKINS][REDDO2D_CHAIN_BYTES];
-    unsigned int count;
+    R2dSkeletonPins pins;
     unsigned int held;
     unsigned int first[R2D_SKELETON_LISTS];
     unsigned long long serial;
@@ -1763,7 +1763,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->skin = REDDO2D_NONE;
     s_skins.active[0] = '\0';
     s_skins.known = 0u;
-    s_skins.count = 0u;
+    s_skins.pins.count = 0u;
     s_skins.held = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_skins.first, .val = 0, .bytes = sizeof(s_skins.first));
     s_skins.serial += 1ULL;
@@ -14488,7 +14488,7 @@ static void pose_animated(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, un
 {
     // the place of the box of a skeleton is far inside the range of a float
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose,
-               .skin = skeleton_editor_skin_of(skeleton), .pins_read = s_skins.places, .pins = s_skins.count,
+               .skin = skeleton_editor_skin_of(skeleton), .pins_read = s_skins.pins.places, .pins = s_skins.pins.count,
                .x = (float)-skeleton->x, .y = (float)-skeleton->y,
                .every_bone = !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
     if (animation != REDDO2D_NONE)
@@ -15211,7 +15211,7 @@ static int ghosts_poses(float frame)
     const int stepped = ((s_playback.checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u) != 0u;
     const int skins = editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN);
     // a ghost shows no physics, and the bake of the servers has it
-    return stepped || skins || (s_physics.sprung != 0ULL) || skeleton_editor_skinned() || (s_skins.count != 0u) ||
+    return stepped || skins || (s_physics.sprung != 0ULL) || skeleton_editor_skinned() || (s_skins.pins.count != 0u) ||
            skeleton_editor_slots_hidden() || ghosts_boned() || (frame != arith_floor_f32(frame)) ||
            (frame >= (float)editor->span.frames);
 }
@@ -15771,7 +15771,7 @@ static void exports_skeleton_used(const Reddo2dSkeleton *skeleton, void *context
         EMBED_CALL(r2d_skeleton_exporter.started, R2dSkeletonExporterCfg, .key = exports->key, .again = exports->again,
                    .preview = exports->preview, .text = text->text, .length = (unsigned int)text->length,
                    .animation = (active != REDDO2D_NONE) ? active : first, .skin = skeleton_editor_skin_of(skeleton),
-                   .pins_read = s_skins.places, .pins = s_skins.count, .pose_read = pose);
+                   .pins_read = s_skins.pins.places, .pins = s_skins.pins.count, .pose_read = pose);
     if (pose != NULL)
     {
         g_platform_guard->buf_release(pose, g_skeleton_owner);
@@ -15803,7 +15803,7 @@ static void skeleton_editor_exporter_followed(void)
     const R2dSkeletonExporterShown shown = skeleton_editor_exporter_shown();
     if (EMBED_CALL(r2d_skeleton_export_preview.due, R2dSkeletonExportPreviewCfg, .settings_read = shown.settings,
                    .puts = editor->head.puts, .poses = editor->pose_serial, .name = editor->span.name,
-                   .skin = editor->skin, .pins_read = s_skins.places, .pins = s_skins.count))
+                   .skin = editor->skin, .pins_read = s_skins.pins.places, .pins = s_skins.pins.count))
     {
         SkeletonExports exports = {.key = editor->key, .preview = 1};
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = exports_text_read,
@@ -15826,7 +15826,7 @@ static void skeleton_editor_changes_followed(void)
     }
     // A pose bake of an older put of the file reads the text again. With Hide viewport skin bones off, each bone is
     // active, and the pose bake shows the attachments of the skin bones
-    const int posing = changes || skeleton_editor_skinned() || (s_skins.count != 0u) ||
+    const int posing = changes || skeleton_editor_skinned() || (s_skins.pins.count != 0u) ||
                        skeleton_editor_playback_posing() || physics_shown() || skeleton_editor_mesh_viewed() ||
                        skeleton_editor_slots_hidden() || skeleton_editor_picture_viewed() ||
                        (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
@@ -16478,7 +16478,7 @@ static void preview_posed(void)
     const Reddo2dSkeleton *const skeleton = &preview->sheet.skeleton;
     // the place of the box of a skeleton is far inside the range of a float
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &preview->setup,
-               .skin = skeleton_editor_skin_of(skeleton), .pins_read = s_skins.places, .pins = s_skins.count,
+               .skin = skeleton_editor_skin_of(skeleton), .pins_read = s_skins.pins.places, .pins = s_skins.pins.count,
                .x = (float)-skeleton->x, .y = (float)-skeleton->y);
     s_skins.previewed = s_skins.serial;
 }
@@ -18429,14 +18429,6 @@ static int skeleton_editor_skinned(void)
     return s_skeleton_editor.skin != REDDO2D_NONE;
 }
 
-// 1 where the row `row` of the tree is a skin with a visibility dot, which each skin but `default` has
-static int skin_dotted(unsigned int row)
-{
-    const R2dSkeletonTreeRow *const held = &s_skeleton_editor.tree[row];
-    return (held->kind == REDDO2D_TREE_SKIN) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = held->name, .other = "default", .cap = REDDO2D_CHAIN_BYTES);
-}
-
 // the rows, the Dopesheet and the frame read again after a change of the skins on show (skeleton_editor.c)
 static void skins_changed(void);
 
@@ -18481,7 +18473,7 @@ static void skeleton_editor_skin_states(void)
         // the skin icon of a bone or a constraint stays
         const unsigned int kept = (editor->tree[row].dot == R2D_SKELETON_TREE_DOT_SKIN) ? R2D_SKELETON_TREE_DOT_SKIN
                                                                                         : R2D_SKELETON_TREE_DOT_NONE;
-        editor->tree[row].dot = skin_dotted(row) ? shown : kept;
+        editor->tree[row].dot = r2d_skeleton_pins.dotted(&editor->tree[row]) ? shown : kept;
         if (editor->tree[row].kind == REDDO2D_TREE_ANIMATION)
         {
             editor->tree[row].dot = animation_shown(row) ? R2D_SKELETON_TREE_DOT_ON : R2D_SKELETON_TREE_DOT_OFF;
@@ -18492,7 +18484,7 @@ static void skeleton_editor_skin_states(void)
 int r2d_skeleton_editor_skinned(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    if ((args->at >= editor->rows) || !skin_dotted(args->at))
+    if ((args->at >= editor->rows) || !r2d_skeleton_pins.dotted(&editor->tree[args->at]))
     {
         return 0;
     }
@@ -18512,47 +18504,18 @@ int r2d_skeleton_editor_skinned(const R2dSkeletonEditorCfg *args)
 // The skins stay over an edit of the text. A skin whose name changes keeps its pin by its place, where the count of the
 // skins stays the same
 
-// The place of the skin named `name` in the table of `skeleton`, whose place was `place` at the last read. A new name
-// goes into `name`. The answer is REDDO2D_NONE where the skin is not there
-static unsigned int skins_place(const Reddo2dSkeleton *skeleton, char *name, unsigned int place)
-{
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; (name[0] != '\0') && (found == REDDO2D_NONE) && (at < skeleton->count.skins); at += 1u)
-    {
-        found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[at].name, .other = name,
-                           .cap = REDDO2D_CHAIN_BYTES)
-                    ? at
-                    : found;
-    }
-    const int renamed = (name[0] != '\0') && (found == REDDO2D_NONE) && (place < skeleton->count.skins) &&
-                        (skeleton->count.skins == s_skins.known);
-    found = renamed ? place : found;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name,
-               .src = (found != REDDO2D_NONE) ? skeleton->skins[found].name : "", .cap = REDDO2D_CHAIN_BYTES);
-    return found;
-}
-
 // The active skin and the pins found again in `skeleton`. A pin whose skin is not there goes
 static void skeleton_editor_skins_followed(const Reddo2dSkeleton *skeleton)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int active = skins_place(skeleton, s_skins.active, editor->skin);
-    int same = active == editor->skin;
+    const R2dSkeletonPinsCfg read = {.pins = &s_skins.pins,
+                                     .skeleton_read = skeleton,
+                                     .known = s_skins.known,
+                                     .name = s_skins.active,
+                                     .place = editor->skin};
+    const unsigned int active = r2d_skeleton_pins.skin(&read);
+    const int same = r2d_skeleton_pins.followed(&read) && (active == editor->skin);
     editor->skin = active;
-    unsigned int kept = 0u;
-    for (unsigned int at = 0u; at < s_skins.count; at += 1u)
-    {
-        const unsigned int place = skins_place(skeleton, s_skins.names[at], s_skins.places[at]);
-        same = same && (place == s_skins.places[at]);
-        if ((place != REDDO2D_NONE) && (kept != at))
-        {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_skins.names[kept], .src = s_skins.names[at],
-                       .bytes = REDDO2D_CHAIN_BYTES);
-        }
-        s_skins.places[kept] = place;
-        kept += (place != REDDO2D_NONE) ? 1u : 0u;
-    }
-    s_skins.count = kept;
     s_skins.known = skeleton->count.skins;
     s_skins.serial += same ? 0ULL : 1ULL;
 }
@@ -18580,35 +18543,6 @@ static void skins_changed(void)
     skeleton_editor_frame_read();
 }
 
-// the place of the skin `place` among the pins, the count of the pins where it has none
-static unsigned int skins_pin(unsigned int place)
-{
-    unsigned int at = 0u;
-    while ((at < s_skins.count) && (s_skins.places[at] != place))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-// the pin `from` moved to the place `to`, and each pin between them one place the other way
-static void skins_pin_moved(unsigned int from, unsigned int to)
-{
-    unsigned int at = from;
-    while (at != to)
-    {
-        const unsigned int next = (to > at) ? (at + 1u) : (at - 1u);
-        char name[REDDO2D_CHAIN_BYTES];
-        const unsigned int place = s_skins.places[at];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = s_skins.names[at], .bytes = sizeof(name));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_skins.names[at], .src = s_skins.names[next], .bytes = sizeof(name));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_skins.names[next], .src = name, .bytes = sizeof(name));
-        s_skins.places[at] = s_skins.places[next];
-        s_skins.places[next] = place;
-        at = next;
-    }
-}
-
 static R2dSkeletonListsShown skeleton_editor_lists_shown(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -18619,8 +18553,8 @@ static R2dSkeletonListsShown skeleton_editor_lists_shown(void)
                      s_panes.pane[R2D_SKELETON_PANE_EXPORT].open;
     EMBED_CALL(r2d_skeleton_list.read, R2dSkeletonListCfg, .rows_read = editor->tree,
                .places_read = editor->tree_places, .count = open ? editor->rows : 0u, .skin = editor->skin,
-               .animation = (editor->span.frames != 0u) ? editor->span.name : NULL, .pins_read = s_skins.places,
-               .pins = s_skins.count, .shown_out = &shown);
+               .animation = (editor->span.frames != 0u) ? editor->span.name : NULL, .pins_read = s_skins.pins.places,
+               .pins = s_skins.pins.count, .shown_out = &shown);
     return shown;
 }
 
@@ -18645,7 +18579,7 @@ int r2d_skeleton_lists_skinned(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    if (skin_dotted(args->at))
+    if (r2d_skeleton_pins.dotted(&editor->tree[args->at]))
     {
         return r2d_skeleton_editor_skinned(args);
     }
@@ -18658,56 +18592,17 @@ int r2d_skeleton_lists_skinned(const R2dSkeletonEditorCfg *args)
     return 1;
 }
 
-// the pin of the skin of the row `row` of the tree put on over the other pins, or taken off
-static void skins_pin_turned(unsigned int row)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int place = editor->tree_places[row];
-    const unsigned int pin = skins_pin(place);
-    if (pin < s_skins.count)
-    {
-        skins_pin_moved(pin, s_skins.count - 1u);
-        s_skins.count -= 1u;
-    }
-    else if (s_skins.count < REDDO2D_SKINS)
-    {
-        s_skins.places[pin] = place;
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_skins.names[pin], .src = editor->tree[row].name,
-                   .cap = REDDO2D_CHAIN_BYTES);
-        s_skins.count += 1u;
-        skins_pin_moved(pin, 0u);
-    }
-}
-
 int r2d_skeleton_lists_pinned(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
     const int folder = (args->at < editor->rows) && (editor->tree[args->at].kind == REDDO2D_TREE_FOLDER) &&
                        (editor->tree[args->at].records == REDDO2D_TREE_SKIN);
-    if (!folder && ((args->at >= editor->rows) || !skin_dotted(args->at)))
+    if (!folder && ((args->at >= editor->rows) || !r2d_skeleton_pins.dotted(&editor->tree[args->at])))
     {
         return 0;
     }
-    unsigned int end = args->at + 1u;
-    while (folder && (end < editor->rows) && (editor->tree[end].depth > editor->tree[args->at].depth))
-    {
-        end += 1u;
-    }
-    int whole = 1;
-    for (unsigned int row = args->at; row < end; row += 1u)
-    {
-        whole = whole && ((editor->tree[row].kind != REDDO2D_TREE_SKIN) ||
-                          (skins_pin(editor->tree_places[row]) < s_skins.count));
-    }
-    // each new pin goes on top, and thus the last skin goes first and the pins have the order of the tree
-    for (unsigned int row = end; row > args->at; row -= 1u)
-    {
-        const int pinned = skins_pin(editor->tree_places[row - 1u]) < s_skins.count;
-        if ((editor->tree[row - 1u].kind == REDDO2D_TREE_SKIN) && (pinned == whole))
-        {
-            skins_pin_turned(row - 1u);
-        }
-    }
+    EMBED_CALL(r2d_skeleton_pins.turned, R2dSkeletonPinsCfg, .pins = &s_skins.pins, .rows_read = editor->tree,
+               .places_read = editor->tree_places, .rows = editor->rows, .row = args->at);
     s_skins.held = 0u;
     skins_changed();
     return 1;
@@ -18715,19 +18610,20 @@ int r2d_skeleton_lists_pinned(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_lists_held(const R2dSkeletonEditorCfg *args)
 {
-    s_skins.held = (args->at < s_skins.count) ? (args->at + 1u) : 0u;
+    s_skins.held = (args->at < s_skins.pins.count) ? (args->at + 1u) : 0u;
 }
 
 int r2d_skeleton_lists_moved(const R2dSkeletonEditorCfg *args)
 {
-    if ((s_skins.held == 0u) || (s_skins.held > s_skins.count))
+    if ((s_skins.held == 0u) || (s_skins.held > s_skins.pins.count))
     {
         return 0;
     }
-    const unsigned int to = (args->at < s_skins.count) ? args->at : (s_skins.count - 1u);
+    const unsigned int to = (args->at < s_skins.pins.count) ? args->at : (s_skins.pins.count - 1u);
     if (to != (s_skins.held - 1u))
     {
-        skins_pin_moved(s_skins.held - 1u, to);
+        EMBED_CALL(r2d_skeleton_pins.moved, R2dSkeletonPinsCfg, .pins = &s_skins.pins, .from = s_skins.held - 1u,
+                   .to = to);
         s_skins.held = to + 1u;
         skins_changed();
     }
@@ -18863,11 +18759,6 @@ unsigned int r2d_skeleton_editor_skin_made(const R2dSkeletonEditorCfg *args)
 
 // the marks of what the last read of the colors saw
 #define SLOT_MARKS 7u
-// the channels of a color with its alpha, before those of its dark color
-#define SLOT_LIGHTS 4u
-// the bits of the two parts of a color
-#define SLOT_COLOR_BIT (1u << R2D_SKELETON_SLOT_COLOR)
-#define SLOT_ALPHA_BIT (1u << R2D_SKELETON_SLOT_ALPHA)
 // the words of the blends in the order of their codes
 static const char *const s_slot_blends[R2D_SKELETON_SLOT_BLENDS] = {"normal", "additive", "multiply", "screen"};
 _Static_assert((REDDO2D_BLEND_NORMAL == 0u) && (REDDO2D_BLEND_ADDITIVE == 1u) && (REDDO2D_BLEND_MULTIPLY == 2u) &&
@@ -18896,20 +18787,9 @@ typedef struct
 
 static SkeletonSlot s_slot;
 
-// the bits of each `slot` in `bits` as one
-static unsigned int slot_any(const unsigned int *bits)
-{
-    unsigned int any = 0u;
-    for (unsigned int slot = 0u; slot < REDDO2D_SLOTS; slot += 1u)
-    {
-        any |= bits[slot];
-    }
-    return any;
-}
-
 static int skeleton_editor_slot_held(void)
 {
-    return slot_any(s_slot.changed) != 0u;
+    return EMBED_CALL(r2d_skeleton_slot_color.held, R2dSkeletonSlotColorCfg, .changed_read = s_slot.changed);
 }
 
 static void skeleton_editor_slot_cleared(void)
@@ -18926,28 +18806,15 @@ static void skeleton_editor_slot_keying(void)
 
 static void skeleton_editor_slot_keyed(int written)
 {
-    for (unsigned int slot = 0u; slot < REDDO2D_SLOTS; slot += 1u)
-    {
-        s_slot.changed[slot] &= ~(written ? s_slot.keying[slot] : 0u);
-        s_slot.keying[slot] = 0u;
-    }
+    EMBED_CALL(r2d_skeleton_slot_color.keyed, R2dSkeletonSlotColorCfg, .changed = s_slot.changed,
+               .keying = s_slot.keying, .written = written);
     s_slot.serial += 1ULL;
 }
 
 static void skeleton_editor_slot_posed(Reddo2dPose *pose)
 {
-    for (unsigned int slot = 0u; slot < pose->skeleton->count.slots; slot += 1u)
-    {
-        Reddo2dPoseSlot *const own = &pose->slots[slot];
-        const float *const change = s_slot.change[slot];
-        const int color = (s_slot.changed[slot] & SLOT_COLOR_BIT) != 0u;
-        for (unsigned int channel = 0u; channel < 3u; channel += 1u)
-        {
-            own->color[channel] = color ? change[channel] : own->color[channel];
-            own->dark[channel] = color ? change[SLOT_LIGHTS + channel] : own->dark[channel];
-        }
-        own->color[3] = ((s_slot.changed[slot] & SLOT_ALPHA_BIT) != 0u) ? change[3] : own->color[3];
-    }
+    EMBED_CALL(r2d_skeleton_slot_color.posed, R2dSkeletonSlotColorCfg, .pose = pose, .changed_read = s_slot.changed,
+               .changes_read = s_slot.change);
 }
 
 static int skeleton_editor_slot_put(const R2dSkeletonKeyPutCfg *put)
@@ -18969,11 +18836,9 @@ static unsigned int slot_state(unsigned int slot, unsigned int part, int separat
 {
     const int whole = slot_marked(slot, REDDO2D_TIMELINE_RGBA) || slot_marked(slot, REDDO2D_TIMELINE_RGBA2);
     const int color = slot_marked(slot, REDDO2D_TIMELINE_RGB) || slot_marked(slot, REDDO2D_TIMELINE_RGB2);
-    const int alpha = slot_marked(slot, REDDO2D_TIMELINE_ALPHA);
-    const int keyed = whole || (separate && ((part == R2D_SKELETON_SLOT_ALPHA) ? alpha : color));
-    const unsigned int changed = s_slot.changed[slot] & (separate ? (1u << part) : (SLOT_COLOR_BIT | SLOT_ALPHA_BIT));
-    const unsigned int held = keyed ? R2D_SKELETON_EDITOR_KEY_KEYED : R2D_SKELETON_EDITOR_KEY_NONE;
-    return (changed != 0u) ? R2D_SKELETON_EDITOR_KEY_CHANGED : held;
+    const int own = (part == R2D_SKELETON_SLOT_ALPHA) ? slot_marked(slot, REDDO2D_TIMELINE_ALPHA) : color;
+    return EMBED_CALL(r2d_skeleton_slot_color.state, R2dSkeletonSlotColorCfg, .parts = s_slot.changed[slot],
+                      .part = part, .separate = separate, .whole = whole, .own = own);
 }
 
 // the properties of each `slot` of `skeleton` at the frame on show
@@ -18989,9 +18854,10 @@ static void slot_read(const Reddo2dSkeleton *skeleton, void *context)
     {
         const Reddo2dSlot *const own = &skeleton->slots[slot];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_slot.now[slot], .src = pose->slots[slot].color,
-                   .bytes = SLOT_LIGHTS * sizeof(float));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_slot.now[slot][SLOT_LIGHTS], .src = pose->slots[slot].dark,
-                   .bytes = (R2D_SKELETON_SLOT_CHANNELS - SLOT_LIGHTS) * sizeof(float));
+                   .bytes = R2D_SKELETON_SLOT_LIGHTS * sizeof(float));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_slot.now[slot][R2D_SKELETON_SLOT_LIGHTS],
+                   .src = pose->slots[slot].dark,
+                   .bytes = (R2D_SKELETON_SLOT_CHANNELS - R2D_SKELETON_SLOT_LIGHTS) * sizeof(float));
         s_slot.tinted[slot] = (own->given >> REDDO2D_SLOT_DARK) & 1u;
         // a blend is a code of REDDO2D_BLEND_*, a small whole number
         s_slot.blend[slot] = (unsigned int)own->value[REDDO2D_SLOT_BLEND];
@@ -19041,11 +18907,11 @@ static void skeleton_editor_slot_shown(R2dSkeletonSlotShown *shown_out)
         return;
     }
     shown_out->offered = 1;
-    shown_out->color =
-        EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = s_slot.now[slot], .count = SLOT_LIGHTS);
-    shown_out->dark =
-        EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = &s_slot.now[slot][SLOT_LIGHTS],
-                   .count = R2D_SKELETON_SLOT_CHANNELS - SLOT_LIGHTS);
+    shown_out->color = EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = s_slot.now[slot],
+                                  .count = R2D_SKELETON_SLOT_LIGHTS);
+    shown_out->dark = EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg,
+                                 .channels = &s_slot.now[slot][R2D_SKELETON_SLOT_LIGHTS],
+                                 .count = R2D_SKELETON_SLOT_CHANNELS - R2D_SKELETON_SLOT_LIGHTS);
     shown_out->tinted = s_slot.tinted[slot] != 0u;
     shown_out->blend = s_slot.blend[slot];
     const int animates = skeleton_editor_inherit_animates();
@@ -19064,19 +18930,8 @@ static void skeleton_editor_slot_shown(R2dSkeletonSlotShown *shown_out)
 // 1 the next put of keys takes it
 static void slot_change_put(unsigned int slot, unsigned int parts, unsigned int color, unsigned int dark, int keys)
 {
-    float *const change = s_slot.change[slot];
-    for (unsigned int channel = 0u; channel < SLOT_LIGHTS; channel += 1u)
-    {
-        // a byte fits a float
-        const float share = (float)((color >> (24u - (8u * channel))) & 0xffu) / 255.0f;
-        const unsigned int part = (channel == 3u) ? SLOT_ALPHA_BIT : SLOT_COLOR_BIT;
-        change[channel] = ((parts & part) != 0u) ? share : change[channel];
-    }
-    for (unsigned int channel = 0u; ((parts & SLOT_COLOR_BIT) != 0u) && (channel < 3u); channel += 1u)
-    {
-        // a byte fits a float
-        change[SLOT_LIGHTS + channel] = (float)((dark >> (16u - (8u * channel))) & 0xffu) / 255.0f;
-    }
+    EMBED_CALL(r2d_skeleton_slot_color.put, R2dSkeletonSlotColorCfg, .change = s_slot.change[slot], .parts = parts,
+               .color = color, .dark = dark);
     s_slot.changed[slot] |= parts;
     s_slot.keying[slot] |= keys ? parts : 0u;
 }
@@ -19107,7 +18962,8 @@ static int tint_put(unsigned int parts, unsigned int color, unsigned int drag);
 // 1 where the `slot` `slot` has a bit in `picks`
 static int slot_among(const unsigned long long *picks, unsigned int slot)
 {
-    return ((picks[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL;
+    return EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = picks, .words = R2D_SKELETON_SLOT_WORDS,
+                      .at = slot);
 }
 
 // The parts `parts` of each selected `slot` changed on show, or keyed where Auto Key is on or `keys` is 1. Each one has
@@ -19128,10 +18984,10 @@ static int slots_changed(unsigned int parts, const unsigned int *dark_read, int 
             continue;
         }
         const unsigned int color = EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg,
-                                              .channels = s_slot.now[slot], .count = SLOT_LIGHTS);
-        const unsigned int dark =
-            EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = &s_slot.now[slot][SLOT_LIGHTS],
-                       .count = R2D_SKELETON_SLOT_CHANNELS - SLOT_LIGHTS);
+                                              .channels = s_slot.now[slot], .count = R2D_SKELETON_SLOT_LIGHTS);
+        const unsigned int dark = EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg,
+                                             .channels = &s_slot.now[slot][R2D_SKELETON_SLOT_LIGHTS],
+                                             .count = R2D_SKELETON_SLOT_CHANNELS - R2D_SKELETON_SLOT_LIGHTS);
         slot_change_put(slot, parts, color, (dark_read != NULL) ? *dark_read : dark, keyed);
     }
     return slot_changes_shown(keyed, drag);
@@ -19172,10 +19028,9 @@ static int skeleton_editor_slot_colored(unsigned int color, int dark, unsigned i
         return slots_written("dark", word, 1, drag);
     }
     // each selected `slot` keeps its own alpha where the color alone changes, and its own color with the alpha
-    const unsigned int turned = color ^ shown.color;
     const unsigned int light =
-        (((turned >> 8u) != 0u) ? SLOT_COLOR_BIT : 0u) | (((turned & 0xffu) != 0u) ? SLOT_ALPHA_BIT : 0u);
-    return dark ? slots_changed(SLOT_COLOR_BIT, &color, 0, drag) : tint_put(light, color, drag);
+        EMBED_CALL(r2d_skeleton_slot_color.parts, R2dSkeletonSlotColorCfg, .color = color, .other = shown.color);
+    return dark ? slots_changed(R2D_SKELETON_SLOT_COLOR_BIT, &color, 0, drag) : tint_put(light, color, drag);
 }
 
 int r2d_skeleton_slot_keyed(const R2dSkeletonEditorCfg *args)
@@ -19186,7 +19041,8 @@ int r2d_skeleton_slot_keyed(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    const unsigned int parts = shown.separate ? (1u << args->at) : (SLOT_COLOR_BIT | SLOT_ALPHA_BIT);
+    const unsigned int parts =
+        shown.separate ? (1u << args->at) : (R2D_SKELETON_SLOT_COLOR_BIT | R2D_SKELETON_SLOT_ALPHA_BIT);
     return slots_changed(parts, NULL, 1, VIEW_DRAG_NONE);
 }
 
@@ -19249,8 +19105,8 @@ static R2dSkeletonTintShown skeleton_editor_tint_shown(void)
         return shown;
     }
     shown.offered = 1;
-    shown.color =
-        EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = s_slot.now[lead], .count = SLOT_LIGHTS);
+    shown.color = EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = s_slot.now[lead],
+                             .count = R2D_SKELETON_SLOT_LIGHTS);
     R2dSkeletonColorPick *const pick = &s_tint.picker.pick;
     *pick = EMBED_CALL(r2d_skeleton_color.picked, R2dSkeletonColorCfg, .pick = *pick, .color = shown.color >> 8u);
     pick->alpha = shown.color & 0xffu;
@@ -19277,8 +19133,6 @@ static int tint_put(unsigned int parts, unsigned int color, unsigned int drag)
     {
         return 0;
     }
-    const unsigned int mask =
-        (((parts & SLOT_COLOR_BIT) != 0u) ? 0xffffff00u : 0u) | (((parts & SLOT_ALPHA_BIT) != 0u) ? 0xffu : 0u);
     const int keys = editor->auto_key != 0;
     for (unsigned int slot = 0u; slot < s_slot.count; slot += 1u)
     {
@@ -19286,16 +19140,16 @@ static int tint_put(unsigned int parts, unsigned int color, unsigned int drag)
         {
             continue;
         }
-        const unsigned int own = (EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg,
-                                             .channels = s_slot.now[slot], .count = SLOT_LIGHTS) &
-                                  ~mask) |
-                                 (color & mask);
+        const unsigned int now = EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg,
+                                            .channels = s_slot.now[slot], .count = R2D_SKELETON_SLOT_LIGHTS);
+        const unsigned int own = EMBED_CALL(r2d_skeleton_slot_color.mixed, R2dSkeletonSlotColorCfg, .color = color,
+                                            .other = now, .parts = parts);
         if (!sets)
         {
             slot_change_put(slot, parts, own,
                             EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg,
-                                       .channels = &s_slot.now[slot][SLOT_LIGHTS],
-                                       .count = R2D_SKELETON_SLOT_CHANNELS - SLOT_LIGHTS),
+                                       .channels = &s_slot.now[slot][R2D_SKELETON_SLOT_LIGHTS],
+                                       .count = R2D_SKELETON_SLOT_CHANNELS - R2D_SKELETON_SLOT_LIGHTS),
                             keys);
             continue;
         }
@@ -19340,9 +19194,8 @@ static void skeleton_editor_tint_released(void)
 static int tint_picker_put(unsigned int before, unsigned int drag)
 {
     const unsigned int color = EMBED_CALL(r2d_skeleton_color.rgba, R2dSkeletonColorCfg, .pick = s_tint.picker.pick);
-    const unsigned int turned = color ^ before;
     const unsigned int parts =
-        (((turned >> 8u) != 0u) ? SLOT_COLOR_BIT : 0u) | (((turned & 0xffu) != 0u) ? SLOT_ALPHA_BIT : 0u);
+        EMBED_CALL(r2d_skeleton_slot_color.parts, R2dSkeletonSlotColorCfg, .color = color, .other = before);
     return tint_put(parts, color, drag);
 }
 
@@ -19934,7 +19787,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int skin = skeleton_editor_skin_of(skeleton);
     const unsigned int active = (skin != REDDO2D_NONE) ? (skin + 1u) : 0u;
     EMBED_CALL(reddo2d_pose.active, Reddo2dPoseCfg, .skeleton_read = skeleton, .skin = skin,
-               .pins_read = s_skins.places, .pins = s_skins.count,
+               .pins_read = s_skins.pins.places, .pins = s_skins.pins.count,
                .every_bone = !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN),
                .bones_out = editor->bones_shown, .constraints_out = editor->constraints_shown);
     const int hidden = skeleton_editor_setting_on(R2D_SKELETON_SETTING_TREE_SKIN);
@@ -20560,34 +20413,14 @@ int r2d_skeleton_value_turned(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_value_keyed(const R2dSkeletonEditorCfg *args)
 {
-    // each arrow key, with 1 for the second number of the tool, its steps, and 1 for the smaller steps of Shift
-    static const struct
-    {
-        const char *name;
-        unsigned int second;
-        float steps;
-        int fine;
-    } s_arrows[8] = {{"Up", 1u, 1.0f, 0},          {"Down", 1u, -1.0f, 0},      {"Right", 0u, 1.0f, 0},
-                     {"Left", 0u, -1.0f, 0},       {"Shift+Up", 1u, 1.0f, 1},   {"Shift+Down", 1u, -1.0f, 1},
-                     {"Shift+Right", 0u, 1.0f, 1}, {"Shift+Left", 0u, -1.0f, 1}};
     const unsigned int tool = s_skeleton_editor.tool;
     if ((tool >= REDDO2D_TOOLS) || !s_values.present)
     {
         return 0;
     }
-    int answer = 0;
-    for (unsigned int each = 0u; each < 8u; each += 1u)
-    {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = s_arrows[each].name, .cap = 16ULL))
-        {
-            const unsigned int at = (tool == REDDO2D_TOOL_ROTATE) ? 0u : ((2u * tool) - 1u + s_arrows[each].second);
-            // a place grows down the screen, and Up moves the bone up
-            const int down = (tool == REDDO2D_TOOL_TRANSLATE) && (s_arrows[each].second != 0u);
-            const float steps = down ? -s_arrows[each].steps : s_arrows[each].steps;
-            answer = skeleton_editor_value_stepped(at, steps, s_arrows[each].fine) ? 2 : 1;
-        }
-    }
-    return answer;
+    const R2dSkeletonValueArrow arrow =
+        EMBED_CALL(r2d_skeleton_value_field.arrow, R2dSkeletonValueFieldCfg, .name = args->name, .tool = tool);
+    return arrow.found ? (skeleton_editor_value_stepped(arrow.at, arrow.steps, arrow.fine) ? 2 : 1) : 0;
 }
 
 static void skeleton_editor_values_released(void)

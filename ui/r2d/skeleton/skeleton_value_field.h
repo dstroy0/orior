@@ -24,6 +24,16 @@ typedef struct
     char text[R2D_SKELETON_VALUE_AXES][R2D_SKELETON_VALUES][R2D_SKELETON_FIELD_BYTES];
 } R2dSkeletonValueNumbers;
 
+// The field that an arrow key changes and its steps, below 0 for a smaller number. `fine` is 1 for the smaller steps of
+// Shift, and `found` is 0 for a key that is no arrow
+typedef struct
+{
+    int found;
+    unsigned int at;
+    float steps;
+    int fine;
+} R2dSkeletonValueArrow;
+
 typedef struct R2dSkeletonValueFieldCfg R2dSkeletonValueFieldCfg;
 
 // the tool of the field `at`
@@ -43,6 +53,10 @@ void r2d_skeleton_value_field_read(const R2dSkeletonValueFieldCfg *args);
 // into `values_out`. The answer has the bits of those that change
 unsigned int r2d_skeleton_value_field_put(const R2dSkeletonValueFieldCfg *args);
 
+// The field of the tool `tool` that the arrow key `name` changes. Left and Right change the first number of the tool,
+// and Up and Down the second. A place grows down the screen, and there Up makes the number smaller
+R2dSkeletonValueArrow r2d_skeleton_value_field_arrow(const R2dSkeletonValueFieldCfg *args);
+
 struct R2dSkeletonValueFieldCfg
 {
     unsigned int at;
@@ -55,6 +69,8 @@ struct R2dSkeletonValueFieldCfg
     float operand;
     R2dSkeletonValueNumbers *numbers_out;
     Reddo2dPoseValues *values_out;
+    const char *name;
+    unsigned int tool;
 };
 
 typedef struct
@@ -66,8 +82,9 @@ typedef struct
     float (*shown)(const R2dSkeletonValueFieldCfg *args);
     void (*read)(const R2dSkeletonValueFieldCfg *args);
     unsigned int (*put)(const R2dSkeletonValueFieldCfg *args);
+    R2dSkeletonValueArrow (*arrow)(const R2dSkeletonValueFieldCfg *args);
 } R2dSkeletonValueFieldNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonValueFieldNs, tool, second, step, axes, shown, read, put);
+EMBED_TABLE_LAYOUT(R2dSkeletonValueFieldNs, tool, second, step, axes, shown, read, put, arrow);
 EMBED_TABLE_STORAGE R2dSkeletonValueFieldNs r2d_skeleton_value_field EMBED_UNUSED = {
     .tool = r2d_skeleton_value_field_tool,
     .second = r2d_skeleton_value_field_second,
@@ -76,6 +93,7 @@ EMBED_TABLE_STORAGE R2dSkeletonValueFieldNs r2d_skeleton_value_field EMBED_UNUSE
     .shown = r2d_skeleton_value_field_shown,
     .read = r2d_skeleton_value_field_read,
     .put = r2d_skeleton_value_field_put,
+    .arrow = r2d_skeleton_value_field_arrow,
 };
 
 #endif
