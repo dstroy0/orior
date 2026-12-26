@@ -101,6 +101,7 @@ typedef struct
     float frame;
     float value_f32;
     R2dSkeletonRun *run;
+    int setup;
     unsigned int word_u32;
     int dark;
     int fine;

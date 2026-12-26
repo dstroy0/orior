@@ -81,7 +81,12 @@ unsigned long long r2d_skeleton_run_end(const R2dSkeletonRunCfg *args)
 static Position run_place(const R2dSkeletonRun *run, unsigned int line)
 {
     Position place = {(unsigned long long)line - 1ULL, 0ULL};
-    if (line == 0u)
+    if ((line == 0u) && (run->past != 0u))
+    {
+        // the text of the run ends before this line, and the text of the view goes on
+        place.line = (unsigned long long)run->past - 1ULL;
+    }
+    else if (line == 0u)
     {
         place.line = EMBED_CALL(r2d_skeleton_run_end, R2dSkeletonRunCfg, .text = run->text, .length = run->length,
                                 .units_out = &place.col);

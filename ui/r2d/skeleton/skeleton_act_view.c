@@ -11,8 +11,11 @@ int skeleton_act_ordered_put(const SkeletonActCfg *args)
     }
     // each statement keeps its line, and so the cursor of the text goes back to its own
     const unsigned long long line = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
-    skeleton_text_used(&(SkeletonTextCfg){
-        .key = args->key, .use = r2d_skeleton_change.order, .context = args->ordered, .run = &args->ordered->run});
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
+                                          .use = r2d_skeleton_change.order,
+                                          .setup = 1,
+                                          .context = args->ordered,
+                                          .run = &args->ordered->run});
     if (skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &args->ordered->run}) ==
         0u)
     {

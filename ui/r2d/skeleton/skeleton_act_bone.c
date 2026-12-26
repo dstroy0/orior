@@ -52,8 +52,11 @@ void skeleton_act_picker_shown(const SkeletonActCfg *args)
 int skeleton_act_bone_keys_put(const SkeletonActCfg *args)
 {
     const char *const key = args->state->editor->key;
-    skeleton_text_used(&(SkeletonTextCfg){
-        .key = key, .use = r2d_skeleton_change.boned, .context = args->write_out, .run = &args->write_out->run});
+    skeleton_text_used(&(SkeletonTextCfg){.key = key,
+                                          .use = r2d_skeleton_change.boned,
+                                          .setup = 1,
+                                          .context = args->write_out,
+                                          .run = &args->write_out->run});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = key, .run = &args->write_out->run});
     if (line != 0u)

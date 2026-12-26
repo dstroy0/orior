@@ -9,8 +9,8 @@ int skeleton_act_files_path_put(const SkeletonActCfg *args)
     Position cursor = {0ULL, 0ULL};
     const int held = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor);
     R2dSkeletonChangeHead change = {.key_word = s_words[args->kind % REDDO2D_MEDIA_KINDS], .word = args->path};
-    skeleton_text_used(
-        &(SkeletonTextCfg){.key = args->key, .use = r2d_skeleton_change.head, .context = &change, .run = &change.run});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->key, .use = r2d_skeleton_change.head, .setup = 1, .context = &change, .run = &change.run});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &change.run});
     if (line == 0u)

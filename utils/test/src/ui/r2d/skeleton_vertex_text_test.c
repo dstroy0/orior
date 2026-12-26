@@ -44,8 +44,10 @@ static R2dSkeletonVertexRead used(void (*use)(const Reddo2dSkeleton *skeleton, v
     R2dSkeletonVertexRead read = {.use = use, .line = line, .at = at, .run = {.owner = g_view_owner}};
     s_write.made = 0;
     s_answer = 0;
-    r2d_skeleton_vertex_text_read(
-        &(EachTextLengthCfg){.text = s_text, .length = sizeof(s_text) - 1u, .context = &read});
+    read.run.text = s_text;
+    read.run.length = sizeof(s_text) - 1u;
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
+                     .use = r2d_skeleton_vertex_text_read, .context = &read, .owner = g_view_owner);
     cli_check(read.text == s_text, "the text goes into the read");
     return read;
 }

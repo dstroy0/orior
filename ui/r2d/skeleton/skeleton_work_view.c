@@ -5,9 +5,10 @@
 
 int skeleton_work_line_written(const SkeletonWorkCfg *args)
 {
-    R2dSkeletonChangeLine write = {.values = args->values, .changed = args->changed_u32, .line = args->line_u64};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = r2d_skeleton_change.stated,
-                     .context = &write);
+    // the text of the change is its line alone
+    R2dSkeletonChangeLine write = {.values = args->values, .changed = args->changed_u32, .line = 0ULL};
+    (void)EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->key, .first = args->line_u64,
+                     .last = args->line_u64, .each = r2d_skeleton_change.stated, .context = &write);
     if (!write.differs)
     {
         return 0;

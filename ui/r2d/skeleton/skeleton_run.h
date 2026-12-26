@@ -30,6 +30,7 @@ typedef struct
     const CellOwner *owner;
     PlatformArray pieces;
     unsigned int way;
+    unsigned int past;
 } R2dSkeletonRun;
 
 // A use of the skeleton of a text, with its context. The run `run` takes the text and the owner first, NULL for a use

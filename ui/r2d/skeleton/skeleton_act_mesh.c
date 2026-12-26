@@ -639,9 +639,10 @@ int skeleton_act_vertices_keyed_called(const SkeletonActCfg *args)
 
 void skeleton_act_vertices_each(const SkeletonActCfg *args)
 {
-    args->read_vertex_read->run.owner = g_skeleton_owner;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = r2d_skeleton_vertex_text_read,
-                     .context = args->read_vertex_read);
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
+                                          .use = r2d_skeleton_vertex_text_read,
+                                          .context = args->read_vertex_read,
+                                          .run = &args->read_vertex_read->run});
 }
 
 unsigned long long skeleton_act_vertices_imaged_called(const SkeletonActCfg *args)

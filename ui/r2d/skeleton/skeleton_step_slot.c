@@ -626,6 +626,7 @@ int skeleton_step_slots_written(const SkeletonStepCfg *args)
                                                        .key = args->state->editor->key,
                                                        .run = &write.run,
                                                        .use = r2d_skeleton_change.slotted,
+                                                       .setup = 1,
                                                        .context = &write});
 }
 
@@ -784,6 +785,7 @@ int skeleton_step_tint_put(const SkeletonStepCfg *args)
                                                               .key = editor->key,
                                                               .run = &write.run,
                                                               .use = r2d_skeleton_change.slotted,
+                                                              .setup = 1,
                                                               .context = &write})
                 : skeleton_step_slot_changes_shown(
                       &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .keys = keys, .drag = args->drag});
@@ -931,6 +933,7 @@ int skeleton_step_slot_tinted_called(const SkeletonStepCfg *args)
                                                              .key = key,
                                                              .run = &turn.run,
                                                              .use = r2d_skeleton_change.tint,
+                                                             .setup = 1,
                                                              .context = &turn}) ||
                  turned;
     }

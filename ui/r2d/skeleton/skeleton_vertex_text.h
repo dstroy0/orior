@@ -59,9 +59,9 @@ typedef struct
     char put[R2D_SKELETON_BLOCK_BYTES];
 } R2dSkeletonVertexWrite;
 
-// The text of `args`, whose context is a R2dSkeletonVertexRead with its owner, read as a skeleton for the use of the
-// read. It is for a walk of the texts of the document
-void r2d_skeleton_vertex_text_read(const EachTextLengthCfg *args);
+// The use of the read at `context`, a R2dSkeletonVertexRead whose run has the text of `skeleton`. The read takes that
+// text first
+void r2d_skeleton_vertex_text_read(const Reddo2dSkeleton *skeleton, void *context);
 // The block of the attachment at the line `line` from 1, with the vertices `vertices_read`, into `write_out`. With a
 // `head`, it writes the first line of the block again from the values of `values_read`. 1, or 0 where the write takes
 // nothing

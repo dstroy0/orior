@@ -356,8 +356,8 @@ int skeleton_step_bones_written(const SkeletonStepCfg *args)
                                                             .drag = args->drag});
     }
     R2dSkeletonChangeBones write = {.set = args->set};
-    skeleton_text_used(
-        &(SkeletonTextCfg){.key = args->key, .use = r2d_skeleton_change.bones, .context = &write, .run = &write.run});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->key, .use = r2d_skeleton_change.bones, .setup = 1, .context = &write, .run = &write.run});
     write.run.drag = args->drag;
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &write.run});

@@ -142,13 +142,49 @@ static void text_given(const EachTextLengthCfg *given)
         use.run->text = given->text;
         use.run->length = given->length;
         use.run->owner = g_skeleton_owner;
+        use.run->past = 0u;
     }
     skeleton_text_read(&use);
+}
+
+// the use of a call on the skeleton that r2d keeps
+static void text_kept_used(const SkeletonTextCfg *use)
+{
+    s_kept.uses += 1u;
+    use->use(&s_kept.skeleton, use->context);
+    s_kept.uses -= 1u;
+}
+
+// the same with the lines before the first animation, which the document gives, as the text of the run
+static void text_setup_given(const EachTextLengthCfg *given)
+{
+    const SkeletonTextCfg *const use = (const SkeletonTextCfg *)given->context;
+    use->run->text = given->text;
+    use->run->length = given->length;
+    use->run->owner = g_skeleton_owner;
+    use->run->past = s_kept.skeleton.animations[0].line;
+    text_kept_used(use);
 }
 
 void skeleton_text_used(const SkeletonTextCfg *args)
 {
     SkeletonTextCfg use = *args;
+    DocumentMarks marks;
+    const int kept = document_marks(args->key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads;
+    if (kept && (use.run == NULL))
+    {
+        text_kept_used(&use);
+        return;
+    }
+    // the statement of a skeleton comes first, and thus the first animation has a line before it
+    if (kept && (use.setup != 0) && (s_kept.skeleton.count.animations != 0u))
+    {
+        // the lines of a skeleton count from 1, and those of a document from 0
+        (void)EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->key, .first = 0ULL,
+                         .last = (unsigned long long)s_kept.skeleton.animations[0].line - 2ULL,
+                         .each = text_setup_given, .context = &use);
+        return;
+    }
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = text_given, .context = &use);
 }
 

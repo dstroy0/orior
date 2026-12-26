@@ -29,18 +29,20 @@ static void vertex_called(const Reddo2dSkeleton *skeleton, void *context)
     read->called(read->call, skeleton, context);
 }
 
-void r2d_skeleton_vertex_text_read(const EachTextLengthCfg *args)
+void r2d_skeleton_vertex_text_read(const Reddo2dSkeleton *skeleton, void *context)
 {
-    R2dSkeletonVertexRead *const read = (R2dSkeletonVertexRead *)args->context;
-    if (args->length >= REDDO2D_FILE_BYTES)
+    R2dSkeletonVertexRead *const read = (R2dSkeletonVertexRead *)context;
+    read->text = read->run.text;
+    // the text of a skeleton is under REDDO2D_FILE_BYTES, which fits an unsigned int
+    read->length = (unsigned int)read->run.length;
+    if (read->called != NULL)
     {
-        return;
+        vertex_called(skeleton, read);
     }
-    read->text = args->text;
-    // a text under REDDO2D_FILE_BYTES fits an unsigned int
-    read->length = (unsigned int)args->length;
-    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
-                     .use = (read->called != NULL) ? vertex_called : read->use, .context = read, .owner = read->run.owner);
+    else
+    {
+        read->use(skeleton, read);
+    }
 }
 
 // the start of the line that is `count` lines after the one at `from` in the text of the read, NULL past its end
