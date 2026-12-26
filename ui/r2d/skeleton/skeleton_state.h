@@ -1603,6 +1603,12 @@ typedef struct
 // the grips that the pointer rises for the whole weight in Direct
 #define WEIGHTS_RISE 25.0f
 
+// the share of a step of Length while Shift is down
+#define FIELD_FINE 0.1f
+
+// the pixels of a drag for one step of the value
+#define VALUES_PIXELS 4.0f
+
 // the records, each through a pointer that cannot write
 typedef struct
 {

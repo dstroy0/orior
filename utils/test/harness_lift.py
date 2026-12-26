@@ -593,6 +593,9 @@ class Lift:
                 match = re.search(r"(?:\(void\))?\b%s\(" % job, text)
                 if not match:
                     break
+                before = re.search(r"[;{}]\s*(?://[^\n]*\s*)*$", text[:match.start()])
+                if not before:
+                    raise ValueError("%s takes an answer of the job %s, and a job gives none" % (name, job))
                 end = value_end(text, match.end())
                 given = text[match.end():end]
                 if given and not given.startswith("&("):

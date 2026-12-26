@@ -82,6 +82,7 @@
 #include "skeleton_act.h"
 #include "skeleton_call.h"
 #include "skeleton_edit.h"
+#include "skeleton_move.h"
 #include "skeleton_read.h"
 #include "skeleton_step.h"
 #include "skeleton_text.h"
@@ -302,32 +303,15 @@ static SkeletonWeightsTool s_weights_tool = {.checks = R2D_SKELETON_WEIGHTS_PIES
 static unsigned char s_weights_bone_at[REDDO2D_BONES];
 static SkeletonWeightsStroke s_weights_stroked;
 
-// the place `part` parts after the frame `at` put on show, with no play
-static void position_put(unsigned int at, unsigned int part);
-// The number of the slider `at` of the floating panes as its field shows it, NULL for no slider. Then a typed text put
-// into it, and a step of it. Each answer is 1 where the text of the skeleton changed (skeleton_editor.c)
-static int skeleton_editor_slider_typed(unsigned int at, const char *text, unsigned long long length);
-static int skeleton_editor_slider_stepped(unsigned int at, float steps);
-// The edges of Highlight attachments made again where the selection, the pointer or the pose changed. Next is 1 while
-// they need the pose bake to stay open. Then come the edges drawn in the pose bake from `pose`, with 1 where they drew.
-// Last are a row of their layer, and the layer as the view shows it (skeleton_editor.c)
-static void skeleton_editor_highlight_followed(void);
-
 // the rows of the tree read again from the text of the view on show (skeleton_editor.c)
 static void skeleton_editor_tree_read(void);
 // The rows read again where the text changed since their last read. An undo can give back a text that the store has,
 // and no bake comes for it. 1 where the rows changed (skeleton_editor.c)
 static int skeleton_editor_tree_followed(void);
-// The text of the length of the bone of the cursor, NULL where no field shows it. The next two put a typed text and
-// add `steps` to the length of each selected bone. 1 where the text changed (skeleton_editor.c)
-static int skeleton_editor_bone_length_stepped(float steps);
 
 // The frame on show and its bones read from the store. In animate mode it is the frame of the active animation, and
 // else the frame of the setup pose. None where the sheet has no such frame (skeleton_editor.c)
 static void skeleton_editor_frame_read(void);
-// The active animation found again by its name in a new sheet, at the same frame where it has one. None where the
-// sheet has no animation of the name (skeleton_editor.c)
-static void skeleton_editor_span_found(void);
 // The rows of the Dopesheet of the active animation read again from the text of the view on show. None where no
 // animation is active (skeleton_editor.c)
 static void skeleton_editor_sheet_read(void);
@@ -361,9 +345,6 @@ static void skeleton_editor_changes_cleared(void);
 // setup mode, goes first (skeleton_editor.c)
 static void skeleton_editor_changes_followed(void);
 
-// The line from 1 of the bone under the pointer while the option hides the bones, or 0. Then the name tags on show,
-// with their count (skeleton_editor.c)
-static unsigned long long skeleton_editor_bone_hovered(void);
 // The rows of the Graph of the active animation of `skeleton` made, where the Graph is on show
 // (skeleton_editor.c)
 static void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton);
@@ -583,7 +564,7 @@ static int skeleton_sheet_read(void)
     }
     EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = editor->head.refusal, .length = editor->head.refusal_length);
     skeleton_editor_tree_read();
-    skeleton_editor_span_found();
+    skeleton_move_span_found(&(SkeletonMoveCfg){.state = &s_state, .own_play = &s_play, .own_playback = &s_playback});
     skeleton_editor_sheet_read();
     skeleton_editor_frame_read();
     return 1;
@@ -673,7 +654,13 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                                                      .own_picture = &s_picture,
                                                      .own_picture_pixels = s_picture_pixels,
                                                      .own_viewport = &s_viewport});
-    skeleton_editor_highlight_followed();
+    skeleton_move_highlight_followed(&(SkeletonMoveCfg){.state = &s_state,
+                                                        .own_highlight = &s_highlight,
+                                                        .own_mesh_text = &s_mesh_text,
+                                                        .own_physics = &s_physics,
+                                                        .own_picture = &s_picture,
+                                                        .own_picture_pixels = s_picture_pixels,
+                                                        .own_viewport = &s_viewport});
     skeleton_call_metrics_followed(
         &(SkeletonCallCfg){.state = &s_state, .own_metrics = &s_metrics, .own_physics = &s_physics});
     skeleton_call_exporter_followed(&(SkeletonCallCfg){.state = &s_state, .own_physics = &s_physics});
@@ -869,7 +856,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .framed = s_viewport.framed,
         .pixels = s_tools.pixels,
         .options = skeleton_read_options(&s_read),
-        .bone_hovered = skeleton_editor_bone_hovered(),
+        .bone_hovered = skeleton_move_bone_hovered(&(SkeletonMoveCfg){.state = &s_state}),
         .pasting = skeleton_read_transforms_asking(&s_read),
         .pointed = skeleton_read_bone_pointing(&s_read),
         .choosing = skeleton_read_choosing(&s_read),
@@ -962,16 +949,7 @@ void r2d_skeleton_editor_picked(const R2dSkeletonEditorCfg *args)
 
 unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args)
 {
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    // with the selection of bones off, a press finds none
-    const int takes = s_viewport.framed &&
-                      skeleton_read_option_on(&(SkeletonReadCfg){
-                          .state = &s_state, .kind = R2D_SKELETON_OPTION_BONES, .column = R2D_SKELETON_OPTION_SELECT});
-    const unsigned int bone = EMBED_CALL(r2d_skeleton_reach.bone, R2dSkeletonReachCfg, .bones_read = s_viewport.bones,
-                                         .count = takes ? editor->head.bones : 0u, .viewed_read = s_tree.bones_viewed,
-                                         .facts_read = s_bone_keys, .facts = s_bone_keys_count, .x = args->x,
-                                         .y = args->y, .grip = args->grip);
-    return (bone != REDDO2D_NONE) ? editor->head.bone_lines[bone] : 0ULL;
+    return skeleton_move_press_called(&(SkeletonMoveCfg){.state = &s_state, .args = args});
 }
 
 int r2d_skeleton_editor_row(const WindowImageRowCfg *args)
@@ -994,42 +972,14 @@ int r2d_skeleton_editor_row(const WindowImageRowCfg *args)
 
 unsigned int r2d_skeleton_paths_made(const R2dSkeletonEditorCfg *args)
 {
-    if (!skeleton_read_new_offered(&s_read))
-    {
-        return 0u;
-    }
-    const int slotted = s_picked.slot_picked != REDDO2D_NONE;
-    R2dSkeletonChangeAttachment read = {
-        .type = args->at, .slot = s_picked.slot_picked, .bone = slotted ? REDDO2D_NONE : s_picked.link_place};
-    skeleton_text_used(&(SkeletonTextCfg){.key = args->key, .use = r2d_skeleton_change.attachment, .context = &read, .run = &read.run});
-    const unsigned int line =
-        skeleton_read_run_put(&(SkeletonReadCfg){.state = &s_state, .key = args->key, .run = &read.run});
-    if (line == 0u)
-    {
-        return 0u;
-    }
-    // the new attachment is the selection, and its row takes the light from the row of the pick
-    s_picked.slot_picked = REDDO2D_NONE;
-    s_picked.slot_row = REDDO2D_NONE;
-    skeleton_act_vertices_shaped_called(
-        &(SkeletonActCfg){.state = &s_state,
-                          .own_ghosts = &s_ghosts,
-                          .own_physics = &s_physics,
-                          .own_shape = &s_shape,
-                          .own_wires = &s_wires,
-                          .args = &(R2dSkeletonEditorCfg){.key = args->key, .line = line}});
-    if (s_shape.shape != 0u)
-    {
-        s_shape.path_editing = 0;
-        r2d_skeleton_paths_turned(&(R2dSkeletonEditorCfg){.key = args->key});
-        skeleton_act_paths_picked_called(
-            &(SkeletonActCfg){.state = &s_state,
-                              .own_new = &s_new,
-                              .own_physics = &s_physics,
-                              .own_shape = &s_shape,
-                              .args = &(R2dSkeletonEditorCfg){.key = args->key, .at = R2D_SKELETON_PATH_NEW}});
-    }
-    return line;
+    return skeleton_move_paths_made_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                              .own_ghosts = &s_ghosts,
+                                                              .own_new = &s_new,
+                                                              .own_physics = &s_physics,
+                                                              .own_picked = &s_picked,
+                                                              .own_shape = &s_shape,
+                                                              .own_wires = &s_wires,
+                                                              .args = args});
 }
 
 unsigned int r2d_skeleton_mesh_linked(const R2dSkeletonEditorCfg *args)
@@ -1215,12 +1165,6 @@ int r2d_skeleton_bone_keys_keyed(const R2dSkeletonEditorCfg *args)
                                                                    .own_viewport = &s_viewport,
                                                                    .own_visible = &s_visible,
                                                                    .args = args});
-}
-
-static int skeleton_editor_bone_length_stepped(float steps)
-{
-    return skeleton_act_bone_length_stepped(&(SkeletonActCfg){
-        .state = &s_state, .own_bone_lengths = s_bone_lengths, .own_picks = &s_picks, .steps = steps});
 }
 
 _Static_assert((REDDO2D_EDIT_ROTATION == (1u << R2D_SKELETON_BONE_ROTATION)) &&
@@ -1416,36 +1360,22 @@ int r2d_skeleton_sheet_edged(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_graph_curved(const R2dSkeletonEditorCfg *args)
 {
-    skeleton_edit_curve_released(
-        &(SkeletonEditCfg){.state = &s_state, .own_curve_drag = &s_curve_drag, .own_graph = &s_graph});
-    return skeleton_call_keys_taken(&(SkeletonCallCfg){.state = &s_state, .own_keys_take = &s_keys_take}) &&
-           EMBED_CALL(r2d_skeleton_take.curved, R2dSkeletonTakeCfg,
-                      .take =
-                          skeleton_work_keys_take(&(SkeletonWorkCfg){.state = &s_state, .own_keys_take = &s_keys_take}),
-                      .curve = args->curve) &&
-           skeleton_step_keys_written(&(SkeletonStepCfg){.state = &s_state,
-                                                         .own_key_picks = &s_key_picks,
-                                                         .own_keys_take = &s_keys_take,
-                                                         .write = REDDO2D_DOPESHEET_MOVED,
-                                                         .shift = 0.0,
-                                                         .drag = VIEW_DRAG_NONE});
+    return skeleton_move_graph_curved_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                                .own_curve_drag = &s_curve_drag,
+                                                                .own_graph = &s_graph,
+                                                                .own_key_picks = &s_key_picks,
+                                                                .own_keys_take = &s_keys_take,
+                                                                .args = args});
 }
 
 int r2d_skeleton_graph_shaped(const R2dSkeletonEditorCfg *args)
 {
-    skeleton_edit_curve_released(
-        &(SkeletonEditCfg){.state = &s_state, .own_curve_drag = &s_curve_drag, .own_graph = &s_graph});
-    return skeleton_call_keys_taken(&(SkeletonCallCfg){.state = &s_state, .own_keys_take = &s_keys_take}) &&
-           EMBED_CALL(r2d_skeleton_take.shaped, R2dSkeletonTakeCfg,
-                      .take =
-                          skeleton_work_keys_take(&(SkeletonWorkCfg){.state = &s_state, .own_keys_take = &s_keys_take}),
-                      .preset = args->preset, .owner = g_skeleton_owner) &&
-           skeleton_step_keys_written(&(SkeletonStepCfg){.state = &s_state,
-                                                         .own_key_picks = &s_key_picks,
-                                                         .own_keys_take = &s_keys_take,
-                                                         .write = REDDO2D_DOPESHEET_MOVED,
-                                                         .shift = 0.0,
-                                                         .drag = VIEW_DRAG_NONE});
+    return skeleton_move_graph_shaped_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                                .own_curve_drag = &s_curve_drag,
+                                                                .own_graph = &s_graph,
+                                                                .own_key_picks = &s_key_picks,
+                                                                .own_keys_take = &s_keys_take,
+                                                                .args = args});
 }
 
 // Each curve of the active animation of `skeleton` traced into the curves at `context`, and their rows sorted
@@ -1680,21 +1610,16 @@ int r2d_skeleton_clip_copied(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_clip_cut(const R2dSkeletonEditorCfg *args)
 {
-    (void)args;
-    return skeleton_call_clip_copied_called(&(SkeletonCallCfg){.state = &s_state,
-                                                               .own_clipboard = &s_clipboard,
-                                                               .own_keys_take = &s_keys_take,
-                                                               .own_toast = &s_toast,
-                                                               .own_transforms = &s_transforms,
-                                                               .args_read = &(R2dSkeletonEditorCfg){.key = NULL}}) &&
-           skeleton_step_sheet_deleted_called(
-               &(SkeletonStepCfg){.state = &s_state,
-                                  .own_dopesheet = &s_dopesheet,
-                                  .own_key_picks = &s_key_picks,
-                                  .own_keys_take = &s_keys_take,
-                                  .own_keys_under = s_keys_under,
-                                  .own_sheet_drag = &s_sheet_drag,
-                                  .args = &(R2dSkeletonEditorCfg){.at = R2D_SKELETON_EDITOR_SHEET_KEYS}});
+    return skeleton_move_clip_cut_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                            .own_clipboard = &s_clipboard,
+                                                            .own_dopesheet = &s_dopesheet,
+                                                            .own_key_picks = &s_key_picks,
+                                                            .own_keys_take = &s_keys_take,
+                                                            .own_keys_under = s_keys_under,
+                                                            .own_sheet_drag = &s_sheet_drag,
+                                                            .own_toast = &s_toast,
+                                                            .own_transforms = &s_transforms,
+                                                            .args = args});
 }
 
 int r2d_skeleton_clip_pasted(const R2dSkeletonEditorCfg *args)
@@ -2038,53 +1963,50 @@ int r2d_skeleton_editor_grabbed(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
 {
-    // a handle under a press keeps the pointer on its line
-    R2dSkeletonEditorCfg placed = *args;
-    skeleton_read_handle_placed(&(SkeletonReadCfg){.state = &s_state, .x_out = &placed.x, .y_out = &placed.y});
-    return skeleton_step_drag_moved(&(SkeletonStepCfg){.state = &s_state,
-                                                       .own_adjust_kept = &s_adjust_kept,
-                                                       .own_bone = &s_bone,
-                                                       .own_bone_set = &s_bone_set,
-                                                       .own_bones = &s_bones,
-                                                       .own_changes = &s_changes,
-                                                       .own_compensate = &s_compensate,
-                                                       .own_compensate_made = &s_compensate_made,
-                                                       .own_constraint = &s_constraint,
-                                                       .own_deform = &s_deform,
-                                                       .own_drawn = &s_drawn,
-                                                       .own_event = &s_event,
-                                                       .own_ghosts = &s_ghosts,
-                                                       .own_highlight = &s_highlight,
-                                                       .own_inherit = &s_inherit,
-                                                       .own_key_picks = &s_key_picks,
-                                                       .own_keys_take = &s_keys_take,
-                                                       .own_mesh_made = &s_mesh_made,
-                                                       .own_mesh_text = &s_mesh_text,
-                                                       .own_new = &s_new,
-                                                       .own_origin = &s_origin,
-                                                       .own_physics = &s_physics,
-                                                       .own_picks = &s_picks,
-                                                       .own_picture = &s_picture,
-                                                       .own_picture_pixels = s_picture_pixels,
-                                                       .own_position = &s_position,
-                                                       .own_region_drag = &s_region_drag,
-                                                       .own_sequence = &s_sequence,
-                                                       .own_shape = &s_shape,
-                                                       .own_sheet_drag = &s_sheet_drag,
-                                                       .own_drag = &s_skeleton_drag,
-                                                       .own_drag_set = &s_skeleton_drag_set,
-                                                       .own_mesh_edit = &s_skeleton_mesh,
-                                                       .own_slot = &s_slot,
-                                                       .own_tree = &s_tree,
-                                                       .own_vertex_drag = &s_vertex_drag,
-                                                       .own_vertex_write = &s_vertex_write,
-                                                       .own_viewport = &s_viewport,
-                                                       .own_visible = &s_visible,
-                                                       .own_weights_kept = &s_weights_kept,
-                                                       .own_weights_made = &s_weights_made,
-                                                       .own_weights_other = &s_weights_other,
-                                                       .own_wires = &s_wires,
-                                                       .args = &placed});
+    return skeleton_move_dragged_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                           .own_adjust_kept = &s_adjust_kept,
+                                                           .own_bone = &s_bone,
+                                                           .own_bone_set = &s_bone_set,
+                                                           .own_bones = &s_bones,
+                                                           .own_changes = &s_changes,
+                                                           .own_compensate = &s_compensate,
+                                                           .own_compensate_made = &s_compensate_made,
+                                                           .own_constraint = &s_constraint,
+                                                           .own_deform = &s_deform,
+                                                           .own_drawn = &s_drawn,
+                                                           .own_event = &s_event,
+                                                           .own_ghosts = &s_ghosts,
+                                                           .own_highlight = &s_highlight,
+                                                           .own_inherit = &s_inherit,
+                                                           .own_key_picks = &s_key_picks,
+                                                           .own_keys_take = &s_keys_take,
+                                                           .own_mesh_made = &s_mesh_made,
+                                                           .own_mesh_text = &s_mesh_text,
+                                                           .own_new = &s_new,
+                                                           .own_origin = &s_origin,
+                                                           .own_physics = &s_physics,
+                                                           .own_picks = &s_picks,
+                                                           .own_picture = &s_picture,
+                                                           .own_picture_pixels = s_picture_pixels,
+                                                           .own_position = &s_position,
+                                                           .own_region_drag = &s_region_drag,
+                                                           .own_sequence = &s_sequence,
+                                                           .own_shape = &s_shape,
+                                                           .own_sheet_drag = &s_sheet_drag,
+                                                           .own_drag = &s_skeleton_drag,
+                                                           .own_drag_set = &s_skeleton_drag_set,
+                                                           .own_mesh_edit = &s_skeleton_mesh,
+                                                           .own_slot = &s_slot,
+                                                           .own_tree = &s_tree,
+                                                           .own_vertex_drag = &s_vertex_drag,
+                                                           .own_vertex_write = &s_vertex_write,
+                                                           .own_viewport = &s_viewport,
+                                                           .own_visible = &s_visible,
+                                                           .own_weights_kept = &s_weights_kept,
+                                                           .own_weights_made = &s_weights_made,
+                                                           .own_weights_other = &s_weights_other,
+                                                           .own_wires = &s_wires,
+                                                           .args = args});
 }
 
 void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
@@ -2221,31 +2143,23 @@ int r2d_skeleton_draw_order_stepped(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_draw_order_keyed(const R2dSkeletonEditorCfg *args)
 {
-    (void)args;
-    if (!skeleton_read_inherit_animates(&s_read) || (s_drawn.slots == 0u))
-    {
-        return 0;
-    }
-    unsigned int order[REDDO2D_SLOTS] = {0u};
-    skeleton_read_drawn_order_shown(&(SkeletonReadCfg){.state = &s_state, .order = order});
-    return skeleton_step_drawn_changed(&(SkeletonStepCfg){.state = &s_state,
-                                                          .own_changes = &s_changes,
-                                                          .own_constraint = &s_constraint,
-                                                          .own_deform = &s_deform,
-                                                          .own_drawn = &s_drawn,
-                                                          .own_event = &s_event,
-                                                          .own_inherit = &s_inherit,
-                                                          .own_key_picks = &s_key_picks,
-                                                          .own_keys_take = &s_keys_take,
-                                                          .own_physics = &s_physics,
-                                                          .own_picture = &s_picture,
-                                                          .own_sequence = &s_sequence,
-                                                          .own_sheet_drag = &s_sheet_drag,
-                                                          .own_slot = &s_slot,
-                                                          .own_viewport = &s_viewport,
-                                                          .own_visible = &s_visible,
-                                                          .order = order,
-                                                          .keys = 1});
+    return skeleton_move_draw_order_keyed_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                                    .own_changes = &s_changes,
+                                                                    .own_constraint = &s_constraint,
+                                                                    .own_deform = &s_deform,
+                                                                    .own_drawn = &s_drawn,
+                                                                    .own_event = &s_event,
+                                                                    .own_inherit = &s_inherit,
+                                                                    .own_key_picks = &s_key_picks,
+                                                                    .own_keys_take = &s_keys_take,
+                                                                    .own_physics = &s_physics,
+                                                                    .own_picture = &s_picture,
+                                                                    .own_sequence = &s_sequence,
+                                                                    .own_sheet_drag = &s_sheet_drag,
+                                                                    .own_slot = &s_slot,
+                                                                    .own_viewport = &s_viewport,
+                                                                    .own_visible = &s_visible,
+                                                                    .args = args});
 }
 
 // Duplicate of Spine for the picked skin. A press on a skin in the tree picks it by its
@@ -2558,9 +2472,6 @@ void r2d_skeleton_favor_centered(const R2dSkeletonEditorCfg *args)
 // Loop Start and End set their end to the frame on show, and a second press clears it. While the range has both ends
 // and Repeat is on, a playback stays inside the range. The range is not part of the text
 
-// the share of a step of Length while Shift is down
-#define FIELD_FINE 0.1f
-
 void r2d_skeleton_field_opened(const R2dSkeletonEditorCfg *args)
 {
     skeleton_step_field_opened_called(&(SkeletonStepCfg){.state = &s_state,
@@ -2589,368 +2500,84 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
                                                                .args = args});
 }
 
-// the text of the open field put, 1 where a value of the skeleton changed
-static int field_put(void)
+int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
 {
-    const R2dSkeletonFieldCfg read =
-        skeleton_read_field_read(&(SkeletonReadCfg){.state = &s_state, .field = s_field.field});
-    const R2dSkeletonFieldOwner own = r2d_skeleton_field_rule.owner(&read);
-    const char *const text = s_field.field_text;
-    const unsigned int length = s_field.field_length;
-    s_field.field_open = 0;
-    s_field.field_text[length] = '\0';
-    switch (own.owner)
-    {
-    case R2D_SKELETON_FIELD_OF_BAR:
-        skeleton_step_field_bar_put(&(SkeletonStepCfg){
-            .state = &s_state, .own_play = &s_play, .own_playback = &s_playback, .field = s_field.field});
-        return 0;
-    case R2D_SKELETON_FIELD_OF_COLOR:
-        return skeleton_step_bone_color_typed(&(SkeletonStepCfg){.state = &s_state,
-                                                                 .own_changes = &s_changes,
-                                                                 .own_constraint = &s_constraint,
-                                                                 .own_deform = &s_deform,
-                                                                 .own_drawn = &s_drawn,
-                                                                 .own_event = &s_event,
-                                                                 .own_ghosts = &s_ghosts,
-                                                                 .own_inherit = &s_inherit,
-                                                                 .own_key_picks = &s_key_picks,
-                                                                 .own_keys_take = &s_keys_take,
-                                                                 .own_physics = &s_physics,
-                                                                 .own_picks = &s_picks,
-                                                                 .own_picture = &s_picture,
-                                                                 .own_sequence = &s_sequence,
-                                                                 .own_shape = &s_shape,
-                                                                 .own_sheet_drag = &s_sheet_drag,
-                                                                 .own_slot = &s_slot,
-                                                                 .own_tint_words = s_tint_words,
-                                                                 .own_tree = &s_tree,
-                                                                 .own_viewport = &s_viewport,
-                                                                 .own_visible = &s_visible,
-                                                                 .own_wires = &s_wires,
-                                                                 .text = text,
-                                                                 .length = length});
-    case R2D_SKELETON_FIELD_OF_SPLIT:
-        skeleton_work_split_typed(
-            &(SkeletonWorkCfg){.state = &s_state, .own_split = &s_split, .text = text, .length = length});
-        return 0;
-    case R2D_SKELETON_FIELD_OF_RENAME:
-        skeleton_work_tree_name_typed(
-            &(SkeletonWorkCfg){.state = &s_state, .own_tree_edit = &s_tree_edit, .text = text});
-        return 0;
-    case R2D_SKELETON_FIELD_OF_SEARCH:
-    case R2D_SKELETON_FIELD_OF_REPLACE:
-        // each typed character is in the search and in the pane
-        return 0;
-    case R2D_SKELETON_FIELD_OF_LENGTH:
-        return skeleton_step_bone_length_typed(&(SkeletonStepCfg){.state = &s_state,
-                                                                  .own_bone_lengths = s_bone_lengths,
-                                                                  .own_picks = &s_picks,
-                                                                  .text = text,
-                                                                  .length = length});
-    case R2D_SKELETON_FIELD_OF_TINT:
-        return skeleton_step_tint_typed(&(SkeletonStepCfg){.state = &s_state,
-                                                           .own_changes = &s_changes,
-                                                           .own_constraint = &s_constraint,
-                                                           .own_deform = &s_deform,
-                                                           .own_drawn = &s_drawn,
-                                                           .own_event = &s_event,
-                                                           .own_ghosts = &s_ghosts,
-                                                           .own_inherit = &s_inherit,
-                                                           .own_key_picks = &s_key_picks,
-                                                           .own_keys_take = &s_keys_take,
-                                                           .own_physics = &s_physics,
-                                                           .own_picks = &s_picks,
-                                                           .own_picture = &s_picture,
-                                                           .own_sequence = &s_sequence,
-                                                           .own_shape = &s_shape,
-                                                           .own_sheet_drag = &s_sheet_drag,
-                                                           .own_slot = &s_slot,
-                                                           .own_tint = &s_tint,
-                                                           .own_tint_words = s_tint_words,
-                                                           .own_tree = &s_tree,
-                                                           .own_viewport = &s_viewport,
-                                                           .own_visible = &s_visible,
-                                                           .own_wires = &s_wires,
-                                                           .field = own.at,
-                                                           .text = text,
-                                                           .length = length});
-    case R2D_SKELETON_FIELD_OF_EVENT:
-        return skeleton_step_event_typed(&(SkeletonStepCfg){.state = &s_state,
-                                                            .own_changes = &s_changes,
-                                                            .own_constraint = &s_constraint,
-                                                            .own_deform = &s_deform,
-                                                            .own_drawn = &s_drawn,
-                                                            .own_event = &s_event,
-                                                            .own_ghosts = &s_ghosts,
-                                                            .own_inherit = &s_inherit,
-                                                            .own_key_picks = &s_key_picks,
-                                                            .own_keys_take = &s_keys_take,
-                                                            .own_physics = &s_physics,
-                                                            .own_picture = &s_picture,
-                                                            .own_sequence = &s_sequence,
-                                                            .own_shape = &s_shape,
-                                                            .own_sheet_drag = &s_sheet_drag,
-                                                            .own_slot = &s_slot,
-                                                            .own_viewport = &s_viewport,
-                                                            .own_visible = &s_visible,
-                                                            .own_wires = &s_wires,
-                                                            .field = own.at,
-                                                            .text = text,
-                                                            .length = length});
-    case R2D_SKELETON_FIELD_OF_CONSTRAINT:
-        return skeleton_step_constraint_typed(&(SkeletonStepCfg){.state = &s_state,
-                                                                 .own_changes = &s_changes,
-                                                                 .own_constraint = &s_constraint,
-                                                                 .own_deform = &s_deform,
-                                                                 .own_drawn = &s_drawn,
-                                                                 .own_event = &s_event,
-                                                                 .own_ghosts = &s_ghosts,
-                                                                 .own_inherit = &s_inherit,
-                                                                 .own_key_picks = &s_key_picks,
-                                                                 .own_keys_take = &s_keys_take,
-                                                                 .own_physics = &s_physics,
-                                                                 .own_picture = &s_picture,
-                                                                 .own_sequence = &s_sequence,
-                                                                 .own_shape = &s_shape,
-                                                                 .own_sheet_drag = &s_sheet_drag,
-                                                                 .own_slot = &s_slot,
-                                                                 .own_viewport = &s_viewport,
-                                                                 .own_visible = &s_visible,
-                                                                 .own_wires = &s_wires,
-                                                                 .at = own.at,
-                                                                 .text = text,
-                                                                 .length = length});
-    case R2D_SKELETON_FIELD_OF_EXPORT:
-        skeleton_read_field_export_put(&s_read);
-        return 0;
-    case R2D_SKELETON_FIELD_OF_SLIDER:
-        return skeleton_editor_slider_typed(own.at, text, length);
-    default:
-        return skeleton_step_value_typed(&(SkeletonStepCfg){.state = &s_state,
-                                                            .own_bones = &s_bones,
-                                                            .own_bones_vertices = &s_bones_vertices,
-                                                            .own_changes = &s_changes,
-                                                            .own_compensate = &s_compensate,
-                                                            .own_compensate_made = &s_compensate_made,
-                                                            .own_constraint = &s_constraint,
-                                                            .own_deform = &s_deform,
-                                                            .own_drawn = &s_drawn,
-                                                            .own_event = &s_event,
-                                                            .own_highlight = &s_highlight,
-                                                            .own_inherit = &s_inherit,
-                                                            .own_key_picks = &s_key_picks,
-                                                            .own_keys_take = &s_keys_take,
-                                                            .own_mesh_text = &s_mesh_text,
-                                                            .own_origin = &s_origin,
-                                                            .own_physics = &s_physics,
-                                                            .own_picks = &s_picks,
-                                                            .own_picture = &s_picture,
-                                                            .own_picture_pixels = s_picture_pixels,
-                                                            .own_region_drag = &s_region_drag,
-                                                            .own_sequence = &s_sequence,
-                                                            .own_shape = &s_shape,
-                                                            .own_sheet_drag = &s_sheet_drag,
-                                                            .own_slot = &s_slot,
-                                                            .own_values = &s_values,
-                                                            .own_values_set = &s_values_set,
-                                                            .own_vertex_drag = &s_vertex_drag,
-                                                            .own_vertex_write = &s_vertex_write,
-                                                            .own_vertices_pressed = &s_vertices_pressed,
-                                                            .own_vertices_taken = &s_vertices_taken,
-                                                            .own_viewport = &s_viewport,
-                                                            .own_visible = &s_visible,
-                                                            .at = own.at,
-                                                            .text = text,
-                                                            .length = length});
-    }
-}
-
-// the step `step` given to the field with the owner `own`, 1 where a value of the skeleton changed
-static int field_step_put(R2dSkeletonFieldOwner own, R2dSkeletonFieldStep step)
-{
-    const float share = step.fine ? (step.steps * FIELD_FINE) : step.steps;
-    switch (own.owner)
-    {
-    case R2D_SKELETON_FIELD_OF_SPLIT:
-        skeleton_work_split_stepped(
-            &(SkeletonWorkCfg){.state = &s_state, .own_split = &s_split, .up = step.steps > 0.0f});
-        return 0;
-    case R2D_SKELETON_FIELD_OF_TINT:
-        return skeleton_step_tint_stepped(&(SkeletonStepCfg){.state = &s_state,
+    return skeleton_move_field_key_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                             .own_bone_length = s_bone_length,
+                                                             .own_bone_lengths = s_bone_lengths,
+                                                             .own_bones = &s_bones,
+                                                             .own_bones_vertices = &s_bones_vertices,
                                                              .own_changes = &s_changes,
+                                                             .own_compensate = &s_compensate,
+                                                             .own_compensate_made = &s_compensate_made,
                                                              .own_constraint = &s_constraint,
                                                              .own_deform = &s_deform,
                                                              .own_drawn = &s_drawn,
                                                              .own_event = &s_event,
+                                                             .own_field = &s_field,
                                                              .own_ghosts = &s_ghosts,
+                                                             .own_highlight = &s_highlight,
                                                              .own_inherit = &s_inherit,
                                                              .own_key_picks = &s_key_picks,
                                                              .own_keys_take = &s_keys_take,
+                                                             .own_mesh_made = &s_mesh_made,
+                                                             .own_mesh_text = &s_mesh_text,
+                                                             .own_origin = &s_origin,
+                                                             .own_paths_sources = s_paths_sources,
                                                              .own_physics = &s_physics,
                                                              .own_picks = &s_picks,
                                                              .own_picture = &s_picture,
+                                                             .own_picture_pixels = s_picture_pixels,
+                                                             .own_play = &s_play,
+                                                             .own_playback = &s_playback,
+                                                             .own_preview = &s_preview,
+                                                             .own_region_drag = &s_region_drag,
+                                                             .own_replace = &s_replace,
                                                              .own_sequence = &s_sequence,
                                                              .own_shape = &s_shape,
                                                              .own_sheet_drag = &s_sheet_drag,
+                                                             .own_slider_text = s_slider_text,
                                                              .own_slot = &s_slot,
+                                                             .own_soft = &s_soft,
+                                                             .own_split = &s_split,
+                                                             .own_split_text = s_split_text,
                                                              .own_tint = &s_tint,
                                                              .own_tint_words = s_tint_words,
                                                              .own_tree = &s_tree,
+                                                             .own_tree_edit = &s_tree_edit,
+                                                             .own_values = &s_values,
+                                                             .own_values_set = &s_values_set,
+                                                             .own_vertex_drag = &s_vertex_drag,
+                                                             .own_vertex_write = &s_vertex_write,
+                                                             .own_vertices_pressed = &s_vertices_pressed,
+                                                             .own_vertices_taken = &s_vertices_taken,
                                                              .own_viewport = &s_viewport,
                                                              .own_visible = &s_visible,
+                                                             .own_weights = &s_weights,
+                                                             .own_weights_copied_names = s_weights_copied_names,
+                                                             .own_weights_kept = &s_weights_kept,
+                                                             .own_weights_leads = &s_weights_leads,
+                                                             .own_weights_lines = s_weights_lines,
+                                                             .own_weights_locks = s_weights_locks,
+                                                             .own_weights_made = &s_weights_made,
+                                                             .own_weights_names = s_weights_names,
+                                                             .own_weights_other = &s_weights_other,
+                                                             .own_weights_others = &s_weights_others,
+                                                             .own_weights_set = &s_weights_set,
+                                                             .own_weights_set_made = &s_weights_set_made,
+                                                             .own_weights_stroked = &s_weights_stroked,
+                                                             .own_weights_table = &s_weights_table,
+                                                             .own_weights_tool = &s_weights_tool,
+                                                             .own_weights_welds = &s_weights_welds,
+                                                             .own_weights_work = &s_weights_work,
                                                              .own_wires = &s_wires,
-                                                             .field = own.at,
-                                                             .steps = step.steps});
-    case R2D_SKELETON_FIELD_OF_EVENT:
-        return skeleton_step_event_stepped(&(SkeletonStepCfg){.state = &s_state,
-                                                              .own_changes = &s_changes,
-                                                              .own_constraint = &s_constraint,
-                                                              .own_deform = &s_deform,
-                                                              .own_drawn = &s_drawn,
-                                                              .own_event = &s_event,
-                                                              .own_ghosts = &s_ghosts,
-                                                              .own_inherit = &s_inherit,
-                                                              .own_key_picks = &s_key_picks,
-                                                              .own_keys_take = &s_keys_take,
-                                                              .own_physics = &s_physics,
-                                                              .own_picture = &s_picture,
-                                                              .own_sequence = &s_sequence,
-                                                              .own_shape = &s_shape,
-                                                              .own_sheet_drag = &s_sheet_drag,
-                                                              .own_slot = &s_slot,
-                                                              .own_viewport = &s_viewport,
-                                                              .own_visible = &s_visible,
-                                                              .own_wires = &s_wires,
-                                                              .field = own.at,
-                                                              .steps = share});
-    case R2D_SKELETON_FIELD_OF_CONSTRAINT:
-        return skeleton_step_constraint_stepped(&(SkeletonStepCfg){.state = &s_state,
-                                                                   .own_changes = &s_changes,
-                                                                   .own_constraint = &s_constraint,
-                                                                   .own_deform = &s_deform,
-                                                                   .own_drawn = &s_drawn,
-                                                                   .own_event = &s_event,
-                                                                   .own_ghosts = &s_ghosts,
-                                                                   .own_inherit = &s_inherit,
-                                                                   .own_key_picks = &s_key_picks,
-                                                                   .own_keys_take = &s_keys_take,
-                                                                   .own_physics = &s_physics,
-                                                                   .own_picture = &s_picture,
-                                                                   .own_sequence = &s_sequence,
-                                                                   .own_shape = &s_shape,
-                                                                   .own_sheet_drag = &s_sheet_drag,
-                                                                   .own_slot = &s_slot,
-                                                                   .own_viewport = &s_viewport,
-                                                                   .own_visible = &s_visible,
-                                                                   .own_wires = &s_wires,
-                                                                   .at = own.at,
-                                                                   .steps = share});
-    case R2D_SKELETON_FIELD_OF_SLIDER:
-        return skeleton_editor_slider_stepped(own.at, share);
-    case R2D_SKELETON_FIELD_OF_LENGTH:
-        return skeleton_editor_bone_length_stepped(share);
-    default:
-        return skeleton_step_value_stepped(&(SkeletonStepCfg){.state = &s_state,
-                                                              .own_bones = &s_bones,
-                                                              .own_bones_vertices = &s_bones_vertices,
-                                                              .own_changes = &s_changes,
-                                                              .own_compensate = &s_compensate,
-                                                              .own_compensate_made = &s_compensate_made,
-                                                              .own_constraint = &s_constraint,
-                                                              .own_deform = &s_deform,
-                                                              .own_drawn = &s_drawn,
-                                                              .own_event = &s_event,
-                                                              .own_highlight = &s_highlight,
-                                                              .own_inherit = &s_inherit,
-                                                              .own_key_picks = &s_key_picks,
-                                                              .own_keys_take = &s_keys_take,
-                                                              .own_mesh_text = &s_mesh_text,
-                                                              .own_origin = &s_origin,
-                                                              .own_physics = &s_physics,
-                                                              .own_picks = &s_picks,
-                                                              .own_picture = &s_picture,
-                                                              .own_picture_pixels = s_picture_pixels,
-                                                              .own_region_drag = &s_region_drag,
-                                                              .own_sequence = &s_sequence,
-                                                              .own_shape = &s_shape,
-                                                              .own_sheet_drag = &s_sheet_drag,
-                                                              .own_slot = &s_slot,
-                                                              .own_values = &s_values,
-                                                              .own_values_set = &s_values_set,
-                                                              .own_vertex_drag = &s_vertex_drag,
-                                                              .own_vertex_write = &s_vertex_write,
-                                                              .own_vertices_pressed = &s_vertices_pressed,
-                                                              .own_vertices_taken = &s_vertices_taken,
-                                                              .own_viewport = &s_viewport,
-                                                              .own_visible = &s_visible,
-                                                              .at = own.at,
-                                                              .steps = step.steps,
-                                                              .fine = step.fine});
-    }
-}
-
-// The key `name` as a step of the open field: up adds one step, down takes one, and Shift makes it smaller. The field
-// shows the new value, whole as the selection. 1 where the value changed
-static int field_stepped(const char *name)
-{
-    const unsigned int field = s_field.field;
-    R2dSkeletonFieldCfg read = skeleton_read_field_read(&(SkeletonReadCfg){.state = &s_state, .field = field});
-    read.text = name;
-    const R2dSkeletonFieldStep step = r2d_skeleton_field_rule.stepped(&read);
-    if ((step.steps == 0.0f) || !r2d_skeleton_field_rule.steps(&read))
-    {
-        return 0;
-    }
-    const int changed = field_step_put(r2d_skeleton_field_rule.owner(&read), step);
-    skeleton_step_field_value_opened(&(SkeletonStepCfg){.state = &s_state,
-                                                        .own_bone_length = s_bone_length,
-                                                        .own_constraint = &s_constraint,
-                                                        .own_event = &s_event,
-                                                        .own_field = &s_field,
-                                                        .own_physics = &s_physics,
-                                                        .own_picks = &s_picks,
-                                                        .own_sequence = &s_sequence,
-                                                        .own_slider_text = s_slider_text,
-                                                        .own_slot = &s_slot,
-                                                        .own_split_text = s_split_text,
-                                                        .own_tint = &s_tint,
-                                                        .own_tree = &s_tree,
-                                                        .field = field});
-    return changed;
-}
-
-int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
-{
-    if (!s_field.field_open)
-    {
-        return 0;
-    }
-    const int erases = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL});
-    const int puts = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Enter", .cap = 16ULL}) ||
-                     cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Tab", .cap = 16ULL});
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
-    {
-        s_field.field_open = 0;
-    }
-    if (erases)
-    {
-        s_field.field_length =
-            EMBED_CALL(r2d_skeleton_field_rule.erased, R2dSkeletonFieldCfg, .text = s_field.field_text,
-                       .kept = s_field.field_selected ? 0u : s_field.field_length);
-        s_field.field_selected = 0;
-        skeleton_edit_tree_search_typed(&(SkeletonEditCfg){.state = &s_state, .own_tree = &s_tree});
-        skeleton_step_replace_typed(&(SkeletonStepCfg){
-            .state = &s_state, .own_picks = &s_picks, .own_replace = &s_replace, .own_tree = &s_tree});
-    }
-    const int changed = puts ? field_put() : field_stepped(args->name);
-    return changed ? 2 : 1;
+                                                             .args = args});
 }
 
 void r2d_skeleton_field_closed(const R2dSkeletonEditorCfg *args)
 {
-    skeleton_edit_field_closed_called(
-        &(SkeletonEditCfg){.state = &s_state, .own_field = &s_field, .own_tree_edit = &s_tree_edit, .args = args});
+    skeleton_move_field_closed_called(
+        &(SkeletonMoveCfg){.state = &s_state, .own_field = &s_field, .own_tree_edit = &s_tree_edit, .args = args});
 }
 
 void r2d_skeleton_loop_set(const R2dSkeletonEditorCfg *args)
@@ -3531,31 +3158,22 @@ int r2d_skeleton_mesh_reset(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_mesh_switched(const R2dSkeletonEditorCfg *args)
 {
-    (void)args;
-    if (s_skeleton_mesh.drawing)
-    {
-        skeleton_step_mesh_drawing_put(
-            &(SkeletonStepCfg){.state = &s_state, .own_mesh_edit = &s_skeleton_mesh, .drawing = 0});
-        return;
-    }
-    s_skeleton_mesh.tool =
-        (s_skeleton_mesh.tool >= R2D_SKELETON_MESH_DELETE) ? R2D_SKELETON_MESH_MODIFY : (s_skeleton_mesh.tool + 1u);
+    skeleton_move_mesh_switched_called(
+        &(SkeletonMoveCfg){.state = &s_state, .own_mesh_edit = &s_skeleton_mesh, .args = args});
 }
 
 int r2d_skeleton_mesh_deleted(const R2dSkeletonEditorCfg *args)
 {
-    (void)args;
-    return (skeleton_read_mesh_editing(&s_read) != 0u) && !s_skeleton_mesh.drawing &&
-           skeleton_step_mesh_vertices_deleted(&(SkeletonStepCfg){.state = &s_state,
-                                                                  .own_mesh_made = &s_mesh_made,
-                                                                  .own_mesh_text = &s_mesh_text,
-                                                                  .own_physics = &s_physics,
-                                                                  .own_mesh_edit = &s_skeleton_mesh,
-                                                                  .own_tree = &s_tree,
-                                                                  .own_weights_kept = &s_weights_kept,
-                                                                  .own_weights_made = &s_weights_made,
-                                                                  .own_weights_other = &s_weights_other,
-                                                                  .vertex = REDDO2D_NONE});
+    return skeleton_move_mesh_deleted_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                                .own_mesh_made = &s_mesh_made,
+                                                                .own_mesh_text = &s_mesh_text,
+                                                                .own_physics = &s_physics,
+                                                                .own_mesh_edit = &s_skeleton_mesh,
+                                                                .own_tree = &s_tree,
+                                                                .own_weights_kept = &s_weights_kept,
+                                                                .own_weights_made = &s_weights_made,
+                                                                .own_weights_other = &s_weights_other,
+                                                                .args = args});
 }
 
 unsigned int r2d_skeleton_mesh_pressed(const R2dSkeletonEditorCfg *args)
@@ -3694,14 +3312,6 @@ void r2d_skeleton_options_turned(const R2dSkeletonEditorCfg *args)
     s_options_turned ^= 1u << args->at;
     // the frame on show draws again with the images or with none
     skeleton_editor_frame_read();
-}
-
-static unsigned long long skeleton_editor_bone_hovered(void)
-{
-    const int hidden = !skeleton_read_option_on(
-        &(SkeletonReadCfg){.state = &s_state, .kind = R2D_SKELETON_OPTION_BONES, .column = R2D_SKELETON_OPTION_SHOW});
-    const R2dSkeletonEditorCfg *const pointer = hidden ? skeleton_read_bone_pointer(&s_read) : NULL;
-    return (pointer != NULL) ? r2d_skeleton_editor_press(pointer) : 0ULL;
 }
 
 // The origin of Rotate and Scale on the vertices of the selection, as in Spine. A crosshair
@@ -3984,12 +3594,8 @@ unsigned int r2d_skeleton_files_placed(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_paths_turned(const R2dSkeletonEditorCfg *args)
 {
-    (void)args;
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    const int can = (s_shape.shape != 0u) && (editor->mode == R2D_SKELETON_EDITOR_SETUP);
-    s_shape.path_editing = !s_shape.path_editing && can;
-    s_shape.path_tool = R2D_SKELETON_PATH_CREATE;
-    skeleton_work_paths_new_ended(&(SkeletonWorkCfg){.state = &s_state, .own_new = &s_new});
+    skeleton_move_paths_turned_called(
+        &(SkeletonMoveCfg){.state = &s_state, .own_new = &s_new, .own_shape = &s_shape, .args = args});
 }
 
 void r2d_skeleton_paths_picked(const R2dSkeletonEditorCfg *args)
@@ -4052,7 +3658,7 @@ unsigned long long r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_bones_cleared(const R2dSkeletonEditorCfg *args)
 {
-    skeleton_step_bones_cleared_called(&(SkeletonStepCfg){
+    skeleton_move_bones_cleared_called(&(SkeletonMoveCfg){
         .state = &s_state, .own_picks = &s_picks, .own_shape = &s_shape, .own_tree = &s_tree, .args = args});
 }
 
@@ -4113,29 +3719,21 @@ int r2d_skeleton_picture_asked(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_replace_opened(const R2dSkeletonEditorCfg *args)
 {
-    s_replace.open = args->on != 0;
-    s_field.field_open = s_field.field_open && !skeleton_read_replace_fielded(&s_read);
-    if (s_replace.open)
-    {
-        skeleton_call_replace_missing_found(&(SkeletonCallCfg){.state = &s_state, .own_replace = &s_replace});
-        skeleton_step_replace_found(&(SkeletonStepCfg){
-            .state = &s_state, .own_picks = &s_picks, .own_replace = &s_replace, .own_tree = &s_tree, .fresh = 1});
-        skeleton_step_field_opened_called(
-            &(SkeletonStepCfg){.state = &s_state,
-                               .own_bone_length = s_bone_length,
-                               .own_constraint = &s_constraint,
-                               .own_event = &s_event,
-                               .own_field = &s_field,
-                               .own_physics = &s_physics,
-                               .own_picks = &s_picks,
-                               .own_sequence = &s_sequence,
-                               .own_slider_text = s_slider_text,
-                               .own_slot = &s_slot,
-                               .own_split_text = s_split_text,
-                               .own_tint = &s_tint,
-                               .own_tree = &s_tree,
-                               .args = &(R2dSkeletonEditorCfg){.at = R2D_SKELETON_FIELD_FIND}});
-    }
+    skeleton_move_replace_opened_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                           .own_bone_length = s_bone_length,
+                                                           .own_constraint = &s_constraint,
+                                                           .own_event = &s_event,
+                                                           .own_field = &s_field,
+                                                           .own_physics = &s_physics,
+                                                           .own_picks = &s_picks,
+                                                           .own_replace = &s_replace,
+                                                           .own_sequence = &s_sequence,
+                                                           .own_slider_text = s_slider_text,
+                                                           .own_slot = &s_slot,
+                                                           .own_split_text = s_split_text,
+                                                           .own_tint = &s_tint,
+                                                           .own_tree = &s_tree,
+                                                           .args = args});
 }
 
 void r2d_skeleton_replace_turned(const R2dSkeletonEditorCfg *args)
@@ -4255,14 +3853,6 @@ int r2d_skeleton_bones_swept(const R2dSkeletonEditorCfg *args)
 // With Interpolated on, the play shows a pose of the text at each step of a display, between the frames too. With it
 // off, the play shows the frames alone. With Stepped on, each key holds up to the next one
 
-// the place `part` parts after the frame `at` put on show, with no play. The changes that no key holds go with a new
-// place
-static void position_put(unsigned int at, unsigned int part)
-{
-    skeleton_act_position_put(
-        &(SkeletonActCfg){.state = &s_state, .own_play = &s_play, .own_playback = &s_playback, .at = at, .part = part});
-}
-
 void r2d_skeleton_playback_slid(const R2dSkeletonEditorCfg *args)
 {
     skeleton_call_playback_slid_called(
@@ -4279,62 +3869,8 @@ void r2d_skeleton_playback_checked(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_playback_released(const R2dSkeletonEditorCfg *args)
 {
-    const int answer = skeleton_act_playback_released_called(
-        &(SkeletonActCfg){.state = &s_state, .own_playback = &s_playback, .args = args});
-    return answer;
-}
-
-// The new animation made the active one, where the sheet has its frames. 1 where it is, or 0
-static int play_new_found(void)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    if ((s_play.animation_new[0] == '\0') || (editor->head.refusal_length != 0u))
-    {
-        return 0;
-    }
-    unsigned int ordinal = 0u;
-    const unsigned int row =
-        TREE_FOUND(r2d_skeleton_tree_find.animation, .name = s_play.animation_new, .ordinal_out = &ordinal);
-    R2dSheetSpan span = {0};
-    const int framed = (row < s_tree.rows) &&
-                       EMBED_CALL(r2d_sheets.span, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
-                                  .at = ordinal, .span_out = &span) &&
-                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = span.name, .other = s_play.animation_new,
-                                  .cap = REDDO2D_CHAIN_BYTES);
-    if (!framed)
-    {
-        return 0;
-    }
-    s_play.animation_new[0] = '\0';
-    return r2d_skeleton_editor_animated(&(R2dSkeletonEditorCfg){.at = row});
-}
-
-static void skeleton_editor_span_found(void)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    if (play_new_found())
-    {
-        return;
-    }
-    // a text that the bake refuses keeps the active animation for the next text that bakes
-    if ((s_play.span.frames == 0u) || (editor->head.refusal_length != 0u))
-    {
-        return;
-    }
-    char name[REDDO2D_CHAIN_BYTES];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = s_play.span.name, .cap = REDDO2D_CHAIN_BYTES);
-    unsigned int ordinal = 0u;
-    const unsigned int row = TREE_FOUND(r2d_skeleton_tree_find.animation, .name = name, .ordinal_out = &ordinal);
-    skeleton_act_play_span_read(
-        &(SkeletonActCfg){.state = &s_state, .own_play = &s_play, .at = (row < s_tree.rows) ? ordinal : REDDO2D_NONE});
-    const int kept = (s_play.span.frames != 0u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_play.span.name,
-                                                               .other = name, .cap = REDDO2D_CHAIN_BYTES);
-    s_play.span = kept ? s_play.span : (R2dSheetSpan){0};
-    s_play.playing = kept ? s_play.playing : 0;
-    s_play.loop_ends[0] = kept ? s_play.loop_ends[0] : REDDO2D_NONE;
-    s_play.loop_ends[1] = kept ? s_play.loop_ends[1] : REDDO2D_NONE;
-    s_play.at = kept ? s_play.at : 0u;
-    s_playback.part = kept ? s_playback.part : 0.0f;
+    return skeleton_move_playback_released_called(
+        &(SkeletonMoveCfg){.state = &s_state, .own_playback = &s_playback, .args = args});
 }
 
 unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *args)
@@ -4375,7 +3911,8 @@ int r2d_skeleton_editor_animated(const R2dSkeletonEditorCfg *args)
     skeleton_editor_changes_cleared();
     skeleton_editor_sheet_read();
     editor->mode = R2D_SKELETON_EDITOR_ANIMATE;
-    position_put(0u, 0u);
+    skeleton_move_position_put(
+        &(SkeletonMoveCfg){.state = &s_state, .own_play = &s_play, .own_playback = &s_playback, .at = 0u, .part = 0u});
     return s_play.span.frames != 0u;
 }
 
@@ -4537,84 +4074,6 @@ static void skeleton_editor_changes_cleared(void)
 
 _Static_assert(R2D_SKELETON_HIGHLIGHT_WORDS == R2D_SKELETON_SLOT_WORDS,
                "skeleton_editor.c: the highlight has a bit for each slot of the selection");
-
-// the pointer where it can take an image: on no bone, with no drag and no play. NULL for none
-static const R2dSkeletonEditorCfg *highlight_pointer(void)
-{
-    const R2dSkeletonEditorCfg *const pointer = skeleton_read_bone_pointer(&s_read);
-    const int rests = (pointer != NULL) && (s_play.playing == 0) && !skeleton_read_bone_held(&s_read);
-    return (rests && (r2d_skeleton_editor_press(pointer) == 0ULL)) ? pointer : NULL;
-}
-
-static void skeleton_editor_highlight_followed(void)
-{
-    if (!skeleton_read_highlight_wanted(&s_read))
-    {
-        skeleton_work_highlight_cleared(&(SkeletonWorkCfg){.state = &s_state, .own_highlight = &s_highlight});
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_highlight.look, .val = 0, .bytes = sizeof(s_highlight.look));
-        return;
-    }
-    const R2dSkeletonEditorCfg *const pointer = highlight_pointer();
-    HighlightLook look;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &look, .val = 0, .bytes = sizeof(look));
-    skeleton_call_highlight_pose_read(&(SkeletonCallCfg){.state = &s_state, .out_out_out = &look.pose});
-    look.lead = skeleton_read_highlight_lead(&s_read);
-    look.points = (pointer != NULL) ? 1u : 0u;
-    look.point[0] = (pointer != NULL) ? pointer->x : 0.0f;
-    look.point[1] = (pointer != NULL) ? pointer->y : 0.0f;
-    const unsigned long long *const picks = skeleton_read_picks_held(&s_read) ? s_picks.slot_picks : NULL;
-    if (picks != NULL)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = look.picks, .src = picks, .bytes = sizeof(look.picks));
-    }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &look, .other = &s_highlight.look, .bytes = sizeof(look)) == 0)
-    {
-        return;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_highlight.look, .src = &look, .bytes = sizeof(look));
-    s_highlight.hovered = REDDO2D_NONE;
-    unsigned long long slots[R2D_SKELETON_SLOT_WORDS];
-    const int near =
-        (pointer != NULL) && EMBED_CALL(r2d_skeleton_highlight.near, R2dSkeletonHighlightCfg,
-                                        .outlines_read = s_viewport.outlines, .count = s_viewport.outline_count,
-                                        .places_read = s_viewport.outline_places, .x = pointer->x, .y = pointer->y);
-    const int picked = EMBED_CALL(r2d_skeleton_highlight.chosen, R2dSkeletonHighlightCfg,
-                                  .outlines_read = s_viewport.outlines, .count = s_viewport.outline_count, .lead = look.lead,
-                                  .hovered = REDDO2D_NONE, .picks_read = picks, .slots_out = slots);
-    // the pose bake opens only for an image that can show its edge
-    const Reddo2dSkeleton *const skeleton = &s_viewport.pose_sheet.skeleton;
-    Reddo2dPose *const pose =
-        ((near || picked) &&
-         skeleton_act_pose_sheet_opened(&(SkeletonActCfg){
-             .state = &s_state, .own_mesh_text = &s_mesh_text, .own_physics = &s_physics, .own_viewport = &s_viewport}))
-            ? skeleton_work_pose_made(
-                  &(SkeletonWorkCfg){.state = &s_state, .own_physics = &s_physics, .skeleton = skeleton})
-            : NULL;
-    if (pose == NULL)
-    {
-        skeleton_work_highlight_cleared(&(SkeletonWorkCfg){.state = &s_state, .own_highlight = &s_highlight});
-        return;
-    }
-    s_highlight.sheeted = 1;
-    skeleton_read_hidden_posed(&(SkeletonReadCfg){.state = &s_state, .pose_out = pose});
-    s_highlight.hovered =
-        near ? skeleton_read_image_found(&(SkeletonReadCfg){
-                   .state = &s_state, .skeleton = skeleton, .pose = pose, .x = pointer->x, .y = pointer->y})
-             : REDDO2D_NONE;
-    const int painted = skeleton_act_highlight_drawn(&(SkeletonActCfg){
-        .state = &s_state, .own_highlight = &s_highlight, .own_viewport = &s_viewport, .pose_out = pose});
-    g_platform_guard->buf_release(pose, g_skeleton_owner);
-    // the edges drew in the pose bake, and the frame on show draws there again
-    if (painted && s_viewport.posed)
-    {
-        s_viewport.posed = skeleton_act_pose_sheet_drawn(&(SkeletonActCfg){.state = &s_state,
-                                                                           .own_highlight = &s_highlight,
-                                                                           .own_physics = &s_physics,
-                                                                           .own_picture = &s_picture,
-                                                                           .own_picture_pixels = s_picture_pixels,
-                                                                           .own_viewport = &s_viewport});
-    }
-}
 
 // The `Ghosting` view of Spine. A ghost is a pose of the active animation at another time, drawn under the skeleton or
 // over it. The keys of the text make a ghost, and a change that no key holds has no part in it.
@@ -4810,25 +4269,24 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_key_shown(const R2dSkeletonEditorCfg *args)
 {
-    (void)args;
-    return skeleton_step_key_shown(&(SkeletonStepCfg){.state = &s_state,
-                                                      .own_changes = &s_changes,
-                                                      .own_constraint = &s_constraint,
-                                                      .own_deform = &s_deform,
-                                                      .own_drawn = &s_drawn,
-                                                      .own_event = &s_event,
-                                                      .own_inherit = &s_inherit,
-                                                      .own_key_picks = &s_key_picks,
-                                                      .own_keys_take = &s_keys_take,
-                                                      .own_physics = &s_physics,
-                                                      .own_picture = &s_picture,
-                                                      .own_pose_shown = s_pose_shown,
-                                                      .own_sequence = &s_sequence,
-                                                      .own_sheet_drag = &s_sheet_drag,
-                                                      .own_slot = &s_slot,
-                                                      .own_viewport = &s_viewport,
-                                                      .own_visible = &s_visible,
-                                                      .drag = VIEW_DRAG_NONE});
+    return skeleton_move_key_shown_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                             .own_changes = &s_changes,
+                                                             .own_constraint = &s_constraint,
+                                                             .own_deform = &s_deform,
+                                                             .own_drawn = &s_drawn,
+                                                             .own_event = &s_event,
+                                                             .own_inherit = &s_inherit,
+                                                             .own_key_picks = &s_key_picks,
+                                                             .own_keys_take = &s_keys_take,
+                                                             .own_physics = &s_physics,
+                                                             .own_picture = &s_picture,
+                                                             .own_pose_shown = s_pose_shown,
+                                                             .own_sequence = &s_sequence,
+                                                             .own_sheet_drag = &s_sheet_drag,
+                                                             .own_slot = &s_slot,
+                                                             .own_viewport = &s_viewport,
+                                                             .own_visible = &s_visible,
+                                                             .args = args});
 }
 
 // The position handle of a path in the viewport, as in Spine. While a path is the
@@ -5225,8 +4683,8 @@ static void skeleton_editor_sheet_read(void)
 
 int r2d_skeleton_sheet_framed(const R2dSkeletonEditorCfg *args)
 {
-    return skeleton_step_sheet_framed_called(
-        &(SkeletonStepCfg){.state = &s_state, .own_play = &s_play, .own_playback = &s_playback, .args = args});
+    return skeleton_move_sheet_framed_called(
+        &(SkeletonMoveCfg){.state = &s_state, .own_play = &s_play, .own_playback = &s_playback, .args = args});
 }
 
 void r2d_skeleton_sheet_expanded(const R2dSkeletonEditorCfg *args)
@@ -5237,8 +4695,8 @@ void r2d_skeleton_sheet_expanded(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_sheet_scrolled(const R2dSkeletonEditorCfg *args)
 {
-    const unsigned int last = (s_dopesheet.sheet_rows != 0u) ? (s_dopesheet.sheet_rows - 1u) : 0u;
-    s_dopesheet.sheet_first = (args->at < last) ? args->at : last;
+    skeleton_move_sheet_scrolled_called(
+        &(SkeletonMoveCfg){.state = &s_state, .own_dopesheet = &s_dopesheet, .args = args});
 }
 
 // The records that the Dopesheet shows, as Spine chooses its bone rows. The selection
@@ -5376,20 +4834,8 @@ void r2d_skeleton_sheet_pan_held(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_sheet_panned(const R2dSkeletonEditorCfg *args)
 {
-    if (!s_dopesheet.sheet_hold)
-    {
-        return 0;
-    }
-    const float from = s_dopesheet.sheet_held[0] - ((args->x - s_dopesheet.sheet_pressed[0]) * s_dopesheet.sheet_held[1]);
-    R2dSkeletonSheetViewCfg read = skeleton_read_sheet_view_read(&s_read);
-    read.view = (R2dSkeletonSheetView){.from = from, .across = s_dopesheet.sheet_held[1]};
-    s_dopesheet.sheet_view[0] = r2d_skeleton_sheet_view.shown(&read).from;
-    // a move of the pointer is a few hundred rows at most, far inside an int
-    const int rows = (int)arith_round_f32(args->y - s_dopesheet.sheet_pressed[1]);
-    const long long first = (long long)s_dopesheet.sheet_first_held - (long long)rows;
-    // the first row lies between 0 and the last row, inside an unsigned int
-    r2d_skeleton_sheet_scrolled(&(R2dSkeletonEditorCfg){.at = (first < 0LL) ? 0u : (unsigned int)first});
-    return 1;
+    return skeleton_move_sheet_panned_called(
+        &(SkeletonMoveCfg){.state = &s_state, .own_dopesheet = &s_dopesheet, .args = args});
 }
 
 int r2d_skeleton_sheet_stretched(const R2dSkeletonEditorCfg *args)
@@ -5441,23 +4887,8 @@ int r2d_skeleton_sheet_setting(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_animation_dotted(const R2dSkeletonEditorCfg *args)
 {
-    if ((args->at >= s_tree.rows) || (s_tree.tree[args->at].kind != REDDO2D_TREE_ANIMATION))
-    {
-        return 0;
-    }
-    if (!skeleton_read_animation_shown(&(SkeletonReadCfg){.state = &s_state, .row = args->at}))
-    {
-        (void)r2d_skeleton_editor_animated(args);
-        return 1;
-    }
-    // with no active animation, the viewport shows the setup pose and the Dopesheet has no row
-    s_play.span = (R2dSheetSpan){0};
-    s_play.loop_ends[0] = REDDO2D_NONE;
-    s_play.loop_ends[1] = REDDO2D_NONE;
-    skeleton_editor_changes_cleared();
-    skeleton_editor_sheet_read();
-    position_put(0u, 0u);
-    return 1;
+    return skeleton_move_animation_dotted_called(
+        &(SkeletonMoveCfg){.state = &s_state, .own_play = &s_play, .own_playback = &s_playback, .args = args});
 }
 
 int r2d_skeleton_editor_skinned(const R2dSkeletonEditorCfg *args)
@@ -5621,19 +5052,13 @@ unsigned int r2d_skeleton_animation_made(const R2dSkeletonEditorCfg *args)
 
 unsigned int r2d_skeleton_editor_skin_made(const R2dSkeletonEditorCfg *args)
 {
-    R2dSkeletonChangeBlock made = {.slot = REDDO2D_NONE, .block_made = reddo2d_edit.skin_made};
-    const unsigned int line =
-        skeleton_call_skin_new_written(&(SkeletonCallCfg){.state = &s_state, .key = args->key, .made_out = &made});
-    skeleton_step_folder_record_taken(&(SkeletonStepCfg){.state = &s_state,
-                                                         .own_constraint_picks = &s_constraint_picks,
-                                                         .own_picked = &s_picked,
-                                                         .own_picks = &s_picks,
-                                                         .own_play = &s_play,
-                                                         .own_tree = &s_tree,
-                                                         .key = args->key,
-                                                         .kind = REDDO2D_TREE_SKIN,
-                                                         .line = line});
-    return line;
+    return skeleton_move_skin_made_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                             .own_constraint_picks = &s_constraint_picks,
+                                                             .own_picked = &s_picked,
+                                                             .own_picks = &s_picks,
+                                                             .own_play = &s_play,
+                                                             .own_tree = &s_tree,
+                                                             .args = args});
 }
 
 // The properties of the picked `slot`, as Spine gives them: Color, Tint Black and Blending. In
@@ -5649,8 +5074,6 @@ unsigned int r2d_skeleton_editor_skin_made(const R2dSkeletonEditorCfg *args)
 // The colors come from a pose of the text at the frame on show, one read for each `slot`. The properties and the Slot
 // Color view both show them. The read runs again only where the text, the frame or a change is new
 
-// the words of the blends in the order of their codes
-static const char *const s_slot_blends[R2D_SKELETON_SLOT_BLENDS] = {"normal", "additive", "multiply", "screen"};
 _Static_assert((REDDO2D_BLEND_NORMAL == 0u) && (REDDO2D_BLEND_ADDITIVE == 1u) && (REDDO2D_BLEND_MULTIPLY == 2u) &&
                    (REDDO2D_BLEND_SCREEN == 3u),
                "skeleton_editor.c: the words of the blends stand in the order of their codes");
@@ -5680,22 +5103,14 @@ int r2d_skeleton_slot_keyed(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_slot_blended(const R2dSkeletonEditorCfg *args)
 {
-    if (args->at >= R2D_SKELETON_SLOT_BLENDS)
-    {
-        return 0;
-    }
-    return skeleton_step_slots_written(
-        &(SkeletonStepCfg){.state = &s_state,
-                           .own_ghosts = &s_ghosts,
-                           .own_physics = &s_physics,
-                           .own_picks = &s_picks,
-                           .own_shape = &s_shape,
-                           .own_tree = &s_tree,
-                           .own_wires = &s_wires,
-                           .key_word = "blend",
-                           .word = (args->at != REDDO2D_BLEND_NORMAL) ? s_slot_blends[args->at] : NULL,
-                           .tinted = 0,
-                           .drag = VIEW_DRAG_NONE});
+    return skeleton_move_slot_blended_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                                .own_ghosts = &s_ghosts,
+                                                                .own_physics = &s_physics,
+                                                                .own_picks = &s_picks,
+                                                                .own_shape = &s_shape,
+                                                                .own_tree = &s_tree,
+                                                                .own_wires = &s_wires,
+                                                                .args = args});
 }
 
 // The Slot Color view of Spine. It has a color picker for the selected slots, and an attachment of the selection stands
@@ -6109,9 +5524,6 @@ static int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, const Re
 // In setup mode the statement of the bone takes the value, and Rotate shows 0 to 360. In animate mode the value is a
 // change of the bone, which Auto Key or K keys, as a drag in the viewport is (skeleton_editor.c)
 
-// the pixels of a drag for one step of the value
-#define VALUES_PIXELS 4.0f
-
 void r2d_skeleton_value_pressed(const R2dSkeletonEditorCfg *args)
 {
     skeleton_step_value_pressed_called(&(SkeletonStepCfg){.state = &s_state,
@@ -6139,158 +5551,120 @@ int r2d_skeleton_value_held(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_value_dragged(const R2dSkeletonEditorCfg *args)
 {
-    if (s_values.held == 0u)
-    {
-        return 0;
-    }
-    const unsigned int at = s_values.held - 1u;
-    const float share = ((args->keep & REDDO2D_EDIT_ANGLE) != 0u) ? VALUES_FINE : 1.0f;
-    // up on the screen is a smaller y, and it makes the value greater
-    const float steps = arith_round_f32((s_values.from - args->y) / VALUES_PIXELS) * share;
-    if (steps == s_values.steps)
-    {
-        return 0;
-    }
-    // the drag shows its value in place of the open field
-    r2d_skeleton_field_closed(&(R2dSkeletonEditorCfg){.key = NULL});
-    s_values.steps = steps;
-    const int changed = skeleton_step_values_put(&(SkeletonStepCfg){
-        .state = &s_state,
-        .own_bones = &s_bones,
-        .own_bones_vertices = &s_bones_vertices,
-        .own_changes = &s_changes,
-        .own_compensate = &s_compensate,
-        .own_compensate_made = &s_compensate_made,
-        .own_constraint = &s_constraint,
-        .own_deform = &s_deform,
-        .own_drawn = &s_drawn,
-        .own_event = &s_event,
-        .own_highlight = &s_highlight,
-        .own_inherit = &s_inherit,
-        .own_key_picks = &s_key_picks,
-        .own_keys_take = &s_keys_take,
-        .own_mesh_text = &s_mesh_text,
-        .own_origin = &s_origin,
-        .own_physics = &s_physics,
-        .own_picks = &s_picks,
-        .own_picture = &s_picture,
-        .own_picture_pixels = s_picture_pixels,
-        .own_region_drag = &s_region_drag,
-        .own_sequence = &s_sequence,
-        .own_shape = &s_shape,
-        .own_sheet_drag = &s_sheet_drag,
-        .own_slot = &s_slot,
-        .own_values = &s_values,
-        .own_values_set = &s_values_set,
-        .own_vertex_drag = &s_vertex_drag,
-        .own_vertex_write = &s_vertex_write,
-        .own_vertices_pressed = &s_vertices_pressed,
-        .own_vertices_taken = &s_vertices_taken,
-        .own_viewport = &s_viewport,
-        .own_visible = &s_visible,
-        .at = at,
-        .act = '+',
-        .operand = steps * EMBED_CALL(r2d_skeleton_value_field.step, R2dSkeletonValueFieldCfg, .at = at),
-        .base = s_values.base,
-        .drag = s_values.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN,
-        .continues = s_values.moved});
-    s_values.moved = 1;
-    s_values.written = s_values.written || changed;
-    return changed;
+    return skeleton_move_value_dragged_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                                 .own_bones = &s_bones,
+                                                                 .own_bones_vertices = &s_bones_vertices,
+                                                                 .own_changes = &s_changes,
+                                                                 .own_compensate = &s_compensate,
+                                                                 .own_compensate_made = &s_compensate_made,
+                                                                 .own_constraint = &s_constraint,
+                                                                 .own_deform = &s_deform,
+                                                                 .own_drawn = &s_drawn,
+                                                                 .own_event = &s_event,
+                                                                 .own_field = &s_field,
+                                                                 .own_highlight = &s_highlight,
+                                                                 .own_inherit = &s_inherit,
+                                                                 .own_key_picks = &s_key_picks,
+                                                                 .own_keys_take = &s_keys_take,
+                                                                 .own_mesh_text = &s_mesh_text,
+                                                                 .own_origin = &s_origin,
+                                                                 .own_physics = &s_physics,
+                                                                 .own_picks = &s_picks,
+                                                                 .own_picture = &s_picture,
+                                                                 .own_picture_pixels = s_picture_pixels,
+                                                                 .own_region_drag = &s_region_drag,
+                                                                 .own_sequence = &s_sequence,
+                                                                 .own_shape = &s_shape,
+                                                                 .own_sheet_drag = &s_sheet_drag,
+                                                                 .own_slot = &s_slot,
+                                                                 .own_tree_edit = &s_tree_edit,
+                                                                 .own_values = &s_values,
+                                                                 .own_values_set = &s_values_set,
+                                                                 .own_vertex_drag = &s_vertex_drag,
+                                                                 .own_vertex_write = &s_vertex_write,
+                                                                 .own_vertices_pressed = &s_vertices_pressed,
+                                                                 .own_vertices_taken = &s_vertices_taken,
+                                                                 .own_viewport = &s_viewport,
+                                                                 .own_visible = &s_visible,
+                                                                 .args = args});
 }
 
 int r2d_skeleton_value_turned(const R2dSkeletonEditorCfg *args)
 {
-    r2d_skeleton_field_closed(&(R2dSkeletonEditorCfg){.key = NULL});
-    // the wheel up turns a count of rows below 0, and it makes the value greater
-    const float steps = (args->rows < 0) ? 1.0f : -1.0f;
-    return (args->rows != 0) &&
-           skeleton_step_value_stepped(&(SkeletonStepCfg){.state = &s_state,
-                                                          .own_bones = &s_bones,
-                                                          .own_bones_vertices = &s_bones_vertices,
-                                                          .own_changes = &s_changes,
-                                                          .own_compensate = &s_compensate,
-                                                          .own_compensate_made = &s_compensate_made,
-                                                          .own_constraint = &s_constraint,
-                                                          .own_deform = &s_deform,
-                                                          .own_drawn = &s_drawn,
-                                                          .own_event = &s_event,
-                                                          .own_highlight = &s_highlight,
-                                                          .own_inherit = &s_inherit,
-                                                          .own_key_picks = &s_key_picks,
-                                                          .own_keys_take = &s_keys_take,
-                                                          .own_mesh_text = &s_mesh_text,
-                                                          .own_origin = &s_origin,
-                                                          .own_physics = &s_physics,
-                                                          .own_picks = &s_picks,
-                                                          .own_picture = &s_picture,
-                                                          .own_picture_pixels = s_picture_pixels,
-                                                          .own_region_drag = &s_region_drag,
-                                                          .own_sequence = &s_sequence,
-                                                          .own_shape = &s_shape,
-                                                          .own_sheet_drag = &s_sheet_drag,
-                                                          .own_slot = &s_slot,
-                                                          .own_values = &s_values,
-                                                          .own_values_set = &s_values_set,
-                                                          .own_vertex_drag = &s_vertex_drag,
-                                                          .own_vertex_write = &s_vertex_write,
-                                                          .own_vertices_pressed = &s_vertices_pressed,
-                                                          .own_vertices_taken = &s_vertices_taken,
-                                                          .own_viewport = &s_viewport,
-                                                          .own_visible = &s_visible,
-                                                          .at = args->at,
-                                                          .steps = steps,
-                                                          .fine = (args->keep & REDDO2D_EDIT_ANGLE) != 0u});
+    return skeleton_move_value_turned_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                                .own_bones = &s_bones,
+                                                                .own_bones_vertices = &s_bones_vertices,
+                                                                .own_changes = &s_changes,
+                                                                .own_compensate = &s_compensate,
+                                                                .own_compensate_made = &s_compensate_made,
+                                                                .own_constraint = &s_constraint,
+                                                                .own_deform = &s_deform,
+                                                                .own_drawn = &s_drawn,
+                                                                .own_event = &s_event,
+                                                                .own_field = &s_field,
+                                                                .own_highlight = &s_highlight,
+                                                                .own_inherit = &s_inherit,
+                                                                .own_key_picks = &s_key_picks,
+                                                                .own_keys_take = &s_keys_take,
+                                                                .own_mesh_text = &s_mesh_text,
+                                                                .own_origin = &s_origin,
+                                                                .own_physics = &s_physics,
+                                                                .own_picks = &s_picks,
+                                                                .own_picture = &s_picture,
+                                                                .own_picture_pixels = s_picture_pixels,
+                                                                .own_region_drag = &s_region_drag,
+                                                                .own_sequence = &s_sequence,
+                                                                .own_shape = &s_shape,
+                                                                .own_sheet_drag = &s_sheet_drag,
+                                                                .own_slot = &s_slot,
+                                                                .own_tree_edit = &s_tree_edit,
+                                                                .own_values = &s_values,
+                                                                .own_values_set = &s_values_set,
+                                                                .own_vertex_drag = &s_vertex_drag,
+                                                                .own_vertex_write = &s_vertex_write,
+                                                                .own_vertices_pressed = &s_vertices_pressed,
+                                                                .own_vertices_taken = &s_vertices_taken,
+                                                                .own_viewport = &s_viewport,
+                                                                .own_visible = &s_visible,
+                                                                .args = args});
 }
 
 int r2d_skeleton_value_keyed(const R2dSkeletonEditorCfg *args)
 {
-    const unsigned int tool = s_tools.tool;
-    if ((tool >= REDDO2D_TOOLS) || !s_values.present)
-    {
-        return 0;
-    }
-    const R2dSkeletonValueArrow arrow =
-        EMBED_CALL(r2d_skeleton_value_field.arrow, R2dSkeletonValueFieldCfg, .name = args->name, .tool = tool);
-    return arrow.found ? (skeleton_step_value_stepped(&(SkeletonStepCfg){.state = &s_state,
-                                                                         .own_bones = &s_bones,
-                                                                         .own_bones_vertices = &s_bones_vertices,
-                                                                         .own_changes = &s_changes,
-                                                                         .own_compensate = &s_compensate,
-                                                                         .own_compensate_made = &s_compensate_made,
-                                                                         .own_constraint = &s_constraint,
-                                                                         .own_deform = &s_deform,
-                                                                         .own_drawn = &s_drawn,
-                                                                         .own_event = &s_event,
-                                                                         .own_highlight = &s_highlight,
-                                                                         .own_inherit = &s_inherit,
-                                                                         .own_key_picks = &s_key_picks,
-                                                                         .own_keys_take = &s_keys_take,
-                                                                         .own_mesh_text = &s_mesh_text,
-                                                                         .own_origin = &s_origin,
-                                                                         .own_physics = &s_physics,
-                                                                         .own_picks = &s_picks,
-                                                                         .own_picture = &s_picture,
-                                                                         .own_picture_pixels = s_picture_pixels,
-                                                                         .own_region_drag = &s_region_drag,
-                                                                         .own_sequence = &s_sequence,
-                                                                         .own_shape = &s_shape,
-                                                                         .own_sheet_drag = &s_sheet_drag,
-                                                                         .own_slot = &s_slot,
-                                                                         .own_values = &s_values,
-                                                                         .own_values_set = &s_values_set,
-                                                                         .own_vertex_drag = &s_vertex_drag,
-                                                                         .own_vertex_write = &s_vertex_write,
-                                                                         .own_vertices_pressed = &s_vertices_pressed,
-                                                                         .own_vertices_taken = &s_vertices_taken,
-                                                                         .own_viewport = &s_viewport,
-                                                                         .own_visible = &s_visible,
-                                                                         .at = arrow.at,
-                                                                         .steps = arrow.steps,
-                                                                         .fine = arrow.fine})
-                              ? 2
-                              : 1)
-                       : 0;
+    return skeleton_move_value_keyed_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                               .own_bones = &s_bones,
+                                                               .own_bones_vertices = &s_bones_vertices,
+                                                               .own_changes = &s_changes,
+                                                               .own_compensate = &s_compensate,
+                                                               .own_compensate_made = &s_compensate_made,
+                                                               .own_constraint = &s_constraint,
+                                                               .own_deform = &s_deform,
+                                                               .own_drawn = &s_drawn,
+                                                               .own_event = &s_event,
+                                                               .own_highlight = &s_highlight,
+                                                               .own_inherit = &s_inherit,
+                                                               .own_key_picks = &s_key_picks,
+                                                               .own_keys_take = &s_keys_take,
+                                                               .own_mesh_text = &s_mesh_text,
+                                                               .own_origin = &s_origin,
+                                                               .own_physics = &s_physics,
+                                                               .own_picks = &s_picks,
+                                                               .own_picture = &s_picture,
+                                                               .own_picture_pixels = s_picture_pixels,
+                                                               .own_region_drag = &s_region_drag,
+                                                               .own_sequence = &s_sequence,
+                                                               .own_shape = &s_shape,
+                                                               .own_sheet_drag = &s_sheet_drag,
+                                                               .own_slot = &s_slot,
+                                                               .own_values = &s_values,
+                                                               .own_values_set = &s_values_set,
+                                                               .own_vertex_drag = &s_vertex_drag,
+                                                               .own_vertex_write = &s_vertex_write,
+                                                               .own_vertices_pressed = &s_vertices_pressed,
+                                                               .own_vertices_taken = &s_vertices_taken,
+                                                               .own_viewport = &s_viewport,
+                                                               .own_visible = &s_visible,
+                                                               .args = args});
 }
 
 // The selected path, `boundingbox`, clip or mesh of the skeleton editor, and the drag of
@@ -6505,83 +5879,24 @@ unsigned int r2d_skeleton_weights_stroked(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_weights_clicked(const R2dSkeletonEditorCfg *args)
 {
-    SkeletonWeightsTool *const tool = &s_weights_tool;
-    if (tool->stroke != WEIGHTS_STROKE_PRESSED)
-    {
-        skeleton_step_weights_stroke_ended(&(SkeletonStepCfg){.state = &s_state,
-                                                              .own_mesh_made = &s_mesh_made,
-                                                              .own_mesh_text = &s_mesh_text,
-                                                              .own_physics = &s_physics,
-                                                              .own_picks = &s_picks,
-                                                              .own_weights = &s_weights,
-                                                              .own_weights_lines = s_weights_lines,
-                                                              .own_weights_locks = s_weights_locks,
-                                                              .own_weights_names = s_weights_names,
-                                                              .own_weights_others = &s_weights_others,
-                                                              .own_weights_set = &s_weights_set,
-                                                              .own_weights_set_made = &s_weights_set_made,
-                                                              .own_weights_table = &s_weights_table,
-                                                              .own_weights_tool = &s_weights_tool,
-                                                              .key = args->key});
-        return 1;
-    }
-    tool->stroke = WEIGHTS_STROKE_NONE;
-    if (!skeleton_read_weighing(&s_read))
-    {
-        return 0;
-    }
-    const R2dSkeletonEditorCfg press = {.x = tool->press[0], .y = tool->press[1], .grip = tool->press[2]};
-    unsigned int slot = REDDO2D_NONE;
-    unsigned int vertex = REDDO2D_NONE;
-    skeleton_work_vertices_nearest(
-        &(SkeletonWorkCfg){.state = &s_state, .args = &press, .own_i32 = 1, .slot_out = &slot, .vertex_out = &vertex});
-    if ((vertex < REDDO2D_EDIT_VERTICES) && tool->adds && tool->flips &&
-        skeleton_work_soft_out(&(SkeletonWorkCfg){.state = &s_state, .own_soft = &s_soft, .vertex = vertex}))
-    {
-        return 1;
-    }
-    if (vertex < REDDO2D_EDIT_VERTICES)
-    {
-        const unsigned long long bit = 1ULL << (vertex % 64u);
-        if (!tool->adds)
-        {
-            skeleton_edit_paths_picks_put(
-                &(SkeletonEditCfg){.state = &s_state, .own_shape = &s_shape, .vertex = REDDO2D_NONE});
-        }
-        s_shape.vertex_picks[vertex / 64u] ^= bit;
-        skeleton_call_order_followed(
-            &(SkeletonCallCfg){.state = &s_state, .own_transforms_order = &s_transforms_order});
-        return 1;
-    }
-    if (tool->loops && skeleton_act_weights_loop_picked(&(SkeletonActCfg){.state = &s_state,
-                                                                          .own_mesh_made = &s_mesh_made,
-                                                                          .own_mesh_text = &s_mesh_text,
-                                                                          .own_physics = &s_physics,
-                                                                          .own_shape = &s_shape,
-                                                                          .own_transforms_order = &s_transforms_order,
-                                                                          .own_weights = &s_weights,
-                                                                          .own_weights_lines = s_weights_lines,
-                                                                          .own_weights_locks = s_weights_locks,
-                                                                          .own_weights_names = s_weights_names,
-                                                                          .own_weights_others = &s_weights_others,
-                                                                          .own_weights_set = &s_weights_set,
-                                                                          .own_weights_set_made = &s_weights_set_made,
-                                                                          .own_weights_table = &s_weights_table,
-                                                                          .press_editor_cfg = &press}))
-    {
-        return 1;
-    }
-    const unsigned long long line = r2d_skeleton_editor_press(&press);
-    for (unsigned int bone = 0u; (line != 0ULL) && (bone < s_weights_table.bones); bone += 1u)
-    {
-        if (line == (unsigned long long)s_weights_lines[bone])
-        {
-            const unsigned long long own = 1ULL << bone;
-            s_weights.picks = tool->adds ? (s_weights.picks ^ own) : own;
-            return 1;
-        }
-    }
-    return 0;
+    return skeleton_move_weights_clicked_called(&(SkeletonMoveCfg){.state = &s_state,
+                                                                   .own_mesh_made = &s_mesh_made,
+                                                                   .own_mesh_text = &s_mesh_text,
+                                                                   .own_physics = &s_physics,
+                                                                   .own_picks = &s_picks,
+                                                                   .own_shape = &s_shape,
+                                                                   .own_soft = &s_soft,
+                                                                   .own_transforms_order = &s_transforms_order,
+                                                                   .own_weights = &s_weights,
+                                                                   .own_weights_lines = s_weights_lines,
+                                                                   .own_weights_locks = s_weights_locks,
+                                                                   .own_weights_names = s_weights_names,
+                                                                   .own_weights_others = &s_weights_others,
+                                                                   .own_weights_set = &s_weights_set,
+                                                                   .own_weights_set_made = &s_weights_set_made,
+                                                                   .own_weights_table = &s_weights_table,
+                                                                   .own_weights_tool = &s_weights_tool,
+                                                                   .args = args});
 }
 
 int r2d_skeleton_weights_emptied(const R2dSkeletonEditorCfg *args)
@@ -6771,140 +6086,6 @@ _Static_assert((R2D_SKELETON_GHOST_SLIDERS <= R2D_SKELETON_PANE_SLIDERS) &&
                    (R2D_SKELETON_WEIGHTS_SLIDERS <= R2D_SKELETON_PANE_SLIDERS),
                "skeleton_editor.c: the sliders of a pane pass R2D_SKELETON_PANE_SLIDERS");
 
-// the number `number` put into the slider `at` of the pane `pane`. 1 where the text of the skeleton changed
-static int slider_number_put(unsigned int pane, unsigned int at, float number)
-{
-    const char *const key = s_skeleton_editor.key;
-    int changed = 0;
-    if (pane == R2D_SKELETON_PANE_PREVIEW)
-    {
-        (void)skeleton_call_preview_valued_called(
-            &(SkeletonCallCfg){.state = &s_state,
-                               .own_preview = &s_preview,
-                               .args_read = &(R2dSkeletonEditorCfg){.at = at, .place = number}});
-        skeleton_work_preview_released(&(SkeletonWorkCfg){.state = &s_state, .own_preview = &s_preview});
-    }
-    else if (pane == R2D_SKELETON_PANE_WEIGHTS)
-    {
-        const float counted = (number - 1.0f) / (WEIGHTS_BONES_MOST - 1.0f);
-        const float shared = (at == R2D_SKELETON_WEIGHTS_SIZE)
-                                 ? skeleton_read_soft_share(&(SkeletonReadCfg){.state = &s_state, .radius = number})
-                                 : (0.01f * number);
-        changed = skeleton_step_weights_slid_called(&(SkeletonStepCfg){
-            .state = &s_state,
-            .own_mesh_made = &s_mesh_made,
-            .own_mesh_text = &s_mesh_text,
-            .own_paths_sources = s_paths_sources,
-            .own_physics = &s_physics,
-            .own_shape = &s_shape,
-            .own_soft = &s_soft,
-            .own_weights = &s_weights,
-            .own_weights_copied_names = s_weights_copied_names,
-            .own_weights_kept = &s_weights_kept,
-            .own_weights_leads = &s_weights_leads,
-            .own_weights_made = &s_weights_made,
-            .own_weights_other = &s_weights_other,
-            .own_weights_set = &s_weights_set,
-            .own_weights_set_made = &s_weights_set_made,
-            .own_weights_stroked = &s_weights_stroked,
-            .own_weights_table = &s_weights_table,
-            .own_weights_tool = &s_weights_tool,
-            .own_weights_welds = &s_weights_welds,
-            .own_weights_work = &s_weights_work,
-            .args = &(R2dSkeletonEditorCfg){
-                .key = key,
-                .at = at,
-                .place =
-                    skeleton_read_weights_counts(&(SkeletonReadCfg){.state = &s_state, .at = at}) ? counted : shared}});
-        skeleton_step_weights_released(&(SkeletonStepCfg){.state = &s_state,
-                                                          .own_mesh_made = &s_mesh_made,
-                                                          .own_mesh_text = &s_mesh_text,
-                                                          .own_physics = &s_physics,
-                                                          .own_picks = &s_picks,
-                                                          .own_weights = &s_weights,
-                                                          .own_weights_lines = s_weights_lines,
-                                                          .own_weights_locks = s_weights_locks,
-                                                          .own_weights_names = s_weights_names,
-                                                          .own_weights_others = &s_weights_others,
-                                                          .own_weights_set = &s_weights_set,
-                                                          .own_weights_set_made = &s_weights_set_made,
-                                                          .own_weights_table = &s_weights_table,
-                                                          .own_weights_tool = &s_weights_tool});
-    }
-    else if (pane == R2D_SKELETON_PANE_MESH_TOOLS)
-    {
-        skeleton_step_soft_slid_called(&(SkeletonStepCfg){
-            .state = &s_state,
-            .own_soft = &s_soft,
-            .args = &(R2dSkeletonEditorCfg){
-                .at = at,
-                .place = (at == R2D_SKELETON_SOFT_SIZE)
-                             ? skeleton_read_soft_share(&(SkeletonReadCfg){.state = &s_state, .radius = number})
-                             : (0.01f * number)}});
-        skeleton_work_soft_released(&(SkeletonWorkCfg){.state = &s_state, .own_soft = &s_soft});
-    }
-    else if (pane == R2D_SKELETON_PANE_PLAYBACK)
-    {
-        // a number below 0 is 0, and the slider keeps the number inside its ends
-        skeleton_call_playback_slid_called(&(SkeletonCallCfg){
-            .state = &s_state,
-            .own_playback = &s_playback,
-            .args_read = &(R2dSkeletonEditorCfg){
-                .at = at,
-                .to = (unsigned int)arith_round_f32(arith_clamp_f32(number, 0.0f, (float)R2D_SKELETON_FRAMES_MOST))}});
-        changed = r2d_skeleton_playback_released(&(R2dSkeletonEditorCfg){.key = key});
-    }
-    else if (pane == R2D_SKELETON_PANE_AUDIO)
-    {
-        // the volume goes from 0 to 100
-        const float volume = arith_clamp_f32(number, 0.0f, (float)R2D_SKELETON_AUDIO_VOLUME_MOST);
-        EMBED_CALL(r2d_skeleton_audio.loudness, R2dSkeletonAudioCfg, .volume = (unsigned int)arith_round_f32(volume),
-                   .muted = skeleton_read_audio_shown(&s_read).muted);
-    }
-    else if (pane == R2D_SKELETON_PANE_EXPORT)
-    {
-        // a number below 0 is 0, and the panel stops at the last frame
-        EMBED_CALL(r2d_skeleton_export_preview.framed, R2dSkeletonExportPreviewCfg,
-                   .at = (unsigned int)arith_round_f32(arith_clamp_f32(number, 0.0f, (float)(1u << 20u))));
-    }
-    else
-    {
-        skeleton_work_ghosts_number_put(
-            &(SkeletonWorkCfg){.state = &s_state, .own_ghosts = &s_ghosts, .at = at, .number_f32 = number});
-    }
-    return changed;
-}
-
-static int skeleton_editor_slider_typed(unsigned int at, const char *text, unsigned long long length)
-{
-    unsigned int place = 0u;
-    const unsigned int pane =
-        skeleton_call_slider_pane(&(SkeletonCallCfg){.state = &s_state, .at = at, .place_out = &place});
-    char act = '=';
-    float operand = 0.0f;
-    if ((pane == R2D_SKELETON_PANES) || !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = text,
-                                                    .length = length, .act_out = &act, .number_out = &operand))
-    {
-        return 0;
-    }
-    return slider_number_put(pane, place,
-                             EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act,
-                                        .number = skeleton_read_slider_number(
-                                            &(SkeletonReadCfg){.state = &s_state, .pane = pane, .at = place}),
-                                        .operand = operand));
-}
-
-static int skeleton_editor_slider_stepped(unsigned int at, float steps)
-{
-    unsigned int place = 0u;
-    const unsigned int pane =
-        skeleton_call_slider_pane(&(SkeletonCallCfg){.state = &s_state, .at = at, .place_out = &place});
-    return (pane != R2D_SKELETON_PANES) &&
-           slider_number_put(
-               pane, place,
-               skeleton_read_slider_number(&(SkeletonReadCfg){.state = &s_state, .pane = pane, .at = place}) + steps);
-}
-
 void r2d_skeleton_weights_picked(const R2dSkeletonEditorCfg *args)
 {
     skeleton_call_weights_picked_called(
@@ -6989,7 +6170,7 @@ int r2d_skeleton_weights_pressed(const R2dSkeletonEditorCfg *args)
                                                                    .args = args});
 }
 
-// the transitions as jobs, whose ring runs each one whole. A module gives no context but for the pick of a row
+// the transitions as jobs, whose ring runs each one whole. A module gives a context for the two picks alone
 static void tree_read_job(void *context)
 {
     (void)context;
@@ -7037,6 +6218,11 @@ static void tree_picked_job(void *context)
     r2d_skeleton_editor_tree_picked((const R2dSkeletonEditorCfg *)context);
 }
 
+static void animated_job(void *context)
+{
+    r2d_skeleton_editor_animated((const R2dSkeletonEditorCfg *)context);
+}
+
 static const SkeletonJobs s_jobs = {
     .ring = &s_jobs_ring,
     .tree_read = tree_read_job,
@@ -7047,6 +6233,7 @@ static const SkeletonJobs s_jobs = {
     .changes_cleared = changes_cleared_job,
     .changes_followed = changes_followed_job,
     .tree_picked = tree_picked_job,
+    .animated = animated_job,
 };
 
 static const SkeletonState s_state = {

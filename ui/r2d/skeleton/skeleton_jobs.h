@@ -11,7 +11,8 @@
 // only where the text changed. `frame_read` reads the frame on show, and `sheet_read` the rows at the foot.
 //
 // `selection_sorted` puts the selected keys in order. `changes_cleared` takes away the changes that no key holds, and
-// `changes_followed` makes their pose again. Last is the pick of a row, whose context is a R2dSkeletonEditorCfg
+// `changes_followed` makes their pose again. Last are the pick of a row and that of an
+// animation, and the context of each is a R2dSkeletonEditorCfg
 typedef struct
 {
     JobRing *ring;
@@ -23,6 +24,7 @@ typedef struct
     void (*changes_cleared)(void *context);
     void (*changes_followed)(void *context);
     void (*tree_picked)(void *context);
+    void (*animated)(void *context);
 } SkeletonJobs;
 
 #endif
