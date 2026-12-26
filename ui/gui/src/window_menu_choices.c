@@ -3,6 +3,7 @@
 // window_menu_choices.c: what a choice of a menu or of the quick open runs, and the close of the open menus
 // (window_menu_choices.h)
 #include "window_menu_choices.h"
+#include "window_file_opens.h"
 #include "window_hits.h"
 #include "window_own.h"
 #include "window_texts.h"
@@ -65,7 +66,7 @@ void window_quick_chosen(const GuiWindowCtx *args)
     const CliQuickChoice *const choice = args->choice;
     if (choice->type == CLI_QUICK_CHOSE_PATH)
     {
-        EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = choice->path,
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = choice->path,
                    .place = choice->placed ? &choice->place : NULL);
     }
     else if (choice->type == CLI_QUICK_CHOSE_COMMAND)

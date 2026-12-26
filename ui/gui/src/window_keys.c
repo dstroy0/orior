@@ -4,6 +4,7 @@
 #include "window_keys.h"
 #include "gui_preferences.h"
 #include "gui_work.h"
+#include "window_file_opens.h"
 #include "window_frame.h"
 #include "window_menu_choices.h"
 #include "window_own.h"
@@ -108,7 +109,7 @@ void window_key_take(const GuiWindowCtx *args)
         const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .name = name);
         if (answer == GUI_RENAME_ACCEPTS)
         {
-            EMBED_CALL(window_own_rename_accepted, GuiWindowCtx);
+            EMBED_CALL(window_rename_accepted, GuiWindowCtx, .window_read = window_own_read());
         }
         else if (answer == GUI_RENAME_CLOSES)
         {
@@ -281,7 +282,8 @@ void window_key_take(const GuiWindowCtx *args)
                                       .key = window_own_displayed_key(), .open_out = &open);
         if (peeked == GUI_REFERENCE_PEEK_OPEN)
         {
-            EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = open.path, .place = &open.place);
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
+                       .place = &open.place);
         }
         if (peeked != GUI_REFERENCE_PEEK_NONE)
         {

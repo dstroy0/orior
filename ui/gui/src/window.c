@@ -22,6 +22,7 @@
 #include "window_bars.h"
 #include "window_control_places.h"
 #include "window_draw.h"
+#include "window_file_opens.h"
 #include "window_floated.h"
 #include "window_floated_input.h"
 #include "window_frame.h"
@@ -35,6 +36,7 @@
 #include "window_presses.h"
 #include "window_results.h"
 #include "window_scrolls.h"
+#include "window_themes.h"
 #include "window_view_inputs.h"
 #include "wordmark.h"
 
@@ -74,7 +76,6 @@ static void window_terminal(const GuiWindowCtx *args);
 static void window_side(const GuiWindowCtx *args);
 static void window_sides_positioned(const GuiWindowCtx *args);
 static void window_motion_layout(const GuiWindowCtx *args);
-static void window_theme_colored(const GuiWindowCtx *args);
 static void window_settings_layout(const GuiWindowCtx *args);
 static void window_preferences_toggle(const GuiWindowCtx *args);
 // Preferences begun over the window's glyphs, palette and chrome. 1, or 0 where its lattice has no place
@@ -82,21 +83,14 @@ static int window_preferences_begin(const GuiWindowCtx *args);
 static void window_setting_apply(const GuiWindowCtx *args);
 static void window_settings_read(const GuiWindowCtx *args);
 static void window_preference_row_value(const GuiWindowCtx *args);
-static void window_palette_rebuild(const GuiWindowCtx *args);
-static void window_themes_read(const GuiWindowCtx *args);
-// what the commands of the themes and of the scheme asked of the window (window.c)
-static void window_theme_wish_done(const GuiWindowCtx *args);
 static int window_setting_on(const GuiWindowCtx *args);
 // the step of the models of the notebooks, and the view that follows the tab on display
 static void window_notebook_follow(const GuiWindowCtx *args);
 static void window_margin_step(const GuiWindowCtx *args);
-// the file that the window's start setting names, opened as the window starts
-static void window_file_started(const GuiWindowCtx *args);
 static int window_trust_ask(const GuiWindowCtx *args);
 static void window_trust_answered(const GuiWindowCtx *args);
 static void window_rights_ask(const GuiWindowCtx *args);
 static void window_rights_answered(const GuiWindowCtx *args);
-static void window_plugin_opened(const GuiWindowCtx *args);
 static void window_plugin_chrome(const GuiWindowCtx *args);
 static void window_plugin_panels(const GuiWindowCtx *args);
 // The paints of the grounds of `window` that ended, shown in the step of each pass, each with a frame owed. The end of
@@ -104,22 +98,17 @@ static void window_plugin_panels(const GuiWindowCtx *args);
 static void window_ground_step(const GuiWindowCtx *args);
 static void window_editing(const GuiWindowCtx *args);
 static void window_menus_positioned(const GuiWindowCtx *args);
-static void window_displayed(const GuiWindowCtx *args);
 static void window_frame_telemetry(const GuiWindowCtx *args);
 static void window_save_all(void *context);
 static void window_saved_done(WindowWindow *window);
 // the command `name` of the menus run for a pane with its `count` `words`: 1 where it ran
 static int window_pane_command(void *context, const char *name, const char *const *words, unsigned int count);
-static void window_file_reread(void *context, const char *path);
-static void window_file_open(const GuiWindowCtx *args);
-static void window_pane_opened(const GuiWindowCtx *args);
 // The pull request's comments taken as their job ends. A failure goes to a notice
 static void window_comments_step(const GuiWindowCtx *args);
 static void window_tool_toggle(const GuiWindowCtx *args);
 static void window_panes_follow(const GuiWindowCtx *args);
 static void window_reader_menus_read(const GuiWindowCtx *args);
 static void window_reader_bar_follow(const GuiWindowCtx *args);
-static void window_rename_accepted(const GuiWindowCtx *args);
 static int window_command_run(const GuiWindowCtx *args);
 static int window_command_named(const char *command, const char *const *words, unsigned int count);
 static void window_bar_tool_pressed(const GuiWindowCtx *args);
@@ -1047,7 +1036,7 @@ void gui_window_scheme_wish(const GuiWindowReducedCfg *args)
     WindowWindow *const window = args->window;
     if (cli_theme_commands_system(args->light))
     {
-        EMBED_CALL(window_theme_wish_done, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_theme_wish_done, GuiWindowCtx, .window_read = window);
     }
     window_frames_given();
 }
@@ -1076,7 +1065,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     EMBED_CALL(window_trust_answered, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_rights_answered, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_rights_ask, GuiWindowCtx, .window = args->window);
-    EMBED_CALL(window_plugin_opened, GuiWindowCtx, .window = args->window);
+    EMBED_CALL(window_plugin_opened, GuiWindowCtx, .window_read = args->window);
     EMBED_CALL(window_plugin_colors_answered, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_plugin_chrome, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_plugin_panels, GuiWindowCtx, .window = args->window);
@@ -1273,24 +1262,6 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
     const unsigned long long answer = window_timeout_ms_called(args);
     window_frames_given();
     return answer;
-}
-
-// the rename box's name accepted: the name the box opened on renamed to the box's text, and the box closed
-static void window_rename_accepted(const GuiWindowCtx *args)
-{
-    const GuiRename *const symbol_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
-    WindowWindow *const window = args->window;
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    char path[PATH_MAX_LEN];
-    const Position place = symbol_box->from;
-    char name[NAME_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = name, .src = symbol_box->text, .bytes = sizeof(name)});
-    EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
-    if ((key != NULL) && EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = path))
-    {
-        (void)cli_symbol_commands_renamed(path, &place, name);
-        EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window_read = window);
-    }
 }
 
 // The command `name` run by the CLI with its `count` `words`, whoever asked for it. The window then draws what the
@@ -1948,7 +1919,7 @@ static void window_settings_read(const GuiWindowCtx *args)
     view_fill_set(&(ViewAtCfg){.columns = 0ULL});
     window->operator_next_line = 0;
     EMBED_CALL(gui_preferences.settings_read, WindowPreferencesViewCfg, .entries = args->entries);
-    EMBED_CALL(window_themes_read, GuiWindowCtx, .window = window, .entries = args->entries);
+    EMBED_CALL(window_themes_read, GuiWindowCtx, .window_read = window, .entries = args->entries);
     EMBED_CALL(window_hints_want, GuiWindowCtx, .window_read = window);
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
 }
@@ -1985,7 +1956,7 @@ static int window_program_colored(const WindowPreferencesViewCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(window_theme_colored, GuiWindowCtx, .window = window, .change = args->change);
+    EMBED_CALL(window_theme_colored, GuiWindowCtx, .window_read = window, .change = args->change);
     return 1;
 }
 
@@ -2121,18 +2092,6 @@ static void window_margin_step(const GuiWindowCtx *args)
     gui_redraw.owe();
 }
 
-// The file that ORIOR_FILE names, opened in `window` as it starts. Open in New Window starts the window with it
-static void window_file_started(const GuiWindowCtx *args)
-{
-    char file[PATH_MAX_LEN];
-    if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_FILE",
-                   .value_out = file, .capacity = sizeof(file)) &&
-        (file[0] != '\0'))
-    {
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = file, .place = NULL);
-    }
-}
-
 // the trust question asked in the dialog: Trust or Do not trust, the answer taken at the next tick
 static int window_trust_ask(const GuiWindowCtx *args)
 {
@@ -2239,20 +2198,6 @@ static void window_rights_answered(const GuiWindowCtx *args)
                                                                 : CLI_SCRIPTS_REFUSED;
     EMBED_CALL(cli_scripts_question_table.answered, CliScriptsQuestionCfg, .answer = given);
     EMBED_CALL(gui_preferences.rights_read, WindowPreferencesViewCfg);
-    gui_redraw.owe();
-}
-
-// A script plugin's open, taken where one waits: the file opened in the editor at the place that the plugin named
-static void window_plugin_opened(const GuiWindowCtx *args)
-{
-    char path[PATH_MAX_LEN];
-    Position place = {0ULL, 0ULL};
-    if (!EMBED_CALL(cli_scripts_window.opened, CliScriptsWindowCfg, .path_out = path, .line_out = &place.line,
-                    .column_out = &place.col))
-    {
-        return;
-    }
-    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = path, .place = &place);
     gui_redraw.owe();
 }
 
@@ -2417,7 +2362,7 @@ static void window_start_called(const GuiWindowCfg *args)
         }
         (void)window_command_named(launch->command, words, launch->args);
     }
-    EMBED_CALL(window_file_started, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_file_started, GuiWindowCtx, .window_read = window);
     EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
     EMBED_CALL(window_panels_take, GuiWindowCtx, .window_read = window);
     // the strip's switch, read with the settings, makes its claim
@@ -2534,7 +2479,7 @@ static void window_step_called(const GuiWindowCfg *args)
         window->remote_opening[0] = '\0';
         if (opening[0] != '\0')
         {
-            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = opening, .place = NULL);
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window, .name = opening, .place = NULL);
         }
         char refused[ERR_MSG_MAX_LEN];
         if (cli_remote_views_refused(refused))
@@ -2602,7 +2547,7 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         else if (written > 0)
         {
-            EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+            EMBED_CALL(window_displayed, GuiWindowCtx, .window_read = window);
         }
     }
     // what the jobs' runs reported on their threads, taken into the Run pane's rows, and the pane in the foot goes with
@@ -2854,19 +2799,6 @@ static void window_menus_positioned(const GuiWindowCtx *args)
     gui_redraw.owe();
 }
 
-// another view displayed, or none: the panels hidden, its frame built, the editor let go of the keys where none is, the
-// session saved
-static void window_displayed(const GuiWindowCtx *args)
-{
-    EMBED_CALL(window_panels_hide, GuiWindowCtx, .window_read = args->window);
-    EMBED_CALL(window_view_take, GuiWindowCtx, .window = args->window, .edited = 1);
-    if (editor_view_displayed() < 0)
-    {
-        EMBED_CALL(window_editing, GuiWindowCtx, .window = args->window, .on = 0);
-    }
-    EMBED_CALL(window_session_save, GuiWindowCtx, .window = args->window);
-}
-
 // The frame's telemetry line to the error stream: `frame <key> <view> line <cursor line> runs <count>`. Then up to
 // eight of the cursor's row's runs as column:name, where `key` names what moved the frame. The harness reads it as it
 // drives the window
@@ -2934,87 +2866,6 @@ static int window_pane_command(void *context, const char *name, const char *cons
                       .count = count) == 1;
 }
 
-// The view open on the file at `path` closed and the file opened again, its cursor where it was. The view reads the
-// file as the disk now has it, and the view on display before stays on display
-static void window_file_reread(void *context, const char *path)
-{
-    WindowWindow *const window = (WindowWindow *)context;
-    const unsigned int count = editor_view_count();
-    char open[PATH_MAX_LEN];
-    char key[NAME_MAX_LEN];
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        if (!view_path_at(&(ViewAtCfg){.at = at, .path_out = open}) ||
-            !editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) ||
-            !cellul.eq(&(CatenaFinitaCfg){.src = open, .other = path, .cap = PATH_MAX_LEN}))
-        {
-            continue;
-        }
-        const int displayed = editor_view_displayed();
-        Position cursor = {0ULL, 0ULL};
-        Position anchor = {0ULL, 0ULL};
-        (void)view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor, .anchor = &anchor});
-        view_file_close(&(ViewAtCfg){.at = at});
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)view_file_open(command_line_root(), path, window->rows, window->columns, &cursor, &err_msg);
-        // The view opened again is last. Where the one on display before was another and lay past the view closed, it
-        // is one place nearer the front
-        if ((displayed >= 0) && ((unsigned int)displayed != at))
-        {
-            view_show(
-                &(ViewAtCfg){.at = (displayed > (int)at) ? (unsigned int)(displayed - 1) : (unsigned int)displayed});
-        }
-        EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
-        return;
-    }
-}
-
-// The file at `name` opened as a view and on display, its cursor at `place` where it is not NULL. Else the cursor goes
-// where the path's line and column put it. A file refused goes out as a failure's notice. The open records the place
-// it left and the place it came to, for Back and Forward, but where they open it
-static void window_file_open(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    cli_place_commands_left();
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int opened =
-        view_file_open(command_line_root(), args->name, window->rows, window->columns, args->place, &err_msg);
-    // The far imp sends the file's text, and the window opens the file again as the text comes
-    if (opened == VIEW_FILE_WAITS)
-    {
-        (void)cellul.copy(&(CatenaFinitaCfg){
-            .dst = window->remote_opening, .src = args->name, .cap = sizeof(window->remote_opening)});
-        return;
-    }
-    if (opened < 0)
-    {
-        notice_post(&(NoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.cannot-open-file"),
-            .failed = 1});
-        return;
-    }
-    EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
-    cli_place_commands_came();
-}
-
-// What a pane's row opens. A file that git holds in conflict opens in the merge's view, as Git's Conflicts opens it.
-// Any other file opens in a tab at the row's place where it has one
-static void window_pane_opened(const GuiWindowCtx *args)
-{
-    const GuiPaneOpen *const open = args->open;
-    if (open->conflicted)
-    {
-        const char *const words[1] = {open->path};
-        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = "conflicts", .words = words,
-                         .count = 1u);
-        return;
-    }
-    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = open->path,
-               .place = open->placed ? &open->place : NULL);
-}
-
 // The panes of the CLI drawn where they changed since the window last drew them. The side slides. The panel at the foot
 // and the side at the right lay out. The window beside the main one takes its tool or its part. A part that shows a
 // tool alone takes the whole inside
@@ -3062,7 +2913,7 @@ static void window_panes_follow(const GuiWindowCtx *args)
     }
     if (left)
     {
-        EMBED_CALL(window_session_save, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_session_save, GuiWindowCtx);
     }
     if (left || right)
     {
@@ -3148,80 +2999,6 @@ static void window_preference_row_value(const GuiWindowCtx *args)
     EMBED_CALL(gui_preferences_record.row_value, GuiPreferencesCfg, .key = args->key, .value = args->value);
 }
 
-// The palette made anew: the scheme's colors and the displayed file's tokens. The color settings go over them, and the
-// chosen theme's colors over those. Then the frame lays out again, and Preferences' chosen palette comes again from it.
-// Last, the chosen theme's icons go to the explorer, and its image to the raster behind the editor
-static void window_palette_rebuild(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    // the largest monitor, or the window where the system tells no monitor
-    EMBED_CALL(gui_palette.rebuild, GuiPaletteCfg,
-               .width_max = (window->display_width != 0u) ? window->display_width : window->raster->width,
-               .height_max = (window->display_height != 0u) ? window->display_height : window->raster->height);
-    // The palette is the same object with new colors. Thus each half of the split reads the colors of its names again
-    EMBED_CALL(gui_editor_set.colors_stale, GuiEditorSetCfg);
-    EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
-}
-
-// the row of Preferences that names the theme of the scheme that shows
-static void window_theme_row(const GuiWindowCtx *args)
-{
-    const CliTheme *const theme = cli_theme_commands_displayed();
-    EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = args->window, .key = cli_theme_commands_key(),
-               .value = (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME);
-}
-
-static void window_theme_wish_done(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const CliThemeWish wish = cli_theme_commands_wish_taken();
-    if (!wish.palette && !wish.scheme)
-    {
-        return;
-    }
-    window_theme_row(args);
-    EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
-    // A color put back takes the one of the scheme here. Its setting goes with the next start
-    const Palette *const scheme = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = cli_theme_commands_scheme());
-    const unsigned int place = cli_theme_commands_place(wish.color);
-    if ((wish.color[0] != '\0') && (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = scheme)))
-    {
-        EMBED_CALL(
-            gui_palette.color_set, GuiPaletteCfg, .at = place,
-            .color = EMBED_CALL(palette_scheme.color, PaletteCfg, .scheme = cli_theme_commands_scheme(), .at = place));
-        EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
-    }
-    EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = wish.scheme || gui_chrome_record.state()->stages_stale);
-    gui_redraw.owe();
-}
-
-// the themes read from the settings as the window starts, with the palette of the theme and of the scheme
-static void window_themes_read(const GuiWindowCtx *args)
-{
-    cli_theme_commands_read(args->entries);
-    (void)cli_theme_commands_wish_taken();
-    window_theme_row(args);
-    // the window made the palette of the dark scheme with no theme as it began
-    if ((cli_theme_commands_displayed() != NULL) || (cli_theme_commands_scheme() != SCHEME_DARK))
-    {
-        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = args->window);
-    }
-}
-
-// a color of Colors edited while a theme shows, which goes into the theme and into the palette
-static void window_theme_colored(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    char name[WINDOW_PREFERENCES_TEXT];
-    EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = window->palette, .at = args->change->at,
-               .name = name, .size = sizeof(name));
-    (void)cli_theme_commands_colored(name, args->change->color);
-    // the one color goes into the palette here, and the palette needs no other change
-    (void)cli_theme_commands_wish_taken();
-    EMBED_CALL(gui_palette.color_set, GuiPaletteCfg, .at = args->change->at, .color = args->change->color);
-    EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
-}
-
 // The plugins' chromes taken where one changed: their badges go to the status bar, and the window draws again. Where
 // the accent changed, the palette comes anew with it
 static void window_plugin_chrome(const GuiWindowCtx *args)
@@ -3236,7 +3013,7 @@ static void window_plugin_chrome(const GuiWindowCtx *args)
     gui_redraw.owe();
     if (EMBED_CALL(gui_palette.accent_set, GuiPaletteCfg, .accent = accent))
     {
-        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window_read = window);
     }
 }
 
@@ -3278,14 +3055,10 @@ static int window_setting_on(const GuiWindowCtx *args)
         window_##name_(&own);                                                                                          \
     }
 WINDOW_OWN(autohide)
-WINDOW_OWN(displayed)
 WINDOW_OWN(editing)
-WINDOW_OWN(file_open)
 WINDOW_OWN(layout_taken)
 WINDOW_OWN(menus_positioned)
 WINDOW_OWN(notebook_follow)
-WINDOW_OWN(palette_rebuild)
-WINDOW_OWN(pane_opened)
 WINDOW_OWN(pane_read_event)
 WINDOW_OWN(preference_row_value)
 WINDOW_OWN(preferences_toggle)
@@ -3294,14 +3067,12 @@ WINDOW_OWN(settings_layout)
 WINDOW_OWN(split_follow)
 WINDOW_OWN(terminal)
 WINDOW_OWN(terminal_take)
-WINDOW_OWN(theme_wish_done)
 WINDOW_OWN(tool_toggle)
 WINDOW_OWN(tabs_slide)
 WINDOW_OWN(frame_telemetry)
 WINDOW_OWN(bar_tool_pressed)
 WINDOW_OWN(sides_positioned)
 WINDOW_OWN(preview_drag)
-WINDOW_OWN(rename_accepted)
 WINDOW_OWN(reader_menus_read)
 WINDOW_OWN(view_take)
 
@@ -3355,12 +3126,6 @@ void window_own_save_all(void *context)
     window_save_all(s_window);
 }
 
-void window_own_file_reread(void *context, const char *path)
-{
-    (void)context;
-    window_file_reread(s_window, path);
-}
-
 int window_own_pane_command(void *context, const char *name, const char *const *words, unsigned int count)
 {
     (void)context;
@@ -3407,4 +3172,10 @@ void window_own_reader_bar_point(const GuiWindowCtx *args)
 const TopMenuTool *window_own_top_tool(unsigned int at)
 {
     return (at < s_top_menu_tools_count) ? &s_top_menu_tools[at] : NULL;
+}
+
+void window_own_remote_opening(const GuiWindowCtx *args)
+{
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = s_window->remote_opening, .src = args->name, .cap = sizeof(s_window->remote_opening)});
 }

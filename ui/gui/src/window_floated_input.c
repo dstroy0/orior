@@ -4,6 +4,7 @@
 #include "window_floated_input.h"
 #include "floated_raster.h"
 #include "gui_work.h"
+#include "window_file_opens.h"
 #include "window_floated.h"
 #include "window_hits.h"
 #include "window_own.h"
@@ -144,7 +145,7 @@ static void window_floated_press(const InputHandlerCfg *args)
     if (action != 0u)
     {
         EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = action,
-                   .root = command_line_root(), .save_all = window_own_save_all, .file_reread = window_own_file_reread,
+                   .root = command_line_root(), .save_all = window_own_save_all, .file_reread = window_file_reread,
                    .command_run = window_own_pane_command);
         return;
     }
@@ -158,7 +159,7 @@ static void window_floated_press(const InputHandlerCfg *args)
     if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = row, .frame = frame, .pane_number = pane_number,
                    .x = args->input->x, .y = args->input->y, .root = command_line_root(), .open_out = &open))
     {
-        EMBED_CALL(window_own_pane_opened, GuiWindowCtx, .open = &open);
+        EMBED_CALL(window_pane_opened, GuiWindowCtx, .window_read = window_own_read(), .open = &open);
     }
 }
 
@@ -297,7 +298,8 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
     if (target == CLI_PREVIEW_OPEN_FILE)
     {
         const Position place = {open.line, 0ULL};
-        EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = open.path, .place = open.placed ? &place : NULL);
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
+                   .place = open.placed ? &place : NULL);
     }
     else if (target == CLI_PREVIEW_OPEN_PLACE)
     {

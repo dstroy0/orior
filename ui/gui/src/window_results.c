@@ -5,9 +5,11 @@
 #include "gui_chrome.h"
 #include "gui_preferences.h"
 #include "gui_work.h"
+#include "window_file_opens.h"
 #include "window_floated.h"
 #include "window_own.h"
 #include "window_settings.h"
+#include "window_themes.h"
 
 // The box of the question that a command asked and no view shows yet. Its label names the words, and its empty field
 // shows an example of them. Enter runs the command with the words typed, a space between two of them
@@ -85,7 +87,8 @@ static void window_opens_done(const GuiWindowCtx *args)
     const WindowWindow *const window = args->window_read;
     for (const CliViewOpen *open = cli_view_opens_taken(); open != NULL; open = cli_view_opens_taken())
     {
-        EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = open->path, .place = open->placed ? &open->place : NULL);
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open->path,
+                   .place = open->placed ? &open->place : NULL);
         char opened[PATH_MAX_LEN];
         const int displayed = editor_view_displayed();
         // a far file opens as its text comes, and the view on display is among the views where it is not negative
@@ -140,7 +143,7 @@ static void window_switch_shown(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = CLI_THEME_SCHEME_SYSTEM_KEY))
     {
         cli_theme_commands_followed();
-        EMBED_CALL(window_own_theme_wish_done, GuiWindowCtx);
+        EMBED_CALL(window_theme_wish_done, GuiWindowCtx, .window_read = window_own_read());
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FLICK_KEY))
     {
@@ -160,7 +163,7 @@ void window_tab_wish_done(const GuiWindowCtx *args)
     if (((wish & CLI_TAB_WISH_SHOWN) != 0u) || opened_as)
     {
         EMBED_CALL(window_own_notebook_follow, GuiWindowCtx);
-        EMBED_CALL(window_own_displayed, GuiWindowCtx);
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window_read = window_own_read());
     }
     if (((wish & CLI_TAB_WISH_MENU) != 0u) || bookmarks || processes)
     {
@@ -193,7 +196,7 @@ static void window_compare_done(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_work.close, WorkCfg, .work = gui_work.view(), .frame = &window->frame);
         }
-        window_own_file_reread(NULL, path);
+        window_file_reread(NULL, path);
     }
 }
 
@@ -228,7 +231,7 @@ static void window_history_wish_done(const GuiWindowCtx *args)
     const unsigned int wish = cli_history_commands_wish_taken();
     if ((wish & CLI_HISTORY_WISH_SHOWN) != 0u)
     {
-        EMBED_CALL(window_own_displayed, GuiWindowCtx);
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window_read = window_own_read());
     }
     if ((wish & CLI_HISTORY_WISH_MENU) != 0u)
     {
@@ -257,7 +260,7 @@ static void window_symbol_wish_done(const GuiWindowCtx *args)
     }
     if ((wish & CLI_SYMBOL_WISH_SHOWN) != 0u)
     {
-        EMBED_CALL(window_own_displayed, GuiWindowCtx);
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window_read = window_own_read());
     }
     if ((wish & CLI_SYMBOL_WISH_REFERENCES) != 0u)
     {
@@ -316,7 +319,7 @@ static void window_project_wish_done(const GuiWindowCtx *args)
     if ((wish & CLI_PROJECT_WISH_PLUGINS) != 0u)
     {
         // the window reads the plugins from their folders on each ask: the palette and the view read them anew
-        EMBED_CALL(window_own_palette_rebuild, GuiWindowCtx);
+        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window_read = window_own_read());
         EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_VIEW);
     }
 }
@@ -353,7 +356,7 @@ void window_view_result_shown(const GuiWindowCtx *args)
     window_tab_wish_done(args);
     if (cli_split_commands_shown_taken())
     {
-        EMBED_CALL(window_own_displayed, GuiWindowCtx);
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window_read = window_own_read());
     }
     EMBED_CALL(window_own_split_follow, GuiWindowCtx);
     window_tool_wish_done(args);
@@ -364,9 +367,9 @@ void window_view_result_shown(const GuiWindowCtx *args)
     if (cli_macro_commands_played_taken())
     {
         EMBED_CALL(window_own_editing, GuiWindowCtx, .on = 1);
-        EMBED_CALL(window_own_displayed, GuiWindowCtx);
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window_read = window_own_read());
     }
-    window_own_theme_wish_done(args);
+    window_theme_wish_done(args);
     window_own_saved_done();
     window_opens_done(args);
     if (cli_place_commands_pin_taken())

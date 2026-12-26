@@ -3,6 +3,7 @@
 // window_view_inputs.c: an input passed to the view on display, the view of a tab displayed, and the panels over the
 // editor (window_view_inputs.h)
 #include "window_view_inputs.h"
+#include "window_file_opens.h"
 #include "window_own.h"
 
 // `view_input` passed to the view displayed, its frame built anew; `edited` where it can edit the text
@@ -40,7 +41,7 @@ void window_tab_show(const GuiWindowCtx *args)
     if (args->at < editor_view_count())
     {
         view_show(&(ViewAtCfg){.at = args->at});
-        EMBED_CALL(window_own_displayed, GuiWindowCtx);
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window_read = window_own_read());
     }
 }
 

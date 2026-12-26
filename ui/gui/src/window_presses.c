@@ -5,6 +5,7 @@
 #include "gui_chrome.h"
 #include "gui_work.h"
 #include "window_bars.h"
+#include "window_file_opens.h"
 #include "window_frame.h"
 #include "window_hits.h"
 #include "window_item_states.h"
@@ -147,7 +148,8 @@ static void window_pressed(const GuiWindowCtx *args)
         if (EMBED_CALL(gui_reference_peek.press, GuiReferencePeekCfg, .action = hit->level, .row = hit->index,
                        .open_out = &open) == GUI_REFERENCE_PEEK_OPEN)
         {
-            EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = open.path, .place = &open.place);
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
+                       .place = &open.place);
         }
         gui_redraw.owe();
         return;
@@ -217,7 +219,7 @@ static void window_pressed(const GuiWindowCtx *args)
                                                      .hit = (GuiWindowHit *)hit, .pane_number_out = &pane_number);
         EMBED_CALL(window_own_editing, GuiWindowCtx, .on = 0);
         EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = hit->index,
-                   .root = command_line_root(), .save_all = window_own_save_all, .file_reread = window_own_file_reread,
+                   .root = command_line_root(), .save_all = window_own_save_all, .file_reread = window_file_reread,
                    .command_run = window_own_pane_command);
         gui_redraw.owe();
         break;
@@ -228,7 +230,7 @@ static void window_pressed(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.action, GuiPaneCfg,
                    .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
                    .pane_number = GUI_PANE_DEFINITIONS, .which = hit->index, .root = command_line_root(),
-                   .save_all = window_own_save_all, .file_reread = window_own_file_reread,
+                   .save_all = window_own_save_all, .file_reread = window_file_reread,
                    .command_run = window_own_pane_command);
         gui_redraw.owe();
         break;
@@ -245,7 +247,7 @@ static void window_pressed(const GuiWindowCtx *args)
                        .pane_number = pane_number, .x = hit->x, .y = hit->y, .root = command_line_root(),
                        .open_out = &open))
         {
-            EMBED_CALL(window_own_pane_opened, GuiWindowCtx, .open = &open);
+            EMBED_CALL(window_pane_opened, GuiWindowCtx, .window_read = window_own_read(), .open = &open);
         }
         gui_redraw.owe();
         break;
@@ -259,7 +261,7 @@ static void window_pressed(const GuiWindowCtx *args)
                        .row = hit->index, .frame = &window->frame, .pane_number = GUI_PANE_DEFINITIONS, .x = hit->x,
                        .y = hit->y, .root = command_line_root(), .open_out = &open))
         {
-            EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = open.path,
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
                        .place = open.placed ? &open.place : NULL);
         }
         gui_redraw.owe();
@@ -300,7 +302,7 @@ static void window_pressed(const GuiWindowCtx *args)
         if (gui_reviewview_went(went, &line))
         {
             const Position place = {line, 0ULL};
-            EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = went, .place = &place);
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = went, .place = &place);
         }
         gui_redraw.owe();
         break;
@@ -314,7 +316,8 @@ static void window_pressed(const GuiWindowCtx *args)
         if (target == CLI_PREVIEW_OPEN_FILE)
         {
             const Position place = {open.line, 0ULL};
-            EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = open.path, .place = open.placed ? &place : NULL);
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
+                       .place = open.placed ? &place : NULL);
         }
         else if (target == CLI_PREVIEW_OPEN_PLACE)
         {
