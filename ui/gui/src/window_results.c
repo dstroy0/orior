@@ -8,6 +8,7 @@
 #include "window_file_opens.h"
 #include "window_floated.h"
 #include "window_own.h"
+#include "window_setting_values.h"
 #include "window_settings.h"
 #include "window_themes.h"
 
@@ -27,7 +28,7 @@ static void window_question_shown(void)
 // Preferences opened, or closed where it is open. As it opens, its rows take the settings as orior's folder has them
 static void window_preferences_turned(const GuiWindowCtx *args)
 {
-    EMBED_CALL(window_own_preferences_toggle, GuiWindowCtx);
+    EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window_read = window_own_read());
     char folder[PATH_MAX_LEN];
     if (gui_preferences_record.state()->preferences.displayed &&
         EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
@@ -346,8 +347,9 @@ void window_view_result_shown(const GuiWindowCtx *args)
     char value[PATH_MAX_LEN];
     if (EMBED_CALL(saved_setting.taken, SavedSettingCfg, .key_out = key, .value_out = value))
     {
-        EMBED_CALL(window_own_preference_row_value, GuiWindowCtx, .key = key, .value = value);
-        EMBED_CALL(window_own_setting_apply, GuiWindowCtx, .key = key, .value = value);
+        EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window_read = window_own_read(), .key = key,
+                   .value = value);
+        EMBED_CALL(window_setting_apply, GuiWindowCtx, .window_read = window_own_read(), .key = key, .value = value);
         EMBED_CALL(window_switch_shown, GuiWindowCtx, .window_read = window, .key = key);
         EMBED_CALL(window_own_settings_layout, GuiWindowCtx, .on = wish.layout);
     }

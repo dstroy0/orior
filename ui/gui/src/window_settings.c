@@ -91,6 +91,7 @@
 #include "explorer.h"
 #include "git.h"
 #include "gui_chrome.h"
+#include "gui_switches.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -133,9 +134,10 @@ unsigned int window_tool_named(const GuiWindowCtx *args)
 
 void window_hints_want(const GuiWindowCtx *args)
 {
-    const WindowWindow *const window = args->window_read;
-    servers_panels_hints_want(&(ServersPanelsCfg){.hints = (window->type_hints ? HINTS_TYPES : 0u) |
-                                                           (window->parameter_hints ? HINTS_PARAMETERS : 0u)});
+    (void)args;
+    const GuiSwitches *const switches = gui_switches.state();
+    servers_panels_hints_want(&(ServersPanelsCfg){.hints = (switches->type_hints ? HINTS_TYPES : 0u) |
+                                                           (switches->parameter_hints ? HINTS_PARAMETERS : 0u)});
 }
 
 // the session of the views saved in orior's folder, and the side_menu's group where the tool displayed has the side

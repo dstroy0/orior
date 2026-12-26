@@ -104,19 +104,10 @@ typedef struct WindowWindow
     char plugin_badge[CLI_SCRIPTS_BADGES];
     int system_scale;
     const char *title;
-    // Whether the editor shows the types that a server infers, and the names of the parameters of the arguments. Each
-    // is a View menu's switch and its setting
-    int type_hints;
-    int parameter_hints;
-    // whether the keys go to the editor, a pane or a terminal's screen as the pointer moves onto it. It is the View
-    // menu's switch and its setting
-    int focus_follows;
     // whether the trust question is in the dialog, its answer taken at the next tick
     int trust_asked;
     // whether a script plugin's question of a right is in the dialog, its answer taken at the next tick
     int rights_asked;
-    // whether an operator sign goes on the next line, the Edit menu's switch, saved as its setting
-    int operator_next_line;
     int closing;
     // the half blink of the state dots at the last step. A dot that blinks draws again at the next half
     unsigned long long dots_blink;

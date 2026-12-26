@@ -152,8 +152,7 @@
 // the settings of the hints in the text: the types that a server infers, and the names of the parameters
 #define GUI_WINDOW_TYPE_HINTS_KEY "type-hints"
 #define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
-// The Edit menu's settings: the operator sign's line and the documentation margin
-#define GUI_WINDOW_OPERATOR_KEY "operator-next-line"
+// the Edit menu's setting of the documentation margin
 #define GUI_WINDOW_DOC_MARGIN_KEY "doc-margin"
 #define GUI_WINDOW_SESSION_SECONDS 60ULL
 #define GUI_WINDOW_LOGON_MAX_LEN 128u

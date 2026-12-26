@@ -53,6 +53,7 @@
 #include "../../../../../ui/gui/src/gui_chrome.h"
 #include "../../../../../ui/gui/src/gui_palette.h"
 #include "../../../../../ui/gui/src/gui_preferences.h"
+#include "../../../../../ui/gui/src/gui_switches.h"
 #include "../../../../../ui/gui/src/gui_work.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
@@ -3625,10 +3626,11 @@ static int hints_came(unsigned int count)
 // press on it puts the cursor before the argument. Off, the hints go
 static void hints_checked(void)
 {
-    cli_check(asked("type-hints", "on") && s_window.type_hints && view_checked_on("Inferred Types"),
+    cli_check(asked("type-hints", "on") && gui_switches.state()->type_hints && view_checked_on("Inferred Types"),
               "Inferred Types turns on, with its check mark");
-    cli_check(asked("type-hints", "off") && !s_window.type_hints, "and off");
-    cli_check(asked("parameter-hints", "on") && s_window.parameter_hints && view_checked_on("Parameter Names"),
+    cli_check(asked("type-hints", "off") && !gui_switches.state()->type_hints, "and off");
+    cli_check(asked("parameter-hints", "on") && gui_switches.state()->parameter_hints &&
+                  view_checked_on("Parameter Names"),
               "Parameter Names turns on, with its check mark");
     const HintsShown *const shown = servers_panels_hints();
     cli_check(tab_opened("sym/use.c"), "use.c opens for the hints");
@@ -3665,7 +3667,7 @@ static void hints_checked(void)
     released_with(moved_x, moved.y + (moved.height / 2), BUTTON_LEFT);
     cli_check((editor_frame() != NULL) && (editor_frame()->cursor.col == 22ULL),
               "a press past the hint takes its cells out of the column");
-    cli_check(asked("parameter-hints", "off") && !s_window.parameter_hints && (shown->count == 0u),
+    cli_check(asked("parameter-hints", "off") && !gui_switches.state()->parameter_hints && (shown->count == 0u),
               "Parameter Names off takes the hints away");
     cursor_shown_at(4ULL, 21ULL);
     cli_check(caret_at_cells(cell, 21), "and the code goes back to its cells");
@@ -4763,10 +4765,10 @@ static void edit_checked(void)
     const char *const indents[3] = {"4", "8", "4"};
     cli_check(asked_words("continuation", indents, 3u) && state_saved("continuation", "4 8 4"),
               "continuation saves its three indents");
-    cli_check(asked("operator-next-line", "on") && s_window.operator_next_line && checks_on("operator-next-line") &&
+    cli_check(asked("operator-next-line", "on") && checks_on("operator-next-line") &&
                   state_saved("operator-next-line", "true"),
               "operator-next-line on shows checked and is saved");
-    cli_check(asked("operator-next-line", NULL) && !s_window.operator_next_line, "and without a word turns off");
+    cli_check(asked("operator-next-line", NULL) && !checks_on("operator-next-line"), "and without a word turns off");
 }
 
 // the line end the system's clipboard holds between lines

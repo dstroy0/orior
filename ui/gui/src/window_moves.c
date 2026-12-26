@@ -4,6 +4,7 @@
 // under it (window_moves.h)
 #include "window_moves.h"
 #include "gui_chrome.h"
+#include "gui_switches.h"
 #include "gui_work.h"
 #include "window_bars.h"
 #include "window_frame.h"
@@ -396,7 +397,7 @@ void window_move(const InputHandlerCfg *args)
     }
     EMBED_CALL(gui_press.over, GuiPressCfg, .hit = &moved);
     // where the keys follow the pointer, they go to what it moved onto while no button holds a drag or a menu is open
-    if (window->focus_follows && !gui_press.state()->dragging && (menus_levels() == 0u))
+    if (gui_switches.state()->focus_follows && !gui_press.state()->dragging && (menus_levels() == 0u))
     {
         EMBED_CALL(window_focus_follow, GuiWindowCtx, .window_read = window, .hit = &moved);
     }

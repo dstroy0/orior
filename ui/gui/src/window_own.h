@@ -18,12 +18,6 @@ void window_own_menus_positioned(const GuiWindowCtx *args);
 void window_own_notebook_follow(const GuiWindowCtx *args);
 // each pane on display told of the event `event`
 void window_own_pane_read_event(const GuiWindowCtx *args);
-// the row of Preferences for `key` given `value`
-void window_own_preference_row_value(const GuiWindowCtx *args);
-// Preferences opened, or closed where it is open
-void window_own_preferences_toggle(const GuiWindowCtx *args);
-// the setting `key` applied at `value`
-void window_own_setting_apply(const GuiWindowCtx *args);
 // the window laid out for its settings, with its size too where `on`
 void window_own_settings_layout(const GuiWindowCtx *args);
 // the split laid out as the CLI has it now
@@ -62,6 +56,14 @@ void window_own_preview_drag(const GuiWindowCtx *args);
 void window_own_reader_menus_read(const GuiWindowCtx *args);
 // the file `name` of the far tree opens as its text comes
 void window_own_remote_opening(const GuiWindowCtx *args);
+// the reader's toolbar, the tabs down the side and the controls of the window, each displayed where `on`
+void window_own_toolbar(const GuiWindowCtx *args);
+void window_own_tabs_down(const GuiWindowCtx *args);
+void window_own_controls(const GuiWindowCtx *args);
+// less motion where the system or the setting asks for it
+void window_own_motion_layout(const GuiWindowCtx *args);
+// the reader's toolbar shown or taken away as its items and its setting ask
+void window_own_reader_bar_follow(const GuiWindowCtx *args);
 // the panes laid out as the CLI has them now
 void window_own_panes_follow(void);
 // the marks of the saved files taken, as a save ends

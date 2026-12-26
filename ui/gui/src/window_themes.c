@@ -6,6 +6,7 @@
 #include "gui_chrome.h"
 #include "gui_palette.h"
 #include "window_own.h"
+#include "window_setting_values.h"
 
 // The palette made anew: the scheme's colors and the displayed file's tokens. The color settings go over them, and the
 // chosen theme's colors over those. Then the frame lays out again, and Preferences' chosen palette comes again from it.
@@ -26,8 +27,8 @@ void window_palette_rebuild(const GuiWindowCtx *args)
 static void window_theme_row(const GuiWindowCtx *args)
 {
     const CliTheme *const theme = cli_theme_commands_displayed();
-    EMBED_CALL(window_own_preference_row_value, GuiWindowCtx, .key = cli_theme_commands_key(),
-               .value = (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME);
+    EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window_read = window_own_read(),
+               .key = cli_theme_commands_key(), .value = (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME);
 }
 
 void window_theme_wish_done(const GuiWindowCtx *args)

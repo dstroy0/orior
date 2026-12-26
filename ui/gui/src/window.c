@@ -37,6 +37,7 @@
 #include "window_presses.h"
 #include "window_results.h"
 #include "window_scrolls.h"
+#include "window_setting_values.h"
 #include "window_starts.h"
 #include "window_steps.h"
 #include "window_themes.h"
@@ -78,13 +79,8 @@ static void window_side(const GuiWindowCtx *args);
 static void window_sides_positioned(const GuiWindowCtx *args);
 static void window_motion_layout(const GuiWindowCtx *args);
 static void window_settings_layout(const GuiWindowCtx *args);
-static void window_preferences_toggle(const GuiWindowCtx *args);
 // Preferences begun over the window's glyphs, palette and chrome. 1, or 0 where its lattice has no place
 static int window_preferences_begin(const GuiWindowCtx *args);
-static void window_setting_apply(const GuiWindowCtx *args);
-static void window_settings_read(const GuiWindowCtx *args);
-static void window_preference_row_value(const GuiWindowCtx *args);
-static int window_setting_on(const GuiWindowCtx *args);
 // the step of the models of the notebooks, and the view that follows the tab on display
 static void window_notebook_follow(const GuiWindowCtx *args);
 static int window_trust_ask(const GuiWindowCtx *args);
@@ -1574,174 +1570,6 @@ static void window_settings_layout(const GuiWindowCtx *args)
     gui_redraw.owe();
 }
 
-// Preferences' window opens where it is not open, and closes where it is open
-static void window_preferences_toggle(const GuiWindowCtx *args)
-{
-    (void)args;
-    EMBED_CALL(gui_preferences.toggle, WindowPreferencesViewCfg);
-}
-
-// The setting `key` at the text `value` taken into what the window draws with. These are the zoom, the language of the
-// messages, the bar's and the editor's opacity, and less motion. Then a color of `color.`, and a command's own keys of
-// `keys.`. The key of any other setting is the CLI's alone and changes nothing here
-static void window_setting_apply(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    // the CLI holds each switch, and the window keeps the copy that it draws with
-    (void)EMBED_CALL(cli_view_switches.setting, CliViewSwitchesCfg, .key = args->key, .value = args->value);
-    if (EMBED_CALL(gui_preferences.setting_apply, WindowPreferencesViewCfg, .key = args->key, .value = args->value))
-    {
-        // the lattice of each window follows its setting
-        if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = WINDOW_PREFERENCES_LATTICE_KEY))
-        {
-            EMBED_CALL(window_motion_layout, GuiWindowCtx, .window = window);
-        }
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_STICKY_KEY))
-    {
-        view_sticky_set(&(ViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FUZZY_KEY))
-    {
-        cli_quick_fuzzy_set(&(CliQuickCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_COLUMN_KEY))
-    {
-        EMBED_CALL(gui_editor_set.column, GuiEditorSetCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SMOOTH_KEY))
-    {
-        EMBED_CALL(gui_scroll_set.smooth, GuiScrollCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_TOOLBAR_KEY))
-    {
-        EMBED_CALL(frame_displayed.toolbar, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-        EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FOCUS_FOLLOWS_KEY))
-    {
-        window->focus_follows = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PAST_ENDS_KEY))
-    {
-        view_past_ends_set(&(ViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PAIRS_KEY))
-    {
-        EMBED_CALL(gui_editor_set.pairs, GuiEditorSetCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-        EMBED_CALL(gui_editor_set.colors_stale, GuiEditorSetCfg);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FLICK_KEY))
-    {
-        EMBED_CALL(gui_scroll_set.flick, GuiScrollCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
-    {
-        view_comments_hidden_set(&(ViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_WORD_WRAP_KEY))
-    {
-        view_word_wrap_set(&(ViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_WHITESPACE_KEY))
-    {
-        EMBED_CALL(gui_editor_set.whitespace, GuiEditorSetCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_MARGIN_KEY))
-    {
-        EMBED_CALL(gui_editor_set.margin_line, GuiEditorSetCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PANES_AUTO_KEY))
-    {
-        EMBED_CALL(gui_chrome_set.autohide_wanted, GuiChromeCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_STRIP_EDGE_KEY))
-    {
-        // the window makes the strip's claim as it begins
-        EMBED_CALL(gui_chrome_set.strip_edge, GuiChromeCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SIDE_TABS_KEY))
-    {
-        EMBED_CALL(frame_displayed.tabs_down, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
-    {
-        // the view's thread orders the system's decorations before the first frame shows
-        EMBED_CALL(gui_chrome_set.system_title, GuiChromeCfg,
-                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
-        EMBED_CALL(frame_displayed.controls, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = !gui_chrome_record.state()->system_title);
-    }
-    else if (cli_theme_commands_setting(args->key, args->value))
-    {
-        // The CLI keeps the scheme. The themes, read after the settings, take the palette of the scheme
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_TYPE_HINTS_KEY))
-    {
-        window->type_hints = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PARAMETER_HINTS_KEY))
-    {
-        window->parameter_hints = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-    }
-    else if (cli_save_commands_setting(args->key, args->value))
-    {
-        // a setting of the saves, which the CLI keeps
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_OPERATOR_KEY))
-    {
-        window->operator_next_line = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_DOC_MARGIN_KEY))
-    {
-        // the margin's columns, or the view's own where the setting reads `none` or no number
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = 32ULL});
-        unsigned long long end = 0ULL;
-        const unsigned long long columns =
-            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->value, .at = 0ULL, .size = size, .end = &end);
-        view_fill_set(&(ViewAtCfg){.columns = ((size != 0ULL) && (end == size)) ? columns : 0ULL});
-    }
-    else if (EMBED_CALL(cli_view_layout.setting, CliViewLayoutCfg, .key = args->key, .value = args->value))
-    {
-        // the CLI read the dock or the icon of a tool
-        EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 0);
-    }
-}
-
-// the settings orior's folder saved, the CLI's `entries`, taken over the window's defaults one at a time
-static void window_settings_read(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    EMBED_CALL(gui_scroll_set.smooth, GuiScrollCfg, .on = 1);
-    EMBED_CALL(gui_chrome_set.autohide_wanted, GuiChromeCfg, .on = 1);
-    EMBED_CALL(gui_chrome_set.strip_edge, GuiChromeCfg, .on = 0);
-    cli_view_layout_begin();
-    cli_view_switches_begin();
-    EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 0);
-    cli_theme_commands_begin();
-    window->type_hints = 0;
-    window->parameter_hints = 0;
-    EMBED_CALL(gui_editor_set.whitespace, GuiEditorSetCfg, .on = 0);
-    cli_save_commands_begin();
-    view_sticky_set(&(ViewAtCfg){.on = 1});
-    view_fill_set(&(ViewAtCfg){.columns = 0ULL});
-    window->operator_next_line = 0;
-    EMBED_CALL(gui_preferences.settings_read, WindowPreferencesViewCfg, .entries = args->entries);
-    EMBED_CALL(window_themes_read, GuiWindowCtx, .window_read = window, .entries = args->entries);
-    EMBED_CALL(window_hints_want, GuiWindowCtx, .window_read = window);
-    EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
-}
-
 // the window of a call of Preferences
 EMBED_INLINE WindowWindow *window_of_preferences(const WindowPreferencesViewCfg *args)
 {
@@ -1751,7 +1579,7 @@ EMBED_INLINE WindowWindow *window_of_preferences(const WindowPreferencesViewCfg 
 
 static void window_program_applied(const WindowPreferencesViewCfg *args)
 {
-    EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window_of_preferences(args), .key = args->key,
+    EMBED_CALL(window_setting_apply, GuiWindowCtx, .window_read = window_of_preferences(args), .key = args->key,
                .value = args->value);
 }
 
@@ -1852,7 +1680,7 @@ static void window_preferences_close_called(const GuiWindowCfg *args)
 {
     if (gui_preferences_record.state()->preferences.displayed)
     {
-        EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window = args->window);
+        EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window_read = args->window);
     }
 }
 
@@ -2060,7 +1888,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_forge_comments.begin, CliForgeCommentsCfg, .woken = args->woken);
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
-    EMBED_CALL(window_settings_read, GuiWindowCtx, .window = window, .entries = entries);
+    EMBED_CALL(window_settings_read, GuiWindowCtx, .window_read = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window_read = window, .entries = entries);
     notices_restore(&(NoticesCfg){.entries = entries});
     terminal_tabs_restore(&(TerminalTabsCfg){.entries = entries, .root = root, .woken = s_window_woken});
@@ -2507,12 +2335,6 @@ static void window_reader_bar_follow(const GuiWindowCtx *args)
 // The themes. The CLI holds them and runs their commands (command_line/theme_commands.h). The window draws the theme
 // that shows over the colors of the scheme and of the settings, with its image behind the editor
 
-// the row of Preferences whose key is `key` given the value `value`, where one is
-static void window_preference_row_value(const GuiWindowCtx *args)
-{
-    EMBED_CALL(gui_preferences_record.row_value, GuiPreferencesCfg, .key = args->key, .value = args->value);
-}
-
 // The plugins' chromes taken where one changed: their badges go to the status bar, and the window draws again. Where
 // the accent changed, the palette comes anew with it
 static void window_plugin_chrome(const GuiWindowCtx *args)
@@ -2531,13 +2353,6 @@ static void window_plugin_chrome(const GuiWindowCtx *args)
     }
 }
 
-// whether a setting's text, `true` or `on`, switches on
-static int window_setting_on(const GuiWindowCtx *args)
-{
-    return (args->value != NULL) && (EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "true") ||
-                                     EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "on"));
-}
-
 // What the other files ask of the window (window_own.h). Each call works on the window that began last
 #define WINDOW_OWN(name_)                                                                                              \
     void window_own_##name_(const GuiWindowCtx *args)                                                                  \
@@ -2552,9 +2367,6 @@ WINDOW_OWN(layout_taken)
 WINDOW_OWN(menus_positioned)
 WINDOW_OWN(notebook_follow)
 WINDOW_OWN(pane_read_event)
-WINDOW_OWN(preference_row_value)
-WINDOW_OWN(preferences_toggle)
-WINDOW_OWN(setting_apply)
 WINDOW_OWN(settings_layout)
 WINDOW_OWN(split_follow)
 WINDOW_OWN(terminal)
@@ -2564,6 +2376,8 @@ WINDOW_OWN(tabs_slide)
 WINDOW_OWN(sides_positioned)
 WINDOW_OWN(preview_drag)
 WINDOW_OWN(reader_menus_read)
+WINDOW_OWN(motion_layout)
+WINDOW_OWN(reader_bar_follow)
 WINDOW_OWN(view_take)
 
 int window_own_trust_ask(const GuiWindowCtx *args)
@@ -2655,4 +2469,19 @@ void window_own_remote_opening(const GuiWindowCtx *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){
         .dst = s_window->remote_opening, .src = args->name, .cap = sizeof(s_window->remote_opening)});
+}
+
+void window_own_toolbar(const GuiWindowCtx *args)
+{
+    EMBED_CALL(frame_displayed.toolbar, FrameDisplayedCfg, .frame = &s_window->frame, .displayed = args->on);
+}
+
+void window_own_tabs_down(const GuiWindowCtx *args)
+{
+    EMBED_CALL(frame_displayed.tabs_down, FrameDisplayedCfg, .frame = &s_window->frame, .displayed = args->on);
+}
+
+void window_own_controls(const GuiWindowCtx *args)
+{
+    EMBED_CALL(frame_displayed.controls, FrameDisplayedCfg, .frame = &s_window->frame, .displayed = args->on);
 }
