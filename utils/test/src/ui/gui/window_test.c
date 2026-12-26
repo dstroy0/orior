@@ -1379,7 +1379,7 @@ static unsigned int caret_ink_at(unsigned long long now_ms)
     test_clock_set(now_ms);
     (void)EMBED_CALL(gui_window_table.caret_draw, GuiWindowCfg, .window = &s_window);
     test_clock_set(GUI_TEST_CLOCK_MACHINE);
-    return s_window.caret_color;
+    return gui_caret.state()->color;
 }
 
 // 1 where the window's tick at the moment `now_ms` owes a frame, with none owed before it
@@ -1400,7 +1400,7 @@ static void caret_checked(void)
     cli_check(tab_opened("first.txt"), "a file opens for the caret");
     const unsigned long long typed_ms = clock_milliseconds();
     typed("x");
-    const unsigned long long begun_ms = s_window.caret_blink_start_ms;
+    const unsigned long long begun_ms = gui_caret.state()->blink_start_ms;
     cli_check(begun_ms >= typed_ms + GUI_CARET_INPUT_REST_MS, "a key puts the caret's blink past the input rest");
     cli_check(caret_ink_at(begun_ms - 1ULL) == 255u, "the caret is displayed through the input rest");
     cli_check(caret_ink_at(begun_ms) == 255u, "displayed as its blink begins");
@@ -1417,8 +1417,8 @@ static void caret_checked(void)
     const unsigned long long focused_ms = clock_milliseconds();
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_FOCUS});
-    const unsigned long long back_ms = s_window.caret_blink_start_ms;
-    cli_check(!s_window.blurred, "the keys come back to the window");
+    const unsigned long long back_ms = gui_caret.state()->blink_start_ms;
+    cli_check(!gui_caret.state()->blurred, "the keys come back to the window");
     cli_check(back_ms >= focused_ms + GUI_CARET_INPUT_REST_MS, "the caret's blink begins again after the input rest");
     cli_check(caret_ink_at(back_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL)) == 0u, "and the caret blinks again");
 }
@@ -1636,7 +1636,7 @@ static int caret_at_cells(float cell, int cells)
         mmgr_line_put(&engine_note.line, ", cells ");
         mmgr_line_decimal_signed(&engine_note.line, cells);
         mmgr_line_put(&engine_note.line, ", keys ");
-        mmgr_line_put(&engine_note.line, s_window.editing ? "editing" : "not editing");
+        mmgr_line_put(&engine_note.line, gui_caret.state()->editing ? "editing" : "not editing");
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
@@ -3348,7 +3348,7 @@ static void cursors_checked(void)
     // The second half of a blink, where the caret hides. The other parts of the window come to rest at that moment
     // first. The change of the caret then owes the frame by itself
     const unsigned long long hidden_ms =
-        s_window.caret_blink_start_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL) + (GUI_CARET_BLINK_PERIOD_MS / 4ULL);
+        gui_caret.state()->blink_start_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL) + (GUI_CARET_BLINK_PERIOD_MS / 4ULL);
     (void)caret_ink_at(hidden_ms);
     int owed = 1;
     for (unsigned int at = 0u; owed && (at < 10u); at += 1u)
@@ -3356,7 +3356,7 @@ static void cursors_checked(void)
         owed = tick_owes_at(hidden_ms);
     }
     cli_check(!owed, "with the caret already hidden, the blink owes no frame");
-    (void)caret_ink_at(s_window.caret_blink_start_ms);
+    (void)caret_ink_at(gui_caret.state()->blink_start_ms);
     cli_check(tick_owes_at(hidden_ms) && !s_window.caret_alone,
               "a flip of the blink with other cursors owes the frame whole, so that their carets blink too");
     // The keys join one step, as keys within VIEW_JOINED milliseconds do at one cursor. A save between them can take
@@ -3503,12 +3503,12 @@ static void cursors_checked(void)
     key_pressed("Escape");
     const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL);
     key_pressed("Mod+K");
-    cli_check((s_window.chord[0] != '\0') &&
+    cli_check((gui_chord.first()[0] != '\0') &&
                   (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) == preview_was),
               "Ctrl+K waits for the next stroke of its chord");
     key_pressed("V");
     typed("v");
-    cli_check((s_window.chord[0] == '\0') &&
+    cli_check((gui_chord.first()[0] == '\0') &&
                   (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) != preview_was),
               "Ctrl+K V runs Open Preview to the Side");
     key_pressed("Mod+K");
@@ -3517,11 +3517,11 @@ static void cursors_checked(void)
               "Ctrl+K V again turns the preview back");
     key_pressed("Mod+K");
     key_pressed("Mod+Shift+Alt+F12");
-    cli_check(s_window.chord[0] == '\0', "a chord that names no command does nothing and waits no longer");
+    cli_check(gui_chord.first()[0] == '\0', "a chord that names no command does nothing and waits no longer");
     // Ctrl+K Ctrl+V names no command, and Ctrl+V of it does not paste
     key_pressed("Mod+K");
     key_pressed("Mod+V");
-    cli_check(s_window.chord[0] == '\0', "Ctrl+K Ctrl+V waits no longer");
+    cli_check(gui_chord.first()[0] == '\0', "Ctrl+K Ctrl+V waits no longer");
     // Ctrl+K kept down comes again as the system repeats it, and the chord waits on through each repeat
     key_pressed("Mod+K");
     for (unsigned int again = 0u; again < 3u; again += 1u)
@@ -3530,12 +3530,11 @@ static void cursors_checked(void)
                    .input = &(Input){.type = INPUT_KEY, .name = "Mod+K", .repeat = 1u});
         stepped();
     }
-    cli_check(
-        cellul.eq(&(CatenaFinitaCfg){
-            .src = s_window.chord, .cap = sizeof(s_window.chord), .other = "Mod+K", .other_cap = sizeof("Mod+K")}),
-        "Ctrl+K held down waits on for the next stroke");
+    cli_check(cellul.eq(&(CatenaFinitaCfg){
+                  .src = gui_chord.first(), .cap = GUI_WINDOW_CHORD, .other = "Mod+K", .other_cap = sizeof("Mod+K")}),
+              "Ctrl+K held down waits on for the next stroke");
     key_pressed("Mod+V");
-    cli_check(s_window.chord[0] == '\0', "Ctrl+K held, then Ctrl+V, waits no longer");
+    cli_check(gui_chord.first()[0] == '\0', "Ctrl+K held, then Ctrl+V, waits no longer");
     // two taps of the shift key open Quick Open. A tap and then another key goes on as that key
     key_pressed("Shift");
     key_pressed("Shift");
@@ -3546,7 +3545,7 @@ static void cursors_checked(void)
     cursor_put(0ULL, 0ULL);
     key_pressed("Shift");
     key_pressed("End");
-    cli_check((s_window.chord[0] == '\0') && (editor_frame() != NULL) && (editor_frame()->cursor.col == 5ULL),
+    cli_check((gui_chord.first()[0] == '\0') && (editor_frame() != NULL) && (editor_frame()->cursor.col == 5ULL),
               "a tap of the shift key and then End moves to the end of the line");
     (void)asked("save", NULL);
     cli_check(file_reads("ways.txt", "foo x\nfoo y\nfoo z\n"), "the strokes of a chord type nothing");
@@ -4577,7 +4576,7 @@ static void file_checked(void)
         mmgr_line_put(&edited_line, terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"})
                                         ? ", terminal keys"
                                         : ", editor keys");
-        mmgr_line_put(&edited_line, s_window.editing ? ", editing" : ", not editing");
+        mmgr_line_put(&edited_line, gui_caret.state()->editing ? ", editing" : ", not editing");
         mmgr_line_put(&edited_line, EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists
                                         ? ", name's pane up"
                                         : ", name's pane down");

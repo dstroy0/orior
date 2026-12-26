@@ -117,11 +117,6 @@
 // the rows the editor shows, and the columns
 unsigned int window_rows(const GuiWindowCtx *args);
 
-// The deadline at which the caret's ink next changes. While the input rest runs, it is the end of the blink's first
-// half. After the rest, it is the end of the half of the blink the caret is in. It is 0 while the editor lacks the
-// keys, or while no cursor is. It is also 0 while the system asks for less motion, or another window has the keys.
-unsigned long long window_caret_deadline_ms(const GuiWindowCtx *args);
-
 int window_caret_cover(const GuiWindowCtx *args);
 
 void window_editor_bar_numbers(const GuiWindowCtx *args);

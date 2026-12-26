@@ -126,26 +126,6 @@ unsigned int window_rows(const GuiWindowCtx *args)
     return (rows > 0) ? (unsigned int)rows : 0u;
 }
 
-// The deadline at which the caret's ink next changes. While the input rest runs, it is the end of the blink's first
-// half. After the rest, it is the end of the half of the blink the caret is in. It is 0 while the editor lacks the
-// keys, or while no cursor is. It is also 0 while the system asks for less motion, or another window has the keys.
-unsigned long long window_caret_deadline_ms(const GuiWindowCtx *args)
-{
-    const unsigned long long now_ms = clock_milliseconds();
-    const unsigned long long begun_ms = args->window_read->caret_blink_start_ms;
-    const unsigned long long half_ms = GUI_CARET_BLINK_PERIOD_MS / 2ULL;
-    if (!args->window_read->editing || (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) ||
-        gui_chrome_record.state()->motion_still || args->window_read->blurred)
-    {
-        return 0ULL;
-    }
-    if (now_ms < begun_ms)
-    {
-        return begun_ms + half_ms;
-    }
-    return now_ms + half_ms - ((now_ms - begun_ms) % half_ms);
-}
-
 // whether a panel or a menu lies over `caret`, which stops the caret from a draw over them
 int window_caret_cover(const GuiWindowCtx *args)
 {

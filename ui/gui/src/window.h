@@ -28,6 +28,8 @@
 #include "dialog_window.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
+#include "gui_caret.h"
+#include "gui_chord.h"
 #include "gui_hands.h"
 #include "gui_press.h"
 #include "gui_scroll.h"
@@ -41,9 +43,6 @@
 #include "tabs.h"
 #include "terminal.h"
 
-// the max bytes a macro's record holds
-// the max bytes of a key's name, as the system names a key, its terminator among them
-#define GUI_WINDOW_CHORD 48u
 #include "thread.h"
 
 typedef struct GuiWindowWokenCfg GuiWindowWokenCfg;
@@ -91,12 +90,6 @@ typedef struct WindowWindow
     int definitions_job;
     // the far file whose text the window waits on to open it, empty for none
     char remote_opening[PATH_MAX_LEN];
-    // The first keys of a chord, as Ctrl+K of Ctrl+K V, which wait for the next keys. Empty for none. Then 1 where the
-    // last keys ended a chord, and the window drops the text that those keys type
-    char chord[GUI_WINDOW_CHORD];
-    int chord_ended;
-    unsigned long long caret_blink_start_ms;
-    unsigned int caret_color;
     int caret_alone;
     int busy_alone;
     Pointer pointer;
@@ -115,9 +108,6 @@ typedef struct WindowWindow
     char plugin_badge[CLI_SCRIPTS_BADGES];
     int system_scale;
     const char *title;
-    int editing;
-    // whether another window of the system has the keys: the caret stands still and sets no deadline while it does
-    int blurred;
     // Whether the editor shows the types that a server infers, and the names of the parameters of the arguments. Each
     // is a View menu's switch and its setting
     int type_hints;
@@ -158,11 +148,6 @@ typedef struct WindowWindow
     // the view that shows over the editor, none while its table is NULL
     Work work;
 } WindowWindow;
-
-// The blink of the caret shows the caret for the first half of its period and hides it for the second. After a key, the
-// caret shows through the input rest before its blink begins
-#define GUI_CARET_BLINK_PERIOD_MS 1060ULL
-#define GUI_CARET_INPUT_REST_MS 300ULL
 
 // The window begun: its glyphs read, its palette the dark scheme, and its parts empty. Returns 1, or 0 with the reason
 // written. Then the window ended: the session saved, the modules it began ended, and every cell released

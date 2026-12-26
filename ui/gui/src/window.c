@@ -98,6 +98,8 @@
 #include "explorer.h"
 #include "floated_raster.h"
 #include "git.h"
+#include "gui_caret.h"
+#include "gui_chord.h"
 #include "gui_chrome.h"
 #include "gui_hands.h"
 #include "gui_hits.h"
@@ -184,7 +186,6 @@ static void window_side(const GuiWindowCtx *args);
 static void window_sides_positioned(const GuiWindowCtx *args);
 static void window_menus_close(const GuiWindowCtx *args);
 static void window_motion_layout(const GuiWindowCtx *args);
-static unsigned int window_caret_color(const GuiWindowCtx *args);
 static void window_theme_colored(const GuiWindowCtx *args);
 static void window_settings_layout(const GuiWindowCtx *args);
 static void window_preferences_toggle(const GuiWindowCtx *args);
@@ -337,6 +338,8 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(busy_still_table.init, BusyStillCfg);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = gui_floated.pointer());
+    gui_caret.begin();
+    gui_chord.clear();
     gui_hands.begin();
     cli_door_commands_begin();
     EMBED_CALL(gui_minimap.init, GuiMinimapCfg);
@@ -901,7 +904,7 @@ static void window_view_take(const GuiWindowCtx *args)
     EMBED_CALL(gui_scroll.adopt, GuiScrollCfg, .line = line, .cell = cell);
     // Every frame the view answers shows the caret through the input rest. Its blink begins after the rest, and the
     // caret stays on display while the keys go.
-    window->caret_blink_start_ms = clock_milliseconds() + GUI_CARET_INPUT_REST_MS;
+    gui_caret.rest();
     // The second split reads its view again, and a scroll draws it again, for a view that both splits show scrolls
     // in both
     EMBED_CALL(window_beside_take, GuiWindowCtx, .window = window);
@@ -1307,25 +1310,6 @@ void gui_window_show(const GuiWindowDisplayedCfg *args)
     window_frames_given();
 }
 
-// The caret's ink, 0 or 255. The caret hides while the editor does not have the keys. It shows through the input
-// rest before its blink begins. Then it shows for the first half of each blink and hides for the second. It shows
-// while no cursor is, while the system asks for less motion, or while another window has the keys.
-static unsigned int window_caret_color(const GuiWindowCtx *args)
-{
-    const unsigned long long now_ms = clock_milliseconds();
-    const unsigned long long begun_ms = args->window_read->caret_blink_start_ms;
-    if (!args->window_read->editing)
-    {
-        return 0u;
-    }
-    if ((EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) || gui_chrome_record.state()->motion_still ||
-        args->window_read->blurred || (now_ms < begun_ms))
-    {
-        return 255u;
-    }
-    return (((now_ms - begun_ms) % GUI_CARET_BLINK_PERIOD_MS) < (GUI_CARET_BLINK_PERIOD_MS / 2ULL)) ? 255u : 0u;
-}
-
 static void window_tick_called(const GuiWindowCfg *args)
 {
     // the autoscroll moves the scroll first, then the editor's scroll steps once a frame, whatever turned or dragged it
@@ -1375,9 +1359,8 @@ static void window_tick_called(const GuiWindowCfg *args)
     // The caret where its ink changed, and the circle where its stage changed. Where nothing else owes a frame, each
     // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
     // view does not draw. A caret under the circle owes the frame whole, as neither knows where the other lies
-    const int caret_changed =
-        !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
-        (EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window) != args->window->caret_color);
+    const int caret_changed = !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
+                              (gui_caret.ink() != gui_caret.state()->color);
     const Busy *const busy = EMBED_CALL(window_busy.state, BusyCfg);
     const int busy_stepped =
         busy->under_saved && !gui_chrome_record.state()->off_screen &&
@@ -1421,8 +1404,7 @@ static Rect window_caret_draw_called(const GuiWindowCfg *args)
 {
     WindowWindow *const window = args->window;
     window->caret_alone = 0;
-    window->caret_color = EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = window);
-    EMBED_CALL(gui_editor_set.caret_color, GuiEditorSetCfg, .value = window->caret_color);
+    gui_caret.take();
     return EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg,
                       .raster = (window->displayed != NULL) ? window->displayed : window->raster,
                       .palette = window->palette);
@@ -1479,7 +1461,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
             : 0ULL,
         EMBED_CALL(gui_dialog_window.deadline_ms, DialogWindowCfg),
         EMBED_CALL(wordmark_reads.next_deadline_ms, WordmarkReadCfg, .now_ms = now_ms),
-        EMBED_CALL(window_caret_deadline_ms, GuiWindowCtx, .window_read = window),
+        gui_caret.deadline_ms(),
         chrome[WINDOW_CHROME_WAKE_SIDES],
         // the circle's clock stops while the window is off screen, and a wake from a module's thread starts it as any
         // wake does
@@ -3383,7 +3365,7 @@ static void window_focus_follow(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     }
-    if (editor != window->editing)
+    if (editor != gui_caret.state()->editing)
     {
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = editor);
     }
@@ -3731,15 +3713,15 @@ static void window_key(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
     // a key that comes clears the text of the last key, and this key can end a chord
-    window->chord_ended = 0;
+    gui_chord.key();
     // While a chord's first stroke waits, the system repeats only that stroke as the reader holds it. The chord waits
     // on
-    if (args->input->repeat && (window->chord[0] != '\0'))
+    if (args->input->repeat && (gui_chord.first()[0] != '\0'))
     {
         return;
     }
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
-    notices_key(&(NoticesCfg){.name = args->input->name, .editing = window->editing});
+    notices_key(&(NoticesCfg){.name = args->input->name, .editing = gui_caret.state()->editing});
     // the input of the fonts takes its keys while it composes, before any part of the window
     if (!EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
         EMBED_CALL(window_input_keyed, GuiWindowCtx, .window = window, .name = args->input->name))
@@ -3753,9 +3735,9 @@ static void window_key(const InputHandlerCfg *args)
 // The keys gone to another window: the menus open close, and the caret stands still until the keys come back.
 static void window_blur(const InputHandlerCfg *args)
 {
-    args->window->blurred = 1;
+    EMBED_CALL(gui_caret.blurred_set, GuiCaretCfg, .on = 1);
     // a chord's first stroke waits no longer
-    args->window->chord[0] = '\0';
+    gui_chord.clear();
     args->window->pending = 1;
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_menus_close, GuiWindowCtx, .window = args->window);
@@ -3770,8 +3752,8 @@ static void window_focus(const InputHandlerCfg *args)
 {
     // the reader can change menus.json while the window is in the back
     EMBED_CALL(window_reader_menus_read, GuiWindowCtx, .window = args->window);
-    args->window->blurred = 0;
-    args->window->caret_blink_start_ms = clock_milliseconds() + GUI_CARET_INPUT_REST_MS;
+    EMBED_CALL(gui_caret.blurred_set, GuiCaretCfg, .on = 0);
+    gui_caret.rest();
     gui_preferences_record.blurred();
     args->window->pending = 1;
 }
@@ -3870,9 +3852,9 @@ void window_text(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     notices_input();
     // while the name's pane is no view takes the text. The text of the key that ended a chord goes nowhere
-    if (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists || window->chord_ended)
+    const int dropped = gui_chord.text_dropped();
+    if (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists || dropped)
     {
-        window->chord_ended = 0;
         return;
     }
     // The quick open and the rename box take all text while one is open. The box of the far tree and the box of a
@@ -4459,7 +4441,7 @@ static void window_switch_shown(const GuiWindowCtx *args)
     if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_claim, .count = 2u))
     {
         // the claim follows the switch at once, and a rest at the left edge brings the strip back
-        EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
+        EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = gui_caret.state()->editing);
     }
     if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_rows, .count = 2u))
     {
@@ -5356,21 +5338,13 @@ static void window_key_take(const GuiWindowCtx *args)
     // The first stroke of a chord waits for the next, as Ctrl+K of Ctrl+K V. The next stroke joins it after a space,
     // and the two go on as one key. A chord that names no command does nothing. The last stroke types text only with no
     // Ctrl and no Alt down. Only then does the window drop the text that comes after it
-    if ((menus_levels() == 0u) && !args->on && (window->chord[0] != '\0'))
+    if ((menus_levels() == 0u) && !args->on && (gui_chord.first()[0] != '\0'))
     {
         char joined[2u * GUI_WINDOW_CHORD];
-        VerbaLinea line = {joined, sizeof(joined), 0ULL};
-        mmgr_line_put(&line, window->chord);
-        mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, name);
-        window->chord[0] = '\0';
-        window->chord_ended =
-            !cellul.has(&(CatenaFinitaCfg){
-                .src = name, .cap = GUI_WINDOW_CHORD, .other = "Mod+", .other_cap = sizeof("Mod+")}) &&
-            !cellul.has(
-                &(CatenaFinitaCfg){.src = name, .cap = GUI_WINDOW_CHORD, .other = "Alt+", .other_cap = sizeof("Alt+")});
+        const int joins =
+            EMBED_CALL(gui_chord.join, GuiChordCfg, .name = name, .joined = joined, .capacity = sizeof(joined));
         window->pending = 1;
-        if (mmgr_line_finish(&line) != 0ULL)
+        if (joins)
         {
             EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = joined, .keyed = args->keyed);
         }
@@ -5383,7 +5357,7 @@ static void window_key_take(const GuiWindowCtx *args)
         !EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "Shift") &&
         menus_chord_first(&(MenusCfg){.name = name}))
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.src = name, .cap = sizeof(window->chord), .dst = window->chord});
+        EMBED_CALL(gui_chord.wait, GuiChordCfg, .name = name);
         window->pending = 1;
         return;
     }
@@ -5400,7 +5374,7 @@ static void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
-    if (menu_key && window->editing && EMBED_CALL(window_editor_menu, GuiWindowCtx, .window_read = window))
+    if (menu_key && gui_caret.state()->editing && EMBED_CALL(window_editor_menu, GuiWindowCtx, .window_read = window))
     {
         const Rect caret = EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg,
                                       .place = window->frame.editor, .scale = window->frame.scale);
@@ -5711,7 +5685,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
     EMBED_CALL(window_panels_take, GuiWindowCtx, .window = window);
     // the strip's switch, read with the settings, makes its claim
-    EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
+    EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = gui_caret.state()->editing);
     // the pane in sight collapses a rest after the window begins, where the pointer never comes to it
     EMBED_CALL(gui_chrome_sides.settle, SidesCfg, .time_ms = clock_milliseconds());
     if (EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
@@ -6017,8 +5991,7 @@ EMBED_INLINE void window_view_begun(const GuiWindowCtx *args)
         args->window->pending;
     // The ink of the caret's blink, before the editor draws. The other cursors' carets take it with the text, and the
     // view's own caret takes it last
-    args->window->caret_color = EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window);
-    EMBED_CALL(gui_editor_set.caret_color, GuiEditorSetCfg, .value = args->window->caret_color);
+    gui_caret.take();
     // the scrollbars of the editor have places only where the editor draws, and the row's only while the row is whole
     if (!EMBED_CALL(window_work.is_open, WorkCfg,
                     .work_read = EMBED_CALL(window_work_read, GuiWindowCtx, .window_read = args->window)))
@@ -6164,12 +6137,12 @@ static void window_editing(const GuiWindowCtx *args)
 {
     const int displayed = editor_view_displayed();
     char path[PATH_MAX_LEN];
-    args->window->editing = args->on && (displayed >= 0);
+    EMBED_CALL(gui_caret.editing_set, GuiCaretCfg, .on = args->on && (displayed >= 0));
     // a view on display has a place that is not below 0
-    const int pages = args->window->editing &&
+    const int pages = gui_caret.state()->editing &&
                       view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) &&
                       (EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = path) == CLI_PREVIEW_PDF);
-    EMBED_CALL(window_autohide, GuiWindowCtx, .window = args->window, .on = args->window->editing && !pages);
+    EMBED_CALL(window_autohide, GuiWindowCtx, .window = args->window, .on = gui_caret.state()->editing && !pages);
     args->window->pending = 1;
 }
 
