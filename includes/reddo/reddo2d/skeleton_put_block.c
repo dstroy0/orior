@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_put_block.c: a whole skin or a whole animation taken from the tables of its skeleton, and a whole animation
-// put into them. The records of the block go or come with it, and each later block moves by one place
+// skeleton_put_block.c: a whole skin or a whole animation taken from the tables of its skeleton, and a whole one put
+// into them. The records of the block go or come with it, and each later block moves by one place
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
@@ -119,8 +119,8 @@ int skeleton_put_block_taken(Reddo2dSkeleton *skeleton, unsigned int place)
     return 1;
 }
 
-// The name `name` of the animation at the place `place` put into the table of names, which has room for it. Each later
-// animation has the place after. 1, or 0 where another record has the name
+// The name `name` of the block at the place `place` put into the table of names, which has room for it. Each later
+// block of its kind has the place after. 1, or 0 where another record has the name
 static int block_name_put(Reddo2dSkeleton *skeleton, unsigned int place, const char *name)
 {
     unsigned int now = 0u;
@@ -136,7 +136,7 @@ static int block_name_put(Reddo2dSkeleton *skeleton, unsigned int place, const c
     }
     for (unsigned int at = 0u; at < skeleton->count.names; at += 1u)
     {
-        const int later = (REDDO2D_SKELETON_KIND(skeleton->names[at].place) == REDDO2D_SKELETON_ANIMATION) &&
+        const int later = (REDDO2D_SKELETON_KIND(skeleton->names[at].place) == REDDO2D_SKELETON_KIND(place)) &&
                           (skeleton->names[at].place >= place);
         skeleton->names[at].place += later ? 1u : 0u;
     }
@@ -236,7 +236,117 @@ static unsigned int block_animation_put(const Reddo2dSkeletonCfg *args, Reddo2dS
     return REDDO2D_READ;
 }
 
-unsigned int skeleton_put_animation_come(const Reddo2dSkeletonCfg *args)
+// whether the line `line` lies inside of a skin or of an animation, where no other block can start
+static int block_inside(const Reddo2dSkeleton *skeleton, unsigned int line)
+{
+    int inside = 0;
+    for (unsigned int at = 0u; !inside && (at < skeleton->count.skins); at += 1u)
+    {
+        inside = (skeleton->skins[at].line < line) && (line <= skeleton->skins[at].end_line);
+    }
+    for (unsigned int at = 0u; !inside && (at < skeleton->count.animations); at += 1u)
+    {
+        inside = (skeleton->animations[at].line < line) && (line <= skeleton->animations[at].end_line);
+    }
+    return inside;
+}
+
+// The lines of `args` read as one whole skin into `made`, with its attachments. The answer is REDDO2D_READ, or a
+// refusal
+static unsigned int block_skin_read(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made)
+{
+    SkeletonRead read = {
+        .skeleton = made, .text = args->text, .walk = 1u, .line = args->line - 1u, .headed = 1, .block = SKELETON_TOP};
+    unsigned int answer = skeleton_walked(&read, 0u, args->length);
+    const unsigned int lines = read.line - (args->line - 1u);
+    const Reddo2dSkin *const skin = &made->skins[0];
+    const int one = (answer == REDDO2D_READ) && (read.block == SKELETON_TOP) && (made->count.skins == 1u) &&
+                    (skin->line == args->line) && ((skin->end_line - skin->line + 1u) == lines);
+    if (!one)
+    {
+        return (answer != REDDO2D_READ) ? answer : REDDO2D_UNKNOWN;
+    }
+    made->names = args->skeleton->names;
+    made->count.names = args->skeleton->count.names;
+    unsigned int line = 0u;
+    answer = skeleton_skins_resolved(made, args->text, &line);
+    return (answer == REDDO2D_READ) ? skeleton_attachments_resolved(made, args->text, &line) : answer;
+}
+
+// The skin of `made` put into the tables with its attachments. The answer is REDDO2D_READ, or a refusal
+static unsigned int block_skin_put(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made)
+{
+    Reddo2dSkeleton *const skeleton = args->skeleton;
+    const Reddo2dSkeletonCounts *const count = &skeleton->count;
+    const Reddo2dSkeletonCounts *const room = &skeleton->room;
+    Reddo2dSkin *const come = &made->skins[0];
+    unsigned int place = 0u;
+    while ((place < count->skins) && (skeleton->skins[place].line < args->line))
+    {
+        place += 1u;
+    }
+    if ((count->skins == room->skins) || (count->names == room->names) ||
+        (made->count.attachments > (room->attachments - count->attachments)) ||
+        (made->count.shapes > (room->shapes - count->shapes)) ||
+        (made->count.numbers > (room->numbers - count->numbers)) ||
+        (made->count.links > (room->links - count->links)) ||
+        ((made->room.strings - 1u) > (room->strings - count->strings)))
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    if (!block_name_put(skeleton, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SKIN, place), come->name))
+    {
+        return REDDO2D_TWICE;
+    }
+    // the table of strings has room for each text of the skin
+    for (unsigned int at = 0u; at < made->count.shapes; at += 1u)
+    {
+        (void)skeleton_string_put(skeleton, args->text, &made->shapes[at].data, made->shapes[at].data_length);
+    }
+    for (unsigned int at = 0u; at < made->count.attachments; at += 1u)
+    {
+        Reddo2dAttachment *const one = &made->attachments[at];
+        (void)skeleton_string_put(skeleton, args->text, &one->text[0], one->text[1]);
+        (void)skeleton_string_put(skeleton, args->text, &one->text[2], one->text[3]);
+        one->skin = place;
+    }
+    skeleton_lines_moved(skeleton, args->line, come->end_line - come->line + 1u);
+    for (unsigned int at = 0u; at < count->attachments; at += 1u)
+    {
+        const unsigned int own = skeleton->attachments[at].skin;
+        skeleton->attachments[at].skin += ((own != REDDO2D_NONE) && (own >= place)) ? 1u : 0u;
+    }
+    for (unsigned int at = 0u; at < count->keys; at += 1u)
+    {
+        Reddo2dKey *const key = &skeleton->keys[at];
+        key->skin += (REDDO2D_TIMELINE_ATTACHED(key->timeline) && (key->skin >= place)) ? 1u : 0u;
+    }
+    come->first_link += count->links;
+    skeleton_bodies_added(skeleton, made);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &skeleton->attachments[count->attachments], .src = made->attachments,
+               .bytes = made->count.attachments * sizeof(Reddo2dAttachment));
+    skeleton->count.attachments += made->count.attachments;
+    EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &skeleton->skins[place + 1u], .src = &skeleton->skins[place],
+               .bytes = (count->skins - place) * sizeof(Reddo2dSkin));
+    skeleton->count.skins += 1u;
+    skeleton->skins[place] = *come;
+    if (args->pieces_read != NULL)
+    {
+        // an edit of several pieces finds the parents and checks the keys at its end
+        return (skeleton_attachments_ordered(skeleton, args->owner) != REDDO2D_NO_CELL) ? REDDO2D_READ
+                                                                                        : REDDO2D_NO_CELL;
+    }
+    unsigned int line = 0u;
+    const int whole = (skeleton_attachments_sorted(skeleton, args->owner) == REDDO2D_READ) &&
+                      (skeleton_deforms_resolved(skeleton, &line) == REDDO2D_READ);
+    return whole ? REDDO2D_READ : REDDO2D_NO_CELL;
+}
+
+// The lines of `args` read into tables of their own by `read`, and put into the skeleton by `put`. The answer is
+// REDDO2D_READ, or a refusal
+static unsigned int block_come(const Reddo2dSkeletonCfg *args,
+                               unsigned int (*read)(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made),
+                               unsigned int (*put)(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made))
 {
     Reddo2dSkeletonCounts counts;
     unsigned int answer = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = args->text,
@@ -254,8 +364,19 @@ unsigned int skeleton_put_animation_come(const Reddo2dSkeletonCfg *args)
     }
     Reddo2dSkeleton made;
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &made);
-    answer = (counts.animations != 0u) ? block_animation_read(args, &made) : REDDO2D_UNKNOWN;
-    answer = (answer == REDDO2D_READ) ? block_animation_put(args, &made) : answer;
+    answer = ((counts.animations + counts.skins) == 1u) ? read(args, &made) : REDDO2D_UNKNOWN;
+    answer = (answer == REDDO2D_READ) ? put(args, &made) : answer;
     g_platform_guard->buf_release(cell, args->owner);
     return answer;
+}
+
+unsigned int skeleton_put_animation_come(const Reddo2dSkeletonCfg *args)
+{
+    return block_inside(args->skeleton, args->line) ? REDDO2D_BLOCK
+                                                    : block_come(args, block_animation_read, block_animation_put);
+}
+
+unsigned int skeleton_put_skin_come(const Reddo2dSkeletonCfg *args)
+{
+    return block_inside(args->skeleton, args->line) ? REDDO2D_BLOCK : block_come(args, block_skin_read, block_skin_put);
 }

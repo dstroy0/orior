@@ -5,9 +5,6 @@
 
 #include "../../../includes/platform/platform.h"
 
-// the bytes that a copied statement adds at most, past its own bytes: three names, a number and the words between them
-#define SKIN_COPY_ADDS ((3u * REDDO2D_CHAIN_BYTES) + 64u)
-
 // the place of the skin with the name `name` in `skeleton`, REDDO2D_NONE where no skin has it
 static unsigned int skin_named(const Reddo2dSkeleton *skeleton, const char *name)
 {
@@ -42,8 +39,6 @@ void r2d_skeleton_skin_copy_offered(const Reddo2dSkeleton *skeleton, void *conte
     copy->options = offers;
 }
 
-// A copied statement is a statement of the text with new names. Thus the text twice, with the names of each copy,
-// bounds the run
 void r2d_skeleton_skin_copy_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     R2dSkeletonSkinCopy *const copy = (R2dSkeletonSkinCopy *)context;
@@ -52,23 +47,8 @@ void r2d_skeleton_skin_copy_made(const Reddo2dSkeleton *skeleton, void *context)
     {
         return;
     }
-    const size_t keys = ((copy->options & REDDO2D_DUPLICATE_KEYS) != 0u) ? skeleton->count.keys : 0u;
-    // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
-    const size_t room =
-        (2u * (size_t)copy->run.length) + (((size_t)skeleton->count.attachments + keys + 2u) * SKIN_COPY_ADDS);
-    copy->run.cell = g_platform_guard->temporary_buf_alloc(room, copy->run.owner);
-    if (copy->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(copy->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    unsigned int line = 0u;
-    const int made = EMBED_CALL(reddo2d_edit.skin_duplicated, Reddo2dEditCfg, .skeleton_read = skeleton,
-                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .text = copy->run.text, .length = (unsigned int)copy->run.length, .skin = skin,
-                                .options = copy->options, .out = &out, .places_out = places, .lines_out = &line,
-                                .name_out = copy->name, .owner = copy->run.owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &copy->run, .places_read = places, .bytes = out.at,
-               .line = made ? line : 0u);
+    const Reddo2dEditCfg values = {
+        .skeleton_read = skeleton, .skin = skin, .options = copy->options, .name_out = copy->name};
+    (void)EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = &copy->run, .way = REDDO2D_PIECES_COME,
+                     .edit = reddo2d_edit.skin_duplicated, .values_read = &values);
 }

@@ -79,6 +79,7 @@ static int text_kept_read(const char *text, unsigned long long length)
     counts.strings += s_kept.more.strings;
     counts.bones = text_records_more(counts.bones, REDDO2D_BONES);
     counts.slots = text_records_more(counts.slots, REDDO2D_SLOTS);
+    counts.skins = text_records_more(counts.skins, REDDO2D_SKINS);
     counts.constraints = text_records_more(counts.constraints, REDDO2D_CONSTRAINTS);
     counts.events = text_records_more(counts.events, REDDO2D_EVENTS);
     counts.tags = text_records_more(counts.tags, REDDO2D_ANIMATIONS);
@@ -183,6 +184,7 @@ void skeleton_text_used(const SkeletonTextCfg *args)
     {
         use.run->key = args->key;
         use.run->lines = skeleton_text_lines;
+        use.run->total = marks.lines;
         use.run->owner = g_skeleton_owner;
     }
     if (kept && ((use.run == NULL) || use.lined))

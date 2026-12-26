@@ -358,10 +358,24 @@ void r2d_skeleton_change_block(const Reddo2dSkeleton *skeleton, void *context)
     {
         return;
     }
+    // the last line of the text has no line end after it, and it is empty where the text ends with one
+    unsigned long long length = 0ULL;
     unsigned long long units = 0ULL;
-    const unsigned long long breaks = EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = run->text,
-                                                 .length = run->length, .units_out = &units);
-    const int open = (run->length > 0ULL) && (run->text[run->length - 1ULL] != '\n');
+    // the lines of a text under REDDO2D_FILE_BYTES fit an unsigned int
+    const unsigned int final = (unsigned int)run->total;
+    char *const ended = (final != 0u) ? EMBED_CALL(r2d_skeleton_run.taken, R2dSkeletonRunCfg, .run = run, .line = final,
+                                                   .last = final, .length_out = &length)
+                                      : NULL;
+    if (ended == NULL)
+    {
+        g_platform_guard->buf_release(run->cell, run->owner);
+        run->cell = NULL;
+        return;
+    }
+    (void)EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = ended, .length = length, .units_out = &units);
+    g_platform_guard->buf_release(ended, run->owner);
+    const unsigned long long breaks = run->total - 1ULL;
+    const int open = length != 0ULL;
     (void)mmgr_line_put_n(&out, "\n", open ? 1u : 0u);
     const size_t opened = out.at;
     unsigned int before = 0u;
@@ -379,8 +393,16 @@ void r2d_skeleton_change_block(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int places[2] = {before, before};
     // the count of the lines of a text under REDDO2D_FILE_BYTES fits an unsigned int
     const unsigned int line = (before != 0u) ? before : (unsigned int)(breaks + (open ? 2ULL : 1ULL));
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
-               .line = made ? line : 0u);
+    if (before != 0u)
+    {
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
+                   .line = made ? line : 0u);
+        return;
+    }
+    run->ends[0] = (Position){breaks, units};
+    run->ends[1] = run->ends[0];
+    run->bytes = out.at;
+    run->line = made ? line : 0u;
 }
 
 void r2d_skeleton_change_images(const Reddo2dSkeleton *skeleton, void *context)

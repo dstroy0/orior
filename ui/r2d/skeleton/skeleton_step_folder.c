@@ -345,7 +345,7 @@ unsigned int skeleton_step_folder_skins_copied(const SkeletonStepCfg *args)
         R2dSkeletonSkinCopy copy = {.skin = names[at], .options = args->owns->picked->duplicate_options};
         copy.run.drag = (copies == 0u) ? VIEW_DRAG_BEGUN : VIEW_DRAG_MOVED;
         skeleton_text_used(&(SkeletonTextCfg){
-            .key = args->key, .use = r2d_skeleton_skin_copy.made, .context = &copy, .run = &copy.run});
+            .key = args->key, .use = r2d_skeleton_skin_copy.made, .context = &copy, .run = &copy.run, .lined = 1});
         const unsigned int line =
             skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &copy.run});
         if (line == 0u)

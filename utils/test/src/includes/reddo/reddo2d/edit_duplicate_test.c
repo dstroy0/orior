@@ -5,6 +5,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -199,8 +200,9 @@ static size_t line_byte(const char *text, size_t length, unsigned int line)
     return at;
 }
 
-// Duplicate of the skin `skin` of the `length` bytes at `text` with the options `options`. The run must be `run`,
-// between the lines `from` and `to`. The new text must read, with the new skin `name` at the line that the call gives
+// Duplicate of the skin `skin` of the `length` bytes at `text` with the options `options`. The new text must have `run`
+// between the lines `from` and `to` of the text. The new text must read, with the new skin `name` at the line that the
+// call gives
 static int duplicated(const char *text, size_t length, unsigned int skin, unsigned int options, const char *run,
                       unsigned int from, unsigned int to, const char *name)
 {
@@ -220,16 +222,33 @@ static int duplicated(const char *text, size_t length, unsigned int skin, unsign
         return 0;
     }
     VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
-    const size_t after = line_byte(text, length, to);
-    (void)mmgr_line_put_n(&joined, text, line_byte(text, length, from));
+    const size_t after = line_byte(text, length, places[1]);
+    (void)mmgr_line_put_n(&joined, text, line_byte(text, length, places[0]));
     (void)mmgr_line_put_n(&joined, s_put, out.at);
     (void)mmgr_line_put_n(&joined, text + after, length - after);
+    (void)mmgr_line_finish(&joined);
+    static char s_expected[CHECK_TEXT];
+    VerbaLinea expected = mmgr_line_over(s_expected, sizeof(s_expected));
+    const size_t rest = line_byte(text, length, to);
+    (void)mmgr_line_put_n(&expected, text, line_byte(text, length, from));
+    mmgr_line_put(&expected, run);
+    (void)mmgr_line_put_n(&expected, text + rest, length - rest);
+    (void)mmgr_line_finish(&expected);
+    char named[REDDO2D_CHAIN_BYTES];
+    pieces_carried_by(reddo2d_edit.skin_duplicated,
+                      &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
+                                        .text = text,
+                                        .length = size,
+                                        .skin = skin,
+                                        .options = options,
+                                        .name_out = named,
+                                        .owner = g_view_owner},
+                      s_new, REDDO2D_PIECES_COME);
     const int reads = text_read(s_new, (unsigned int)joined.at);
     const unsigned int found =
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = name);
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = name, .cap = sizeof(made)) &&
-           (places[0] == from) && (places[1] == to) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_put, .other = run, .cap = sizeof(s_put)) && reads &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = s_expected, .cap = sizeof(s_new)) && reads &&
            (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_SKIN) &&
            (s_skeleton.skins[REDDO2D_SKELETON_INDEX(found)].line == line);
 }
@@ -266,5 +285,6 @@ int program_main(int word_count, char **words)
                               .text = s_text, .length = (unsigned int)length, .skin = 1u, .out = &out,
                               .places_out = places, .name_out = made, .lines_out = &line, .owner = g_view_owner),
               "a full line refuses the duplicate");
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no copy needs a read of the whole text");
     return cli_on_check();
 }

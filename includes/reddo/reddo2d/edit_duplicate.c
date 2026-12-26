@@ -12,6 +12,7 @@
 // The change is one run of the text. It goes from the first place where the text changes to the last one, and so one
 // write of the caller puts all of it
 #include "edit_internal.h"
+#include "skeleton_line.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -30,7 +31,8 @@ typedef struct
 
 // A duplicate as the walk of the text makes it. It holds its arguments, the name of the new skin, and the records by
 // their lines. Then comes the byte past the text that `out` has, and whether a first change came. Last come the lines
-// that the changes put before the line on show
+// that the changes put before the line on show, and the byte of the statement of the source. The piece of the change on
+// show follows, and whether each piece before it had room
 typedef struct
 {
     const Reddo2dEditCfg *args;
@@ -40,6 +42,9 @@ typedef struct
     unsigned int put;
     int begun;
     unsigned int added;
+    unsigned int source_at;
+    Reddo2dSkeletonPiece piece;
+    int fits;
 } DuplicateWalk;
 
 static int duplicate_line_order(const void *left, const void *right)
@@ -152,25 +157,34 @@ static int duplicate_named(DuplicateWalk *walk)
     return edit_name_free(skeleton, stem, 2u, walk->name);
 }
 
-// The change at the byte `at`, the start of the line `line`. The first change begins the run, and each other change
-// takes the text since the change before it
-static void duplicate_opened(DuplicateWalk *walk, unsigned int at, unsigned int line)
+// the piece on show ended at the end of `out` and put after those of the arguments
+static void duplicate_piece_ended(DuplicateWalk *walk)
 {
     const Reddo2dEditCfg *const args = walk->args;
-    const unsigned int place = (at < args->length) ? line : 0u;
+    walk->piece.bytes = args->out->at - walk->piece.from;
+    walk->fits = walk->fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &walk->piece));
+}
+
+// The change of the text from the byte `at` of the line `line` to the byte `to` of the line `next`. The first change
+// begins the run, and each other change takes the text since the change before it. The lines that the caller gives
+// alone have no text between them
+static void duplicate_opened(DuplicateWalk *walk, unsigned int at, unsigned int line, unsigned int to,
+                             unsigned int next)
+{
+    const Reddo2dEditCfg *const args = walk->args;
     if (walk->begun)
     {
-        edit_text_put(args, walk->put, at);
+        duplicate_piece_ended(walk);
+        edit_text_put(args, (args->lines != NULL) ? at : walk->put, at);
     }
     else
     {
-        args->places_out[0] = place;
-        const int open = (at == args->length) && (at > 0u) && (args->text[at - 1u] != '\n');
-        (void)mmgr_line_put_n(args->out, "\n", open ? 1u : 0u);
+        args->places_out[0] = line;
     }
-    args->places_out[1] = place;
+    args->places_out[1] = ((args->lines != NULL) || (to < args->length)) ? next : 0u;
     walk->begun = 1;
-    walk->put = at;
+    walk->put = to;
+    walk->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = args->out->at};
 }
 
 // The statement `line` of the attachment `attachment` for the new skin, from its `count` words at `words`. 1, or 0
@@ -327,7 +341,9 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
     unsigned int lines = 1u;
     const unsigned int end = edit_key_end(args, *at_out, &lines);
     const unsigned int number = *number_out + lines;
-    duplicate_opened(walk, end, number);
+    // the key goes first, and its copy comes in the same change
+    duplicate_opened(walk, *at_out, *number_out, end, number);
+    edit_text_put(args, *at_out, end);
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = ')');
     const char *const open =
@@ -358,6 +374,30 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
     *number_out = number;
 }
 
+// The line that the block of the new skin goes before. It is 0 where the block goes after the last statement of the
+// text, whose line then goes into `last_out`
+static unsigned int duplicate_line(const Reddo2dSkeleton *skeleton, unsigned int *last_out)
+{
+    const unsigned int before = edit_skin_line(skeleton);
+    *last_out =
+        (before == 0u) ? EMBED_CALL(reddo2d_skeleton_line.last, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton) : 0u;
+    return before;
+}
+
+// The block of the new skin put at the byte `at` of the line `number`. With `after` at 1, the line there stays, and the
+// block goes after it. 1, or 0 where a statement does not go
+static int duplicate_placed(DuplicateWalk *walk, unsigned int at, unsigned int number, int after)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const StatementLine line = statement_line(args->text, args->length, at);
+    const unsigned int to = after ? edit_text_next(args, &line) : at;
+    const unsigned int next = after ? (number + 1u) : number;
+    duplicate_opened(walk, at, number, to, next);
+    edit_text_put(args, at, to);
+    *args->lines_out = next + walk->added;
+    return duplicate_block_put(walk, walk->source_at, args->skeleton_read->skins[args->skin].line);
+}
+
 // The text of the walk with its changes onto `out`. 1, or 0 where the source is not in the text or a statement does not
 // go
 static int duplicate_walked(DuplicateWalk *walk)
@@ -365,23 +405,21 @@ static int duplicate_walked(DuplicateWalk *walk)
     const Reddo2dEditCfg *const args = walk->args;
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const unsigned int source = skeleton->skins[args->skin].line;
-    const unsigned int before = edit_skin_line(skeleton);
-    unsigned int source_at = args->length;
+    unsigned int last = 0u;
+    const unsigned int before = duplicate_line(skeleton, &last);
     unsigned int at = 0u;
     unsigned int number = 1u;
     int fits = 1;
     int placed = 0;
-    while (fits && ((at < args->length) || !placed))
+    walk->source_at = args->length;
+    while (fits && (at < args->length))
     {
-        if (!placed && ((number == before) || (at >= args->length)))
+        walk->source_at = (number == source) ? at : walk->source_at;
+        if (!placed && ((number == before) || (number == last)))
         {
-            duplicate_opened(walk, at, number);
-            *args->lines_out = number + walk->added;
-            fits = (source_at < args->length) && duplicate_block_put(walk, source_at, source);
+            fits = (walk->source_at < args->length) && duplicate_placed(walk, at, number, number == last);
             placed = 1;
-            continue;
         }
-        source_at = (number == source) ? at : source_at;
         const DuplicateLine *const held = duplicate_line_found(walk, number);
         if ((held != NULL) && (held->keyed != 0u))
         {
@@ -392,6 +430,76 @@ static int duplicate_walked(DuplicateWalk *walk)
         at = edit_text_next(args, &line);
         number += 1u;
     }
+    return fits && placed;
+}
+
+// The same from the lines that the caller gives. Those are the block of the source, the last statement where the new
+// block goes after it, and each key with a copy. 0 too where a line does not read or the pool has no cell
+static int duplicate_spans_walked(DuplicateWalk *walk)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    unsigned int last = 0u;
+    const unsigned int before = duplicate_line(skeleton, &last);
+    const unsigned int place = (last != 0u) ? last : before;
+    TreeSpans spans = {
+        .span = g_platform_guard->temporary_buf_alloc(((size_t)walk->count + 2u) * sizeof(TreeSpan), args->owner)};
+    if (spans.span == NULL)
+    {
+        return 0;
+    }
+    spans.span[0] = (TreeSpan){.line = skeleton->skins[args->skin].line, .last = skeleton->skins[args->skin].end_line};
+    spans.span[1] = (TreeSpan){.line = place, .last = place};
+    spans.count = 2u;
+    unsigned int animation = 0u;
+    for (unsigned int at = 0u; at < walk->count; at += 1u)
+    {
+        const unsigned int line = walk->lines[at].line;
+        while ((animation < skeleton->count.animations) && (skeleton->animations[animation].end_line < line))
+        {
+            animation += 1u;
+        }
+        if (walk->lines[at].keyed != 0u)
+        {
+            spans.span[spans.count] = (TreeSpan){.line = line, .last = skeleton->animations[animation].end_line - 1u};
+            spans.count += 1u;
+        }
+    }
+    TreeSpans keys = {.span = &spans.span[2], .count = spans.count - 2u};
+    tree_spans_cut(skeleton, &keys, NULL);
+    const int read = tree_spans_read(args, &spans);
+    Reddo2dEditCfg own = *args;
+    own.text = spans.text;
+    walk->args = &own;
+    walk->source_at = 0u;
+    const unsigned int whole = read ? spans.span[spans.count - 1u].end : 0u;
+    int fits = read;
+    int placed = 0;
+    for (unsigned int at = 2u; fits && (at <= spans.count); at += 1u)
+    {
+        const int ends = at == spans.count;
+        if (!placed && (ends || (spans.span[at].line >= place)))
+        {
+            // the block comes from the span of the source
+            own.length = whole;
+            fits = duplicate_placed(walk, spans.span[1].at, place, last != 0u);
+            placed = 1;
+        }
+        if (fits && !ends)
+        {
+            unsigned int from = spans.span[at].at;
+            unsigned int number = spans.span[at].line;
+            own.length = spans.span[at].end;
+            const DuplicateLine *const held = duplicate_line_found(walk, number);
+            duplicate_key_put(walk, &skeleton->keys[held->place], &from, &number);
+        }
+    }
+    walk->args = args;
+    if (read)
+    {
+        g_platform_guard->buf_release(spans.text, args->owner);
+    }
+    g_platform_guard->buf_release(spans.span, args->owner);
     return fits;
 }
 
@@ -402,7 +510,7 @@ int reddo2d_edit_skin_duplicated(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    DuplicateWalk walk = {.args = args};
+    DuplicateWalk walk = {.args = args, .fits = 1};
     if (!duplicate_named(&walk))
     {
         return 0;
@@ -425,7 +533,12 @@ int reddo2d_edit_skin_duplicated(const Reddo2dEditCfg *args)
         made = statement_sorted(lines, walk.count, sizeof(DuplicateLine), duplicate_line_order, args->owner) !=
                REDDO2D_NONE;
     }
-    made = made && duplicate_walked(&walk) && (mmgr_line_ok(args->out) != EMBED_FALSE);
+    made = made && ((args->lines != NULL) ? duplicate_spans_walked(&walk) : duplicate_walked(&walk));
+    if (made)
+    {
+        duplicate_piece_ended(&walk);
+        made = walk.fits && (mmgr_line_ok(args->out) != EMBED_FALSE);
+    }
     if (lines != NULL)
     {
         g_platform_guard->buf_release(lines, args->owner);

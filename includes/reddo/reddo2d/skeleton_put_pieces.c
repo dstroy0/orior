@@ -395,13 +395,17 @@ static int pieces_in_body(const Reddo2dSkeleton *skeleton, unsigned int line)
     return inside;
 }
 
-// whether an animation ends at the line `line`
-static int pieces_animation_ends(const Reddo2dSkeleton *skeleton, unsigned int line)
+// whether a skin or an animation ends at the line `line`
+static int pieces_block_ends(const Reddo2dSkeleton *skeleton, unsigned int line)
 {
     int ends = 0;
     for (unsigned int at = 0u; !ends && (at < skeleton->count.animations); at += 1u)
     {
         ends = skeleton->animations[at].end_line == line;
+    }
+    for (unsigned int at = 0u; !ends && (at < skeleton->count.skins); at += 1u)
+    {
+        ends = skeleton->skins[at].end_line == line;
     }
     return ends;
 }
@@ -411,7 +415,7 @@ static int pieces_animation_ends(const Reddo2dSkeleton *skeleton, unsigned int l
 // - a new name in the body of an attachment changes no record, as the records hold places
 // - a whole skin or a whole animation goes, and the placeholders of the skin can come for it
 // - placeholders come before the statement of a skin
-// - a whole animation comes after the `end` of another one
+// - a whole animation or a whole skin comes after the `end` of another one
 //
 // The answer is REDDO2D_READ, or a refusal
 static unsigned int pieces_run_put(const Reddo2dSkeletonCfg *args, const Reddo2dSkeletonPiece *piece, unsigned int line)
@@ -449,15 +453,12 @@ static unsigned int pieces_run_put(const Reddo2dSkeletonCfg *args, const Reddo2d
                    ? pieces_lines_put(args, line + come - 1u, 1u, piece->from + front, piece->bytes - front)
                    : answer;
     }
-    if (pieces_animation_ends(skeleton, line))
+    if (pieces_block_ends(skeleton, line))
     {
         const char *const stop = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .val = '\n', .bytes = piece->bytes);
         // the first of two lines has a line end
         const size_t front = (stop != NULL) ? ((size_t)(stop - text) + 1u) : piece->bytes;
-        return EMBED_CALL(skeleton_put_animation_come, Reddo2dSkeletonCfg, .skeleton = skeleton, .line = line + 1u,
-                          .text = text + front,
-                          // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                          .length = (unsigned int)(piece->bytes - front), .owner = args->owner);
+        return pieces_lines_put(args, line + 1u, 0u, piece->from + front, piece->bytes - front);
     }
     return pieces_lines_put(args, line, piece->out, piece->from, piece->bytes);
 }

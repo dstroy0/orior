@@ -158,6 +158,11 @@ int skeleton_put_block_taken(Reddo2dSkeleton *skeleton, unsigned int place);
 // The lines of `args`, which are one whole animation, put into the tables of its skeleton before the line `line`. The
 // answer is that of reddo2d_skeleton_put (skeleton_put_block.c)
 unsigned int skeleton_put_animation_come(const Reddo2dSkeletonCfg *args);
+// the same for one whole skin
+unsigned int skeleton_put_skin_come(const Reddo2dSkeletonCfg *args);
+// The shapes, the numbers and the links of the attachments of `made` put after those of `skeleton`, which has room for
+// them. The attachments then have the places there (skeleton_put_skin.c)
+void skeleton_bodies_added(Reddo2dSkeleton *skeleton, const Reddo2dSkeleton *made);
 // The links of each skin of the tables found. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
 // (skeleton_resolve.c)
 unsigned int skeleton_skins_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out);

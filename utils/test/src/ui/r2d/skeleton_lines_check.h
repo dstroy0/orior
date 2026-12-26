@@ -32,6 +32,19 @@ static int text_lines(const Reddo2dSkeletonLinesCfg *args)
     return 1;
 }
 
+// the count of the lines of the terminated text `text`, with an empty last line where it ends with a line end
+static inline unsigned long long lines_total(const char *text)
+{
+    unsigned long long total = 1ULL;
+    const char *at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = LINES_TEXT, .byte = '\n');
+    while (at != NULL)
+    {
+        total += 1ULL;
+        at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1, .cap = LINES_TEXT, .byte = '\n');
+    }
+    return total;
+}
+
 // The pieces of the run `run` put into the terminated text `text`, onto `out`. They lie in the order of the text
 static inline void lines_pieces_put(const R2dSkeletonRun *run, const char *text, VerbaLinea *out)
 {

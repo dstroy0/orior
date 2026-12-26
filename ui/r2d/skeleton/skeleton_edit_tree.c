@@ -113,7 +113,7 @@ unsigned int skeleton_edit_duplicate_put_called(const SkeletonEditCfg *args)
                                 .options = args->owns->picked->duplicate_options &
                                            skeleton_read_duplicate_offers(&(SkeletonReadCfg){.state = args->state})};
     skeleton_text_used(&(SkeletonTextCfg){
-        .key = args->args->key, .use = r2d_skeleton_skin_copy.made, .context = &read, .run = &read.run});
+        .key = args->args->key, .use = r2d_skeleton_skin_copy.made, .context = &read, .run = &read.run, .lined = 1});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     if (line != 0u)

@@ -768,6 +768,15 @@ static int skeleton_placeholder_at(const Reddo2dSkeleton *skeleton, unsigned int
 
 unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)
 {
+    const StatementLine first = statement_line(args->text, args->length, 0u);
+    if ((args->lines_count == 0u) && statement_begins(first, "skin"))
+    {
+        return skeleton_put_skin_come(args);
+    }
+    if ((args->lines_count == 0u) && statement_begins(first, "animation"))
+    {
+        return skeleton_put_animation_come(args);
+    }
     Reddo2dSkeletonCounts counts;
     unsigned int answer = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = args->text,
                                      .length = args->length, .counts_out = &counts);

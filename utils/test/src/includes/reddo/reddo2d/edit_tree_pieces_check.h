@@ -90,14 +90,14 @@ static int pieces_read(const char *text, unsigned int length, Reddo2dSkeleton *s
     {
         return 0;
     }
-    unsigned int *const rooms[9] = {&counts.bones,  &counts.slots,       &counts.constraints,
-                                    &counts.events, &counts.attachments, &counts.keys,
-                                    &counts.tags,   &counts.shapes,      &counts.animations};
-    for (unsigned int at = 0u; at < 9u; at += 1u)
+    unsigned int *const rooms[10] = {&counts.skins,  &counts.bones,       &counts.slots, &counts.constraints,
+                                     &counts.events, &counts.attachments, &counts.keys,  &counts.tags,
+                                     &counts.shapes, &counts.animations};
+    for (unsigned int at = 0u; at < 10u; at += 1u)
     {
         *rooms[at] += PIECES_MORE;
     }
-    counts.names += 5u * PIECES_MORE;
+    counts.names += 6u * PIECES_MORE;
     counts.numbers += PIECES_TEXT / 8u;
     counts.links += PIECES_TEXT / 8u;
     counts.strings += PIECES_TEXT;

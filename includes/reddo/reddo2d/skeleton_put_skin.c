@@ -169,11 +169,8 @@ static void skin_gone_taken(const SkinPut *put)
     skeleton->count.attachments = kept;
 }
 
-// the bodies of the run put after the last ones of the skeleton
-static void skin_bodies_added(const SkinPut *put)
+void skeleton_bodies_added(Reddo2dSkeleton *skeleton, const Reddo2dSkeleton *made)
 {
-    Reddo2dSkeleton *const skeleton = put->skeleton;
-    const Reddo2dSkeleton *const made = put->made;
     const Reddo2dSkeletonCounts base = skeleton->count;
     for (unsigned int at = 0u; at < made->count.attachments; at += 1u)
     {
@@ -265,7 +262,7 @@ static unsigned int skin_put(const Reddo2dSkeletonCfg *args, const SkinPut *put,
     }
     if (!replaces)
     {
-        skin_bodies_added(put);
+        skeleton_bodies_added(skeleton, made);
     }
     if (same || put->heads)
     {

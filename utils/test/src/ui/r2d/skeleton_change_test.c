@@ -50,6 +50,7 @@ static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton 
     s_made[0] = '\0';
     run->key = text;
     run->lines = text_lines;
+    run->total = lines_total(text);
     r2d_skeleton_run_used(&(EachTextLengthCfg){.text = text, .length = text_length(text), .context = &used});
     if (used.read && (run->line != 0u) && (run->pieces.count != 0ULL))
     {

@@ -19,6 +19,8 @@ typedef struct R2dSkeletonRunCfg R2dSkeletonRunCfg;
 // Then comes the owner of the cell. The view `key` and the call `lines` serve a run with no text. An edit asks that
 // call for the lines that it needs.
 //
+// `total` is the count of the lines of the text. The last of them is empty where the text ends with a line end.
+//
 // Last are the pieces of the run in the order of the text, a Reddo2dSkeletonPiece each. A run with pieces writes those
 // alone, and a run with none writes the whole cell. `way` is what the pieces do, one of REDDO2D_PIECES_*
 typedef struct
@@ -33,6 +35,7 @@ typedef struct
     const CellOwner *owner;
     const char *key;
     int (*lines)(const Reddo2dSkeletonLinesCfg *args);
+    unsigned long long total;
     PlatformArray pieces;
     unsigned int way;
     unsigned int past;

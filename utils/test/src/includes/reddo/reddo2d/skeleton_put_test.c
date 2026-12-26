@@ -68,7 +68,10 @@ static int text_read(CheckText *held, unsigned int more)
     counts.constraints += records;
     counts.events += records;
     counts.tags += records;
-    counts.names += 4u * records;
+    counts.names += 6u * records;
+    counts.skins += records;
+    counts.animations += records;
+    counts.keys += records;
     counts.attachments += records;
     counts.shapes += more;
     counts.numbers += more;
@@ -461,15 +464,54 @@ static void skin_checked(void)
     cli_check((read > (CHECK_CHANGES / 8u)) && (put > ((read * 3u) / 4u)), "most runs of attachments are put in");
 }
 
-// the statement `text` put in the place of that at the line `line`: 1 where the skeleton is that of a fresh read
-static int head_followed(unsigned int line, const char *text)
+// the lines `text` put in the place of `count` lines from the line `line` on: 1 where the skeleton is that of a fresh
+// read
+static int lines_followed(unsigned int line, unsigned int count, const char *text)
 {
     const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
-    text_replaced(line, 1u, text, length);
-    const int put = text_read(&s_fresh, 0u) && (run_put(line, 1u, text, length) == REDDO2D_READ);
+    text_replaced(line, count, text, length);
+    const int put = text_read(&s_fresh, 0u) && (run_put(line, count, text, length) == REDDO2D_READ);
     s_live.length = s_fresh.length;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_live.text, .src = s_fresh.text, .bytes = s_fresh.length);
     return put && skeleton_same(&s_live.skeleton, &s_fresh.skeleton);
+}
+
+// the same for one statement
+static int head_followed(unsigned int line, const char *text)
+{
+    return lines_followed(line, 1u, text);
+}
+
+// a run that the tables do not take: the answer says so, and the tables stay as they were
+static int refused(unsigned int line, unsigned int count, const char *text)
+{
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
+    return (run_put(line, count, text, length) != REDDO2D_READ) && skeleton_same(&s_live.skeleton, &s_fresh.skeleton);
+}
+
+// whole skins and whole animations come before the others, between them and after the last one
+static void blocks_checked(void)
+{
+    text_begun();
+    cli_check(text_read(&s_live, CHECK_MORE), "the text of the blocks reads");
+    const unsigned int skin = s_live.skeleton.skins[0].line;
+    cli_check(lines_followed(skin, 0u, "skin apple\nend\n"), "an empty skin comes before the first one");
+    cli_check(
+        lines_followed(s_live.skeleton.skins[1].end_line + 1u, 0u,
+                       "skin zebra bones root.arm\nattachment root.body.shape region\ncircle 1 2 3 color 11223344\n"
+                       "path \"M 0 0 L 4 4 Z\" color ff0000ff\nend\n"
+                       "attachment root.body.other boundingbox\nvertices 0 0 4 0 0 4\nend\nend\n"),
+        "a skin with bodies comes after the last one, and it takes a bone");
+    cli_check(
+        lines_followed(s_live.skeleton.animations[0].line, 0u, "animation b\ntime 0\nroot.arm.rotate(deg 3)\nend\n"),
+        "an animation comes before the first one");
+    const unsigned int last = s_live.skeleton.animations[s_live.skeleton.count.animations - 1u].end_line;
+    cli_check(lines_followed(last + 1u, 0u, "animation z\nend\n"), "an animation with no key comes after the last one");
+    s_fresh.length = s_live.length;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_fresh.text, .src = s_live.text, .bytes = s_live.length);
+    cli_check(text_read(&s_fresh, 0u) && refused(s_live.skeleton.skins[1].line + 1u, 0u, "skin inner\nend\n") &&
+                  refused(last, 0u, "animation inner\nend\n") && refused(skin, 0u, "skin zebra\nend\n"),
+              "no block goes inside of another, and none takes the name of another");
 }
 
 static void heads_checked(void)
@@ -485,13 +527,6 @@ static void heads_checked(void)
     cli_check(head_followed(animation, "animation zebra start 0.5\n"),
               "an animation takes a new name and a start, and its keys stay");
     cli_check(head_followed(animation, "animation a\n"), "a name goes to the front of the names");
-}
-
-// a run that the tables do not take: the answer says so, and the tables stay as they were
-static int refused(unsigned int line, unsigned int count, const char *text)
-{
-    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
-    return (run_put(line, count, text, length) != REDDO2D_READ) && skeleton_same(&s_live.skeleton, &s_fresh.skeleton);
 }
 
 static void refusals_checked(void)
@@ -523,6 +558,7 @@ int program_main(int word_count, char **words)
     records_checked();
     skin_checked();
     heads_checked();
+    blocks_checked();
     refusals_checked();
     return cli_on_check();
 }
