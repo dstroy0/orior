@@ -14,6 +14,7 @@
 
 typedef struct UndoStepsCfg UndoStepsCfg;
 typedef struct UndoWriteCfg UndoWriteCfg;
+typedef struct UndoMovedCfg UndoMovedCfg;
 
 // the most steps, past which the oldest goes, and the most edits that one step takes by time
 #define UNDO_STEPS_MOST 4096u
@@ -52,8 +53,8 @@ typedef struct
 // the done steps. The steps past those are the undone steps. Then the last edit at the last save, NULL for the text as
 // it opened, and whether that point went. The same two follow for a save that goes on.
 //
-// Then the bytes of a record and the owner of the cells. Last, the call that gives back the caller's members of a
-// record as its step goes, NULL for none
+// Then the bytes of a record and the owner of the cells. Last come two calls for the caller's members of a
+// record, NULL for none. One gives them back as their step goes, and one moves their places (undo_steps_moved)
 typedef struct
 {
     const CarcerMovableEntry *step;
@@ -67,6 +68,7 @@ typedef struct
     unsigned int record;
     const CellOwner *owner;
     void (*released)(const void *record);
+    void (*moved)(const UndoMovedCfg *args);
 } UndoSteps;
 
 // one write of an undo or a redo: `length` bytes of `text`, with a zero after them, over the span from `from` to `to`
@@ -77,6 +79,16 @@ struct UndoWriteCfg
     const char *text;
     unsigned long long length;
     void *context;
+};
+
+// A step whose lines moved. Each place of the caller's in `record` moves by `lines` where its line is `before` or more,
+// for a place before the step. For a place after the step that line is `after`
+struct UndoMovedCfg
+{
+    void *record;
+    unsigned long long before;
+    unsigned long long after;
+    unsigned long long lines;
 };
 
 // the steps made empty, with records of `size` bytes, no more than UNDO_RECORD_WORDS words
@@ -92,7 +104,14 @@ void undo_step_write(const UndoStepsCfg *args);
 // out with `taken`, and `put` came in, up to `end`. The edit joins the last step where `joins` is 1 or its type joins
 // it, and `joined_out` tells which. The record of the step goes into `record`, with the caller's members zero in a new
 // step. An answer of UNDO_*
+//
+// Where `under` is 1, the edit is a step of its own, and the undone steps stay after it
 unsigned int undo_edit_added(const UndoStepsCfg *args);
+// The undone steps moved past a change of the text before them. The change took the lines from `from` to before `to`
+// and put others there, and each line after them moved by `lines`. A move up is a `lines` that wraps. 1, or 0 where an
+// edit reaches the lines of the change. The steps move only where `moves` is 1. The place of the change after the last
+// step goes into `from_out` and `to_out`
+int undo_steps_moved(const UndoStepsCfg *args);
 // The last step done undone, its edits given to `write` from the last to the first. For redo, the first step undone,
 // from the first to the last. `write` gives 1, or 0 to refuse, and then the step stays where it was. The record of the
 // step goes into `record`. An answer of UNDO_*
@@ -110,6 +129,7 @@ struct UndoStepsCfg
     unsigned int size;
     const CellOwner *owner;
     void (*released)(const void *record);
+    void (*moved)(const UndoMovedCfg *args);
     unsigned int at;
     void *record;
     const void *record_read;
@@ -122,6 +142,11 @@ struct UndoStepsCfg
     unsigned long long taken_length;
     unsigned int type;
     int joins;
+    int under;
+    int moves;
+    unsigned long long lines;
+    unsigned long long *from_out;
+    unsigned long long *to_out;
     unsigned long long now_ms;
     unsigned long long join_ms;
     int *joined_out;
@@ -137,11 +162,12 @@ typedef struct
     void (*read)(const UndoStepsCfg *args);
     void (*write)(const UndoStepsCfg *args);
     unsigned int (*added)(const UndoStepsCfg *args);
+    int (*moved)(const UndoStepsCfg *args);
     unsigned int (*undone)(const UndoStepsCfg *args);
     unsigned int (*redone)(const UndoStepsCfg *args);
     void (*saved)(const UndoStepsCfg *args);
 } UndoStepsNs;
-EMBED_TABLE_LAYOUT(UndoStepsNs, begin, end, cut, read, write, added, undone, redone, saved);
+EMBED_TABLE_LAYOUT(UndoStepsNs, begin, end, cut, read, write, added, moved, undone, redone, saved);
 EMBED_TABLE_STORAGE UndoStepsNs undo_steps EMBED_UNUSED = {
     .begin = undo_steps_begin,
     .end = undo_steps_end,
@@ -149,6 +175,7 @@ EMBED_TABLE_STORAGE UndoStepsNs undo_steps EMBED_UNUSED = {
     .read = undo_step_read,
     .write = undo_step_write,
     .added = undo_edit_added,
+    .moved = undo_steps_moved,
     .undone = undo_step_undone,
     .redone = undo_step_redone,
     .saved = undo_steps_saved,

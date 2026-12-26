@@ -41,6 +41,7 @@
 #include "view_pairs.h"
 #include "view_rows.h"
 #include "view_sort.h"
+#include "view_tidy.h"
 #include "view_types.h"
 #include "view_units.h"
 
@@ -343,6 +344,34 @@ static void view_step_released(const void *record)
     (void)g_platform_guard->movable_buf_release(step->cursors, g_views_owner);
 }
 
+// the place moved by `lines` where its line is `from` or more
+static void view_position_shifted(Position *place, unsigned long long from, unsigned long long lines)
+{
+    place->line += (place->line >= from) ? lines : 0ULL;
+}
+
+// the places of the cursors of a step moved, as undo_steps_moved asks
+static void view_step_moved(const UndoMovedCfg *args)
+{
+    CliViewStep *const step = args->record;
+    view_position_shifted(&step->cursor_before, args->before, args->lines);
+    view_position_shifted(&step->anchor_before, args->before, args->lines);
+    view_position_shifted(&step->cursor_after, args->after, args->lines);
+    view_position_shifted(&step->anchor_after, args->after, args->lines);
+    for (unsigned int at = 0u; (step->cursors != NULL) && (at < (step->cursors_before + step->cursors_after)); at += 1u)
+    {
+        CliViewCursor cursor = {0};
+        const unsigned long long from = (at < step->cursors_before) ? args->before : args->after;
+        const unsigned long long offset = (unsigned long long)at * sizeof(cursor);
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = step->cursors, .offset = offset, .dst = &cursor, .bytes = sizeof(cursor)});
+        view_position_shifted(&cursor.cursor, from, args->lines);
+        view_position_shifted(&cursor.anchor, from, args->lines);
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = step->cursors, .offset = offset, .src = &cursor, .bytes = sizeof(cursor)});
+    }
+}
+
 // a view's cells given back as it closes or opens anew: its steps, folds, query, replace text and matches, and its line
 // cell
 static void view_cells_released(const ViewCtx *args)
@@ -616,7 +645,7 @@ static int cli_view_open_run(const ViewCfg *args)
     view->place = place;
     view->used = 1;
     EMBED_CALL(undo_steps.begin, UndoStepsCfg, .steps = &view->undo, .size = sizeof(CliViewStep),
-               .owner = g_views_owner, .released = view_step_released);
+               .owner = g_views_owner, .released = view_step_released, .moved = view_step_moved);
     VerbaLinea named = {view->key, sizeof(view->key), 0ULL};
     mmgr_line_put(&named, key);
     (void)mmgr_line_finish(&named);
@@ -3614,12 +3643,12 @@ static int view_edit_cell_write(const ViewCtx *args)
     // input, whatever its type
     CliViewStep step;
     int joined = 0;
-    const unsigned int added =
-        EMBED_CALL(undo_steps.added, UndoStepsCfg, .steps = &args->view->undo, .record = &step,
-                   .from = args->made->from, .to = args->made->to, .end = args->made->end, .put = args->made->put,
-                   .put_length = args->made->append_length, .taken = args->made->consumed,
-                   .taken_length = args->made->consumed_length, .type = args->type, .joins = s_view_carried.edits != 0u,
-                   .now_ms = clock_milliseconds(), .join_ms = VIEW_JOINED, .joined_out = &joined);
+    const unsigned int added = EMBED_CALL(
+        undo_steps.added, UndoStepsCfg, .steps = &args->view->undo, .record = &step, .from = args->made->from,
+        .to = args->made->to, .end = args->made->end, .put = args->made->put, .put_length = args->made->append_length,
+        .taken = args->made->consumed, .taken_length = args->made->consumed_length, .type = args->type,
+        .under = args->under, .joins = s_view_carried.edits != 0u, .now_ms = clock_milliseconds(),
+        .join_ms = VIEW_JOINED, .joined_out = &joined);
     s_view_carried.begun = s_view_carried.begun || ((s_view_carried.cursor != NULL) && !joined);
     if (added != UNDO_DONE)
     {
@@ -3638,7 +3667,7 @@ static int view_edit_cell_write(const ViewCtx *args)
     EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = args->made->end, .extend = 0, .saved = 0);
     step.cursor_after = args->view->cursor;
     step.anchor_after = args->view->anchor;
-    EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = &args->view->undo, .at = args->view->undo.steps - 1u,
+    EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = &args->view->undo, .at = args->view->undo.done - 1u,
                .record_read = &step);
     g_platform_guard->buf_release(args->made, g_views_owner);
     return 1;
@@ -7715,6 +7744,220 @@ void view_words_each(const ViewWordsCfg *args)
 {
     CliViewsJobViewWordsEach call = {args};
     cli_view_run(cli_view_words_each_job, &call);
+}
+
+// ---- a change of the file on the disk ----
+
+// the mark of the view's file read and set
+static unsigned long long cli_view_disk_mark_run(const ViewDiskCfg *args)
+{
+    CliView copy;
+    CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
+    if (view == NULL)
+    {
+        return 0ULL;
+    }
+    const unsigned long long before = view->disk_mark;
+    view->disk_mark = args->mark;
+    EMBED_CALL(view_record_put, ViewCtx, .view = view);
+    return before;
+}
+
+// What the file of a view changed. That is the edit that makes the text of the view the text of the file, and the line
+// after the last that it takes. Then whether the two are the same, and the cell of the text
+typedef struct
+{
+    Edit edit;
+    unsigned long long to;
+    int same;
+    char *cell;
+} ViewDiskChange;
+
+// The change of the file at `args->full` against the text of `view`. 1, or 0 where it does not read
+static int view_disk_read(const ViewDiskCfg *args, CliView *view, ViewDiskChange *change)
+{
+    if (view->paged)
+    {
+        CliPagesDifference difference;
+        if (!cli_pages_difference(&(CliPagesDifferenceCfg){
+                .key = view->key, .path = args->full, .difference = &difference, .owner = g_views_owner}))
+        {
+            return 0;
+        }
+        change->cell = difference.text;
+        change->same = difference.text == NULL;
+        change->to = difference.last;
+        change->edit = (Edit){{difference.first, 0ULL}, {difference.last, 0ULL}, difference.text, difference.length};
+        if (!change->same && !difference.tail)
+        {
+            const unsigned long long line = difference.last - 1ULL;
+            change->edit.to = (Position){line, EMBED_CALL(view_length, ViewCtx, .view = view, .line = line)};
+        }
+        return 1;
+    }
+    unsigned long long size = 0ULL;
+    change->cell = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->full,
+                                      .size_pointer = &size, .owner = g_views_owner);
+    if ((change->cell == NULL) ||
+        !cli_view_difference(&(CliViewDifferenceCfg){
+            .key = view->key, .file = change->cell, .length = size, .edit = &change->edit, .same = &change->same}))
+    {
+        return 0;
+    }
+    // an edit to the end of the last line takes that line, and any other ends before the line that it names
+    const Edit *const edit = &change->edit;
+    const int whole = (edit->to.col != 0ULL) || ((edit->length != 0ULL) && (edit->text[edit->length - 1ULL] != '\n'));
+    change->to = edit->to.line + (whole ? 1ULL : 0ULL);
+    return 1;
+}
+
+// The change put in as a step under the undone steps, which then go past it. 1, or 0 where one of them reaches the
+// lines of the change or no cell is there. The text and the steps are then as they were
+static int view_disk_put(const ViewCtx *args, const ViewDiskChange *change, unsigned long long *from,
+                         unsigned long long *to, unsigned long long *moved)
+{
+    CliView *const view = args->view;
+    const Edit *const edit = &change->edit;
+    UndoStepsCfg steps = {
+        .steps = &view->undo, .from = edit->from, .to = {change->to, 0ULL}, .from_out = from, .to_out = to};
+    if (!undo_steps_moved(&steps))
+    {
+        return 0;
+    }
+    CliViewEdit *const made = EMBED_CALL(view_edit_cell, ViewCtx, .view = view, .from = edit->from, .to = edit->to,
+                                         .append_bytes = edit->length, .append_spans = 0ULL, .err_msg = args->err_msg);
+    if (made == NULL)
+    {
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = made->put, .src = edit->text, .bytes = edit->length});
+    made->put[edit->length] = '\0';
+    made->append_length = edit->length;
+    const Position end =
+        EMBED_CALL(view_position_end, ViewCtx, .from = edit->from, .text = made->put, .bytes = edit->length);
+    view->cursor = edit->from;
+    view->anchor = edit->from;
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = view, .made = made, .type = UNDO_ALONE, .under = 1,
+                    .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    // a change that takes more lines than it puts in moves the lines up, and the count wraps
+    *moved = end.line - edit->to.line;
+    steps.moves = 1;
+    steps.lines = *moved;
+    (void)undo_steps_moved(&steps);
+    EMBED_CALL(undo_steps.saved, UndoStepsCfg, .steps = &view->undo);
+    return 1;
+}
+
+static ViewDisk cli_view_disk_take_run(const ViewDiskCfg *args)
+{
+    CliView copy;
+    CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
+    if ((view == NULL) || view->sealed)
+    {
+        return VIEW_DISK_SAME;
+    }
+    if (view->paged && !undo_steps_changed(&view->undo))
+    {
+        EMBED_CALL(undo_steps.end, UndoStepsCfg, .steps = &view->undo);
+        view->undo.save_point = NULL;
+        view->undo.save_point_lost = 0;
+        view->line_known = 0;
+        view->find_stale = 1;
+        view->changed = 1;
+        EMBED_CALL(view_record_put, ViewCtx, .view = view);
+        return VIEW_DISK_REREAD;
+    }
+    EMBED_CALL(view_folds_refresh, ViewCtx, .view = view);
+    Position cursor = view->cursor;
+    Position anchor = view->anchor;
+    unsigned long long top = view->top;
+    // the text as the file had it is the text at the save point, and the edits not saved are the steps after it
+    ViewCtx call = {.view = view, .err_msg = args->err_msg};
+    CliViewStep step;
+    const UndoStepsCfg walk = {.steps = &view->undo, .record = &step, .write = view_undo_write, .context = &call};
+    unsigned int back = 0u;
+    while (!view->undo.save_point_lost && (undo_steps_point(&view->undo) != view->undo.save_point) &&
+           (undo_step_undone(&walk) == UNDO_DONE))
+    {
+        back += 1u;
+    }
+    const int saved = !undo_steps_changed(&view->undo);
+    ViewDiskChange change = {{{0ULL, 0ULL}, {0ULL, 0ULL}, "", 0ULL}, 0ULL, 0, NULL};
+    ViewDisk answer = VIEW_DISK_APART;
+    unsigned long long from = 0ULL;
+    unsigned long long to = 0ULL;
+    unsigned long long moved = 0ULL;
+    if (saved && view_disk_read(args, view, &change))
+    {
+        answer = change.same                                         ? VIEW_DISK_SAME
+                 : view_disk_put(&call, &change, &from, &to, &moved) ? VIEW_DISK_TAKEN
+                                                                     : VIEW_DISK_APART;
+    }
+    g_platform_guard->buf_release(change.cell, g_views_owner);
+    for (; back > 0u; back -= 1u)
+    {
+        (void)undo_step_redone(&walk);
+    }
+    if (answer == VIEW_DISK_TAKEN)
+    {
+        // a cursor in the lines of the change goes to the first of them
+        Position *const places[2] = {&cursor, &anchor};
+        for (unsigned int at = 0u; at < 2u; at += 1u)
+        {
+            const int inside = (places[at]->line >= from) && (places[at]->line < to);
+            *places[at] = inside ? (Position){from, 0ULL} : *places[at];
+            view_position_shifted(places[at], to, inside ? 0ULL : moved);
+        }
+        top += (top >= to) ? moved : 0ULL;
+        view->others_count = 0u;
+    }
+    view->cursor = cursor;
+    view->anchor = anchor;
+    view->top = top;
+    view->line_known = 0;
+    view->goal_saved = 0;
+    EMBED_CALL(view_record_put, ViewCtx, .view = view);
+    return answer;
+}
+
+// One call of view_disk_mark or view_disk_take as a job of the views: its arguments, and its results as the job ends
+typedef struct
+{
+    const ViewDiskCfg *args;
+    unsigned long long before;
+    ViewDisk answer;
+} CliViewsJobViewDisk;
+
+// the jobs of the two calls, run by the thread that holds the claim of the views
+static void cli_view_disk_mark_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewDisk *const call = (CliViewsJobViewDisk *)context;
+    call->before = cli_view_disk_mark_run(call->args);
+}
+
+static void cli_view_disk_take_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewDisk *const call = (CliViewsJobViewDisk *)context;
+    call->answer = cli_view_disk_take_run(call->args);
+}
+
+unsigned long long view_disk_mark(const ViewDiskCfg *args)
+{
+    CliViewsJobViewDisk call = {args, 0ULL, VIEW_DISK_SAME};
+    cli_view_run(cli_view_disk_mark_job, &call);
+    return call.before;
+}
+
+ViewDisk view_disk_take(const ViewDiskCfg *args)
+{
+    CliViewsJobViewDisk call = {args, 0ULL, VIEW_DISK_SAME};
+    cli_view_run(cli_view_disk_take_job, &call);
+    return call.answer;
 }
 
 // The type of a step of edits the CLI answers during the write of its edits, which joins them. The step is of no type

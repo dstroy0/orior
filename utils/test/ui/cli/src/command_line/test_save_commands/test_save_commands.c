@@ -8,10 +8,12 @@
 // notebooks and Local History are stand-ins. Thus no case writes in the folder of the reader's own settings
 #include "includes/base/system_calls/system_calls.h"
 #include "includes/develop/editor/view.h"
+#include "includes/platform/platform.h"
 #include "includes/program/command_line/command_line.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/save_commands.h"
 #include "ui/cli/src/editor/history.h"
+#include "ui/cli/src/editor/pages.h"
 #include "ui/cli/src/editor/view_tidy.h"
 #include "ui/cli/src/notebooks/notebook_cells.h"
 #include "ui/cli/src/toolchains/format.h"
@@ -263,6 +265,224 @@ static int ran(const char *name)
     int answer = -1;
     (void)cli_save_commands_command(&(CliViewCommandsCfg){.name = name, .root = s_root, .ran_out = &answer});
     return answer;
+}
+
+// ---- a file that another program changes ----
+
+#define DISK_LINES 60000u
+static char s_large[2u << 20u];
+
+// the text of the large file: a line for each number, with `added` before the line 10 and `typed` before the line 500
+static unsigned long long large_text(const char *added, const char *typed)
+{
+    VerbaLinea line = {s_large, sizeof(s_large), 0ULL};
+    for (unsigned int at = 0u; at < DISK_LINES; at += 1u)
+    {
+        mmgr_line_put(&line, (at == 10u) ? added : ((at == 500u) ? typed : ""));
+        mmgr_line_put(&line, "the text of the line ");
+        mmgr_line_decimal(&line, at, 1u);
+        mmgr_line_ch(&line, '\n');
+    }
+    return mmgr_line_finish(&line);
+}
+
+static void typed_at(unsigned long long row, const char *text)
+{
+    char why[ERR_MSG_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
+                                .input = &(ViewInput){.type = VIEW_REPLACE,
+                                                      .text = text,
+                                                      .length = CLI_UNITY_LENGTH(text),
+                                                      .from = {row, 0ULL},
+                                                      .to = {row, 0ULL}},
+                                .err_msg = &err_msg));
+}
+
+static void opened(const char *name, const char *text)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_unity_file(s_tree, name, text);
+    TEST_ASSERT_TRUE(view_file_open(s_tree, name, 20u, 80u, NULL, &err_msg) >= 0);
+}
+
+// another program writes `text` to the file `name`, past the tick of the clock that files have
+static void disk_written(const char *name, const char *text)
+{
+    platform_paused(20u);
+    cli_unity_file(s_tree, name, text);
+}
+
+// another program writes `text` to the file `name`, and the window steps after the watch reports it
+static void disk_changed(const char *name, const char *text)
+{
+    disk_written(name, text);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, cli_save_commands_due_ms(1000ULL));
+    cli_save_commands_disk_changed();
+    TEST_ASSERT_EQUAL_UINT64(1000ULL, cli_save_commands_due_ms(1000ULL));
+    cli_save_commands_step(1000ULL);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, cli_save_commands_due_ms(1000ULL));
+}
+
+static void view_text_is(const EachTextLengthCfg *args)
+{
+    CLI_TEST_ASSERT_TEXT((const char *)args->context, args->text, args->length);
+}
+
+// the first view has the text `text`, and whether that is the text of its file
+static void view_holds(const char *text, int saved)
+{
+    char key[NAME_MAX_LEN];
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = view_text_is,
+                                .context = (void *)(embed_word)text));
+    TEST_ASSERT_EQUAL_INT(!saved, EMBED_CALL(view_table.modified, ViewCfg, .key = key));
+}
+
+static void key_given(const char *name)
+{
+    char why[ERR_MSG_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
+                                .input = &(ViewInput){.type = EDITOR_VIEW_KEY, .name = name}, .err_msg = &err_msg));
+}
+
+void test_a_change_on_the_disk_shows_in_a_view_with_no_edit(void)
+{
+    opened("a.txt", "one\ntwo\nthree\n");
+    disk_changed("a.txt", "one\r\n2\r\n2b\r\nthree\r\n");
+    view_holds("one\n2\n2b\nthree\n", 1);
+    TEST_ASSERT_TRUE(cli_save_commands_saved_taken());
+    // the change is a step, and an undo of it is an edit
+    key_given("undo");
+    view_holds("one\ntwo\nthree\n", 0);
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+}
+
+void test_a_change_on_the_disk_and_an_edit_not_saved_both_stay(void)
+{
+    opened("a.txt", "one\ntwo\nthree\nfour\n");
+    typed_at(0ULL, "x\n");
+    typed_at(3ULL, "y");
+    view_holds("x\none\ntwo\nythree\nfour\n", 0);
+    disk_changed("a.txt", "one\nnew\nnew\ntwo\nthree\nfour\n");
+    view_holds("x\none\nnew\nnew\ntwo\nythree\nfour\n", 0);
+    // a second change before a save, now at the end of the file
+    disk_changed("a.txt", "one\nnew\nnew\ntwo\nthree\nfour\nfive\n");
+    view_holds("x\none\nnew\nnew\ntwo\nythree\nfour\nfive\n", 0);
+    Position cursor = {0ULL, 0ULL};
+    char key[NAME_MAX_LEN];
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    (void)view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor});
+    TEST_ASSERT_EQUAL_UINT64(5ULL, cursor.line);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, cursor.col);
+    key_given("undo");
+    key_given("undo");
+    view_holds("one\nnew\nnew\ntwo\nthree\nfour\nfive\n", 1);
+    key_given("redo");
+    key_given("redo");
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    file_holds("a.txt", "x\none\nnew\nnew\ntwo\nythree\nfour\nfive\n");
+    // the watch reports the save too, and the view has that text
+    cli_save_commands_disk_changed();
+    cli_save_commands_step(1001ULL);
+    view_holds("x\none\nnew\nnew\ntwo\nythree\nfour\nfive\n", 1);
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+}
+
+void test_a_change_of_the_lines_that_an_edit_changed_stays_out(void)
+{
+    opened("a.txt", "one\ntwo\nthree\n");
+    typed_at(1ULL, "x");
+    disk_changed("a.txt", "one\n2\nthree\n");
+    view_holds("one\nxtwo\nthree\n", 0);
+    CLI_TEST_ASSERT_CONTAINS("a.txt", s_notice);
+    // auto save does not write over the file, and the save of the reader does
+    (void)save_changed(1, 0);
+    file_holds("a.txt", "one\n2\nthree\n");
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    file_holds("a.txt", "one\nxtwo\nthree\n");
+}
+
+void test_a_save_before_the_watch_reports_takes_the_change_or_stops(void)
+{
+    opened("a.txt", "one\ntwo\nthree\n");
+    typed_at(2ULL, "x");
+    disk_written("a.txt", "1\ntwo\nthree\n");
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    file_holds("a.txt", "1\ntwo\nxthree\n");
+    typed_at(0ULL, "y");
+    disk_written("a.txt", "0\ntwo\nxthree\n");
+    TEST_ASSERT_EQUAL_INT(0, ran("save"));
+    file_holds("a.txt", "0\ntwo\nxthree\n");
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    file_holds("a.txt", "y1\ntwo\nxthree\n");
+}
+
+// the copy of the file that the first edit of a paged text makes is whole
+static void large_kept(void)
+{
+    char key[NAME_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    CliPagesDifference difference;
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "large.txt", .joined = full);
+    TEST_ASSERT_TRUE(cli_pages_difference(
+        &(CliPagesDifferenceCfg){.key = key, .path = full, .difference = &difference, .owner = g_checks_owner}));
+    g_platform_guard->buf_release(difference.text, g_checks_owner);
+}
+
+static void large_opened(void)
+{
+    char key[NAME_MAX_LEN];
+    (void)large_text("", "");
+    opened("large.txt", s_large);
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    unsigned long long lines = 0ULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages.whole, CliPagesCfg, .key = key, .lines = &lines));
+}
+
+void test_a_paged_text_with_an_edit_takes_a_change_on_the_disk(void)
+{
+    large_opened();
+    typed_at(500ULL, "x");
+    large_kept();
+    (void)large_text("new\nnew\n", "");
+    disk_changed("large.txt", s_large);
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    (void)large_text("new\nnew\n", "x");
+    file_holds("large.txt", s_large);
+    // and one that takes lines out, after an edit of the text as saved
+    typed_at(0ULL, "");
+    typed_at(502ULL, "y");
+    large_kept();
+    (void)large_text("", "x");
+    disk_changed("large.txt", s_large);
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    (void)large_text("", "yx");
+    file_holds("large.txt", s_large);
+}
+
+void test_a_paged_text_with_no_edit_reads_the_file_again(void)
+{
+    large_opened();
+    (void)large_text("new\nnew\n", "");
+    disk_changed("large.txt", s_large);
+    char key[NAME_MAX_LEN];
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    TEST_ASSERT_FALSE(EMBED_CALL(view_table.modified, ViewCfg, .key = key));
+    unsigned long long lines = 0ULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages.whole, CliPagesCfg, .key = key, .lines = &lines));
+    typed_at(502ULL, "x");
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    (void)large_text("new\nnew\n", "x");
+    file_holds("large.txt", s_large);
 }
 
 // ---- a save on a worker ----

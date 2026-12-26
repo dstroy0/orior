@@ -43,6 +43,7 @@ void undo_steps_begin(const UndoStepsCfg *args)
     args->steps->record = args->size;
     args->steps->owner = args->owner;
     args->steps->released = args->released;
+    args->steps->moved = args->moved;
 }
 
 void undo_step_read(const UndoStepsCfg *args)
@@ -151,6 +152,7 @@ static int steps_room(UndoSteps *steps)
         EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = steps, .at = at - 1u, .record_read = &record);
     }
     steps->steps -= 1u;
+    steps->done -= 1u;
     return 1;
 }
 
@@ -181,18 +183,22 @@ unsigned int undo_edit_added(const UndoStepsCfg *args)
     UndoSteps *const steps = args->steps;
     const unsigned int type = args->type;
     UndoStep *const step = args->record;
-    EMBED_CALL(undo_steps.cut, UndoStepsCfg, .steps = steps, .at = steps->done);
+    if (!args->under)
+    {
+        EMBED_CALL(undo_steps.cut, UndoStepsCfg, .steps = steps, .at = steps->done);
+    }
     memor.set(&(MemoriaCfg){.dst = args->record, .val = 0, .bytes = steps->record});
-    if (steps->steps != 0u)
+    if (!args->under && (steps->steps != 0u))
     {
         EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = steps, .at = steps->steps - 1u, .record = args->record);
     }
     const int dragged = (type == UNDO_DRAGGED) && ((step->type == UNDO_DRAG) || (step->type == UNDO_DRAGGED));
     const int typed = (type != UNDO_ALONE) && (type != UNDO_DRAG) && (step->type == type) &&
                       ((args->now_ms - step->at_ms) <= args->join_ms) && (step->edits < UNDO_STEP_EDITS);
-    const int joined = (steps->steps != 0u) && (args->joins || dragged || typed);
+    const int joined = !args->under && (steps->steps != 0u) && (args->joins || dragged || typed);
     *args->joined_out = joined;
-    if (!joined && !steps_room(steps))
+    // the oldest of a full table can be an undone step, which must stay
+    if ((args->under && (steps->steps == UNDO_STEPS_MOST)) || (!joined && !steps_room(steps)))
     {
         return UNDO_NO_STEP;
     }
@@ -205,7 +211,14 @@ unsigned int undo_edit_added(const UndoStepsCfg *args)
     {
         memor.set(&(MemoriaCfg){.dst = args->record, .val = 0, .bytes = steps->record});
         step->type = type;
+        for (unsigned int at = steps->steps; at > steps->done; at -= 1u)
+        {
+            UndoRecord record;
+            EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = steps, .at = at - 1u, .record = &record);
+            EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = steps, .at = at, .record_read = &record);
+        }
         steps->steps += 1u;
+        steps->done += 1u;
     }
     if (step->last != NULL)
     {
@@ -218,9 +231,54 @@ unsigned int undo_edit_added(const UndoStepsCfg *args)
     step->last = kept;
     step->edits += 1u;
     step->at_ms = args->now_ms;
-    steps->done = steps->steps;
-    EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = steps, .at = steps->steps - 1u, .record_read = args->record);
+    EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = steps, .at = steps->done - 1u, .record_read = args->record);
     return UNDO_DONE;
+}
+
+int undo_steps_moved(const UndoStepsCfg *args)
+{
+    UndoSteps *const steps = args->steps;
+    // the lines of the change, as each edit before leaves them
+    unsigned long long from = args->from.line;
+    unsigned long long to = args->to.line;
+    for (unsigned int at = steps->done; at < steps->steps; at += 1u)
+    {
+        UndoRecord record;
+        EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = steps, .at = at, .record = &record);
+        const unsigned long long before = to;
+        for (const CarcerMovableEntry *entry = record.step.first; entry != NULL;)
+        {
+            UndoEdit edit = edit_read(entry);
+            const CarcerMovableEntry *const next = edit.after;
+            if (edit.to.line < from)
+            {
+                // the edit is before the change, and it moves the change
+                from += edit.end.line - edit.to.line;
+                to += edit.end.line - edit.to.line;
+            }
+            else if (edit.from.line < to)
+            {
+                return 0;
+            }
+            else if (args->moves)
+            {
+                edit.from.line += args->lines;
+                edit.to.line += args->lines;
+                edit.end.line += args->lines;
+                (void)g_platform_guard->movable_buf_write(
+                    &(CarcerMovableCfg){.cell = entry, .offset = 0ULL, .src = &edit, .bytes = sizeof(edit)});
+            }
+            entry = next;
+        }
+        if (args->moves && (steps->moved != NULL))
+        {
+            steps->moved(&(UndoMovedCfg){.record = &record, .before = before, .after = to, .lines = args->lines});
+            EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = steps, .at = at, .record_read = &record);
+        }
+    }
+    *args->from_out = from;
+    *args->to_out = to;
+    return 1;
 }
 
 // A kept edit's text put in, where `put` is 1, else the text it took out, copied with its zero into a temporary cell.

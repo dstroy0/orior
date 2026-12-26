@@ -11,6 +11,7 @@
 typedef struct CliViewTidyCfg CliViewTidyCfg;
 typedef struct CliViewReplaceCfg CliViewReplaceCfg;
 typedef struct CliViewFormatCfg CliViewFormatCfg;
+typedef struct CliViewDifferenceCfg CliViewDifferenceCfg;
 
 // the spaces and tabs at the end of each line of the view under `key` taken off where `trim` is 1. Also a line end put
 // after its last line where `final_newline` is 1 and the text ends without one. Both go as one step. 1, with nothing
@@ -20,6 +21,10 @@ int cli_view_tidy(const CliViewTidyCfg *args);
 // lines alike at the texts' starts and at their ends stay as they are. The cursor goes to the first line that differs.
 // 1, with nothing changed where the texts read the same, or 0 with why written into `err_msg`
 int cli_view_replace(const CliViewReplaceCfg *args);
+// The edit that makes the text of the view under `key` the `length` bytes of `file`, whose carriage returns before
+// newlines this call takes out. The edit goes into `edit`, and its text is in `file`. `same` is 1 where the two are the
+// same. 1, or 0 where the view has no text read whole
+int cli_view_difference(const CliViewDifferenceCfg *args);
 // the text of the view under `key`, the file at the whole path `full` in `language`, run through the language's
 // formatter. Its answer goes back as cli_view_replace writes it, with its carriage returns before newlines taken out.
 // 1, or 0 with why written into `err_msg` and the text as it was
@@ -37,6 +42,14 @@ struct CliViewReplaceCfg
     const char *text;
     unsigned long long length;
     VerbaLinea *err_msg;
+};
+struct CliViewDifferenceCfg
+{
+    const char *key;
+    char *file;
+    unsigned long long length;
+    Edit *edit;
+    int *same;
 };
 struct CliViewFormatCfg
 {

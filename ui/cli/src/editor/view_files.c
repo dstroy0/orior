@@ -139,6 +139,55 @@ EMBED_INLINE void view_files_colored(const ViewFilesCtx *args)
     (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = args->key, .grammar = grammar);
 }
 
+// what a byte of the size of a file adds to its mark, an odd number that spreads the sizes over the times
+#define VIEW_FILE_SIZE_SPREAD 0x9e3779b97f4a7c15ULL
+
+int view_file_mark(const char *full, unsigned long long *mark)
+{
+    unsigned long long time_us = 0ULL;
+    unsigned long long size = 0ULL;
+    if (!platform_file_modified(full, &time_us) || !platform_file_size(full, &size))
+    {
+        return 0;
+    }
+    *mark = time_us + (size * VIEW_FILE_SIZE_SPREAD);
+    return 1;
+}
+
+// the mark of the file at `relative` under `root` kept with its view, as the open read the file
+static void view_files_marked(const char *root, const char *relative, const char *key)
+{
+    char full[PATH_MAX_LEN];
+    unsigned long long mark = 0ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = full);
+    (void)view_file_mark(full, &mark);
+    (void)view_disk_mark(&(ViewDiskCfg){.key = key, .mark = mark});
+}
+
+int view_file_reread(const ViewAtCfg *args)
+{
+    char key[NAME_MAX_LEN];
+    char relative[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!editor_view_key(&(ViewAtCfg){.at = args->at, .key_out = key}) ||
+        !view_path_at(&(ViewAtCfg){.at = args->at, .path_out = relative}))
+    {
+        return 0;
+    }
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = key);
+    const unsigned int opened = EMBED_CALL(cli_files_opening.open, CliFilesOpenCfg, .root = args->root,
+                                           .file = relative, .key = key, .err_msg = &err_msg);
+    if (opened != CLI_FILES_OPEN_PAGED)
+    {
+        return 0;
+    }
+    (void)EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = key, .from = 0ULL, .to = 1ULL);
+    EMBED_CALL(view_files_colored, ViewFilesCtx, .key = key, .path = relative);
+    view_files_marked(args->root, relative, key);
+    return 1;
+}
+
 int view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns, const Position *place,
                    VerbaLinea *err_msg)
 {
@@ -196,6 +245,7 @@ int view_file_open(const char *root, const char *path, unsigned int rows, unsign
                                                    .count = 1u});
             return -1;
         }
+        view_files_marked(root, relative, key);
         const ViewInput sized = {.type = VIEW_SIZE, .rows = rows, .columns = columns};
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = err_msg);
         // the view opened is last in the table, which is fewer than an int counts

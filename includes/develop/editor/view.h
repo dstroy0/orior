@@ -43,6 +43,7 @@ typedef struct ViewFullTypeCfg ViewFullTypeCfg;
 typedef struct ViewFullCfg ViewFullCfg;
 typedef struct ViewSaveCfg ViewSaveCfg;
 typedef struct ViewWrittenCfg ViewWrittenCfg;
+typedef struct ViewDiskCfg ViewDiskCfg;
 
 // how a save on a worker stands: none, one that goes on, one at its end, or a refusal
 typedef enum
@@ -52,6 +53,19 @@ typedef enum
     VIEW_SAVE_DONE,
     VIEW_SAVE_REFUSED
 } ViewSaveState;
+
+// What a change of the file of a view did. The view has the text of the file already, or it took the change. The caller
+// opens the file again, or the change reaches lines with edits not saved and the view stays as it is
+typedef enum
+{
+    VIEW_DISK_SAME = 0,
+    VIEW_DISK_TAKEN,
+    VIEW_DISK_REREAD,
+    VIEW_DISK_APART
+} ViewDisk;
+
+// the mark of a file whose change did not go into its view
+#define VIEW_DISK_MARK_APART 1ULL
 
 // the head of the key that a file's text and view go under, with the file's path from the tree's top after it
 #define VIEW_KEY_HEAD "window:"
@@ -434,6 +448,9 @@ void view_fill_set(const ViewAtCfg *args);
 int view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns, const Position *place,
                    VerbaLinea *err_msg);
 void view_file_close(const ViewAtCfg *args);
+// The document of the view at `at` opened again from its file under `root`, with the cursor and the place of the
+// view as they are. 1, or 0 where the file no longer pages. The caller then closes the view and opens the file
+int view_file_reread(const ViewAtCfg *args);
 void view_session_save(const ViewAtCfg *args);
 void view_session_restore(const char *root, const StateEntries *entries, unsigned int rows, unsigned int columns);
 // `input` taken by the view under `key`: 1, or 0 with why given where no view is open under the key or an edit fails
@@ -473,6 +490,15 @@ int view_save(const ViewSaveCfg *args);
 // The call gives an end or a refusal once, and it writes the reason of a refusal into `err_msg`
 ViewSaveState view_save_begin(const ViewSaveCfg *args);
 ViewSaveState view_save_state(const ViewSaveCfg *args);
+// The mark of the file at `full` as it is now, from the time of its last write and its size, into `mark`. A clock of
+// files can give two writes one time, and thus the size counts too. 1, or 0 where no file is there
+int view_file_mark(const char *full, unsigned long long *mark);
+// The mark of the view's file, as the view knows it, set to `mark`. Returns the mark before, 0 for none
+unsigned long long view_disk_mark(const ViewDiskCfg *args);
+// The change of the view's file at `full` put into the view as one step at its save point. The edits not saved go after
+// it, each at the lines where the change left its place, and the cursor stays on its line. A paged text with no edit
+// gives VIEW_DISK_REREAD, and its steps go
+ViewDisk view_disk_take(const ViewDiskCfg *args);
 // The place of the cell `column` of the row `row` from the top of the view under `key`. Its line goes into `line`,
 // past the lines a closed fold hides. Its column in units goes into `col`, the line's end where the cell is past it.
 // Returns 1, or 0 where no view is open under the key
@@ -572,6 +598,14 @@ struct ViewSaveCfg
     VerbaLinea *err_msg;
     void (*written)(const ViewWrittenCfg *args);
     void *context;
+};
+
+struct ViewDiskCfg
+{
+    const char *key;
+    const char *full;
+    unsigned long long mark;
+    VerbaLinea *err_msg;
 };
 
 // a file that a save is to replace, and the new file written beside it

@@ -11,6 +11,7 @@
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../text/sort.h"
+#include "save_commands.h"
 
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/develop/code/symbols.h"
@@ -34,13 +35,16 @@
 // The window's command line: what the words came to, whether a tree is open, and its path. Then whether the tree is a
 // far host's, in the remote mode. The window's thread writes the outcome before it starts another thread. It writes
 // the root only while `rooted` is 0, and it stores `rooted` after the root. A reader loads `rooted` before it reads the
-// root. The end clears the root after it stops each thread that reads it
+// root. The end clears the root after it stops each thread that reads it.
+//
+// `woken` wakes the window from another thread, NULL for none
 typedef struct
 {
     Outcome outcome;
     embed_atomic_u32 rooted;
     char root[PATH_MAX_LEN];
     embed_atomic_u32 remote;
+    void (*woken)(void);
 } CliCommandLineWindow;
 
 static CliCommandLineWindow s_window;
@@ -105,6 +109,15 @@ static void window_watch_take(const CliWatchBatchCfg *args)
     if ((args->folders->count != 0u) || args->lost)
     {
         cli_files_explorer_stale();
+    }
+    // each open file that changed goes into its view on the window's thread
+    if ((args->files->count != 0u) || args->lost)
+    {
+        cli_save_commands_disk_changed();
+        if (s_window.woken != NULL)
+        {
+            s_window.woken();
+        }
     }
     // The Search pane searches again, and the Git pane's graph and the Changes read again, as files git sees change
     if (args->git || args->lost)
@@ -240,6 +253,7 @@ int command_line_remote(void)
 
 void command_line_tree_begin(void (*woken)(void))
 {
+    s_window.woken = woken;
     char error[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {error, sizeof(error), 0ULL};
     // inside a Flatpak's sandbox the machine's own programs run on the machine

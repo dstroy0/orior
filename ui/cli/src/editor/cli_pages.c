@@ -69,19 +69,28 @@ typedef struct CliPaged
     int viewed;
     unsigned long long view_top;
     unsigned long long view_at;
-    // The file that the text saves to, and whether the text reads the file before its last save, beside it. Then the
+    // The file that the text saves to, and whether the text reads the file before its last save, beside it. Then
+    // whether an edit since that save asked for a copy of the file, which a refusal of the system does not repeat. Then
+    // whether other programs change the file, and the mark of the file as the text read it (view_file_mark). Then the
     // serial of the edits of the text, and how its save stands, with the reason of a refusal
     char file[PATH_MAX_LEN];
     int before;
+    int kept;
+    int shared;
+    unsigned long long mark;
     unsigned int edits;
     CliPagesSave save;
     char save_why[CLI_PAGE_SAVE_WHY];
 } CliPaged;
 
+// the text whose save goes on, NULL for none
+static const CliPaged *pages_saving_one(void);
 // `run` with `context` run as one job of the pages (cli_pages.c)
 static void cli_pages_run(void (*run)(void *context), void *context);
 // The end of the save that goes on, where one does, after the wait for its work. The caller runs in a job of the pages
 static void pages_saving_ended(void);
+// the copy of a file that goes on ended, after the wait for it
+static void pages_keeping_ended(void);
 
 // the paged text stored under `key`, or NULL with why given. The callers of this and of the calls below run in a
 // job of the pages (cli_pages.c)
@@ -131,6 +140,7 @@ struct CliPagesErrMsgCtx
     VerbaLinea *out;
     const char *path;
     int behind;
+    int shared;
 };
 
 struct CliPagesPathCtx
@@ -257,6 +267,7 @@ typedef struct
 EMBED_INLINE void pages_let_go(const PagesCtx *args)
 {
     pages_saving_ended();
+    pages_keeping_ended();
     CliPaged **link = &s_cli_paged;
     while ((*link != NULL) && (*link != args->one))
     {
@@ -419,6 +430,8 @@ static int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(*one)});
+    one->shared = args->shared;
+    (void)view_file_mark(args->path, &one->mark);
     char shadow[PATH_MAX_LEN];
     EMBED_CALL(cli_pages_path_internal.page_adjacent, CliPagesPathCtx, .path = args->path, .ending = CLI_PAGE_SHADOW,
                .adjacent = shadow);
@@ -459,8 +472,9 @@ static int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
 
 static int cli_pages_open_run(const CliPagesPathCfg *args)
 {
-    const int opened = EMBED_CALL(cli_pages_err_msg_internal.page_open_read_state, CliPagesErrMsgCtx, .key = args->key,
-                                  .path = args->path, .behind = 1, .out = args->out, .err_msg = args->err_msg);
+    const int opened =
+        EMBED_CALL(cli_pages_err_msg_internal.page_open_read_state, CliPagesErrMsgCtx, .key = args->key,
+                   .path = args->path, .behind = 1, .shared = args->shared, .out = args->out, .err_msg = args->err_msg);
     return opened;
 }
 
@@ -1150,10 +1164,103 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
                       .err_msg = err_msg);
 }
 
+// The file of a text copied beside it as its first edit comes. The pieces of the text name lines of that copy, and thus
+// a program that changes the file changes none of them. That is the text, its file, the copy, whether the copy is whole
+// and the ticket of the worker's job. One copy goes on at a time
+static struct
+{
+    CliPaged *one;
+    char from[PATH_MAX_LEN];
+    char to[PATH_MAX_LEN];
+    unsigned long long mark;
+    int kept;
+    embed_u32 ticket;
+} s_keeping;
+
+// The copy made on the worker. A file that changed since the text read it, or in the course of the copy, gives none
+static int pages_keeping_ran(void *job)
+{
+    (void)job;
+    unsigned long long mark = 0ULL;
+    s_keeping.kept =
+        EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = s_keeping.from, .to = s_keeping.to) &&
+        view_file_mark(s_keeping.from, &mark) && (mark == s_keeping.mark);
+    return 1;
+}
+
+static EmbedTicketRingSlot s_keeping_jobs[2];
+static JobWorkers s_keeping_worker = JOB_WORKERS_INIT(pages_keeping_ran, s_keeping_jobs, 1u);
+
+static void pages_keeping_ended(void)
+{
+    CliPaged *const one = s_keeping.one;
+    if (one == NULL)
+    {
+        return;
+    }
+    job_workers_waited(&s_keeping_worker, s_keeping.ticket);
+    s_keeping.one = NULL;
+    if (!s_keeping.kept || one->before)
+    {
+        (void)platform_file_removed(s_keeping.to);
+        return;
+    }
+    VerbaLinea path = mmgr_line_over(one->paged.path, sizeof(one->paged.path));
+    mmgr_line_put(&path, s_keeping.to);
+    (void)mmgr_line_finish(&path);
+    one->before = 1;
+}
+
+// The copy of the file of `one` begun before an edit, or ended where its work is over. The reader of the index reads
+// the path of the file, and thus no copy begins before its end. A save that goes on keeps the file itself.
+//
+// 1, or 0 with the reason written where the file is not the one that the text read. The text then reads the file again
+// before it takes an edit
+static int pages_keeping_step(CliPaged *one, VerbaLinea *err_msg)
+{
+    if ((s_keeping.one != NULL) && job_workers_idle(&s_keeping_worker))
+    {
+        pages_keeping_ended();
+    }
+    if (!one->shared || one->before || one->kept || (pages_saving_one() == one))
+    {
+        return 1;
+    }
+    unsigned long long mark = 0ULL;
+    if (view_file_mark(one->file, &mark) && (mark != one->mark))
+    {
+        command_line_message_put(&(MessageCfg){.id = "pages-edit.file-changed",
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){one->file},
+                                               .count = 1u});
+        return 0;
+    }
+    if (!EMBED_ATOMIC_LOAD(&one->paged.index.done) || EMBED_ATOMIC_LOAD(&one->paged.index.read_state) ||
+        (job_workers_started(&s_keeping_worker, 1u) == 0u))
+    {
+        return 1;
+    }
+    pages_keeping_ended();
+    memor.cpy(&(MemoriaCfg){.dst = s_keeping.from, .src = one->file, .bytes = sizeof(s_keeping.from)});
+    EMBED_CALL(cli_pages_path_internal.page_adjacent, CliPagesPathCtx, .path = one->file, .ending = CLI_PAGE_BEFORE,
+               .adjacent = s_keeping.to);
+    s_keeping.mark = one->mark;
+    s_keeping.kept = 0;
+    s_keeping.one = one;
+    one->kept = 1;
+    s_keeping.ticket = job_workers_push(&s_keeping_worker, &s_keeping);
+    return 1;
+}
+
 static int cli_pages_edit_run(const CliPagesOutErrMsgCfg *args)
 {
     CliPaged *const one =
         EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = args->err_msg);
+    if ((one != NULL) && !pages_keeping_step(one, args->err_msg))
+    {
+        return 0;
+    }
     FilePageLines lines = {.owner = g_editor_owner};
     int written = one != NULL;
     const int done = written;
@@ -1449,6 +1556,11 @@ static struct
     char file[PATH_MAX_LEN];
 } s_saving;
 
+static const CliPaged *pages_saving_one(void)
+{
+    return s_saving.one;
+}
+
 // The work of a save: the copy written beside the file, and that file opened and indexed. It takes no claim. Where the
 // pool closed first, the process ends. The answer is then 0, and the worker ends
 static int pages_saving_ran(void *job)
@@ -1520,6 +1632,8 @@ static int pages_saving_placed(CliPaged *one, VerbaLinea *why)
         return 1;
     }
     EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &one->paged);
+    one->kept = 0;
+    (void)view_file_mark(one->file, &one->mark);
     if (one->before)
     {
         (void)platform_file_removed(before);
@@ -1577,6 +1691,7 @@ static int cli_pages_save_begin_run(const CliPagesPathCfg *args)
         return 0;
     }
     pages_saving_ended();
+    pages_keeping_ended();
     if (!EMBED_CALL(cli_files_path_err_msg.saving_adjacent, FilesPathErrMsgCfg, .path = one->file, .file = one->file,
                     .adjacent = s_saving.adjacent, .err_msg = err_msg) ||
         !EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx,
@@ -1602,6 +1717,209 @@ static int cli_pages_save_begin_run(const CliPagesPathCfg *args)
     one->save = CLI_PAGES_SAVE_GOES_ON;
     s_saving.ticket = job_workers_push(&s_saving_worker, &s_saving);
     return 1;
+}
+
+// the lines that a difference reads at a time
+#define CLI_PAGES_DIFFERENCE_LINES 1024ULL
+
+// Two texts compared, the open text at 0 and the file on the disk at 1: each with its lines read last, and its total
+typedef struct
+{
+    FilePaged *paged[2];
+    FilePageLines lines[2];
+    unsigned long long total[2];
+} PagesCompared;
+
+// `count` lines of each text read, the one from `at[0]` and the other from `at[1]`. The count that the two reads have,
+// 0 where one fails
+static unsigned long long compared_read(PagesCompared *compared, const unsigned long long at[2],
+                                        unsigned long long count)
+{
+    unsigned long long read = count;
+    for (unsigned int side = 0u; (read != 0ULL) && (side < 2u); side += 1u)
+    {
+        unsigned long long block = read;
+        unsigned long long to = 0ULL;
+        unsigned long long longer = 0ULL;
+        const FilePageAnswer answer = EMBED_CALL(
+            file_paging_block_read, FilePagingBlockCfg, .paged = compared->paged[side], .from = at[side],
+            .total = at[side] + read, .block_max = &block, .to = &to, .line = &longer, .lines = &compared->lines[side]);
+        read = (answer != FILE_PAGE_DONE)             ? 0ULL
+               : (compared->lines[side].count < read) ? compared->lines[side].count
+                                                      : read;
+    }
+    return read;
+}
+
+// whether the line `at` of the two reads has the same bytes
+static int compared_same(const PagesCompared *compared, unsigned long long at)
+{
+    const FilePageLines *const one = &compared->lines[0];
+    const FilePageLines *const other = &compared->lines[1];
+    return (one->length[at] == other->length[at]) && (memor.cmp(&(MemoriaCfg){.src = one->text + one->start[at],
+                                                                              .other = other->text + other->start[at],
+                                                                              .bytes = one->length[at]}) == 0);
+}
+
+// The lines that the two texts share at their starts, and at their ends after those, into `first` and `suffix`. The
+// last line of a text is at no start, as no newline ends it. 1, or 0 where a read fails
+static int compared_ends(PagesCompared *compared, unsigned long long *first, unsigned long long *suffix)
+{
+    const unsigned long long least =
+        (compared->total[0] < compared->total[1]) ? compared->total[0] : compared->total[1];
+    int same = 1;
+    while (same && ((*first + 1ULL) < least))
+    {
+        const unsigned long long rest = least - 1ULL - *first;
+        const unsigned long long count =
+            compared_read(compared, (const unsigned long long[2]){*first, *first},
+                          (rest < CLI_PAGES_DIFFERENCE_LINES) ? rest : CLI_PAGES_DIFFERENCE_LINES);
+        if (count == 0ULL)
+        {
+            return 0;
+        }
+        for (unsigned long long at = 0ULL; same && (at < count); at += 1ULL)
+        {
+            same = compared_same(compared, at);
+            *first += same ? 1ULL : 0ULL;
+        }
+    }
+    unsigned long long span = CLI_PAGES_DIFFERENCE_LINES;
+    same = 1;
+    while (same && ((*first + *suffix) < least))
+    {
+        const unsigned long long rest = least - *first - *suffix;
+        span = (rest < span) ? rest : span;
+        const unsigned long long count = compared_read(
+            compared,
+            (const unsigned long long[2]){compared->total[0] - *suffix - span, compared->total[1] - *suffix - span},
+            span);
+        if (count == 0ULL)
+        {
+            return 0;
+        }
+        if (count < span)
+        {
+            // a read cut short has not the lines at the end, and a smaller span has them
+            span = count;
+            continue;
+        }
+        for (unsigned long long at = span; same && (at > 0ULL); at -= 1ULL)
+        {
+            same = compared_same(compared, at - 1ULL);
+            *suffix += same ? 1ULL : 0ULL;
+        }
+    }
+    return 1;
+}
+
+// The lines of the file from `first` to before `last` into a cell of the difference. 1, or 0 where they do not fit
+static int compared_text(PagesCompared *compared, const CliPagesDifferenceCfg *args, unsigned long long last)
+{
+    CliPagesDifference *const difference = args->difference;
+    FilePaged *const file = compared->paged[1];
+    const unsigned long long bytes =
+        EMBED_CALL(file_paging_reach, FilePagingReadCfg, .paged = file, .from = difference->first, .to = last) +
+        (last - difference->first) + 2ULL;
+    char *const text = (bytes <= FILE_PAGE_PUT) ? g_platform_guard->temporary_buf_alloc(bytes, args->owner) : NULL;
+    if (text == NULL)
+    {
+        return 0;
+    }
+    VerbaLinea line = {text, bytes, 0ULL};
+    FilePageLines *const lines = &compared->lines[1];
+    unsigned long long block = CLI_PAGES_DIFFERENCE_LINES;
+    int read = 1;
+    for (unsigned long long from = difference->first; read && (from < last);)
+    {
+        unsigned long long to = from;
+        unsigned long long longer = 0ULL;
+        read = EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = file, .from = from, .total = last,
+                          .block_max = &block, .to = &to, .line = &longer, .lines = lines) == FILE_PAGE_DONE;
+        for (unsigned long long at = 0ULL; read && (at < lines->count); at += 1ULL)
+        {
+            mmgr_line_put_n(&line, lines->text + lines->start[at], lines->length[at]);
+            if (difference->tail || ((from + at + 1ULL) < last))
+            {
+                mmgr_line_ch(&line, '\n');
+            }
+        }
+        from = to;
+    }
+    if (!read || !mmgr_line_ok(&line))
+    {
+        g_platform_guard->buf_release(text, args->owner);
+        return 0;
+    }
+    text[line.at] = '\0';
+    difference->text = text;
+    difference->length = line.at;
+    return 1;
+}
+
+static int cli_pages_difference_run(const CliPagesDifferenceCfg *args)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    CliPaged *const one =
+        EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = &err_msg);
+    *args->difference = (CliPagesDifference){0};
+    if (one == NULL)
+    {
+        return 0;
+    }
+    pages_saving_ended();
+    pages_keeping_ended();
+    FilePaged file;
+    if (!one->before || (EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &file, .path = args->path,
+                                    .shadow = "", .owner = g_editor_owner) != FILE_PAGE_DONE))
+    {
+        return 0;
+    }
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &file);
+    PagesCompared compared = {.paged = {&one->paged, &file},
+                              .lines = {{.owner = g_editor_owner}, {.owner = g_editor_owner}}};
+    int done[2] = {0, 0};
+    for (unsigned int side = 0u; side < 2u; side += 1u)
+    {
+        compared.total[side] =
+            EMBED_CALL(file_paging_total, FilePagingCfg, .paged = compared.paged[side], .done = &done[side]);
+    }
+    unsigned long long suffix = 0ULL;
+    int read = done[0] && done[1] && compared_ends(&compared, &args->difference->first, &suffix);
+    args->difference->last = compared.total[0] - suffix;
+    args->difference->tail = suffix != 0ULL;
+    const unsigned long long shared = args->difference->first + suffix;
+    if (read && ((shared != compared.total[0]) || (shared != compared.total[1])))
+    {
+        read = compared_text(&compared, args, compared.total[1] - suffix);
+    }
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &compared.lines[0]);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &compared.lines[1]);
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &file);
+    return read;
+}
+
+// One call of cli_pages_difference as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesDifferenceCfg *args;
+    int result;
+} CliPagesJobPagesDifference;
+
+// the job of cli_pages_difference, run by the thread that holds the claim of the pages
+static void cli_pages_difference_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesDifference *const call = (CliPagesJobPagesDifference *)context;
+    call->result = cli_pages_difference_run(call->args);
+}
+
+int cli_pages_difference(const CliPagesDifferenceCfg *args)
+{
+    CliPagesJobPagesDifference call = {args, 0};
+    cli_pages_run(cli_pages_difference_job, &call);
+    return call.result;
 }
 
 // how the save of the text `key` stands, with its end run where its work ended. A read of an end clears it

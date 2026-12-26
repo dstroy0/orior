@@ -45,6 +45,10 @@ int cli_save_commands_notebook(const char *key);
 void cli_save_commands_edited(unsigned long long now_ms);
 void cli_save_commands_step(unsigned long long now_ms);
 void cli_save_commands_left(void);
+// A file of the tree changed on the disk, as the thread of the watch reports it. The next step puts each change of an
+// open file into its view (view_disk_take). `file_reread` opens a file again where the view cannot
+void cli_save_commands_disk_changed(void);
+void cli_save_commands_reread(void (*file_reread)(void *context, const char *path));
 // 1 once after a save, for the view to draw what the save changed, else 0
 int cli_save_commands_saved_taken(void);
 

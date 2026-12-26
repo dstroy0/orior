@@ -19,6 +19,7 @@
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
+#include "embed_atomic.h"
 
 // the milliseconds between two looks at a save that goes on
 #define SAVE_GOING_MS 15ULL
@@ -217,6 +218,117 @@ static ViewSaveState save_begun(const char *key, const char *relative, const cha
     return state;
 }
 
+// ---- the files that change on the disk ----
+
+// the marks of the watch's thread, the marks that the last step saw, and what opens a file again
+static embed_atomic_u32 s_disk_marks;
+static unsigned int s_disk_seen;
+static void (*s_file_reread)(void *context, const char *path);
+
+void cli_save_commands_disk_changed(void)
+{
+    (void)EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_disk_marks, .value = 1u);
+}
+
+void cli_save_commands_reread(void (*file_reread)(void *context, const char *path))
+{
+    s_file_reread = file_reread;
+}
+
+// the mark of the file of a view kept as its save left it
+static void save_marked(const char *key, const char *root, const char *relative)
+{
+    char full[PATH_MAX_LEN];
+    unsigned long long mark = 0ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = full);
+    if (view_file_mark(full, &mark))
+    {
+        (void)view_disk_mark(&(ViewDiskCfg){.key = key, .mark = mark});
+    }
+}
+
+// The file of the view `at` read on the disk, and its change put into the view. The view and its file are then one, or
+// they are apart: SAVE_DISK_APART, and SAVE_DISK_TOLD where the notice of it went out before
+#define SAVE_DISK_ONE 0u
+#define SAVE_DISK_APART 1u
+#define SAVE_DISK_TOLD 2u
+static unsigned int save_disk(unsigned int at)
+{
+    char key[NAME_MAX_LEN];
+    char relative[PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long mark = 0ULL;
+    const char *const root = command_line_root();
+    if (command_line_remote() || (root == NULL) || !editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) ||
+        !view_path_at(&(ViewAtCfg){.at = at, .path_out = relative}))
+    {
+        return SAVE_DISK_ONE;
+    }
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = full);
+    for (unsigned int going = 0u; going < SAVE_GOING_MAX; going += 1u)
+    {
+        if (s_going[going].taken && save_is(s_going[going].key, key))
+        {
+            // the end of the save keeps the mark of its own file
+            return SAVE_DISK_ONE;
+        }
+    }
+    if (!view_file_mark(full, &mark))
+    {
+        return SAVE_DISK_ONE;
+    }
+    const unsigned long long before = view_disk_mark(&(ViewDiskCfg){.key = key, .mark = mark});
+    if ((before == mark) || (before == 0ULL))
+    {
+        return SAVE_DISK_ONE;
+    }
+    const ViewDisk taken = (before == VIEW_DISK_MARK_APART)
+                               ? VIEW_DISK_APART
+                               : view_disk_take(&(ViewDiskCfg){.key = key, .full = full, .err_msg = &err_msg});
+    if (taken == VIEW_DISK_APART)
+    {
+        (void)view_disk_mark(&(ViewDiskCfg){.key = key, .mark = VIEW_DISK_MARK_APART});
+        if (before == VIEW_DISK_MARK_APART)
+        {
+            return SAVE_DISK_TOLD;
+        }
+        char text[PATH_MAX_LEN + NAME_MAX_LEN];
+        VerbaLinea line = {text, sizeof(text), 0ULL};
+        command_line_message_put(&(MessageCfg){.id = "window-notice.file-changed-apart",
+                                               .out = &line,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){relative},
+                                               .count = 1u});
+        (void)mmgr_line_finish(&line);
+        notice_post(&(NoticesCfg){.text = text, .failed = 1});
+        return SAVE_DISK_APART;
+    }
+    if ((taken == VIEW_DISK_REREAD) && !view_file_reread(&(ViewAtCfg){.at = at, .root = root}) &&
+        (s_file_reread != NULL))
+    {
+        s_file_reread(NULL, relative);
+    }
+    s_saved = s_saved || (taken != VIEW_DISK_SAME);
+    return SAVE_DISK_ONE;
+}
+
+// each view whose file changed since the last step
+static void save_disk_step(void)
+{
+    const unsigned int marks = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_disk_marks);
+    if (marks == s_disk_seen)
+    {
+        return;
+    }
+    s_disk_seen = marks;
+    for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
+    {
+        (void)save_disk(at);
+    }
+}
+
 // The saves that go on looked at, and each that ended told. `waits` waits for the end of each
 static void save_going_step(int waits)
 {
@@ -243,6 +355,7 @@ static void save_going_step(int waits)
         cli_line_history_stale();
         if (state == VIEW_SAVE_DONE)
         {
+            save_marked(going->key, going->root, going->relative);
             command_line_notices_break();
         }
         else if (state == VIEW_SAVE_REFUSED)
@@ -259,6 +372,11 @@ void cli_save_commands_ended(void)
 
 unsigned long long cli_save_commands_due_ms(unsigned long long now_ms)
 {
+    // a change on the disk that no step saw yet is due at once
+    if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_disk_marks) != s_disk_seen)
+    {
+        return now_ms;
+    }
     int goes_on = 0;
     for (unsigned int at = 0u; at < SAVE_GOING_MAX; at += 1u)
     {
@@ -286,6 +404,13 @@ static int save_view(unsigned int at, int rested, int waits)
     {
         // a PDF file shows its pages, and its view has no text to save
         return 1;
+    }
+    // A change on the disk goes into the view before the save. The save that finds the two apart does not write. The
+    // next one that the reader asks for writes over the file
+    const unsigned int disk = save_disk(at);
+    if ((disk == SAVE_DISK_APART) || (rested && (disk == SAVE_DISK_TOLD)))
+    {
+        return rested;
     }
     s_saved = 1;
     // Git Blame reads the saved file again at the next step
@@ -316,6 +441,7 @@ static int save_view(unsigned int at, int rested, int waits)
     const int written = EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = key, .full = full, .err_msg = &err_msg);
     if (written)
     {
+        save_marked(key, root, relative);
         command_line_notices_break();
         unsigned long long size = 0ULL;
         unsigned char *const after = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
@@ -365,6 +491,7 @@ void cli_save_commands_edited(unsigned long long now_ms)
 void cli_save_commands_step(unsigned long long now_ms)
 {
     save_going_step(0);
+    save_disk_step();
     if (s_settings.autosave && (s_settings.edited_ms != 0ULL) &&
         ((now_ms - s_settings.edited_ms) >= s_settings.autosave_ms))
     {

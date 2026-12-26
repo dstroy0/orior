@@ -172,6 +172,53 @@ void test_the_members_of_the_caller_stay_with_their_step(void)
     TEST_ASSERT_EQUAL_UINT(38u, s_steps.done);
 }
 
+// the lines from `from` to before `to` changed under the undone steps, each line after them moved by `lines`
+static int moved(unsigned long long from, unsigned long long to, unsigned long long lines, int moves)
+{
+    unsigned long long after[2] = {0ULL, 0ULL};
+    return EMBED_CALL(undo_steps.moved, UndoStepsCfg, .steps = &s_steps, .from = {from, 0ULL}, .to = {to, 0ULL},
+                      .lines = lines, .moves = moves, .from_out = &after[0], .to_out = &after[1]);
+}
+
+void test_a_step_goes_under_the_undone_steps(void)
+{
+    (void)edited(9ULL, "saved", "first", UNDO_ALONE, 0ULL, 0);
+    EMBED_CALL(undo_steps.saved, UndoStepsCfg, .steps = &s_steps);
+    (void)edited(1ULL, "a", "b", UNDO_ALONE, 0ULL, 0);
+    (void)edited(8ULL, "c", "d", UNDO_ALONE, 0ULL, 0);
+    assert_stepped(0, UNDO_DONE, "8-9:c;");
+    assert_stepped(0, UNDO_DONE, "1-2:a;");
+    // two lines go in at the line 4, between the lines of the two undone steps
+    TEST_ASSERT_TRUE(moved(4ULL, 4ULL, 2ULL, 0));
+    int joined = 0;
+    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, EMBED_CALL(undo_steps.added, UndoStepsCfg, .steps = &s_steps, .record = &s_record,
+                                                 .from = {4ULL, 0ULL}, .to = {4ULL, 0ULL}, .end = {6ULL, 0ULL},
+                                                 .put = "x", .put_length = 1ULL, .taken = "", .taken_length = 0ULL,
+                                                 .type = UNDO_ALONE, .under = 1, .joined_out = &joined));
+    TEST_ASSERT_TRUE(moved(4ULL, 4ULL, 2ULL, 1));
+    EMBED_CALL(undo_steps.saved, UndoStepsCfg, .steps = &s_steps);
+    TEST_ASSERT_EQUAL_UINT(4u, s_steps.steps);
+    assert_stepped(1, UNDO_DONE, "1-2:b;");
+    assert_stepped(1, UNDO_DONE, "10-11:d;");
+    assert_stepped(1, UNDO_NONE, "");
+    assert_stepped(0, UNDO_DONE, "10-11:c;");
+    assert_stepped(0, UNDO_DONE, "1-2:a;");
+    TEST_ASSERT_FALSE(undo_steps_changed(&s_steps));
+    assert_stepped(0, UNDO_DONE, "4-6:;");
+    assert_stepped(0, UNDO_DONE, "9-10:saved;");
+}
+
+void test_an_undone_edit_in_the_lines_of_the_change_stays(void)
+{
+    (void)edited(3ULL, "a", "b", UNDO_ALONE, 0ULL, 0);
+    assert_stepped(0, UNDO_DONE, "3-4:a;");
+    TEST_ASSERT_FALSE(moved(3ULL, 5ULL, 1ULL, 1));
+    TEST_ASSERT_FALSE(moved(4ULL, 5ULL, 1ULL, 1));
+    TEST_ASSERT_TRUE(moved(5ULL, 6ULL, 1ULL, 1));
+    TEST_ASSERT_TRUE(moved(0ULL, 1ULL, 0ULL - 1ULL, 1));
+    assert_stepped(1, UNDO_DONE, "2-3:b;");
+}
+
 void test_past_the_most_steps_the_oldest_goes(void)
 {
     for (unsigned int at = 0u; at <= UNDO_STEPS_MOST; at += 1u)

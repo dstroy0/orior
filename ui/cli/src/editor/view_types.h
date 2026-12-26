@@ -191,6 +191,7 @@ typedef struct
     unsigned int column_count;
     unsigned long long seq;
     UndoSteps undo;
+    unsigned long long disk_mark;
     const CarcerMovableEntry *fold;
     unsigned int folds;
     unsigned int folds_capacity;
@@ -276,6 +277,7 @@ typedef struct ViewCtx
     CliView *view;
     CliView *copy;
     unsigned int from_u32;
+    int under;
     const Json *json;
     unsigned int node;
     char *mark;

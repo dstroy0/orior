@@ -279,6 +279,20 @@ int cli_view_replace(const CliViewReplaceCfg *args)
                                        .count = 1u, .err_msg = args->err_msg);
 }
 
+int cli_view_difference(const CliViewDifferenceCfg *args)
+{
+    const CliViewReplaceCfg ask = {
+        .key = args->key,
+        .text = args->file,
+        .length = EMBED_CALL(tidy_unix_ends, ViewTidyCtx, .out = args->file, .size = args->length)};
+    ViewReplaced replaced = {&ask, {{0ULL, 0ULL}, {0ULL, 0ULL}, "", 0ULL}, 0};
+    const int read = EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = view_replace_read,
+                                .context = &replaced);
+    *args->edit = replaced.edit;
+    *args->same = replaced.same;
+    return read;
+}
+
 // The text a format makes: the ask, the formatted text's cell and its length, whether the formatter ran, and whether
 // the text fit
 typedef struct

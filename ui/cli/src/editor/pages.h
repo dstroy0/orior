@@ -38,6 +38,9 @@ typedef struct CliPagesViewCfg CliPagesViewCfg;
 
 // the file at `path`, opened as the paged text `key`, with its index read on a thread of its own. The code writes its
 // shape as `{"lines", "indexed", "size"}`. 1, or 0 with why given (cli_pages.c)
+//
+// `shared` is 1 for a file that other programs change. The first edit of its text keeps a copy of the file beside it.
+// The call that edits refuses a file that changed since its read
 int cli_pages_open(const CliPagesPathCfg *args);
 // the shape of the text under `key` (cli_pages.c)
 int cli_pages_shape(const CliPagesPathCfg *args);
@@ -121,6 +124,29 @@ int cli_pages_save_begin(const CliPagesPathCfg *args);
 // The call gives an end or a refusal once, and it writes the reason of a refusal (cli_pages.c)
 CliPagesSave cli_pages_save_state(const CliPagesPathCfg *args);
 
+// The lines that differ between the text and the file at `path`, as one run. The text has the lines from `first` to
+// before `last`, and the file has `text` there, `length` bytes, in a cell of `owner`. Each line of `text` ends with a
+// newline where `tail` is 1, and else its last line is the last of the file
+typedef struct
+{
+    unsigned long long first;
+    unsigned long long last;
+    char *text;
+    unsigned long long length;
+    int tail;
+} CliPagesDifference;
+typedef struct
+{
+    const char *key;
+    const char *path;
+    CliPagesDifference *difference;
+    const CellOwner *owner;
+} CliPagesDifferenceCfg;
+// The difference read into `difference`, with a NULL `text` where the two are the same. An edit of the text keeps the
+// file as it was beside it, and thus the text stays as it was while the file changes. 1, or 0 where no such file is
+// there yet, a read fails, or the run is past the bytes of one put (cli_pages.c)
+int cli_pages_difference(const CliPagesDifferenceCfg *args);
+
 struct CliPagesOutCfg
 {
     const char *key;
@@ -165,6 +191,7 @@ struct CliPagesPathCfg
 {
     const char *key;
     const char *path;
+    int shared;
     VerbaLinea *out;
     VerbaLinea *err_msg;
     void (*written)(const ViewWrittenCfg *args);

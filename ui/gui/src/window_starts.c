@@ -86,6 +86,7 @@ void window_modules_begin(const WindowModulesCfg *args)
     EMBED_CALL(cli_git_log.begin, CliGitLogCfg, .woken = args->woken, .entries = args->entries);
     EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = args->woken);
     EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .file_reread = window_file_reread);
+    cli_save_commands_reread(window_file_reread);
     EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = args->entries);
     EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = args->entries);
     EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = args->woken);

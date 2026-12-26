@@ -280,8 +280,8 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
             {
                 return CLI_FILES_OPEN_NOT_TEXT;
             }
-            return EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = args->key, .path = path, .out = NULL,
-                              .err_msg = args->err_msg)
+            return EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = args->key, .path = path, .shared = 1,
+                              .out = NULL, .err_msg = args->err_msg)
                        ? CLI_FILES_OPEN_PAGED
                        : CLI_FILES_OPEN_REFUSED;
         }

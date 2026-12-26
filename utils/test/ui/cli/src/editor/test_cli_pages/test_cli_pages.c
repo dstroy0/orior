@@ -498,8 +498,8 @@ static void save_opened(const char *text)
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     file_written("saved.txt", text, CLI_UNITY_LENGTH(text), s_save_path);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "saved", .path = s_save_path, .out = &out,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "saved", .path = s_save_path, .shared = 1,
+                                .out = &out, .err_msg = &err_msg));
     (void)shape_indexed("saved");
 }
 
@@ -670,6 +670,54 @@ void test_a_text_let_go_while_its_save_goes_on_has_its_file_saved(void)
     save_file_is("A one\ntwo\n");
 }
 
+void test_an_edit_waits_for_the_read_of_a_file_that_changed(void)
+{
+    save_opened("one\ntwo\n");
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_save_path,
+                                .bytes = "zero\none\ntwo\n", .size = 13ULL));
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    const Edit edit = {.from = {1ULL, 0ULL}, .to = {1ULL, 0ULL}, .text = "x", .length = 1ULL};
+    const Edit *const changes[1] = {&edit};
+    const unsigned int edits[1] = {1u};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_pages_edit, CliPagesOutErrMsgCfg, .key = "saved", .changes = changes,
+                                 .edits = edits, .count_u32 = 1u, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0ULL);
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    err_msg.at = 0ULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "saved", .path = s_save_path, .shared = 1,
+                                .out = &out, .err_msg = &err_msg));
+    (void)shape_indexed("saved");
+    save_typed(1ULL, "x");
+    save_line_is(1ULL, "xone");
+    save_let_go();
+}
+
+void test_the_file_changes_under_an_edit_and_the_text_stays(void)
+{
+    save_opened("one\ntwo\nthree\n");
+    save_typed(2ULL, "A ");
+    CliPagesDifference difference;
+    // the first difference waits for the copy of the file, and the text has an edit that the file has not
+    TEST_ASSERT_TRUE(cli_pages_difference(&(CliPagesDifferenceCfg){
+        .key = "saved", .path = s_save_path, .difference = &difference, .owner = g_checks_owner}));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, difference.first);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, difference.last);
+    TEST_ASSERT_EQUAL_STRING("three\n", difference.text);
+    g_platform_guard->buf_release(difference.text, g_checks_owner);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_save_path,
+                                .bytes = "one", .size = 3ULL));
+    save_line_is(1ULL, "two");
+    save_line_is(2ULL, "A three");
+    TEST_ASSERT_TRUE(cli_pages_difference(&(CliPagesDifferenceCfg){
+        .key = "saved", .path = s_save_path, .difference = &difference, .owner = g_checks_owner}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, difference.first);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, difference.last);
+    TEST_ASSERT_FALSE(difference.tail);
+    TEST_ASSERT_EQUAL_STRING("one", difference.text);
+    g_platform_guard->buf_release(difference.text, g_checks_owner);
+    save_let_go();
+}
+
 void test_a_save_after_a_save_that_goes_on_has_the_later_text(void)
 {
     save_opened("one\n");
@@ -707,11 +755,11 @@ void test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text(void
 {
     char before[PATH_MAX_LEN];
     save_opened("one\ntwo\n");
-    save_typed(0ULL, "A ");
-    // a folder has the name that the file takes beside where an edit comes
+    // a folder has the name that the file takes beside where an edit comes, and no copy of the file has that name
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = ".saved.txt.~before",
                .joined = before);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = before));
+    save_typed(0ULL, "A ");
     save_begun();
     save_typed(1ULL, "B ");
     TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_REFUSED, save_ended());
