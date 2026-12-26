@@ -335,7 +335,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS);
     EMBED_CALL(busy_still_table.init, BusyStillCfg);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->pointer);
-    EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->floated_pointer);
+    EMBED_CALL(window_pointer.init, PointerCfg, .pointer = gui_floated.pointer());
     gui_hands.begin();
     cli_door_commands_begin();
     EMBED_CALL(gui_minimap.init, GuiMinimapCfg);
@@ -642,9 +642,7 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     int sized = 0;
     // the floated terminal's screens are in its own window's frame
-    const WindowFrame *const frame = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window)
-                                         ? &window->floated_frame
-                                         : &window->frame;
+    const WindowFrame *const frame = window_floated_terminal() ? &gui_floated.state()->frame : &window->frame;
     for (unsigned int view = 0u; view < 2u; view += 1u)
     {
         unsigned int columns = 0u;
@@ -1145,7 +1143,7 @@ static void window_terminal(const GuiWindowCtx *args)
     const TerminalPanel *const panel = &gui_terminal.state()->panel;
     const int foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window) != NULL;
     // The floated terminal is in its own window, and the main window has no panel for it. A closed panel ends the float
-    const int floated = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = args->window);
+    const int floated = window_floated_terminal();
     if (floated && !panel->open)
     {
         EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = cli_view_tools_count);
@@ -1776,11 +1774,8 @@ static void window_comments_step(const GuiWindowCtx *args)
 // columns and rows on where the frame moved them
 static void window_floated_layout(const GuiWindowCtx *args)
 {
-    EMBED_CALL(window_floated_frame, WindowFloatedCtx, .window_read = args->window,
-               .frame_out = &args->window->floated_frame);
-    EMBED_CALL(window_floated_part_frame, WindowFloatedCtx, .window_read = args->window,
-               .frame_out = &args->window->floated_frame);
-    if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = args->window))
+    EMBED_CALL(gui_floated.layout, GuiFloatedCfg, .part = 1);
+    if (window_floated_terminal())
     {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
     }
@@ -1800,10 +1795,9 @@ static void window_floated_resize_called(const GuiWindowWidthCfg *args)
     const unsigned int height = args->height;
     // the zoom of the main window over the scale that the system draws this window at
     const int system = (window->system_scale > 0) ? window->system_scale : SCALE_ONE;
-    window->floated_scale = (args->system_scale * window->frame.scale) / system;
-    window->floated_width = width;
-    window->floated_height = height;
-    window->floated_pending = 1;
+    EMBED_CALL(gui_floated.size, GuiFloatedCfg, .width = width, .height = height,
+               .scale = (args->system_scale * window->frame.scale) / system);
+    gui_floated.owe();
     EMBED_CALL(window_floated_layout, GuiWindowCtx, .window = window);
     (void)EMBED_CALL(gui_floated_raster.fit, FloatedRasterCfg, .width = width, .height = height,
                      .width_max = window->display_width, .height_max = window->display_height);
@@ -1821,9 +1815,9 @@ EMBED_INLINE void window_floated_terminal_pointed(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     unsigned long long row = 0ULL;
     unsigned long long column = 0ULL;
-    const unsigned int view = window->floated_dragged - 1u;
-    (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .frame = &window->floated_frame, .view = view, .x = args->x,
-                     .y = args->y, .row = &row, .column = &column);
+    const unsigned int view = gui_floated.state()->dragged - 1u;
+    (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .frame = &gui_floated.state()->frame, .view = view,
+                     .x = args->x, .y = args->y, .row = &row, .column = &column);
     const TerminalTabsPressCfg pointed = {TERMINAL_HIT_PANE, view, row, column, 1u, 0, args->on};
     if (terminal_tabs_pointer(&pointed))
     {
@@ -1834,28 +1828,28 @@ EMBED_INLINE void window_floated_terminal_pointed(const GuiWindowCtx *args)
 static void window_floated_move(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
-    if (window->floated_dragged != 0u)
+    if (gui_floated.state()->dragged != 0u)
     {
         EMBED_CALL(window_floated_terminal_pointed, GuiWindowCtx, .window = window, .x = args->input->x,
                    .y = args->input->y, .on = 0);
     }
     (void)EMBED_CALL(gui_pane.move, GuiPaneCfg,
                      .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                     .pane_number = window_floated_pane_number(), .frame = &window->floated_frame, .x = args->input->x,
-                     .y = args->input->y);
+                     .pane_number = window_floated_pane_number(), .frame = &gui_floated.state()->frame,
+                     .x = args->input->x, .y = args->input->y);
     // the close mark brightens and dims as the pointer comes and goes
-    window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 // the release of the left button that ends a drag in a terminal's screen
 static void window_floated_release(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
-    if ((window->floated_dragged != 0u) && (args->input->button != BUTTON_RIGHT))
+    if ((gui_floated.state()->dragged != 0u) && (args->input->button != BUTTON_RIGHT))
     {
         EMBED_CALL(window_floated_terminal_pointed, GuiWindowCtx, .window = window, .x = args->input->x,
                    .y = args->input->y, .on = 1);
-        window->floated_dragged = 0u;
+        EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = 0u);
     }
 }
 
@@ -1865,8 +1859,8 @@ EMBED_INLINE void window_floated_terminal_press(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     GuiWindowHit hit = {WINDOW_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
-    hit.hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &window->floated_frame, .x = args->x, .y = args->y,
-                         .index = &hit.index, .row = &hit.row, .column = &hit.column);
+    hit.hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &gui_floated.state()->frame, .x = args->x,
+                         .y = args->y, .index = &hit.index, .row = &hit.row, .column = &hit.column);
     const unsigned int terminal_hit = EMBED_CALL(window_terminal_hit, GuiWindowCtx, .hit = &hit);
     if (terminal_hit == 0u)
     {
@@ -1875,7 +1869,7 @@ EMBED_INLINE void window_floated_terminal_press(const GuiWindowCtx *args)
     const TerminalTabsPressCfg pressed = {terminal_hit, hit.index, hit.row, hit.column, 1u, 0, 0};
     terminal_tabs_press(&pressed);
     (void)terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = terminal_hit, .index = hit.index});
-    window->floated_dragged = (hit.hit == GUI_HIT_TERMINAL) ? (hit.index + 1u) : 0u;
+    EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = (hit.hit == GUI_HIT_TERMINAL) ? (hit.index + 1u) : 0u);
     EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
 }
 
@@ -1885,27 +1879,26 @@ static void window_floated_press(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
     const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
-    const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
+    const int terminal = window_floated_terminal();
     if ((args->input->button != BUTTON_LEFT) ||
         ((table == NULL) && !terminal && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL)))
     {
         return;
     }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                   .rect = EMBED_CALL(window_floated_close_rect, WindowFloatedCtx, .window_read = window),
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window_floated_close_rect(),
                    .x = args->input->x, .y = args->input->y))
     {
         EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = cli_view_tools_count);
         return;
     }
-    window->floated_pending = 1;
+    gui_floated.owe();
     if (terminal)
     {
         EMBED_CALL(window_floated_terminal_press, GuiWindowCtx, .window = window, .x = args->input->x,
                    .y = args->input->y);
         return;
     }
-    const WindowFrame *const frame = &window->floated_frame;
+    const WindowFrame *const frame = &gui_floated.state()->frame;
     const unsigned int pane_number = window_floated_pane_number();
     // a press anywhere first takes the keys from the pane's field, and a press on the field gives them back
     EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = pane_number, .keys_on = 0);
@@ -1938,19 +1931,20 @@ static void window_floated_wheel(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
     unsigned int view = 0u;
-    if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window) &&
-        (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &window->floated_frame, .x = args->input->x,
+    if (window_floated_terminal() &&
+        (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &gui_floated.state()->frame, .x = args->input->x,
                     .y = args->input->y, .index = &view) == GUI_HIT_TERMINAL))
     {
         terminal_tabs_wheel(&(TerminalTabsCfg){.view = view, .notches = args->input->rows});
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
         return;
     }
-    if (EMBED_CALL(
-            gui_pane.wheel, GuiPaneCfg, .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-            .pane_number = window_floated_pane_number(), .frame = &window->floated_frame, .rows = args->input->rows))
+    if (EMBED_CALL(gui_pane.wheel, GuiPaneCfg,
+                   .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
+                   .pane_number = window_floated_pane_number(), .frame = &gui_floated.state()->frame,
+                   .rows = args->input->rows))
     {
-        window->floated_pending = 1;
+        gui_floated.owe();
     }
 }
 
@@ -1959,7 +1953,7 @@ static void window_floated_key(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
     const char *terminal_command = NULL;
-    const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
+    const int terminal = window_floated_terminal();
     if (terminal && terminal_tabs_key(&(TerminalTabsCfg){.name = args->input->name, .command_out = &terminal_command}))
     {
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
@@ -1977,7 +1971,7 @@ static void window_floated_key(const InputHandlerCfg *args)
                    .pane_number = window_floated_pane_number(), .name = args->input->name, .root = command_line_root(),
                    .save_all = window_save_all, .command_run = window_pane_command, .context = window))
     {
-        window->floated_pending = 1;
+        gui_floated.owe();
     }
 }
 
@@ -1985,7 +1979,7 @@ static void window_floated_key(const InputHandlerCfg *args)
 static void window_floated_text(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
-    if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window) &&
+    if (window_floated_terminal() &&
         terminal_tabs_text(&(TerminalTabsCfg){.bytes = args->input->text, .length = args->input->size}))
     {
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
@@ -1996,7 +1990,7 @@ static void window_floated_text(const InputHandlerCfg *args)
                    .pane_number = window_floated_pane_number(), .text = args->input->text, .length = args->input->size,
                    .root = command_line_root()))
     {
-        window->floated_pending = 1;
+        gui_floated.owe();
     }
 }
 
@@ -2005,19 +1999,17 @@ static void window_floated_leave(const InputHandlerCfg *args)
 {
     const unsigned int pane_number = window_floated_pane_number();
     EMBED_CALL(gui_pane_record.pointed_set, GuiPaneCfg, .pane_number = pane_number, .pointed_row = GUI_PANE_NONE);
-    args->window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 static void window_floated_focus(const InputHandlerCfg *args)
 {
-    args->window->floated_focused = 1;
-    args->window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 static void window_floated_blur(const InputHandlerCfg *args)
 {
-    args->window->floated_focused = 0;
-    args->window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 static const InputHandlers s_floated_handlers = {{[INPUT_MOVED] = window_floated_move,
@@ -2040,11 +2032,9 @@ static void window_floated_input_called(const GuiWindowInputTypeCfg *args)
     {
         return;
     }
-    const int closes =
-        (input->type == INPUT_DOWN) && (input->button == BUTTON_LEFT) &&
-        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                   .rect = EMBED_CALL(window_floated_close_rect, WindowFloatedCtx, .window_read = window),
-                   .x = input->x, .y = input->y);
+    const int closes = (input->type == INPUT_DOWN) && (input->button == BUTTON_LEFT) &&
+                       EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window_floated_close_rect(),
+                                  .x = input->x, .y = input->y);
     if ((cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL) && !closes)
     {
         EMBED_CALL(window_floated_part_input, GuiWindowCtx, .window = window, .input = input);
@@ -2055,7 +2045,7 @@ static void window_floated_input_called(const GuiWindowInputTypeCfg *args)
                    .input = input);
     }
     // the pointer is on a surface of its own: its move draws nothing on the main window's frame
-    (void)EMBED_CALL(gui_window_pointer_table.surface, GuiWindowPointerCfg, .pointer = &args->window->floated_pointer,
+    (void)EMBED_CALL(gui_window_pointer_table.surface, GuiWindowPointerCfg, .pointer = gui_floated.pointer(),
                      .input = args->input,
                      .hit = EMBED_CALL(gui_window_floated.hit, GuiWindowInputCfg, .window_read = args->window,
                                        .input = args->input));
@@ -2072,7 +2062,7 @@ void gui_window_floated_resize(const GuiWindowWidthCfg *args)
 void gui_window_floated_draw(const GuiWindowCfg *args)
 {
     window_frames_taken();
-    args->window->floated_pending = 0;
+    gui_floated.drawn();
     EMBED_CALL(window_floated_draw, GuiWindowCtx, .window_read = args->window);
     window_frames_given();
 }
@@ -2136,29 +2126,29 @@ EMBED_INLINE void window_floated_part_answered(const GuiWindowCtx *args)
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = args->at == WORK_EDITED);
     }
     window->pending = 1;
-    window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 // a move of the pointer while a press on the view holds goes to the view
 static void window_floated_part_move(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
-    if ((window->floated_dragged != 0u) && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK))
+    if ((gui_floated.state()->dragged != 0u) && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK))
     {
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window,
                    .at = EMBED_CALL(window_work.moved, WorkCfg, .work = &args->window->work,
-                                    .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y,
+                                    .frame = &gui_floated.state()->frame, .x = args->input->x, .y = args->input->y,
                                     .mods = args->input->mods));
     }
     // the close mark brightens and dims as the pointer comes and goes
-    window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 // a press on the preview opens a link as the main window opens it
 EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const WindowFrame *const frame = &window->floated_frame;
+    const WindowFrame *const frame = &gui_floated.state()->frame;
     CliPreviewOpen open;
     const unsigned int target =
         EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = frame, .x = args->x, .y = args->y, .open_out = &open);
@@ -2173,7 +2163,7 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
     }
     window->pending = 1;
-    window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 // A press of the right button on the view, where the view takes it, holds the view until the release of the right
@@ -2181,14 +2171,15 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
 EMBED_INLINE void window_floated_part_right_press(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work,
-                                          .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y);
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work, .frame = &gui_floated.state()->frame,
+                   .x = args->input->x, .y = args->input->y);
     const unsigned int answer =
-        EMBED_CALL(window_work.right_press, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
+        EMBED_CALL(window_work.right_press, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
                    .index = index, .x = args->input->x, .y = args->input->y, .mods = args->input->mods, .clicks = 1u);
     if (answer != WORK_PASSED)
     {
-        window->floated_dragged = GUI_FLOATED_HELD_RIGHT;
+        EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = GUI_FLOATED_HELD_RIGHT);
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = answer);
     }
 }
@@ -2216,7 +2207,7 @@ static void window_floated_part_press(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
     if ((args->input->button == BUTTON_RIGHT) && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) &&
-        (window->floated_dragged == 0u))
+        (gui_floated.state()->dragged == 0u))
     {
         EMBED_CALL(window_floated_part_right_press, GuiWindowCtx, .window = window, .input = args->input);
         return;
@@ -2232,17 +2223,18 @@ static void window_floated_part_press(const InputHandlerCfg *args)
         return;
     }
     EMBED_CALL(window_clicks_counted, GuiWindowCtx, .window = window, .input = args->input);
-    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work,
-                                          .frame = &window->floated_frame, .x = args->input->x, .y = args->input->y);
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work, .frame = &gui_floated.state()->frame,
+                   .x = args->input->x, .y = args->input->y);
     if (index == WORK_OUTSIDE)
     {
         return;
     }
     const int answer =
-        EMBED_CALL(window_work.press, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
+        EMBED_CALL(window_work.press, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
                    .index = index, .x = args->input->x, .y = args->input->y, .mods = args->input->mods,
                    .clicks = window->clicks, .command_run = window_pane_command, .context = window);
-    window->floated_dragged = 1u;
+    EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = 1u);
     // an answer is one of the five of work.h, and not negative
     EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
 }
@@ -2250,18 +2242,17 @@ static void window_floated_part_press(const InputHandlerCfg *args)
 // The release of the button that holds the view ends the hold. The release of another button does nothing
 static void window_floated_part_release(const InputHandlerCfg *args)
 {
-    WindowWindow *const window = args->window;
     const unsigned int held = (args->input->button == BUTTON_RIGHT) ? GUI_FLOATED_HELD_RIGHT : 1u;
-    if (window->floated_dragged != held)
+    if (gui_floated.state()->dragged != held)
     {
         return;
     }
     if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
-        EMBED_CALL(window_work.released, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
+        EMBED_CALL(window_work.released, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
                    .x = args->input->x, .y = args->input->y);
     }
-    window->floated_dragged = 0u;
+    EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = 0u);
 }
 
 // the wheel turns the rows of the view, or the items of the preview with the view beside them led along
@@ -2270,16 +2261,17 @@ static void window_floated_part_wheel(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
-        window->floated_pending =
-            EMBED_CALL(window_work.wheel, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
-                       .x = args->input->x, .y = args->input->y, .rows = args->input->rows) ||
-            window->floated_pending;
+        if (EMBED_CALL(window_work.wheel, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
+                       .x = args->input->x, .y = args->input->y, .rows = args->input->rows))
+        {
+            gui_floated.owe();
+        }
         return;
     }
-    if (EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &window->floated_frame, .rows = args->input->rows))
+    if (EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &gui_floated.state()->frame, .rows = args->input->rows))
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
-        window->floated_pending = 1;
+        gui_floated.owe();
     }
 }
 
@@ -2289,7 +2281,7 @@ static void window_floated_part_key(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     const int answer = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
                            ? EMBED_CALL(window_work.key, WorkCfg, .work = &args->window->work,
-                                        .frame = &window->floated_frame, .name = args->input->name)
+                                        .frame = &gui_floated.state()->frame, .name = args->input->name)
                            : 0;
     if (answer != 0)
     {
@@ -2306,7 +2298,7 @@ static void window_floated_part_text(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     const int answer =
         (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
-            ? EMBED_CALL(window_work.text, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
+            ? EMBED_CALL(window_work.text, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
                          .text = args->input->text, .length = args->input->size)
             : 0;
     if (answer != 0)
@@ -2321,13 +2313,12 @@ static void window_floated_part_text(const InputHandlerCfg *args)
 // the pointer gone off the window: the close mark dims
 static void window_floated_part_leave(const InputHandlerCfg *args)
 {
-    args->window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 static void window_floated_part_focus(const InputHandlerCfg *args)
 {
-    args->window->floated_focused = args->input->type == INPUT_FOCUS;
-    args->window->floated_pending = 1;
+    gui_floated.owe();
 }
 
 static const InputHandlers s_part_handlers = {{[INPUT_MOVED] = window_floated_part_move,
@@ -4589,7 +4580,7 @@ static void window_compare_done(const GuiWindowCtx *args)
     if (cli_compare_commands_laid() && (window->work.open == gui_diffview_work_table()))
     {
         (void)EMBED_CALL(window_work.key, WorkCfg, .work = &window->work,
-                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame
+                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &gui_floated.state()->frame
                                                                                     : &window->frame,
                          .name = "diff-space");
     }
@@ -4613,7 +4604,7 @@ static void window_cursor_wish_done(const GuiWindowCtx *args)
     if ((wish & (CLI_CURSOR_WISH_NEXT | CLI_CURSOR_WISH_PREVIOUS)) != 0u)
     {
         (void)EMBED_CALL(window_work.key, WorkCfg, .work = &window->work,
-                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame
+                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &gui_floated.state()->frame
                                                                                     : &window->frame,
                          .name = ((wish & CLI_CURSOR_WISH_NEXT) != 0u) ? "next-change" : "previous-change");
     }
@@ -6017,7 +6008,7 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         const int floats = cli_view_panes()->part == CLI_VIEW_FLOATED_PREVIEW;
         const int preview_mode = floats ? (int)CLI_PREVIEW_OFF : mode;
-        const WindowFrame *const shown = floats ? &window->floated_frame : &window->frame;
+        const WindowFrame *const shown = floats ? &gui_floated.state()->frame : &window->frame;
         // a share is below a thousand
         const int preview_share = (int)EMBED_CALL(cli_preview.share_get, CliPreviewCfg, .now_ms = now_ms);
         if ((preview_mode != window->frame.preview_mode) || (preview_share != window->frame.preview_share))
@@ -6037,7 +6028,10 @@ static void window_step_called(const GuiWindowCfg *args)
                        .root = command_line_root(), .now_ms = now_ms, .width_px = shown->preview.width,
                        .height_px = shown->preview.height, .scale = shown->scale))
         {
-            window->floated_pending = window->floated_pending || floats;
+            if (floats)
+            {
+                gui_floated.owe();
+            }
             if (!floats)
             {
                 EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.preview);
@@ -6524,14 +6518,9 @@ static void window_panes_follow(const GuiWindowCtx *args)
     }
     if (floats)
     {
-        window->floated_dragged = 0u;
-        EMBED_CALL(window_floated_frame, WindowFloatedCtx, .window_read = window, .frame_out = &window->floated_frame);
-        if (now.part != CLI_VIEW_FLOATED_TOOL)
-        {
-            EMBED_CALL(window_floated_part_frame, WindowFloatedCtx, .window_read = window,
-                       .frame_out = &window->floated_frame);
-        }
-        window->floated_pending = 1;
+        EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = 0u);
+        EMBED_CALL(gui_floated.layout, GuiFloatedCfg, .part = now.part != CLI_VIEW_FLOATED_TOOL);
+        gui_floated.owe();
     }
     if (foot || terminal || tabs || solo || floats)
     {

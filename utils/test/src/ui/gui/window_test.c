@@ -57,6 +57,7 @@
 #include "../../../../../ui/gui/src/run.h"
 #include "../../../../../ui/gui/src/theme_image.h"
 #include "../../../../../ui/gui/src/window.h"
+#include "../../../../../ui/gui/src/window_floated.h"
 #include "../../../../../ui/gui/src/wordmark.h"
 #include "../cli/cli_check.h"
 #include "embed_types.h"
@@ -1848,7 +1849,8 @@ static void floated_window_checked(void)
     const int explorer = cli_view_panes()->floated;
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
                .system_scale = SCALE_ONE);
-    cli_check((s_window.floated_width == 380u) && (s_window.floated_height == 640u) && s_window.floated_pending &&
+    cli_check((gui_floated.state()->width == 380u) && (gui_floated.state()->height == 640u) &&
+                  gui_floated.state()->pending &&
                   (EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->pixels != NULL),
               "the floated window sized by the system owes a frame and has its raster");
     EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
@@ -1859,7 +1861,7 @@ static void floated_window_checked(void)
             EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)
                 ->pixels[((at / 380u) * EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->width) + (at % 380u)];
     }
-    cli_check(!s_window.floated_pending && (drawn != 0u), "the floated pane drawn into its raster owes no frame");
+    cli_check(!gui_floated.state()->pending && (drawn != 0u), "the floated pane drawn into its raster owes no frame");
     Rect client[WINDOW_HIT_CLIENTS];
     ViewHits hits = {.client = client};
     EMBED_CALL(gui_window_floated.hits, GuiWindowHitsCfg, .window = &s_window, .hits = &hits);
@@ -1879,7 +1881,7 @@ static void floated_window_checked(void)
     const int y = close.y + (close.height / 2);
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_MOVED, .x = x, .y = y});
-    cli_check(s_window.floated_pointer.shown, "the pointer over the floated window shows on its own surface");
+    cli_check(gui_floated.state()->pointer.shown, "the pointer over the floated window shows on its own surface");
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = BUTTON_LEFT});
     // the side's rest collapses the pane at a later step, as the pointer never comes to it
@@ -1902,8 +1904,8 @@ static void floated_window_checked(void)
               "float terminal floats the terminal, and its panel is open for the floated window");
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
                .system_scale = SCALE_ONE);
-    const Rect views = s_window.floated_frame.terminal_views;
-    cli_check((views.y > s_window.floated_frame.terminal.y) && (views.height > 0) && (views.width == 380),
+    const Rect views = gui_floated.state()->frame.terminal_views;
+    cli_check((views.y > gui_floated.state()->frame.terminal.y) && (views.height > 0) && (views.width == 380),
               "the floated terminal's screens are under its title row and its tabs");
     EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
     unsigned int screen = 0u;
@@ -1913,7 +1915,7 @@ static void floated_window_checked(void)
             EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)
                 ->pixels[((unsigned int)row * EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg)->width) + 190u];
     }
-    cli_check(!s_window.floated_pending && (screen != 0u), "the floated terminal draws into its raster");
+    cli_check(!gui_floated.state()->pending && (screen != 0u), "the floated terminal draws into its raster");
     cli_check(asked("float", "terminal") && (cli_view_panes()->floated == SIDE_MENU_NONE) &&
                   gui_terminal.state()->panel.open,
               "and float terminal again puts it back in the main window's panel");
@@ -5286,21 +5288,21 @@ static void floated_parts_checked(void)
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_UP, .x = 200, .y = 320, .button = BUTTON_LEFT});
     cli_check((s_floated_seen.pressed == 5u) && (s_floated_seen.moved == 200) && (s_floated_seen.releases == 1u) &&
-                  (s_window.floated_dragged == 0u),
+                  (gui_floated.state()->dragged == 0u),
               "a press, a drag and a release in the floated window go to the view");
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_DOWN, .x = 190, .y = 320, .button = BUTTON_RIGHT});
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_MOVED, .x = 210, .y = 320});
-    const unsigned int held = s_window.floated_dragged;
+    const unsigned int held = gui_floated.state()->dragged;
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_UP, .x = 210, .y = 320, .button = BUTTON_LEFT});
-    const unsigned int kept = s_window.floated_dragged;
+    const unsigned int kept = gui_floated.state()->dragged;
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_UP, .x = 210, .y = 320, .button = BUTTON_RIGHT});
     cli_check((s_floated_seen.right_presses == 1u) && (s_floated_seen.moved == 210) &&
                   (held == GUI_FLOATED_HELD_RIGHT) && (kept == GUI_FLOATED_HELD_RIGHT) &&
-                  (s_floated_seen.releases == 2u) && (s_window.floated_dragged == 0u),
+                  (s_floated_seen.releases == 2u) && (gui_floated.state()->dragged == 0u),
               "a right drag in the floated window goes to the view, and only the right release ends it");
     cli_check(asked("float", "work") && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL) &&
                   !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window) &&
@@ -5317,7 +5319,7 @@ static void floated_parts_checked(void)
                   (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) != CLI_PREVIEW_OFF),
               "float preview floats the preview, and turns it on where it is off");
     stepped();
-    cli_check((s_window.frame.preview.width == 0) && (s_window.floated_frame.preview.width > 0),
+    cli_check((s_window.frame.preview.width == 0) && (gui_floated.state()->frame.preview.width > 0),
               "the main window lays out no preview while the preview floats");
     cli_check(asked("float", "preview") && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL),
               "float preview again puts the preview back");

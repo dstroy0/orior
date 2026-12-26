@@ -20,6 +20,7 @@
 #include "../../../includes/window/system.h"
 #include "../../cli/src/command_line/door_commands.h"
 #include "window.h"
+#include "window_floated.h"
 
 EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= VIEW_EVENT_SEGMENT, "a CliViewEvent fits one segment of the event ring");
 EMBED_STATIC_ASSERT(sizeof(CliViewOrder) <= VIEW_ORDER_SEGMENT, "a CliViewOrder fits one segment of the order ring");
@@ -895,8 +896,11 @@ static void view_floated_follow(void)
             s_view.presenting_floated = 0;
         }
     }
-    window->floated_pending = window->floated_pending || window->pending;
-    if (s_view.floated_opened && window->floated_pending && !s_view.presenting_floated)
+    if (window->pending)
+    {
+        gui_floated.owe();
+    }
+    if (s_view.floated_opened && gui_floated.state()->pending && !s_view.presenting_floated)
     {
         EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = window);
         const Raster *const raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg);
@@ -919,7 +923,7 @@ static void view_floated_follow(void)
             }
             else
             {
-                window->floated_pending = 1;
+                gui_floated.owe();
             }
         }
     }
@@ -1045,11 +1049,11 @@ static void view_pointer_follow(void)
         surface = VIEW_PREFERENCES;
         scale = gui_preferences_record.state()->preferences.scale;
     }
-    else if (window->floated_pointer.shown && EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window))
+    else if (gui_floated.state()->pointer.shown && EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window))
     {
-        record = &window->floated_pointer;
+        record = gui_floated.pointer();
         surface = VIEW_FLOATED;
-        scale = window->floated_scale;
+        scale = gui_floated.state()->scale;
     }
     const Rect part = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = record, .scale = scale);
     // a locked pointer stays in the window's middle and shows nothing
@@ -1175,7 +1179,6 @@ static void view_raw_follow(void)
 // leaves the order to the next pass
 static void view_title_follow(void)
 {
-    const WindowWindow *const window = &s_view.window;
     if (gui_chrome_record.state()->system_title != s_view.title_ordered)
     {
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,

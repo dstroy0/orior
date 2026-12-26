@@ -43,8 +43,6 @@
 // the max bytes a macro's record holds
 // the max bytes of a key's name, as the system names a key, its terminator among them
 #define GUI_WINDOW_CHORD 48u
-// the hold of the floated view by a press of the right button
-#define GUI_FLOATED_HELD_RIGHT 2u
 #include "thread.h"
 
 typedef struct GuiWindowWokenCfg GuiWindowWokenCfg;
@@ -125,23 +123,6 @@ typedef struct WindowWindow
     // the union of the parts of the frame that changed since it was last displayed, empty for none; a frame owed whole,
     // `pending`, draws it all
     Rect damage;
-    // The window beside the main one, which holds a tool, the view over the editor or the preview (view_panes.h). The
-    // tool in it uses its own pane record in pane.c. First the frame that its pane or the terminal draws in.
-    // Next the screen of the terminal that a drag began in, one past it, 0 for none.
-    //
-    // Then its pointer. floated_raster.c holds its raster. Then the size of its client, the scale that the system
-    // draws it at, and whether it has the focus. Last, whether it owes a frame.
-    //
-    // `floated_dragged` is 1 while a press of the left button on the view holds, and GUI_FLOATED_HELD_RIGHT while a
-    // press of the right button holds
-    WindowFrame floated_frame;
-    unsigned int floated_dragged;
-    Pointer floated_pointer;
-    unsigned int floated_width;
-    unsigned int floated_height;
-    int floated_scale;
-    int floated_focused;
-    int floated_pending;
     PaletteOwn palette_own;
     // The palette Preferences shows while the reader chose a language plugin's: the window's colors with that plugin's
     // tokens. Then the id of the plugin whose tokens the window's palette holds, empty where it holds none
@@ -181,8 +162,7 @@ typedef struct WindowWindow
     int view_displayed;
     unsigned int rows;
     unsigned int columns;
-    // The view of the second split that last
-    // took a size, -1 for none, with the rows and the columns of that size
+    // the view of the second split that last took a size, -1 for none, with the rows and the columns of that size
     int beside_sized;
     unsigned int beside_rows;
     unsigned int beside_columns;
