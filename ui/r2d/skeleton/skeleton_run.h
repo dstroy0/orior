@@ -14,7 +14,9 @@ typedef struct R2dSkeletonRunCfg R2dSkeletonRunCfg;
 // A run of the text of a view that takes the place of some lines. First come the text of the view and its length. Then
 // come the temporary cell of the run with the bytes in it, and the two ends of the lines. Then comes the line from 1
 // that the cursor takes, 0 where the text does not change. The step of undo of the run follows, one of VIEW_DRAG_*.
-// Then comes the owner of the cell.
+//
+// Then comes the owner of the cell. The view `key` and the call `lines` serve a run with no text. An edit asks that
+// call for the lines that it needs.
 //
 // Last are the pieces of the run in the order of the text, a Reddo2dSkeletonPiece each. A run with pieces writes those
 // alone, and a run with none writes the whole cell. `way` is what the pieces do, one of REDDO2D_PIECES_*
@@ -28,6 +30,8 @@ typedef struct
     unsigned int line;
     unsigned int drag;
     const CellOwner *owner;
+    const char *key;
+    int (*lines)(const Reddo2dSkeletonLinesCfg *args);
     PlatformArray pieces;
     unsigned int way;
     unsigned int past;
@@ -52,14 +56,18 @@ void r2d_skeleton_run_used(const EachTextLengthCfg *args);
 // The run `run` made, with `bytes` bytes in its cell. It goes between the two lines `places_read` from 1, each 0 for
 // the end of the text. The cursor takes the line `line`, 0 for no change
 void r2d_skeleton_run_made(const R2dSkeletonRunCfg *args);
+// `made` is 1 where an edit made the text `text_out`. The call copies that text into a cell of the run `run` at its
+// size, and it gives the text back. 1, or 0 for no change or no cell
+int r2d_skeleton_run_filled(const R2dSkeletonRunCfg *args);
+// Rename of the `nodes` nodes at `nodes_read` to the names at `names_read`, with the options `options`, onto the run
+// `run`. The run gives the lines that can have an old name. 1, or 0 for no change
+int r2d_skeleton_run_renamed(const R2dSkeletonRunCfg *args);
 // The pieces of the run `run` begun with none, for the edit that makes the run. `way` is what they do, one of
 // REDDO2D_PIECES_*. Then the pieces given back
 PlatformArray *r2d_skeleton_run_pieced(const R2dSkeletonRunCfg *args);
 void r2d_skeleton_run_ended(const R2dSkeletonRunCfg *args);
 // The end of the `length` bytes at `text`: the answer is its line from 0, and its column goes into `units_out`
 unsigned long long r2d_skeleton_run_end(const R2dSkeletonRunCfg *args);
-// the count of the places in the text of the run `run` that hold `name`
-size_t r2d_skeleton_run_names(const R2dSkeletonRunCfg *args);
 // The text of the run `run` with the run in the place of its lines, in a temporary cell of `owner`. The length goes
 // into `length_out`. NULL where the pool has no room
 char *r2d_skeleton_run_spliced(const R2dSkeletonRunCfg *args);
@@ -75,8 +83,14 @@ struct R2dSkeletonRunCfg
     const unsigned int *places_read;
     size_t bytes;
     unsigned int line;
-    const char *name;
     unsigned int way;
+    PlatformText *text_out;
+    int made;
+    const Reddo2dSkeleton *skeleton_read;
+    const unsigned int *nodes_read;
+    const char *const *names_read;
+    unsigned int nodes;
+    unsigned int options;
     unsigned long long *units_out;
     unsigned long long *length_out;
 };
@@ -85,20 +99,22 @@ typedef struct
 {
     int (*read)(const R2dSkeletonRunCfg *args);
     void (*made)(const R2dSkeletonRunCfg *args);
+    int (*filled)(const R2dSkeletonRunCfg *args);
+    int (*renamed)(const R2dSkeletonRunCfg *args);
     PlatformArray *(*pieced)(const R2dSkeletonRunCfg *args);
     void (*ended)(const R2dSkeletonRunCfg *args);
     unsigned long long (*end)(const R2dSkeletonRunCfg *args);
-    size_t (*names)(const R2dSkeletonRunCfg *args);
     char *(*spliced)(const R2dSkeletonRunCfg *args);
 } R2dSkeletonRunNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, pieced, ended, end, names, spliced);
+EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, filled, renamed, pieced, ended, end, spliced);
 EMBED_TABLE_STORAGE R2dSkeletonRunNs r2d_skeleton_run EMBED_UNUSED = {
     .read = r2d_skeleton_run_read,
     .made = r2d_skeleton_run_made,
+    .filled = r2d_skeleton_run_filled,
+    .renamed = r2d_skeleton_run_renamed,
     .pieced = r2d_skeleton_run_pieced,
     .ended = r2d_skeleton_run_ended,
     .end = r2d_skeleton_run_end,
-    .names = r2d_skeleton_run_names,
     .spliced = r2d_skeleton_run_spliced,
 };
 

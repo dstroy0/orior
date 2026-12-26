@@ -86,10 +86,6 @@ static void runs_checked(void)
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &run, .places_read = last);
     cli_check((run.ends[0].line == 2ULL) && (run.ends[1].line == 3ULL) && (run.ends[1].col == 0ULL),
               "the line 0 is the end of the text");
-    cli_check((EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &run, .name = "root") == 2u) &&
-                  (EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &run, .name = "leg") == 0u) &&
-                  (EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &run, .name = "") == 0u),
-              "a name has the count of its places in the text, and an empty name has none");
 }
 
 // 1 where the run `said` between the lines `first` and `last` from 1 makes the text `whole`

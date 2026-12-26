@@ -295,7 +295,6 @@ static void replace_rows_put(const Reddo2dSkeleton *skeleton, const R2dSkeletonR
 static void replace_run_made(const Reddo2dSkeleton *skeleton, ReplaceNames *names, R2dSkeletonReplaceRead *read)
 {
     unsigned int count = 0u;
-    size_t room = read->run.length + 1u;
     for (unsigned int change = 0u; change < names->changes; change += 1u)
     {
         names->asked[count] = names->asked[change];
@@ -304,34 +303,14 @@ static void replace_run_made(const Reddo2dSkeleton *skeleton, ReplaceNames *name
         {
             continue;
         }
-        const char *const old = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                                           .nodes_read = &names->asked[count], .nodes = 1u);
-        const size_t was = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = old, .cap = REDDO2D_CHAIN_BYTES);
-        const size_t length =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names->names[count], .cap = REDDO2D_CHAIN_BYTES);
-        // each use of the name grows by the difference and two quotes, and a statement can take a ` path ` of its own
-        room += (EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &read->run, .name = old) *
-                 (2u + ((length > was) ? (length - was) : 0u))) +
-                length + was + 16u;
         count += 1u;
     }
-    read->run.cell = (count != 0u) ? g_platform_guard->temporary_buf_alloc(room, read->run.owner) : NULL;
-    if (read->run.cell == NULL)
+    if (count != 0u)
     {
-        return;
+        (void)EMBED_CALL(r2d_skeleton_run.renamed, R2dSkeletonRunCfg, .run = &read->run, .skeleton_read = skeleton,
+                         .nodes_read = names->asked, .names_read = names->names, .nodes = count,
+                         .options = REDDO2D_RENAME_KEEP_PATH);
     }
-    VerbaLinea out = mmgr_line_over(read->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made = EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .text = read->run.text, .length = (unsigned int)read->run.length,
-                                .nodes_read = names->asked, .names_read = names->names, .nodes = count,
-                                .options = REDDO2D_RENAME_KEEP_PATH, .out = &out, .places_out = places,
-                                .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
-                                                         .way = REDDO2D_PIECES_RENAME),
-                                .owner = read->run.owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-               .line = made ? 1u : 0u);
 }
 
 void r2d_skeleton_replace_read(const Reddo2dSkeleton *skeleton, void *context)

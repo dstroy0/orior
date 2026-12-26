@@ -46,11 +46,12 @@ typedef struct
 // the bones, the slots and the constraints. The new names of the other things follow, NULL for one that stays.
 //
 // `path` is the new name of an attachment under a placeholder, which its key `path` holds. `slot_named` is 1 for a
-// `slot` with an attachment that takes a new name. `keeps` is 1 where each image stays. `kept` is a check of the new
-// skeleton against the old one, NULL for none. Then come the line on show, the byte of the text that `out` has, whether
-// a change began, and whether each chain fits. Last is the piece of the run on show.
+// `slot` with an attachment that takes a new name. `keeps` is 1 where each image stays. Then come the line on show, the
+// byte of the text that `out` has, whether a change began, and whether each chain fits. Last is the piece of the run on
+// show.
 //
-// `copies` is 1 while a copy of a block goes into that piece, as the lines of its source come before the piece
+// `copies` is 1 while a copy of a block goes into that piece, as the lines of its source come before the piece. `own`
+// is the arguments with the text of the lines on show
 typedef struct
 {
     const Reddo2dEditTreeCfg *args;
@@ -65,13 +66,13 @@ typedef struct
     const char *path[REDDO2D_ATTACHMENTS];
     unsigned char slot_named[REDDO2D_SLOTS];
     int keeps;
-    int (*kept)(const Reddo2dSkeleton *skeleton, const Reddo2dSkeleton *made);
     TreeLine line;
     unsigned int put;
     int begun;
     int fits;
     Reddo2dSkeletonPiece piece;
     int copies;
+    Reddo2dEditTreeCfg own;
 } TreeNames;
 
 // The piece `piece` of the run ended at the end of `out` and put after those of `args`. 1, or 0 with no room for it. An
@@ -110,6 +111,10 @@ void tree_names_line_put(const TreeNames *names, StatementLine line);
 // The run opened at the byte `at` of the line `line`. The text since the last change goes onto `out`, and the change
 // takes the text up to the byte `to`, where the line `next` starts
 void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, unsigned int to, unsigned int next);
+// The new name of the thing at `place`, a REDDO2D_SKELETON_PLACE, NULL where it stays
+const char *tree_names_new(const TreeNames *names, unsigned int place);
+// The bytes from `at` to before `end` of the text of `names` made the text of the walk
+void tree_names_spanned(TreeNames *names, const char *text, unsigned int end);
 // 1 where the whole text reads with the run of `out` from its byte `first` in its place
 int tree_names_run_reads(const TreeNames *names, size_t first);
 

@@ -99,6 +99,8 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args);
 // The change goes onto `out` and into `places_out` as that of Delete does. 1, or 0 where a name is empty, has a blank,
 // a bracket, a comma or a quote, or is the name of another thing. 0 too where a thing gets another parent by its name,
 // and where a node is the skin `default`. The last two are no change, and no room in `out` or in the pool of `owner`
+//
+// Where `lines` is not NULL, it gives the lines that can have an old name, as for Delete
 int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args);
 // Whether Rename of the `nodes` nodes at `nodes_read` to the names at `names_read` can go, for each node alone. The
 // answer goes into its byte of `fits_out`, 1 or 0. It is 0 where no statement takes the name, and where another thing

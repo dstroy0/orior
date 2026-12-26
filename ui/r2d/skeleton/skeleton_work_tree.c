@@ -53,8 +53,6 @@ int skeleton_work_row_set_followed(const SkeletonWorkCfg *args)
 R2dSkeletonTreeEditRead skeleton_work_tree_edit_read_begun(const SkeletonWorkCfg *args)
 {
     return (R2dSkeletonTreeEditRead){.run = {.owner = g_skeleton_owner},
-                                     .key = args->state->editor->key,
-                                     .lines = skeleton_text_lines,
                                      .action = args->action_u32,
                                      .at = args->state->tree_edit->at,
                                      .options = args->state->tree_edit->options,

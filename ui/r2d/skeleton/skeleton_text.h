@@ -31,7 +31,8 @@ typedef struct
 // owner first, NULL for a use with no run. A text that does not read makes no call. The skeleton and its text are the
 // use's own until it returns.
 //
-// The text of a run has each line. With `setup` at 1 it has the lines before the first animation alone, for a change
+// With `lined` at 1, the run has no text, and an edit asks its `lines` for the lines that it needs. Else the text of a
+// run has each line. With `setup` at 1 it has the lines before the first animation alone, for a change
 // that neither reads nor writes a line of an animation. A use with no run takes no text where r2d keeps the skeleton
 void skeleton_text_used(const SkeletonTextCfg *args);
 // the same for the `length` bytes at `text`, which the document gave as the text of the view `key`
@@ -73,6 +74,7 @@ struct SkeletonTextCfg
     void *context;
     R2dSkeletonRun *run;
     int setup;
+    int lined;
     const char *text;
     unsigned long long length;
 };

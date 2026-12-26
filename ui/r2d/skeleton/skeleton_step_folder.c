@@ -198,7 +198,8 @@ int skeleton_step_folder_written(const SkeletonStepCfg *args)
     skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
                                           .use = r2d_skeleton_folder.moved,
                                           .context = args->read_folder_read,
-                                          .run = &args->read_folder_read->run});
+                                          .run = &args->read_folder_read->run,
+                                          .lined = 1});
     const int written = skeleton_read_run_put(&(SkeletonReadCfg){
                             .state = args->state, .key = args->key, .run = &args->read_folder_read->run}) != 0u;
     if (nodes != NULL)
@@ -624,7 +625,8 @@ void skeleton_step_replace_found(const SkeletonStepCfg *args)
         .key = args->state->editor->key,
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_replace_read_used, &(SkeletonCallCfg){.state = args->state}, &read},
-        .run = &read.run});
+        .run = &read.run,
+        .lined = 1});
     if (nodes != NULL)
     {
         g_platform_guard->buf_release(nodes, g_skeleton_owner);
@@ -722,6 +724,7 @@ int skeleton_step_replace_put_called(const SkeletonStepCfg *args)
                            .owns = args->owns,
                            .key = args->args->key,
                            .run = &read.run,
+                           .lined = 1,
                            .use = skeleton_text_use,
                            .context = &(SkeletonTextUse){skeleton_call_replace_read_used,
                                                          &(SkeletonCallCfg){.state = args->state}, &read}});
@@ -731,7 +734,7 @@ int skeleton_step_replace_put_called(const SkeletonStepCfg *args)
         g_platform_guard->buf_release(nodes, g_skeleton_owner);
     }
     // names that the judge let go can still not read together, and then each arrow has the color of an error
-    args->owns->replace->refused = !changed && (read.run.text != NULL);
+    args->owns->replace->refused = !changed && (read.run.lines != NULL);
     skeleton_step_replace_found(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .fresh = changed});
     return changed;
 }

@@ -576,8 +576,12 @@ int skeleton_step_run_stayed(const SkeletonStepCfg *args)
 {
     Position cursor = {0ULL, 0ULL};
     const int held = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor);
-    skeleton_text_used(&(SkeletonTextCfg){
-        .key = args->key, .use = args->use, .context = args->context, .run = args->run, .setup = args->setup});
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
+                                          .use = args->use,
+                                          .context = args->context,
+                                          .run = args->run,
+                                          .setup = args->setup,
+                                          .lined = args->lined});
     if (skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = args->run}) == 0u)
     {
         return 0;

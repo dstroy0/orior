@@ -150,6 +150,21 @@ static int renamed(const unsigned int *nodes, const char *const *names, unsigned
               "the pieces of the run alone give the same text");
     cli_check(pieces_follow(pieces, s_text, s_length, s_change, s_made, REDDO2D_PIECES_RENAME),
               "the pieces put into the skeleton give that of the new text");
+    // the same rename from the lines that it asks for
+    static char s_asked[CHECK_TEXT];
+    static PlatformArray s_own;
+    unsigned int given = 0u;
+    const PiecesLines lines = {.text = s_text, .length = s_length, .given = &given};
+    VerbaLinea own = mmgr_line_over(s_asked, sizeof(s_asked));
+    platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+                         PLATFORM_TIER_MOVABLE);
+    cli_check(EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
+                         .lines = pieces_line_read, .context = &lines, .nodes_read = nodes, .names_read = names,
+                         .nodes = count, .options = options, .out = &own, .places_out = places, .pieces_out = &s_own,
+                         .owner = g_view_owner) &&
+                  pieces_same(pieces, s_change, &s_own, s_asked),
+              "the rename from the lines that it asks for has the same pieces");
+    platform_array_ended(&s_own);
     return begun(s_made);
 }
 

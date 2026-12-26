@@ -5,6 +5,7 @@
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_replace.h"
 #include "../cli/cli_check.h"
+#include "skeleton_lines_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -42,7 +43,7 @@ static void settled(const char *find, const char *with, unsigned int options)
 // of the replace too
 static R2dSkeletonReplaceRead found(const unsigned int *nodes, unsigned int count, int puts)
 {
-    R2dSkeletonReplaceRead read = {.run = {.text = s_text, .length = sizeof(s_text) - 1u, .owner = g_view_owner},
+    R2dSkeletonReplaceRead read = {.run = {.owner = g_view_owner, .key = s_text, .lines = text_lines},
                                    .settings = &s_settings,
                                    .off = s_off,
                                    .missing = s_missing,

@@ -4,8 +4,7 @@
 // Duplicate of the tree of Spine use it. Rename puts the new statement in the place of the old one, and Duplicate puts
 // it after the old one.
 //
-// The read of the skeleton is the judge of the new names. The edit reads the new text once, and it refuses a text that
-// does not read
+// Duplicate reads the new text once, and it refuses a text that does not read
 #include "edit_tree_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -17,7 +16,8 @@ TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args)
     if (names != NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = names, .val = 0, .bytes = sizeof(*names));
-        names->args = args;
+        names->own = *args;
+        names->args = &names->own;
         names->edit = (Reddo2dEditCfg){.skeleton_read = args->skeleton_read,
                                        .text = args->text,
                                        .length = args->length,
@@ -26,6 +26,14 @@ TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args)
         names->fits = 1;
     }
     return names;
+}
+
+void tree_names_spanned(TreeNames *names, const char *text, unsigned int end)
+{
+    names->own.text = text;
+    names->own.length = end;
+    names->edit.text = text;
+    names->edit.length = end;
 }
 
 int tree_piece_ended(const Reddo2dEditTreeCfg *args, Reddo2dSkeletonPiece *piece)
@@ -40,7 +48,8 @@ void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, uns
     if (names->begun)
     {
         names->fits = (names->copies || tree_piece_ended(args, &names->piece)) && names->fits;
-        edit_text_put(&names->edit, names->put, at);
+        // the pieces of a run of lines alone have no text between them
+        edit_text_put(&names->edit, (args->lines != NULL) ? at : names->put, at);
     }
     else
     {
@@ -101,8 +110,7 @@ int tree_names_chain_put(const char *front, const char *link, char *chain)
     return mmgr_line_finish(&made) != EMBED_FALSE;
 }
 
-// the name of the thing at `place` after the rename, NULL where it stays
-static const char *names_place_name(const TreeNames *names, unsigned int place)
+const char *tree_names_new(const TreeNames *names, unsigned int place)
 {
     const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
     const unsigned int at = REDDO2D_SKELETON_INDEX(place);
@@ -170,7 +178,7 @@ static unsigned int names_word_named(TreeNames *names, StatementLine line, State
     {
         return REDDO2D_NONE;
     }
-    names_word_put(names, line, word, names_place_name(names, place));
+    names_word_put(names, line, word, tree_names_new(names, place));
     return place;
 }
 
@@ -328,7 +336,7 @@ static void names_key_put(TreeNames *names, StatementLine line)
                                                 (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_SLOT) |
                                                     (1u << REDDO2D_SKELETON_CONSTRAINT),
                                                 1, &length);
-    const char *const front = (place != REDDO2D_NONE) ? names_place_name(names, place) : NULL;
+    const char *const front = (place != REDDO2D_NONE) ? tree_names_new(names, place) : NULL;
     names_part_put(names, line.text, line.text + length, front, TREE_PART_TEXT);
     names->line.own = (front != NULL) ? REDDO2D_SKELETON_KIND(place) : 0u;
     if ((place == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(place) != REDDO2D_SKELETON_SLOT) ||
@@ -506,7 +514,7 @@ void tree_names_line_put(const TreeNames *names, StatementLine line)
     mmgr_line_ch(out, '\n');
 }
 
-// 1 where the `length` bytes at `text` read as a skeleton that `kept` takes
+// 1 where the `length` bytes at `text` read as a skeleton
 static int names_text_reads(const TreeNames *names, const char *text, unsigned int length)
 {
     const CellOwner *const owner = names->args->owner;
@@ -526,8 +534,7 @@ static int names_text_reads(const TreeNames *names, const char *text, unsigned i
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &made);
     const int reads = (EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
-                                  .skeleton = &made, .owner = owner, .line_out = &line) == REDDO2D_READ) &&
-                      ((names->kept == NULL) || names->kept(names->args->skeleton_read, &made));
+                                  .skeleton = &made, .owner = owner, .line_out = &line) == REDDO2D_READ);
     g_platform_guard->buf_release(cell, owner);
     return reads;
 }

@@ -103,6 +103,36 @@ void r2d_skeleton_run_made(const R2dSkeletonRunCfg *args)
     run->line = args->line;
 }
 
+int r2d_skeleton_run_filled(const R2dSkeletonRunCfg *args)
+{
+    R2dSkeletonRun *const run = args->run;
+    const size_t bytes = (size_t)platform_text_size(args->text_out);
+    run->cell = args->made ? g_platform_guard->temporary_buf_alloc(bytes + 1u, run->owner) : NULL;
+    const int made =
+        (run->cell != NULL) && ((bytes == 0u) || platform_text_read(args->text_out, 0ULL, run->cell, bytes));
+    platform_text_ended(args->text_out);
+    run->bytes = bytes;
+    run->line = made ? 1u : 0u;
+    return made;
+}
+
+int r2d_skeleton_run_renamed(const R2dSkeletonRunCfg *args)
+{
+    R2dSkeletonRun *const run = args->run;
+    // the new lines grow through the edit, and thus they go onto the movable tier. One cell then takes them at their
+    // size
+    PlatformText lines;
+    platform_text_begun(&lines, REDDO2D_FILE_BYTES, platform_owner_place(run->owner), PLATFORM_TIER_MOVABLE);
+    unsigned int places[2] = {0u, 0u};
+    PlatformArray *const pieces =
+        EMBED_CALL(r2d_skeleton_run_pieced, R2dSkeletonRunCfg, .run = run, .way = REDDO2D_PIECES_RENAME);
+    const int made = EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = args->skeleton_read,
+                                .lines = run->lines, .context = run->key, .nodes_read = args->nodes_read,
+                                .names_read = args->names_read, .nodes = args->nodes, .options = args->options,
+                                .out = &lines.line, .places_out = places, .pieces_out = pieces, .owner = run->owner);
+    return EMBED_CALL(r2d_skeleton_run_filled, R2dSkeletonRunCfg, .run = run, .text_out = &lines, .made = made);
+}
+
 PlatformArray *r2d_skeleton_run_pieced(const R2dSkeletonRunCfg *args)
 {
     PlatformArray *const pieces = &args->run->pieces;
@@ -119,25 +149,6 @@ void r2d_skeleton_run_ended(const R2dSkeletonRunCfg *args)
     {
         platform_array_ended(&args->run->pieces);
     }
-}
-
-size_t r2d_skeleton_run_names(const R2dSkeletonRunCfg *args)
-{
-    const char *const name = args->name;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
-    const char *const end = args->run->text + args->run->length;
-    const char *at = args->run->text;
-    size_t uses = 0u;
-    // the walk jumps from each place to the next
-    while ((length != 0u) && (at != NULL) && (at < end))
-    {
-        // the rest of the text is at most the whole text
-        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (size_t)(end - at), .other = name,
-                        .other_len = length);
-        uses += (at != NULL) ? 1u : 0u;
-        at = (at != NULL) ? (at + length) : NULL;
-    }
-    return uses;
 }
 
 // the byte of the text of the run where the place `place` is: the start of its line, or the end of the text

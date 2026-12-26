@@ -11,9 +11,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 
-// the bytes that one use of a name takes at most: the new name, and a `path` with the old one
-#define FOLDER_NAME_ADDS ((2u * REDDO2D_CHAIN_BYTES) + 16u)
-
 // The new names of a move: the nodes that move, their names, and the texts of the names
 typedef struct
 {
@@ -205,36 +202,6 @@ static void folder_names_made(const Reddo2dSkeleton *skeleton, R2dSkeletonFolder
     }
 }
 
-// The run of the names `names` in the move `read`
-static void folder_run_made(const Reddo2dSkeleton *skeleton, R2dSkeletonFolderRead *read, const FolderNames *names)
-{
-    size_t uses = 1u;
-    for (unsigned int node = 0u; node < names->count; node += 1u)
-    {
-        uses += 1u + EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &read->run,
-                                .name = folder_node_name(skeleton, names->nodes[node]));
-    }
-    // each place that holds an old name takes the new name at most
-    const size_t room = (size_t)read->run.length + (uses * FOLDER_NAME_ADDS);
-    read->run.cell = g_platform_guard->temporary_buf_alloc(room, read->run.owner);
-    if (read->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(read->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made = EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .text = read->run.text, .length = (unsigned int)read->run.length,
-                                .nodes_read = names->nodes, .names_read = names->names, .nodes = names->count,
-                                .options = REDDO2D_RENAME_KEEP_PATH, .out = &out, .places_out = places,
-                                .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
-                                                         .way = REDDO2D_PIECES_RENAME),
-                                .owner = read->run.owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-               .line = made ? 1u : 0u);
-}
-
 // The path of the folder that the move `read` ends in, into its `path_out`. 1, or 0 where it cannot stand
 static int folder_path_made(const Reddo2dSkeleton *skeleton, R2dSkeletonFolderRead *read)
 {
@@ -283,7 +250,9 @@ void r2d_skeleton_folder_moved(const Reddo2dSkeleton *skeleton, void *context)
     // the cell of the run outlasts that of the names, and so the names go to the text first
     if (names.count != 0u)
     {
-        folder_run_made(skeleton, read, &names);
+        (void)EMBED_CALL(r2d_skeleton_run.renamed, R2dSkeletonRunCfg, .run = &read->run, .skeleton_read = skeleton,
+                         .nodes_read = names.nodes, .names_read = names.names, .nodes = names.count,
+                         .options = REDDO2D_RENAME_KEEP_PATH);
     }
     if (read->from != NULL)
     {

@@ -139,7 +139,7 @@ static void text_given(const EachTextLengthCfg *given)
     SkeletonTextCfg use = *(const SkeletonTextCfg *)given->context;
     use.text = given->text;
     use.length = given->length;
-    if (use.run != NULL)
+    if ((use.run != NULL) && !use.lined)
     {
         use.run->text = given->text;
         use.run->length = given->length;
@@ -173,7 +173,13 @@ void skeleton_text_used(const SkeletonTextCfg *args)
     SkeletonTextCfg use = *args;
     DocumentMarks marks;
     const int kept = document_marks(args->key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads;
-    if (kept && (use.run == NULL))
+    if (use.lined)
+    {
+        use.run->key = args->key;
+        use.run->lines = skeleton_text_lines;
+        use.run->owner = g_skeleton_owner;
+    }
+    if (kept && ((use.run == NULL) || use.lined))
     {
         text_kept_used(&use);
         return;

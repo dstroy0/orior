@@ -3,7 +3,6 @@
 // edit_tree_spans.c: the lines of a text that an edit of the tree needs, read through the caller. The records of the
 // skeleton name the lines, and no other line comes in
 #include "edit_tree_internal.h"
-#include "memoria_operor/memoria_operor.h"
 
 void tree_spans_joined(TreeSpans *spans)
 {

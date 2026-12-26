@@ -127,7 +127,8 @@ int skeleton_step_tree_edit_begun(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    skeleton_text_used(&(SkeletonTextCfg){.key = args->key, .use = r2d_skeleton_tree_edit_opened, .context = &read});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->key, .use = r2d_skeleton_tree_edit_opened, .context = &read, .run = &read.run, .lined = 1});
     g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
     if (skeleton_read_folder_picked(&(SkeletonReadCfg){.state = args->state}))
     {
@@ -487,7 +488,8 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
     skeleton_text_used(&(SkeletonTextCfg){.key = args->args->key,
                                           .use = r2d_skeleton_tree_edit_put,
                                           .context = &read,
-                                          .run = (action == R2D_SKELETON_TREE_DELETE) ? NULL : &read.run});
+                                          .run = &read.run,
+                                          .lined = action != R2D_SKELETON_TREE_DUPLICATE});
     unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     if ((line != 0u) && (read.gone_keys != 0u))

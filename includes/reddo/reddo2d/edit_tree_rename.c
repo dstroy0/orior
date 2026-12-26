@@ -5,10 +5,13 @@
 // each constraint gets its chain after the rename. Then one walk of the text puts the new names into each statement
 // that has an old one (edit_tree_names.c).
 //
-// The edit refuses a new text where a thing has another parent, another bone or another target than before
+// The edit refuses a name that two things take, and a name that gives a thing another parent or another bone. The names
+// after the rename show both, and no read of the new text comes
 #include "edit_tree_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "skeleton_internal.h"
 
 // the bytes that no name holds
 #define RENAME_REFUSED "\" \t\r\n(),"
@@ -270,60 +273,213 @@ static int rename_chains_made(TreeNames *names, const char *const *links)
     return fits;
 }
 
-// the walk of the text, which writes each line that has an old name
-static void rename_walked(TreeNames *names)
+// The walk of the span `span` of the text, which writes each line that has an old name. `animated` is 1 where the span
+// starts inside of an animation
+static void rename_walked(TreeNames *names, TreeSpan span, int animated)
 {
     const Reddo2dEditTreeCfg *const args = names->args;
-    unsigned int at = 0u;
-    unsigned int number = 1u;
-    int animated = 0;
+    unsigned int at = span.at;
+    unsigned int number = span.line;
+    int inside = animated;
     while (at < args->length)
     {
         const StatementLine line = statement_line(args->text, args->length, at);
         const unsigned int next = edit_text_next(&names->edit, &line);
         const int said = (line.length != 0u) && (line.text[0] != ';');
-        tree_names_taken(names, line, number, animated);
+        tree_names_taken(names, line, number, inside);
         if (names->line.count != 0u)
         {
             tree_names_opened(names, line.at, number, next, number + 1u);
             tree_names_line_put(names, line);
         }
-        animated =
-            said ? ((animated && !statement_begins(line, "end")) || statement_begins(line, "animation")) : animated;
+        inside = said ? ((inside && !statement_begins(line, "end")) || statement_begins(line, "animation")) : inside;
         at = next;
         number += 1u;
     }
 }
 
-// 1 where each thing of `made` has the parent, the bone, the bones and the target that it has in `skeleton`
-static int rename_kept(const Reddo2dSkeleton *skeleton, const Reddo2dSkeleton *made)
+// 1 where the statement of the key `key` has a name that is new. That is the chain of its target, or its attachment
+// with the skin
+static int rename_key_named(const TreeNames *names, const Reddo2dKey *key)
+{
+    const unsigned int slot = REDDO2D_SKELETON_INDEX(key->target);
+    const int slotted = REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_SLOT;
+    const int attached = slotted && (names->slot_named[slot] != 0u);
+    const int skinned = REDDO2D_TIMELINE_ATTACHED(key->timeline) && (names->skin[key->skin] != NULL);
+    return attached || skinned || (tree_names_new(names, key->target) != NULL);
+}
+
+// the last line of the text that a record outside of the animations has
+static unsigned int rename_last_line(const Reddo2dSkeleton *skeleton)
 {
     const Reddo2dSkeletonCounts *const count = &skeleton->count;
-    int kept = (count->bones == made->count.bones) && (count->slots == made->count.slots) &&
-               (count->constraints == made->count.constraints) && (count->links == made->count.links) &&
-               (count->attachments == made->count.attachments) && (count->keys == made->count.keys);
-    for (unsigned int at = 0u; kept && (at < count->bones); at += 1u)
+    // the records of a table are in the order of their lines, but the attachments go by their skins
+    const unsigned int lines[5] = {(count->bones != 0u) ? skeleton->bones[count->bones - 1u].line : 0u,
+                                   (count->slots != 0u) ? skeleton->slots[count->slots - 1u].line : 0u,
+                                   (count->constraints != 0u) ? skeleton->constraints[count->constraints - 1u].line
+                                                              : 0u,
+                                   (count->events != 0u) ? skeleton->events[count->events - 1u].line : 0u,
+                                   (count->skins != 0u) ? skeleton->skins[count->skins - 1u].end_line : 0u};
+    unsigned int last = 0u;
+    for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        kept = skeleton->bones[at].parent == made->bones[at].parent;
+        last = (lines[at] > last) ? lines[at] : last;
     }
-    for (unsigned int at = 0u; kept && (at < count->slots); at += 1u)
+    for (unsigned int at = 0u; at < count->attachments; at += 1u)
     {
-        kept = skeleton->slots[at].bone == made->slots[at].bone;
+        last = (skeleton->attachments[at].end_line > last) ? skeleton->attachments[at].end_line : last;
     }
-    for (unsigned int at = 0u; kept && (at < count->constraints); at += 1u)
+    return last;
+}
+
+// The lines that can have an old name put into `spans`, or counted alone where its table is NULL. Those are the lines
+// outside of the animations with the statement of each animation, and the line of each key with a new name
+static void rename_spans_found(const TreeNames *names, TreeSpans *spans)
+{
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    const unsigned int last = rename_last_line(skeleton);
+    unsigned int first = 1u;
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at <= skeleton->count.animations; at += 1u)
     {
-        kept = skeleton->constraints[at].target == made->constraints[at].target;
+        const int tail = at == skeleton->count.animations;
+        const TreeSpan span = {.line = first, .last = tail ? last : skeleton->animations[at].line};
+        const int whole = span.last >= span.line;
+        if ((spans->span != NULL) && whole)
+        {
+            spans->span[count] = span;
+        }
+        count += whole ? 1u : 0u;
+        first = tail ? first : (skeleton->animations[at].end_line + 1u);
     }
-    for (unsigned int at = 0u; kept && (at < count->links); at += 1u)
+    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
     {
-        kept = skeleton->links[at] == made->links[at];
+        const Reddo2dKey *const key = &skeleton->keys[at];
+        const int named = rename_key_named(names, key);
+        if ((spans->span != NULL) && named)
+        {
+            spans->span[count] = (TreeSpan){.line = key->line, .last = key->line};
+        }
+        count += named ? 1u : 0u;
     }
-    for (unsigned int at = 0u; kept && (at < count->keys); at += 1u)
+    spans->count = count;
+}
+
+static int rename_span_order(const void *left, const void *right)
+{
+    const TreeSpan *const one = (const TreeSpan *)left;
+    const TreeSpan *const other = (const TreeSpan *)right;
+    return (int)(one->line > other->line) - (int)(one->line < other->line);
+}
+
+// The new names put into the lines that the caller gives. 1, or 0 where a line does not read or the pool has no cell
+static int rename_spans_walked(TreeNames *names)
+{
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    const CellOwner *const owner = names->args->owner;
+    TreeSpans spans = {.span = NULL};
+    rename_spans_found(names, &spans);
+    spans.span = g_platform_guard->temporary_buf_alloc(((size_t)spans.count + 1u) * sizeof(TreeSpan), owner);
+    if (spans.span == NULL)
     {
-        kept = (skeleton->keys[at].target == made->keys[at].target) &&
-               (skeleton->keys[at].timeline == made->keys[at].timeline);
+        return 0;
+    }
+    rename_spans_found(names, &spans);
+    const int sorted =
+        statement_sorted(spans.span, spans.count, sizeof(TreeSpan), rename_span_order, owner) != REDDO2D_NONE;
+    tree_spans_joined(&spans);
+    const int read = sorted && tree_spans_read(names->args, &spans);
+    unsigned int animation = 0u;
+    for (unsigned int at = 0u; read && (at < spans.count); at += 1u)
+    {
+        const TreeSpan span = spans.span[at];
+        while ((animation < skeleton->count.animations) && (skeleton->animations[animation].end_line < span.line))
+        {
+            animation += 1u;
+        }
+        const int inside =
+            (animation < skeleton->count.animations) && (skeleton->animations[animation].line < span.line);
+        tree_names_spanned(names, spans.text, span.end);
+        rename_walked(names, span, inside);
+    }
+    if (read)
+    {
+        g_platform_guard->buf_release(spans.text, owner);
+    }
+    g_platform_guard->buf_release(spans.span, owner);
+    return read;
+}
+
+// The name of each thing after the rename put into `keys`, which has room for them. The answer is their count
+static unsigned int rename_keys_made(const TreeNames *names, Reddo2dNameKey *keys)
+{
+    const Reddo2dSkeletonCounts *const count = &names->args->skeleton_read->count;
+    const unsigned int counts[REDDO2D_NODE_ATTACHMENT] = {
+        0u, count->bones, count->slots, count->constraints, count->events, count->skins, count->animations};
+    unsigned int put = 0u;
+    for (unsigned int kind = REDDO2D_SKELETON_BONE; kind < REDDO2D_NODE_ATTACHMENT; kind += 1u)
+    {
+        for (unsigned int at = 0u; at < counts[kind]; at += 1u)
+        {
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &keys[put], .val = 0, .bytes = sizeof(keys[put]));
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = keys[put].name, .src = rename_name_after(names, kind, at),
+                       .cap = REDDO2D_CHAIN_BYTES);
+            keys[put].place = REDDO2D_SKELETON_PLACE(kind, at);
+            put += 1u;
+        }
+    }
+    return put;
+}
+
+// Whether each bone, each `slot` and each attachment finds the parent that it has among the names of `named`
+static int rename_parents_kept(const TreeNames *names, const Reddo2dSkeleton *named)
+{
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    unsigned int cut = 0u;
+    int kept = 1;
+    for (unsigned int at = 0u; kept && (at < skeleton->count.bones); at += 1u)
+    {
+        const unsigned int parent = skeleton->bones[at].parent;
+        const unsigned int place =
+            (parent != REDDO2D_NONE) ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, parent) : REDDO2D_NONE;
+        kept = skeleton_front(named, names->bone[at], REDDO2D_SKELETON_BONE, &cut) == place;
+    }
+    for (unsigned int at = 0u; kept && (at < skeleton->count.slots); at += 1u)
+    {
+        kept = skeleton_front(named, names->slot[at], REDDO2D_SKELETON_BONE, &cut) ==
+               REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, skeleton->slots[at].bone);
+    }
+    for (unsigned int at = 0u; kept && (at < skeleton->count.attachments); at += 1u)
+    {
+        char chain[REDDO2D_CHAIN_BYTES];
+        const unsigned int slot = skeleton->attachments[at].slot;
+        kept = tree_names_chain_put(names->slot[slot], rename_attachment_name(names, at), chain) &&
+               (skeleton_front(named, chain, REDDO2D_SKELETON_SLOT, &cut) ==
+                REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, slot));
     }
     return kept;
+}
+
+// 1 where no two things have one name after the rename, and each thing keeps its parent. 0 too where the pool has no
+// cell
+static int rename_reads(const TreeNames *names)
+{
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    const size_t room = (size_t)skeleton->count.names + 1u;
+    Reddo2dNameKey *const keys =
+        g_platform_guard->temporary_buf_alloc(2u * room * sizeof(Reddo2dNameKey), names->args->owner);
+    if (keys == NULL)
+    {
+        return 0;
+    }
+    Reddo2dSkeleton named = *skeleton;
+    named.names = keys;
+    named.count.names = rename_keys_made(names, keys);
+    const int reads = (EMBED_CALL(reddo2d_chain.names_sorted, Reddo2dChainCfg, .keys = keys,
+                                  .names_count = named.count.names, .scratch = keys + room) == 0u) &&
+                      rename_parents_kept(names, &named);
+    g_platform_guard->buf_release(keys, names->args->owner);
+    return reads;
 }
 
 int reddo2d_edit_tree_judged(const Reddo2dEditTreeCfg *args)
@@ -357,17 +513,19 @@ int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args)
         return 0;
     }
     names->keeps = (args->options & REDDO2D_RENAME_KEEP_PATH) != 0u;
-    names->kept = rename_kept;
     const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {NULL};
-    const size_t first = args->out->at;
-    int renamed =
-        rename_nodes_named(names, links) && rename_attachments_apart(names) && rename_chains_made(names, links);
-    if (renamed)
+    int renamed = rename_nodes_named(names, links) && rename_attachments_apart(names) &&
+                  rename_chains_made(names, links) && rename_reads(names);
+    if (renamed && (args->lines != NULL))
     {
-        rename_walked(names);
-        renamed =
-            names->begun && names->fits && tree_piece_ended(args, &names->piece) && tree_names_run_reads(names, first);
+        renamed = rename_spans_walked(names);
     }
+    else if (renamed)
+    {
+        rename_walked(names, (TreeSpan){.line = 1u, .end = args->length}, 0);
+    }
+    renamed = renamed && names->begun && names->fits && tree_piece_ended(args, &names->piece) &&
+              (mmgr_line_ok(args->out) != EMBED_FALSE);
     g_platform_guard->buf_release(names, args->owner);
     return renamed;
 }

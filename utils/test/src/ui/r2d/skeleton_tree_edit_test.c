@@ -4,10 +4,10 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../../includes/reddo/reddo2d/edit_tree.h"
-#include "../../../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_tree_edit.h"
 #include "../cli/cli_check.h"
+#include "skeleton_lines_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -29,32 +29,15 @@ static const char s_text[] = "skeleton o\nfps 10\nbone root\nbone root.arm\nbone
 static unsigned int s_nodes[4];
 static char s_names[4][REDDO2D_CHAIN_BYTES];
 
-// the lines of the text at the context of `args`, as a view gives them
-static int text_lines(const Reddo2dSkeletonLinesCfg *args)
-{
-    const char *const text = (const char *)args->context;
-    const char *const end = text + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 1024u);
-    const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = text, .end = end,
-                                        .lines = args->first - 1u);
-    const char *const last = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = text, .end = end,
-                                        .lines = args->last - 1u);
-    if ((from == NULL) || (last == NULL))
-    {
-        return 0;
-    }
-    const char *const stop = EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = last, .end = end);
-    // the lines lie inside the text
-    (void)mmgr_line_put_n(args->out, from, (size_t)(stop - from));
-    return 1;
-}
-
 // the read of the edit `action` of the one bone at `bone`
 static R2dSkeletonTreeEditRead read_of(unsigned int action, unsigned int bone)
 {
     s_nodes[0] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, bone);
-    return (R2dSkeletonTreeEditRead){.run = {.text = s_text, .length = sizeof(s_text) - 1u, .owner = g_view_owner},
-                                     .key = s_text,
-                                     .lines = text_lines,
+    return (R2dSkeletonTreeEditRead){.run = {.text = s_text,
+                                             .length = sizeof(s_text) - 1u,
+                                             .owner = g_view_owner,
+                                             .key = s_text,
+                                             .lines = text_lines},
                                      .action = action,
                                      .plain = REDDO2D_NONE,
                                      .nodes = s_nodes,

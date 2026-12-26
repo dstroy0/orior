@@ -102,6 +102,7 @@ typedef struct
     float value_f32;
     R2dSkeletonRun *run;
     int setup;
+    int lined;
     unsigned int word_u32;
     int dark;
     int fine;

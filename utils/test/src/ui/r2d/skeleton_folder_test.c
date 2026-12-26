@@ -5,6 +5,7 @@
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_folder.h"
 #include "../cli/cli_check.h"
+#include "skeleton_lines_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -32,7 +33,7 @@ static int equals(const char *one, const char *other)
 // 1 where the run of the move `read` in the text of the check has `said` in it. The cell of the run goes back
 static int moves(R2dSkeletonFolderRead *read, const char *said)
 {
-    read->run = (R2dSkeletonRun){.text = s_text, .length = sizeof(s_text) - 1u, .owner = g_view_owner};
+    read->run = (R2dSkeletonRun){.owner = g_view_owner, .key = s_text, .lines = text_lines};
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
                      .use = r2d_skeleton_folder.moved, .context = read, .owner = g_view_owner);
     const int found =
@@ -57,7 +58,7 @@ static void moves_checked(void)
     cli_check(moves(&renamed, "event c/b/two\n") && equals(renamed.path_out, "c/") &&
                   equals(renamed.followed_out, "c/one"),
               "a new path of a folder takes each record in it");
-    cli_check(moves(&renamed, "time 0\nevent c/one\n"), "the keys take the new names too");
+    cli_check(moves(&renamed, "event c/b/two\nevent c/one\n"), "the keys take the new names too");
     R2dSkeletonFolderRead under = {
         .nodes = &inside[1], .count = 1u, .lead = inside[1], .from = "a/b/", .strip = 2u, .to = "d/"};
     cli_check(moves(&under, "event d/b/two\n") && equals(under.path_out, "d/b/"),

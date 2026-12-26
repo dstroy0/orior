@@ -17,8 +17,6 @@
 // for the keys of the draw order
 #define TREE_COPY_TIMES 8u
 #define TREE_COPY_ADDS (1u << 16u)
-// the bytes that one use of a name takes at most: the new name, and a `path` with the old one
-#define TREE_NAME_ADDS ((2u * REDDO2D_CHAIN_BYTES) + 16u)
 
 // the options of the panes in the order of their rows, and those of each edit
 static const unsigned int s_tree_options[R2D_SKELETON_TREE_OPTIONS] = {
@@ -94,20 +92,15 @@ static int tree_deleted(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRead
     PlatformText lines;
     platform_text_begun(&lines, REDDO2D_FILE_BYTES, platform_owner_place(owner), PLATFORM_TIER_MOVABLE);
     unsigned int places[2] = {0u, 0u};
-    int made = EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .pose_read = pose,
-                          .lines = read->lines, .context = read->key, .nodes_read = read->nodes, .nodes = read->count,
-                          .options = read->options & read->offers, .out = &lines.line, .places_out = places,
-                          .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
-                                                   .way = REDDO2D_PIECES_GO),
-                          .gone_out = gone, .owner = owner);
+    const int made =
+        EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .pose_read = pose,
+                   .lines = read->run.lines, .context = read->run.key, .nodes_read = read->nodes, .nodes = read->count,
+                   .options = read->options & read->offers, .out = &lines.line, .places_out = places,
+                   .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
+                                            .way = REDDO2D_PIECES_GO),
+                   .gone_out = gone, .owner = owner);
     g_platform_guard->buf_release(pose, owner);
-    const size_t bytes = (size_t)platform_text_size(&lines);
-    read->run.cell = made ? g_platform_guard->temporary_buf_alloc(bytes + 1u, owner) : NULL;
-    made = (read->run.cell != NULL) && ((bytes == 0u) || platform_text_read(&lines, 0ULL, read->run.cell, bytes));
-    platform_text_ended(&lines);
-    read->run.bytes = bytes;
-    read->run.line = made ? 1u : 0u;
-    return made;
+    return EMBED_CALL(r2d_skeleton_run.filled, R2dSkeletonRunCfg, .run = &read->run, .text_out = &lines, .made = made);
 }
 
 // the line of the pane of Delete, with the count of each kind of thing that goes besides the nodes
@@ -187,28 +180,9 @@ static int tree_names_equal(const char *one, const char *other)
 static void tree_renamed(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRead *read)
 {
     const char *const name = read->typed;
-    // each place that holds the old name takes the new name at most, and an attachment takes a `path` too
-    const size_t room =
-        (size_t)read->run.length +
-        ((EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &read->run, .name = read->name) + 1u) *
-         TREE_NAME_ADDS);
-    read->run.cell = g_platform_guard->temporary_buf_alloc(room, read->run.owner);
-    if (read->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(read->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made = EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .text = read->run.text, .length = (unsigned int)read->run.length,
-                                .nodes_read = read->nodes, .names_read = &name, .nodes = read->count,
-                                .options = read->options & read->offers, .out = &out, .places_out = places,
-                                .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
-                                                         .way = REDDO2D_PIECES_RENAME),
-                                .owner = read->run.owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-               .line = made ? 1u : 0u);
+    (void)EMBED_CALL(r2d_skeleton_run.renamed, R2dSkeletonRunCfg, .run = &read->run, .skeleton_read = skeleton,
+                     .nodes_read = read->nodes, .names_read = &name, .nodes = read->count,
+                     .options = read->options & read->offers);
 }
 
 // the change of Duplicate of the nodes of `read` onto its run, with the names of the copies
