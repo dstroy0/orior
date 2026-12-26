@@ -114,8 +114,9 @@ sanitized_checks_begin
 # reads what another saved
 export ORIOR_HOME="$RUN/home"
 # Each git that a check starts signs no commit, whatever the reader's own git sets. A commit of a check is in a tree of
-# the check, and a key of the reader has no part in it
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false
+# the check, and a key of the reader has no part in it. Git leaves the line ends of its files as the check wrote them
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false
+export GIT_CONFIG_KEY_1=core.autocrlf GIT_CONFIG_VALUE_1=false
 # the checks run the tree's language server, which reads the database under build/, and a tree new to this machine has none
 if [ ! -f "$TOP/build/compile_commands.json" ]; then
     "$(command -v python3 || command -v python)" "$TOP/utils/maint/engine/clangd_database.py" > /dev/null || exit 1

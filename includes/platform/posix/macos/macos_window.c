@@ -19,10 +19,14 @@
 
 #include "../../../base/system_calls/system_calls.h"
 
+// The headers of the system have a type Rect of their own. They read it here as SystemRect, and Rect stays the type of
+// raster.h
+#define Rect SystemRect
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
+#undef Rect
 
 // the name of the note of a change of the wish for less motion, as AppKit exports it
 extern id const NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;

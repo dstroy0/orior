@@ -9,9 +9,13 @@
 #include "macos_pad.h"
 #include "../../../window/gamepad.h"
 #include "memoria_operor/memoria_operor.h"
+// The headers of the system have a type Rect of their own. They read it here as SystemRect, and Rect stays the type of
+// raster.h
+#define Rect SystemRect
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/hid/IOHIDKeys.h>
 #include <IOKit/hid/IOHIDManager.h>
+#undef Rect
 
 // the usages of page 1 that a manager matches: a joystick, a game pad and a controller of many axes
 #define MACOS_PAD_USAGES 3u
