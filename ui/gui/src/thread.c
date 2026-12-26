@@ -896,7 +896,7 @@ static void view_floated_follow(void)
             s_view.presenting_floated = 0;
         }
     }
-    if (window->pending)
+    if (gui_redraw.state()->pending)
     {
         gui_floated.owe();
     }
@@ -955,7 +955,7 @@ static void view_frame(void)
     {
         return;
     }
-    if (window->pending)
+    if (gui_redraw.state()->pending)
     {
         const unsigned long long draw_from_us = clock_microseconds();
         EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = window);
@@ -989,12 +989,12 @@ static void view_frame(void)
         }
         else
         {
-            window->pending = 1;
+            gui_redraw.owe();
         }
         return;
     }
     // the parts of the frame that changed drawn again alone, the caret and the circle with them where they are there
-    if ((window->damage.width > 0) && (window->damage.height > 0))
+    if ((gui_redraw.state()->damage.width > 0) && (gui_redraw.state()->damage.height > 0))
     {
         const unsigned long long draw_from_us = clock_microseconds();
         const Rect part = EMBED_CALL(gui_window_table.damage_draw, GuiWindowCfg, .window = window);
@@ -1010,12 +1010,12 @@ static void view_frame(void)
         s_view.damage_ordered = s_view.presenting_main;
         return;
     }
-    if (window->caret_alone)
+    if (gui_redraw.state()->caret_alone)
     {
         EMBED_CALL(view_part_order, ViewThreadCtx,
                    .part = EMBED_CALL(gui_window_table.caret_draw, GuiWindowCfg, .window = window));
     }
-    if (window->busy_alone && !s_view.presenting_main)
+    if (gui_redraw.state()->busy_alone && !s_view.presenting_main)
     {
         EMBED_CALL(view_part_order, ViewThreadCtx,
                    .part = EMBED_CALL(gui_window_table.busy_draw, GuiWindowCfg, .window = window));

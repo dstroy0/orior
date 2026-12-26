@@ -32,6 +32,7 @@
 #include "gui_chord.h"
 #include "gui_hands.h"
 #include "gui_press.h"
+#include "gui_redraw.h"
 #include "gui_scroll.h"
 #include "hover.h"
 #include "minimap.h"
@@ -90,8 +91,6 @@ typedef struct WindowWindow
     int definitions_job;
     // the far file whose text the window waits on to open it, empty for none
     char remote_opening[PATH_MAX_LEN];
-    int caret_alone;
-    int busy_alone;
     Pointer pointer;
     // the moves to the next monitor that commands asked for, each ordered of the system once by the view's thread. Then
     // the same for each time that a command asked to minimize the window
@@ -101,9 +100,6 @@ typedef struct WindowWindow
     unsigned int display_height;
     // the tab displayed when the tabs row last moved to show it
     int tabs_displayed_seen;
-    // the union of the parts of the frame that changed since it was last displayed, empty for none; a frame owed whole,
-    // `pending`, draws it all
-    Rect damage;
     // the badges of the script plugins, which the status bar shows (scripts.h)
     char plugin_badge[CLI_SCRIPTS_BADGES];
     int system_scale;
@@ -144,7 +140,6 @@ typedef struct WindowWindow
     unsigned int terminal_columns[2];
     unsigned int terminal_rows[2];
     unsigned int terminal_height;
-    int pending;
     // the view that shows over the editor, none while its table is NULL
     Work work;
 } WindowWindow;

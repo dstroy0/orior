@@ -108,6 +108,7 @@
 #include "gui_palette.h"
 #include "gui_preferences.h"
 #include "gui_press.h"
+#include "gui_redraw.h"
 #include "gui_scroll.h"
 #include "gutter.h"
 #include "mergeview.h"
@@ -177,7 +178,6 @@ static void window_terminal_take(const GuiWindowCtx *args);
 static void window_pane_read_event(const GuiWindowCtx *args);
 static void window_scroll_units(const GuiWindowCtx *args);
 static void window_view_take(const GuiWindowCtx *args);
-static void window_damage_add(const GuiWindowCtx *args);
 static void window_scroll_to(const GuiWindowCtx *args);
 static void window_view_resize(const GuiWindowCtx *args);
 static void window_autohide(const GuiWindowCtx *args);
@@ -338,6 +338,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(busy_still_table.init, BusyStillCfg);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = gui_floated.pointer());
+    gui_redraw.begin();
     gui_caret.begin();
     gui_chord.clear();
     gui_hands.begin();
@@ -444,7 +445,7 @@ static void window_definitions_follow(const GuiWindowCtx *args)
     }
     const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL);
     const int ended = args->window->definitions_job && !runs;
-    args->window->pending = (runs != args->window->definitions_job) || args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = (runs != args->window->definitions_job));
     args->window->definitions_job = runs;
     const int displayed = editor_view_displayed();
     // the view displayed is among the views: its key and path copied out of the views table
@@ -459,7 +460,7 @@ static void window_definitions_follow(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane_record.scroll_set, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS, .scroll_rows = 0u);
         EMBED_CALL(gui_pane_record.pointed_set, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS,
                    .pointed_row = GUI_PANE_NONE);
-        args->window->pending = 1;
+        gui_redraw.owe();
     }
 }
 
@@ -477,7 +478,7 @@ static void window_definitions_shown(const GuiWindowCtx *args)
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS);
     EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // Whether the pane of `table_read` is in sight. It is where its tool's window is the side's and the side is open. It is
@@ -636,7 +637,7 @@ static void window_terminal_take(const GuiWindowCtx *args)
     EMBED_CALL(gui_terminal.set, GuiTerminalCfg, .terminal_read = &terminal);
     EMBED_CALL(window_terminal_frame_read, GuiWindowCtx, .window = args->window, .at = 0u);
     EMBED_CALL(window_terminal_frame_read, GuiWindowCtx, .window = args->window, .at = 1u);
-    args->window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The columns and rows of each of the terminal's screens on display go to its tabs, where they moved. A screen that
@@ -911,40 +912,12 @@ static void window_view_take(const GuiWindowCtx *args)
     if (args->on)
     {
         EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
-        EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.split);
+        EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = window->frame.split);
     }
     else
     {
-        window->pending = 1;
+        gui_redraw.owe();
     }
-}
-
-// The smallest rectangle that holds the rectangles `caret` and `other`, where an empty one adds nothing
-EMBED_INLINE Rect window_rect_join(const GuiWindowCtx *args)
-{
-    const Rect add = args->caret;
-    const Rect had = args->other;
-    if ((add.width <= 0) || (add.height <= 0))
-    {
-        return had;
-    }
-    if ((had.width <= 0) || (had.height <= 0))
-    {
-        return add;
-    }
-    const int left = (had.x < add.x) ? had.x : add.x;
-    const int top = (had.y < add.y) ? had.y : add.y;
-    const int right = ((had.x + had.width) > (add.x + add.width)) ? (had.x + had.width) : (add.x + add.width);
-    const int foot = ((had.y + had.height) > (add.y + add.height)) ? (had.y + had.height) : (add.y + add.height);
-    return (Rect){left, top, right - left, foot - top};
-}
-
-// The rectangle `caret` joined to the frame's changes, where an empty one adds nothing. Their union is the smallest
-// rectangle that holds both
-static void window_damage_add(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    window->damage = EMBED_CALL(window_rect_join, GuiWindowCtx, .caret = args->caret, .other = window->damage);
 }
 
 // The part of the frame a scroll changes: the editor's text and gutter, its two scrollbars and the map's column
@@ -954,8 +927,8 @@ EMBED_INLINE void window_scroll_damage(const GuiWindowCtx *args)
     const WindowFrame *const frame = &window->frame;
     const Rect area = {frame->editor.x, frame->editor.y, frame->editor.width + frame->editor_bar.width,
                        frame->editor.height + frame->editor_bar_across.height};
-    EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = area);
-    EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = frame->map);
+    EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = area);
+    EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = frame->map);
 }
 
 // The scroll sent toward `down` and `across` pixels, with the part of the frame it changes. `on` 1 eases it there
@@ -1067,12 +1040,12 @@ EMBED_INLINE void window_map_span(const GuiWindowCtx *args)
     }
     EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = placed);
     // the map's column alone draws again, as a change of the frame, and not a whole frame
-    EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.map);
+    EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = window->frame.map);
 }
 
 static void window_autohide_layout_called(const GuiWindowAutohideCfg *args)
 {
-    args->window->pending = 1;
+    gui_redraw.owe();
     EMBED_CALL(gui_chrome.layout, WindowChromeCfg, .frame = &args->window->frame, .palette = args->window->palette,
                .time_ms = args->time_ms);
 }
@@ -1096,9 +1069,9 @@ void gui_window_autohide_layout(const GuiWindowAutohideCfg *args)
 static void window_autohide(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    args->window->pending = EMBED_CALL(gui_chrome.claim, WindowChromeCfg, .frame = &window->frame,
-                                       .palette = window->palette, .on = args->on, .time_ms = clock_milliseconds()) ||
-                            args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(gui_chrome.claim, WindowChromeCfg, .frame = &window->frame, .palette = window->palette,
+                                .on = args->on, .time_ms = clock_milliseconds()));
 }
 
 // The terminal read again of its tabs, and the work's inside laid out again with its panel at its foot. The panel is
@@ -1149,7 +1122,7 @@ static void window_terminal(const GuiWindowCtx *args)
             window_autohide_layout(args);
         }
     }
-    args->window->pending = 1;
+    gui_redraw.owe();
     window_view_resize(args);
 }
 
@@ -1161,7 +1134,7 @@ static void window_side(const GuiWindowCtx *args)
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &args->window->frame, .displayed = side,
                .away = EMBED_CALL(window_sides.away, SidesCfg, .sides_read = &gui_chrome_record.state()->sides,
                                   .time_ms = clock_milliseconds()));
-    args->window->pending = 1;
+    gui_redraw.owe();
     // a movement under way runs on with the side as it now is
     if (gui_chrome_record.state()->stage != NULL)
     {
@@ -1186,7 +1159,7 @@ static void window_menus_close(const GuiWindowCtx *args)
     if (menus_levels() != 0u)
     {
         menus_close(&(MenusCfg){.level = 0u});
-        args->window->pending = 1;
+        gui_redraw.owe();
     }
 }
 
@@ -1233,7 +1206,7 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
         .ground_next = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = FRAMEBUFFER_BACKGROUND_NEXT),
         .palette = args->window->palette, .width = width, .height = height, .scale = scale,
         .time_ms = clock_milliseconds());
-    args->window->pending = 1;
+    gui_redraw.owe();
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = args->window);
     return positioned;
 }
@@ -1276,7 +1249,7 @@ static void window_motion_layout(const GuiWindowCtx *args)
     EMBED_CALL(window_preferences_view.paused, WindowPreferencesViewCfg,
                .on =
                    !gui_preferences_record.state()->preferences.displayed || gui_chrome_record.state()->lattice_frozen);
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 void gui_window_motion_wish(const GuiWindowReducedCfg *args)
@@ -1300,7 +1273,7 @@ void gui_window_scheme_wish(const GuiWindowReducedCfg *args)
 static void window_show_called(const GuiWindowDisplayedCfg *args)
 {
     EMBED_CALL(gui_chrome.shown, WindowChromeCfg, .on = args->displayed, .time_ms = clock_milliseconds());
-    args->window->pending = args->displayed || args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = args->displayed);
 }
 
 void gui_window_show(const GuiWindowDisplayedCfg *args)
@@ -1342,10 +1315,10 @@ static void window_tick_called(const GuiWindowCfg *args)
         // the side pane's waits reached: the pane collapsed or displayed again, or a tool's pane displayed as a preview
         EMBED_CALL(window_sides_positioned, GuiWindowCtx, .window = args->window);
     }
-    args->window->pending = ((chrome & WINDOW_CHROME_OWED) != 0u) || args->window->pending;
-    args->window->pending = EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .palette = args->window->palette,
-                                       .frame = &args->window->frame, .now_ms = now_ms) ||
-                            args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = ((chrome & WINDOW_CHROME_OWED) != 0u));
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(wordmark_frame.tick, WordmarkFrameCfg, .palette = args->window->palette,
+                                .frame = &args->window->frame, .now_ms = now_ms));
     // Preferences' own ground while its window shows
     if (gui_preferences_record.state()->preferences.displayed)
     {
@@ -1353,9 +1326,9 @@ static void window_tick_called(const GuiWindowCfg *args)
     }
     EMBED_CALL(gui_dialog_window.tick, DialogWindowCfg, .palette = args->window->palette);
     // the busy circle as it comes or goes owes a frame whole, and so does the tip as its rest ends
-    args->window->pending =
-        EMBED_CALL(busy_running.tick, BusyRunningCfg, .now_ms = clock_milliseconds()) || args->window->pending;
-    args->window->pending = EMBED_CALL(tip_time.tick, TipCfg, .time_ms = now_ms) || args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(busy_running.tick, BusyRunningCfg, .now_ms = clock_milliseconds()));
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(tip_time.tick, TipCfg, .time_ms = now_ms));
     // The caret where its ink changed, and the circle where its stage changed. Where nothing else owes a frame, each
     // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
     // view does not draw. A caret under the circle owes the frame whole, as neither knows where the other lies
@@ -1370,14 +1343,14 @@ static void window_tick_called(const GuiWindowCfg *args)
         !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
                     .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = busy->under_rect,
                                        .other = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_rect));
-    const int alone = !args->window->pending && !moving && !crossed;
+    const int alone = !gui_redraw.state()->pending && !moving && !crossed;
     // the carets of the other cursors blink with the view's own, and the frame draws them whole
     const int others = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
                        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->others != 0u);
-    args->window->caret_alone = caret_changed && alone && !others;
-    args->window->busy_alone = busy_stepped && alone;
-    args->window->pending =
-        args->window->pending || ((caret_changed || busy_stepped) && !alone) || (caret_changed && others);
+    EMBED_CALL(gui_redraw.alone, GuiRedrawCfg, .caret = caret_changed && alone && !others,
+               .busy = busy_stepped && alone);
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = ((caret_changed || busy_stepped) && !alone) || (caret_changed && others));
 }
 
 void gui_window_tick(const GuiWindowCfg *args)
@@ -1403,7 +1376,7 @@ void gui_window_flip(const GuiWindowCfg *args)
 static Rect window_caret_draw_called(const GuiWindowCfg *args)
 {
     WindowWindow *const window = args->window;
-    window->caret_alone = 0;
+    gui_redraw.caret_drawn();
     gui_caret.take();
     return EMBED_CALL(gui_editor_raster.caret_redrawn, GuiEditorRasterCfg,
                       .raster = (window->displayed != NULL) ? window->displayed : window->raster,
@@ -1421,7 +1394,7 @@ Rect gui_window_caret_draw(const GuiWindowCfg *args)
 static Rect window_busy_draw_called(const GuiWindowCfg *args)
 {
     WindowWindow *const window = args->window;
-    window->busy_alone = 0;
+    gui_redraw.busy_drawn();
     return EMBED_CALL(busy_frame.redrawn, BusyFrameCfg, .now_ms = clock_milliseconds(),
                       .raster = (window->displayed != NULL) ? window->displayed : window->raster);
 }
@@ -1646,7 +1619,7 @@ static void window_bar_tool_pressed(const GuiWindowCtx *args)
     if (args->at == TOP_MENU_TOOL_NOTIFICATIONS)
     {
         notices_press(&(NoticesCfg){.part = NOTICES_PRESS_NOTICE});
-        args->window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     (void)window_command_named(s_top_menu_tools[args->at].name, NULL, 0u);
@@ -1706,7 +1679,7 @@ static void window_comments_step(const GuiWindowCtx *args)
     {
         notice_post(&(NoticesCfg){.text = why, .failed = 1});
     }
-    args->window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The floated tool's system window on the view's thread. View, Open Tool Window in a Window, moves
@@ -1850,7 +1823,7 @@ static void window_floated_press(const InputHandlerCfg *args)
     EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = pane_number, .keys_on = 0);
     const unsigned int action = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = pane_number,
                                            .frame = frame, .x = args->input->x, .y = args->input->y);
-    window->pending = 1;
+    gui_redraw.owe();
     if (action != 0u)
     {
         EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = action,
@@ -2071,7 +2044,7 @@ EMBED_INLINE void window_floated_part_answered(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = args->at == WORK_EDITED);
     }
-    window->pending = 1;
+    gui_redraw.owe();
     gui_floated.owe();
 }
 
@@ -2108,7 +2081,7 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
     }
-    window->pending = 1;
+    gui_redraw.owe();
     gui_floated.owe();
 }
 
@@ -2276,7 +2249,7 @@ static void window_group_press(const GuiWindowCtx *args)
         int answer = 0;
         (void)cli_tab_commands_command(&(CliViewCommandsCfg){
             .name = "group-fold", .words = words, .count = 1u, .root = command_line_root(), .ran_out = &answer});
-        args->window->pending = 1;
+        gui_redraw.owe();
     }
 }
 
@@ -2292,7 +2265,7 @@ EMBED_INLINE void window_change_peek_pressed(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    window->pending = 1;
+    gui_redraw.owe();
     if ((args->at == GUI_CHANGE_PEEK_REVERT) && (key != NULL))
     {
         char why[ERR_MSG_MAX_LEN];
@@ -2395,7 +2368,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case WINDOW_HIT_STATUS_SILENCE:
     case WINDOW_HIT_STATUS_FOCUS:
         notices_press(&(NoticesCfg){.part = NOTICES_PRESS_NOTICE + (hit->hit - WINDOW_HIT_STATUS_NOTICE)});
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     case GUI_HIT_CHANGE_PEEK:
         EMBED_CALL(window_change_peek_pressed, GuiWindowCtx, .window = window, .at = hit->index);
@@ -2408,7 +2381,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path, .place = &open.place);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     case GUI_HIT_STATUS_CRUMB:
@@ -2463,7 +2436,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_menu_chosen, GuiWindowCtx, .window = window, .item = &item, .on = 1);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         break;
     }
     case GUI_HIT_PANE_ACTION:
@@ -2478,7 +2451,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = hit->index,
                    .root = command_line_root(), .save_all = window_save_all, .file_reread = window_file_reread,
                    .command_run = window_pane_command, .context = window);
-        window->pending = 1;
+        gui_redraw.owe();
         break;
     }
     case GUI_HIT_DEFINITIONS_ACTION:
@@ -2489,7 +2462,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
                    .pane_number = GUI_PANE_DEFINITIONS, .which = hit->index, .root = command_line_root(),
                    .save_all = window_save_all, .file_reread = window_file_reread, .command_run = window_pane_command,
                    .context = window);
-        window->pending = 1;
+        gui_redraw.owe();
         break;
     case GUI_HIT_PANE_ROW:
     case GUI_HIT_FOOT_ROW:
@@ -2506,7 +2479,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_pane_opened, GuiWindowCtx, .window = window, .open = &open);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         break;
     }
     case GUI_HIT_DEFINITIONS_ROW: {
@@ -2521,7 +2494,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
                        .place = open.placed ? &open.place : NULL);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         break;
     }
     case GUI_HIT_TAB:
@@ -2532,7 +2505,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case GUI_HIT_TAB_CLOSE:
         cli_tab_commands_close(hit->index);
         window_tab_wish_done(args);
-        window->pending = 1;
+        gui_redraw.owe();
         break;
     case GUI_HIT_TAB_GROUP:
         EMBED_CALL(window_group_press, GuiWindowCtx, .window = window, .at = hit->index);
@@ -2563,7 +2536,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
             const Position place = {line, 0ULL};
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = went, .place = &place);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         break;
     }
     case GUI_HIT_PREVIEW: {
@@ -2582,7 +2555,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         break;
     }
     case GUI_HIT_MAP:
@@ -2612,7 +2585,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         if ((hit->hit == GUI_HIT_GUTTER) &&
             EMBED_CALL(window_change_mark_pressed, GuiWindowCtx, .window_read = window, .hit = (GuiWindowHit *)hit))
         {
-            window->pending = 1;
+            gui_redraw.owe();
             break;
         }
         // Alt down with the press adds a cursor there, where the press comes with its input
@@ -2643,7 +2616,7 @@ static void window_wheel(const InputHandlerCfg *args)
     // the wheel scrolls the quick open's rows and nothing under it while the box is open
     if (EMBED_CALL(gui_quick.wheel, GuiQuickCfg, .frame = &window->frame, .rows = args->input->rows))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     EMBED_CALL(window_menus_away, GuiWindowCtx, .window = window, .x = args->input->x, .y = args->input->y);
@@ -2651,7 +2624,7 @@ static void window_wheel(const InputHandlerCfg *args)
     if (EMBED_CALL(gui_chrome_menubar.wheel, WindowMenubarGlyphsFrameXCfg, .frame = &window->frame, .x = args->input->x,
                    .y = args->input->y, .rows = args->input->rows))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // The wheel over the side, or over the foot panel while a footer tool's pane is in it, scrolls the window's own
@@ -2666,7 +2639,7 @@ static void window_wheel(const InputHandlerCfg *args)
             EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = foot,
                        .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
                        .frame = &window->frame, .rows = args->input->rows);
-        window->pending = moved || window->pending;
+        EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = moved);
         return;
     }
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.side, .x = args->input->x,
@@ -2677,7 +2650,7 @@ static void window_wheel(const InputHandlerCfg *args)
                           EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table,
                                      .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window),
                                      .frame = &window->frame, .rows = args->input->rows);
-        window->pending = moved || window->pending;
+        EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = moved);
         return;
     }
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
@@ -2687,7 +2660,7 @@ static void window_wheel(const InputHandlerCfg *args)
         const int moved =
             EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = definitions, .pane_number = GUI_PANE_DEFINITIONS,
                        .frame = &window->frame, .rows = args->input->rows);
-        window->pending = moved || window->pending;
+        EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = moved);
         return;
     }
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
@@ -2698,7 +2671,7 @@ static void window_wheel(const InputHandlerCfg *args)
             EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = right,
                        .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window),
                        .frame = &window->frame, .rows = args->input->rows);
-        window->pending = moved || window->pending;
+        EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = moved);
         return;
     }
     // Over the tabs row, the row moves along its side_menu, GUI_TABS_STEP pixels a row of a notch. A turn toward the
@@ -2743,7 +2716,7 @@ static void window_wheel(const InputHandlerCfg *args)
     if (EMBED_CALL(window_work.wheel, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
                    .frame = &window->frame, .x = args->input->x, .y = args->input->y, .rows = args->input->rows))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
@@ -2804,7 +2777,7 @@ EMBED_INLINE void window_work_right_press(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == WORK_EDITED);
     }
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // A press of the middle button. On an editor's tab it closes the tab. On a terminal's tab it ends the tab's shell and
@@ -2891,7 +2864,7 @@ EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
         EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
     }
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The view's first line `row` put down, or `on` across its first cell column. A thumb's drag, `edited` 1, puts the view
@@ -2945,7 +2918,7 @@ EMBED_INLINE int window_editor_bar_press(const GuiWindowCtx *args)
     }
     if (hit == SCROLLBAR_THUMB)
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return 1;
     }
     const unsigned long long page = (displayed != 0ULL) ? displayed : 1ULL;
@@ -3006,7 +2979,7 @@ EMBED_INLINE void window_tabs_slide(const GuiWindowCtx *args)
     if (wanted != (long long)left)
     {
         window->frame.tabs_left = (int)wanted;
-        window->pending = 1;
+        gui_redraw.owe();
     }
 }
 
@@ -3067,7 +3040,7 @@ EMBED_INLINE int window_tabs_bar_press(const GuiWindowCtx *args)
     }
     if (hit == SCROLLBAR_THUMB)
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return 1;
     }
     const long long step =
@@ -3102,9 +3075,8 @@ EMBED_INLINE void window_tabs_bar_drag(const GuiWindowCtx *args)
 // the tip gone, as a press, a key, the pointer's leave or the focus's loss takes it
 EMBED_INLINE void window_tip_cleared(const GuiWindowCtx *args)
 {
-    args->window->pending =
-        EMBED_CALL(tip_pointer.point, TipPointCfg, .label = NULL, .time_ms = clock_milliseconds()) ||
-        args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(tip_pointer.point, TipPointCfg, .label = NULL, .time_ms = clock_milliseconds()));
 }
 
 static void window_press(const InputHandlerCfg *args)
@@ -3132,7 +3104,7 @@ static void window_press(const InputHandlerCfg *args)
         {
             EMBED_CALL(window_quick_chosen, GuiWindowCtx, .window = window, .choice = &choice);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     if (quick_hit == GUI_HIT_QUICK_BOX)
@@ -3142,26 +3114,26 @@ static void window_press(const InputHandlerCfg *args)
     if (quick_hit == GUI_HIT_QUICK_OUTSIDE)
     {
         EMBED_CALL(cli_quick.close, CliQuickCfg, .at = 0u);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     // a press off the rename box closes it; the press goes on to what is under it
     if (symbol_box->open &&
         !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .x = input->x, .y = input->y))
     {
         EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     if (remote_box->open &&
         !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .box = GUI_RENAME_REMOTE, .x = input->x, .y = input->y))
     {
         EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     if (words_box->open &&
         !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .box = GUI_RENAME_WORDS, .x = input->x, .y = input->y))
     {
         EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_WORDS);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     if (input->button == BUTTON_MIDDLE)
     {
@@ -3192,7 +3164,7 @@ static void window_press(const InputHandlerCfg *args)
     if (EMBED_CALL(gui_chrome.top_band, WindowChromeCfg, .frame = &window->frame, .palette = window->palette,
                    .x = input->x, .y = input->y, .time_ms = clock_milliseconds()))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         if (gui_chrome_menubar.state()->titles > 0u)
         {
             const Rect row = gui_chrome_menubar.state()->title[0].rect;
@@ -3409,7 +3381,7 @@ static void window_move(const InputHandlerCfg *args)
         if ((answer == WORK_CURSOR) || (answer == WORK_EDITED))
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == WORK_EDITED);
-            window->pending = 1;
+            gui_redraw.owe();
         }
         return;
     }
@@ -3439,15 +3411,15 @@ static void window_move(const InputHandlerCfg *args)
     const unsigned int chrome = EMBED_CALL(gui_chrome.move, WindowChromeCfg, .frame = &window->frame,
                                            .palette = window->palette, .menu_open = menus_levels() > 0u, .mark = mark,
                                            .x = args->input->x, .y = args->input->y, .time_ms = now_ms);
-    window->pending = ((chrome & WINDOW_CHROME_OWED) != 0u) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = ((chrome & WINDOW_CHROME_OWED) != 0u));
     if ((chrome & WINDOW_CHROME_SIDES) != 0u)
     {
         EMBED_CALL(window_sides_positioned, GuiWindowCtx, .window = window);
     }
     // the marks the pointer leaves on the menu bar's titles are the window's own
-    window->pending = EMBED_CALL(gui_chrome_menubar.move, WindowMenubarGlyphsFrameXCfg, .frame = &window->frame,
-                                 .x = args->input->x, .y = args->input->y) ||
-                      window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(gui_chrome_menubar.move, WindowMenubarGlyphsFrameXCfg, .frame = &window->frame,
+                                .x = args->input->x, .y = args->input->y));
     const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
     const int pane_moved =
         (table != NULL) &&
@@ -3471,7 +3443,7 @@ static void window_move(const InputHandlerCfg *args)
         EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = right,
                    .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window),
                    .frame = &window->frame, .x = args->input->x, .y = args->input->y);
-    window->pending = pane_moved || foot_moved || definitions_moved || right_moved || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = pane_moved || foot_moved || definitions_moved || right_moved);
     // the slider dragged goes to the part of the text it is over, as a press on the map does
     unsigned long long top = 0ULL;
     if (EMBED_CALL(gui_minimap_position_scale.drag, GuiMinimapPositionScaleCfg, .y = args->input->y, .top = &top))
@@ -3505,9 +3477,9 @@ static void window_move(const InputHandlerCfg *args)
         return;
     }
     // the tip follows the button the pointer is on, before the hit's own test, as the controls share one hit
-    window->pending = EMBED_CALL(window_tip_point, GuiWindowCtx, .window = window, .hit = &moved, .x = args->input->x,
-                                 .y = args->input->y) ||
-                      window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(window_tip_point, GuiWindowCtx, .window = window, .hit = &moved, .x = args->input->x,
+                                .y = args->input->y));
     // a pointer that moved on no cell and no row brings nothing new
     if ((moved.hit == gui_press.state()->moved.hit) && (moved.level == gui_press.state()->moved.level) &&
         (moved.index == gui_press.state()->moved.index) && (moved.row == gui_press.state()->moved.row) &&
@@ -3526,14 +3498,14 @@ static void window_move(const InputHandlerCfg *args)
     if (top_menu_tool != gui_chrome_record.state()->top_menu_tool_pointed)
     {
         EMBED_CALL(gui_chrome_set.top_tool_pointed, GuiChromeCfg, .value = top_menu_tool);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     // and so does the reader's toolbar's button. Its index is a button among the items, which an int counts
     const int reader_tool = (moved.hit == GUI_HIT_READER_TOOL) ? (int)moved.index : -1;
     if (reader_tool != window->reader_bar_pointed)
     {
         window->reader_bar_pointed = reader_tool;
-        window->pending = 1;
+        gui_redraw.owe();
     }
     // the menus mark the title or the row the pointer moved onto
     if (moved.hit == WINDOW_HIT_MENU_TITLE)
@@ -3574,7 +3546,7 @@ static void window_leave(const InputHandlerCfg *args)
     }
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
     EMBED_CALL(gui_chrome.leave, WindowChromeCfg, .frame_read = &window->frame, .time_ms = clock_milliseconds());
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 static void window_release(const InputHandlerCfg *args)
@@ -3596,11 +3568,11 @@ static void window_release(const InputHandlerCfg *args)
             EMBED_CALL(window_work.released, WorkCfg,
                        .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window), .frame = &window->frame,
                        .x = args->input->x, .y = args->input->y);
-            window->pending = 1;
+            gui_redraw.owe();
         }
         return;
     }
-    window->pending = window_bars.release() || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = window_bars.release());
     // a bead let go springs back where a press flattened it, on the side_menu, on the bar or on the tabs
     EMBED_CALL(gui_chrome.release, WindowChromeCfg, .frame_read = &window->frame, .buttons_more = &s_tab_buttons,
                .time_ms = clock_milliseconds());
@@ -3632,12 +3604,12 @@ static void window_release(const InputHandlerCfg *args)
     }
     if (EMBED_CALL(gui_minimap.drag_end, GuiMinimapCfg))
     {
-        window->pending = 1;
+        gui_redraw.owe();
     }
     if (gui_press.state()->column_drag != 0u)
     {
         EMBED_CALL(gui_press.column, GuiPressCfg, .column = 0u);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     if (gui_press.state()->dragging)
     {
@@ -3679,7 +3651,7 @@ EMBED_INLINE int window_input_keyed(const GuiWindowCtx *args)
         {
             const unsigned int answer =
                 EMBED_CALL(plugins_font.input_key, PluginsFontCfg, .kind = s_input_key_kinds[middle]);
-            args->window->pending = args->window->pending || (answer != 0u);
+            EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = (answer != 0u));
             return (answer & FONT_INPUT_TAKEN) != 0u;
         }
         if (order < 0)
@@ -3705,7 +3677,7 @@ EMBED_INLINE int window_input_typed(const GuiWindowCtx *args)
     }
     const unsigned int answer = EMBED_CALL(plugins_font.input_key, PluginsFontCfg,
                                            .kind = (byte == ' ') ? FONT_INPUT_SPACE : FONT_INPUT_TYPED, .byte = byte);
-    args->window->pending = args->window->pending || (answer != 0u);
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = (answer != 0u));
     return (answer & FONT_INPUT_TAKEN) != 0u;
 }
 
@@ -3738,7 +3710,7 @@ static void window_blur(const InputHandlerCfg *args)
     EMBED_CALL(gui_caret.blurred_set, GuiCaretCfg, .on = 1);
     // a chord's first stroke waits no longer
     gui_chord.clear();
-    args->window->pending = 1;
+    gui_redraw.owe();
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_menus_close, GuiWindowCtx, .window = args->window);
     // the changed tabs saved as the window loses the focus while auto save is on
@@ -3755,7 +3727,7 @@ static void window_focus(const InputHandlerCfg *args)
     EMBED_CALL(gui_caret.blurred_set, GuiCaretCfg, .on = 0);
     gui_caret.rest();
     gui_preferences_record.blurred();
-    args->window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The system's gesture for a menu. The open menus close first, and the menu of what is at the pointer opens there. No
@@ -3868,7 +3840,7 @@ void window_text(const InputHandlerCfg *args)
         EMBED_CALL(gui_rename.text, GuiRenameCfg, .box = GUI_RENAME_WORDS, .text = args->input->text,
                    .length = args->input->size))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     if (terminal_tabs_text(&(TerminalTabsCfg){.bytes = args->input->text, .length = args->input->size}))
@@ -3887,7 +3859,7 @@ void window_text(const InputHandlerCfg *args)
     }
     if (answer != 0)
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // the displayed pane's field, the side's, the foot's, the right's or the Definitions pane's, takes the text while
@@ -3909,7 +3881,7 @@ void window_text(const InputHandlerCfg *args)
                    .pane_number = GUI_PANE_DEFINITIONS, .text = args->input->text, .length = args->input->size,
                    .root = command_line_root()))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // the input of the fonts that is on takes the text that goes to the view
@@ -3977,7 +3949,7 @@ void gui_window_input(const GuiWindowInputTypeCfg *args)
 static void window_preferences_input_called(const GuiWindowInputTypeCfg *args)
 {
     // the main window draws its border again as the focus goes to Preferences
-    args->window->pending = (args->input->type == INPUT_FOCUS) || args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = (args->input->type == INPUT_FOCUS));
     EMBED_CALL(gui_preferences.input, WindowPreferencesViewCfg, .input = args->input);
 }
 
@@ -3996,7 +3968,7 @@ static void window_notebook_follow(const GuiWindowCtx *args)
     cli_notebook_commands_width(window->frame.width);
     if (EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL))
     {
-        window->pending = 1;
+        gui_redraw.owe();
     }
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const int modeled =
@@ -4009,12 +3981,12 @@ static void window_notebook_follow(const GuiWindowCtx *args)
         gui_notebook_show(key);
         EMBED_CALL(window_work.open, WorkCfg, .work = &args->window->work, .table = gui_notebook_work_table(),
                    .frame = &window->frame);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     else if (!modeled && shown)
     {
         EMBED_CALL(window_work.close, WorkCfg, .work = &args->window->work, .frame = &window->frame);
-        window->pending = 1;
+        gui_redraw.owe();
     }
 }
 
@@ -4028,9 +4000,9 @@ static void window_hand_track(const GuiWindowCtx *args)
     const unsigned int shape = args->on ? EMBED_CALL(window_pointer_shape, GuiWindowCtx, .window_read = args->window,
                                                      .x = args->x, .y = args->y)
                                         : POINTER_ARROW;
-    args->window->pending = EMBED_CALL(gui_hands.track, GuiHandsCfg, .hand = args->hand, .x = args->x, .y = args->y,
-                                       .shape = shape, .on = args->on) ||
-                            args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(gui_hands.track, GuiHandsCfg, .hand = args->hand, .x = args->x, .y = args->y,
+                                .shape = shape, .on = args->on));
 }
 
 // Find the row of `table_read` in the pane `at` whose text is `name`. Put its rectangle into `rect_out` and return 1.
@@ -4063,7 +4035,7 @@ EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
         {
             EMBED_CALL(gui_pane_record.scroll_set, GuiPaneCfg, .pane_number = pane_number, .scroll_rows = row);
             rect = gui_pane.row_rect(&each);
-            window->pending = 1;
+            gui_redraw.owe();
         }
         *args->rect_out = rect;
         return 1;
@@ -4230,7 +4202,7 @@ static int window_pointer_drive(const GuiWindowCtx *args)
     EMBED_CALL(gui_hands.verb, GuiHandsCfg, .hand = hand, .pointed = pointed);
     if (pointed->verb == CLI_DOOR_POINTER_OFF)
     {
-        window->pending = window->pending || (hand != 0u);
+        EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = (hand != 0u));
         return 1;
     }
     Rect rect = {0, 0, 0, 0};
@@ -4241,7 +4213,8 @@ static int window_pointer_drive(const GuiWindowCtx *args)
         return 0;
     }
     // a glide owes a frame for its first step
-    window->pending = window->pending || ((pointed->verb == CLI_DOOR_POINTER_TO) && (pointed->speed != 0u));
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = ((pointed->verb == CLI_DOOR_POINTER_TO) && (pointed->speed != 0u)));
     return EMBED_CALL(gui_hands.drive, GuiHandsCfg, .hand = hand, .pointed = pointed, .x = window->pointer.x,
                       .y = window->pointer.y, .to_x = rect.x + (rect.width / 2), .to_y = rect.y + (rect.height / 2));
 }
@@ -4316,7 +4289,7 @@ static void window_question_shown(const GuiWindowCtx *args)
     {
         EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .box = GUI_RENAME_WORDS, .text = NULL, .label = question->label,
                    .hint = question->hint);
-        args->window->pending = 1;
+        gui_redraw.owe();
     }
 }
 
@@ -4706,7 +4679,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
         EMBED_CALL(window_work.open, WorkCfg, .work = &args->window->work, .table = s_over[over](),
                    .frame = &window->frame);
     }
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The frame laid out again at the zoom and the palette, with the system's scale and the window's size kept. A color or
@@ -4716,7 +4689,7 @@ EMBED_INLINE void window_preferences_layout(const GuiWindowCtx *args)
     WindowWindow *window = args->window;
     (void)EMBED_CALL(gui_window_width.resize, GuiWindowWidthCfg, .window = window, .width = window->frame.width,
                      .height = window->frame.height, .system_scale = window->system_scale);
-    window->pending = 1;
+    gui_redraw.owe();
     EMBED_CALL(gui_preferences.layout, WindowPreferencesViewCfg);
 }
 
@@ -4734,7 +4707,7 @@ static void window_settings_layout(const GuiWindowCtx *args)
     {
         window_preferences_layout(args);
     }
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // Preferences' window opens where it is not open, and closes where it is open
@@ -5086,7 +5059,7 @@ static void window_margin_step(const GuiWindowCtx *args)
     {
         EMBED_CALL(gui_editor_set.margin, GuiEditorSetCfg, .value = width);
     }
-    args->window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The file that ORIOR_FILE names, opened in `window` as it starts. Open in New Window starts the window with it
@@ -5153,7 +5126,7 @@ static void window_trust_answered(const GuiWindowCtx *args)
     notice_post(&(NoticesCfg){.text = (answer.button == 0u) ? command_line_message("window-notice.trusted")
                                                             : command_line_message("window-notice.not-trusted"),
                               .failed = 0});
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // A script plugin's question of a right asked in the dialog: Allow or Do not allow. The window asks only while no
@@ -5207,7 +5180,7 @@ static void window_rights_answered(const GuiWindowCtx *args)
                                                                 : CLI_SCRIPTS_REFUSED;
     EMBED_CALL(cli_scripts_question_table.answered, CliScriptsQuestionCfg, .answer = given);
     EMBED_CALL(gui_preferences.rights_read, WindowPreferencesViewCfg);
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // A script plugin's open, taken where one waits: the file opened in the editor at the place that the plugin named
@@ -5221,7 +5194,7 @@ static void window_plugin_opened(const GuiWindowCtx *args)
         return;
     }
     EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = path, .place = &place);
-    args->window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The keys, the start and the step of the window, and the frame that it draws.
@@ -5264,7 +5237,7 @@ static void window_key_take(const GuiWindowCtx *args)
                    .choice_out = &choice))
     {
         EMBED_CALL(window_quick_chosen, GuiWindowCtx, .window = window, .choice = &choice);
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // the rename box takes every key while it is open
@@ -5279,7 +5252,7 @@ static void window_key_take(const GuiWindowCtx *args)
         {
             EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // The box of a command's words takes every key while it is open. Enter closes it and runs the command with the
@@ -5317,7 +5290,7 @@ static void window_key_take(const GuiWindowCtx *args)
                 EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
             }
         }
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // the box of the far tree takes every key while it is open, and Enter opens the tree that it names
@@ -5332,7 +5305,7 @@ static void window_key_take(const GuiWindowCtx *args)
         {
             EMBED_CALL(gui_rename.close, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
         }
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // The first stroke of a chord waits for the next, as Ctrl+K of Ctrl+K V. The next stroke joins it after a space,
@@ -5343,7 +5316,7 @@ static void window_key_take(const GuiWindowCtx *args)
         char joined[2u * GUI_WINDOW_CHORD];
         const int joins =
             EMBED_CALL(gui_chord.join, GuiChordCfg, .name = name, .joined = joined, .capacity = sizeof(joined));
-        window->pending = 1;
+        gui_redraw.owe();
         if (joins)
         {
             EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = joined, .keyed = args->keyed);
@@ -5358,7 +5331,7 @@ static void window_key_take(const GuiWindowCtx *args)
         menus_chord_first(&(MenusCfg){.name = name}))
     {
         EMBED_CALL(gui_chord.wait, GuiChordCfg, .name = name);
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     const int menu_key = (menus_levels() == 0u) && !args->on &&
@@ -5420,7 +5393,7 @@ static void window_key_take(const GuiWindowCtx *args)
     if (notebook &&
         EMBED_CALL(cli_notebook_edit_key.key, CliNotebookEditKeyCfg, .key = gui_notebook_shown(), .pressed = name))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     if (notebook && EMBED_CALL(window_keyed_run, GuiWindowCtx, .window = window, .name = name, .keyed = args->keyed))
@@ -5438,7 +5411,7 @@ static void window_key_take(const GuiWindowCtx *args)
     }
     if (answer != 0)
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // the reference peek takes its keys while it is open on the view displayed, ahead of the panes
@@ -5453,7 +5426,7 @@ static void window_key_take(const GuiWindowCtx *args)
         }
         if (peeked != GUI_REFERENCE_PEEK_NONE)
         {
-            window->pending = 1;
+            gui_redraw.owe();
             return;
         }
     }
@@ -5479,7 +5452,7 @@ static void window_key_take(const GuiWindowCtx *args)
                    .pane_number = GUI_PANE_DEFINITIONS, .name = name, .root = command_line_root(),
                    .save_all = window_save_all, .command_run = window_pane_command, .context = window))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     // the notebook tried the catalog above
@@ -5499,13 +5472,13 @@ static void window_key_take(const GuiWindowCtx *args)
     // the change peek takes Escape while it is, ahead of the panels
     if (EMBED_CALL(gui_change_peek.key, GuiChangePeekCfg, .name = name))
     {
-        window->pending = 1;
+        gui_redraw.owe();
         return;
     }
     if (servers_panels_key(&(ServersPanelsCfg){.name = name}))
     {
         EMBED_CALL(window_panels_take, GuiWindowCtx, .window = window);
-        window->pending = 1;
+        gui_redraw.owe();
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
         return;
     }
@@ -5598,8 +5571,7 @@ EMBED_INLINE void window_group_read(const GuiWindowCtx *args)
 
 static void window_ground_step(const GuiWindowCtx *args)
 {
-    WindowWindow *const window = args->window;
-    window->pending = EMBED_CALL(gui_chrome.ground_shown, WindowChromeCfg) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(gui_chrome.ground_shown, WindowChromeCfg));
     EMBED_CALL(gui_preferences.shown, WindowPreferencesViewCfg);
     EMBED_CALL(gui_dialog_window.shown, DialogWindowCfg);
 }
@@ -5693,7 +5665,7 @@ static void window_start_called(const GuiWindowCfg *args)
     {
         EMBED_CALL(wordmark_still_table.tree_read, WordmarkStillCfg);
     }
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 void gui_window_start(const GuiWindowCfg *args)
@@ -5720,10 +5692,10 @@ static void window_step_called(const GuiWindowCfg *args)
     // each command owes the frame that window_command_named gives it
     (void)reach_take(&(ReachCfg){.run = window_command_asked});
     gui_hands.glide();
-    window->pending = cli_door_commands_step() || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = cli_door_commands_step());
     if (cli_scripts_marks_step())
     {
-        window->pending = 1;
+        gui_redraw.owe();
     }
     if (servers_problems_step())
     {
@@ -5731,19 +5703,19 @@ static void window_step_called(const GuiWindowCfg *args)
         const unsigned int marks = gui_chrome_record.state()->side_menu.marks_error & ~problems;
         EMBED_CALL(gui_chrome_set.tools_error, GuiChromeCfg,
                    .value = marks | ((servers_problems_counts().errors != 0u) ? problems : 0u));
-        window->pending = 1;
+        gui_redraw.owe();
     }
     if (servers_panels_step())
     {
         EMBED_CALL(window_panels_take, GuiWindowCtx, .window = window);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     if (terminal_tabs_step())
     {
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
     }
     EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
-    window->pending = notices_step() || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = notices_step());
     if (menus_rest())
     {
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
@@ -5759,11 +5731,11 @@ static void window_step_called(const GuiWindowCfg *args)
         if (window->recolored)
         {
             EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW, .on = 1);
-            window->pending = 1;
+            gui_redraw.owe();
         }
     }
     // a run of tests reported on its own thread: the pane drawn anew
-    window->pending = EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u));
     const unsigned long long now_ms = clock_milliseconds();
     // the query runs listed and the opened live runs read on their beats, and the side_menu's Runs mark goes with them
     if (EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
@@ -5781,13 +5753,13 @@ static void window_step_called(const GuiWindowCfg *args)
                    .value = (side_menu->marks_signal & ~runs) | ((live != 0u) ? runs : 0u));
         EMBED_CALL(gui_chrome_set.tools_error, GuiChromeCfg,
                    .value = (side_menu->marks_error & ~runs) | (((live != 0u) && (panicked != 0u)) ? runs : 0u));
-        window->pending = 1;
+        gui_redraw.owe();
     }
     // the explorer's folders listed again as the watch reports entries that came and went
     if (cli_files_explorer_changed())
     {
         cli_files_explorer_refresh();
-        window->pending = 1;
+        gui_redraw.owe();
     }
     // In the remote mode a far file's text that came opens its view. A save that the far imp refused goes out as a
     // failure's notice
@@ -5805,30 +5777,30 @@ static void window_step_called(const GuiWindowCfg *args)
         {
             notice_post(&(NoticesCfg){.text = refused, .failed = 1});
         }
-        window->pending = 1;
+        gui_redraw.owe();
     }
     // The Search pane's query runs as its rest passes, or as the watch marks what it found stale. The Git pane's graph
     // and the Changes read again the same way while each is in sight
-    window->pending =
-        EMBED_CALL(cli_search_pane.step, CliSearchPaneCfg, .root = command_line_root(), .now_ms = now_ms) ||
-        window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(cli_search_pane.step, CliSearchPaneCfg, .root = command_line_root(), .now_ms = now_ms));
     // the quick open's rows asked for again while the read of the tree runs
-    window->pending = EMBED_CALL(cli_quick.again, CliQuickCfg, .now_ms = now_ms) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(cli_quick.again, CliQuickCfg, .now_ms = now_ms));
     // A statement that the Database pane ran on its thread adopted as it ends. Its grid then opens over the editor. The
     // grid reads the rows the view reaches
-    window->pending = EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .now_ms = now_ms) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .now_ms = now_ms));
     static int s_db_running;
     const int db_running = EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u);
     if (s_db_running && !db_running)
     {
         EMBED_CALL(window_work.open, WorkCfg, .work = &args->window->work, .table = gui_dbgrid_work_table(),
                    .frame = &window->frame);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     s_db_running = db_running;
-    window->pending = EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = now_ms) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = now_ms));
     // Git Blame follows the displayed view
-    window->pending = cli_line_history_step() || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = cli_line_history_step());
     EMBED_CALL(gui_editor_set.history, GuiEditorSetCfg, .history = cli_line_history());
     // the displayed file's path, which the editor's rows read their breakpoints by
     static char s_editor_path[PATH_MAX_LEN];
@@ -5839,14 +5811,14 @@ static void window_step_called(const GuiWindowCfg *args)
                            ? s_editor_path
                            : NULL);
     EMBED_CALL(window_margin_step, GuiWindowCtx, .window = window);
-    window->pending = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = command_line_root(), .now_ms = now_ms,
-                                 .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                                  .table_read = gui_git_pane_table())) ||
-                      window->pending;
-    window->pending = EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = command_line_root(),
-                                 .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                                  .table_read = gui_changes_pane_table())) ||
-                      window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = command_line_root(), .now_ms = now_ms,
+                                .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
+                                                 .table_read = gui_git_pane_table())));
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = command_line_root(),
+                                .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
+                                                 .table_read = gui_changes_pane_table())));
     // a picker that ended runs its command, whose result shows as that of any command
     if (cli_project_commands_step())
     {
@@ -5879,28 +5851,29 @@ static void window_step_called(const GuiWindowCfg *args)
                        .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
                        .frame = &window->frame);
         }
-        window->pending = 1;
+        gui_redraw.owe();
     }
     // the Profile pane's reports read as the profile run writes them
-    window->pending = EMBED_CALL(cli_profile_pane.step, CliProfilePaneCfg, .now_ms = now_ms) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(cli_profile_pane.step, CliProfilePaneCfg, .now_ms = now_ms));
     // the Review pane's pull request comments taken as a read or an act ends
     EMBED_CALL(window_comments_step, GuiWindowCtx, .window = window);
     // the Containers pane's list taken as a read or an act ends
-    window->pending = EMBED_CALL(cli_containers_pane.step, CliContainersPaneCfg, .kind = 0u) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(cli_containers_pane.step, CliContainersPaneCfg, .kind = 0u));
     // the Debug pane's events read as its sessions' adapters report them
-    window->pending =
-        EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = command_line_root(), .now_ms = now_ms) ||
-        window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = command_line_root(), .now_ms = now_ms));
     // a session of Debug File with Its C followed until it reports its process, then its native code attached
     if (cli_debug_commands_step())
     {
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
     }
     // the Comms pane listed again as the comms layer moves while in sight, and a send's answer taken in
-    window->pending = EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
-                                 .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                                         .table_read = gui_comms_pane_table())) ||
-                      window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
+                                .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
+                                                        .table_read = gui_comms_pane_table())));
     // the split laid out again where the views of its halves moved
     EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
     // the definitions read again where the word under the cursor moved
@@ -5932,7 +5905,7 @@ static void window_step_called(const GuiWindowCfg *args)
                 EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
             }
             EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
-            window->pending = 1;
+            gui_redraw.owe();
         }
         // a step that moved the items draws the preview's rectangle alone, as a change of the frame
         if (EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
@@ -5945,7 +5918,7 @@ static void window_step_called(const GuiWindowCfg *args)
             }
             if (!floats)
             {
-                EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.preview);
+                EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = window->frame.preview);
             }
         }
     }
@@ -5954,14 +5927,15 @@ static void window_step_called(const GuiWindowCfg *args)
     // it
     if (gui_memory.read())
     {
-        EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.status);
+        EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = window->frame.status);
     }
     // The overseer's tick on this, the main thread. The tick reads each process that it watches and applies its
     // limits. A changed state draws the dots again. Each half blink also draws them while a dot blinks
     const int overseen =
         EMBED_CALL(cli_overseer.tick, CliOverseerCfg, .now_ms = now_ms, .telemetry = cli_door_commands_telemetry());
     const unsigned long long blink = now_ms / CLI_OVERSEER_BLINK_MS;
-    window->pending = overseen || ((blink != window->dots_blink) && cli_overseer_blinking()) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = overseen || ((blink != window->dots_blink) && cli_overseer_blinking()));
     window->dots_blink = blink;
     // the free pages go back on a tick that runs for another reason
     EMBED_CALL(gui_memory.release, GuiMemoryCfg, .now_ms = now_ms);
@@ -5985,10 +5959,10 @@ EMBED_INLINE void window_view_begun(const GuiWindowCtx *args)
     Raster *const raster = args->window->raster;
     EMBED_CALL(window_tabs_follow, GuiWindowCtx, .window = args->window);
     // the tabs' beads bake one a frame, and the window owes a frame while any waits
-    args->window->pending =
-        (EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .raster = raster, .palette = palette,
-                    .frame = frame, .buttons = &s_tab_buttons, .time_ms = clock_milliseconds()) != 0u) ||
-        args->window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on =
+                   (EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .raster = raster, .palette = palette,
+                               .frame = frame, .buttons = &s_tab_buttons, .time_ms = clock_milliseconds()) != 0u));
     // The ink of the caret's blink, before the editor draws. The other cursors' carets take it with the text, and the
     // view's own caret takes it last
     gui_caret.take();
@@ -6012,14 +5986,7 @@ static void window_draw_called(const GuiWindowCfg *args)
     // outside it
     const Rect clip = raster->clip;
     const int clipped = (clip.width > 0) && (clip.height > 0);
-    args->window->pending = 0;
-    if (!clipped)
-    {
-        // a whole frame draws every change
-        args->window->caret_alone = 0;
-        args->window->busy_alone = 0;
-        args->window->damage = (Rect){0, 0, 0, 0};
-    }
+    EMBED_CALL(gui_redraw.drawn, GuiRedrawCfg, .whole = !clipped);
     if (raster->pixels == NULL)
     {
         return;
@@ -6039,7 +6006,7 @@ static void window_draw_called(const GuiWindowCfg *args)
     if (EMBED_CALL(window_parts_draw, GuiWindowCtx, .window_read = args->window, .top_tools = s_top_menu_tools,
                    .time_ms = now_ms))
     {
-        args->window->caret_alone = 0;
+        gui_redraw.caret_drawn();
     }
 }
 
@@ -6055,8 +6022,7 @@ static Rect window_damage_draw_called(const GuiWindowCfg *args)
     WindowWindow *const window = args->window;
     Raster *const back = window->raster;
     Raster *const displayed = (window->displayed != NULL) ? window->displayed : back;
-    const Rect damage = window->damage;
-    window->damage = (Rect){0, 0, 0, 0};
+    const Rect damage = gui_redraw.damage_take();
     if (displayed->pixels == NULL)
     {
         return (Rect){0, 0, 0, 0};
@@ -6107,15 +6073,15 @@ unsigned int gui_window_hit(const GuiWindowInputCfg *args)
 // went owes a frame. A caller that changed a panel displayed owes the frame itself.
 static void window_panels_take(const GuiWindowCtx *args)
 {
-    WindowWindow *const window = args->window;
     const int hovered = EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL;
     const int suggested = EMBED_CALL(gui_suggest.shown, GuiSuggestCfg) != NULL;
     const int signature_displayed = EMBED_CALL(gui_signature.shown, GuiSignatureCfg) != NULL;
     const int hover_displayed = EMBED_CALL(gui_hover.take, GuiHoverCfg);
     const int suggest_displayed = EMBED_CALL(gui_suggest.take, GuiSuggestCfg);
     const int signature_shown = EMBED_CALL(gui_signature.take, GuiSignatureCfg);
-    window->pending = (hover_displayed != hovered) || (suggest_displayed != suggested) ||
-                      (signature_shown != signature_displayed) || window->pending;
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = (hover_displayed != hovered) || (suggest_displayed != suggested) ||
+                     (signature_shown != signature_displayed));
 }
 
 // Every panel over the editor hidden. Where no panel shows, nothing changes and the window owes no frame
@@ -6143,14 +6109,14 @@ static void window_editing(const GuiWindowCtx *args)
                       view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) &&
                       (EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = path) == CLI_PREVIEW_PDF);
     EMBED_CALL(window_autohide, GuiWindowCtx, .window = args->window, .on = gui_caret.state()->editing && !pages);
-    args->window->pending = 1;
+    gui_redraw.owe();
 }
 
 // the menus open positioned again where they now are, a frame owed
 static void window_menus_positioned(const GuiWindowCtx *args)
 {
     EMBED_CALL(gui_chrome_menubar.menus_layout, WindowMenubarBarCfg, .frame = &args->window->frame);
-    args->window->pending = 1;
+    gui_redraw.owe();
 }
 
 // another view displayed, or none: the panels hidden, its frame built, the editor let go of the keys where none is, the
@@ -6249,7 +6215,7 @@ static void window_saved_done(WindowWindow *window)
     if (cli_save_commands_saved_taken())
     {
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_SAVED);
-        window->pending = 1;
+        gui_redraw.owe();
     }
 }
 
@@ -6417,7 +6383,7 @@ static void window_panes_follow(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_definitions_shown, GuiWindowCtx, .window = window, .on = now.definitions);
     }
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The pane of the tool `at` shown in the part where the tool docks, or away where it shows
@@ -6486,7 +6452,7 @@ static void window_reader_menus_read(const GuiWindowCtx *args)
     if (changed && (window->frame.width != 0u))
     {
         EMBED_CALL(gui_chrome_menubar.titles_layout, WindowMenubarBarCfg, .frame = &window->frame);
-        window->pending = 1;
+        gui_redraw.owe();
     }
     EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
 }
@@ -6510,7 +6476,7 @@ static void window_reader_bar_follow(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     }
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
@@ -6684,7 +6650,7 @@ static void window_theme_wish_done(const GuiWindowCtx *args)
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
     }
     EMBED_CALL(gui_chrome_set.stages_stale, GuiChromeCfg, .on = wish.scheme || gui_chrome_record.state()->stages_stale);
-    window->pending = 1;
+    gui_redraw.owe();
 }
 
 // the themes read from the settings as the window starts, with the palette of the theme and of the scheme
@@ -6725,7 +6691,7 @@ static void window_plugin_chrome(const GuiWindowCtx *args)
     {
         return;
     }
-    window->pending = 1;
+    gui_redraw.owe();
     if (EMBED_CALL(gui_palette.accent_set, GuiPaletteCfg, .accent = accent))
     {
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
@@ -6742,7 +6708,7 @@ static void window_plugin_panels(const GuiWindowCtx *args)
     {
         return;
     }
-    window->pending = 1;
+    gui_redraw.owe();
     for (unsigned int at = 0u; ((changes & CLI_SCRIPTS_PANELS_CAME) != 0u) && (at < cli_view_tools_count); at += 1u)
     {
         // the tools are fewer than an int counts

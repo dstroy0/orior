@@ -1385,11 +1385,11 @@ static unsigned int caret_ink_at(unsigned long long now_ms)
 // 1 where the window's tick at the moment `now_ms` owes a frame, with none owed before it
 static int tick_owes_at(unsigned long long now_ms)
 {
-    s_window.pending = 0;
+    EMBED_CALL(gui_redraw.drawn, GuiRedrawCfg, .whole = 0);
     test_clock_set(now_ms);
     EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = &s_window);
     test_clock_set(GUI_TEST_CLOCK_MACHINE);
-    return s_window.pending;
+    return gui_redraw.state()->pending;
 }
 
 // A key shows the caret through the input rest. Then the caret blinks: it shows for the first half of each blink and
@@ -2449,17 +2449,18 @@ static void redraws_checked(void)
                                 : ((source < GUI_WINDOW_WAKES) && (gui_window_wake_names[source] != NULL)),
               "the deadline that set the wait is named, and none where the window waits on nothing");
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
-    s_window.damage = (Rect){10, 10, 50, 40};
+    (void)gui_redraw.damage_take();
+    EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = (Rect){10, 10, 50, 40});
     const Rect redrawn = EMBED_CALL(gui_window_table.damage_draw, GuiWindowCfg, .window = &s_window);
     cli_check((redrawn.x == 10) && (redrawn.y == 10) && (redrawn.width == 50) && (redrawn.height == 40) &&
-                  EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = s_window.damage),
+                  EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = gui_redraw.state()->damage),
               "the changes are drawn again where they are, and paid");
     const Rect none = EMBED_CALL(gui_window_table.damage_draw, GuiWindowCfg, .window = &s_window);
     cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = none),
               "with no changes nothing is drawn again");
-    s_window.busy_alone = 1;
+    EMBED_CALL(gui_redraw.alone, GuiRedrawCfg, .busy = 1);
     (void)EMBED_CALL(gui_window_table.busy_draw, GuiWindowCfg, .window = &s_window);
-    cli_check(!s_window.busy_alone, "the busy circle's step is paid as it is drawn again");
+    cli_check(!gui_redraw.state()->busy_alone, "the busy circle's step is paid as it is drawn again");
 
     const unsigned long long now_ms = clock_milliseconds();
     const unsigned long long sent_ms = now_ms - 20000ULL;
@@ -2474,7 +2475,7 @@ static void redraws_checked(void)
                .time_ms = sent_ms + 10000ULL);
     EMBED_CALL(gui_window_autohide.autohide_layout, GuiWindowAutohideCfg, .window = &s_window, .time_ms = now_ms);
     cli_check((gui_chrome_record.state()->stage == NULL) && (gui_chrome_record.state()->stages.count == 0u) &&
-                  s_window.pending,
+                  gui_redraw.state()->pending,
               "at rest no stage is located and a frame is owed");
     stepped();
 }
@@ -3357,7 +3358,7 @@ static void cursors_checked(void)
     }
     cli_check(!owed, "with the caret already hidden, the blink owes no frame");
     (void)caret_ink_at(gui_caret.state()->blink_start_ms);
-    cli_check(tick_owes_at(hidden_ms) && !s_window.caret_alone,
+    cli_check(tick_owes_at(hidden_ms) && !gui_redraw.state()->caret_alone,
               "a flip of the blink with other cursors owes the frame whole, so that their carets blink too");
     // The keys join one step, as keys within VIEW_JOINED milliseconds do at one cursor. A save between them can take
     // longer than that, and so the one save comes after the last key
@@ -5078,13 +5079,13 @@ static void hover_checked(void)
     const int y = word.y + (word.height / 2);
     // the pointer comes onto the text first, so that the moves after it go from cell to cell over it
     moved(x - (word.width * 8), y);
-    s_window.pending = 0;
+    EMBED_CALL(gui_redraw.drawn, GuiRedrawCfg, .whole = 0);
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = MOVED_INPUT(x - (word.width * 7), y));
-    cli_check(!s_window.pending,
+    cli_check(!gui_redraw.state()->pending,
               "a pointer moved onto another cell of the text, with no panel displayed, owes no frame");
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window, .input = MOVED_INPUT(x, y));
-    cli_check(!s_window.pending, "nor does one moved onto the word's cell");
+    cli_check(!gui_redraw.state()->pending, "nor does one moved onto the word's cell");
     stepped();
     unsigned int waits = 0u;
     while ((EMBED_CALL(gui_hover.shown, GuiHoverCfg) == NULL) && (waits < 200u))
@@ -5136,10 +5137,10 @@ static void hover_checked(void)
     cli_check((EMBED_CALL(gui_hover.shown, GuiHoverCfg) != NULL) &&
                   (EMBED_CALL(gui_hover.held, GuiHoverCfg)->line == 3ULL),
               "the pointer at rest on area brings the tree's hover of it, landed from a worker");
-    s_window.pending = 0;
+    EMBED_CALL(gui_redraw.drawn, GuiRedrawCfg, .whole = 0);
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = MOVED_INPUT(x + word.width, y));
-    cli_check(!s_window.pending, "a pointer moved within the hover's word owes no frame");
+    cli_check(!gui_redraw.state()->pending, "a pointer moved within the hover's word owes no frame");
     // Show or Focus Hover asks the same hover at the cursor, with the pointer away from the text
     key_pressed("Escape");
     moved(0, 0);
