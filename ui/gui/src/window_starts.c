@@ -3,8 +3,11 @@
 // window_starts.c: what the window reads back from the last session as it starts (window_starts.h)
 #include "window_starts.h"
 #include "gui_chrome.h"
+#include "window_file_opens.h"
 #include "window_frame.h"
 #include "window_own.h"
+#include "window_pane_events.h"
+#include "window_starts.h"
 #include "wordmark.h"
 
 // What the name does in this session: it is on the first start in it, and goes home on any start after. The session on
@@ -68,5 +71,33 @@ void window_group_read(const GuiWindowCtx *args)
             (void)EMBED_CALL(gui_chrome_sides.follow, SidesCfg, .still = 1, .time_ms = clock_milliseconds());
         }
     }
-    EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_DISPLAYED);
+    EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window_own_read(), .event = GUI_PANE_DISPLAYED);
+}
+
+void window_modules_begin(const WindowModulesCfg *args)
+{
+    cli_macro_commands_read(args->entries);
+    EMBED_CALL(cli_view_layout.status_read, CliViewLayoutCfg, .entries = args->entries);
+    cli_project_commands_begin(args->woken);
+    cli_project_commands_mounted();
+    EMBED_CALL(cli_tests_pane.begin, CliTestsPaneCfg, .woken = args->woken, .entries = args->entries);
+    EMBED_CALL(cli_runs_pane.begin, CliRunsPaneCfg, .woken = args->woken);
+    EMBED_CALL(cli_search_pane.begin, CliSearchPaneCfg, .woken = args->woken, .entries = args->entries);
+    EMBED_CALL(cli_git_log.begin, CliGitLogCfg, .woken = args->woken, .entries = args->entries);
+    EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = args->woken);
+    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .file_reread = window_file_reread);
+    EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = args->entries);
+    EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = args->entries);
+    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = args->woken);
+    EMBED_CALL(debug_pane_view.begin, DebugPaneViewCfg, .root = args->root, .woken = args->woken);
+    EMBED_CALL(cli_profile_pane.begin, CliProfilePaneCfg, .woken = args->woken);
+    EMBED_CALL(cli_containers_pane.begin, CliContainersPaneCfg, .woken = args->woken);
+    EMBED_CALL(comms_pane.begin, CommsPaneCfg, .woken = args->woken);
+    EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
+    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = args->root, .entries = args->entries);
+    EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = args->root, .entries = args->entries);
+    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = args->root, .entries = args->entries);
+    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = args->root, .entries = args->entries);
+    EMBED_CALL(cli_forge_comments.begin, CliForgeCommentsCfg, .woken = args->woken);
+    EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = args->entries);
 }

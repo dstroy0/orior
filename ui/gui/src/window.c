@@ -35,6 +35,8 @@
 #include "window_menu_choices.h"
 #include "window_menu_gesture.h"
 #include "window_moves.h"
+#include "window_own.h"
+#include "window_pane_events.h"
 #include "window_presses.h"
 #include "window_scrolls.h"
 #include "window_setting_values.h"
@@ -65,7 +67,6 @@ static void window_definitions_follow(const GuiWindowCtx *args);
 static void window_definitions_shown(const GuiWindowCtx *args);
 static void window_split_follow(const GuiWindowCtx *args);
 static void window_frames_taken(void);
-static void window_pane_read_event(const GuiWindowCtx *args);
 static void window_autohide(const GuiWindowCtx *args);
 static void window_terminal(const GuiWindowCtx *args);
 static void window_side(const GuiWindowCtx *args);
@@ -300,7 +301,7 @@ static void window_definitions_shown(const GuiWindowCtx *args)
     }
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window_read = window);
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS);
-    EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+    EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window, .event = GUI_PANE_DISPLAYED);
     gui_redraw.owe();
 }
 
@@ -311,54 +312,6 @@ static void window_frames_taken(void)
     if (s_window != NULL)
     {
         EMBED_CALL(gui_frames.taken, GuiFramesCfg, .split = s_window->frame.split.width > 0);
-    }
-}
-
-// The data of each pane in sight read anew on `event`, one of the pane's events, for the tree and the view displayed.
-// The floated tool's pane is in sight in its own window. A pane's table reads on the events that change its data and
-// no other. With `on` 1 only the tokens changed and the text did not. Then the changes against the last commit stay as
-// the last read left them
-static void window_pane_read_event(const GuiWindowCtx *args)
-{
-    const GuiPaneTable *const tables[5] = {
-        EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
-        EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window),
-        EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window), window_floated_table(),
-        EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = args->window)};
-    const int displayed = editor_view_displayed();
-    // the view displayed is among the views: its key and path copied out of the views table
-    char displayed_key[NAME_MAX_LEN];
-    char displayed_path[PATH_MAX_LEN];
-    const int named = (displayed >= 0) &&
-                      editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_key}) &&
-                      view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
-    const char *const key = named ? displayed_key : NULL;
-    const char *const path = named ? displayed_path : NULL;
-    for (unsigned int at = 0u; at < sizeof(tables) / sizeof(tables[0]); at += 1u)
-    {
-        if (tables[at] == NULL)
-        {
-            continue;
-        }
-        EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = tables[at], .event = args->event, .root = command_line_root(),
-                   .key = key, .path = path);
-    }
-    // the view displayed or saved: its changes against the last commit, which the gutter marks, and its crumbs at the
-    // cursor
-    if ((args->event == GUI_PANE_VIEW) || (args->event == GUI_PANE_SAVED))
-    {
-        Position cursor = {0ULL, 0ULL};
-        if (key != NULL)
-        {
-            (void)view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor, .anchor = NULL});
-        }
-        if (!args->on && (key != NULL) && (path != NULL))
-        {
-            // A worker reads the file as the last commit has it from git, and stores it beside the text. The gutter's
-            // marks and the change peek use it
-            cli_git_head_later(&(CliGitRootPathKeyCfg){.root = command_line_root(), .path = path, .key = key});
-        }
-        EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = key, .path = path, .line = cursor.line);
     }
 }
 
@@ -490,7 +443,7 @@ static void window_side(const GuiWindowCtx *args)
 // pane's data reads as it shows
 static void window_sides_positioned(const GuiWindowCtx *args)
 {
-    EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = args->window, .event = GUI_PANE_DISPLAYED);
+    EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = args->window, .event = GUI_PANE_DISPLAYED);
     EMBED_CALL(window_side, GuiWindowCtx, .window = args->window);
 }
 
@@ -660,28 +613,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
                .on = EMBED_CALL(busy_running.tick, BusyRunningCfg, .now_ms = clock_milliseconds()));
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(tip_time.tick, TipCfg, .time_ms = now_ms));
-    // The caret where its ink changed, and the circle where its stage changed. Where nothing else owes a frame, each
-    // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
-    // view does not draw. A caret under the circle owes the frame whole, as neither knows where the other lies
-    const int caret_changed = !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
-                              (gui_caret.ink() != gui_caret.state()->color);
-    const Busy *const busy = EMBED_CALL(window_busy.state, BusyCfg);
-    const int busy_stepped =
-        busy->under_saved && !gui_chrome_record.state()->off_screen &&
-        (EMBED_CALL(window_busy.stage_at, BusyCfg, .now_ms = clock_milliseconds()) != busy->stage_drawn);
-    const int crossed =
-        busy->under_saved && EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_saved &&
-        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = busy->under_rect,
-                                       .other = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_rect));
-    const int alone = !gui_redraw.state()->pending && !moving && !crossed;
-    // the carets of the other cursors blink with the view's own, and the frame draws them whole
-    const int others = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
-                       (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->others != 0u);
-    EMBED_CALL(gui_redraw.alone, GuiRedrawCfg, .caret = caret_changed && alone && !others,
-               .busy = busy_stepped && alone);
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = ((caret_changed || busy_stepped) && !alone) || (caret_changed && others));
+    EMBED_CALL(window_ink_step, GuiWindowCtx, .on = moving);
 }
 
 void gui_window_tick(const GuiWindowCfg *args)
@@ -1257,30 +1189,7 @@ static void window_start_called(const GuiWindowCfg *args)
         entries_read = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     }
     const StateEntries *const entries = &entries_read;
-    cli_macro_commands_read(entries);
-    EMBED_CALL(cli_view_layout.status_read, CliViewLayoutCfg, .entries = entries);
-    cli_project_commands_begin(args->woken);
-    cli_project_commands_mounted();
-    EMBED_CALL(cli_tests_pane.begin, CliTestsPaneCfg, .woken = args->woken, .entries = entries);
-    EMBED_CALL(cli_runs_pane.begin, CliRunsPaneCfg, .woken = args->woken);
-    EMBED_CALL(cli_search_pane.begin, CliSearchPaneCfg, .woken = args->woken, .entries = entries);
-    EMBED_CALL(cli_git_log.begin, CliGitLogCfg, .woken = args->woken, .entries = entries);
-    EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = args->woken);
-    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .file_reread = window_file_reread, .context = args->window);
-    EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = entries);
-    EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = entries);
-    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = args->woken);
-    EMBED_CALL(debug_pane_view.begin, DebugPaneViewCfg, .root = root, .woken = args->woken);
-    EMBED_CALL(cli_profile_pane.begin, CliProfilePaneCfg, .woken = args->woken);
-    EMBED_CALL(cli_containers_pane.begin, CliContainersPaneCfg, .woken = args->woken);
-    EMBED_CALL(comms_pane.begin, CommsPaneCfg, .woken = args->woken);
-    EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
-    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = root, .entries = entries);
-    EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = root, .entries = entries);
-    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = root, .entries = entries);
-    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = root, .entries = entries);
-    EMBED_CALL(cli_forge_comments.begin, CliForgeCommentsCfg, .woken = args->woken);
-    EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
+    EMBED_CALL(window_modules_begin, WindowModulesCfg, .entries = entries, .root = root, .woken = args->woken);
     EMBED_CALL(window_settings_read, GuiWindowCtx, .window_read = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window_read = window, .entries = entries);
     notices_restore(&(NoticesCfg){.entries = entries});
@@ -1342,7 +1251,7 @@ static void window_step_called(const GuiWindowCfg *args)
         EMBED_CALL(window_frame_telemetry, GuiWindowCtx, .window_read = window, .key = "colored");
         if (gui_given.state()->recolored)
         {
-            EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW, .on = 1);
+            EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window, .event = GUI_PANE_VIEW, .on = 1);
             gui_redraw.owe();
         }
     }
@@ -1588,7 +1497,7 @@ static void window_saved_done(WindowWindow *window)
 {
     if (cli_save_commands_saved_taken())
     {
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_SAVED);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window, .event = GUI_PANE_SAVED);
         gui_redraw.owe();
     }
 }
@@ -1642,7 +1551,7 @@ static void window_panes_follow(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_panels_hide, GuiWindowCtx, .window_read = window);
         }
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window, .event = GUI_PANE_DISPLAYED);
     }
     if (left)
     {
@@ -1664,7 +1573,7 @@ static void window_panes_follow(const GuiWindowCtx *args)
     }
     if (floats && (now.floated != SIDE_MENU_NONE))
     {
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window, .event = GUI_PANE_DISPLAYED);
     }
     if (now.definitions != before.definitions)
     {
@@ -1757,7 +1666,6 @@ WINDOW_OWN(editing)
 WINDOW_OWN(layout_taken)
 WINDOW_OWN(menus_positioned)
 WINDOW_OWN(notebook_follow)
-WINDOW_OWN(pane_read_event)
 WINDOW_OWN(settings_layout)
 WINDOW_OWN(split_follow)
 WINDOW_OWN(terminal)

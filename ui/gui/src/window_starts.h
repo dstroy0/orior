@@ -6,6 +6,19 @@
 #define GUI_WINDOW_STARTS_H
 #include "window_internal.h"
 
+typedef struct WindowModulesCfg WindowModulesCfg;
+
+// The entries of the folder of the program, the folder of the tree, NULL for none, and the call that wakes the view
+struct WindowModulesCfg
+{
+    const StateEntries *entries;
+    const char *root;
+    void (*woken)(void);
+};
+
+// Each module of the panes begun, with what it keeps from the last session
+void window_modules_begin(const WindowModulesCfg *args);
+
 // What the name does in this session: it is on the first start in it, and goes home on any start after. The session on
 // disk is `seconds logon`, and the boot time reads a few seconds either way from one start to the next
 void window_wordmark_read(const GuiWindowCtx *args);

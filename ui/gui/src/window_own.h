@@ -16,8 +16,6 @@ void window_own_layout_taken(const GuiWindowCtx *args);
 void window_own_menus_positioned(const GuiWindowCtx *args);
 // the view of a notebook opened or closed as the tab on display asks
 void window_own_notebook_follow(const GuiWindowCtx *args);
-// each pane on display told of the event `event`
-void window_own_pane_read_event(const GuiWindowCtx *args);
 // the window laid out for its settings, with its size too where `on`
 void window_own_settings_layout(const GuiWindowCtx *args);
 // the split laid out as the CLI has it now

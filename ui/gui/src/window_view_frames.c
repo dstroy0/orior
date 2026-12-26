@@ -10,6 +10,7 @@
 #include "window_floated.h"
 #include "window_frame.h"
 #include "window_own.h"
+#include "window_pane_events.h"
 #include "window_scrolls.h"
 
 EMBED_INLINE unsigned int window_columns(const GuiWindowCtx *args)
@@ -177,7 +178,8 @@ void window_view_take(const GuiWindowCtx *args)
     const int another = EMBED_CALL(gui_given.view, GuiGivenCfg, .view = displayed);
     if (!args->on || another)
     {
-        EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_VIEW, .on = !args->edited && !another);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window_own_read(), .event = GUI_PANE_VIEW,
+                   .on = !args->edited && !another);
     }
     if (another)
     {

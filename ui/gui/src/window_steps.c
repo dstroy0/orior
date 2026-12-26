@@ -14,6 +14,7 @@
 #include "window_steps.h"
 #include "window_view_frames.h"
 #include "window_view_inputs.h"
+#include "wordmark.h"
 
 void window_comments_step(const GuiWindowCtx *args)
 {
@@ -309,4 +310,30 @@ void window_reports_step(const GuiWindowCtx *args)
                .on = EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
                                 .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                         .table_read = gui_comms_pane_table())));
+}
+
+void window_ink_step(const GuiWindowCtx *args)
+{
+    // The caret where its ink changed, and the circle where its stage changed. Where nothing else owes a frame, each
+    // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
+    // view does not draw. A caret under the circle owes the frame whole, as neither knows where the other lies
+    const int caret_changed = !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists &&
+                              (gui_caret.ink() != gui_caret.state()->color);
+    const Busy *const busy = EMBED_CALL(window_busy.state, BusyCfg);
+    const int busy_stepped =
+        busy->under_saved && !gui_chrome_record.state()->off_screen &&
+        (EMBED_CALL(window_busy.stage_at, BusyCfg, .now_ms = clock_milliseconds()) != busy->stage_drawn);
+    const int crossed =
+        busy->under_saved && EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_saved &&
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = busy->under_rect,
+                                       .other = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_rect));
+    const int alone = !gui_redraw.state()->pending && !args->on && !crossed;
+    // the carets of the other cursors blink with the view's own, and the frame draws them whole
+    const int others = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL) &&
+                       (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->others != 0u);
+    EMBED_CALL(gui_redraw.alone, GuiRedrawCfg, .caret = caret_changed && alone && !others,
+               .busy = busy_stepped && alone);
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
+               .on = ((caret_changed || busy_stepped) && !alone) || (caret_changed && others));
 }

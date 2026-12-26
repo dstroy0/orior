@@ -10,6 +10,7 @@
 #include "window_file_opens.h"
 #include "window_floated.h"
 #include "window_own.h"
+#include "window_pane_events.h"
 #include "window_setting_values.h"
 #include "window_settings.h"
 #include "window_themes.h"
@@ -76,7 +77,7 @@ static void window_wish_done(const GuiWindowCtx *args, const CliViewWish *asked)
     }
     else if (wish.pane == CLI_VIEW_PANE_SHOWN)
     {
-        EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_DISPLAYED);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window_own_read(), .event = GUI_PANE_DISPLAYED);
     }
     if (wish.pane == CLI_VIEW_PANE_KEYS)
     {
@@ -142,7 +143,7 @@ static void window_switch_shown(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_STICKY_KEY))
     {
-        EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_VIEW);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window_own_read(), .event = GUI_PANE_VIEW);
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = CLI_THEME_SCHEME_SYSTEM_KEY))
     {
@@ -224,7 +225,7 @@ static void window_cursor_wish_done(const GuiWindowCtx *args)
     }
     if ((wish & CLI_CURSOR_WISH_CRUMBS) != 0u)
     {
-        EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_VIEW);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window_own_read(), .event = GUI_PANE_VIEW);
     }
 }
 
@@ -268,7 +269,7 @@ static void window_symbol_wish_done(const GuiWindowCtx *args)
     }
     if ((wish & CLI_SYMBOL_WISH_REFERENCES) != 0u)
     {
-        EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_DISPLAYED);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window_own_read(), .event = GUI_PANE_DISPLAYED);
     }
     if ((wish & CLI_SYMBOL_WISH_RENAME) != 0u)
     {
@@ -324,7 +325,7 @@ static void window_project_wish_done(const GuiWindowCtx *args)
     {
         // the window reads the plugins from their folders on each ask: the palette and the view read them anew
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window_read = window_own_read());
-        EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_VIEW);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window_own_read(), .event = GUI_PANE_VIEW);
     }
 }
 
@@ -379,7 +380,7 @@ void window_view_result_shown(const GuiWindowCtx *args)
     window_opens_done(args);
     if (cli_place_commands_pin_taken())
     {
-        EMBED_CALL(window_own_pane_read_event, GuiWindowCtx, .event = GUI_PANE_VIEW);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window_read = window_own_read(), .event = GUI_PANE_VIEW);
     }
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)

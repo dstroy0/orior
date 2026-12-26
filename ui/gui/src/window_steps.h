@@ -38,4 +38,8 @@ void window_tools_step(const GuiWindowCtx *args);
 // threads. The views and the panes take it. `time_ms` is the time of the pass
 void window_reports_step(const GuiWindowCtx *args);
 
+// The caret and the busy circle at a tick. Each draws alone where its ink or its stage changed and no other part owes a
+// frame. With `on` 1 a part of the chrome moves, and the frame draws whole
+void window_ink_step(const GuiWindowCtx *args);
+
 #endif
