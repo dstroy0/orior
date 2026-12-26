@@ -33,6 +33,7 @@ extern void test_find_reaches_the_line_end_a_block_wider_than_a_read_state(void)
 extern void test_a_save_writes_every_byte_of_every_wide_line(void);
 extern void test_a_save_begun_ends_on_its_worker_and_is_told_once(void);
 extern void test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file(void);
+extern void test_a_save_waits_out_a_program_that_reads_the_file(void);
 extern void test_a_text_let_go_while_its_save_goes_on_has_its_file_saved(void);
 extern void test_a_save_after_a_save_that_goes_on_has_the_later_text(void);
 extern void test_a_save_that_cannot_write_leaves_the_file_and_the_text(void);
@@ -139,6 +140,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_waits_out_a_program_that_reads_the_file");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_text_let_go_while_its_save_goes_on_has_its_file_saved");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_save_after_a_save_that_goes_on_has_the_later_text");
@@ -169,13 +172,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_of_wide_lines_opens_and_is_indexed_complete, "test_a_file_of_wide_lines_opens_and_is_indexed_complete", 470);
   run_test(test_find_reaches_the_line_end_a_block_wider_than_a_read_state, "test_find_reaches_the_line_end_a_block_wider_than_a_read_state", 477);
   run_test(test_a_save_writes_every_byte_of_every_wide_line, "test_a_save_writes_every_byte_of_every_wide_line", 483);
-  run_test(test_a_save_begun_ends_on_its_worker_and_is_told_once, "test_a_save_begun_ends_on_its_worker_and_is_told_once", 573);
-  run_test(test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file, "test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file", 586);
-  run_test(test_a_text_let_go_while_its_save_goes_on_has_its_file_saved, "test_a_text_let_go_while_its_save_goes_on_has_its_file_saved", 612);
-  run_test(test_a_save_after_a_save_that_goes_on_has_the_later_text, "test_a_save_after_a_save_that_goes_on_has_the_later_text", 622);
-  run_test(test_a_save_that_cannot_write_leaves_the_file_and_the_text, "test_a_save_that_cannot_write_leaves_the_file_and_the_text", 635);
-  run_test(test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text, "test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text", 655);
-  run_test(test_a_character_past_ascii_is_read_whole_across_two_reads, "test_a_character_past_ascii_is_read_whole_across_two_reads", 789);
+  run_test(test_a_save_begun_ends_on_its_worker_and_is_told_once, "test_a_save_begun_ends_on_its_worker_and_is_told_once", 580);
+  run_test(test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file, "test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file", 593);
+  run_test(test_a_save_waits_out_a_program_that_reads_the_file, "test_a_save_waits_out_a_program_that_reads_the_file", 641);
+  run_test(test_a_text_let_go_while_its_save_goes_on_has_its_file_saved, "test_a_text_let_go_while_its_save_goes_on_has_its_file_saved", 663);
+  run_test(test_a_save_after_a_save_that_goes_on_has_the_later_text, "test_a_save_after_a_save_that_goes_on_has_the_later_text", 673);
+  run_test(test_a_save_that_cannot_write_leaves_the_file_and_the_text, "test_a_save_that_cannot_write_leaves_the_file_and_the_text", 686);
+  run_test(test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text, "test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text", 706);
+  run_test(test_a_character_past_ascii_is_read_whole_across_two_reads, "test_a_character_past_ascii_is_read_whole_across_two_reads", 840);
 
   return UNITY_END();
 }

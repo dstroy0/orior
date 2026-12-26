@@ -551,11 +551,35 @@ int platform_file_closed(long long file)
     return (CloseHandle((HANDLE)(intptr_t)file) != 0) && flushed;
 }
 
-// A replace fails with `ERROR_SHARING_VIOLATION` while another process holds the file in its place open without
-// `FILE_SHARE_DELETE`. Such a hold is short: a reader opens the file, reads it and closes it. The replace tries again
-// every PLATFORM_PLACED_PAUSE_MS for PLATFORM_PLACED_TRIES tries at max, and fails after them
+// A rename fails with `ERROR_SHARING_VIOLATION` or `ERROR_ACCESS_DENIED` while another handle has one of the two files
+// open without `FILE_SHARE_DELETE`. Such a handle is short: a reader opens the file, reads it and closes it. The rename
+// tries again every PLATFORM_PLACED_PAUSE_MS for PLATFORM_PLACED_TRIES tries at max, and fails after them
 #define PLATFORM_PLACED_TRIES 50u
 #define PLATFORM_PLACED_PAUSE_MS 10u
+
+int platform_wide_moved(const wchar_t *from, const wchar_t *to, unsigned long flags)
+{
+    DWORD why = ERROR_SUCCESS;
+    for (unsigned int tried = 0u; tried < PLATFORM_PLACED_TRIES; tried += 1u)
+    {
+        if (MoveFileExW(from, to, flags) != 0)
+        {
+            return 1;
+        }
+        why = GetLastError();
+        // a folder or a read-only file at `to` refuses each try, and thus the first refusal is the answer
+        const DWORD there = GetFileAttributesW(to);
+        const int refuses = (there != INVALID_FILE_ATTRIBUTES) &&
+                            ((there & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY)) != 0u);
+        if (refuses || ((why != ERROR_SHARING_VIOLATION) && (why != ERROR_ACCESS_DENIED)))
+        {
+            break;
+        }
+        platform_paused(PLATFORM_PLACED_PAUSE_MS);
+    }
+    SetLastError(why);
+    return 0;
+}
 
 int platform_file_placed(const char *beside, const char *placed)
 {
@@ -563,18 +587,9 @@ int platform_file_placed(const char *beside, const char *placed)
     wchar_t wide_placed[PLATFORM_WIDE_PATH];
     const int named = platform_wide(beside, wide_beside, PLATFORM_WIDE_PATH) &&
                       platform_wide(placed, wide_placed, PLATFORM_WIDE_PATH);
-    for (unsigned int tried = 0u; named && (tried < PLATFORM_PLACED_TRIES); tried += 1u)
+    if (named && platform_wide_moved(wide_beside, wide_placed, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
     {
-        if (MoveFileExW(wide_beside, wide_placed, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
-        {
-            return 1;
-        }
-        const DWORD why = GetLastError();
-        if ((why != ERROR_SHARING_VIOLATION) && (why != ERROR_ACCESS_DENIED))
-        {
-            break;
-        }
-        platform_paused(PLATFORM_PLACED_PAUSE_MS);
+        return 1;
     }
     if (named)
     {
@@ -767,7 +782,7 @@ int platform_file_relocated(const char *from, const char *to)
     {
         return PLATFORM_MOVE_FAILED;
     }
-    if (MoveFileExW(wide_from, wide_to, MOVEFILE_REPLACE_EXISTING) != 0)
+    if (platform_wide_moved(wide_from, wide_to, MOVEFILE_REPLACE_EXISTING))
     {
         return PLATFORM_MOVE_DONE;
     }

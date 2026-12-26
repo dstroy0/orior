@@ -171,7 +171,7 @@ int query_file_rename(const QueryFromCtx *args)
     wchar_t from[PLATFORM_WIDE_PATH];
     wchar_t to[PLATFORM_WIDE_PATH];
     return platform_wide(args->from, from, PLATFORM_WIDE_PATH) && platform_wide(args->to, to, PLATFORM_WIDE_PATH) &&
-           (MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING) != 0);
+           platform_wide_moved(from, to, MOVEFILE_REPLACE_EXISTING);
 }
 
 int query_file_write(const QueryPathBytesSizeCtx *args)

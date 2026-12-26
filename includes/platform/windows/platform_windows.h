@@ -18,4 +18,9 @@ int platform_wide(const char *text, wchar_t *wide, unsigned int capacity);
 // where the text does not fit, and `text` then stays as it was
 int platform_narrow(const wchar_t *wide, char *text, unsigned int capacity);
 
+// The file or the folder at `from` moved to `to` with the `flags` of MoveFileExW. 1, or 0 with the reason in the last
+// error of the thread. Where another program has one of the two open for a short time, the move waits for it. The wait
+// is half a second at max
+int platform_wide_moved(const wchar_t *from, const wchar_t *to, unsigned long flags);
+
 #endif

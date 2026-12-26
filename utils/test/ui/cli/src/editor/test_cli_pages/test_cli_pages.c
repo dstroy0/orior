@@ -536,6 +536,13 @@ static CliPagesSave save_ended(void)
     return state;
 }
 
+// the save ends whole, and a refusal shows its reason
+static void save_done(void)
+{
+    const CliPagesSave state = save_ended();
+    TEST_ASSERT_EQUAL_INT_MESSAGE(CLI_PAGES_SAVE_DONE, state, s_error);
+}
+
 static void save_file_is(const char *expected)
 {
     unsigned long long size = 0ULL;
@@ -576,7 +583,7 @@ void test_a_save_begun_ends_on_its_worker_and_is_told_once(void)
     TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_NONE, save_ended());
     save_typed(1ULL, "A ");
     save_begun();
-    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_done();
     TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_NONE, save_ended());
     save_file_is("one\nA two\n");
     save_line_is(1ULL, "A two");
@@ -589,7 +596,7 @@ void test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file(voi
     save_typed(0ULL, "A ");
     save_begun();
     save_typed(2ULL, "B ");
-    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_done();
     save_file_is("A one\ntwo\nthree\n");
     save_line_is(0ULL, "A one");
     save_line_is(1ULL, "two");
@@ -598,14 +605,58 @@ void test_an_edit_while_a_save_goes_on_stays_in_the_text_and_out_of_the_file(voi
     save_typed(1ULL, "C ");
     save_begun();
     save_typed(1ULL, "D ");
-    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_done();
     save_file_is("A one\nC two\nB three\n");
     save_line_is(1ULL, "D C two");
     // a save with no edit after it gives the text its own file back
     save_begun();
-    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_done();
     save_file_is("A one\nD C two\nB three\n");
     save_line_is(2ULL, "B three");
+    save_let_go();
+}
+
+// A program that reads the file, as a virus scanner does, holds it open for a short time and lets no rename through on
+// Windows. The holder is a handle of the case, which a worker closes
+#define SAVE_HELD_MS 150u
+static unsigned long long s_save_holder;
+
+static int save_holder_closed(void *job)
+{
+    (void)job;
+    platform_paused(SAVE_HELD_MS);
+    return platform_stream_shut(s_save_holder);
+}
+
+static EmbedTicketRingSlot s_save_holder_jobs[2];
+static JobWorkers s_save_holder_worker = JOB_WORKERS_INIT(save_holder_closed, s_save_holder_jobs, 1u);
+
+static void save_held(void)
+{
+    s_save_holder = platform_stream_opened(s_save_path, 0);
+    TEST_ASSERT_TRUE(s_save_holder != 0ULL);
+    TEST_ASSERT_TRUE(job_workers_started(&s_save_holder_worker, 1u) != 0u);
+}
+
+void test_a_save_waits_out_a_program_that_reads_the_file(void)
+{
+    // the rename of the file to its name beside, which an edit during the save asks for
+    save_opened("one\ntwo\n");
+    save_typed(0ULL, "A ");
+    save_held();
+    save_begun();
+    save_typed(1ULL, "B ");
+    embed_u32 ticket = job_workers_push(&s_save_holder_worker, &s_save_holder);
+    save_done();
+    job_workers_waited(&s_save_holder_worker, ticket);
+    save_file_is("A one\ntwo\n");
+    // the new file in the place of the file, with no edit
+    save_held();
+    save_begun();
+    ticket = job_workers_push(&s_save_holder_worker, &s_save_holder);
+    save_done();
+    job_workers_waited(&s_save_holder_worker, ticket);
+    save_file_is("A one\nB two\n");
     save_let_go();
 }
 
@@ -626,7 +677,7 @@ void test_a_save_after_a_save_that_goes_on_has_the_later_text(void)
     save_begun();
     save_typed(0ULL, "B ");
     save_begun();
-    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_done();
     save_file_is("B A one\n");
     save_line_is(0ULL, "B A one");
     save_let_go();
@@ -647,7 +698,7 @@ void test_a_save_that_cannot_write_leaves_the_file_and_the_text(void)
     save_line_is(0ULL, "A one");
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = beside));
     save_begun();
-    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_done();
     save_file_is("A one\n");
     save_let_go();
 }
@@ -670,7 +721,7 @@ void test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text(void
     save_line_is(1ULL, "B two");
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = before));
     save_begun();
-    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_DONE, save_ended());
+    save_done();
     save_file_is("A one\nB two\n");
     save_let_go();
 }
@@ -808,6 +859,7 @@ static const char *const s_fixture_pages[] = {
     "test_a_save_after_a_save_that_goes_on_has_the_later_text",
     "test_a_save_begun_ends_on_its_worker_and_is_told_once",
     "test_a_save_that_cannot_write_leaves_the_file_and_the_text",
+    "test_a_save_waits_out_a_program_that_reads_the_file",
     "test_a_save_whose_file_cannot_move_beside_leaves_the_file_and_the_text",
     "test_a_save_writes_every_byte_of_every_wide_line",
     "test_a_text_let_go_while_its_save_goes_on_has_its_file_saved",
