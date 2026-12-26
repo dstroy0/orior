@@ -4,6 +4,7 @@
 // under it (window_moves.h)
 #include "window_moves.h"
 #include "gui_chrome.h"
+#include "gui_given.h"
 #include "gui_switches.h"
 #include "gui_work.h"
 #include "window_bars.h"
@@ -151,8 +152,8 @@ void window_wheel(const InputHandlerCfg *args)
         const double down = sideways ? 0.0 : (double)args->input->wheel_down * notch;
         const double across =
             ((double)args->input->wheel_across + (sideways ? (double)args->input->wheel_down : 0.0)) * notch;
-        EMBED_CALL(gui_scroll.wheel, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns, .down = down,
-                   .across = across, .on = sideways);
+        EMBED_CALL(gui_scroll.wheel, GuiScrollCfg, .line = line, .cell = cell, .columns = gui_given.state()->columns,
+                   .down = down, .across = across, .on = sideways);
         EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window_read = window);
     }
 }

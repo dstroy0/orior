@@ -72,10 +72,6 @@ typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
 // whether the window must close. Then what orior takes in RAM, and the time of its next
 // read.
 //
-// Then the view on display at the last frame take, -1 for none. Then the editor's rows and columns, the bar's titles on
-// display, whether the rest fold, and the lines of the map. Each is as the window last passed it on. Then the
-// terminal's two panes' columns and rows, and its height, as the window last passed them on.
-//
 // Then what the pointer last moved onto, and whether the pointer drags the terminal's top edge or drags in the editor.
 // Then the terminal's pane it drags in, one past it, 0 for none. Then the presses counted, with when and where the
 // last was. Then whether the window owes a frame
@@ -107,25 +103,6 @@ typedef struct WindowWindow
     int closing;
     // the half blink of the state dots at the last step. A dot that blinks draws again at the next half
     unsigned long long dots_blink;
-    int view_displayed;
-    unsigned int rows;
-    unsigned int columns;
-    // the view of the second split that last took a size, -1 for none, with the rows and the columns of that size
-    int beside_sized;
-    unsigned int beside_rows;
-    unsigned int beside_columns;
-    unsigned int bar_displayed;
-    unsigned int bar_folded;
-    int map_known;
-    unsigned long long map_first;
-    unsigned long long map_last;
-    // The text and the colors serial the names and the map were last read at, and whether the last view take read them
-    // again
-    char colors_key[NAME_MAX_LEN];
-    unsigned int colors_serial;
-    int recolored;
-    unsigned int terminal_columns[2];
-    unsigned int terminal_rows[2];
 } WindowWindow;
 
 // The window begun: its glyphs read, its palette the dark scheme, and its parts empty. Returns 1, or 0 with the reason

@@ -3,6 +3,7 @@
 // window_scrolls.c: the scroll of the editor, and the presses and the drags of the scrollbars and of the terminal's top
 // edge (window_scrolls.h)
 #include "window_scrolls.h"
+#include "gui_given.h"
 #include "window_bars.h"
 #include "window_frame.h"
 #include "window_own.h"
@@ -37,8 +38,8 @@ static void window_scroll_to(const GuiWindowCtx *args)
     int line = 0;
     float cell = 0.0f;
     EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
-    EMBED_CALL(gui_scroll.to, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns, .on = args->on,
-               .down = args->down, .across = args->across);
+    EMBED_CALL(gui_scroll.to, GuiScrollCfg, .line = line, .cell = cell, .columns = gui_given.state()->columns,
+               .on = args->on, .down = args->down, .across = args->across);
     EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window_read = window);
 }
 
@@ -51,7 +52,8 @@ void window_scroll_step(const GuiWindowCtx *args)
     int line = 0;
     float cell = 0.0f;
     EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
-    if (EMBED_CALL(gui_autoscroll.step, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns))
+    if (EMBED_CALL(gui_autoscroll.step, GuiScrollCfg, .line = line, .cell = cell,
+                   .columns = gui_given.state()->columns))
     {
         EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window_read = window);
     }

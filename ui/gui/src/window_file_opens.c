@@ -3,6 +3,7 @@
 // window_file_opens.c: the files that the window opens, and the view that comes on display with each
 // (window_file_opens.h)
 #include "window_file_opens.h"
+#include "gui_given.h"
 #include "window_commands.h"
 #include "window_frame.h"
 #include "window_own.h"
@@ -46,7 +47,8 @@ void window_file_reread(void *context, const char *path)
         view_file_close(&(ViewAtCfg){.at = at});
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)view_file_open(command_line_root(), path, window->rows, window->columns, &cursor, &err_msg);
+        (void)view_file_open(command_line_root(), path, gui_given.state()->rows, gui_given.state()->columns, &cursor,
+                             &err_msg);
         // The view opened again is last. Where the one on display before was another and lay past the view closed, it
         // is one place nearer the front
         if ((displayed >= 0) && ((unsigned int)displayed != at))
@@ -68,8 +70,8 @@ void window_file_open(const GuiWindowCtx *args)
     cli_place_commands_left();
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int opened =
-        view_file_open(command_line_root(), args->name, window->rows, window->columns, args->place, &err_msg);
+    const int opened = view_file_open(command_line_root(), args->name, gui_given.state()->rows,
+                                      gui_given.state()->columns, args->place, &err_msg);
     // The far imp sends the file's text, and the window opens the file again as the text comes
     if (opened == VIEW_FILE_WAITS)
     {

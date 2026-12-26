@@ -91,6 +91,7 @@
 #include "explorer.h"
 #include "git.h"
 #include "gui_chrome.h"
+#include "gui_given.h"
 #include "gui_memory.h"
 #include "gutter.h"
 #include "mergeview.h"
@@ -159,7 +160,6 @@ int window_caret_cover(const GuiWindowCtx *args)
 // is the widest line the view showed, and no less than the cells in view after the first
 void window_editor_bar_numbers(const GuiWindowCtx *args)
 {
-    const WindowWindow *const window = args->window_read;
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     *args->total_out = 0ULL;
     *args->displayed_out = 0ULL;
@@ -170,14 +170,14 @@ void window_editor_bar_numbers(const GuiWindowCtx *args)
     }
     if (args->on)
     {
-        const unsigned long long reach = frame->left + window->columns;
+        const unsigned long long reach = frame->left + gui_given.state()->columns;
         *args->total_out = (frame->widest > reach) ? frame->widest : reach;
-        *args->displayed_out = window->columns;
+        *args->displayed_out = gui_given.state()->columns;
         *args->first_out = frame->left;
         return;
     }
     *args->total_out = frame->lines;
-    *args->displayed_out = window->rows;
+    *args->displayed_out = gui_given.state()->rows;
     *args->first_out = frame->top;
 }
 

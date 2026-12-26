@@ -11,6 +11,7 @@
 #include "dialog_window.h"
 #include "floated_raster.h"
 #include "gui_chrome.h"
+#include "gui_given.h"
 #include "gui_icons.h"
 #include "gui_memory.h"
 #include "gui_palette.h"
@@ -139,6 +140,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     gui_chrome_record.clear();
     gui_preferences_record.clear();
     gui_questions.clear();
+    gui_given.clear();
     // the block reserved for the largest monitor before any part positions a raster: every raster the window draws is a
     // part of it
     if (!EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(), .width = args->display_width,
@@ -488,13 +490,14 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
         unsigned int rows = 0u;
         const int displayed = EMBED_CALL(gui_terminal.size, GuiTerminalCfg, .frame = frame, .view = view,
                                          .columns = &columns, .rows = &rows);
-        if (displayed && ((columns != window->terminal_columns[view]) || (rows != window->terminal_rows[view])))
+        // Explicit cast takes the screen 0 or 1 as the view of the call
+        const int moved =
+            EMBED_CALL(gui_given.terminal, GuiGivenCfg, .view = (int)view, .columns = columns, .rows = rows);
+        if (displayed && moved)
         {
             terminal_tabs_size(&(TerminalTabsCfg){.view = view, .columns = columns, .rows = rows});
             sized = 1;
         }
-        window->terminal_columns[view] = columns;
-        window->terminal_rows[view] = rows;
     }
     if (sized)
     {
@@ -577,7 +580,7 @@ static void window_beside_take(const GuiWindowCtx *args)
         (window->frame.split.width > 0) ? EMBED_CALL(window_beside_key, GuiWindowCtx, .window = window) : NULL;
     if (key == NULL)
     {
-        window->beside_sized = -1;
+        (void)EMBED_CALL(gui_given.beside, GuiGivenCfg, .view = -1);
         EMBED_CALL(window_beside_frame_read, GuiWindowCtx, .window = window);
         return;
     }
@@ -594,19 +597,14 @@ static void window_beside_take(const GuiWindowCtx *args)
     // each count takes in rows and columns only where there is room for them
     const unsigned int row_count = (rows > 0) ? (unsigned int)rows : 0u;
     const unsigned int column_count = ((cell > 0.0f) && (across > 0.0f)) ? (unsigned int)(across / cell) : 0u;
-    const int beside = view_beside();
-    if (own && ((beside != window->beside_sized) || (row_count != window->beside_rows) ||
-                (column_count != window->beside_columns)))
+    if (EMBED_CALL(gui_given.beside, GuiGivenCfg, .view = own ? view_beside() : -1, .rows = row_count,
+                   .columns = column_count))
     {
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const ViewInput sized = {.type = VIEW_SIZE, .rows = row_count, .columns = column_count};
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
-        window->beside_sized = beside;
-        window->beside_rows = row_count;
-        window->beside_columns = column_count;
     }
-    window->beside_sized = own ? window->beside_sized : -1;
     if (own)
     {
         (void)view_frame_build(&(ViewAtCfg){.key = key});
@@ -656,22 +654,22 @@ static void window_view_take(const GuiWindowCtx *args)
     // A view that only scrolled keeps its text, its cursor and its file. The panes, the changes against the last
     // commit and the crumbs stay as the last read left them. `on` 1 says the view only scrolled. A view that kept its
     // text and its file keeps its changes against the last commit, and the pane read leaves them as they are
-    if (!args->on || (displayed != window->view_displayed))
+    const int another = EMBED_CALL(gui_given.view, GuiGivenCfg, .view = displayed);
+    if (!args->on || another)
     {
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW,
-                   .on = !args->edited && (displayed == window->view_displayed));
+                   .on = !args->edited && !another);
     }
-    if (displayed != window->view_displayed)
+    if (another)
     {
         // another file displayed: the map is anew beside it, at the editor's size
-        window->view_displayed = displayed;
-        window->map_known = 0;
         // the scroll takes the place the other file's view is at
         gui_scroll.stale();
         EMBED_CALL(gui_minimap.clear, GuiMinimapCfg);
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const ViewInput sized = {.type = VIEW_SIZE, .rows = window->rows, .columns = window->columns};
+        const ViewInput sized = {
+            .type = VIEW_SIZE, .rows = gui_given.state()->rows, .columns = gui_given.state()->columns};
         if (key != NULL)
         {
             (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
@@ -684,13 +682,9 @@ static void window_view_take(const GuiWindowCtx *args)
     EMBED_CALL(window_editor_frame_read, GuiWindowCtx, .window = window);
     // The names and the map's colors move only as the text's colors move. The window reads them again where the text
     // or its colors serial moved since the last read. They stay as they are where only the frame moved
-    const unsigned int colors = (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame != NULL)
-                                    ? EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame->colors_serial
-                                    : 0u;
-    const int recolored =
-        (key == NULL) || (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) ||
-        (colors != window->colors_serial) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = window->colors_key, .other = key, .cap = sizeof(window->colors_key)});
+    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
+    const int recolored = EMBED_CALL(gui_given.colors, GuiGivenCfg, .key = (frame != NULL) ? key : NULL,
+                                     .serial = (frame != NULL) ? frame->colors_serial : 0u);
     if (recolored)
     {
         EMBED_CALL(gui_editor_set.names, GuiEditorSetCfg, .key = key);
@@ -698,24 +692,15 @@ static void window_view_take(const GuiWindowCtx *args)
     if (args->edited || recolored || !EMBED_CALL(gui_minimap.state, GuiMinimapCfg)->lines || (key == NULL))
     {
         // the map goes again into the cell the view keeps, and the cell goes back only where no text shows
-        const int placed =
-            (key != NULL) && window->map_known &&
-            view_map_place(&(ViewMapCfg){.key = key, .first = window->map_first, .last = window->map_last});
+        const int placed = (key != NULL) && gui_given.state()->map &&
+                           view_map_place(&(ViewMapCfg){
+                               .key = key, .first = gui_given.state()->map_first, .last = gui_given.state()->map_last});
         if (!placed)
         {
             view_map_release(&(ViewMapCfg){.key = NULL});
         }
         EMBED_CALL(gui_minimap.lines_set, GuiMinimapCfg, .lines = placed);
     }
-    window->colors_serial = colors;
-    window->colors_key[0] = '\0';
-    if (key != NULL)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = window->colors_key,
-                                .src = key,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
-    }
-    window->recolored = recolored;
     // the map's lines follow the view: a frame that moved the map's first row takes the lines it now is for
     EMBED_CALL(window_map_span, GuiWindowCtx, .window = window);
     int line = 0;
@@ -752,12 +737,10 @@ static void window_view_resize(const GuiWindowCtx *args)
         (gui_chrome_menubar.state()->folded_from < titles) ? gui_chrome_menubar.state()->folded_from : titles;
     const unsigned int folded = gui_chrome_menubar.state()->folded_from < titles;
     menus_bar(&(MenusCfg){.displayed = displayed, .folded = (int)folded});
-    if ((rows == window->rows) && (columns == window->columns))
+    if (!EMBED_CALL(gui_given.size, GuiGivenCfg, .rows = rows, .columns = columns))
     {
         return;
     }
-    window->rows = rows;
-    window->columns = columns;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -784,13 +767,10 @@ EMBED_INLINE void window_map_span(const GuiWindowCtx *args)
     unsigned long long first = 0ULL;
     unsigned long long last = 0ULL;
     if (!EMBED_CALL(gui_minimap_first.span, GuiMinimapFirstCfg, .first = &first, .last = &last) ||
-        (window->map_known && (window->map_first == first) && (window->map_last == last)))
+        !EMBED_CALL(gui_given.map, GuiGivenCfg, .first = first, .last = last))
     {
         return;
     }
-    window->map_known = 1;
-    window->map_first = first;
-    window->map_last = last;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const int placed = (key != NULL) && view_map_place(&(ViewMapCfg){.key = key, .first = first, .last = last});
     if (!placed)
@@ -1731,9 +1711,7 @@ static void window_start_called(const GuiWindowCfg *args)
     s_window = window;
     s_window_woken = args->woken;
     window_ground_waking(args->woken);
-    window->view_displayed = -1;
     cli_split_commands_begin();
-    window->beside_sized = -1;
     const char *const root = command_line_root();
     window->title = command_line_tree_name();
     EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = window_colored, .threaded = 1);
@@ -1788,7 +1766,7 @@ static void window_start_called(const GuiWindowCfg *args)
     if (root != NULL)
     {
         EMBED_CALL(window_group_read, GuiWindowCtx, .window_read = window, .entries = entries);
-        view_session_restore(root, entries, window->rows, window->columns);
+        view_session_restore(root, entries, gui_given.state()->rows, gui_given.state()->columns);
     }
     state_entries_release(&(StateEntriesCfg){.entries = &entries_read});
     // the command the window started with, run as the menus run it
@@ -1839,7 +1817,7 @@ static void window_step_called(const GuiWindowCfg *args)
         // and the whole frame draws. Where they did not, the frame alone moved, and the editor's part draws
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);
         EMBED_CALL(window_frame_telemetry, GuiWindowCtx, .window_read = window, .key = "colored");
-        if (window->recolored)
+        if (gui_given.state()->recolored)
         {
             EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW, .on = 1);
             gui_redraw.owe();

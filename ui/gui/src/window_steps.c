@@ -3,6 +3,7 @@
 // window_steps.c: the steps of a pass that write nothing to the window (window_steps.h)
 #include "window_steps.h"
 #include "gui_chrome.h"
+#include "gui_given.h"
 #include "gui_work.h"
 #include "window_file_opens.h"
 #include "window_frame.h"
@@ -259,8 +260,10 @@ void window_reports_step(const GuiWindowCtx *args)
     {
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const int written = servers_edits_take(&(ServersEditsCfg){
-            .root = command_line_root(), .rows = window->rows, .columns = window->columns, .err_msg = &err_msg});
+        const int written = servers_edits_take(&(ServersEditsCfg){.root = command_line_root(),
+                                                                  .rows = gui_given.state()->rows,
+                                                                  .columns = gui_given.state()->columns,
+                                                                  .err_msg = &err_msg});
         if (written < 0)
         {
             why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';

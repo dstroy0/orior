@@ -51,6 +51,7 @@
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/floated_raster.h"
 #include "../../../../../ui/gui/src/gui_chrome.h"
+#include "../../../../../ui/gui/src/gui_given.h"
 #include "../../../../../ui/gui/src/gui_palette.h"
 #include "../../../../../ui/gui/src/gui_preferences.h"
 #include "../../../../../ui/gui/src/gui_questions.h"
@@ -2830,7 +2831,7 @@ static void groups_checked(void)
     {
         (void)asked("close-all", NULL);
     }
-    view_session_restore(command_line_root(), &entries, s_window.rows, s_window.columns);
+    view_session_restore(command_line_root(), &entries, gui_given.state()->rows, gui_given.state()->columns);
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     cli_check((editor_view_count() == 3u) && tab_is(1u, "group_c.txt") && grouped(0u, "pair", 1) &&
                   grouped(1u, "pair", 1) && grouped(2u, "", 0),
