@@ -524,6 +524,112 @@ void test_a_runaway_pattern_gives_up(void)
     TEST_ASSERT_FALSE(matched_at("(a|aa)+$", "", s_text, 0ULL, &taken));
 }
 
+// whether the first repeat over a node of `type` can have `character` after it
+static int rest_has(unsigned int type, unsigned char character)
+{
+    const RegexpNode *const node = &s_regexp.node[repeat_found(type)];
+    return !node->ascii_known || (((node->ascii_set[character / 64u] >> (character % 64u)) & 1ULL) != 0ULL);
+}
+
+void test_a_repeat_has_the_characters_that_its_rest_can_start_with(void)
+{
+    TEST_ASSERT_TRUE(pattern_read("[a-z]*(?=\\s*\\()", ""));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)'('));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)' '));
+    TEST_ASSERT_FALSE(rest_has(REGEXP_CLASS, (unsigned char)'a'));
+    // out of a group, and past a part that can take nothing
+    TEST_ASSERT_TRUE(pattern_read("([a-z]*)b?(?:c|d)", ""));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)'b'));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)'d'));
+    TEST_ASSERT_FALSE(rest_has(REGEXP_CLASS, (unsigned char)'e'));
+    // the next pass of a repeat outside it can follow
+    TEST_ASSERT_TRUE(pattern_read("(?:x[a-z]*)*;", ""));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)'x'));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)';'));
+    TEST_ASSERT_FALSE(rest_has(REGEXP_CLASS, (unsigned char)'y'));
+    // a refused character, the end of the text, the end of a match, and a lookbehind
+    TEST_ASSERT_TRUE(pattern_read("[a-z]*(?!b)", ""));
+    TEST_ASSERT_FALSE(rest_has(REGEXP_CLASS, (unsigned char)'b'));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)'c'));
+    TEST_ASSERT_TRUE(pattern_read("[a-z]*$", ""));
+    TEST_ASSERT_FALSE(rest_has(REGEXP_CLASS, (unsigned char)'c'));
+    TEST_ASSERT_TRUE(pattern_read("[a-z]*", ""));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)'c'));
+    TEST_ASSERT_TRUE(pattern_read("(?<=b[a-z]*)c", ""));
+    TEST_ASSERT_TRUE(rest_has(REGEXP_CLASS, (unsigned char)'a'));
+}
+
+void test_a_match_that_skips_the_lengths_of_a_repeat_is_the_match_of_a_walk_of_each(void)
+{
+    static const char *const s_sources[] = {"[ab]+(?=\\s*\\()",
+                                            "([ab]*)(b)",
+                                            "([ab]*?)(b)(\\s*)$",
+                                            "(\\s+)(?=(?!(?:a|b )\\b)[ab]+(?:\\s+|\\s*\\(+\\s*))",
+                                            "(^\\s*\\(\\s*)(a+)(b?)",
+                                            "(?:(a*)(b*))*\\(",
+                                            "(?:a+|\\s*b)*(\\(|$)",
+                                            "([ab]+)\\s*\\1",
+                                            "(a*)(?!b)(.?)",
+                                            "(a*)(?!b\\()(.?)",
+                                            "(a*)(?!(b))(.*)",
+                                            "(?<=a*)(b+)(?=\\s|$)",
+                                            "(?<!a )(b*)(a|\\()",
+                                            "\\w+\\b(\\s*)(?:$|\\()",
+                                            "(a{0,2})(a{1,3})(b|$)",
+                                            "((?:ab?)+)(b|\\()",
+                                            "((?:ab?)+?)(b|\\()",
+                                            "((?:a|ab)*)(b*)$",
+                                            "(\\s*)(?:|a)(b)",
+                                            "([^(]*)[^ab(]",
+                                            "(.*)(?:a|b)(.*)\\(",
+                                            "(A*)([^a]*)B",
+                                            "(a*)(?=(a*))(\\2)(.)",
+                                            "((a*)*)(b)",
+                                            "\\D*(?=\\W)"};
+    static const char s_alphabet[] = {'a', 'b', ' ', '(', '\xc3'};
+    for (unsigned int source = 0u; source < (sizeof(s_sources) / sizeof(s_sources[0])); source += 1u)
+    {
+        static RegexpNode s_walked[REGEXP_NODES];
+        TEST_ASSERT_TRUE_MESSAGE(pattern_read(s_sources[source], "i"), s_sources[source]);
+        memor.cpy(&(MemoriaCfg){.dst = s_walked, .src = s_regexp.node, .bytes = s_regexp.nodes * sizeof(s_walked[0])});
+        for (unsigned int node = 0u; node < s_regexp.nodes; node += 1u)
+        {
+            s_walked[node].ascii_known = (s_walked[node].type != REGEXP_REPEAT) && s_walked[node].ascii_known;
+        }
+        Regexp walked = s_regexp;
+        walked.node = s_walked;
+        // each text of six characters of the alphabet, and each start in it, the end too. A start past the first gives
+        // the shorter texts
+        for (unsigned int text = 0u; text < 15625u; text += 1u)
+        {
+            unsigned int characters[6];
+            unsigned int left = text;
+            for (unsigned int at = 0u; at < 6u; at += 1u)
+            {
+                const unsigned char byte = (unsigned char)s_alphabet[left % 5u];
+                characters[at] = (byte < 128u) ? byte : 0xe9u;
+                left /= 5u;
+            }
+            for (unsigned long long at = 0ULL; at <= 6ULL; at += 1ULL)
+            {
+                RegexpSpan skips[REGEXP_GROUPS + 1u] = {{0ULL, 0ULL, 0}};
+                RegexpSpan walks[REGEXP_GROUPS + 1u] = {{0ULL, 0ULL, 0}};
+                const int skip = EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = &s_regexp,
+                                            .text_u32s = characters, .length = 6ULL, .at = at, .groups = skips);
+                const int walk = EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = &walked,
+                                            .text_u32s = characters, .length = 6ULL, .at = at, .groups = walks);
+                TEST_ASSERT_EQUAL_INT_MESSAGE(walk, skip, s_sources[source]);
+                for (unsigned int group = 0u; walk && (group <= s_regexp.groups); group += 1u)
+                {
+                    TEST_ASSERT_EQUAL_INT_MESSAGE(walks[group].set, skips[group].set, s_sources[source]);
+                    TEST_ASSERT_EQUAL_UINT64_MESSAGE(walks[group].from, skips[group].from, s_sources[source]);
+                    TEST_ASSERT_EQUAL_UINT64_MESSAGE(walks[group].to, skips[group].to, s_sources[source]);
+                }
+            }
+        }
+    }
+}
+
 void test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way(void)
 {
     TEST_ASSERT_TRUE(pattern_read("[ab]c", ""));

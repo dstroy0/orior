@@ -177,6 +177,7 @@ typedef struct
     const char *source;
     const char *flags;
     VerbaLinea *err_msg;
+    RegexpFirst after;
 } RegexpReadCtxState;
 // the quantifier after `atom`, where one is: `* + ? {n} {n,} {n,m}`, lazy after `?`; `{` that opens no quantifier
 // is the atom's alone
@@ -347,6 +348,52 @@ EMBED_INLINE void regexp_ascii_know(const RegexpReadCtxState *args)
     }
 }
 
+// Each repeat at the node `index` and in it gets the characters that a match of its rest can start with, its own next
+// pass apart. `after` has the ones of what comes after the node. A walk in a lookbehind goes to the start of the text,
+// and thus no repeat there gets them
+static void regexp_rest_know(const RegexpReadCtxState *args)
+{
+    static const RegexpFirst s_all = {{~0ULL, ~0ULL}, 1, 0};
+    RegexpNode *const node = &args->regexp->node[args->index];
+    RegexpFirst after = args->after;
+    if (node->type == REGEXP_CONCAT)
+    {
+        for (unsigned int at = node->count; at > 0u; at -= 1u)
+        {
+            const unsigned int part = args->regexp->part[node->first + at - 1u];
+            EMBED_CALL(regexp_rest_know, RegexpReadCtxState, .regexp = args->regexp, .index = part, .after = after);
+            after = EMBED_CALL(regexp_index.rest_get, RegexpIndexCfg, .regexp = args->regexp, .index = part,
+                               .after = after);
+        }
+    }
+    else if (node->type == REGEXP_ALT)
+    {
+        for (unsigned int at = 0u; at < node->count; at += 1u)
+        {
+            EMBED_CALL(regexp_rest_know, RegexpReadCtxState, .regexp = args->regexp,
+                       .index = args->regexp->part[node->first + at], .after = after);
+        }
+    }
+    else if (node->type == REGEXP_REPEAT)
+    {
+        node->ascii_set[0] = after.ascii_set[0];
+        node->ascii_set[1] = after.ascii_set[1];
+        node->ascii_known = 1;
+        // after a pass comes the next pass or the rest
+        const RegexpFirst pass = EMBED_CALL(regexp_index.rest_get, RegexpIndexCfg, .regexp = args->regexp,
+                                            .index = node->child, .after = s_all);
+        after.ascii_set[0] |= pass.ascii_set[0];
+        after.ascii_set[1] |= pass.ascii_set[1];
+        EMBED_CALL(regexp_rest_know, RegexpReadCtxState, .regexp = args->regexp, .index = node->child, .after = after);
+    }
+    else if ((node->type == REGEXP_GROUP) || (node->type == REGEXP_LOOK))
+    {
+        // any character can come after the end of a lookahead's inner
+        EMBED_CALL(regexp_rest_know, RegexpReadCtxState, .regexp = args->regexp, .index = node->child,
+                   .after = (node->type == REGEXP_LOOK) ? s_all : after);
+    }
+}
+
 // whether a match of the node must start at the text's first character: the node is ^, or a group or sequence that
 // starts with one
 static int regexp_anchor(const RegexpReadCtxState *args)
@@ -438,6 +485,9 @@ EMBED_INLINE int regexp_read_by(const RegexpReadCtxState *args)
     EMBED_CALL(regexp_on_fill, RegexpReadCtxState, .regexp = regexp, .index = root);
     regexp->first = EMBED_CALL(regexp_index.first_get, RegexpIndexCfg, .regexp = regexp, .index = root);
     EMBED_CALL(regexp_ascii_know, RegexpReadCtxState, .regexp = regexp);
+    // any character can come after a match
+    EMBED_CALL(regexp_rest_know, RegexpReadCtxState, .regexp = regexp, .index = root,
+               .after = (RegexpFirst){{~0ULL, ~0ULL}, 1, 0});
     regexp->anchored = EMBED_CALL(regexp_anchor, RegexpReadCtxState, .regexp_read = regexp, .index = root);
     return 1;
 }

@@ -221,6 +221,22 @@ EMBED_INLINE int regexp_again(const RegexpMatchCtxState *args)
                       .index = repeat->child, .at = at, .run = run, .then = &frame);
 }
 
+// the rest of the repeat `node` passed on at `at`. Where the character there is one that no match of the rest starts
+// with, the answer is 0 with no walk of the rest
+EMBED_INLINE int regexp_rest(const RegexpMatchCtxState *args)
+{
+    if (args->node->ascii_known && (args->at < args->run->length))
+    {
+        const unsigned int character = args->run->text[args->at];
+        if ((character < 128u) && (((args->node->ascii_set[character / 64u] >> (character % 64u)) & 1ULL) == 0ULL))
+        {
+            return 0;
+        }
+    }
+    return EMBED_CALL(regexp_match_index_internal.regexp_then, RegexpMatchIndexCtx, .regexp = args->regexp,
+                      .then = args->then, .at = args->at, .run = args->run);
+}
+
 // a repetition at its `count`th pass: greedy tries one more pass before it passes on, and lazy passes on first
 int regexp_repeat(const RegexpMatchIndexCtx *args)
 {
@@ -234,9 +250,11 @@ int regexp_repeat(const RegexpMatchIndexCtx *args)
     {
         return EMBED_CALL(regexp_again, RegexpMatchCtxState, .regexp = args->regexp, .node_u32 = args->node,
                           .count = args->count, .at = args->at, .run = args->run, .then = args->then) ||
-               regexp_match_index_internal.regexp_then(args);
+               EMBED_CALL(regexp_rest, RegexpMatchCtxState, .regexp = args->regexp, .node = repeat, .at = args->at,
+                          .run = args->run, .then = args->then);
     }
-    return regexp_match_index_internal.regexp_then(args) ||
+    return EMBED_CALL(regexp_rest, RegexpMatchCtxState, .regexp = args->regexp, .node = repeat, .at = args->at,
+                      .run = args->run, .then = args->then) ||
            EMBED_CALL(regexp_again, RegexpMatchCtxState, .regexp = args->regexp, .node_u32 = args->node,
                       .count = args->count, .at = args->at, .run = args->run, .then = args->then);
 }
@@ -302,8 +320,8 @@ int regexp_count(const RegexpMatchThenCtx *args)
     for (unsigned long long step = 0ULL; step <= (reach - args->repeat->min); step += 1ULL)
     {
         const unsigned long long count = args->repeat->greedy ? (reach - step) : (args->repeat->min + step);
-        if (EMBED_CALL(regexp_match_index_internal.regexp_then, RegexpMatchIndexCtx, .regexp = args->regexp,
-                       .then = args->then, .at = back ? (args->at - count) : (args->at + count), .run = args->run))
+        if (EMBED_CALL(regexp_rest, RegexpMatchCtxState, .regexp = args->regexp, .node = args->repeat,
+                       .at = back ? (args->at - count) : (args->at + count), .run = args->run, .then = args->then))
         {
             return 1;
         }
@@ -350,8 +368,8 @@ int regexp_on_pass(const RegexpMatchThenCtx *args)
          !found && (passes >= args->repeat->min) && (step <= (passes - args->repeat->min)); step += 1ULL)
     {
         const unsigned long long count = args->repeat->greedy ? (passes - step) : (args->repeat->min + step);
-        found = EMBED_CALL(regexp_match_index_internal.regexp_then, RegexpMatchIndexCtx, .regexp = args->regexp,
-                           .then = args->then, .at = args->run->ends[begun + count], .run = args->run);
+        found = EMBED_CALL(regexp_rest, RegexpMatchCtxState, .regexp = args->regexp, .node = args->repeat,
+                           .at = args->run->ends[begun + count], .run = args->run, .then = args->then);
     }
     args->run->ends_top = begun;
     return found;

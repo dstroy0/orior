@@ -102,6 +102,78 @@ RegexpFirst regexp_first_get(const RegexpIndexCfg *args)
     }
 }
 
+// whether a node takes one character
+EMBED_INLINE int regexp_takes_one(const RegexpNode *node)
+{
+    return (node->type == REGEXP_CHAR) || (node->type == REGEXP_ANY) || (node->type == REGEXP_CLASS);
+}
+
+RegexpFirst regexp_rest_get(const RegexpIndexCfg *args)
+{
+    static const RegexpFirst s_all = {{~0ULL, ~0ULL}, 1, 0};
+    const RegexpNode *const node = &args->regexp->node[args->index];
+    RegexpFirst set = {{0ULL, 0ULL}, 1, 0};
+    switch (node->type)
+    {
+    case REGEXP_CHAR:
+    case REGEXP_ANY:
+    case REGEXP_CLASS:
+        set.ascii_set[0] = node->ascii_set[0];
+        set.ascii_set[1] = node->ascii_set[1];
+        return set;
+    case REGEXP_END:
+        // the text ends there, and thus no character is there
+        return set;
+    case REGEXP_GROUP:
+        return EMBED_CALL(regexp_index.rest_get, RegexpIndexCfg, .regexp = args->regexp, .index = node->child,
+                          .after = args->after);
+    case REGEXP_LOOK: {
+        // the inner and the rest start at the same character. The set leaves out what a (?! refuses for one character
+        // alone
+        const RegexpNode *const inner = &args->regexp->node[node->child];
+        set = args->after;
+        if (!node->negated)
+        {
+            const RegexpFirst own = EMBED_CALL(regexp_index.rest_get, RegexpIndexCfg, .regexp = args->regexp,
+                                               .index = node->child, .after = s_all);
+            set.ascii_set[0] &= own.ascii_set[0];
+            set.ascii_set[1] &= own.ascii_set[1];
+        }
+        else if (regexp_takes_one(inner))
+        {
+            set.ascii_set[0] &= ~inner->ascii_set[0];
+            set.ascii_set[1] &= ~inner->ascii_set[1];
+        }
+        return set;
+    }
+    case REGEXP_CONCAT:
+        set = args->after;
+        for (unsigned int at = node->count; at > 0u; at -= 1u)
+        {
+            set = EMBED_CALL(regexp_index.rest_get, RegexpIndexCfg, .regexp = args->regexp,
+                             .index = args->regexp->part[node->first + at - 1u], .after = set);
+        }
+        return set;
+    case REGEXP_ALT:
+        for (unsigned int at = 0u; at < node->count; at += 1u)
+        {
+            set = EMBED_CALL(regexp_union, RegexpWalkCtx, .a = set,
+                             .b = EMBED_CALL(regexp_index.rest_get, RegexpIndexCfg, .regexp = args->regexp,
+                                             .index = args->regexp->part[node->first + at], .after = args->after));
+        }
+        return set;
+    case REGEXP_REPEAT:
+        // a pass that can take nothing gives every character
+        set = EMBED_CALL(regexp_index.rest_get, RegexpIndexCfg, .regexp = args->regexp, .index = node->child,
+                         .after = s_all);
+        return (node->min == 0u) ? EMBED_CALL(regexp_union, RegexpWalkCtx, .a = set, .b = args->after) : set;
+    case REGEXP_BACK:
+        return s_all;
+    default:
+        return args->after;
+    }
+}
+
 // The characters a node can take first, those past ASCII as one in `end`. Where no two alternatives can both take a
 // character of the text first, a pass has one way to go. 1, or 0 where the node takes none it can name
 static int regexp_starts(const RegexpWalkCtx *args)

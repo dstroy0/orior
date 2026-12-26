@@ -96,8 +96,8 @@ typedef struct
     int greedy;
     int one_way;
     int negated;
-    // the ASCII characters the node takes as one character, as two words of bits, known once the read of the pattern
-    // ends
+    // The ASCII characters the node takes as one character, as two words of bits, known once the read of the pattern
+    // ends. For a repeat they are the ones that a match of its rest can start with. A repeat in a lookbehind has none
     unsigned long long ascii_set[2];
     int ascii_known;
 } RegexpNode;
@@ -194,6 +194,9 @@ int regexp_match_into(const RegexpTextU32sCfg *args);
 // the regexp's first characters and whether a pass of a node takes the text one way (regexp_match.c), which reading
 // a pattern fills in
 RegexpFirst regexp_first_get(const RegexpIndexCfg *args);
+// The ASCII characters that a match of the node and of what comes after it can start with, where there is a character.
+// `after` has the ones that what comes after it can start with. The one-character nodes have their sets by then
+RegexpFirst regexp_rest_get(const RegexpIndexCfg *args);
 int regexp_one_way(const RegexpIndexCfg *args);
 // the character's properties and case as the matcher reads them (regexp_characters.c)
 int regexp_property(const RegexpLetterCfg *args);
@@ -235,6 +238,7 @@ struct RegexpIndexCfg
 {
     const Regexp *regexp;
     unsigned int index;
+    RegexpFirst after;
 };
 
 struct RegexpLetterCfg
@@ -302,11 +306,13 @@ EMBED_TABLE_STORAGE RegexpTextU32sNs regexp_text_u_32s EMBED_UNUSED = {
 typedef struct
 {
     RegexpFirst (*first_get)(const RegexpIndexCfg *args);
+    RegexpFirst (*rest_get)(const RegexpIndexCfg *args);
     int (*one_way)(const RegexpIndexCfg *args);
 } RegexpIndexNs;
-EMBED_TABLE_LAYOUT(RegexpIndexNs, first_get, one_way);
+EMBED_TABLE_LAYOUT(RegexpIndexNs, first_get, rest_get, one_way);
 EMBED_TABLE_STORAGE RegexpIndexNs regexp_index EMBED_UNUSED = {
     .first_get = regexp_first_get,
+    .rest_get = regexp_rest_get,
     .one_way = regexp_one_way,
 };
 
