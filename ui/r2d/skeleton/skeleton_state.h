@@ -42,7 +42,6 @@
 #include "skeleton_curve_drag.h"
 #include "skeleton_deform.h"
 #include "skeleton_drawn_row.h"
-#include "skeleton_due.h"
 #include "skeleton_editor.h"
 #include "skeleton_field.h"
 #include "skeleton_folder.h"
@@ -52,6 +51,7 @@
 #include "skeleton_graph_row.h"
 #include "skeleton_graph_store.h"
 #include "skeleton_highlight.h"
+#include "skeleton_jobs.h"
 #include "skeleton_key_mark.h"
 #include "skeleton_key_type.h"
 #include "skeleton_media.h"
@@ -895,12 +895,15 @@ typedef struct
 #define MESH_DIM 0.35f
 
 // The read of a change: the run of the text, the line of the statement of the mesh, the change and its values. A read
-// with no change takes the mesh of the text alone. Last comes 1 where the read did its work
+// with no change takes the mesh of the text alone. A change that needs the records of the state machine is `changed`,
+// and it gets the parameter `call` with the values. Last comes 1 where the read did its work
 typedef struct
 {
     R2dSkeletonRun run;
     unsigned int line;
     int (*change)(const Reddo2dEditCfg *args);
+    int (*changed)(const void *call, const Reddo2dEditCfg *edits);
+    const void *call;
     const Reddo2dEditCfg *args;
     int done;
 } MeshEditRead;
@@ -1569,9 +1572,41 @@ typedef struct
 
 #define TRANSFORMS_BONES 1u
 
+#define SKELETON_MESH_DRAG_EDGE 2u
+
+#define SKELETON_MESH_DRAG_NEW 3u
+
+#define SKELETON_MESH_DRAG_TRACE 4u
+
+#define BONE_CREATED 1u
+
+#define BONE_RECREATED 2u
+
+// the kinds of the tree whose statements give the rows: the records with rows, and an animation, which shows each
+// record
+#define ROW_SET_KINDS                                                                                                  \
+    (R2D_SKELETON_TREE_KIND(REDDO2D_TREE_BONE) | R2D_SKELETON_TREE_KIND(REDDO2D_TREE_SLOT) |                           \
+     R2D_SKELETON_TREE_KIND(REDDO2D_TREE_CONSTRAINT) | R2D_SKELETON_TREE_KIND(REDDO2D_TREE_EVENT) |                    \
+     R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ANIMATION))
+
+// the least vertices of a hull
+#define MESH_HULL 3u
+
+// the share of a step with Shift
+#define VALUES_FINE 0.1f
+
+#define WEIGHTS_COPY_VERTICES 1u
+
+// what the stroke does: nothing, a press that is a click until it leaves its grip, or a change of the weights
+#define WEIGHTS_STROKE_NONE 0u
+
+// the grips that the pointer rises for the whole weight in Direct
+#define WEIGHTS_RISE 25.0f
+
 // the records, each through a pointer that cannot write
 typedef struct
 {
+    const SkeletonJobs *jobs;
     const SkeletonBone *bone;
     const R2dSkeletonBoneFact *bone_keys;
     const unsigned int *bone_keys_count;
@@ -1709,6 +1744,16 @@ typedef struct
     const SkeletonWeightsStroke *weights_stroked;
     const unsigned int *weights_welds;
     const R2dSkeletonWeightsWork *weights_work;
+    const float *mesh_line;
+    const unsigned int *pose_shown;
+    const R2dSkeletonBonesSet *drag_set;
+    const char *slider_text;
+    const char (*tint_words)[R2D_SKELETON_FIELD_BYTES];
+    const Reddo2dPoseValues *vertices_pressed;
+    const unsigned char *weights_bone_at;
+    const R2dSkeletonWeightsMesh *weights_meshes;
+    const char (*weights_other_names)[REDDO2D_CHAIN_BYTES];
+    const R2dSkeletonWeightsRow *weights_rows;
 } SkeletonState;
 
 #endif

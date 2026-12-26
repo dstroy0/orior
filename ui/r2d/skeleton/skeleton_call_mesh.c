@@ -327,7 +327,7 @@ void skeleton_call_weights_others_read(const SkeletonCallCfg *args)
                        ? NULL
                        : g_platform_guard->persistent_buf_alloc(2u * (size_t)others->count * sizeof(Reddo2dEditWeights),
                                                                 g_skeleton_owner);
-    // with no cell, the weights work on the args->lead alone
+    // with no cell, the weights work on the lead alone
     others->count = (others->cell != NULL) ? others->count : 0u;
     unsigned int kept = 0u;
     for (unsigned int other = 0u; other < others->count; other += 1u)
@@ -365,7 +365,7 @@ void skeleton_call_weights_text_read(const SkeletonCallCfg *args)
         return;
     }
     const unsigned int slot = args->state->shape->shape - 1u;
-    // with no selection, the `slot` is past each `slot` of the args->skeleton
+    // with no selection, the `slot` is past each `slot` of the skeleton
     const unsigned int at =
         EMBED_CALL(reddo2d_weights_tool.attached, Reddo2dWeightsToolCfg, .pose_read = pose, .slot = slot);
     weights->ready =

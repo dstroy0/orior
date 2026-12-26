@@ -142,9 +142,10 @@ void skeleton_call_keys_body_taken(const SkeletonCallCfg *args)
         .animation =
             skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton}),
         .text = text->text,
-        // a text past an unsigned int does not read as a args->skeleton
-        .length = (text->length < 0xFFFFFFFFULL) ? (unsigned int)text->length : 0u, .lines_read = args->state->key_picks->selection,
-        .lines_count = args->state->key_picks->selections, .owner = g_skeleton_owner);
+        // a text past an unsigned int does not read as a skeleton
+        .length = (text->length < 0xFFFFFFFFULL) ? (unsigned int)text->length : 0u,
+        .lines_read = args->state->key_picks->selection, .lines_count = args->state->key_picks->selections,
+        .owner = g_skeleton_owner);
 }
 
 void skeleton_call_keys_body_taken_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)

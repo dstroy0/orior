@@ -55,7 +55,7 @@ void skeleton_work_picture_found(const SkeletonWorkCfg *args)
 
 void skeleton_work_pose_animated(const SkeletonWorkCfg *args)
 {
-    // the place of the box of a args->skeleton is far inside the range of a float
+    // the place of the box of a skeleton is far inside the range of a float
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = args->skeleton, .pose = args->pose_out,
                .skin = skeleton_read_skin_of(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton}),
                .pins_read = args->state->skins->pins.places, .pins = args->state->skins->pins.count,
@@ -102,7 +102,7 @@ void skeleton_work_physics_posed(const SkeletonWorkCfg *args)
                                        .animation = args->animation,
                                        .stepped =
                                            (args->state->playback->checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u};
-    // the frames of an args->animation are far inside the places of a double
+    // the frames of an animation are far inside the places of a double
     const double moment =
         animates ? (((double)args->state->play->at + (double)args->state->playback->part) / args->skeleton->fps) : 0.0;
     const double frames = args->state->playback->frames + (double)arith_abs_f32(args->state->playback->part);

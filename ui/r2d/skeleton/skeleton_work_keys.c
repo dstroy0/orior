@@ -18,7 +18,7 @@ void skeleton_work_camera_cleared(const SkeletonWorkCfg *args)
 
 void skeleton_work_camera_followed(const SkeletonWorkCfg *args)
 {
-    // the place of the box of a args->skeleton is far inside the range of a float
+    // the place of the box of a skeleton is far inside the range of a float
     args->own_camera->left = (float)args->skeleton->x;
     args->own_camera->top = (float)args->skeleton->y;
 }

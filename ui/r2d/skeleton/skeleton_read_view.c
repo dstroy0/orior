@@ -162,13 +162,13 @@ float skeleton_read_slider_number(const SkeletonReadCfg *args)
     case R2D_SKELETON_PANE_MESH_TOOLS:
         return (args->at == R2D_SKELETON_SOFT_SIZE) ? radius : (100.0f * args->state->soft->sliders[args->at]);
     case R2D_SKELETON_PANE_PLAYBACK:
-        // the number of a slider of Playback is a few hundred args->at most
+        // the number of a slider of Playback is a few hundred at most
         return (float)skeleton_read_playback_shown(args).sliders[args->at];
     case R2D_SKELETON_PANE_EXPORT:
-        // the frames of an export are 2^20 args->at most, and a float holds each whole
+        // the frames of an export are 2^20 at most, and a float holds each whole
         return (float)skeleton_read_exporter_shown(args).preview.at;
     case R2D_SKELETON_PANE_AUDIO:
-        // the volume is 100 args->at most
+        // the volume is 100 at most
         return (float)skeleton_read_audio_shown(args).volume;
     default:
         return args->state->ghosts->settings.sliders[args->at];

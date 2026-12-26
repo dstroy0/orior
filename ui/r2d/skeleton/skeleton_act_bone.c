@@ -57,7 +57,7 @@ int skeleton_act_bone_keys_put(const SkeletonActCfg *args)
     if (line != 0u)
     {
         skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = key, .line_u64 = line});
-        skeleton_due_put(args->own_due, SKELETON_DUE_TREE_READ);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     }
     return line != 0u;
 }
@@ -76,8 +76,7 @@ int skeleton_act_bone_key_put(const SkeletonActCfg *args)
     {
         write.words[at] = args->word;
     }
-    return skeleton_act_bone_keys_put(
-        &(SkeletonActCfg){.state = args->state, .own_due = args->own_due, .write_out = &write});
+    return skeleton_act_bone_keys_put(&(SkeletonActCfg){.state = args->state, .write_out = &write});
 }
 
 int skeleton_act_bone_length_put(const SkeletonActCfg *args)
@@ -102,15 +101,13 @@ int skeleton_act_bone_length_put(const SkeletonActCfg *args)
         const int none = (args->own_bone_lengths[at][0] == '0') && (args->own_bone_lengths[at][1] == '\0');
         write.words[at] = none ? NULL : args->own_bone_lengths[at];
     }
-    return skeleton_act_bone_keys_put(
-        &(SkeletonActCfg){.state = args->state, .own_due = args->own_due, .write_out = &write});
+    return skeleton_act_bone_keys_put(&(SkeletonActCfg){.state = args->state, .write_out = &write});
 }
 
 int skeleton_act_bone_length_stepped(const SkeletonActCfg *args)
 {
     return skeleton_act_bone_length_put(&(SkeletonActCfg){.state = args->state,
                                                           .own_bone_lengths = args->own_bone_lengths,
-                                                          .own_due = args->own_due,
                                                           .own_picks = args->own_picks,
                                                           .act = '+',
                                                           .operand = args->steps});

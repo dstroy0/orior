@@ -323,7 +323,7 @@ int skeleton_work_region_grabbed(const SkeletonWorkCfg *args)
     args->own_region_drag->held = EMBED_CALL(reddo2d_edit_region.begun, Reddo2dEditCfg, .pose_read = args->pose,
                                              .attachment = args->attachment, .tool = args->state->tools->tool, .axes = args->state->tools->axes,
                                              .x = args->x, .y = args->y, .drag = &args->own_region_drag->drag);
-    // the lines of a args->skeleton count from 1
+    // the lines of a skeleton count from 1
     args->own_region_drag->line = (unsigned long long)args->skeleton->attachments[args->attachment].line - 1ULL;
     args->own_region_drag->x = args->x;
     args->own_region_drag->y = args->y;

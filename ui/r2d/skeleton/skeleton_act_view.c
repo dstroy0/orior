@@ -20,7 +20,7 @@ int skeleton_act_ordered_put(const SkeletonActCfg *args)
     }
     skeleton_work_cursor_placed(
         &(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = (line != 0ULL) ? line : 1ULL});
-    skeleton_due_put(args->own_due, SKELETON_DUE_TREE_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     return 1;
 }
 
@@ -41,7 +41,6 @@ void skeleton_act_field_bar_put(const SkeletonActCfg *args)
             // the parts of the last frame of the timeline are far inside an unsigned int
             const unsigned int place = (unsigned int)arith_round_f32(most * (float)REDDO2D_DOPESHEET_PARTS);
             skeleton_act_position_put(&(SkeletonActCfg){.state = args->state,
-                                                        .own_due = args->own_due,
                                                         .own_play = args->own_play,
                                                         .own_playback = args->own_playback,
                                                         .at = place / REDDO2D_DOPESHEET_PARTS,
@@ -75,13 +74,12 @@ void skeleton_act_hide_turned_called(const SkeletonActCfg *args)
                .count = args->own_tree->rows, .at = row, .every = args->args->every);
     skeleton_edit_hidden_read(
         &(SkeletonEditCfg){.state = args->state, .own_hidden = args->own_hidden, .own_tree = args->own_tree});
-    skeleton_due_put(args->own_due, SKELETON_DUE_FRAME_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
 }
 
 void skeleton_act_line_chosen(const SkeletonActCfg *args)
 {
     skeleton_act_keys_lines_chosen(&(SkeletonActCfg){.state = args->state,
-                                                     .own_due = args->own_due,
                                                      .own_key_picks = args->own_key_picks,
                                                      .line = args->line,
                                                      .lines = &args->line,

@@ -57,7 +57,7 @@ void skeleton_act_drawn_laid(const SkeletonActCfg *args)
         return;
     }
     // another order can part a folder or make one whole, and that is another count of rows
-    skeleton_due_put(args->own_due, SKELETON_DUE_TREE_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
 }
 
 void skeleton_act_slot_shown(const SkeletonActCfg *args)

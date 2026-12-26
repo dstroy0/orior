@@ -39,13 +39,17 @@ with one statement, and its body has the end `_called` on its name.
 The line `one` gives records of which a function can write one at most. A function that writes two of them changes the
 state from one thing to another, and it stays in FILE.
 
-The lines `due` give transitions that stay in FILE, each a function with no parameter, and the constant of each:
+The lines `job` give functions that stay in FILE as jobs of its job ring, each with its member in the jobs of the state:
 
-    due	skeleton_editor_tree_read	SKELETON_DUE_TREE_READ
-    queue	s_due	skeleton_due_put	skeleton_editor_due_done
+    job	skeleton_editor_tree_read	tree_read
 
-A function whose last work is such a transition can leave. It puts the constant into the queue through the second name
-of `queue`. FILE keeps the name of the function, which calls the new one and then does each transition of the queue.
+A function that calls one can leave. It then runs the job through the ring, which gives the job no context or the parameter
+of the call.
+
+A line `short` gives a call of the header that leaves although it is short.
+
+A function of FILE can have one call of an earlier module as its whole work, and a function that
+leaves makes that call itself.
 
 A line of WRITES has a function and a record that it writes, with a tab between them. The compiler shows such a write
 where the names do not.
@@ -232,51 +236,6 @@ def writes(code, records):
 USES = {("const Reddo2dSkeleton *", "void *"): "skeleton", ("const EachTextLengthCfg *",): "text"}
 
 
-def ends_with(code, name):
-    """1 where each call of `name` in the body `code` is the last work of the function. The value that the function gives
-    back after it is then a number or a local, which no transition changes."""
-    lines = [line for line in code.split("\n") if line.strip()]
-    depth = [len(line) - len(line.lstrip()) for line in lines]
-    for at, line in enumerate(lines):
-        if not re.search(r"(?<![.\w])" + name + r"\(", line):
-            continue
-        start = at
-        while (start > 0) and not re.search(r"[;{}]\s*$", lines[start - 1]):
-            start -= 1
-        first = lines[start].strip()
-        if not re.match(r"(return |\(void\))?" + name + r"\(", first):
-            return False
-        level = depth[start]
-        # a loop round the call does it again
-        inner = level
-        for before in range(start - 1, -1, -1):
-            if (depth[before] < inner) and lines[before].strip() not in "{}":
-                inner = depth[before]
-                if re.match(r"(for|while|do|switch)\b", lines[before].strip()):
-                    return False
-        if first.startswith("return "):
-            continue
-        end = at
-        while not lines[end].rstrip().endswith(";"):
-            end += 1
-        other = None
-        for after in range(end + 1, len(lines)):
-            text = lines[after].strip()
-            if text in ("{", "}"):
-                level = min(level, depth[after]) if text == "}" else level
-                continue
-            if (other is not None) and (depth[after] > other):
-                continue
-            other = None
-            if text.startswith("else"):
-                other = depth[after]
-                continue
-            if re.fullmatch(r"return( [\w.]+( [!=]= [\w.]+)?)?;", text) and not re.search(r"\bs_", text):
-                break
-            return False
-    return True
-
-
 def value_end(text, at):
     """The place after the value that begins at `at` of `text`, at its comma or its closing bracket."""
     depth = 0
@@ -306,19 +265,19 @@ class Lift:
         self.second = bool(self.keep)
         self.one = {name for line in plan.get("one", []) for name in line}
         self.whole_names = set()
-        self.due = dict(plan.get("due", []))
-        self.queue = plan.get("queue", [["", "", ""]])[0]
-        self.duers = set()
+        self.jobs = dict(plan.get("job", []))
+        self.short = {name for line in plan.get("short", []) for name in line}
         self.reads = plan.get("reads", [[self.read_type, self.read_file, "s_read"]])[0]
         self.tables = {item.name for item in self.items if item.kind == "table"} - {"s_state", self.reads[2]}
         self.sets = {name: writes(function.code, set(self.records)) for name, function in self.functions.items()}
         for name, record in written:
             self.sets.setdefault(name, set()).add(record)
-        for name, function in self.functions.items():
-            if set(WORD.findall(function.code)) & set(self.due):
-                self.sets[name].add(self.queue[0])
         self.own = {}
         self.callbacks = bool(plan.get("callbacks"))
+        self.wraps = {name: self.wrap_of(function) for name, function in self.functions.items()}
+        self.wraps = {name: call for name, call in self.wraps.items() if call}
+        for name, call in self.wraps.items():
+            self.sets[name] = {record for record in re.findall(r"\.own_\w+ = &?(s_\w+)", call)}
         self.entries = int(plan.get("entries", [["0"]])[0][0])
         self.local_macros = {item.name for item in self.items if item.kind == "macro"}
         # the tables of the header of the file, whose calls go to the state machine
@@ -330,6 +289,14 @@ class Lift:
         self.reasons = {}
         self.moved = self.chosen(leave)
         self.closed()
+
+    def wrap_of(self, function):
+        """The one call that makes up the body of `function`, or None."""
+        match = re.fullmatch(r"\{\s*(?:return )?(skeleton_\w+\(&\(\w+\)\{.*\}\));\s*\}", function.body, re.S)
+        if not match or (";" in match.group(1)) or not function.simple:
+            return None
+        call = re.sub(r"\s+", " ", match.group(1))
+        return call if re.match(r"skeleton_\w+\(&\(Skeleton\w+Cfg\)\{\.state = &s_state\b", call) else None
 
     def member_of(self, record):
         """The name of the record in the struct of the state."""
@@ -387,7 +354,8 @@ class Lift:
     def entry(self, name):
         """1 where `name` is a call of the header that is long enough to give its body away."""
         text = self.functions[name].item.text
-        return bool(self.entries) and not text.startswith("static") and (text.count("\n") > self.entries)
+        return bool(self.entries) and not text.startswith("static") and (
+            (text.count("\n") > self.entries) or (name in self.short))
 
     def chosen(self, leave):
         """The names of the functions that leave. Each function that one of them calls leaves too, or has a header."""
@@ -435,26 +403,18 @@ class Lift:
                 if members.setdefault(member, kind) != kind:
                     self.reasons[name] = "the parameter %s has two types" % parameter
                     moved.discard(name)
-        moved -= set(self.due)
+        moved -= set(self.jobs)
+        # a function that is one call of a module stays, and it holds nothing back
+        moved -= set(self.wraps)
+        for name in self.wraps:
+            self.reasons[name] = "calls a module alone"
         while True:
             stays = {name for name in moved
                      if (set(WORD.findall(self.functions[name].code)) & set(self.functions)) - moved - {name} -
-                     set(self.due)}
+                     set(self.jobs) - set(self.wraps)}
             for name in stays:
                 self.reasons[name] = "calls a function that stays"
             moved -= stays
-            if not stays and self.due:
-                self.moved = moved
-                self.closed()
-                self.duers = {name for name in moved if self.queue[0] in self.own[name]}
-                for name in self.duers:
-                    calls = set(WORD.findall(self.functions[name].code)) & (self.duers | set(self.due)) - {name}
-                    if self.places_of(name, whole) or not all(
-                            ends_with(self.functions[name].code, call) for call in calls):
-                        stays.add(name)
-                        self.reasons[name] = "does more after a transition"
-                moved -= stays
-                self.duers -= stays
             if not stays and self.one:
                 self.moved = moved
                 self.closed()
@@ -542,12 +502,12 @@ class Lift:
 
     def closed(self):
         """The records that each moved function writes, with those of the calls in it."""
-        self.own = {name: set(self.sets[name]) for name in self.moved}
+        self.own = {name: set(self.sets[name]) for name in self.moved | set(self.wraps)}
         grows = True
         while grows:
             grows = False
             for name in self.moved:
-                for call in set(WORD.findall(self.functions[name].code)) & self.moved:
+                for call in set(WORD.findall(self.functions[name].code)) & (self.moved | set(self.wraps)):
                     if not self.own[call] <= self.own[name]:
                         self.own[name] |= self.own[call]
                         grows = True
@@ -558,9 +518,10 @@ class Lift:
         loses = "skeleton_|r2d_skeleton_" if name in self.whole_names else self.loses
         return self.prefix + re.sub("^(?:%s)" % loses, "", name) + ends
 
-    def calls_written(self, text, inside, lifted=False):
+    def calls_written(self, text, inside):
         """`text` with each call of a moved function written for its new parameter."""
-        found = re.compile(r"\b(%s)\(" % "|".join(sorted(self.moved, key=len, reverse=True)))
+        names = self.moved | set(self.wraps) if inside else self.moved
+        found = re.compile(r"\b(%s)\(" % "|".join(sorted(names, key=len, reverse=True)))
         out = []
         at = 0
         while True:
@@ -575,11 +536,6 @@ class Lift:
                 out.append(text[at:match.end()])
                 at = match.end()
                 continue
-            if not inside and not lifted and (match.group(1) in self.duers):
-                # the function that keeps this name does the transitions too
-                out.append(text[at:match.end()])
-                at = match.end()
-                continue
             depth = 1
             end = match.end()
             while depth:
@@ -587,6 +543,17 @@ class Lift:
                 end += 1
             given = parts_of(self.calls_written(text[match.end():end - 1], inside))
             function = self.functions[match.group(1)]
+            if match.group(1) in self.wraps:
+                call = self.wraps[match.group(1)]
+                names = {name: value for (_, name), value in zip(function.parameters, given)}
+                if names:
+                    call = re.sub(r"(?<![\w.>])(%s)\b" % "|".join(names), lambda one: names[one.group(1)], call)
+                for record in sorted(set(WORD.findall(call)) & set(self.records), key=len, reverse=True):
+                    place = ("args->own_" if record in self.own[match.group(1)] else "args->state->") + self.member_of(record)
+                    call = re.sub(r"&?\b" + record + r"\b", place, call)
+                out.append(text[at:match.start()] + re.sub(r"\.state = &s_state\b", ".state = args->state", call))
+                at = end
+                continue
             out.append(text[at:match.start()] + self.new_name(match.group(1)) + "(")
             own = sorted(self.own[match.group(1)])
             if not function.parameters and not own:
@@ -619,10 +586,19 @@ class Lift:
             given = re.search(r"(?<![\w.>*)])" + parameter + r"\s*(?:[-+|&^*]|<<|>>)?=(?!=)", function.code)
             if given:
                 raise ValueError("%s gives its parameter %s a value: %s" % (name, parameter, given.group(0)))
-            text = re.sub(r"(?<![\w.>])" + parameter + (r"\b" if parameter in function.calls else r"\b(?!\()"), "args->" + function.members[parameter], text)
-        for due, constant in self.due.items():
-            text = re.sub(r"\b%s\(\)" % due, "%s(args->own_%s, %s)" % (
-                self.queue[1], self.member_of(self.queue[0]), constant), text)
+            text = re.sub(r"//[^\n]*|\"(?:\\.|[^\"\\])*\"|" + r"(?<![\w.>])" + parameter + (r"\b" if parameter in function.calls else r"\b(?!\()"),
+                          lambda one, own="args->" + function.members[parameter]: one.group(0) if one.group(0)[0] in "/\"" else own, text)
+        for job, member in self.jobs.items():
+            while True:
+                match = re.search(r"(?:\(void\))?\b%s\(" % job, text)
+                if not match:
+                    break
+                end = value_end(text, match.end())
+                given = text[match.end():end]
+                if given and not given.startswith("&("):
+                    raise ValueError("%s gives the job %s a context that is no value of its own" % (name, job))
+                text = "%sjob_ring_run(args->state->jobs->ring, args->state->jobs->%s, %s)%s" % (
+                    text[:match.start()], member, given or "NULL", text[end + 1:])
         for record in sorted(set(WORD.findall(function.code)) & set(self.records), key=len, reverse=True):
             place = ("args->own_" if record in self.own[name] else "args->state->") + self.member_of(record)
             shape = self.shape_of(record)
@@ -785,12 +761,7 @@ class Lift:
             if (item.kind == "table") and (item.name in self.tables) and any(
                     item.name in WORD.findall(self.functions[name].code) for name in self.moved):
                 gone = True
-            if gone and (item.name in self.duers) and ((item.kind == "prototype") or self.named(item.name)):
-                if self.named(item.name):
-                    text = item.text if item.kind == "prototype" else self.wrapped(item)
-                    out.append(Item(item.kind, item.name, item.comment, text))
-                    continue
-            elif gone and (item.kind == "function") and self.entry(item.name):
+            if gone and (item.kind == "function") and self.entry(item.name):
                 function = self.functions[item.name]
                 given = [name for _, name in function.parameters]
                 call = "%s(%s);" % (item.name, ", ".join(given))
@@ -822,23 +793,6 @@ class Lift:
         return re.sub(r'(#include "[^"\n]+"\n)(?=\n// the records and the calls)',
                       lambda match: match.group(1) + '#include "%s"\n' % self.read_file, text, count=1)
 
-
-    def named(self, name):
-        """1 where the file keeps the name of the function `name`, as another part of it that stays has it."""
-        return (not self.functions[name].item.text.startswith("static")) or any(
-            name in WORD.findall(bare(item.text)) for item in self.items
-            if (item.kind not in ("prototype", "comment")) and (item.name not in self.moved))
-
-    def wrapped(self, item):
-        """The function `item` with its work in its module and its transitions after it."""
-        function = self.functions[item.name]
-        head = item.text[:item.text.index("\n{")]
-        call = self.calls_written("%s(%s)" % (item.name, ", ".join(name for _, name in function.parameters)), False, True)
-        result = re.sub(r"^static ", "", function.result)
-        if result == "void":
-            return "%s\n{\n    %s;\n    %s();\n}" % (head, call, self.queue[2])
-        kept = "%sconst answer" % result if result.endswith("*") else "const %s answer" % re.sub(r"^const ", "", result)
-        return "%s\n{\n    %s = %s;\n    %s();\n    return answer;\n}" % (head, kept, call, self.queue[2])
 
     def rest_grown(self, out, used):
         """The parts `out` of the file of a second run, with the new header and the new records of the state."""

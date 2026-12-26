@@ -218,7 +218,7 @@ int skeleton_read_ghosts_poses(const SkeletonReadCfg *args)
 int skeleton_read_ghosts_outlined(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    // the args->frame is a whole number inside the animation
+    // the frame is a whole number inside the animation
     const int held = EMBED_CALL(r2d_sheets.outlines, CliServersSheetsCfg, .path = editor->path,
                                 .puts = editor->head.puts, .at = args->state->play->span.first + (unsigned int)args->frame,
                                 .outlines_out = args->shape_out->outlines, .places_out = args->shape_out->places,
@@ -238,7 +238,7 @@ void skeleton_read_ghosts_framed(const SkeletonReadCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     args->ghost_out->posed =
         skeleton_read_ghosts_poses(&(SkeletonReadCfg){.state = args->state, .frame = args->ghost_out->frame});
-    // the frame of a args->ghost_out with no pose of its own is a whole number inside the animation
+    // the frame of a ghost with no pose of its own is a whole number inside the animation
     if (args->ghost_out->posed ||
         !EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
                     .at = args->state->play->span.first + (unsigned int)args->ghost_out->frame,

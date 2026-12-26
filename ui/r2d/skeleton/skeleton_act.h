@@ -20,7 +20,6 @@ typedef struct
     R2dSkeletonConstraintPicks *own_constraint_picks_last;
     SkeletonSheet *own_dopesheet;
     SkeletonDrawn *own_drawn;
-    SkeletonDue *own_due;
     R2dSkeletonGhost *own_ghost_list;
     SkeletonGhosts *own_ghosts;
     R2dSkeletonGhost *own_ghosts_spare;
@@ -127,6 +126,8 @@ typedef struct
     Reddo2dPose *pose_out;
     unsigned int *count_out;
     int (*change_out)(const Reddo2dEditCfg *args);
+    int (*changed_out)(const void *call, const Reddo2dEditCfg *edits);
+    const void *call;
     const Reddo2dEditCfg *args_read;
     const EachTextLengthCfg *args_each_text_length_cfg;
     float x;
@@ -394,6 +395,8 @@ int skeleton_act_weights_followed(const SkeletonActCfg *args);
 // The action on the attachment of `set`, or of `mesh`, from `pose`. Its new vertices go into `made`, or into
 // `mesh_made` for a mesh. 1 where they changed
 int skeleton_act_weights_changed(const SkeletonActCfg *args);
+// the weights of the mesh changed for the read of a change, whose `call` is a SkeletonActCfg
+int skeleton_act_weights_mesh_changed_used(const void *call, const Reddo2dEditCfg *edits);
 // the action on a path, a `boundingbox` or a clip, with its deform keys carried
 void skeleton_act_weights_vertices_changed(const SkeletonActCfg *args);
 void skeleton_act_weights_vertices_changed_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);

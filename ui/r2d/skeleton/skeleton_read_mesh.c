@@ -22,7 +22,7 @@ void skeleton_read_mesh_image_read(const SkeletonReadCfg *args)
     Reddo2dBakeImage image = {.width = 0u, .height = 0u};
     const int found = EMBED_CALL(r2d_sheets.image, CliServersSheetsCfg, .path = args->state->editor->path,
                                  .name = args->attachment->path, .image_out = &image);
-    // The side of an image is under 2 to the 24, and a float holds it whole. The args->attachment can give its size,
+    // The side of an image is under 2 to the 24, and a float holds it whole. The attachment can give its size,
     // and the change refuses one with no size
     args->size_out[0] = found ? (float)image.width : 0.0f;
     args->size_out[1] = found ? (float)image.height : 0.0f;

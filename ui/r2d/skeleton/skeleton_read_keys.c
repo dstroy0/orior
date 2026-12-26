@@ -46,7 +46,7 @@ int skeleton_read_loop_range(const SkeletonReadCfg *args)
 
 unsigned int skeleton_read_filter_mask(const SkeletonReadCfg *args)
 {
-    // the view at the args->foot is 0 or 1, and the mask keeps it inside the table
+    // the view at the foot is 0 or 1, and the mask keeps it inside the table
     return R2D_SKELETON_FILTER_ALL & ~args->state->graph->filter_out[args->foot & 1u];
 }
 

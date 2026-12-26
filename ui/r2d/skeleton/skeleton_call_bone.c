@@ -269,7 +269,7 @@ void skeleton_call_compensate_text_kept_used(const EachTextLengthCfg *args)
 void skeleton_call_drag_skeleton_posed(const SkeletonCallCfg *args)
 {
     SkeletonDragRead *const read = (SkeletonDragRead *)args->context;
-    // the lines of a args->skeleton count from 1
+    // the lines of a skeleton count from 1
     const unsigned int bone =
         EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton,
                    .kind = REDDO2D_SKELETON_BONE, .line = read->line + 1ULL);
@@ -484,7 +484,7 @@ void skeleton_call_values_set_made(const SkeletonCallCfg *args)
 void skeleton_call_values_posed(const SkeletonCallCfg *args)
 {
     ValuesRead *const read = (ValuesRead *)args->context;
-    // the lines of a args->skeleton count from 1
+    // the lines of a skeleton count from 1
     const unsigned int bone =
         EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton,
                    .kind = REDDO2D_SKELETON_BONE, .line = read->line + 1ULL);

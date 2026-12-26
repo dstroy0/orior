@@ -25,7 +25,7 @@ int skeleton_act_files_path_put(const SkeletonActCfg *args)
         skeleton_work_cursor_placed(
             &(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = (unsigned long long)moved + 1ULL});
     }
-    skeleton_due_put(args->own_due, SKELETON_DUE_TREE_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     return 1;
 }
 
@@ -78,7 +78,7 @@ int skeleton_act_link_lines_written(const SkeletonActCfg *args)
         const int taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
                                      .err_msg = &err_msg) != 0;
         written = written || taken;
-        // the args->first write begins the step of undo, and the next joins it
+        // the first write begins the step of undo, and the next joins it
         drag = taken ? VIEW_DRAG_MOVED : drag;
     }
     g_platform_guard->buf_release(args->read_skin_link->cell, g_skeleton_owner);
@@ -148,7 +148,7 @@ void skeleton_act_picks_put(const SkeletonActCfg *args)
     skeleton_act_picks_emptied(&(SkeletonActCfg){.state = args->state, .own_picks = args->own_picks});
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_picks->bone_picks, .src = args->picks,
                .bytes = sizeof(args->own_picks->bone_picks));
-    // the lines of a skeleton count from 1, and the args->line_u64 of the cursor from 0
+    // the lines of a skeleton count from 1, and the line of the cursor from 0
     args->own_picks->pick_cursor = args->line_u64 - 1ULL;
     args->own_picks->pick_next = skeleton_read_bone_count(&(SkeletonReadCfg){.state = args->state});
 }
@@ -179,7 +179,7 @@ unsigned int skeleton_act_resize_answered_called(const SkeletonActCfg *args)
     if (line != 0u)
     {
         // the rows take their new lines, and the next mesh with a larger image has its question
-        skeleton_due_put(args->own_due, SKELETON_DUE_TREE_READ);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     }
     return line;
 }

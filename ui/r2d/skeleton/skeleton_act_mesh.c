@@ -57,7 +57,7 @@ void skeleton_act_mesh_change_run(const SkeletonActCfg *args)
         edits.pose_read = pose;
         edits.mesh_read = (edits.mesh_read != NULL) ? edits.mesh_read : args->own_mesh_text;
         edits.mesh_out = args->own_mesh_made;
-        int made = read->change(&edits);
+        int made = (read->changed != NULL) ? read->changed(read->call, &edits) : read->change(&edits);
         // a new mesh has no weights: it keeps the bones of the old one, and Auto gives their weights
         if (made && (args->own_mesh_text->set.weighted != 0u) && (args->own_mesh_made->renewed != 0u))
         {
@@ -95,7 +95,11 @@ void skeleton_act_mesh_change_run_used(const void *call, const Reddo2dSkeleton *
 
 unsigned int skeleton_act_mesh_line_changed(const SkeletonActCfg *args)
 {
-    MeshEditRead read = {.line = args->line, .change = args->change_out, .args = args->args_read};
+    MeshEditRead read = {.line = args->line,
+                         .change = args->change_out,
+                         .changed = args->changed_out,
+                         .call = args->call,
+                         .args = args->args_read};
     skeleton_text_used(&(SkeletonTextCfg){
         .key = args->key,
         .use = skeleton_text_use,
@@ -154,8 +158,8 @@ int skeleton_act_mesh_changed(const SkeletonActCfg *args)
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &placed, .err_msg = &err_msg);
     if (args->drag == VIEW_DRAG_NONE)
     {
-        // the rows after the mesh take their new lines before the next bake. A args->drag reads them at its release
-        skeleton_due_put(args->own_due, SKELETON_DUE_TREE_READ);
+        // the rows after the mesh take their new lines before the next bake. A drag reads them at its release
+        job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     }
     return 1;
 }
@@ -271,7 +275,7 @@ int skeleton_act_mesh_head_changed(const SkeletonActCfg *args)
         return 0;
     }
     // the row and the edges take the new statement before the next bake
-    skeleton_due_put(args->own_due, SKELETON_DUE_TREE_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     return 1;
 }
 
@@ -335,7 +339,7 @@ void skeleton_act_paths_edited(const SkeletonActCfg *args)
                         .grip = args->read_vertex_read->grip, .vertices_out = args->own_paths_made,
                         .sources_out = args->own_paths_sources))
     {
-        // the new knot lies on its curve args->at the place nearest the press, inside the grip
+        // the new knot lies on its curve at the place nearest the press, inside the grip
         args->read_vertex_read->vertex = EMBED_CALL(
             reddo2d_edit.vertex_found, Reddo2dEditCfg, .vertices_read = args->own_paths_made,
             .x = args->read_vertex_read->x, .y = args->read_vertex_read->y, .grip = args->read_vertex_read->grip);
@@ -659,7 +663,7 @@ void skeleton_act_position_put(const SkeletonActCfg *args)
     args->own_play->playing = 0;
     args->own_playback->played = 0;
     args->own_playback->part = (float)(args->part % REDDO2D_DOPESHEET_PARTS) / (float)REDDO2D_DOPESHEET_PARTS;
-    skeleton_due_put(args->own_due, SKELETON_DUE_FRAME_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
 }
 
 int skeleton_act_vertices_keyed_called(const SkeletonActCfg *args)
@@ -937,7 +941,7 @@ int skeleton_act_weights_changed(const SkeletonActCfg *args)
     {
         const unsigned int at = EMBED_CALL(reddo2d_weights_tool.attached, Reddo2dWeightsToolCfg,
                                            .pose_read = args->pose, .slot = args->state->weights_work->slot);
-        // the args->mesh and the vertices of the change take the other attachment until the put writes them
+        // the mesh and the vertices of the change take the other attachment until the put writes them
         if ((at == REDDO2D_NONE) ||
             !skeleton_call_weights_read(&(SkeletonCallCfg){.state = args->state,
                                                            .pose = args->pose,
@@ -965,6 +969,17 @@ int skeleton_act_weights_changed(const SkeletonActCfg *args)
                       .names = args->own_weights_copied_names, .copied_picks_read = args->state->weights_copied_picks,
                       .made_out = args->own_weights_made, .room_out = args->own_weights_other,
                       .owner = g_skeleton_owner);
+}
+
+int skeleton_act_weights_mesh_changed_used(const void *call, const Reddo2dEditCfg *edits)
+{
+    SkeletonActCfg own = *(const SkeletonActCfg *)call;
+    own.pose = edits->pose_read;
+    own.set_read = &edits->mesh_read->set;
+    own.mesh = edits->mesh_read;
+    own.made_out = NULL;
+    own.mesh_made = edits->mesh_out;
+    return skeleton_act_weights_changed(&own);
 }
 
 void skeleton_act_weights_vertices_changed(const SkeletonActCfg *args)

@@ -8,7 +8,7 @@ void skeleton_act_picture_changed(const SkeletonActCfg *args)
     args->own_picture->attachment = REDDO2D_NONE;
     args->own_picture->slot = REDDO2D_NONE;
     args->own_picture->drawn = 0;
-    skeleton_due_put(args->own_due, SKELETON_DUE_FRAME_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
 }
 
 int skeleton_act_picture_followed(const SkeletonActCfg *args)
@@ -18,8 +18,7 @@ int skeleton_act_picture_followed(const SkeletonActCfg *args)
     {
         args->own_picture->rest_ms = 0ULL;
         args->own_picture->showing = 1;
-        skeleton_act_picture_changed(
-            &(SkeletonActCfg){.state = args->state, .own_due = args->own_due, .own_picture = args->own_picture});
+        skeleton_act_picture_changed(&(SkeletonActCfg){.state = args->state, .own_picture = args->own_picture});
     }
     return ends;
 }
@@ -44,8 +43,7 @@ void skeleton_act_picture_pointed_called(const SkeletonActCfg *args)
     args->own_picture->rest_ms = rests ? (args->args->now_ms + PICTURE_REST_MS) : 0ULL;
     if (viewed || skeleton_read_picture_viewed(&(SkeletonReadCfg){.state = args->state}))
     {
-        skeleton_act_picture_changed(
-            &(SkeletonActCfg){.state = args->state, .own_due = args->own_due, .own_picture = args->own_picture});
+        skeleton_act_picture_changed(&(SkeletonActCfg){.state = args->state, .own_picture = args->own_picture});
     }
 }
 
@@ -58,8 +56,7 @@ int skeleton_act_picture_asked_called(const SkeletonActCfg *args)
     }
     args->own_picture->rest_ms = 0ULL;
     args->own_picture->showing = 1;
-    skeleton_act_picture_changed(
-        &(SkeletonActCfg){.state = args->state, .own_due = args->own_due, .own_picture = args->own_picture});
+    skeleton_act_picture_changed(&(SkeletonActCfg){.state = args->state, .own_picture = args->own_picture});
     return 1;
 }
 
@@ -87,7 +84,7 @@ int skeleton_act_playback_between_shown(const SkeletonActCfg *args)
         .frames = args->state->play->span.frames, .loop = args->state->play->loop, .way = args->state->play->playing);
     args->own_playback->played = 1;
     args->own_playback->next_ms = args->now_ms + PLAYBACK_STEP_MS;
-    skeleton_due_put(args->own_due, SKELETON_DUE_FRAME_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     return 1;
 }
 
@@ -112,7 +109,7 @@ int skeleton_act_playback_released_called(const SkeletonActCfg *args)
     }
     skeleton_work_cursor_placed(
         &(SkeletonWorkCfg){.state = args->state, .key = args->args->key, .line_u64 = cursor.line + 1ULL});
-    skeleton_due_put(args->own_due, SKELETON_DUE_TREE_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     return 1;
 }
 

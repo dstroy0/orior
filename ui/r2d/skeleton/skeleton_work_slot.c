@@ -73,7 +73,7 @@ int skeleton_work_deform_room_taken(const SkeletonWorkCfg *args)
     {
         g_platform_guard->buf_release(args->own_deform->cell, g_skeleton_owner);
     }
-    // a larger args->count comes with another text, and the changes of the old one go
+    // a larger count comes with another text, and the changes of the old one go
     skeleton_work_deform_cleared(&(SkeletonWorkCfg){.state = args->state, .own_deform = args->own_deform});
     args->own_deform->cell = cell;
     args->own_deform->room = args->count;
@@ -146,7 +146,7 @@ const unsigned int *skeleton_work_drawn_order(const SkeletonWorkCfg *args)
     {
         drawn->laid[at] = at;
     }
-    // with a new count of args->slots, the order on show is that of an older text
+    // with a new count of slots, the order on show is that of an older text
     if (drawn->slots == args->slots)
     {
         skeleton_read_drawn_order_shown(&(SkeletonReadCfg){.state = args->state, .order = drawn->laid});

@@ -177,7 +177,7 @@ void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
         &(SkeletonWorkCfg){.state = args->state, .own_physics = args->own_physics, .skeleton = args->skeleton});
     for (unsigned int bone = 0u; (pose != NULL) && (bone < args->skeleton->count.bones); bone += 1u)
     {
-        // the place of the box of a args->skeleton is far inside the range of a float
+        // the place of the box of a skeleton is far inside the range of a float
         pose->bones[bone].world_x += (float)args->skeleton->x;
         pose->bones[bone].world_y += (float)args->skeleton->y;
     }
@@ -185,7 +185,7 @@ void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
     const unsigned int active =
         skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton});
     const unsigned int first = (args->skeleton->count.animations != 0u) ? 0u : REDDO2D_NONE;
-    // the text of a args->skeleton is under 64 MiB, and fits an unsigned int
+    // the text of a skeleton is under 64 MiB, and fits an unsigned int
     exports->started = EMBED_CALL(
         r2d_skeleton_exporter.started, R2dSkeletonExporterCfg, .key = exports->key, .again = exports->again,
         .preview = exports->preview, .text = text->text, .length = (unsigned int)text->length,

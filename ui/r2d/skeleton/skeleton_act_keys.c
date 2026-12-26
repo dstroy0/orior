@@ -10,7 +10,7 @@ void skeleton_act_favor_shown_selected(const SkeletonActCfg *args)
                    .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys,
                    .frame = skeleton_read_frames(&(SkeletonReadCfg){.state = args->state}),
                    .lines_out = args->own_key_picks->selection);
-    skeleton_due_put(args->own_due, SKELETON_DUE_SELECTION_SORTED);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
 }
 
 void skeleton_act_keys_lines_chosen(const SkeletonActCfg *args)
@@ -20,7 +20,7 @@ void skeleton_act_keys_lines_chosen(const SkeletonActCfg *args)
                    .under = args->under, .picked = args->own_key_picks->selections,
                    .held = skeleton_read_key_selected(&(SkeletonReadCfg){.state = args->state, .line = args->line}),
                    .adds = args->adds != 0, .lines_out = args->own_key_picks->selection);
-    skeleton_due_put(args->own_due, SKELETON_DUE_SELECTION_SORTED);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
 }
 
 void skeleton_act_keys_under_chosen(const SkeletonActCfg *args)
@@ -30,7 +30,6 @@ void skeleton_act_keys_under_chosen(const SkeletonActCfg *args)
     pick.lines_out = args->own_keys_under;
     const unsigned int under = r2d_skeleton_sheet_pick.under(&pick);
     skeleton_act_keys_lines_chosen(&(SkeletonActCfg){.state = args->state,
-                                                     .own_due = args->own_due,
                                                      .own_key_picks = args->own_key_picks,
                                                      .line = args->state->dopesheet->keys[args->at].line,
                                                      .lines = args->own_keys_under,
@@ -73,7 +72,7 @@ void skeleton_act_graph_dotted_called(const SkeletonActCfg *args)
     // while Sync is on, the rows of the Dopesheet follow the curves on show
     if (skeleton_read_synced(&(SkeletonReadCfg){.state = args->state}))
     {
-        skeleton_due_put(args->own_due, SKELETON_DUE_SHEET_READ);
+        job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
     }
 }
 
@@ -102,7 +101,7 @@ void skeleton_act_sheet_selected_found(const SkeletonActCfg *args)
         .count = args->count, .names_read = args->state->dopesheet->names, .names = args->state->dopesheet->name_count,
         .stays = args->names == args->state->dopesheet->name_count, .lines_out = args->own_key_picks->selection,
         .room = R2D_SKELETON_EDITOR_SHEET_KEYS);
-    skeleton_due_put(args->own_due, SKELETON_DUE_SELECTION_SORTED);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
 }
 
 void skeleton_act_sheet_expanded_called(const SkeletonActCfg *args)
@@ -134,7 +133,7 @@ void skeleton_act_sheet_expanded_called(const SkeletonActCfg *args)
                    .src = record, .cap = REDDO2D_CHAIN_BYTES);
         args->own_dopesheet->expansions += 1u;
     }
-    skeleton_due_put(args->own_due, SKELETON_DUE_SHEET_READ);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
 }
 
 void skeleton_act_sync_found(const SkeletonActCfg *args)

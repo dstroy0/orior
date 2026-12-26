@@ -240,7 +240,7 @@ void skeleton_edit_timeline_slid_called(const SkeletonEditCfg *args);
 void skeleton_edit_timeline_fitted_called(const SkeletonEditCfg *args);
 // the work of `r2d_skeleton_sheet_stretched` (skeleton_editor.h)
 int skeleton_edit_sheet_stretched_called(const SkeletonEditCfg *args);
-// The rise `rise` of a drag of keys with the snaps of Spine, within the values `args->snap` of the pointer. `row` is
+// The rise `rise` of a drag of keys with the snaps of Spine, within the values `snap` of the pointer. `row` is
 // the row of the key of the press, `start` its value at the press, and `anchored` 1 where a key holds the press.
 // Shift and Alt flip key snapping for the move. The snap goes to the white line of the Graph
 float skeleton_edit_rise_snapped(const SkeletonEditCfg *args);
