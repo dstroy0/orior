@@ -886,7 +886,7 @@ int program_main(int word_count, char **words)
         return 0;
     }
     // no paint of the lattice wakes a window, as the check opens none
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->ended, .value = 1u);
     r2d->monitor_width = CLI_CHECK_MONITOR_WIDTH;
     r2d->monitor_height = CLI_CHECK_MONITOR_HEIGHT;
     cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(),

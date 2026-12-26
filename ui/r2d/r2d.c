@@ -10,9 +10,12 @@
 // the window until it closes. As the window closes, it closes the door and gives each part back. The shape copies the
 // game compositor (ui/reddo2d/main.c)
 #include "r2d.h"
+#include "../../includes/base/job_ring/job_ring.h"
+#include "../../includes/base/job_ring/job_workers.h"
 #include "../../includes/base/pool/pool.h"
 #include "../../includes/base/system_calls/query_calls.h"
 #include "../../includes/base/system_calls/system_calls.h"
+#include "../../includes/base/ticket_order/ticket_order.h"
 #include "../../includes/develop/editor/document.h"
 #include "../../includes/develop/editor/view.h"
 #include "../../includes/develop/servers/servers_internal.h"
@@ -124,9 +127,11 @@ static int r2d_help_run(const R2dCfg *args);
 // The end of the system's picker of Import Spine Skeleton, which runs the import on the file that the person chose. The
 // path of the file goes from the top of the tree, and a file outside the tree is a refusal
 static void r2d_import_ticked(const R2dCfg *args);
-// The baker: it bakes the sheet of the skeleton for each count that the window asks for, and wakes the window. A new
-// count or the end of r2d stops a bake before its next frame
-static void r2d_baker(void *context);
+// The worker of the baker started: 1, or 0 where the system starts none. A bake is a job of its ring, and a job that
+// wakes the window follows it. A new count or the end of r2d stops a bake before its next frame
+static int r2d_baker_begun(void);
+// the end of the last bake waited for
+static void r2d_baker_ended(void);
 // the end of a task of the Export pane, which wakes the window
 static void r2d_export_woken(void);
 // The folder at `path` opened in the file manager of the system. 1, or 0 with the reason on `said`
@@ -141,9 +146,11 @@ static void r2d_art_changed(void);
 // ticked. Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the
 // next deadline
 static void r2d_framed(const R2dCfg *args);
-// the pacer, which wakes the window at each deadline that the window gives it, until r2d ends
-static void r2d_paced(void *context);
-// the pacer told the word of the next wake, where the word changed and r2d does not end
+// the worker of the pacer started: 1, or 0 where the system starts none
+static int r2d_pacer_begun(void);
+// the last wait of the pacer ended
+static void r2d_pacer_ended(void);
+// the pacer given its next wait, where the word of the next wake changed or the last wait ended
 static void r2d_pace_told(const R2dCfg *args);
 // The chrome begun with the tools of r2d, its eye home in the bar and the claim's switch on. The frame holds one view,
 // with no tools in the bar. The paint of the lattice wakes the window. 1, or 0 where the lattice has no place
@@ -399,7 +406,7 @@ static int r2d_window_opened(R2d *r2d)
 // reason said where the system starts no baker
 static int r2d_run(R2d *r2d)
 {
-    if (!r2d->game && !platform_worker_started(&r2d->baker, r2d_baker, r2d))
+    if (!r2d->game && !r2d_baker_begun())
     {
         char reason[ERR_MSG_MAX_LEN];
         VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
@@ -417,7 +424,8 @@ static int r2d_run(R2d *r2d)
         EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = r2d->path, .woken = r2d_export_woken,
                    .opened = r2d_export_opened);
     }
-    const int paced = platform_worker_started(&r2d->pacer, r2d_paced, r2d);
+    // with no worker, the window draws its frames at the inputs alone
+    (void)r2d_pacer_begun();
     // The first frame, as tab draws it before its run (ui/gui/src/main.c). The size of the window came before the view
     // opened, and that frame did not draw. No wake comes before an input
     EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
@@ -426,16 +434,10 @@ static int r2d_run(R2d *r2d)
     {
         folder_watch_stop();
     }
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
-    embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->paced});
-    if (paced)
-    {
-        platform_worker_joined(&r2d->pacer);
-    }
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->ended, .value = 1u);
+    r2d_pacer_ended();
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->baked, .value = R2D_BAKER_ENDED);
-    embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->baked});
-    // a worker that did not start is no wait
-    platform_worker_joined(&r2d->baker);
+    r2d_baker_ended();
     // an export that runs writes its files whole
     EMBED_CALL(r2d_skeleton_exporter.ended, R2dSkeletonExporterCfg, .at = 0u);
     return 1;
@@ -445,7 +447,7 @@ static int r2d_run(R2d *r2d)
 static void r2d_given(R2d *r2d)
 {
     // no paint of the lattice wakes the window from here on
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->ended, .value = 1u);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     if (r2d->system != NULL)
     {
@@ -501,7 +503,7 @@ int r2d_ran(const R2dWordsCfg *args)
 // tab routes it (ui/gui/src/window.c). A key that the view passes runs its command of the catalog of r2d.
 //
 // Each frame runs the commands of the door, and asks the baker for the sheet where the text or the art changed. The
-// baker bakes on a thread of its own, and the editor shows the last sheet until the new one is there. Then the frame
+// baker bakes on its worker, and the editor shows the last sheet until the new one is there. Then the frame
 // steps the editor and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's
 // parts over them, in the order of tab (ui/gui/src/window.c). Then the window of Preferences follows. Last it
 // tells the pacer the next wake
@@ -519,7 +521,7 @@ static int r2d_bake_stopped(unsigned long long run)
 // the window woken at the end of a task of the Export pane, on its worker. No wake comes where r2d ends first
 static void r2d_export_woken(void)
 {
-    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_r2d.paced) != R2D_PACER_ENDED)
+    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_r2d.ended) == 0u)
     {
         EMBED_CALL(system_table.wake, SystemCfg, .system = s_r2d.system);
     }
@@ -566,46 +568,90 @@ static void r2d_bake_put(void)
     EMBED_CALL(system_table.wake, SystemCfg, .system = s_r2d.system);
 }
 
+// A bake: its count, and the settings `Missing images` and `Backface culling` for it. The window writes them while no
+// bake runs
+typedef struct
+{
+    embed_atomic_word_value run;
+    embed_atomic_word_value looks;
+} R2dBake;
+
 // The whole text of the view baked into its sheet, inside the call that reads the text. The bake reads the whole
 // path, and the editor reads the sheet at that path
 static void r2d_text_baked(const EachTextLengthCfg *args)
 {
-    // Explicit cast reads the context as the count that the baker gave
-    const embed_atomic_word_value *const run = (const embed_atomic_word_value *)args->context;
+    // Explicit cast reads the context as the bake that the job gave
+    const R2dBake *const bake = (const R2dBake *)args->context;
     const R2d *const r2d = &s_r2d;
-    const embed_atomic_word_value looks =
-        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->looks);
     EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = args->text,
-               .size = args->length, .run = *run, .stopped = r2d_bake_stopped, .put = r2d_bake_put,
+               .size = args->length, .run = bake->run, .stopped = r2d_bake_stopped, .put = r2d_bake_put,
                // the word holds a REDDO2D_MISSING_* under R2D_LOOK_CULLED, and each fits an unsigned int
-               .missing = (unsigned int)(looks & (R2D_LOOK_CULLED - 1u)),
-               .culled = ((looks & R2D_LOOK_CULLED) != 0u) ? 1u : 0u);
+               .missing = (unsigned int)(bake->looks & (R2D_LOOK_CULLED - 1u)),
+               .culled = ((bake->looks & R2D_LOOK_CULLED) != 0u) ? 1u : 0u);
 }
 
-static void r2d_baker(void *context)
+static void r2d_bake_ran(void *context)
 {
-    // Explicit cast reads the context as the state that the start gave
-    R2d *const r2d = (R2d *)context;
-    embed_atomic_word_value done = 0u;
-    for (;;)
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_r2d.view_key, .each = r2d_text_baked,
+                     .context = context);
+}
+
+static void r2d_bake_woken(void *context)
+{
+    (void)context;
+    EMBED_CALL(system_table.wake, SystemCfg, .system = s_r2d.system);
+}
+
+// a job of a ring of r2d run. The worker stays for the next one
+static int r2d_job_ran(void *job)
+{
+    // Explicit cast reads the job of the ring as the job that the window pushed
+    const RingJob *const own = (const RingJob *)job;
+    own->run(own->context);
+    return 1;
+}
+
+// the places of each ring of r2d, as a shift
+#define R2D_JOBS_SHIFT 2u
+
+// One worker, which runs the jobs in the order of their tickets. Thus a bake ended before the wake of the window
+static EmbedTicketRingSlot s_bake_jobs[1u << R2D_JOBS_SHIFT];
+static JobWorkers s_bake_workers = JOB_WORKERS_INIT(r2d_job_ran, s_bake_jobs, R2D_JOBS_SHIFT);
+static R2dBake s_bake;
+static RingJob s_bake_work = {r2d_bake_ran, &s_bake};
+static RingJob s_bake_wakes = {r2d_bake_woken, NULL};
+// the tickets of the last bake and of its wake, and whether the window pushed one
+static embed_u32 s_bake_tickets[2];
+static int s_bake_pushed;
+
+static int r2d_baker_begun(void)
+{
+    return job_workers_started(&s_bake_workers, 1u) != 0u;
+}
+
+static void r2d_baker_ended(void)
+{
+    if (s_bake_pushed)
     {
-        embed_atomic_word_value asked =
-            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->baked);
-        if (asked == R2D_BAKER_ENDED)
-        {
-            return;
-        }
-        if (asked == done)
-        {
-            (void)embed_word_wait(
-                &(EmbedWordWaitCfg){.word = &r2d->baked, .old_value = asked, .nanoseconds = EMBED_WAIT_INFINITE});
-            continue;
-        }
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = r2d->view_key, .each = r2d_text_baked,
-                         .context = &asked);
-        done = asked;
-        EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
+        job_workers_waited(&s_bake_workers, s_bake_tickets[0]);
+        job_workers_waited(&s_bake_workers, s_bake_tickets[1]);
     }
+}
+
+// The bake of the last count that the window asked for, pushed where no bake runs and none had that count. The wake at
+// the end of a bake brings the frame that pushes the next one
+static void r2d_bake_due(const R2d *r2d)
+{
+    // Explicit cast takes the count of the bakes as a word, which no run of r2d fills
+    const embed_atomic_word_value asked = (embed_atomic_word_value)r2d->bakes;
+    if ((s_bake_pushed && !ticket_order_done(&s_bake_workers.jobs, s_bake_tickets[0])) || (asked == s_bake.run))
+    {
+        return;
+    }
+    s_bake = (R2dBake){.run = asked, .looks = r2d->looks};
+    s_bake_tickets[0] = job_workers_push(&s_bake_workers, &s_bake_work);
+    s_bake_tickets[1] = job_workers_push(&s_bake_workers, &s_bake_wakes);
+    s_bake_pushed = 1;
 }
 
 static void r2d_art_changed(void)
@@ -629,13 +675,15 @@ static void r2d_sheet_baked(R2d *r2d)
     const int culls = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_BACKFACE);
     const embed_atomic_word_value looks =
         (shows ? REDDO2D_MISSING_SHOWN : REDDO2D_MISSING_BLACK) | (culls ? R2D_LOOK_CULLED : 0u);
-    const int same = looks == EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->looks);
+    const int same = looks == r2d->looks;
     if (!document_marks(r2d->view_key, &marks) ||
         (same && (marks.serial == r2d->baked_serial) && (art == r2d->art_baked)))
     {
+        // the bake of a change that came while another bake ran
+        r2d_bake_due(r2d);
         return;
     }
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->looks, .value = looks);
+    r2d->looks = looks;
     r2d->baked_serial = marks.serial;
     if (art != r2d->art_baked)
     {
@@ -646,7 +694,7 @@ static void r2d_sheet_baked(R2d *r2d)
     // Explicit cast takes the count of the bakes as a word, which no run of r2d fills
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->baked,
                .value = (embed_atomic_word_value)r2d->bakes);
-    embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->baked});
+    r2d_bake_due(r2d);
 }
 
 // The frame drawn: the base, the view where the large name is not there, and the chrome's parts and the eye over them.
@@ -1092,7 +1140,7 @@ static const WindowStatusItem s_r2d_items[R2D_ITEMS] = {
 // The end of a paint of the lattice wakes the window, until r2d ends. The grounds' thread calls it
 static void r2d_ground_painted(void)
 {
-    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_r2d.paced) != R2D_PACER_ENDED)
+    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_r2d.ended) == 0u)
     {
         EMBED_CALL(system_table.wake, SystemCfg, .system = s_r2d.system);
     }
@@ -2039,28 +2087,22 @@ static int r2d_help_run(const R2dCfg *args)
 // JSON or the binary of a skeleton of Spine, from the top of the tree. The files import in the order of the words
 // (r2d_import_file.c). Then r2d starts on the first skeleton that went, as tab starts it (ui/gui/src/window.c).
 //
-// A person who chooses the command with no path chooses the file in the picker of the system. The picker is on a thread
-// of its own, as the picker of tab is (ui/gui/src/window.c), and the window answers while it is open.
+// A person who chooses the command with no path chooses the file in the picker of the system. The picker is a job on a
+// worker, and the window answers while it is open.
 //
 // Here too is the open of a file from the tree, in an r2d of its own or in the window of tab
 
 // the command of Import Spine Skeleton in the menus
 #define R2D_COMMAND_IMPORT "import-spine"
 
-// The state of the picker of the system. It is not open, or it is open. Or the person ended it, and the window did not
-// take the end yet
-#define R2D_PICK_IDLE 0u
-#define R2D_PICK_OPEN 1u
-#define R2D_PICK_ENDED 2u
-
-// The one picker of the program: the path that the person chose, whether the person chose one, its thread, and its
-// state, one of R2D_PICK_*. The thread writes the path and the choice before the state, and the window reads them after
+// The one picker of the program: the path that the person chose, and whether the person chose one. Then come whether
+// the window waits for the picker, and the ticket of its job. The window reads the path after that ticket ends
 typedef struct
 {
     char path[PATH_MAX_LEN];
     int chosen;
-    Thread thread;
-    embed_atomic_word state;
+    int open;
+    embed_u32 ticket;
 } R2dPick;
 
 static R2dPick s_pick;
@@ -2106,42 +2148,48 @@ static int r2d_mount_opened(const R2dCfg *args)
     return r2d_tab_asked(args->r2d, "add-file", args->text);
 }
 
-// The picker on its own thread, which wakes the window at its end. No wake comes where r2d ends first
+// the picker on its worker
 static void r2d_import_picked(void *context)
 {
-    // Explicit cast reads the context as the picker that the start gave
+    // Explicit cast reads the context as the picker that the job gave
     R2dPick *const pick = (R2dPick *)context;
     pick->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = pick->path,
                               .capacity_bytes = sizeof(pick->path), .type = PICK_FILE);
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &pick->state, .value = R2D_PICK_ENDED);
-    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_r2d.paced) != R2D_PACER_ENDED)
-    {
-        EMBED_CALL(system_table.wake, SystemCfg, .system = s_r2d.system);
-    }
 }
+
+// the wake of the window after the picker. No wake comes where r2d ends first
+static void r2d_import_woken(void *context)
+{
+    (void)context;
+    r2d_export_woken();
+}
+
+static EmbedTicketRingSlot s_pick_jobs[1u << R2D_JOBS_SHIFT];
+static JobWorkers s_pick_workers = JOB_WORKERS_INIT(r2d_job_ran, s_pick_jobs, R2D_JOBS_SHIFT);
+static RingJob s_pick_work = {r2d_import_picked, &s_pick};
+static RingJob s_pick_wakes = {r2d_import_woken, NULL};
 
 // the picker of the system opened: 1, or 0 with the reason shown where one is open or none starts
 static int r2d_import_asked(R2d *r2d)
 {
-    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_pick.state) != R2D_PICK_IDLE)
+    if (s_pick.open)
     {
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
                           .text = command_line_message("window-runs.system-s-picker-open")) == 0;
     }
-    s_pick.thread = (Thread){r2d_import_picked, &s_pick};
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_pick.state, .value = R2D_PICK_OPEN);
-    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_pick.thread))
+    if (job_workers_started(&s_pick_workers, 1u) == 0u)
     {
-        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_pick.state,
-                   .value = R2D_PICK_IDLE);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("dialog.picker-failed")) == 0;
     }
+    s_pick.ticket = job_workers_push(&s_pick_workers, &s_pick_work);
+    (void)job_workers_push(&s_pick_workers, &s_pick_wakes);
+    s_pick.open = 1;
     return 1;
 }
 
 static void r2d_import_ticked(const R2dCfg *args)
 {
-    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_pick.state) != R2D_PICK_ENDED)
+    if (!s_pick.open || !ticket_order_done(&s_pick_workers.jobs, s_pick.ticket))
     {
         return;
     }
@@ -2156,7 +2204,7 @@ static void r2d_import_ticked(const R2dCfg *args)
         EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->r2d->root,
                    .path = s_pick.path, .out = &relative_line);
     }
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_pick.state, .value = R2D_PICK_IDLE);
+    s_pick.open = 0;
     if (!chosen)
     {
         return;
@@ -2658,53 +2706,66 @@ static void r2d_scene_ended(const R2dCfg *args)
     }
 }
 
-// The pacer of r2d, on a thread of its own. It wakes the window at each refresh while a part moves, an
-// animation plays or a game plays. Else it wakes the window at the next deadline of the chrome. The window gives it the
-// next wake in one word at the end of each frame
+// The pacer of r2d: a job on its worker for each wake of the window. While a part moves, an animation plays or a game
+// plays, the job waits for the refresh. Else it waits for the next deadline of the chrome. The window pushes the next
+// wait at the end of each frame
 
 // the pause of the pacer where the system has no refresh to wait for
 #define R2D_PAUSE_MS 16ULL
 
-static void r2d_paced(void *context)
+// A wait of the pacer: its word, R2D_PACER_*, and the generation of the wake that the window read before the push. Then
+// come its ticket and whether the window pushed it
+typedef struct
 {
-    // Explicit cast reads the context as the state that the start gave
-    R2d *const r2d = (R2d *)context;
-    for (;;)
+    embed_atomic_word_value word;
+    unsigned int seen;
+    embed_u32 ticket;
+    int pushed;
+} R2dPace;
+
+// the wake that ends a wait for a deadline, where the window gives another one
+static Wake s_pace_wake = WAKE_INIT;
+
+static int r2d_pace_ran(void *job)
+{
+    // Explicit cast reads the job of the ring as the wait that the window pushed
+    const R2dPace *const pace = (const R2dPace *)job;
+    if (pace->word == R2D_PACER_REFRESH)
     {
-        const embed_atomic_word_value paced =
-            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->paced);
-        if (paced == R2D_PACER_ENDED)
+        if (system_refresh_wait() == 0)
         {
-            return;
+            platform_paused(R2D_PAUSE_MS);
         }
-        if (paced == R2D_PACER_STILL)
-        {
-            (void)embed_word_wait(
-                &(EmbedWordWaitCfg){.word = &r2d->paced, .old_value = paced, .nanoseconds = EMBED_WAIT_INFINITE});
-            continue;
-        }
-        if (paced == R2D_PACER_REFRESH)
-        {
-            if (system_refresh_wait() == 0)
-            {
-                platform_paused(R2D_PAUSE_MS);
-            }
-            EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
-            continue;
-        }
-        // A wait for the deadline, which a new word ends first. Where the word is the same at the end, the deadline
-        // came: the word goes still and the window wakes. The wait is no longer than R2D_PACER_LONGEST_MS, far inside
-        // the nanoseconds of a word
-        (void)embed_word_wait(
-            &(EmbedWordWaitCfg){.word = &r2d->paced,
-                                .old_value = paced,
-                                .nanoseconds = (embed_word)(paced - R2D_PACER_DELAYED) * (embed_word)1000000u});
-        embed_atomic_word_value expected = paced;
-        if (EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &r2d->paced,
-                       .expected = &expected, .value = R2D_PACER_STILL))
-        {
-            EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
-        }
+    }
+    else if (EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_pace_wake, .seen = pace->seen,
+                        .milliseconds_u64 = pace->word - R2D_PACER_DELAYED))
+    {
+        // the window gave another deadline, or r2d ends
+        return 1;
+    }
+    EMBED_CALL(system_table.wake, SystemCfg, .system = s_r2d.system);
+    return 1;
+}
+
+// the waits of the pacer, one for each place of its ring, and the place of the last one
+static R2dPace s_paces[1u << R2D_JOBS_SHIFT];
+static unsigned int s_pace_last;
+static EmbedTicketRingSlot s_pace_jobs[1u << R2D_JOBS_SHIFT];
+static JobWorkers s_pace_workers = JOB_WORKERS_INIT(r2d_pace_ran, s_pace_jobs, R2D_JOBS_SHIFT);
+static int s_pacer_runs;
+
+static int r2d_pacer_begun(void)
+{
+    s_pacer_runs = job_workers_started(&s_pace_workers, 1u) != 0u;
+    return s_pacer_runs;
+}
+
+static void r2d_pacer_ended(void)
+{
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_pace_wake);
+    if (s_paces[s_pace_last].pushed)
+    {
+        job_workers_waited(&s_pace_workers, s_paces[s_pace_last].ticket);
     }
 }
 
@@ -2712,11 +2773,28 @@ static void r2d_pace_told(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     const embed_atomic_word_value next = EMBED_CALL(r2d_chrome_paced, R2dReadCfg, .r2d = args->r2d);
-    const embed_atomic_word_value was =
-        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->paced);
-    if ((was != R2D_PACER_ENDED) && (was != next))
+    const R2dPace *const last = &s_paces[s_pace_last];
+    const int waits = last->pushed && !ticket_order_done(&s_pace_workers.jobs, last->ticket);
+    // with no worker, no job can run. A wait for the same word goes on
+    if (!s_pacer_runs || (waits && (next == r2d->paced)))
     {
-        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = next);
-        embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->paced});
+        return;
     }
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_pace_wake);
+    r2d->paced = next;
+    if (next == R2D_PACER_STILL)
+    {
+        return;
+    }
+    s_pace_last = (s_pace_last + 1u) % (1u << R2D_JOBS_SHIFT);
+    R2dPace *const pace = &s_paces[s_pace_last];
+    if (pace->pushed)
+    {
+        // the wait that had this place a lap ago reads it until its end
+        job_workers_waited(&s_pace_workers, pace->ticket);
+    }
+    pace->word = next;
+    pace->seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_pace_wake);
+    pace->ticket = job_workers_push(&s_pace_workers, pace);
+    pace->pushed = 1;
 }

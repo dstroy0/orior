@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_export_preview.c: the state machine of the preview panel of the Export dialog. It is idle, it draws a frame,
-// or a draw ended and the window did not take its end yet. The worker writes its answer before the state, and the
-// window reads the answer after the state.
+// or a draw ended and the window did not take its end yet. A draw is a job of the ring of includes/base/job_ring. The
+// window reads the answer after the ticket of that job ends.
 //
 // The pixels stay in two texts. One has the frame on show, and the draw puts the next frame into the other. Thus the
 // panel keeps its frame while a draw runs. While a press holds Crop, no draw starts, and the box follows the pointer
@@ -10,10 +10,12 @@
 #include "skeleton_export_preview.h"
 
 #include "../../../includes/base/arith/arith.h"
+#include "../../../includes/base/job_ring/job_ring.h"
+#include "../../../includes/base/job_ring/job_workers.h"
+#include "../../../includes/base/ticket_order/ticket_order.h"
 #include "../../../includes/develop/editor/document.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
@@ -24,6 +26,9 @@
 #define PREVIEW_IDLE 0u
 #define PREVIEW_RUNS 1u
 #define PREVIEW_ENDED 2u
+
+// the places of the ring of the jobs, as a shift
+#define PREVIEW_JOBS_SHIFT 2u
 
 // the bytes of the picture of a frame at most
 #define PREVIEW_PIXELS ((unsigned long long)REDDO2D_EXPORT_PREVIEW_SIDE * REDDO2D_EXPORT_PREVIEW_SIDE * sizeof(Color))
@@ -55,7 +60,8 @@ typedef struct
 // call of the draw follows: its settings, its view, its skeleton file with its folder, its animation and its skins.
 //
 // Then come the pixels, whether each text began, and the text on show. Next are the frame on show, that of the draw,
-// and whether a frame shows. Then come the sheet of the draw, its answer, the worker and the state of the draw.
+// and whether a frame shows. Then come the sheet of the draw, its answer, and whether the window waits for a draw. The
+// tickets of the draw and of the wake after it follow.
 //
 // Last are the refusal, the frame of the slider, the camera, the size of the area, and the hold. The hold has the
 // place of the press, the size of a unit there, and the size or the box of Crop then
@@ -81,8 +87,9 @@ typedef struct
     unsigned int answer;
     unsigned int line;
     unsigned int step;
-    PlatformWorker worker;
-    embed_atomic_word state;
+    unsigned int runs;
+    embed_u32 ticket;
+    embed_u32 ticket_woken;
     char refusal[R2D_SKELETON_EXPORT_PREVIEW_BYTES];
     unsigned int at;
     float camera[3];
@@ -95,15 +102,47 @@ typedef struct
 } SkeletonExportPreview;
 static SkeletonExportPreview s_preview = {.size = {PREVIEW_ACROSS, PREVIEW_DOWN}};
 
-static unsigned int preview_state(void)
+// the job of a draw on the worker, and the job that wakes the window after it
+static void preview_worked(void *context);
+static void preview_woken(void *context)
 {
-    // a state is one of three small numbers
-    return (unsigned int)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_preview.state);
+    (void)context;
+    if (s_preview.woken != NULL)
+    {
+        s_preview.woken();
+    }
+}
+static RingJob s_preview_work = {preview_worked, NULL};
+static RingJob s_preview_wakes = {preview_woken, NULL};
+
+static int preview_job_ran(void *job)
+{
+    // Explicit cast reads the job of the ring as the job that the window pushed
+    const RingJob *const own = (const RingJob *)job;
+    own->run(own->context);
+    return 1;
 }
 
-static void preview_state_put(unsigned int state)
+// One worker, which runs the jobs in the order of their tickets. Thus a draw ended before the wake of the window
+static EmbedTicketRingSlot s_preview_jobs[1u << PREVIEW_JOBS_SHIFT];
+static JobWorkers s_preview_workers = JOB_WORKERS_INIT(preview_job_ran, s_preview_jobs, PREVIEW_JOBS_SHIFT);
+
+// the state of the draw, from the ticket of its job
+static unsigned int preview_state(void)
 {
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_preview.state, .value = state);
+    if (s_preview.runs == 0u)
+    {
+        return PREVIEW_IDLE;
+    }
+    return ticket_order_done(&s_preview_workers.jobs, s_preview.ticket) ? PREVIEW_ENDED : PREVIEW_RUNS;
+}
+
+// the end of the draw and of its wake waited for
+static void preview_waited(void)
+{
+    job_workers_waited(&s_preview_workers, s_preview.ticket);
+    job_workers_waited(&s_preview_workers, s_preview.ticket_woken);
+    s_preview.runs = 0u;
 }
 
 void r2d_skeleton_export_preview_turned(const R2dSkeletonExportPreviewCfg *args)
@@ -193,19 +232,13 @@ static void preview_text_read(const EachTextLengthCfg *args)
     preview_drawn(args->text, (unsigned int)args->length, NULL);
 }
 
-// The draw on the worker. The state goes last, and the window reads the answer after it
+// the draw on the worker
 static void preview_worked(void *context)
 {
     (void)context;
     s_preview.answer = REDDO2D_UNREAD;
     s_preview.line = 0u;
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_preview.key, .each = preview_text_read);
-    void (*const woken)(void) = s_preview.woken;
-    preview_state_put(PREVIEW_ENDED);
-    if (woken != NULL)
-    {
-        woken();
-    }
 }
 
 // the frame of the draw that ended put on show, or its refusal
@@ -254,13 +287,14 @@ int r2d_skeleton_export_preview_started(const R2dSkeletonExportPreviewCfg *args)
         preview_taken();
         return 1;
     }
-    preview_state_put(PREVIEW_RUNS);
-    if (platform_worker_started(&preview->worker, preview_worked, NULL))
+    if (job_workers_started(&s_preview_workers, 1u) == 0u)
     {
-        return 1;
+        return 0;
     }
-    preview_state_put(PREVIEW_IDLE);
-    return 0;
+    preview->ticket = job_workers_push(&s_preview_workers, &s_preview_work);
+    preview->ticket_woken = job_workers_push(&s_preview_workers, &s_preview_wakes);
+    preview->runs = 1u;
+    return 1;
 }
 
 int r2d_skeleton_export_preview_ticked(const R2dSkeletonExportPreviewCfg *args)
@@ -270,8 +304,7 @@ int r2d_skeleton_export_preview_ticked(const R2dSkeletonExportPreviewCfg *args)
     {
         return 0;
     }
-    platform_worker_joined(&s_preview.worker);
-    preview_state_put(PREVIEW_IDLE);
+    preview_waited();
     preview_taken();
     return 1;
 }
@@ -378,8 +411,7 @@ void r2d_skeleton_export_preview_ended(const R2dSkeletonExportPreviewCfg *args)
     (void)args;
     if (preview_state() != PREVIEW_IDLE)
     {
-        platform_worker_joined(&s_preview.worker);
-        preview_state_put(PREVIEW_IDLE);
+        preview_waited();
     }
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {

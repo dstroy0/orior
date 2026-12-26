@@ -496,7 +496,7 @@ int program_main(int word_count, char **words)
     s_r2d.monitor_width = CLI_CHECK_MONITOR_WIDTH;
     s_r2d.monitor_height = CLI_CHECK_MONITOR_HEIGHT;
     // no paint of the lattice wakes a window, as the check opens none
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_r2d.paced, .value = R2D_PACER_ENDED);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_r2d.ended, .value = 1u);
     cli_check(EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = &s_r2d) &&
                   EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = &s_r2d, .width = 1440u, .height = 920u, .scale = 100),
               "the chrome of r2d takes its size");

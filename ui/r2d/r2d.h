@@ -65,12 +65,10 @@
 #define R2D_COMMAND_SCENE "r2d-scene"
 #define R2D_COMMAND_GAME "r2d-game"
 
-// The word of the pacer: 0 while nothing is due, and else the milliseconds until the next deadline plus 1. The
-// greatest value ends the pacer as r2d ends
+// the word of the pacer while nothing is due. A greater one gives the next wake (r2d_pace.h)
 #define R2D_PACER_STILL 0u
-#define R2D_PACER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
-// The word of the baker: the count of the bakes that the window asked for, 0 before the first. The greatest value ends
-// the baker as r2d ends
+// The word of the baker: the count of the bakes that the window asked for, 0 before the first. A bake of another count
+// stops. The greatest value stops the last bake as r2d ends
 #define R2D_BAKER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
 
 // The tools of the strip at their places. First come the two modes and the two views at the foot of animate mode.
@@ -119,7 +117,8 @@
 // the count of the bakes. Then the count of the changes
 // in the folder of the skeleton, which its watch writes, and that count at the last bake.
 //
-// Last, whether the door opened, the pacer with its word, R2D_PACER_*, and the baker with its word, R2D_BAKER_ENDED
+// Last, whether the door opened. Then comes `ended`, 1 as r2d ends, after which no other thread wakes the window. Then
+// come the last word of the pacer, R2D_PACER_*, and the word of the baker
 typedef struct
 {
     char root[PATH_MAX_LEN];
@@ -168,14 +167,13 @@ typedef struct
     unsigned long long double_click_deadline_ms;
     unsigned long long baked_serial;
     unsigned long long bakes;
-    embed_atomic_word looks;
+    embed_atomic_word_value looks;
     embed_atomic_word art_changed;
     embed_atomic_word_value art_baked;
     int door;
-    embed_atomic_word paced;
-    PlatformWorker pacer;
+    embed_atomic_word ended;
+    embed_atomic_word_value paced;
     embed_atomic_word baked;
-    PlatformWorker baker;
 } R2d;
 
 // The r2d of a call and a text. Then the words of a command and their count, an input of the window, and the size and

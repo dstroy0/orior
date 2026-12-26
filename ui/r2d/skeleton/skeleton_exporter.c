@@ -1,17 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_exporter.c: the state machine of the Export dialog, the Texture Packer and the Texture Unpacker. It is idle,
-// it runs a task, or a task ended and the window did not take its end yet. The worker reads the task and writes its
-// answer before it writes the state, and the window reads the answer after it reads the state.
+// it runs a task, or a task ended and the window did not take its end yet. A task is a job of the ring of
+// includes/base/job_ring. The window reads the answer after the ticket of that job ends.
 //
 // The rows and the values of the settings are in skeleton_export.c, and the pack and the unpack in skeleton_packer.c
 #include "skeleton_exporter.h"
 
+#include "../../../includes/base/job_ring/job_ring.h"
+#include "../../../includes/base/job_ring/job_workers.h"
 #include "../../../includes/base/system_calls/system_calls.h"
+#include "../../../includes/base/ticket_order/ticket_order.h"
 #include "../../../includes/develop/editor/document.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_export.h"
 #include "skeleton_packer.h"
@@ -24,6 +26,9 @@
 #define EXPORTER_IDLE 0u
 #define EXPORTER_RUNS 1u
 #define EXPORTER_ENDED 2u
+
+// the places of the ring of the jobs, as a shift
+#define EXPORTER_JOBS_SHIFT 2u
 
 // the bytes of the warnings of an export, and the bytes and the lines of them on show at most
 #define EXPORTER_NOTES 1048576u
@@ -65,9 +70,10 @@ static const ExporterTask s_tasks[R2D_SKELETON_EXPORTER_TASKS] = {
 
 // The state. First come the settings of each format, the format on show, and the skeleton with its view and its folder.
 // Then comes the task: its kind, its settings and its place in the text, and the path that a picker gives. Then come
-// the sheet of its refusal, the worker and the state of the task. The refusal of the last task and the warnings of the
-// last export follow, with the count of the lines of the warnings. Then come the text of the field, and whether an
-// export ran.
+// the sheet of its refusal, and whether the window waits for a task. The tickets of the task and of its wake follow.
+//
+// The refusal of the last task and the warnings of the last export follow, with the count of the lines of the warnings.
+// Then come the text of the field, and whether an export ran.
 //
 // `packer` has the settings of the Texture Packer in its `packer`, and `packs` is 1 where Pack Settings shows them. The
 // texts are those from R2D_SKELETON_EXPORTER_INPUT on. The worker reads the copies in `run_packer`, `run_texts` and
@@ -102,8 +108,9 @@ typedef struct
     unsigned int answer;
     unsigned int line;
     unsigned int step;
-    PlatformWorker worker;
-    embed_atomic_word state;
+    unsigned int runs;
+    embed_u32 ticket;
+    embed_u32 ticket_woken;
     char refusal[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
     char warnings[EXPORTER_WARNING_BYTES];
     unsigned int warnings_count;
@@ -112,15 +119,47 @@ typedef struct
 } SkeletonExporter;
 static SkeletonExporter s_exporter;
 
-static unsigned int exporter_state(void)
+// the job of a task on the worker, and the job that wakes the window after it
+static void exporter_worked(void *context);
+static void exporter_woken(void *context)
 {
-    // a state is one of three small numbers
-    return (unsigned int)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_exporter.state);
+    (void)context;
+    if (s_exporter.woken != NULL)
+    {
+        s_exporter.woken();
+    }
+}
+static RingJob s_exporter_work = {exporter_worked, NULL};
+static RingJob s_exporter_wakes = {exporter_woken, NULL};
+
+static int exporter_job_ran(void *job)
+{
+    // Explicit cast reads the job of the ring as the job that the window pushed
+    const RingJob *const own = (const RingJob *)job;
+    own->run(own->context);
+    return 1;
 }
 
-static void exporter_state_put(unsigned int state)
+// One worker, which runs the jobs in the order of their tickets. Thus a task ended before the wake of the window
+static EmbedTicketRingSlot s_exporter_jobs[1u << EXPORTER_JOBS_SHIFT];
+static JobWorkers s_exporter_workers = JOB_WORKERS_INIT(exporter_job_ran, s_exporter_jobs, EXPORTER_JOBS_SHIFT);
+
+// the state of the task, from the ticket of its job
+static unsigned int exporter_state(void)
 {
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_exporter.state, .value = state);
+    if (s_exporter.runs == 0u)
+    {
+        return EXPORTER_IDLE;
+    }
+    return ticket_order_done(&s_exporter_workers.jobs, s_exporter.ticket) ? EXPORTER_ENDED : EXPORTER_RUNS;
+}
+
+// the end of the task and of its wake waited for
+static void exporter_waited(void)
+{
+    job_workers_waited(&s_exporter_workers, s_exporter.ticket);
+    job_workers_waited(&s_exporter_workers, s_exporter.ticket_woken);
+    s_exporter.runs = 0u;
 }
 
 // each back slash of the path `path` of PATH_MAX_LEN bytes made a slash, as the paths of the tree have
@@ -412,7 +451,7 @@ static void exporter_packed(void)
         .refused_out = exporter->refused, .line_out = &exporter->line, .owner = EXPORTER_OWNER);
 }
 
-// The task on the worker. The state goes last, and the window reads the answer after it
+// the task on the worker
 static void exporter_worked(void *context)
 {
     (void)context;
@@ -434,12 +473,6 @@ static void exporter_worked(void *context)
     {
         exporter_packed();
     }
-    void (*const woken)(void) = exporter->woken;
-    exporter_state_put(EXPORTER_ENDED);
-    if (woken != NULL)
-    {
-        woken();
-    }
 }
 
 // the task `task` given to a worker. 1, or 0 where the system starts none
@@ -447,13 +480,14 @@ static int exporter_begun(unsigned int task)
 {
     s_exporter.task = task;
     s_exporter.refusal[0] = '\0';
-    exporter_state_put(EXPORTER_RUNS);
-    if (platform_worker_started(&s_exporter.worker, exporter_worked, NULL))
+    if (job_workers_started(&s_exporter_workers, 1u) == 0u)
     {
-        return 1;
+        return 0;
     }
-    exporter_state_put(EXPORTER_IDLE);
-    return 0;
+    s_exporter.ticket = job_workers_push(&s_exporter_workers, &s_exporter_work);
+    s_exporter.ticket_woken = job_workers_push(&s_exporter_workers, &s_exporter_wakes);
+    s_exporter.runs = 1u;
+    return 1;
 }
 
 int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args)
@@ -649,8 +683,7 @@ int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args)
     {
         return 0;
     }
-    platform_worker_joined(&s_exporter.worker);
-    exporter_state_put(EXPORTER_IDLE);
+    exporter_waited();
     const unsigned int task = s_exporter.task;
     if (task == R2D_SKELETON_EXPORTER_EXPORT)
     {
@@ -698,8 +731,7 @@ void r2d_skeleton_exporter_ended(const R2dSkeletonExporterCfg *args)
     (void)args;
     if ((exporter_state() != EXPORTER_IDLE) && (s_tasks[s_exporter.task].picks == 0u))
     {
-        platform_worker_joined(&s_exporter.worker);
-        exporter_state_put(EXPORTER_IDLE);
+        exporter_waited();
     }
     EMBED_CALL(r2d_skeleton_export_preview.ended, R2dSkeletonExportPreviewCfg, .at = 0u);
 }
