@@ -104,4 +104,10 @@ void khw_reach_written(const char *path, const char *question, const char *row);
 // The rows that the call lets go go in the .krf beside it, as khw_costs_queried records its own
 void khw_stale_written(const char *path, const char *const *rows, unsigned int count);
 
+// the line of a form that a widen step found. Where `discover` is not 0, its turns wait for a cross
+void khw_form_widened_printed(const KhwAnswered *form, int discover);
+
+// the line of a form that the frame round kept, from the place `place`
+void khw_frame_kept_printed(const KhwAnswered *form, unsigned int place, int discover);
+
 #endif

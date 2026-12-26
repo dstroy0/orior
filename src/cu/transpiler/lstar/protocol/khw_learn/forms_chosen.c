@@ -173,3 +173,14 @@ unsigned int khw_forms_parted(KhwAnswered *named, unsigned int names, KhwAnswere
     return count;
 }
 
+int khw_form_among(const KhwAnswered *named, unsigned int names, unsigned long long low, unsigned long long high)
+{
+    for (unsigned int at = 0u; at < names; at += 1u)
+    {
+        if ((named[at].low == low) && (named[at].high == high))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}

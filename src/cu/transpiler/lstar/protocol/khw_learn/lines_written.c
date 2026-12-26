@@ -597,3 +597,49 @@ int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, u
     }
     return 0;
 }
+
+// the relation and the encoding of `form`, at the start of a line
+static void khw_form_line_begun(VerbaLinea *output_line, const KhwAnswered *form)
+{
+    char relation[64];
+    mmgr_line_put(output_line, "    ");
+    mmgr_line_put_columns(output_line, khw_relation_named(form, 1, relation, sizeof(relation)), 14u);
+    mmgr_line_put(output_line, " ");
+    mmgr_line_hex(output_line, form->low, 16u);
+    mmgr_line_put(output_line, " ");
+    mmgr_line_hex(output_line, form->high, 16u);
+}
+
+void khw_form_widened_printed(const KhwAnswered *form, int discover)
+{
+    VerbaLinea *const output_line = platform_line_out();
+    khw_form_line_begun(output_line, form);
+    if (discover != 0)
+    {
+        mmgr_line_put(output_line, "  discovered, its turns retained for a cross-check");
+    }
+    else
+    {
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_decimal(output_line, form->runs, 1u);
+        mmgr_line_put(output_line, " runs, ");
+        mmgr_line_decimal(output_line, form->survivors, 1u);
+        mmgr_line_put(output_line, " surviving");
+    }
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
+}
+
+void khw_frame_kept_printed(const KhwAnswered *form, unsigned int place, int discover)
+{
+    VerbaLinea *const output_line = platform_line_out();
+    khw_form_line_begun(output_line, form);
+    mmgr_line_put(output_line, "  place ");
+    mmgr_line_decimal(output_line, place, 1u);
+    mmgr_line_put(output_line, ", ");
+    mmgr_line_decimal(output_line, form->survivors, 1u);
+    mmgr_line_put(output_line, " surviving");
+    mmgr_line_put(output_line, (discover != 0) ? ", its turns await a cross-check" : "");
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
+}

@@ -20,6 +20,8 @@ unsigned int khw_forms_untied(KhwAnswered *named, unsigned int names, KhwAnswere
 // The classified forms that have a register run at a place in part of a register field (khw_register_fields), and that
 // `forms` does not hold already
 unsigned int khw_forms_parted(KhwAnswered *named, unsigned int names, KhwAnswered **forms, unsigned int count);
+// 1 where `low` and `high` is the encoding of one of the forms
+int khw_form_among(const KhwAnswered *named, unsigned int names, unsigned long long low, unsigned long long high);
 // 1 where `form` has a register run at a place that is not a whole register field. Where `inside` is 1, the run must
 // also be in such a field
 int khw_form_parted(const KhwAnswered *form, int inside);
