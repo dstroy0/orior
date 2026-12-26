@@ -6,6 +6,7 @@
 #ifndef R2D_SKELETON_HELD_H
 #define R2D_SKELETON_HELD_H
 #include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 
 typedef struct R2dSkeletonHeldCfg R2dSkeletonHeldCfg;
@@ -13,7 +14,9 @@ typedef struct R2dSkeletonHeldCfg R2dSkeletonHeldCfg;
 // A new hold on the keys of the animation `animation` in the text of the view `key`. It takes each key with a line of
 // the `lines_count` sorted lines at `lines_read`. The fps of the skeleton goes into `fps_out`, and the least time of a
 // key of the hold into `least_out`. With `copies` 1 the hold also takes the lines of the keys, and an edit can then
-// copy them. The answer is the count of the keys, 0 where the text does not read
+// copy them. With `timelines` 1 the hold takes each other key of the timelines of those keys too, with its lines.
+//
+// The answer is the count of the keys, 0 where the text does not read
 unsigned int r2d_skeleton_held_taken(const R2dSkeletonHeldCfg *args);
 // A new hold on new keys of the animation `animation` in the text of the view `key`, and on no key of the text. `fill`
 // gets `context` with the skeleton and the place of the animation. It puts each key into `keys` as a
@@ -36,6 +39,19 @@ unsigned int r2d_skeleton_held_read(const R2dSkeletonHeldCfg *args);
 // line. The answer is 1. It is 0 where the edit does not take the text, or where the text changed since the last edit,
 // and nothing changes then
 int r2d_skeleton_held_edited(const R2dSkeletonHeldCfg *args);
+// The keys of the hold with their lines, for a change of them by the caller. They go into `entries_out` in the order of
+// the text, at most `entries_room`, and their lines into the `text_room` bytes at `lines_text_out`. The bytes of the
+// lines go into `length_out`. A key with a line of the caller stands selected. The answer is their count, 0 where they
+// have no room
+unsigned int r2d_skeleton_held_keys(const R2dSkeletonHeldCfg *args);
+// The `entries_count` keys at `entries` put in place of the keys of the hold, as the caller changed them, with their
+// lines at `lines_text`. The first of them are the keys that `keys` gave, in that order, and each one after them is a
+// new key. `write` then changes the selected ones, as `edited` does it. A key that did not change stays out of the
+// edit.
+//
+// The new line of each selected key goes into its `line`, REDDO2D_NONE for a key that goes. With `joins` 1 the first
+// edit joins the step of undo before it. The answer is that of `edited`
+int r2d_skeleton_held_replaced(const R2dSkeletonHeldCfg *args);
 // the hold let go, with the text as the last edit left it
 void r2d_skeleton_held_released(void);
 
@@ -48,6 +64,17 @@ struct R2dSkeletonHeldCfg
     double *fps_out;
     double *least_out;
     int copies;
+    int timelines;
+    double *duration_out;
+    Reddo2dDopesheetEntry *entries_out;
+    unsigned int entries_room;
+    char *lines_text_out;
+    unsigned int text_room;
+    unsigned int *length_out;
+    Reddo2dDopesheetEntry *entries;
+    unsigned int entries_count;
+    const char *lines_text;
+    int joins;
     unsigned int (*fill)(const void *context, const Reddo2dSkeleton *skeleton, unsigned int animation,
                          PlatformArray *keys, PlatformText *text);
     const void *context;
@@ -68,14 +95,18 @@ typedef struct
     unsigned int (*given)(const R2dSkeletonHeldCfg *args);
     unsigned int (*read)(const R2dSkeletonHeldCfg *args);
     int (*edited)(const R2dSkeletonHeldCfg *args);
+    unsigned int (*keys)(const R2dSkeletonHeldCfg *args);
+    int (*replaced)(const R2dSkeletonHeldCfg *args);
     void (*released)(void);
 } R2dSkeletonHeldNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonHeldNs, taken, given, read, edited, released);
+EMBED_TABLE_LAYOUT(R2dSkeletonHeldNs, taken, given, read, edited, keys, replaced, released);
 EMBED_TABLE_STORAGE R2dSkeletonHeldNs r2d_skeleton_held EMBED_UNUSED = {
     .taken = r2d_skeleton_held_taken,
     .given = r2d_skeleton_held_given,
     .read = r2d_skeleton_held_read,
     .edited = r2d_skeleton_held_edited,
+    .keys = r2d_skeleton_held_keys,
+    .replaced = r2d_skeleton_held_replaced,
     .released = r2d_skeleton_held_released,
 };
 

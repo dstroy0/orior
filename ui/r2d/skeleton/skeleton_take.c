@@ -55,6 +55,8 @@ int r2d_skeleton_take_filled(const R2dSkeletonTakeCfg *args)
     }
     take->count = count;
     take->wrapped = 0;
+    take->duration = skeleton->animations[args->animation].duration;
+    take->held = 0;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
     take->length = take->body.bytes;
     take->fps = skeleton->fps;

@@ -216,9 +216,9 @@ void skeleton_call_keys_text_taken_used(const EachTextLengthCfg *args);
 // The take of the whole body of the active animation, with each key as the selection holds it. 1, or 0 where no
 // animation is active or the text does not read
 int skeleton_call_keys_whole_taken(const SkeletonCallCfg *args);
-// The take of the body of the active animation from the text of the view on show. Each key with a line of the
-// selection stands selected in the take. 1, or 0 where the selection is empty or the text does not read
-//
+// The take of the keys of the selection and of each other key of their timelines, which a hold gives (skeleton_held.h).
+// Each key with a line of the selection stands selected in the take. 1, or 0 where the selection is empty, the text
+// does not read or the take has no room
 int skeleton_call_keys_taken(const SkeletonCallCfg *args);
 // The press takes hold of the keys of the selection for a move, a scale or a delete (skeleton_held.h). With `copies` 1
 // it holds them for a copy. The take gets no key. It gets the fps of the skeleton and the least time of those keys. 1,

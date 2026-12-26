@@ -26,7 +26,7 @@ int skeleton_step_box_edge_moved(const SkeletonStepCfg *args)
                               .write = REDDO2D_DOPESHEET_SCALED,
                               .pivot = edge->pivot / take->fps,
                               .factor = factor};
-    // a take of the whole animation has keys, and one of a hold has none
+    // a take of the timelines has keys, and a hold for a scale gives it none
     int written = (take->count == 0u) && skeleton_step_keys_edited(&scaled);
     if (!written && ((take->count != 0u) || skeleton_step_keys_whole(&scaled)))
     {
@@ -387,10 +387,32 @@ void skeleton_step_keys_box_swept(const SkeletonStepCfg *args)
     job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
 }
 
+// the keys of the take put in place of those of its hold, and the selection given their lines: 1 where the text changed
+static int step_keys_replaced(const SkeletonStepCfg *args)
+{
+    R2dSkeletonTake *const take = args->owns->keys_take;
+    if (!EMBED_CALL(r2d_skeleton_held.replaced, R2dSkeletonHeldCfg, .entries = take->entries,
+                    .entries_count = take->count, .lines_text = take->text, .write = args->write, .shift = args->shift,
+                    .pivot = args->pivot, .factor = args->factor, .shape = args->state->graph->graph_shape,
+                    .joins = args->drag == VIEW_DRAG_MOVED))
+    {
+        return 0;
+    }
+    args->owns->key_picks->selections = EMBED_CALL(r2d_skeleton_take.lines, R2dSkeletonTakeCfg, .take_read = take,
+                                                   .lines_out = args->owns->key_picks->selection);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    return 1;
+}
+
 int skeleton_step_keys_body_written(const SkeletonStepCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     R2dSkeletonTake *const take = args->owns->keys_take;
+    if (take->held != 0)
+    {
+        return step_keys_replaced(args);
+    }
     R2dSkeletonTakeBody made = {NULL, 0u, 0u};
     if (!EMBED_CALL(r2d_skeleton_take.written, R2dSkeletonTakeCfg, .take = take, .write = args->write,
                     .shift = args->shift, .pivot = args->pivot, .factor = args->factor,
@@ -561,7 +583,7 @@ int skeleton_step_sheet_swept_called(const SkeletonStepCfg *args)
         args->owns->dopesheet->sheet_box_count = 0u;
         return 1;
     }
-    // Shift and Offset write the whole animation, and the rest of the drag does then
+    // Shift and Offset need each key of the timelines, and the rest of the drag takes them then
     if (!drag->whole && !skeleton_step_keys_whole(&moved))
     {
         return 0;

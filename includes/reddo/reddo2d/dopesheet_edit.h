@@ -93,6 +93,9 @@ void reddo2d_dopesheet_edit_ended(const Reddo2dDopesheetEditCfg *args);
 // them. With `own` 1, for a paste, a new key keeps its curve where the `time` that it goes under has another one. An
 // event key then takes the place of a key of its event at its time.
 //
+// With `replaces` 1 the keys at `places_read` go out, whatever the write, and the new keys come for them. A new key
+// with the line of a key that goes stays at that line where its time stays.
+//
 // A key that comes onto another key of its timeline takes its place, as in Spine. The line of the statement of each
 // named key after the edit goes into `lines_out`, then that of each new key. A key that the edit deletes has
 // REDDO2D_NONE.
@@ -101,7 +104,10 @@ void reddo2d_dopesheet_edit_ended(const Reddo2dDopesheetEditCfg *args);
 int reddo2d_dopesheet_edit_made(const Reddo2dDopesheetEditCfg *args);
 // The keys at `places_read` read from the text that `lines` reads, for a make that puts them in as new keys. They go
 // into `fresh_out` as elements of Reddo2dDopesheetEntry, in the order of the text, and their lines after the bytes of
-// `text_out`. Each keeps the line of its statement. 1, or 0 where a cell or a read fails
+// `text_out`. Each keeps the line of its statement, and stands selected.
+//
+// With `timelines` 1 each other key of the timelines of those keys comes too, and does not stand selected. `places_out`
+// takes the place of each key in the table of keys, where it is not NULL. 1, or 0 where a cell or a read fails
 int reddo2d_dopesheet_edit_taken(const Reddo2dDopesheetEditCfg *args);
 // The edit `edit_read` put into `skeleton`. With `back` 1 the edit goes out of the skeleton again. The answer is 1. It
 // is 0 where a cell fails or a table of the skeleton has no room, and the skeleton is then as it was
@@ -133,7 +139,10 @@ struct Reddo2dDopesheetEditCfg
     const char *fresh_text;
     unsigned int fresh_length;
     int own;
+    int replaces;
+    int timelines;
     PlatformArray *fresh_out;
+    PlatformArray *places_out;
     PlatformText *text_out;
     unsigned int write;
     double shift;

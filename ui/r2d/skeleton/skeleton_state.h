@@ -875,7 +875,7 @@ typedef struct
 
 // The drag of the keys of the Dopesheet: the frame of its press and the shift of its last write. Then whether it holds,
 // whether it wrote, and whether it copies. Then whether its last write carried the keys after it, and whether that
-// write used Offset. Last, whether it writes the whole animation, as Shift and Offset do
+// write used Offset. Last, whether it takes the whole timelines of its keys, as Shift and Offset do
 typedef struct
 {
     float place;

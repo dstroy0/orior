@@ -199,10 +199,26 @@ int skeleton_call_keys_whole_taken(const SkeletonCallCfg *args)
 
 int skeleton_call_keys_taken(const SkeletonCallCfg *args)
 {
-    args->owns->keys_take->count = 0u;
-    return (args->state->key_picks->selections != 0u) &&
-           skeleton_call_keys_whole_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}) &&
-           (args->owns->keys_take->count != 0u);
+    R2dSkeletonTake *const take = args->owns->keys_take;
+    take->count = 0u;
+    take->fps = 0.0;
+    if ((args->state->play->span.frames == 0u) ||
+        (EMBED_CALL(r2d_skeleton_held.taken, R2dSkeletonHeldCfg, .key = args->state->editor->key,
+                    .animation = args->state->play->span.name, .timelines = 1,
+                    .lines_read = args->state->key_picks->selection, .lines_count = args->state->key_picks->selections,
+                    .fps_out = &take->fps, .least_out = &take->least, .duration_out = &take->duration) == 0u))
+    {
+        return 0;
+    }
+    take->count = EMBED_CALL(r2d_skeleton_held.keys, R2dSkeletonHeldCfg, .entries_out = take->entries,
+                             .entries_room = R2D_SKELETON_TAKE_KEYS, .lines_text_out = take->text,
+                             .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length);
+    take->body = (Reddo2dDopesheetBody){.line = 0u};
+    take->lines = 0u;
+    take->wrapped = 0;
+    take->held = 1;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
+    return take->count != 0u;
 }
 
 int skeleton_call_keys_held(const SkeletonCallCfg *args)

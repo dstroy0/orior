@@ -105,6 +105,48 @@ static unsigned int keys_edited(unsigned int write, double shift)
     return !written ? 0u : ((count != 0u) ? lines[0] : REDDO2D_NONE);
 }
 
+// the keys of a hold as a caller changes them, with their lines
+static Reddo2dDopesheetEntry s_entries[CHECK_FRAMES + 1u];
+static char s_lines_text[1u << 16u];
+
+// A hold on the timeline of the key at the line `line` of the view `key`. The count of its keys goes into `count_out`,
+// and the bytes of their lines into `length_out`. The answer is the place of that key among them, REDDO2D_NONE for none
+static unsigned int timeline_held(const char *key, unsigned int line, unsigned int *count_out, unsigned int *length_out)
+{
+    double fps = 0.0;
+    double least = 0.0;
+    const unsigned int held =
+        EMBED_CALL(r2d_skeleton_held.taken, R2dSkeletonHeldCfg, .key = key, .animation = "walk", .timelines = 1,
+                   .lines_read = &line, .lines_count = 1u, .fps_out = &fps, .least_out = &least);
+    *count_out = EMBED_CALL(r2d_skeleton_held.keys, R2dSkeletonHeldCfg, .entries_out = s_entries,
+                            .entries_room = CHECK_FRAMES + 1u, .lines_text_out = s_lines_text,
+                            .text_room = sizeof(s_lines_text), .length_out = length_out);
+    unsigned int place = REDDO2D_NONE;
+    for (unsigned int at = 0u; (held == 1u) && (at < *count_out); at += 1u)
+    {
+        place = (s_entries[at].selected != 0u) ? at : place;
+    }
+    return place;
+}
+
+// The key `entry` of the `count` keys of the hold given the value `number`, then the selected keys moved `shift`
+// seconds: 1 where the text took them. The key then has its record of the press again, for the next change
+static int entry_replaced(unsigned int entry, unsigned int count, unsigned int length, double number, double shift)
+{
+    unsigned int end = length;
+    const Reddo2dDopesheetEntry press = s_entries[entry];
+    const int written =
+        EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = s_entries, .entries_count = count,
+                   .entry = entry, .value = 0u, .number = number, .text_out = s_lines_text, .length = length,
+                   .text_room = sizeof(s_lines_text), .length_out = &end) &&
+        EMBED_CALL(r2d_skeleton_held.replaced, R2dSkeletonHeldCfg, .entries = s_entries, .entries_count = count,
+                   .lines_text = s_lines_text, .write = REDDO2D_DOPESHEET_MOVED, .shift = shift, .factor = 1.0);
+    const unsigned int line = s_entries[entry].line;
+    s_entries[entry] = press;
+    s_entries[entry].line = line;
+    return written;
+}
+
 static unsigned long long cursor_line(const char *key)
 {
     Position cursor = {0ULL, 0ULL};
@@ -168,6 +210,33 @@ static void copy_checked(void)
     view_ended(key);
 }
 
+static void replace_checked(void)
+{
+    file_written("skel/replaced.skeleton", s_hero);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/replaced.skeleton", key_text);
+    unsigned int count = 0u;
+    unsigned int length = 0u;
+    const unsigned int entry = timeline_held(key, 10u, &count, &length);
+    cli_check((entry == 1u) && (count == 3u) && (s_entries[0].group == s_entries[2].group),
+              "a hold on a timeline has each key of it, and the key of the press stands selected");
+    cli_check(entry_replaced(entry, count, length, 7.0, 0.0) && view_holds(key, "time 0.5\na.rotate(deg 7)\n") &&
+                  (s_entries[entry].line == 10u) && (s_entries[0].line == REDDO2D_NONE) && kept_stands(key),
+              "a new value goes in at the line of its key, and the skeleton follows");
+    cli_check(entry_replaced(entry, count, length, 8.0, 0.2) &&
+                  view_holds(key, "b.rotate(deg 2)\ntime 0.7\na.rotate(deg 8)\ntime 1 curve") && kept_stands(key),
+              "a move with a new value takes the key to its new time");
+    const unsigned int first = (entry == 0u) ? 1u : 0u;
+    s_entries[first].time = 1.5;
+    cli_check(entry_replaced(entry, count, length, 3.0, 0.0) &&
+                  view_holds(key, "time 1.5\na.rotate(deg 1)\ntime 2\n") && kept_stands(key),
+              "a key that the caller changes goes along with the selected one");
+    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    cli_check(view_holds(key, s_hero), "one undo takes each of the changes back");
+    r2d_skeleton_held.released();
+    view_ended(key);
+}
+
 static void large_checked(void)
 {
     VerbaLinea out = mmgr_line_over(s_large, sizeof(s_large));
@@ -221,6 +290,18 @@ static void large_checked(void)
         copied = copied && (now != 0u) && (now != REDDO2D_NONE);
     }
     cli_check(copied && kept_stands(key), "a drag copies the 100 keys of a frame, and the skeleton follows");
+    // the copies go out, and then the first drag
+    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    unsigned int count = 0u;
+    unsigned int length = 0u;
+    const unsigned int entry = timeline_held(key, line, &count, &length);
+    int replaced = (entry == 300u) && (count == CHECK_FRAMES);
+    for (unsigned int move = 1u; move <= 20u; move += 1u)
+    {
+        replaced = replaced && entry_replaced(entry, count, length, (double)move, 0.0);
+    }
+    cli_check(replaced && kept_stands(key), "a drag gives one key of 60,000 new values, and the skeleton follows");
     r2d_skeleton_held.released();
     view_ended(key);
 }
@@ -236,6 +317,7 @@ int program_main(int word_count, char **words)
     }
     drag_checked();
     copy_checked();
+    replace_checked();
     large_checked();
     return room_ended(&room);
 }

@@ -5,8 +5,8 @@
 // read of the text, table by table. The text equals the text that a write of the whole animation gives. The last edit
 // of a drag goes out again, and the text and the skeleton are then as they were at the press.
 //
-// A drag moves the keys, scales them, deletes them or copies them, or it pastes copies of them onto bones at random.
-// The first key of an animation with no key goes in too
+// A drag moves the keys, scales them, deletes them or copies them, or it pastes copies of them onto bones at random. A
+// drag of the Graph changes the keys at their lines. The first key of an animation with no key goes in too
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet_edit.h"
 #include "../../../ui/cli/cli_check.h"
@@ -23,6 +23,8 @@
 #define CHECK_MORE 4096u
 // a drag that pastes, after the writes of dopesheet.h
 #define CHECK_PASTES 4u
+// a drag that changes the values, the curves, the handles and the times of its keys, as the Graph does
+#define CHECK_CHANGES 5u
 
 // a text of the check, its length, and the skeleton that a read of it gives
 typedef struct
@@ -285,6 +287,43 @@ typedef struct
 
 static CheckFresh s_fresh;
 
+// A change of a key in a drag of the Graph. It has what the change does, the number that it takes, and the seconds that
+// it moves the key
+typedef struct
+{
+    unsigned int kind;
+    double number;
+    double shift;
+} CheckChange;
+
+static CheckChange s_changes[CHECK_KEYS];
+
+// The change `change` made on the key `entry` of the `count` keys at `entries`, whose lines are the `length` bytes at
+// `text`. The answer is the new length, 0 where the change has no room
+static unsigned int key_changed(const CheckChange *change, Reddo2dDopesheetEntry *entries, unsigned int count,
+                                unsigned int entry, char *text, unsigned int length)
+{
+    unsigned int end = length;
+    const Reddo2dDopesheetCfg args = {.entries = entries,
+                                      .entries_count = count,
+                                      .entry = entry,
+                                      .curve = change->kind % 3u,
+                                      .handle = change->kind & 1u,
+                                      .seconds = entries[entry].time + (change->number / 100.0),
+                                      .number = change->number,
+                                      .text_out = text,
+                                      .length = length,
+                                      .text_room = CHECK_TEXT,
+                                      .length_out = &end};
+    // a key with no such curve stays as it is
+    (void)((change->kind < 3u)   ? reddo2d_dopesheet.curved(&args)
+           : (change->kind < 6u) ? reddo2d_dopesheet.valued(&args)
+                                 : ((change->kind < 8u) ? reddo2d_dopesheet.handled(&args) : 0));
+    const double moved = entries[entry].time + change->shift;
+    entries[entry].time = (moved > 0.0) ? moved : 0.0;
+    return end;
+}
+
 // The text that a write of the whole animation gives from the text at the press into `s_whole`. The keys at the `count`
 // places at `places` are the selection. A drag that pastes puts its keys into the take first, one after the other. 1,
 // or 0 where the write refuses
@@ -320,6 +359,15 @@ static int whole_written(const Reddo2dDopesheetEditCfg *edit, const unsigned int
                         .attachment = REDDO2D_NONE))
         {
             return 0;
+        }
+    }
+    for (unsigned int at = 0u, change = 0u; edit->replaces && (at < keys); at += 1u)
+    {
+        if (s_entries[at].selected != 0u)
+        {
+            length = key_changed(&s_changes[change], s_entries, keys, at, s_body, length);
+            s_entries[at].selected = 0u;
+            change += 1u;
         }
     }
     unsigned int lines = 0u;
@@ -403,8 +451,8 @@ static int lines_right(const char *const *was, const unsigned int *lines, unsign
 }
 
 // The keys at the `count` places at `places` taken from the text at the press as the new keys of a drag. With `pastes`
-// 1 each goes onto a bone at random, or onto its own record. The least time of them goes into `least`. 1, or 0 where
-// the take fails
+// 1 each goes onto a bone at random, or onto its own record. With 2 each goes onto its own. The least time of them goes
+// into `least`. 1, or 0 where the take fails
 static int fresh_taken(const unsigned int *places, unsigned int count, int pastes, double *least)
 {
     PlatformArray keys;
@@ -433,7 +481,7 @@ static int fresh_taken(const unsigned int *places, unsigned int count, int paste
         whole = platform_array_read(&keys, at, from);
         *least = (from->time < *least) ? from->time : *least;
         const unsigned int bone = random_below(6u);
-        const int onto = pastes && (from->timeline <= REDDO2D_TIMELINE_SHEAR_Y) && (bone < 3u);
+        const int onto = (pastes == 1) && (from->timeline <= REDDO2D_TIMELINE_SHEAR_Y) && (bone < 3u);
         s_fresh.onto[s_fresh.from_count] = onto ? s_press.skeleton.bones[bone].name : NULL;
         Reddo2dDopesheetEntry put = *from;
         const int answer =
@@ -452,6 +500,31 @@ static int fresh_taken(const unsigned int *places, unsigned int count, int paste
     platform_text_ended(&text);
     platform_array_ended(&keys);
     return whole;
+}
+
+// New changes at random for the keys of the drag, a part of them `shift` seconds on. The keys go into `s_fresh.keys`
+// with those changes, and their lines after each other into `s_fresh.text`
+static void fresh_changed(double shift)
+{
+    static char s_text[CHECK_TEXT];
+    unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_fresh.from_text,
+                                                   .cap = sizeof(s_fresh.from_text));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_fresh.from_text, .bytes = length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_fresh.keys, .src = s_fresh.from,
+               .bytes = s_fresh.count * sizeof(Reddo2dDopesheetEntry));
+    s_fresh.length = 0u;
+    for (unsigned int at = 0u; at < s_fresh.count; at += 1u)
+    {
+        s_changes[at] = (CheckChange){.kind = random_below(10u),
+                                      .number = (double)random_below(100u) / 10.0,
+                                      .shift = (random_below(2u) == 0u) ? shift : 0.0};
+        length = key_changed(&s_changes[at], s_fresh.keys, s_fresh.count, at, s_text, length);
+        Reddo2dDopesheetEntry *const key = &s_fresh.keys[at];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_fresh.text + s_fresh.length, .src = s_text + key->from,
+                   .bytes = key->bytes);
+        key->from = s_fresh.length;
+        s_fresh.length += key->bytes;
+    }
 }
 
 // the statement of each key of the drag at the press into `was`
@@ -483,9 +556,10 @@ static void drag_checked(CheckRounds *found, const unsigned int *places, unsigne
     {
         EMBED_CALL(reddo2d_dopesheet_edit.begun, Reddo2dDopesheetEditCfg, .edit = cells[at], .owner = g_view_owner);
     }
-    const unsigned int write = random_below(5u);
+    const unsigned int write = random_below(6u);
+    const int changes = write == CHECK_CHANGES;
     const int pastes = write == CHECK_PASTES;
-    const int adds = pastes || (write == REDDO2D_DOPESHEET_COPIED);
+    const int adds = pastes || changes || (write == REDDO2D_DOPESHEET_COPIED);
     double least = 0.0;
     if (adds && !fresh_taken(places, count, pastes, &least))
     {
@@ -505,22 +579,27 @@ static void drag_checked(CheckRounds *found, const unsigned int *places, unsigne
         const double moved = ((double)random_below(2u * CHECK_FRAMES) - (double)CHECK_FRAMES) / 20.0;
         const double shift = (adds && ((least + moved) < 0.0)) ? -least : moved;
         // a copy that stays on its key is no copy
-        const int still = !pastes && (shift < 0.00005) && (shift > -0.00005);
+        const int still = !pastes && !changes && (shift < 0.00005) && (shift > -0.00005);
         const unsigned int fresh = (adds && !last && !still) ? count : 0u;
+        if (changes)
+        {
+            fresh_changed(moved);
+        }
         const Reddo2dDopesheetEditCfg args = {.edit = after,
                                               .owner = g_view_owner,
                                               .skeleton_read = &s_live.skeleton,
                                               .animation = 0u,
                                               .places_read = places,
-                                              .places_count = (last || adds) ? 0u : count,
+                                              .places_count = (last || (adds && !changes)) ? 0u : count,
                                               .lines_out = s_places_lines,
                                               .fresh_read = s_fresh.keys,
                                               .fresh_count = fresh,
                                               .fresh_text = s_fresh.text,
                                               .fresh_length = s_fresh.length,
                                               .own = pastes,
-                                              .write = pastes ? REDDO2D_DOPESHEET_MOVED : write,
-                                              .shift = shift,
+                                              .replaces = changes,
+                                              .write = (pastes || changes) ? REDDO2D_DOPESHEET_MOVED : write,
+                                              .shift = changes ? 0.0 : shift,
                                               .pivot = pivot,
                                               .factor = (double)random_below(9u) / 4.0,
                                               .shape = random_below(2u),
@@ -551,7 +630,8 @@ static void drag_checked(CheckRounds *found, const unsigned int *places, unsigne
         const int reads = text_read(&s_whole);
         found->failed_read += reads ? 0u : 1u;
         found->failed_same += (!reads || skeleton_same(&s_live.skeleton, &s_whole.skeleton)) ? 0u : 1u;
-        found->failed_lines += lines_right(s_was, s_places_lines, last ? 0u : (adds ? fresh : count)) ? 0u : 1u;
+        found->failed_lines +=
+            lines_right(s_was, s_places_lines, (last || changes) ? 0u : (adds ? fresh : count)) ? 0u : 1u;
         if (last)
         {
             found->failed_text += text_same(&s_live, &s_press) ? 0u : 1u;
@@ -625,7 +705,7 @@ static void rounds_checked(void)
     cli_check(found.failed_lines == 0u, "each named key gets the line of its statement");
     cli_check((found.alike > (CHECK_ROUNDS * 2u)) && (found.covered > 0u),
               "the rounds reach keys that meet, and others");
-    cli_check(found.left == 0u, "the edit takes each move, scale, delete, copy and paste of the check");
+    cli_check(found.left == 0u, "the edit takes each move, scale, delete, copy, paste and change of the check");
     cli_check(s_fresh.lost == 0u, "each key goes onto its own record or onto a bone");
 }
 
@@ -655,7 +735,7 @@ static void empty_checked(void)
     double least = 0.0;
     unsigned int line = 0u;
     int whole = text_given(&s_press, s_empty) && text_given(&s_live, s_empty) && text_given(&s_whole, s_filled) &&
-                fresh_taken(&place, 1u, 1, &least);
+                fresh_taken(&place, 1u, 2, &least);
     s_fresh.keys[0].bytes = s_fresh.length;
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {

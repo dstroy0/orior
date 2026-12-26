@@ -181,7 +181,8 @@ int skeleton_call_offset_wrapped(const SkeletonCallCfg *args)
     const double fps = (args->owns->keys_take->fps > 0.0) ? args->owns->keys_take->fps : 1.0;
     // a frame of an animation is far inside the places of a double
     return EMBED_CALL(r2d_skeleton_take.offset, R2dSkeletonTakeCfg, .take = args->owns->keys_take, .shift = args->shift,
-                      .loop_from = ranged ? ((double)start / fps) : 0.0, .loop_to = ranged ? ((double)end / fps) : 0.0,
+                      .loop_from = ranged ? ((double)start / fps) : 0.0,
+                      .loop_to = ranged ? ((double)end / fps) : args->owns->keys_take->duration,
                       .owner = g_skeleton_owner);
 }
 

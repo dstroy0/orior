@@ -31,7 +31,9 @@ typedef struct
 // of each new key after them, and their length. Then the fps of the skeleton, the least time of a selected key, and the
 // lines of the body in the text now. An fps of 0 says that nothing filled the take.
 //
-// `carried` is 1 for each key that Shift carries with the selected keys. Last, 1 where Offset changed the keys
+// `carried` is 1 for each key that Shift carries with the selected keys. Then comes 1 where Offset changed the keys,
+// and the time of the last key of the animation. Last, 1 for a take of the timelines of the selected keys alone, which
+// a hold gave (skeleton_held.h). Such a take has no body
 typedef struct
 {
     Reddo2dDopesheetEntry entries[R2D_SKELETON_TAKE_KEYS];
@@ -44,6 +46,8 @@ typedef struct
     unsigned int lines;
     unsigned char carried[R2D_SKELETON_TAKE_KEYS];
     int wrapped;
+    double duration;
+    int held;
 } R2dSkeletonTake;
 
 // the keys of a take at the press of a drag, their count, and the length of the bytes of the take
