@@ -6,11 +6,11 @@
 unsigned int skeleton_read_bone_tipped(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    const int tooled = (editor->mode == R2D_SKELETON_EDITOR_SETUP) && (editor->tool <= REDDO2D_TOOL_SCALE);
+    const int tooled = (editor->mode == R2D_SKELETON_EDITOR_SETUP) && (args->state->tools->tool <= REDDO2D_TOOL_SCALE);
     return EMBED_CALL(
-        r2d_skeleton_reach.tip, R2dSkeletonReachCfg, .bones_read = editor->bones,
-        .count = (tooled && editor->framed) ? editor->head.bones : 0u, .viewed_read = editor->bones_viewed,
-        .picks_read = skeleton_read_picks_held(args) ? editor->bone_picks : NULL, .lines_read = editor->head.bone_lines,
+        r2d_skeleton_reach.tip, R2dSkeletonReachCfg, .bones_read = args->state->viewport->bones,
+        .count = (tooled && args->state->viewport->framed) ? editor->head.bones : 0u, .viewed_read = args->state->tree->bones_viewed,
+        .picks_read = skeleton_read_picks_held(args) ? args->state->picks->bone_picks : NULL, .lines_read = editor->head.bone_lines,
         .line = skeleton_read_cursor_line(args), .x = args->args->x, .y = args->args->y, .grip = args->args->grip);
 }
 
@@ -108,22 +108,22 @@ int skeleton_read_bone_parents(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const unsigned int lead = skeleton_read_bone_lead(args);
-    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && !editor->skin_adding && !skeleton_read_parent_shown(args) &&
+    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && !args->state->picked->skin_adding && !skeleton_read_parent_shown(args) &&
            (lead != REDDO2D_NONE) && !skeleton_read_bone_rooted(&(SkeletonReadCfg){.state = args->state, .bone = lead});
 }
 
 int skeleton_read_bone_parenting(const SkeletonReadCfg *args)
 {
-    return args->state->editor->parenting && skeleton_read_bone_parents(args);
+    return args->state->picked->parenting && skeleton_read_bone_parents(args);
 }
 
 int skeleton_read_split_offered(const SkeletonReadCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_split_number.picked, R2dSkeletonSplitCfg, .facts_read = args->state->bone_keys,
                       .facts = (*args->state->bone_keys_count), .lead = skeleton_read_bone_lead(args),
-                      .picks_read = skeleton_read_picks_held(args) ? args->state->editor->bone_picks : NULL,
+                      .picks_read = skeleton_read_picks_held(args) ? args->state->picks->bone_picks : NULL,
                       .picks_out = args->picks_out) &&
-           (args->state->editor->slot_picked == REDDO2D_NONE) && skeleton_read_new_offered(args);
+           (args->state->picked->slot_picked == REDDO2D_NONE) && skeleton_read_new_offered(args);
 }
 
 unsigned int skeleton_read_split_options(const SkeletonReadCfg *args)
@@ -173,7 +173,7 @@ unsigned int skeleton_read_handle_lit(const SkeletonReadCfg *args)
 void skeleton_read_handle_placed(const SkeletonReadCfg *args)
 {
     // Shear follows the turn of the pointer round the origin, and takes it where it is
-    if ((args->state->handles->held == 0u) || (args->state->editor->tool == REDDO2D_TOOL_SHEAR))
+    if ((args->state->handles->held == 0u) || (args->state->tools->tool == REDDO2D_TOOL_SHEAR))
     {
         return;
     }
@@ -185,14 +185,14 @@ void skeleton_read_handle_placed(const SkeletonReadCfg *args)
 
 int skeleton_read_bone_viewed(const SkeletonReadCfg *args)
 {
-    const unsigned long long *const bits = args->state->editor->bones_viewed;
+    const unsigned long long *const bits = args->state->tree->bones_viewed;
     return (args->bone < REDDO2D_BONES) && (((bits[args->bone / 64u] >> (args->bone % 64u)) & 1ULL) != 0ULL);
 }
 
 unsigned int skeleton_read_bone_first(const SkeletonReadCfg *args)
 {
     return skeleton_read_picks_held(args)
-               ? EMBED_CALL(r2d_skeleton_bits.lowest, R2dSkeletonBitsCfg, .bits_read = args->state->editor->bone_picks,
+               ? EMBED_CALL(r2d_skeleton_bits.lowest, R2dSkeletonBitsCfg, .bits_read = args->state->picks->bone_picks,
                             .words = R2D_SKELETON_PICK_WORDS)
                : REDDO2D_NONE;
 }
@@ -204,7 +204,7 @@ int skeleton_read_region_held(const SkeletonReadCfg *args)
 
 void skeleton_read_region_snapped(const SkeletonReadCfg *args)
 {
-    if (args->state->editor->pixels)
+    if (args->state->tools->pixels)
     {
         EMBED_CALL(r2d_skeleton_picked_drag.snapped, R2dSkeletonPickedDragCfg, .changed = args->changed,
                    .values_out = args->values_out);
@@ -234,7 +234,7 @@ int skeleton_read_transforms_asking(const SkeletonReadCfg *args)
 
 int skeleton_read_bone_shown(const SkeletonReadCfg *args)
 {
-    const unsigned long long *const bits = args->state->editor->bones_shown;
+    const unsigned long long *const bits = args->state->tree->bones_shown;
     // a place past the bones has no bit, and so shows
     return (args->bone >= REDDO2D_BONES) || (((bits[args->bone >> 6u] >> (args->bone & 63u)) & 1ULL) != 0ULL);
 }
@@ -242,7 +242,7 @@ int skeleton_read_bone_shown(const SkeletonReadCfg *args)
 unsigned int skeleton_read_values_axes(const SkeletonReadCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_value_field.axes, R2dSkeletonValueFieldCfg, .at = args->at,
-                      .axes = args->state->editor->axes);
+                      .axes = args->state->tools->axes);
 }
 
 const Reddo2dEditDrag *skeleton_read_values_drag(const SkeletonReadCfg *args)
@@ -258,7 +258,7 @@ const Reddo2dEditDrag *skeleton_read_values_drag(const SkeletonReadCfg *args)
 int skeleton_read_values_showing(const SkeletonReadCfg *args)
 {
     return args->state->values->present && (args->at < R2D_SKELETON_VALUES) &&
-           (args->state->editor->axes < R2D_SKELETON_VALUE_AXES) &&
+           (args->state->tools->axes < R2D_SKELETON_VALUE_AXES) &&
            ((args->state->values->kind == VALUES_BONE) ||
             (EMBED_CALL(r2d_skeleton_value_field.tool, R2dSkeletonValueFieldCfg, .at = args->at) !=
              REDDO2D_TOOL_SHEAR));
@@ -266,18 +266,17 @@ int skeleton_read_values_showing(const SkeletonReadCfg *args)
 
 void skeleton_read_values_shown(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     // the open field, where it is one of the two of Scale
-    const int scales = editor->field_open && (editor->field >= R2D_SKELETON_FIELD_VALUES) &&
+    const int scales = args->state->field->field_open && (args->state->field->field >= R2D_SKELETON_FIELD_VALUES) &&
                        (EMBED_CALL(r2d_skeleton_value_field.tool, R2dSkeletonValueFieldCfg,
-                                   .at = editor->field - R2D_SKELETON_FIELD_VALUES) == REDDO2D_TOOL_SCALE);
+                                   .at = args->state->field->field - R2D_SKELETON_FIELD_VALUES) == REDDO2D_TOOL_SCALE);
     for (unsigned int at = 0u; at < R2D_SKELETON_VALUES; at += 1u)
     {
         args->texts[at] =
             skeleton_read_values_showing(&(SkeletonReadCfg){.state = args->state, .at = at})
                 ? args->state->values->numbers
                       .text[scales ? skeleton_read_values_axes(&(SkeletonReadCfg){.state = args->state, .at = at})
-                                   : editor->axes][at]
+                                   : args->state->tools->axes][at]
                 : NULL;
     }
 }

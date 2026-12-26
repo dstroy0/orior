@@ -36,6 +36,9 @@ context after it. The read then gets a use of skeleton_text.h with the parameter
 With a line `entries` and a count of lines, a call of the header of FILE that is longer goes too. FILE keeps the call
 with one statement, and its body has the end `_called` on its name.
 
+The line `one` gives records of which a function can write one at most. A function that writes two of them changes the
+state from one thing to another, and it stays in FILE.
+
 A line of WRITES has a function and a record that it writes, with a tab between them. The compiler shows such a write
 where the names do not.
 
@@ -241,6 +244,7 @@ class Lift:
         self.records = {item.name: RECORD.match(item.text) for item in self.items if item.kind == "record"}
         self.keep = {name for line in plan.get("keep", []) for name in line}
         self.second = bool(self.keep)
+        self.one = {name for line in plan.get("one", []) for name in line}
         self.reads = plan.get("reads", [[self.read_type, self.read_file, "s_read"]])[0]
         self.tables = {item.name for item in self.items if item.kind == "table"} - {"s_state", self.reads[2]}
         self.sets = {name: writes(function.code, set(self.records)) for name, function in self.functions.items()}
@@ -334,6 +338,14 @@ class Lift:
             if taken and (taken != len(self.places_of(name, whole))):
                 self.reasons[name] = "its address is taken"
                 moved.discard(name)
+        # two functions can differ in the start of their names alone, and then neither has a new name of its own
+        given = {}
+        for name in moved:
+            given.setdefault(self.new_name(name), []).append(name)
+        for names in given.values():
+            for name in sorted(names)[1:]:
+                self.reasons[name] = "another function has its new name"
+                moved.discard(name)
         kinds = {}
         for name in moved:
             for kind, parameter in self.functions[name].parameters:
@@ -359,6 +371,13 @@ class Lift:
             for name in stays:
                 self.reasons[name] = "calls a function that stays"
             moved -= stays
+            if not stays and self.one:
+                self.moved = moved
+                self.closed()
+                stays = {name for name in moved if len(self.own[name] & self.one) > 1}
+                for name in stays:
+                    self.reasons[name] = "writes two records of the state"
+                moved -= stays
             if not stays:
                 # a table goes with the functions that read it, and they all have one module
                 for table in self.tables:

@@ -88,16 +88,16 @@ unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
             .state = args->state, .kind = R2D_SKELETON_OPTION_IMAGES, .column = R2D_SKELETON_OPTION_NAME}) ||
         skeleton_read_option_on(&(SkeletonReadCfg){
             .state = args->state, .kind = R2D_SKELETON_OPTION_OTHERS, .column = R2D_SKELETON_OPTION_NAME});
-    if (!editor->framed)
+    if (!args->state->viewport->framed)
     {
         return 0u;
     }
     // the outline of each `slot` on show, from 1, and 0 for none
     unsigned int outline_of[REDDO2D_SLOTS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = outline_of, .val = 0, .bytes = sizeof(outline_of));
-    for (unsigned int at = 0u; named && (at < editor->outline_count); at += 1u)
+    for (unsigned int at = 0u; named && (at < args->state->viewport->outline_count); at += 1u)
     {
-        const Reddo2dBakeOutline *const outline = &editor->outlines[at];
+        const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];
         const int tagged =
             (outline->slot < REDDO2D_SLOTS) && (outline->attachment != REDDO2D_NONE) && (outline->count != 0u) &&
             skeleton_read_option_on(&(SkeletonReadCfg){
@@ -110,17 +110,17 @@ unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
         }
     }
     unsigned int count = 0u;
-    for (unsigned int row = 0u; (row < editor->rows) && (count < OPTIONS_TAGS); row += 1u)
+    for (unsigned int row = 0u; (row < args->state->tree->rows) && (count < OPTIONS_TAGS); row += 1u)
     {
-        const unsigned int kind = editor->tree[row].kind;
-        const unsigned int place = editor->tree_places[row];
+        const unsigned int kind = args->state->tree->tree[row].kind;
+        const unsigned int place = args->state->tree->tree_places[row];
         // a bone with its own Name on has its tag also while the option is off
         if ((kind == REDDO2D_TREE_BONE) &&
             (boned || skeleton_read_bone_named(&(SkeletonReadCfg){.state = args->state, .bone = place})) &&
             (place < editor->head.bones) &&
             skeleton_read_bone_viewed(&(SkeletonReadCfg){.state = args->state, .bone = place}))
         {
-            const Reddo2dBakeBone *const bone = &editor->bones[place];
+            const Reddo2dBakeBone *const bone = &args->state->viewport->bones[place];
             args->own_options_tags[count] =
                 (R2dSkeletonTag){.row = row, .x = (bone->x0 + bone->x1) * 0.5f, .y = (bone->y0 + bone->y1) * 0.5f};
             count += 1u;
@@ -133,7 +133,7 @@ unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
         {
             float middle[2];
             EMBED_CALL(r2d_skeleton_frame_outline.middle, R2dSkeletonFrameOutlineCfg,
-                       .outline_read = &editor->outlines[outline_of[slot] - 1u], .places_read = editor->outline_places,
+                       .outline_read = &args->state->viewport->outlines[outline_of[slot] - 1u], .places_read = args->state->viewport->outline_places,
                        .middle_out = middle);
             args->own_options_tags[count] = (R2dSkeletonTag){.row = row, .x = middle[0], .y = middle[1]};
             // one tag for each `slot`

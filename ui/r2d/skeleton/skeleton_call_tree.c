@@ -44,23 +44,22 @@ int skeleton_call_files_browsing_called(const SkeletonCallCfg *args)
 
 unsigned int skeleton_call_tree_row_one(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const unsigned int picked = skeleton_read_picked_row(&(SkeletonReadCfg){.state = args->state});
     if (picked != REDDO2D_NONE)
     {
         return picked;
     }
     const unsigned long long line = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
-    if ((editor->attachment_row < editor->rows) &&
-        ((unsigned long long)editor->tree[editor->attachment_row].line == line))
+    if ((args->state->picked->attachment_row < args->state->tree->rows) &&
+        ((unsigned long long)args->state->tree->tree[args->state->picked->attachment_row].line == line))
     {
-        return editor->attachment_row;
+        return args->state->picked->attachment_row;
     }
     const unsigned int row = skeleton_call_tree_row_lined(
         &(SkeletonCallCfg){.state = args->state, .kinds = R2D_SKELETON_TREE_KINDS_RECORDS, .line_u64 = line});
     // the cursor stands on the active animation while nothing is the selection
-    const int active = editor->deselected && (row < editor->rows) && (editor->tree[row].kind == REDDO2D_TREE_ANIMATION);
-    return active ? editor->rows : row;
+    const int active = args->state->picked->deselected && (row < args->state->tree->rows) && (args->state->tree->tree[row].kind == REDDO2D_TREE_ANIMATION);
+    return active ? args->state->tree->rows : row;
 }
 
 void skeleton_call_row_sets_emptied(const SkeletonCallCfg *args)
@@ -104,39 +103,37 @@ void skeleton_call_folder_vacant_read_used(const void *call, const Reddo2dSkelet
 
 int skeleton_call_folder_offered(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const unsigned int row = skeleton_call_tree_row_one(args);
-    if ((row >= editor->rows) ||
-        (editor->link_under && skeleton_read_link_held(&(SkeletonReadCfg){.state = args->state})) ||
-        editor->skin_adding)
+    if ((row >= args->state->tree->rows) ||
+        (args->state->picked->link_under && skeleton_read_link_held(&(SkeletonReadCfg){.state = args->state})) ||
+        args->state->picked->skin_adding)
     {
         return 0;
     }
-    const unsigned int kind = editor->tree[row].kind;
+    const unsigned int kind = args->state->tree->tree[row].kind;
     return (kind == REDDO2D_TREE_EVENT) || (kind == REDDO2D_TREE_ANIMATION) || (kind == REDDO2D_TREE_CONSTRAINT) ||
            (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN) ||
-           ((kind == REDDO2D_TREE_SKIN) && (editor->tree_places[row] != editor->skin_plain));
+           ((kind == REDDO2D_TREE_SKIN) && (args->state->tree->tree_places[row] != args->state->tree->skin_plain));
 }
 
 unsigned int skeleton_call_tree_actions_offered(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const unsigned int every =
         (1u << R2D_SKELETON_TREE_DUPLICATE) | (1u << R2D_SKELETON_TREE_RENAME) | (1u << R2D_SKELETON_TREE_DELETE);
-    if (editor->link_under && skeleton_read_link_held(&(SkeletonReadCfg){.state = args->state}))
+    if (args->state->picked->link_under && skeleton_read_link_held(&(SkeletonReadCfg){.state = args->state}))
     {
         return 0u;
     }
     unsigned int several = 0u;
     const int among = skeleton_read_tree_rows_among(&(SkeletonReadCfg){.state = args->state});
-    for (unsigned int row = 0u; among && (row < editor->rows); row += 1u)
+    for (unsigned int row = 0u; among && (row < args->state->tree->rows); row += 1u)
     {
-        several |= editor->tree[row].selected;
+        several |= args->state->tree->tree[row].selected;
     }
     const unsigned int node =
         skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = skeleton_call_tree_row_one(args)});
     const int plain = (node != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(node) == REDDO2D_SKELETON_SKIN) &&
-                      (REDDO2D_SKELETON_INDEX(node) == editor->skin_plain);
+                      (REDDO2D_SKELETON_INDEX(node) == args->state->tree->skin_plain);
     const unsigned int one =
         ((node != REDDO2D_NONE) || skeleton_read_folder_picked(&(SkeletonReadCfg){.state = args->state})) ? every : 0u;
     return plain ? (1u << R2D_SKELETON_TREE_DUPLICATE) : ((several != 0u) ? every : one);
@@ -144,21 +141,20 @@ unsigned int skeleton_call_tree_actions_offered(const SkeletonCallCfg *args)
 
 unsigned int skeleton_call_fold_stepped_called(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const unsigned int lead = skeleton_call_tree_row_one(args);
-    if ((lead >= editor->rows) || (editor->seen == 0u))
+    if ((lead >= args->state->tree->rows) || (args->state->tree->seen == 0u))
     {
-        return (editor->seen != 0u) ? editor->tree_seen[0] : REDDO2D_NONE;
+        return (args->state->tree->seen != 0u) ? args->state->tree->tree_seen[0] : REDDO2D_NONE;
     }
     // the count of the rows on show before the lead row. The row after them is the lead row, or it is not on show
     const unsigned int before = skeleton_read_fold_place(&(SkeletonReadCfg){.state = args->state, .row = lead});
     if (args->args_read->on == 0)
     {
-        return (before != 0u) ? editor->tree_seen[before - 1u] : REDDO2D_NONE;
+        return (before != 0u) ? args->state->tree->tree_seen[before - 1u] : REDDO2D_NONE;
     }
-    const int seen = (before < editor->seen) && (editor->tree_seen[before] == lead);
+    const int seen = (before < args->state->tree->seen) && (args->state->tree->tree_seen[before] == lead);
     const unsigned int after = before + (seen ? 1u : 0u);
-    return (after < editor->seen) ? editor->tree_seen[after] : REDDO2D_NONE;
+    return (after < args->state->tree->seen) ? args->state->tree->tree_seen[after] : REDDO2D_NONE;
 }
 
 void skeleton_call_link_put(const SkeletonCallCfg *args)
@@ -203,11 +199,10 @@ void skeleton_call_link_text_read_used(const EachTextLengthCfg *args)
 
 void skeleton_call_link_skins_read(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    const int bone = editor->link_kind == REDDO2D_TREE_BONE;
+    const int bone = args->state->picked->link_kind == REDDO2D_TREE_BONE;
     *(unsigned long long *)args->context =
         EMBED_CALL(reddo2d_skeleton_line.skins, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton,
-                   .kind = bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, .place = editor->link_place);
+                   .kind = bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, .place = args->state->picked->link_place);
 }
 
 void skeleton_call_link_skins_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
@@ -221,18 +216,17 @@ void skeleton_call_link_skins_read_used(const void *call, const Reddo2dSkeleton 
 void skeleton_call_parent_made(const SkeletonCallCfg *args)
 {
     ParentRead *const read = (ParentRead *)args->context;
-    const SkeletonEditor *const editor = args->state->editor;
     const int renewed = read->row == REDDO2D_NONE;
-    const unsigned int target = renewed ? REDDO2D_NONE : editor->tree_places[read->row];
+    const unsigned int target = renewed ? REDDO2D_NONE : args->state->tree->tree_places[read->row];
     // the row is of the last read of the tree, and an edit of the text can move its record
     const int stays = renewed || ((target < args->skeleton->count.attachments) &&
-                                  (args->skeleton->attachments[target].line == editor->tree[read->row].line));
+                                  (args->skeleton->attachments[target].line == args->state->tree->tree[read->row].line));
     if (stays)
     {
         EMBED_CALL(r2d_skeleton_attachment_change.parented, R2dSkeletonAttachmentChangeCfg,
                    .skeleton_read = args->skeleton, .run = &read->run, .line = read->line,
                    .skin = skeleton_read_skin_of(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton}),
-                   .target = target, .copies = !renewed && (editor->tree[read->row].kind == REDDO2D_TREE_ATTACHMENT));
+                   .target = target, .copies = !renewed && (args->state->tree->tree[read->row].kind == REDDO2D_TREE_ATTACHMENT));
     }
 }
 
@@ -247,7 +241,6 @@ void skeleton_call_parent_made_used(const void *call, const Reddo2dSkeleton *ske
 void skeleton_call_files_images_made(const SkeletonCallCfg *args)
 {
     FilesDrop *const drop = (FilesDrop *)args->context;
-    const SkeletonEditor *const editor = args->state->editor;
     R2dSkeletonChangeImages *const change = &drop->change;
     if (drop->row == REDDO2D_NONE)
     {
@@ -267,8 +260,8 @@ void skeleton_call_files_images_made(const SkeletonCallCfg *args)
         }
         return;
     }
-    const unsigned int place = editor->tree_places[drop->row];
-    const unsigned int kind = editor->tree[drop->row].kind;
+    const unsigned int place = args->state->tree->tree_places[drop->row];
+    const unsigned int kind = args->state->tree->tree[drop->row].kind;
     const int bone = kind == REDDO2D_TREE_BONE;
     const int slot = (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN);
     const unsigned int count =
@@ -280,7 +273,7 @@ void skeleton_call_files_images_made(const SkeletonCallCfg *args)
     const unsigned int line =
         bone ? args->skeleton->bones[place].line
              : (slot ? args->skeleton->slots[place].line : args->skeleton->attachments[place].line);
-    if (line != editor->tree[drop->row].line)
+    if (line != args->state->tree->tree[drop->row].line)
     {
         return;
     }
@@ -347,49 +340,47 @@ void skeleton_call_replace_missing_found(const SkeletonCallCfg *args)
 
 int skeleton_call_rows_held_called(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const int graph = skeleton_read_foot(&(SkeletonReadCfg){.state = args->state}) == R2D_SKELETON_EDITOR_GRAPH;
     args->own_row_sets->held = REDDO2D_NONE;
-    if (args->args_read->at >= (graph ? editor->graph_rows : editor->sheet_rows))
+    if (args->args_read->at >= (graph ? args->state->graph->graph_rows : args->state->dopesheet->sheet_rows))
     {
         return 0;
     }
-    const unsigned int kind = graph ? editor->graph[args->args_read->at].kind : editor->sheet[args->args_read->at].kind;
+    const unsigned int kind = graph ? args->state->graph->graph[args->args_read->at].kind : args->state->dopesheet->sheet[args->args_read->at].kind;
     const unsigned int target =
-        graph ? editor->graph[args->args_read->at].target : editor->sheet[args->args_read->at].target;
+        graph ? args->state->graph->graph[args->args_read->at].target : args->state->dopesheet->sheet[args->args_read->at].target;
     const int bone = (kind == REDDO2D_DOPESHEET_RECORD) && (REDDO2D_SKELETON_KIND(target) == REDDO2D_SKELETON_BONE);
     args->own_row_sets->held = bone ? target : REDDO2D_NONE;
     args->own_row_sets->held_line =
-        graph ? editor->graph[args->args_read->at].item : editor->sheet[args->args_read->at].item;
+        graph ? args->state->graph->graph[args->args_read->at].item : args->state->dopesheet->sheet[args->args_read->at].item;
     args->own_row_sets->held_moved = 0;
     return bone;
 }
 
 void skeleton_call_selects_read(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     *args->select = (SkeletonSelect){.id = 0ULL};
     // the lines of the rows count from 1, and the line of the cursor from 0
     const unsigned long long line = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
     const unsigned int found = skeleton_call_tree_row_lined(
         &(SkeletonCallCfg){.state = args->state, .kinds = SELECTS_KINDS, .line_u64 = line});
-    if (found == editor->rows)
+    if (found == args->state->tree->rows)
     {
         return;
     }
-    args->select->id = editor->tree[found].id;
+    args->select->id = args->state->tree->tree[found].id;
     if (skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state}))
     {
-        args->select->bones = editor->pick_bones;
+        args->select->bones = args->state->picks->pick_bones;
         args->select->first = skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state});
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->bone_picks, .src = editor->bone_picks,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->bone_picks, .src = args->state->picks->bone_picks,
                    .bytes = sizeof(args->select->bone_picks));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->slot_picks, .src = editor->slot_picks,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->slot_picks, .src = args->state->picks->slot_picks,
                    .bytes = sizeof(args->select->slot_picks));
     }
-    if (editor->shape != 0u)
+    if (args->state->shape->shape != 0u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->vertex_picks, .src = editor->vertex_picks,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->select->vertex_picks, .src = args->state->shape->vertex_picks,
                    .bytes = sizeof(args->select->vertex_picks));
     }
 }
@@ -398,7 +389,7 @@ void skeleton_call_selects_followed(const SkeletonCallCfg *args)
 {
     SkeletonSelects *const selects = args->own_selects;
     // a box on now selects at its release
-    if (args->state->editor->bone_boxing)
+    if (args->state->picks->bone_boxing)
     {
         return;
     }

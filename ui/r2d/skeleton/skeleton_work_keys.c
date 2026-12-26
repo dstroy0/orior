@@ -86,10 +86,9 @@ void skeleton_work_curve_cursor_kept(const SkeletonWorkCfg *args)
 
 void skeleton_work_favor_based(const SkeletonWorkCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     FavorSlider *const favor = args->own_favor;
-    favor->count = EMBED_CALL(r2d_skeleton_favor_keys.keyed, R2dSkeletonFavorKeysCfg, .rows = editor->graph,
-                              .rows_count = editor->graph_rows, .keys = editor->graph_keys,
+    favor->count = EMBED_CALL(r2d_skeleton_favor_keys.keyed, R2dSkeletonFavorKeysCfg, .rows = args->state->graph->graph,
+                              .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys,
                               .store = args->state->graph_store->held ? &args->state->graph_store->curves : NULL,
                               .mode = favor->mode, .keys_out = favor->keys, .owner = g_skeleton_owner);
     favor->place = 0.0f;
@@ -117,11 +116,10 @@ R2dSkeletonTake *skeleton_work_keys_take(const SkeletonWorkCfg *args)
 
 void skeleton_work_key_states(const SkeletonWorkCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const unsigned int bone = skeleton_read_pose_lit_bone(&(SkeletonReadCfg){.state = args->state});
     const int lit = bone != REDDO2D_NONE;
     const unsigned int tools =
-        lit ? EMBED_CALL(r2d_skeleton_key_put.tools, R2dSkeletonKeyPutCfg, .changed = editor->changed[bone]) : 0u;
+        lit ? EMBED_CALL(r2d_skeleton_key_put.tools, R2dSkeletonKeyPutCfg, .changed = args->state->changes->changed[bone]) : 0u;
     for (unsigned int tool = 0u; tool < REDDO2D_TOOLS; tool += 1u)
     {
         const int both =
@@ -149,12 +147,11 @@ void skeleton_work_key_states(const SkeletonWorkCfg *args)
 
 unsigned int skeleton_work_sheet_places_found(const SkeletonWorkCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     unsigned int count = 0u;
-    for (unsigned int at = 0u; at < editor->expansions; at += 1u)
+    for (unsigned int at = 0u; at < args->state->dopesheet->expansions; at += 1u)
     {
         const unsigned int place = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                              .skeleton_read = args->skeleton, .name = editor->expanded[at]);
+                                              .skeleton_read = args->skeleton, .name = args->state->dopesheet->expanded[at]);
         args->places_out[count] = place;
         // the search finds a name or not, and so it adds 1 or 0
         count += (unsigned int)(place != REDDO2D_NONE);
@@ -170,9 +167,8 @@ unsigned int skeleton_work_sheet_places_found(const SkeletonWorkCfg *args)
 
 unsigned int skeleton_work_sheet_selected_named(const SkeletonWorkCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    return EMBED_CALL(r2d_skeleton_key_mark.selected, R2dSkeletonKeyMarkCfg, .names_read = editor->names,
-                      .names = editor->name_count, .lines_read = editor->selection, .lines = editor->selections,
+    return EMBED_CALL(r2d_skeleton_key_mark.selected, R2dSkeletonKeyMarkCfg, .names_read = args->state->dopesheet->names,
+                      .names = args->state->dopesheet->name_count, .lines_read = args->state->key_picks->selection, .lines = args->state->key_picks->selections,
                       .selected_out = args->own_sheet_selected, .owner = g_skeleton_owner);
 }
 
@@ -196,7 +192,7 @@ unsigned int skeleton_work_timeline_place(const SkeletonWorkCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_sheet_view.place, R2dSkeletonSheetViewCfg, .column = args->column,
                       .fine = args->fine, .loops = args->state->timeline->loops,
-                      .frames = args->state->editor->span.frames, .most = R2D_SKELETON_FRAMES_MOST);
+                      .frames = args->state->play->span.frames, .most = R2D_SKELETON_FRAMES_MOST);
 }
 
 unsigned int skeleton_work_sync_item(const SkeletonWorkCfg *args)

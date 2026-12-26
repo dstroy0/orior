@@ -79,13 +79,13 @@ unsigned int skeleton_read_picture_row_node(const SkeletonReadCfg *args)
 unsigned long long skeleton_read_play_duration(const SkeletonReadCfg *args)
 {
     return EMBED_CALL(r2d_skeleton_play.duration, R2dSkeletonPlayCfg,
-                      .duration_ms = args->state->editor->frame.duration, .speed = args->state->playback->speed);
+                      .duration_ms = args->state->viewport->frame.duration, .speed = args->state->playback->speed);
 }
 
 int skeleton_read_playback_between(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    return (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->playing != 0) &&
+    return (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->playing != 0) &&
            (((args->state->playback->checks >> R2D_SKELETON_PLAYBACK_INTERPOLATED) & 1u) != 0u);
 }
 
@@ -93,7 +93,7 @@ int skeleton_read_playback_posing(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const int stepped = ((args->state->playback->checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u) != 0u;
-    return (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u) &&
+    return (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u) &&
            (stepped || skeleton_read_playback_between(args) || skeleton_read_position_poses(args));
 }
 
@@ -151,9 +151,8 @@ unsigned int skeleton_read_pose_outlined(const SkeletonReadCfg *args)
 
 int skeleton_read_highlight_wanted(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     return skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_HIGHLIGHT}) &&
-           editor->framed && (editor->outline_count != 0u) && !skeleton_read_mesh_viewed(args) &&
+           args->state->viewport->framed && (args->state->viewport->outline_count != 0u) && !skeleton_read_mesh_viewed(args) &&
            !skeleton_read_picture_viewed(args);
 }
 
@@ -164,7 +163,7 @@ int skeleton_read_highlight_posing(const SkeletonReadCfg *args)
 
 unsigned int skeleton_read_highlight_lead(const SkeletonReadCfg *args)
 {
-    return (args->state->editor->shape != 0u) ? (args->state->editor->shape - 1u) : REDDO2D_NONE;
+    return (args->state->shape->shape != 0u) ? (args->state->shape->shape - 1u) : REDDO2D_NONE;
 }
 
 R2dSheetFrame skeleton_read_highlight_shown(const SkeletonReadCfg *args)
@@ -188,7 +187,7 @@ int skeleton_read_ghosts_wanted(const SkeletonReadCfg *args)
     const unsigned int any = args->state->ghosts->settings.checks[R2D_SKELETON_GHOST_FRAMES] |
                              args->state->ghosts->settings.checks[R2D_SKELETON_GHOST_KEYS] |
                              args->state->ghosts->settings.checks[R2D_SKELETON_GHOST_MOTION];
-    return (any != 0u) && (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u);
+    return (any != 0u) && (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u);
 }
 
 int skeleton_read_ghosts_boned(const SkeletonReadCfg *args)
@@ -205,16 +204,15 @@ int skeleton_read_ghosts_posing(const SkeletonReadCfg *args)
 
 int skeleton_read_ghosts_poses(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const int stepped = ((args->state->playback->checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u) != 0u;
     const int skins =
-        editor->bones_skinned &&
+        args->state->tree->bones_skinned &&
         !skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN});
     // a ghost shows no physics, and the bake of the servers has it
     return stepped || skins || (args->state->physics->sprung != 0ULL) || skeleton_read_skinned(args) ||
            (args->state->skins->pins.count != 0u) || skeleton_read_slots_hidden(args) ||
            skeleton_read_ghosts_boned(args) || (args->frame != arith_floor_f32(args->frame)) ||
-           (args->frame >= (float)editor->span.frames);
+           (args->frame >= (float)args->state->play->span.frames);
 }
 
 int skeleton_read_ghosts_outlined(const SkeletonReadCfg *args)
@@ -222,7 +220,7 @@ int skeleton_read_ghosts_outlined(const SkeletonReadCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     // the args->frame is a whole number inside the animation
     const int held = EMBED_CALL(r2d_sheets.outlines, CliServersSheetsCfg, .path = editor->path,
-                                .puts = editor->head.puts, .at = editor->span.first + (unsigned int)args->frame,
+                                .puts = editor->head.puts, .at = args->state->play->span.first + (unsigned int)args->frame,
                                 .outlines_out = args->shape_out->outlines, .places_out = args->shape_out->places,
                                 .count = REDDO2D_SLOTS, .room = R2D_SKELETON_OUTLINE_VERTICES);
     args->shape_out->count = held ? editor->head.outlines : 0u;
@@ -243,7 +241,7 @@ void skeleton_read_ghosts_framed(const SkeletonReadCfg *args)
     // the frame of a args->ghost_out with no pose of its own is a whole number inside the animation
     if (args->ghost_out->posed ||
         !EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
-                    .at = editor->span.first + (unsigned int)args->ghost_out->frame,
+                    .at = args->state->play->span.first + (unsigned int)args->ghost_out->frame,
                     .frame_out = &args->ghost_out->sheet))
     {
         const unsigned int size = args->ghost_out->posed ? 1u : 0u;
@@ -298,7 +296,7 @@ R2dSkeletonExporterShown skeleton_read_exporter_shown(const SkeletonReadCfg *arg
 unsigned int skeleton_read_pose_lit_bone(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    const int animated = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u);
+    const int animated = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u);
     const unsigned long long line = animated ? skeleton_read_cursor_line(args) : 0ULL;
     unsigned int found = REDDO2D_NONE;
     const unsigned int bones = (line != 0ULL) ? editor->head.bones : 0u;

@@ -36,8 +36,8 @@ const float *skeleton_work_bone_tip(const SkeletonWorkCfg *args)
     {
         return NULL;
     }
-    args->own_bone->tip[0] = args->state->editor->bones[bone].x1;
-    args->own_bone->tip[1] = args->state->editor->bones[bone].y1;
+    args->own_bone->tip[0] = args->state->viewport->bones[bone].x1;
+    args->own_bone->tip[1] = args->state->viewport->bones[bone].y1;
     return args->own_bone->tip;
 }
 
@@ -75,7 +75,7 @@ void skeleton_work_bone_keys_shown(const SkeletonWorkCfg *args)
     const unsigned int lead = skeleton_read_bone_lead(&(SkeletonReadCfg){.state = args->state});
     *args->shown_out = (R2dSkeletonBoneShown){.length = NULL};
     // a picked `slot` shows its own properties
-    if ((lead == REDDO2D_NONE) || (args->state->editor->slot_picked != REDDO2D_NONE))
+    if ((lead == REDDO2D_NONE) || (args->state->picked->slot_picked != REDDO2D_NONE))
     {
         return;
     }
@@ -166,7 +166,7 @@ void skeleton_work_bones_begun(const SkeletonWorkCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     const int held = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state});
     EMBED_CALL(r2d_skeleton_picked_drag.begun, R2dSkeletonPickedDragCfg, .kept = args->own_bones, .press = args->press,
-               .bone_picks = held ? editor->bone_picks : NULL, .slot_picks = held ? editor->slot_picks : NULL,
+               .bone_picks = held ? args->state->picks->bone_picks : NULL, .slot_picks = held ? args->state->picks->slot_picks : NULL,
                .options = skeleton_read_compensating(&(SkeletonReadCfg){.state = args->state}),
                .setup = editor->mode != R2D_SKELETON_EDITOR_ANIMATE, .vertices_out = args->own_bones_vertices);
 }
@@ -193,13 +193,13 @@ void skeleton_work_items_put(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(r2d_skeleton_picked_drag.item_put, R2dSkeletonPickedDragCfg, .kept = args->own_bones,
                .set = args->set_out, .at = args->attachment, .from = args->from_read, .values = args->values,
-               .changed = args->changed_u32, .pixels = args->state->editor->pixels);
+               .changed = args->changed_u32, .pixels = args->state->tools->pixels);
 }
 
 void skeleton_work_bones_moved(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(r2d_skeleton_picked_drag.moved, R2dSkeletonPickedDragCfg, .kept = args->own_bones, .set = args->set_out,
-               .move = args->move, .pixels = args->state->editor->pixels);
+               .move = args->move, .pixels = args->state->tools->pixels);
 }
 
 void skeleton_work_chain_begun(const SkeletonWorkCfg *args)
@@ -208,7 +208,7 @@ void skeleton_work_chain_begun(const SkeletonWorkCfg *args)
     const unsigned int count = EMBED_CALL(
         r2d_skeleton_picked_drag.chain, R2dSkeletonPickedDragCfg, .skeleton_read = args->skeleton, .at = args->bone,
         .bone_picks =
-            skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state}) ? args->state->editor->bone_picks : NULL,
+            skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state}) ? args->state->picks->bone_picks : NULL,
         .bones_out = bones);
     EMBED_CALL(reddo2d_edit.chain_begun, Reddo2dEditCfg, .pose_read = args->pose, .bones = bones, .count = count,
                .chain = args->own_chain);
@@ -264,20 +264,20 @@ const float *skeleton_work_handles(const SkeletonWorkCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     unsigned int attached = 0u;
-    const int edits = (editor->path_editing && (editor->mode == R2D_SKELETON_EDITOR_SETUP)) ||
-                      (skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}) != 0u) || editor->playing;
-    const int tooled = (editor->tool > REDDO2D_TOOL_ROTATE) && (editor->tool <= REDDO2D_TOOL_SHEAR);
+    const int edits = (args->state->shape->path_editing && (editor->mode == R2D_SKELETON_EDITOR_SETUP)) ||
+                      (skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}) != 0u) || args->state->play->playing;
+    const int tooled = (args->state->tools->tool > REDDO2D_TOOL_ROTATE) && (args->state->tools->tool <= REDDO2D_TOOL_SHEAR);
     const Reddo2dEditDrag *const kept =
         (tooled && !edits) ? skeleton_read_values_drag(&(SkeletonReadCfg){.state = args->state, .attached = &attached})
                            : NULL;
     // an attachment takes no shear
-    if ((kept == NULL) || ((attached != 0u) && (editor->tool == REDDO2D_TOOL_SHEAR)))
+    if ((kept == NULL) || ((attached != 0u) && (args->state->tools->tool == REDDO2D_TOOL_SHEAR)))
     {
         return NULL;
     }
     Reddo2dEditDrag drag = *kept;
-    drag.tool = editor->tool;
-    drag.axes = editor->axes;
+    drag.tool = args->state->tools->tool;
+    drag.axes = args->state->tools->axes;
     if ((attached == R2D_SKELETON_HANDLE_VERTICES) && (drag.tool == REDDO2D_TOOL_SCALE))
     {
         // the vertices stretch along the axes of the bone of their `slot`
@@ -316,12 +316,12 @@ int skeleton_work_region_grabbed(const SkeletonWorkCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     args->own_region_drag->held = 0;
     args->own_region_drag->written = 0;
-    if ((editor->mode != R2D_SKELETON_EDITOR_SETUP) || (editor->tool >= REDDO2D_TOOL_SHEAR))
+    if ((editor->mode != R2D_SKELETON_EDITOR_SETUP) || (args->state->tools->tool >= REDDO2D_TOOL_SHEAR))
     {
         return 0;
     }
     args->own_region_drag->held = EMBED_CALL(reddo2d_edit_region.begun, Reddo2dEditCfg, .pose_read = args->pose,
-                                             .attachment = args->attachment, .tool = editor->tool, .axes = editor->axes,
+                                             .attachment = args->attachment, .tool = args->state->tools->tool, .axes = args->state->tools->axes,
                                              .x = args->x, .y = args->y, .drag = &args->own_region_drag->drag);
     // the lines of a args->skeleton count from 1
     args->own_region_drag->line = (unsigned long long)args->skeleton->attachments[args->attachment].line - 1ULL;
@@ -363,7 +363,7 @@ void skeleton_work_region_released(const SkeletonWorkCfg *args)
 void skeleton_work_transforms_vertices_copied(const SkeletonWorkCfg *args)
 {
     SkeletonTransforms *const transforms = args->own_transforms;
-    const unsigned int slot = args->state->editor->shape - 1u;
+    const unsigned int slot = args->state->shape->shape - 1u;
     if ((slot >= args->skeleton->count.slots) ||
         !EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = args->pose, .slot = slot,
                     .vertices_out = args->own_transforms_vertices))

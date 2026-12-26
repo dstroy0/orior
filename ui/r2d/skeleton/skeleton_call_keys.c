@@ -5,17 +5,16 @@
 
 int skeleton_call_sheet_edged_called(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const unsigned int box = args->args_read->at / 2u;
     const unsigned int side = args->args_read->at & 1u;
     args->own_box_edge->held = 0;
     // a box of one frame has no width to scale
-    if ((box >= editor->sheet_box_count) || !(editor->sheet_boxes[box][2] > editor->sheet_boxes[box][0]) ||
+    if ((box >= args->state->dopesheet->sheet_box_count) || !(args->state->dopesheet->sheet_boxes[box][2] > args->state->dopesheet->sheet_boxes[box][0]) ||
         !skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .own_keys_take = args->own_keys_take}))
     {
         return 0;
     }
-    const float *const kept = editor->sheet_boxes[box];
+    const float *const kept = args->state->dopesheet->sheet_boxes[box];
     (*args->own_box_edge) = (SheetBoxEdge){1,
                                            args->args_read->at,
                                            (double)kept[(side != 0u) ? 0u : 2u],
@@ -55,7 +54,6 @@ void skeleton_call_camera_placed_called(const SkeletonCallCfg *args)
 
 int skeleton_call_graph_grabbed_called(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     R2dSkeletonCurveDrag *const drag = args->own_curve_drag;
     drag->held = 0;
     drag->handle = REDDO2D_NONE;
@@ -66,8 +64,8 @@ int skeleton_call_graph_grabbed_called(const SkeletonCallCfg *args)
     }
     const R2dSkeletonTake *const take =
         skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .own_keys_take = args->own_keys_take});
-    drag->count = EMBED_CALL(r2d_skeleton_curve_drag.kept, R2dSkeletonCurveDragCfg, .rows = editor->graph,
-                             .rows_count = editor->graph_rows, .keys = editor->graph_keys, .take_read = take,
+    drag->count = EMBED_CALL(r2d_skeleton_curve_drag.kept, R2dSkeletonCurveDragCfg, .rows = args->state->graph->graph,
+                             .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys, .take_read = take,
                              .curves_out = drag->curves);
     skeleton_work_curve_drag_begun(&(SkeletonWorkCfg){
         .state = args->state, .own_curve_drag = args->own_curve_drag, .take = take, .args = args->args_read});
@@ -83,8 +81,8 @@ int skeleton_call_graph_grabbed_called(const SkeletonCallCfg *args)
         .state = args->state, .own_keys_take = args->own_keys_take, .own_offset_kept = args->own_offset_kept});
     drag->carries = 0;
     drag->offsets = 0;
-    EMBED_CALL(r2d_skeleton_curve_drag.anchored, R2dSkeletonCurveDragCfg, .rows = editor->graph,
-               .rows_count = editor->graph_rows, .keys = editor->graph_keys, .key_count = editor->graph_key_count,
+    EMBED_CALL(r2d_skeleton_curve_drag.anchored, R2dSkeletonCurveDragCfg, .rows = args->state->graph->graph,
+               .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys, .key_count = args->state->graph->graph_key_count,
                .at = args->args_read->at, .take_read = take,
                .twins_read = (args->args_read->copies != 0) ? args->own_twins : NULL, .drag_out = drag);
     drag->held = drag->count != 0u;
@@ -93,15 +91,14 @@ int skeleton_call_graph_grabbed_called(const SkeletonCallCfg *args)
 
 int skeleton_call_graph_edged_called(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     R2dSkeletonCurveDrag *const drag = args->own_curve_drag;
     drag->held = 0;
     drag->handle = REDDO2D_NONE;
     drag->edge = REDDO2D_NONE;
     // the box of the selected keys of the curves on show, from its first frame to its last
     float ends[2] = {0.0f, 0.0f};
-    const int boxed = EMBED_CALL(r2d_skeleton_plot.ends, R2dSkeletonPlotCfg, .rows = editor->graph,
-                                 .rows_count = editor->graph_rows, .keys = editor->graph_keys, .box_out = ends);
+    const int boxed = EMBED_CALL(r2d_skeleton_plot.ends, R2dSkeletonPlotCfg, .rows = args->state->graph->graph,
+                                 .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys, .box_out = ends);
     if ((args->args_read->at > 1u) || !boxed ||
         !skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .own_keys_take = args->own_keys_take}))
     {
@@ -122,34 +119,32 @@ int skeleton_call_graph_edged_called(const SkeletonCallCfg *args)
 
 unsigned int skeleton_call_animation_row_led(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const unsigned int row = skeleton_call_tree_row_one(args);
-    return ((row < editor->rows) && (editor->tree[row].kind == REDDO2D_TREE_ANIMATION)) ? row : editor->rows;
+    return ((row < args->state->tree->rows) && (args->state->tree->tree[row].kind == REDDO2D_TREE_ANIMATION)) ? row : args->state->tree->rows;
 }
 
 int skeleton_call_animation_led(const SkeletonCallCfg *args)
 {
-    return skeleton_call_animation_row_led(args) < args->state->editor->rows;
+    return skeleton_call_animation_row_led(args) < args->state->tree->rows;
 }
 
 unsigned int skeleton_call_animation_layered(const SkeletonCallCfg *args)
 {
     const unsigned int row = skeleton_call_animation_row_led(args);
-    return (row < args->state->editor->rows) ? args->state->editor->tree[row].layered : 0u;
+    return (row < args->state->tree->rows) ? args->state->tree->tree[row].layered : 0u;
 }
 
 void skeleton_call_keys_body_taken(const SkeletonCallCfg *args)
 {
     const EachTextLengthCfg *const text = (const EachTextLengthCfg *)args->context;
-    const SkeletonEditor *const editor = args->state->editor;
     (void)EMBED_CALL(
         r2d_skeleton_take.filled, R2dSkeletonTakeCfg, .take = args->own_keys_take, .skeleton = args->skeleton,
         .animation =
             skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton}),
         .text = text->text,
         // a text past an unsigned int does not read as a args->skeleton
-        .length = (text->length < 0xFFFFFFFFULL) ? (unsigned int)text->length : 0u, .lines_read = editor->selection,
-        .lines_count = editor->selections, .owner = g_skeleton_owner);
+        .length = (text->length < 0xFFFFFFFFULL) ? (unsigned int)text->length : 0u, .lines_read = args->state->key_picks->selection,
+        .lines_count = args->state->key_picks->selections, .owner = g_skeleton_owner);
 }
 
 void skeleton_call_keys_body_taken_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
@@ -186,7 +181,7 @@ int skeleton_call_keys_whole_taken(const SkeletonCallCfg *args)
 {
     args->own_keys_take->count = 0u;
     args->own_keys_take->fps = 0.0;
-    if (args->state->editor->span.frames == 0u)
+    if (args->state->play->span.frames == 0u)
     {
         return 0;
     }
@@ -201,7 +196,7 @@ int skeleton_call_keys_whole_taken(const SkeletonCallCfg *args)
 int skeleton_call_keys_taken(const SkeletonCallCfg *args)
 {
     args->own_keys_take->count = 0u;
-    return (args->state->editor->selections != 0u) &&
+    return (args->state->key_picks->selections != 0u) &&
            skeleton_call_keys_whole_taken(
                &(SkeletonCallCfg){.state = args->state, .own_keys_take = args->own_keys_take}) &&
            (args->own_keys_take->count != 0u);

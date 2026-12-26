@@ -81,70 +81,44 @@
 #include "skeleton_vertex_number.h"
 #include "skeleton_vertex_text.h"
 
-// The editor on show. It holds the key of the view on show, and the whole path of its file. The path names its sheet
-// in the store of the servers. It holds the head of the sheet that it last read, with puts of 0 where it read none.
-// Then it holds the count of every put at that read.
-//
-// Then come the frame on show and its bones, and the tool and the axes that the main toolbar picks. Then come the rows
-// of the tree and their count.
-//
-// Last come the mode, the active animation, the frame on show from its first frame, the way of the play, and the loop.
-// The time of the next frame of the play follows.
-//
-// The Dopesheet ends the record: its rows and their count, and its keys and their count. Then come the whole names of
-// the expanded records and their count. The first row on show follows, then the serial of the text at
-// the last read of the rows.
-//
-// The selection ends the record: the lines of the statements of its keys, sorted, and their count. Then the
-// selection at the start of a box and its count. Then the row of the last press on a key or a name. Then come
-// whether a box holds, and its corners.
-//
-// The keys end the record. The changes that no key holds come first. These are the local values of each bone and the
-// bits of edit.h of the values that changed. Then come the count of the bones with a change and the frame of the
-// changes.
-//
-// Then comes whether Auto Key is on. Then come the marks of the keys of the bones and their count, sorted. A mark is
-// the bone, its frame and its tool in one number. Then come the names of the keys of the active animation and their
-// count, in the order of their lines (skeleton_editor.c).
-//
-// Then come the pose bake of the changes and the frame that it drew. Then comes whether that frame shows in place of
-// the frame of the store. The pose bake reads the text and the art once, and holds them until the changes go or the
-// text changes (skeleton_editor.c).
-//
-// The Graph ends the record. The view on show at the foot comes first. Then come the rows of the Graph, its keys and
-// its points, each with its count, and the first row on show.
-//
-// `locked` is 1 for each view at the foot while its lock holds. The rows of each view are those of `s_row_sets`.
-//
-// `graph_anchor` is the row of the curve of the last press on a key or a handle of the Graph. The filters of each view
-// at the foot follow: the bits that their mask leaves out, and whether they are on. Then comes whether their menu is
-// open (skeleton_editor.c).
-//
-// The whole name of the record of the selection follows, which a paste takes. It is empty for no record. Last come
-// whether Shift of Spine is on, and whether Offset is on.
-//
-// Then come the curves whose dot is on, each as the whole name of its record and its mark, and their count. A mark
-// is the timeline and the place of the curve in one number. Then come the box of the plot and whether Auto is on
-// (skeleton_editor.c).
-//
-// The hold of the plot by the right button ends the record. First comes whether it holds. Then come the box of the
-// plot at the press and the place of the press. A place is a share of the plot, across from its left and up from its
-// foot (skeleton_editor.c). Last come whether a box of the plot holds, and its corners. They are the frame and the
-// value of the press, then those of the pointer (skeleton_editor.c)
+// What the viewport shows: the frame of the store, its bones and its outlines with their places. Then come the pose
+// bake of the changes, with the puts that it read, and the frame that it drew. Last come whether a frame shows, and
+// whether it is that one. A count grows with each pose on show
 typedef struct
 {
-    char key[NAME_MAX_LEN];
-    char path[PATH_MAX_LEN];
-    R2dSheetHead head;
-    unsigned long long count;
     R2dSheetFrame frame;
     Reddo2dBakeBone bones[REDDO2D_BONES];
     Reddo2dBakeOutline outlines[REDDO2D_SLOTS];
     unsigned int outline_count;
     float outline_places[2u * R2D_SKELETON_OUTLINE_VERTICES];
+    unsigned long long posed_puts;
+    // a count that grows with each read or pose of the frame on show
+    unsigned long long pose_serial;
+    Reddo2dSheet pose_sheet;
+    R2dSheetFrame posed_frame;
+    // whether a frame is on show. A frame with no image has no width, and its bones and its outlines still show
+    int framed;
+    int posed;
+} SkeletonViewport;
+
+// The main toolbar: the tool, the tool before Create, and the axes. Then come Auto Key, Pixels and the options of
+// Compensation
+typedef struct
+{
     unsigned int tool;
     unsigned int tool_last;
     unsigned int axes;
+    int auto_key;
+    // whether Pixels is on, 1 or 0
+    int pixels;
+    // the options of Compensation that are on, REDDO2D_COMPENSATE_* of edit.h
+    unsigned int compensate;
+} SkeletonTools;
+
+// The tree: its rows with their shapes, their places and those on show, its filters and its search. Then come the
+// opened skins, and the bones and the constraints that the skins on show have
+typedef struct
+{
     // The rows of the tree and their count, in a cell of the persistent tier. The draw reads the rows between two
     // reads of the text, and a cell of the movable tier gives it no fixed place. The cell has room for `tree_room`
     // rows, and a larger count takes a new cell. The same cell holds the attachment of each row that is a path, else
@@ -173,11 +147,12 @@ typedef struct
     unsigned long long constraints_shown[REDDO2D_POSE_CONSTRAINT_WORDS];
     int bones_skinned;
     unsigned int skin_plain;
-    // The active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read. Then
-    // the group that the last press in the tree picked and its row, REDDO2D_NONE for none. Last come the `slot` that
-    // the last press picked and its row, REDDO2D_NONE for none, and 1 for a press on its row under Draw Order
-    unsigned int skin;
-    unsigned long long posed_puts;
+} SkeletonTree;
+
+// What the last press in the tree picked, with its row and its name for each kind. The panes that open on a pick
+// follow, and whether Set Parent is on
+typedef struct
+{
     unsigned int group_picked;
     unsigned int group_row;
     unsigned int slot_picked;
@@ -220,7 +195,14 @@ typedef struct
     // is on
     unsigned int attachment_row;
     int parenting;
-    unsigned int mode;
+    // 1 where no node of the tree is the selection, while the cursor stands on the statement of the active animation
+    int deselected;
+} SkeletonPicked;
+
+// The active animation, the frame on show from its first frame, the way of the play and the loop. The time of the next
+// frame and the ends of the loop range follow
+typedef struct
+{
     R2dSheetSpan span;
     // the name of a new animation that waits for its frames, empty for none
     char animation_new[REDDO2D_CHAIN_BYTES];
@@ -228,6 +210,13 @@ typedef struct
     int playing;
     int loop;
     unsigned long long due_ms;
+    unsigned int loop_ends[2];
+} SkeletonPlay;
+
+// The Dopesheet: its rows, its keys, the expanded records and the serial of the text that they come from. The marks and
+// the names of the keys follow, then its boxes, its settings and the columns on show
+typedef struct
+{
     R2dSkeletonSheetRow sheet[R2D_SKELETON_EDITOR_SHEET_ROWS];
     unsigned int sheet_rows;
     R2dSkeletonSheetKey keys[R2D_SKELETON_EDITOR_SHEET_KEYS];
@@ -236,11 +225,6 @@ typedef struct
     unsigned int expansions;
     unsigned int sheet_first;
     unsigned long long serial;
-    unsigned int selection[R2D_SKELETON_EDITOR_SHEET_KEYS];
-    unsigned int selections;
-    unsigned int base[R2D_SKELETON_EDITOR_SHEET_KEYS];
-    unsigned int bases;
-    unsigned int anchor;
     int boxing;
     float box[4];
     float box_ends[2];
@@ -248,28 +232,50 @@ typedef struct
     int box_moved;
     float sheet_boxes[R2D_SKELETON_SHEET_BOXES][4];
     unsigned int sheet_box_count;
+    unsigned long long marks[R2D_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int mark_count;
+    R2dSkeletonKeyName names[R2D_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int name_count;
+    char sheet_selected[REDDO2D_CHAIN_BYTES];
+    int sheet_shift;
+    int sheet_offset;
+    int sheet_adjust;
+    float sheet_view[2];
+    int sheet_hold;
+    float sheet_held[2];
+    float sheet_pressed[2];
+    unsigned int sheet_first_held;
+    int sheet_current;
+    unsigned int sheet_turned;
+} SkeletonSheet;
+
+// The selected keys: the sorted lines of their statements, and those at the start of a box. Last is the row of the last
+// press
+typedef struct
+{
+    unsigned int selection[R2D_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int selections;
+    unsigned int base[R2D_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int bases;
+    unsigned int anchor;
+} SkeletonKeyPicks;
+
+// The changes of the bones that no key holds. First come the local values and the bits of those that changed. Then come
+// their count and the place of their frame. A count grows as they change
+typedef struct
+{
     Reddo2dPoseValues changes[REDDO2D_BONES];
     unsigned int changed[REDDO2D_BONES];
     unsigned int change_count;
     unsigned int change_at;
     // a count that grows as the changes of the bones do
     unsigned long long change_serial;
-    // a count that grows with each read or pose of the frame on show
-    unsigned long long pose_serial;
-    int auto_key;
-    // whether Pixels is on, 1 or 0
-    int pixels;
-    // the options of Compensation that are on, REDDO2D_COMPENSATE_* of edit.h
-    unsigned int compensate;
-    unsigned long long marks[R2D_SKELETON_EDITOR_SHEET_KEYS];
-    unsigned int mark_count;
-    R2dSkeletonKeyName names[R2D_SKELETON_EDITOR_SHEET_KEYS];
-    unsigned int name_count;
-    Reddo2dSheet pose_sheet;
-    R2dSheetFrame posed_frame;
-    // whether a frame is on show. A frame with no image has no width, and its bones and its outlines still show
-    int framed;
-    int posed;
+} SkeletonChanges;
+
+// The Graph and the view at the foot: the rows, the keys and the points, the locks and the filters of each view. The
+// curves with their dots on follow, then the box of the plot with its holds and its snaps
+typedef struct
+{
     unsigned int tab;
     R2dSkeletonGraphRow graph[R2D_SKELETON_GRAPH_ROWS];
     unsigned int graph_rows;
@@ -283,24 +289,7 @@ typedef struct
     unsigned int filter_out[R2D_SKELETON_EDITOR_FOOT];
     int filtering[R2D_SKELETON_EDITOR_FOOT];
     int filter_open;
-    char sheet_selected[REDDO2D_CHAIN_BYTES];
-    int sheet_shift;
-    int sheet_offset;
-    int sheet_adjust;
-    float sheet_view[2];
-    int sheet_hold;
-    float sheet_held[2];
-    float sheet_pressed[2];
-    unsigned int sheet_first_held;
-    int sheet_current;
-    unsigned int sheet_turned;
     float synced_plot[2];
-    int field_open;
-    unsigned int field;
-    char field_text[R2D_SKELETON_FIELD_LONG];
-    unsigned int field_length;
-    int field_selected;
-    unsigned int loop_ends[2];
     char shown_records[R2D_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
     unsigned int shown_curves[R2D_SKELETON_GRAPH_SHOWN];
     unsigned int shown_count;
@@ -319,14 +308,29 @@ typedef struct
     int plot_snapped;
     float plot_snap;
     unsigned int graph_shape;
+} SkeletonGraph;
+
+// The open text field: which one it is, its text and the length of it. Last is 1 where the next typed text takes the
+// place of the whole text
+typedef struct
+{
+    int field_open;
+    unsigned int field;
+    char field_text[R2D_SKELETON_FIELD_LONG];
+    unsigned int field_length;
+    int field_selected;
+} SkeletonField;
+
+// The selected bones and slots, the first `slot` of them, and the line of the cursor that they belong to. The box of
+// the viewport follows
+typedef struct
+{
     unsigned long long bone_picks[R2D_SKELETON_PICK_WORDS];
     unsigned long long slot_picks[R2D_SKELETON_SLOT_WORDS];
     unsigned int slot_first;
     unsigned int pick_bones;
     // the count of the bones that the next bake gives, for a selection put with an edit that changes it. 0 for none
     unsigned int pick_next;
-    // 1 where no node of the tree is the selection, while the cursor stands on the statement of the active animation
-    int deselected;
     unsigned long long pick_cursor;
     int bone_boxing;
     int box_adds;
@@ -335,6 +339,12 @@ typedef struct
     // 1 where the box takes its vertices out of the soft selection
     int box_flips;
     float bone_box[4];
+} SkeletonPicks;
+
+// The selected attachment of the viewport, its type and its keys, its selected vertices, and whether its vertices are
+// under edit
+typedef struct
+{
     unsigned int shape;
     unsigned int shape_type;
     unsigned int shape_closed;
@@ -342,6 +352,22 @@ typedef struct
     unsigned long long vertex_picks[REDDO2D_EDIT_VERTEX_WORDS];
     int path_editing;
     unsigned int path_tool;
+} SkeletonShape;
+
+// The editor on show: the key of its view, and the path of its file, which names its sheet in the store of the servers.
+// Then come the head of the sheet that it last read, with puts of 0 for none, and the count of every put at that read.
+// Last come the active skin and the mode
+typedef struct
+{
+    char key[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    R2dSheetHead head;
+    unsigned long long count;
+    // The active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read. Then
+    // the group that the last press in the tree picked and its row, REDDO2D_NONE for none. Last come the `slot` that
+    // the last press picked and its row, REDDO2D_NONE for none, and 1 for a press on its row under Draw Order
+    unsigned int skin;
+    unsigned int mode;
 } SkeletonEditor;
 
 // the page of a frame that names the image preview, after the page of the Preview
@@ -1492,6 +1518,14 @@ typedef struct
 
 #define WEIGHTS_STROKE_PRESSED 1u
 
+// the page of a frame that names the frame of the pose bake, past every page of a sheet
+#define SKELETON_EDITOR_POSED_PAGE REDDO2D_PAGES
+
+#define BONE_STRETCHED 3u
+
+// the pause in milliseconds between the last move of a box and its release that keeps the box
+#define SHEET_BOX_PAUSE_MS 250ULL
+
 // the records, each through a pointer that cannot write
 typedef struct
 {
@@ -1537,6 +1571,18 @@ typedef struct
     const R2dSkeletonSeparate *separate;
     const SkeletonSequence *sequence;
     const Reddo2dEditChain *chain;
+    const SkeletonViewport *viewport;
+    const SkeletonTools *tools;
+    const SkeletonTree *tree;
+    const SkeletonPicked *picked;
+    const SkeletonPlay *play;
+    const SkeletonSheet *dopesheet;
+    const SkeletonKeyPicks *key_picks;
+    const SkeletonChanges *changes;
+    const SkeletonGraph *graph;
+    const SkeletonField *field;
+    const SkeletonPicks *picks;
+    const SkeletonShape *shape;
     const SkeletonEditor *editor;
     const SkeletonMeshEdit *mesh_edit;
     const SkeletonSkins *skins;
@@ -1601,6 +1647,9 @@ typedef struct
     const unsigned int *weights_lines;
     const Reddo2dEditVertices *weights_set;
     const Reddo2dEditVertices *weights_set_made;
+    const Reddo2dEditVertices *compensate_made;
+    const Reddo2dEditVertices *deform_taken;
+    const unsigned int *rows_staying;
 } SkeletonState;
 
 #endif

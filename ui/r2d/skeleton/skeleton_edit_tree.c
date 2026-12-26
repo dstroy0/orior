@@ -1,0 +1,407 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_edit_tree.c: the edits of the panes of the tree
+#include "skeleton_edit.h"
+
+int skeleton_edit_row_called(const SkeletonEditCfg *args)
+{
+    const SkeletonEditor *const editor = args->state->editor;
+    if (args->args_read->page == SKELETON_EDITOR_PREVIEW_PAGE)
+    {
+        return skeleton_work_preview_row(&(SkeletonWorkCfg){.state = args->state, .args_read = args->args_read});
+    }
+    if (args->args_read->page == SKELETON_EDITOR_PICTURE_PAGE)
+    {
+        return skeleton_work_picture_row(&(SkeletonWorkCfg){.state = args->state, .args_read = args->args_read});
+    }
+    if (args->args_read->page == SKELETON_EDITOR_GHOST_PAGE)
+    {
+        return skeleton_work_ghosts_row(&(SkeletonWorkCfg){.state = args->state, .args_read = args->args_read});
+    }
+    if (args->args_read->page == SKELETON_EDITOR_HIGHLIGHT_PAGE)
+    {
+        return skeleton_work_highlight_row(&(SkeletonWorkCfg){.state = args->state, .args_read = args->args_read});
+    }
+    if (args->args_read->page != SKELETON_EDITOR_POSED_PAGE)
+    {
+        return EMBED_CALL(r2d_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                          .page = args->args_read->page, .x = args->args_read->x, .y = args->args_read->y,
+                          .width = args->args_read->width, .row_out = args->args_read->out);
+    }
+    const Raster *const frame = &args->state->viewport->pose_sheet.pose_bake.frame;
+    const int inside = args->state->viewport->posed && (args->args_read->y < frame->height) &&
+                       (args->args_read->x <= frame->width) &&
+                       (args->args_read->width <= (frame->width - args->args_read->x));
+    if (inside)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->args_read->out,
+                   .src = frame->pixels + ((size_t)args->args_read->y * frame->width) + args->args_read->x,
+                   .bytes = (size_t)args->args_read->width * sizeof(Color));
+    }
+    return inside;
+}
+
+unsigned int skeleton_edit_choose_offered(const SkeletonEditCfg *args)
+{
+    const SkeletonEditor *const editor = args->state->editor;
+    if (!skeleton_read_new_offered(&(SkeletonReadCfg){.state = args->state}) ||
+        (args->state->picked->slot_picked != REDDO2D_NONE) ||
+        (skeleton_read_bone_lead(&(SkeletonReadCfg){.state = args->state}) == REDDO2D_NONE))
+    {
+        return 0u;
+    }
+    unsigned int count = 0u;
+    for (unsigned int bone = 0u; bone < editor->head.bones; bone += 1u)
+    {
+        count += (unsigned int)skeleton_edit_bone_picked(
+            &(SkeletonEditCfg){.state = args->state, .own_picks = args->own_picks, .bone = bone});
+    }
+    // An ik takes two bones at most, and each bone gets a physics constraint of its own. The bone on show stands for no
+    // selection
+    return (1u << REDDO2D_CONSTRAINT_TRANSFORM) | (1u << REDDO2D_CONSTRAINT_PATH) | (1u << REDDO2D_CONSTRAINT_PHYSICS) |
+           ((count <= 2u) ? (1u << REDDO2D_CONSTRAINT_IK) : 0u);
+}
+
+void skeleton_edit_choose_selection_read(const SkeletonEditCfg *args)
+{
+    (void)args->context;
+    const unsigned int lead = skeleton_read_bone_lead(&(SkeletonReadCfg){.state = args->state});
+    const int held = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state});
+    for (unsigned int bone = 0u; bone < args->skeleton->count.bones; bone += 1u)
+    {
+        if (held ? skeleton_edit_bone_picked(
+                       &(SkeletonEditCfg){.state = args->state, .own_picks = args->own_picks, .bone = bone})
+                 : (bone == lead))
+        {
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = args->own_choose->list.names[args->own_choose->list.count],
+                       .src = args->skeleton->bones[bone].name, .cap = REDDO2D_CHAIN_BYTES);
+            args->own_choose->list.count += 1u;
+        }
+    }
+}
+
+void skeleton_edit_choose_selection_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
+{
+    SkeletonEditCfg own = *(const SkeletonEditCfg *)call;
+    own.skeleton = skeleton;
+    own.context = context;
+    skeleton_edit_choose_selection_read(&own);
+}
+
+int skeleton_edit_duplicate_opened_called(const SkeletonEditCfg *args)
+{
+    if (args->own_picked->skin_picked[0] == '\0')
+    {
+        return 0;
+    }
+    R2dSkeletonSkinCopy copy = {.skin = args->own_picked->skin_picked};
+    skeleton_text_used(
+        &(SkeletonTextCfg){.key = args->args->key, .use = r2d_skeleton_skin_copy.offered, .context = &copy});
+    args->own_picked->duplicate_offers = copy.options;
+    args->own_picked->duplicate_open = 1;
+    return 1;
+}
+
+unsigned int skeleton_edit_duplicate_put_called(const SkeletonEditCfg *args)
+{
+    if (!args->own_picked->duplicate_open)
+    {
+        return 0u;
+    }
+    args->own_picked->duplicate_open = 0;
+    R2dSkeletonSkinCopy read = {.skin = args->own_picked->skin_picked,
+                                .options = args->own_picked->duplicate_options &
+                                           skeleton_read_duplicate_offers(&(SkeletonReadCfg){.state = args->state})};
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->args->key, .use = r2d_skeleton_skin_copy.made, .context = &read, .run = &read.run});
+    const unsigned int line =
+        skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
+    if (line != 0u)
+    {
+        // the new skin becomes the pick, and the next read of the tree finds its row
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_picked->skin_picked, .src = read.name,
+                   .bytes = sizeof(read.name));
+        args->own_picked->skin_row = REDDO2D_NONE;
+    }
+    return line;
+}
+
+void skeleton_edit_tree_edit_closed(const SkeletonEditCfg *args)
+{
+    args->own_field->field_open = args->own_field->field_open && (args->own_field->field != R2D_SKELETON_FIELD_RENAME);
+    args->own_tree_edit->action = R2D_SKELETON_TREE_NONE;
+}
+
+void skeleton_edit_fold_seen_listed(const SkeletonEditCfg *args)
+{
+    const unsigned int bits = skeleton_read_tree_filter_bits(&(SkeletonReadCfg){.state = args->state});
+    EMBED_CALL(r2d_skeleton_tree_fold.filtered, R2dSkeletonTreeFoldCfg, .rows_out = args->own_tree->tree,
+               .count = args->own_tree->rows, .places_read = args->own_tree->tree_places, .bits = bits,
+               .matching = skeleton_read_tree_search_filters(&(SkeletonReadCfg){.state = args->state}));
+    args->own_tree->seen =
+        EMBED_CALL(r2d_skeleton_tree_fold.listed, R2dSkeletonTreeFoldCfg, .rows_read = args->own_tree->tree,
+                   .count = args->own_tree->rows, .places_read = args->own_tree->tree_places, .bits = bits,
+                   .seen_out = args->own_tree->tree_seen);
+}
+
+void skeleton_edit_tree_searched(const SkeletonEditCfg *args)
+{
+    const size_t room = ((size_t)args->own_tree->rows + 1u) * sizeof(unsigned int);
+    unsigned int *const matched = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
+    // a pool with no room gives no match
+    const int reads =
+        (matched == NULL) ||
+        EMBED_CALL(r2d_skeleton_tree_search.matched, R2dSkeletonTreeSearchCfg, .rows_read = args->own_tree->tree,
+                   .rows = args->own_tree->rows, .text = args->own_tree->search_text,
+                   .length = args->own_tree->search_length, .matched_out = matched, .owner = g_skeleton_owner);
+    args->own_tree->search_wrong = !reads;
+    for (unsigned int at = 0u; at < args->own_tree->rows; at += 1u)
+    {
+        args->own_tree->tree[at].matched = (matched != NULL) ? matched[at] : 0u;
+    }
+    if (matched != NULL)
+    {
+        g_platform_guard->buf_release(matched, g_skeleton_owner);
+    }
+}
+
+void skeleton_edit_tree_search_typed(const SkeletonEditCfg *args)
+{
+    if (args->state->field->field != R2D_SKELETON_FIELD_SEARCH)
+    {
+        return;
+    }
+    // the text of a field is shorter than its room
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_tree->search_text, .src = args->state->field->field_text,
+               .bytes = args->state->field->field_length);
+    args->own_tree->search_text[args->state->field->field_length] = '\0';
+    args->own_tree->search_length = args->state->field->field_length;
+    skeleton_edit_tree_searched(&(SkeletonEditCfg){.state = args->state, .own_tree = args->own_tree});
+    skeleton_read_tree_matches_opened(&(SkeletonReadCfg){.state = args->state});
+    skeleton_edit_fold_seen_listed(&(SkeletonEditCfg){.state = args->state, .own_tree = args->own_tree});
+}
+
+unsigned int skeleton_edit_fold_revealed_called(const SkeletonEditCfg *args)
+{
+    const unsigned int row = skeleton_call_tree_row_lined(&(SkeletonCallCfg){
+        .state = args->state, .kinds = R2D_SKELETON_TREE_KINDS_RECORDS, .line_u64 = args->args->line});
+    if (row >= args->own_tree->rows)
+    {
+        return REDDO2D_NONE;
+    }
+    EMBED_CALL(r2d_skeleton_tree_fold.revealed, R2dSkeletonTreeFoldCfg, .rows_out = args->own_tree->tree, .at = row);
+    skeleton_edit_fold_seen_listed(&(SkeletonEditCfg){.state = args->state, .own_tree = args->own_tree});
+    return (args->own_tree->tree[row].out == 0u)
+               ? skeleton_read_fold_place(&(SkeletonReadCfg){.state = args->state, .row = row})
+               : REDDO2D_NONE;
+}
+
+unsigned int skeleton_edit_parent_moved(const SkeletonEditCfg *args)
+{
+    ParentRead read = {.line = args->state->tree->tree[args->own_picked->attachment_row].line, .row = args->row};
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->key,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_call_parent_made_used, &(SkeletonCallCfg){.state = args->state}, &read},
+        .run = &read.run});
+    const unsigned int line =
+        skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &read.run});
+    if (line != 0u)
+    {
+        args->own_picked->parenting = 0;
+        args->own_picked->attachment_row = REDDO2D_NONE;
+    }
+    return line;
+}
+
+void skeleton_edit_files_row_lit(const SkeletonEditCfg *args)
+{
+    EMBED_CALL(r2d_skeleton_media.lit, R2dSkeletonMediaCfg,
+               .kind = skeleton_read_files_row_kind(&(SkeletonReadCfg){.state = args->state, .row = args->row}),
+               .place = args->own_tree->tree_places[args->row], .on = args->on);
+    args->own_tree->tree[args->row].media_lit = args->on ? 1u : 0u;
+}
+
+void skeleton_edit_files_alone(const SkeletonEditCfg *args)
+{
+    EMBED_CALL(r2d_skeleton_media.unlit, R2dSkeletonMediaCfg, .kind = 0u);
+    for (unsigned int at = 0u; at < args->own_tree->rows; at += 1u)
+    {
+        args->own_tree->tree[at].media_lit = 0u;
+    }
+    if (skeleton_read_files_row_kind(&(SkeletonReadCfg){.state = args->state, .row = args->row}) != REDDO2D_MEDIA_KINDS)
+    {
+        skeleton_edit_files_row_lit(
+            &(SkeletonEditCfg){.state = args->state, .own_tree = args->own_tree, .row = args->row, .on = 1});
+    }
+}
+
+unsigned long long *skeleton_edit_picks_word(const SkeletonEditCfg *args)
+{
+    return &args->own_picks->bone_picks[(args->bone / 64u) % R2D_SKELETON_PICK_WORDS];
+}
+
+void skeleton_edit_picks_first_kept(const SkeletonEditCfg *args)
+{
+    const R2dSkeletonBitsCfg slots = {.bits_read = args->own_picks->slot_picks, .words = R2D_SKELETON_SLOT_WORDS};
+    args->own_picks->slot_first =
+        r2d_skeleton_bits.single(&slots) ? r2d_skeleton_bits.lowest(&slots) : args->own_picks->slot_first;
+}
+
+unsigned long long *skeleton_edit_picks_row(const SkeletonEditCfg *args)
+{
+    const unsigned int kind = args->state->tree->tree[args->row].kind;
+    const unsigned int place = args->state->tree->tree_places[args->row];
+    if ((kind == REDDO2D_TREE_BONE) && (place < REDDO2D_BONES))
+    {
+        *args->bit = 1ULL << (place % 64u);
+        return skeleton_edit_picks_word(
+            &(SkeletonEditCfg){.state = args->state, .own_picks = args->own_picks, .bone = place});
+    }
+    const unsigned int slot =
+        (kind == REDDO2D_TREE_ATTACHMENT)
+            ? skeleton_work_attachment_slot(&(SkeletonWorkCfg){.state = args->state, .attachment = place})
+            : REDDO2D_NONE;
+    if (slot >= REDDO2D_SLOTS)
+    {
+        return NULL;
+    }
+    *args->bit = 1ULL << (slot % 64u);
+    return &args->own_picks->slot_picks[slot / 64u];
+}
+
+unsigned long long *skeleton_edit_picks_line(const SkeletonEditCfg *args)
+{
+    const SkeletonEditor *const editor = args->state->editor;
+    for (unsigned int at = 0u; at < editor->head.bones; at += 1u)
+    {
+        if ((unsigned long long)editor->head.bone_lines[at] == args->line_u64)
+        {
+            *args->bit = 1ULL << (at % 64u);
+            return skeleton_edit_picks_word(
+                &(SkeletonEditCfg){.state = args->state, .own_picks = args->own_picks, .bone = at});
+        }
+    }
+    unsigned long long *word = NULL;
+    for (unsigned int row = 0u; (word == NULL) && (row < args->state->tree->rows); row += 1u)
+    {
+        word = ((unsigned long long)args->state->tree->tree[row].line == args->line_u64)
+                   ? skeleton_edit_picks_row(&(SkeletonEditCfg){
+                         .state = args->state, .own_picks = args->own_picks, .row = row, .bit = args->bit})
+                   : NULL;
+    }
+    return word;
+}
+
+void skeleton_edit_rows_emptied(const SkeletonEditCfg *args)
+{
+    for (unsigned int row = 0u; row < args->own_tree->rows; row += 1u)
+    {
+        args->own_tree->tree[row].taken = 0u;
+    }
+}
+
+int skeleton_edit_row_held(const SkeletonEditCfg *args)
+{
+    unsigned long long bit = 0ULL;
+    const unsigned long long *const word = skeleton_edit_picks_row(
+        &(SkeletonEditCfg){.state = args->state, .own_picks = args->own_picks, .row = args->row, .bit = &bit});
+    if (word != NULL)
+    {
+        return (*word & bit) != 0ULL;
+    }
+    return skeleton_read_row_constrains(&(SkeletonReadCfg){.state = args->state, .row = args->row})
+               ? (((args->state->constraint_picks->picks >> args->state->tree->tree_places[args->row]) & 1ULL) != 0ULL)
+               : (args->state->tree->tree[args->row].taken != 0u);
+}
+
+unsigned int skeleton_edit_rows_first_held(const SkeletonEditCfg *args)
+{
+    unsigned int row = 0u;
+    while (
+        (row < args->state->tree->rows) &&
+        ((skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = row}) == REDDO2D_NONE) ||
+         !skeleton_edit_row_held(&(SkeletonEditCfg){.state = args->state, .own_picks = args->own_picks, .row = row})))
+    {
+        row += 1u;
+    }
+    return ((row < args->state->tree->rows) &&
+            skeleton_read_row_constrains(&(SkeletonReadCfg){.state = args->state, .row = row}))
+               ? skeleton_read_tree_row_placed(&(SkeletonReadCfg){.state = args->state,
+                                                                  .kind = REDDO2D_TREE_CONSTRAINT,
+                                                                  .place = args->state->tree->tree_places[row]})
+               : row;
+}
+
+void skeleton_edit_resize_followed(const SkeletonEditCfg *args)
+{
+    args->own_picked->resize_line = 0u;
+    for (unsigned int at = 0u; (args->own_picked->resize_line == 0u) && (at < args->skeleton->count.attachments);
+         at += 1u)
+    {
+        const Reddo2dAttachment *const attachment = &args->skeleton->attachments[at];
+        if (skeleton_read_resize_larger(&(SkeletonReadCfg){
+                .state = args->state, .attachment = attachment, .size_out = args->own_picked->resize_size}))
+        {
+            args->own_picked->resize_line = attachment->line;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_picked->resize_name, .src = attachment->name,
+                       .bytes = sizeof(args->own_picked->resize_name));
+        }
+    }
+}
+
+int skeleton_edit_tree_room_taken(const SkeletonEditCfg *args)
+{
+    if (args->count <= args->own_tree->tree_room)
+    {
+        return 1;
+    }
+    const size_t row_bytes = sizeof(R2dSkeletonTreeRow) + (3u * sizeof(unsigned int));
+    char *const cell = g_platform_guard->persistent_buf_alloc((size_t)args->count * row_bytes, g_skeleton_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    if (args->own_tree->tree != NULL)
+    {
+        g_platform_guard->buf_release(args->own_tree->tree, g_skeleton_owner);
+    }
+    // The rows come first, then the shapes, the places and the rows on show. Each part is at the alignment of an
+    // unsigned int
+    args->own_tree->tree = (R2dSkeletonTreeRow *)(void *)cell;
+    args->own_tree->tree_shapes = (unsigned int *)(void *)(cell + ((size_t)args->count * sizeof(R2dSkeletonTreeRow)));
+    args->own_tree->tree_places = args->own_tree->tree_shapes + args->count;
+    args->own_tree->tree_seen = args->own_tree->tree_places + args->count;
+    args->own_tree->tree_room = args->count;
+    return 1;
+}
+
+void skeleton_edit_tree_picks_found(const SkeletonEditCfg *args)
+{
+    args->own_picked->group_row = skeleton_read_tree_row_kept(&(SkeletonReadCfg){
+        .state = args->state,
+        .row = skeleton_read_tree_row_placed(&(SkeletonReadCfg){
+            .state = args->state, .kind = REDDO2D_TREE_GROUP, .place = args->own_picked->group_picked})});
+    args->own_picked->slot_row = skeleton_read_tree_row_kept(
+        &(SkeletonReadCfg){.state = args->state,
+                           .row = skeleton_read_tree_row_placed(&(SkeletonReadCfg){
+                               .state = args->state,
+                               .kind = args->own_picked->slot_drawn ? REDDO2D_TREE_DRAWN : REDDO2D_TREE_SLOT,
+                               .place = args->own_picked->slot_picked})});
+    args->own_picked->event_row = skeleton_read_tree_row_kept(&(SkeletonReadCfg){
+        .state = args->state,
+        .row = SKELETON_READ_FOUND(r2d_skeleton_tree_find.named, .skeleton_read = args->skeleton,
+                                   .kind = REDDO2D_TREE_EVENT, .name = args->own_picked->event_name)});
+    args->own_picked->event_picked = (args->own_picked->event_row != REDDO2D_NONE)
+                                         ? args->state->tree->tree_places[args->own_picked->event_row]
+                                         : REDDO2D_NONE;
+    const unsigned int constraint =
+        SKELETON_READ_FOUND(r2d_skeleton_tree_find.named, .skeleton_read = args->skeleton,
+                            .kind = REDDO2D_TREE_CONSTRAINT, .name = args->own_picked->constraint_name);
+    args->own_picked->constraint_picked =
+        (constraint < args->state->tree->rows) ? args->state->tree->tree_places[constraint] : REDDO2D_NONE;
+    args->own_picked->skin_row = skeleton_read_tree_row_kept(&(SkeletonReadCfg){
+        .state = args->state,
+        .row = SKELETON_READ_FOUND(r2d_skeleton_tree_find.named, .skeleton_read = args->skeleton,
+                                   .kind = REDDO2D_TREE_SKIN, .name = args->own_picked->skin_picked)});
+}

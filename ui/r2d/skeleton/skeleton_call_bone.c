@@ -19,7 +19,7 @@ void skeleton_call_bone_pressed(const SkeletonCallCfg *args)
             EMBED_CALL(r2d_skeleton_bone_change.slotted, R2dSkeletonBoneChangeCfg, .skeleton_read = args->skeleton,
                        .run = &read->run, .bone = parent,
                        .slot = skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state}),
-                       .slot_picks_read = args->state->editor->slot_picks, .rode_out = args->own_bone->rode);
+                       .slot_picks_read = args->state->picks->slot_picks, .rode_out = args->own_bone->rode);
         return;
     }
     if (((read->args->keep & R2D_SKELETON_CREATE_AGAIN) != 0u) || ((read->bone == REDDO2D_NONE) && !first))
@@ -123,7 +123,7 @@ void skeleton_call_bone_parent_names_read(const SkeletonCallCfg *args)
         EMBED_CALL(r2d_skeleton_bone_change.moving, R2dSkeletonBoneChangeCfg, .skeleton_read = args->skeleton,
                    .bone = read->lead, .parent = read->parent,
                    .picks_read = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state})
-                                     ? args->state->editor->bone_picks
+                                     ? args->state->picks->bone_picks
                                      : s_none,
                    .names_out = args->own_parent_names);
 }
@@ -269,15 +269,14 @@ void skeleton_call_compensate_text_kept_used(const EachTextLengthCfg *args)
 void skeleton_call_drag_skeleton_posed(const SkeletonCallCfg *args)
 {
     SkeletonDragRead *const read = (SkeletonDragRead *)args->context;
-    const SkeletonEditor *const editor = args->state->editor;
     // the lines of a args->skeleton count from 1
     const unsigned int bone =
         EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton,
                    .kind = REDDO2D_SKELETON_BONE, .line = read->line + 1ULL);
     // an attachment takes the drag here only with others of the selection
-    const int shaped = (bone == REDDO2D_NONE) && (editor->shape != 0u) &&
+    const int shaped = (bone == REDDO2D_NONE) && (args->state->shape->shape != 0u) &&
                        skeleton_read_picks_several(&(SkeletonReadCfg){.state = args->state}) &&
-                       (editor->tool < REDDO2D_TOOL_SHEAR);
+                       (args->state->tools->tool < REDDO2D_TOOL_SHEAR);
     Reddo2dPose *const pose = ((bone != REDDO2D_NONE) || shaped)
                                   ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner)
                                   : NULL;
@@ -293,8 +292,8 @@ void skeleton_call_drag_skeleton_posed(const SkeletonCallCfg *args)
                                     .attachment = REDDO2D_NONE,
                                     // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
                                     .line = (unsigned int)read->line + 1u,
-                                    .tool = editor->tool,
-                                    .axes = editor->axes,
+                                    .tool = args->state->tools->tool,
+                                    .axes = args->state->tools->axes,
                                     .x = read->x,
                                     .y = read->y};
     if (shaped)
@@ -303,7 +302,7 @@ void skeleton_call_drag_skeleton_posed(const SkeletonCallCfg *args)
                                                                        .own_bones = args->own_bones,
                                                                        .own_bones_vertices = args->own_bones_vertices,
                                                                        .press = &press,
-                                                                       .slot = editor->shape - 1u,
+                                                                       .slot = args->state->shape->shape - 1u,
                                                                        .drag_out = &args->own_drag->drag});
         read->begun = press.attachment != REDDO2D_NONE;
         skeleton_work_bones_begun(&(SkeletonWorkCfg){.state = args->state,
@@ -317,7 +316,7 @@ void skeleton_call_drag_skeleton_posed(const SkeletonCallCfg *args)
     const Reddo2dPoseBone *const posed = &pose->bones[bone];
     const float across = read->x - posed->world_x;
     const float down = read->y - posed->world_y;
-    const int posing = editor->tool == R2D_SKELETON_TOOL_POSE;
+    const int posing = args->state->tools->tool == R2D_SKELETON_TOOL_POSE;
     const int origin = ((across * across) + (down * down)) <= (read->grip * read->grip);
     read->chained = posing && !origin;
     if (read->chained)
@@ -330,9 +329,9 @@ void skeleton_call_drag_skeleton_posed(const SkeletonCallCfg *args)
     }
     // the Pose tool translates the dragged bone alone
     press.alone = posing;
-    press.tool = posing ? REDDO2D_TOOL_TRANSLATE : editor->tool;
+    press.tool = posing ? REDDO2D_TOOL_TRANSLATE : args->state->tools->tool;
     EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = press.tool,
-               .axes = editor->axes, .x = read->x, .y = read->y, .drag = &args->own_drag->drag);
+               .axes = args->state->tools->axes, .x = read->x, .y = read->y, .drag = &args->own_drag->drag);
     skeleton_work_bones_begun(&(SkeletonWorkCfg){.state = args->state,
                                                  .own_bones = args->own_bones,
                                                  .own_bones_vertices = args->own_bones_vertices,
@@ -383,7 +382,7 @@ unsigned int skeleton_call_values_one_put(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     return EMBED_CALL(r2d_skeleton_value_field.put, R2dSkeletonValueFieldCfg, .pose = args->pose,
-                      .drag = args->drag_out, .at = args->read_read->at, .axes = editor->axes,
+                      .drag = args->drag_out, .at = args->read_read->at, .axes = args->state->tools->axes,
                       .setup = editor->mode == R2D_SKELETON_EDITOR_SETUP, .act = args->read_read->act,
                       .operand = args->read_read->operand, .values_out = args->values);
 }
@@ -424,7 +423,7 @@ void skeleton_call_values_set_made(const SkeletonCallCfg *args)
         // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
         .line = (unsigned int)args->read_read->line + 1u,
         .tool = EMBED_CALL(r2d_skeleton_value_field.tool, R2dSkeletonValueFieldCfg, .at = args->read_read->at),
-        .axes = args->state->editor->axes,
+        .axes = args->state->tools->axes,
         .every = !adds};
     if (!args->read_read->continues)
     {
@@ -501,7 +500,7 @@ void skeleton_call_values_posed(const SkeletonCallCfg *args)
     }
     const int owned = (bone != REDDO2D_NONE) || (region != REDDO2D_NONE);
     Reddo2dPose *const pose =
-        (owned || (args->state->editor->shape != 0u))
+        (owned || (args->state->shape->shape != 0u))
             ? skeleton_work_pose_made(&(SkeletonWorkCfg){
                   .state = args->state, .own_physics = args->own_physics, .skeleton = args->skeleton})
             : NULL;
@@ -515,12 +514,12 @@ void skeleton_call_values_posed(const SkeletonCallCfg *args)
     if (bone != REDDO2D_NONE)
     {
         EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = tool,
-                   .axes = args->state->editor->axes, .drag = drag);
+                   .axes = args->state->tools->axes, .drag = drag);
     }
     else if (region != REDDO2D_NONE)
     {
         found = EMBED_CALL(reddo2d_edit_region.begun, Reddo2dEditCfg, .pose_read = pose, .attachment = region,
-                           .tool = tool, .axes = args->state->editor->axes, .drag = drag);
+                           .tool = tool, .axes = args->state->tools->axes, .drag = drag);
     }
     else
     {
@@ -529,8 +528,8 @@ void skeleton_call_values_posed(const SkeletonCallCfg *args)
                                                                    .own_vertices_taken = args->own_vertices_taken,
                                                                    .skeleton = args->skeleton,
                                                                    .pose = pose,
-                                                                   .slot = args->state->editor->shape - 1u,
-                                                                   .picks = args->state->editor->vertex_picks,
+                                                                   .slot = args->state->shape->shape - 1u,
+                                                                   .picks = args->state->shape->vertex_picks,
                                                                    .drag_out = drag});
     }
     read->together = (bone != REDDO2D_NONE) || skeleton_read_picks_several(&(SkeletonReadCfg){.state = args->state});
@@ -549,7 +548,7 @@ void skeleton_call_values_posed(const SkeletonCallCfg *args)
     {
         read->changed =
             EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = pose, .drag = drag, .tool = tool,
-                       .axes = args->state->editor->axes,
+                       .axes = args->state->tools->axes,
                        .options = EMBED_CALL(r2d_skeleton_value_field.second, R2dSkeletonValueFieldCfg, .at = read->at),
                        .x = read->number, .values_out = &read->values);
     }
@@ -579,7 +578,7 @@ int skeleton_call_values_followed(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     // a playback shows a new frame each few milliseconds, and the fields follow it as it stops
-    if (editor->playing || (editor->key[0] == '\0'))
+    if (args->state->play->playing || (editor->key[0] == '\0'))
     {
         return 0;
     }
@@ -592,18 +591,18 @@ int skeleton_call_values_followed(const SkeletonCallCfg *args)
                                                    editor->mode,
                                                    skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
                                                    args->state->skins->serial,
-                                                   editor->change_serial,
+                                                   args->state->changes->change_serial,
                                                    editor->count,
-                                                   editor->shape};
+                                                   args->state->shape->shape};
     if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->own_values->marks, .bytes = sizeof(seen)) ==
          0) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = editor->vertex_picks, .other = args->own_values->picks,
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->state->shape->vertex_picks, .other = args->own_values->picks,
                     .bytes = sizeof(args->own_values->picks)) == 0))
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_values->marks, .src = seen, .bytes = sizeof(seen));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_values->picks, .src = editor->vertex_picks,
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_values->picks, .src = args->state->shape->vertex_picks,
                .bytes = sizeof(args->own_values->picks));
     ValuesRead read = {.line = cursor.line};
     if (placed)

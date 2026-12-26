@@ -101,20 +101,20 @@ void skeleton_call_constraint_followed(const SkeletonCallCfg *args)
     const unsigned long long seen[CONSTRAINT_MARKS] = {placed ? marks.serial : 0ULL,
                                                        editor->mode,
                                                        skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
-                                                       editor->constraint_picked,
+                                                       args->state->picked->constraint_picked,
                                                        args->own_constraint->serial,
                                                        args->state->skins->serial,
-                                                       editor->span.frames};
-    if (editor->playing || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->own_constraint->marks,
+                                                       args->state->play->span.frames};
+    if (args->state->play->playing || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->own_constraint->marks,
                                        .bytes = sizeof(seen)) == 0))
     {
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_constraint->marks, .src = seen, .bytes = sizeof(seen));
     R2dSkeletonConstraintRead *const read = &args->own_constraint->read;
-    *read = (R2dSkeletonConstraintRead){.constraint = editor->constraint_picked};
+    *read = (R2dSkeletonConstraintRead){.constraint = args->state->picked->constraint_picked};
     args->own_constraint->row_count = 0u;
-    if (placed && (editor->constraint_picked != REDDO2D_NONE))
+    if (placed && (args->state->picked->constraint_picked != REDDO2D_NONE))
     {
         skeleton_text_used(&(SkeletonTextCfg){
             .key = editor->key,
@@ -228,22 +228,21 @@ int skeleton_call_constraint_copied_called(const SkeletonCallCfg *args)
 
 unsigned int skeleton_call_constraint_noted_called(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    if ((args->args_read->at >= editor->rows) || (args->args_read->to >= editor->tree[args->args_read->at].note_count))
+    if ((args->args_read->at >= args->state->tree->rows) || (args->args_read->to >= args->state->tree->tree[args->args_read->at].note_count))
     {
-        return editor->rows;
+        return args->state->tree->rows;
     }
     return skeleton_read_tree_row_placed(&(SkeletonReadCfg){
         .state = args->state,
         .kind = REDDO2D_TREE_CONSTRAINT,
-        .place = editor->tree[args->args_read->at].notes[args->args_read->to] & ~R2D_SKELETON_NOTE_TARGET});
+        .place = args->state->tree->tree[args->args_read->at].notes[args->args_read->to] & ~R2D_SKELETON_NOTE_TARGET});
 }
 
 void skeleton_call_event_keys(const SkeletonCallCfg *args)
 {
     args->own_event->key_count = 0u;
     args->own_event->serial += 1ULL;
-    if ((args->state->editor->playing != 0) || args->state->panes->pane[R2D_SKELETON_PANE_AUDIO].open)
+    if ((args->state->play->playing != 0) || args->state->panes->pane[R2D_SKELETON_PANE_AUDIO].open)
     {
         // the text can change while a play goes on, and while the Audio pane shows the keys
         skeleton_call_event_audio_read(
@@ -318,21 +317,21 @@ void skeleton_call_event_followed(const SkeletonCallCfg *args)
     const unsigned long long seen[EVENT_MARKS] = {placed ? marks.serial : 0ULL,
                                                   editor->mode,
                                                   skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
-                                                  editor->event_picked,
+                                                  args->state->picked->event_picked,
                                                   args->own_event->serial,
-                                                  editor->span.frames};
-    if (editor->playing ||
+                                                  args->state->play->span.frames};
+    if (args->state->play->playing ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->own_event->marks, .bytes = sizeof(seen)) == 0))
     {
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_event->marks, .src = seen, .bytes = sizeof(seen));
     args->own_event->read.found = 0;
-    if (placed && (editor->event_picked != REDDO2D_NONE))
+    if (placed && (args->state->picked->event_picked != REDDO2D_NONE))
     {
         (void)skeleton_call_event_taken(&(SkeletonCallCfg){.state = args->state,
                                                            .own_event = args->own_event,
-                                                           .event = editor->event_picked,
+                                                           .event = args->state->picked->event_picked,
                                                            .read_out_out = &args->own_event->read});
     }
     for (unsigned int at = 0u; at < REDDO2D_EVENT_VALUES; at += 1u)
@@ -481,8 +480,8 @@ void skeleton_call_sequence_followed(const SkeletonCallCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     DocumentMarks marks;
     const int held = skeleton_read_attachment_held(&(SkeletonReadCfg){.state = args->state}) &&
-                     (editor->constraint_picked == REDDO2D_NONE);
-    const unsigned int row_line = held ? editor->tree[editor->attachment_row].line : 0u;
+                     (args->state->picked->constraint_picked == REDDO2D_NONE);
+    const unsigned int row_line = held ? args->state->tree->tree[args->state->picked->attachment_row].line : 0u;
     const int placed = (editor->key[0] != '\0') && document_marks(editor->key, &marks);
     const unsigned long long seen[SEQUENCE_MARKS] = {placed ? marks.serial : 0ULL,
                                                      editor->mode,
@@ -490,9 +489,9 @@ void skeleton_call_sequence_followed(const SkeletonCallCfg *args)
                                                      row_line,
                                                      args->own_sequence->serial,
                                                      args->state->skins->serial,
-                                                     editor->span.frames};
+                                                     args->state->play->span.frames};
     // a play shows a new frame each few milliseconds, and the properties follow it as it stops
-    const int plays = editor->playing && (row_line == args->own_sequence->read.row_line);
+    const int plays = args->state->play->playing && (row_line == args->own_sequence->read.row_line);
     if (plays || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->own_sequence->marks,
                              .bytes = sizeof(seen)) == 0))
     {
@@ -568,7 +567,7 @@ void skeleton_call_slot_read_used(const void *call, const Reddo2dSkeleton *skele
 void skeleton_call_slot_followed(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    if ((editor->slot_picked == REDDO2D_NONE) && !args->state->panes->pane[R2D_SKELETON_PANE_SLOT_COLOR].open)
+    if ((args->state->picked->slot_picked == REDDO2D_NONE) && !args->state->panes->pane[R2D_SKELETON_PANE_SLOT_COLOR].open)
     {
         return;
     }
@@ -577,11 +576,11 @@ void skeleton_call_slot_followed(const SkeletonCallCfg *args)
     const unsigned long long seen[SLOT_MARKS] = {placed ? marks.serial : 0ULL,
                                                  editor->mode,
                                                  skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
-                                                 editor->span.first,
+                                                 args->state->play->span.first,
                                                  args->state->skins->serial,
                                                  args->own_slot->serial,
-                                                 editor->span.frames};
-    if (editor->playing ||
+                                                 args->state->play->span.frames};
+    if (args->state->play->playing ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = args->own_slot->marks, .bytes = sizeof(seen)) == 0))
     {
         return;

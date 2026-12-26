@@ -6,15 +6,15 @@
 int skeleton_read_new_offered(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    const int bone = (editor->link_kind == REDDO2D_TREE_BONE) && !editor->skin_adding && skeleton_read_link_held(args);
-    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && ((editor->slot_picked != REDDO2D_NONE) || bone);
+    const int bone = (args->state->picked->link_kind == REDDO2D_TREE_BONE) && !args->state->picked->skin_adding && skeleton_read_link_held(args);
+    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && ((args->state->picked->slot_picked != REDDO2D_NONE) || bone);
 }
 
 unsigned int skeleton_read_mesh_offered(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const int held = (editor->mode == R2D_SKELETON_EDITOR_SETUP) && skeleton_read_attachment_held(args);
-    return held ? editor->tree[editor->attachment_row].mesh : R2D_SKELETON_MESH_NONE;
+    return held ? args->state->tree->tree[args->state->picked->attachment_row].mesh : R2D_SKELETON_MESH_NONE;
 }
 
 void skeleton_read_mesh_image_read(const SkeletonReadCfg *args)
@@ -96,7 +96,7 @@ void skeleton_read_mesh_posed(const SkeletonReadCfg *args)
 
 int skeleton_read_mesh_shaped(const SkeletonReadCfg *args)
 {
-    return (args->state->editor->shape != 0u) && (args->state->editor->shape_type == REDDO2D_ATTACHMENT_MESH);
+    return (args->state->shape->shape != 0u) && (args->state->shape->shape_type == REDDO2D_ATTACHMENT_MESH);
 }
 
 int skeleton_read_mesh_picked(const SkeletonReadCfg *args)
@@ -111,22 +111,20 @@ int skeleton_read_mesh_held(const SkeletonReadCfg *args)
 
 int skeleton_read_origin_kept(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    return args->state->origin->moved && (args->state->origin->shape == editor->shape) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->state->origin->picks, .other = editor->vertex_picks,
+    return args->state->origin->moved && (args->state->origin->shape == args->state->shape->shape) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->state->origin->picks, .other = args->state->shape->vertex_picks,
                        .bytes = sizeof(args->state->origin->picks)) == 0);
 }
 
 const float *skeleton_read_origin_vertices(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const float *places = NULL;
-    for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
+    for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
     {
-        const Reddo2dBakeOutline *const outline = &editor->outlines[at];
-        if ((editor->shape == (outline->slot + 1u)) && (outline->attachment != REDDO2D_NONE))
+        const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];
+        if ((args->state->shape->shape == (outline->slot + 1u)) && (outline->attachment != REDDO2D_NONE))
         {
-            places = &editor->outline_places[2u * outline->first];
+            places = &args->state->viewport->outline_places[2u * outline->first];
             *args->count_out = (outline->count < REDDO2D_EDIT_VERTICES) ? outline->count : REDDO2D_EDIT_VERTICES;
         }
     }
@@ -161,13 +159,12 @@ float skeleton_read_soft_share(const SkeletonReadCfg *args)
 
 Reddo2dEditSoft skeleton_read_soft(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const int on = ((args->state->soft->checks >> R2D_SKELETON_SOFT_ON) & 1u) != 0u;
     const int hulls = ((args->state->soft->checks >> R2D_SKELETON_SOFT_HULL) & 1u) != 0u;
     unsigned int shown = REDDO2D_NONE;
-    for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
+    for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
     {
-        shown = (editor->shape == (editor->outlines[at].slot + 1u)) ? editor->outlines[at].attachment : shown;
+        shown = (args->state->shape->shape == (args->state->viewport->outlines[at].slot + 1u)) ? args->state->viewport->outlines[at].attachment : shown;
     }
     unsigned int hull = 0u;
     for (unsigned int at = 0u; !hulls && (shown != REDDO2D_NONE) && (at < args->state->wires->count); at += 1u)
@@ -215,7 +212,7 @@ int skeleton_read_paths_new_held(const SkeletonReadCfg *args)
 
 int skeleton_read_position_poses(const SkeletonReadCfg *args)
 {
-    return (skeleton_read_part(args) != 0u) || (args->state->editor->at >= args->state->editor->span.frames);
+    return (skeleton_read_part(args) != 0u) || (args->state->play->at >= args->state->play->span.frames);
 }
 
 int skeleton_read_position_held(const SkeletonReadCfg *args)
@@ -232,8 +229,8 @@ int skeleton_read_vertices_typed(const SkeletonReadCfg *args)
 
 unsigned int skeleton_read_vertices_shown(const SkeletonReadCfg *args)
 {
-    const unsigned int slot = args->state->editor->shape - 1u;
-    return ((args->state->editor->shape != 0u) && (slot < args->skeleton->count.slots))
+    const unsigned int slot = args->state->shape->shape - 1u;
+    return ((args->state->shape->shape != 0u) && (slot < args->skeleton->count.slots))
                ? args->pose->slots[slot].attachment
                : REDDO2D_NONE;
 }
@@ -250,7 +247,7 @@ const float *skeleton_read_vertices_shares(const SkeletonReadCfg *args)
 
 const unsigned long long *skeleton_read_weights_vertices(const SkeletonReadCfg *args)
 {
-    const unsigned long long *const picks = args->state->editor->vertex_picks;
+    const unsigned long long *const picks = args->state->shape->vertex_picks;
     unsigned long long picked = 0ULL;
     for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
     {
@@ -271,14 +268,14 @@ void skeleton_read_weights_slots_read(const SkeletonReadCfg *args)
     const int held = skeleton_read_picks_held(args);
     for (unsigned int word = 0u; word < R2D_SKELETON_SLOT_WORDS; word += 1u)
     {
-        args->slots[word] = held ? args->state->editor->slot_picks[word] : 0ULL;
+        args->slots[word] = held ? args->state->picks->slot_picks[word] : 0ULL;
     }
 }
 
 int skeleton_read_weighing(const SkeletonReadCfg *args)
 {
-    return (args->state->editor->tool == R2D_SKELETON_TOOL_WEIGHTS) && args->state->weights->ready &&
-           (args->state->editor->shape != 0u) && (skeleton_read_mesh_editing(args) == 0u);
+    return (args->state->tools->tool == R2D_SKELETON_TOOL_WEIGHTS) && args->state->weights->ready &&
+           (args->state->shape->shape != 0u) && (skeleton_read_mesh_editing(args) == 0u);
 }
 
 float skeleton_read_weights_radius(const SkeletonReadCfg *args)
@@ -294,14 +291,13 @@ int skeleton_read_weights_stroking(const SkeletonReadCfg *args)
 
 void skeleton_read_weights_places_put(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
+    for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
     {
-        const Reddo2dBakeOutline *const outline = &editor->outlines[at];
+        const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];
         const int own = (outline->attachment != REDDO2D_NONE) && (outline->slot == args->slot) &&
                         (outline->count == args->table->vertices);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->table->world,
-                   .src = &editor->outline_places[own ? (2u * outline->first) : 0u],
+                   .src = &args->state->viewport->outline_places[own ? (2u * outline->first) : 0u],
                    .bytes = own ? (2u * (size_t)outline->count * sizeof(float)) : 0u);
     }
 }

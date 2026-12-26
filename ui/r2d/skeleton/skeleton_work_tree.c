@@ -13,30 +13,28 @@ R2dSkeletonChooseRead skeleton_work_choose_read_begun(const SkeletonWorkCfg *arg
     return (R2dSkeletonChooseRead){.mode = args->own_choose->mode,
                                    .list = &args->own_choose->list,
                                    .kind = args->own_choose->kind,
-                                   .constraint = args->state->editor->constraint_picked};
+                                   .constraint = args->state->picked->constraint_picked};
 }
 
 void skeleton_work_row_sets_chosen(const SkeletonWorkCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    const int drawn = editor->group_picked == REDDO2D_TREE_DRAW_ORDER;
+    const int drawn = args->state->picked->group_picked == REDDO2D_TREE_DRAW_ORDER;
     // a cursor on a key or inside a block gives no node, and the last selection stays
-    if ((args->nodes_read->nodes == NULL) || ((args->nodes_read->count == 0u) && !drawn && !editor->deselected))
+    if ((args->nodes_read->nodes == NULL) || ((args->nodes_read->count == 0u) && !drawn && !args->state->picked->deselected))
     {
         return;
     }
     EMBED_CALL(r2d_skeleton_row_set.chosen, R2dSkeletonRowSetCfg, .skeleton_read = args->skeleton,
-               .rows_read = editor->tree, .tree_places_read = editor->tree_places, .rows = editor->rows,
+               .rows_read = args->state->tree->tree, .tree_places_read = args->state->tree->tree_places, .rows = args->state->tree->rows,
                .nodes_read = args->nodes_read->nodes, .nodes_count = args->nodes_read->count, .drawn = drawn ? 1u : 0u,
                .set = &args->own_row_sets->chosen);
 }
 
 int skeleton_work_row_set_followed(const SkeletonWorkCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     R2dSkeletonRowSet *const shown = &args->own_row_sets->shown[args->foot];
     const int changed =
-        !editor->locked[args->foot] && !EMBED_CALL(r2d_skeleton_row_set.same, R2dSkeletonRowSetCfg,
+        !args->state->graph->locked[args->foot] && !EMBED_CALL(r2d_skeleton_row_set.same, R2dSkeletonRowSetCfg,
                                                    .set_read = &args->own_row_sets->chosen, .other_read = shown);
     if (changed)
     {
@@ -45,7 +43,7 @@ int skeleton_work_row_set_followed(const SkeletonWorkCfg *args)
     const int first = !args->own_row_sets->known[args->foot];
     args->own_row_sets->known[args->foot] = 1;
     EMBED_CALL(r2d_skeleton_row_set.placed, R2dSkeletonRowSetCfg, .skeleton_read = args->skeleton,
-               .rows_read = editor->tree, .tree_places_read = editor->tree_places, .rows = editor->rows,
+               .rows_read = args->state->tree->tree, .tree_places_read = args->state->tree->tree_places, .rows = args->state->tree->rows,
                .set_read = shown, .places_out = &args->own_row_sets->places[args->foot], .owner = g_skeleton_owner);
     return changed || first;
 }
@@ -55,7 +53,7 @@ R2dSkeletonTreeEditRead skeleton_work_tree_edit_read_begun(const SkeletonWorkCfg
     return (R2dSkeletonTreeEditRead){.action = args->action_u32,
                                      .at = args->state->tree_edit->at,
                                      .options = args->state->tree_edit->options,
-                                     .plain = args->state->editor->skin_plain,
+                                     .plain = args->state->tree->skin_plain,
                                      .name = args->state->tree_edit->name,
                                      .typed = args->state->tree_edit->typed,
                                      .offers = args->state->tree_edit->offers};
@@ -116,7 +114,7 @@ void skeleton_work_skins_foreign(const SkeletonWorkCfg *args)
     for (unsigned int at = 0u; at < args->skeleton->count.attachments; at += 1u)
     {
         const unsigned int skin = args->skeleton->attachments[at].skin;
-        const unsigned long long foreign = ((skin != editor->skin) && (skin != editor->skin_plain)) ? 1ULL : 0ULL;
+        const unsigned long long foreign = ((skin != editor->skin) && (skin != args->state->tree->skin_plain)) ? 1ULL : 0ULL;
         args->own_skins->foreign[at / 64u] |= foreign << (at % 64u);
     }
 }

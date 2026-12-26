@@ -104,7 +104,7 @@ void skeleton_work_physics_posed(const SkeletonWorkCfg *args)
                                            (args->state->playback->checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u};
     // the frames of an args->animation are far inside the places of a double
     const double moment =
-        animates ? (((double)editor->at + (double)args->state->playback->part) / args->skeleton->fps) : 0.0;
+        animates ? (((double)args->state->play->at + (double)args->state->playback->part) / args->skeleton->fps) : 0.0;
     const double frames = args->state->playback->frames + (double)arith_abs_f32(args->state->playback->part);
     if (mode == R2D_SKELETON_PHYSICS_FORWARD)
     {
@@ -115,7 +115,7 @@ void skeleton_work_physics_posed(const SkeletonWorkCfg *args)
                                                            .moment = moment});
     }
     EMBED_CALL(r2d_skeleton_physics.posed, R2dSkeletonPhysicsCfg, .state = args->own_physics, .pose = args->pose_out,
-               .key = &key, .mode = mode, .way = animates ? editor->playing : 0,
+               .key = &key, .mode = mode, .way = animates ? args->state->play->playing : 0,
                .passed = animates ? (frames / args->skeleton->fps) : 0.0, .moment = moment);
 }
 
@@ -132,7 +132,7 @@ void skeleton_work_posed(const SkeletonWorkCfg *args)
                            .skeleton = args->skeleton,
                            .pose_out = args->pose_out,
                            .animation = animation,
-                           .frame_f64 = (double)editor->at + (double)args->state->playback->part});
+                           .frame_f64 = (double)args->state->play->at + (double)args->state->playback->part});
     if (animation != REDDO2D_NONE)
     {
         for (unsigned int at = 0u; at < args->skeleton->count.bones; at += 1u)
@@ -140,7 +140,7 @@ void skeleton_work_posed(const SkeletonWorkCfg *args)
             // a change of the tools has no part in what the bone inherits
             const unsigned int inherit = args->pose_out->bones[at].local.inherit;
             args->pose_out->bones[at].local =
-                (editor->changed[at] != 0u) ? editor->changes[at] : args->pose_out->bones[at].local;
+                (args->state->changes->changed[at] != 0u) ? args->state->changes->changes[at] : args->pose_out->bones[at].local;
             args->pose_out->bones[at].local.inherit = inherit;
         }
         skeleton_read_inherit_posed(&(SkeletonReadCfg){.state = args->state, .pose_out = args->pose_out});

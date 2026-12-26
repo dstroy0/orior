@@ -96,8 +96,8 @@ typedef struct
 
 // the find `find` with `.kinds`, `.kind` and the like in the rows of the tree on show
 #define SKELETON_READ_FOUND(find_, ...)                                                                                \
-    EMBED_CALL(find_, R2dSkeletonTreeFindCfg, .rows_read = args->state->editor->tree,                                  \
-               .places_read = args->state->editor->tree_places, .count = args->state->editor->rows, __VA_ARGS__)
+    EMBED_CALL(find_, R2dSkeletonTreeFindCfg, .rows_read = args->state->tree->tree,                                  \
+               .places_read = args->state->tree->tree_places, .count = args->state->tree->rows, __VA_ARGS__)
 
 // The row of the kind `kind` at the place `place`, or the count of the rows for none. For a constraint it is the row
 // under Constraints

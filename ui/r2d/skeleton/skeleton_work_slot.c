@@ -46,14 +46,14 @@ int skeleton_work_constraint_pasted_change(const SkeletonWorkCfg *args)
     skeleton_work_constraint_amounts_held(
         &(SkeletonWorkCfg){.state = args->state, .own_constraint = args->own_constraint, .bits = bits});
     args->own_constraint->changed[read->constraint] |= bits;
-    args->own_constraint->keying[read->constraint] |= (args->state->editor->auto_key != 0) ? bits : 0u;
+    args->own_constraint->keying[read->constraint] |= (args->state->tools->auto_key != 0) ? bits : 0u;
     return bits != 0u;
 }
 
 void skeleton_work_constraint_picks_alone(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(r2d_skeleton_constraint_picks.alone, R2dSkeletonConstraintPicksCfg,
-               .place = args->state->editor->constraint_picked, .name = args->state->editor->constraint_name,
+               .place = args->state->picked->constraint_picked, .name = args->state->picked->constraint_name,
                .picks_out = args->own_constraint_picks);
 }
 
@@ -214,20 +214,19 @@ void skeleton_work_event_keyed(const SkeletonWorkCfg *args)
 
 void skeleton_work_event_passed(const SkeletonWorkCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    for (unsigned int at = 0u; at < args->state->tree->rows; at += 1u)
     {
-        const R2dSkeletonTreeRow *const row = &editor->tree[at];
-        const unsigned int event = editor->tree_places[at];
+        const R2dSkeletonTreeRow *const row = &args->state->tree->tree[at];
+        const unsigned int event = args->state->tree->tree_places[at];
         if ((row->kind != REDDO2D_TREE_EVENT) || (row->viewport == R2D_SKELETON_TREE_DOT_OFF) ||
             !EMBED_CALL(r2d_skeleton_timeline_key.held, R2dSkeletonTimelineKeyCfg, .keys_read = args->own_event->keys,
                         .count = args->own_event->key_count, .target = event,
-                        .frame = editor->at * REDDO2D_DOPESHEET_PARTS, .parts = REDDO2D_DOPESHEET_PARTS))
+                        .frame = args->state->play->at * REDDO2D_DOPESHEET_PARTS, .parts = REDDO2D_DOPESHEET_PARTS))
         {
             continue;
         }
         (void)EMBED_CALL(r2d_skeleton_audio.played, R2dSkeletonAudioCfg, .event = event,
-                         .place = editor->at * REDDO2D_DOPESHEET_PARTS, .parts = REDDO2D_DOPESHEET_PARTS);
+                         .place = args->state->play->at * REDDO2D_DOPESHEET_PARTS, .parts = REDDO2D_DOPESHEET_PARTS);
         unsigned int named = 0u;
         for (unsigned int key = 0u; key < args->own_event->key_count; key += 1u)
         {
@@ -297,14 +296,13 @@ void skeleton_work_inherit_keyed(const SkeletonWorkCfg *args)
 
 unsigned long long skeleton_work_slot_line(const SkeletonWorkCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     unsigned long long line = 0ULL;
-    for (unsigned int row = 0u; (line == 0ULL) && (row < editor->rows); row += 1u)
+    for (unsigned int row = 0u; (line == 0ULL) && (row < args->state->tree->rows); row += 1u)
     {
-        const int own = (editor->tree[row].kind == REDDO2D_TREE_ATTACHMENT) &&
+        const int own = (args->state->tree->tree[row].kind == REDDO2D_TREE_ATTACHMENT) &&
                         (skeleton_work_attachment_slot(&(SkeletonWorkCfg){
-                             .state = args->state, .attachment = editor->tree_places[row]}) == args->slot);
-        line = own ? editor->tree[row].line : 0ULL;
+                             .state = args->state, .attachment = args->state->tree->tree_places[row]}) == args->slot);
+        line = own ? args->state->tree->tree[row].line : 0ULL;
     }
     return line;
 }

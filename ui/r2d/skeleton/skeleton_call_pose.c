@@ -5,17 +5,16 @@
 
 unsigned int skeleton_call_exports_row_led(const SkeletonCallCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     const unsigned int row = skeleton_call_tree_row_one(args);
     const int shows =
-        !editor->skin_adding && (row < editor->rows) && (editor->tree[row].exports != R2D_SKELETON_EXPORT_NONE);
-    return shows ? row : editor->rows;
+        !args->state->picked->skin_adding && (row < args->state->tree->rows) && (args->state->tree->tree[row].exports != R2D_SKELETON_EXPORT_NONE);
+    return shows ? row : args->state->tree->rows;
 }
 
 unsigned int skeleton_call_exports(const SkeletonCallCfg *args)
 {
     const unsigned int row = skeleton_call_exports_row_led(args);
-    return (row < args->state->editor->rows) ? args->state->editor->tree[row].exports : R2D_SKELETON_EXPORT_NONE;
+    return (row < args->state->tree->rows) ? args->state->tree->tree[row].exports : R2D_SKELETON_EXPORT_NONE;
 }
 
 void skeleton_call_playback_slid_called(const SkeletonCallCfg *args)
@@ -37,7 +36,7 @@ unsigned int skeleton_call_physics_mode(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     return EMBED_CALL(r2d_skeleton_physics.mode, R2dSkeletonPhysicsCfg, .state_read = args->state->physics,
-                      .animates = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u));
+                      .animates = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u));
 }
 
 int skeleton_call_physics_shown(const SkeletonCallCfg *args)
@@ -68,16 +67,16 @@ void skeleton_call_highlight_pose_read(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     args->out_out_out->puts = editor->head.puts;
-    args->out_out_out->poses = editor->pose_serial;
-    args->out_out_out->changes = editor->change_serial;
+    args->out_out_out->poses = args->state->viewport->pose_serial;
+    args->out_out_out->changes = args->state->changes->change_serial;
     args->out_out_out->skins = args->state->skins->serial;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->out_out_out->hidden, .src = args->state->hidden,
                .bytes = sizeof((*args->state->hidden)));
     args->out_out_out->mode = editor->mode;
     args->out_out_out->at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
-    args->out_out_out->first = editor->span.first;
-    args->out_out_out->frames = editor->span.frames;
-    args->out_out_out->outlines = editor->outline_count;
+    args->out_out_out->first = args->state->play->span.first;
+    args->out_out_out->frames = args->state->play->span.frames;
+    args->out_out_out->outlines = args->state->viewport->outline_count;
     // a truth is 0 or 1
     args->out_out_out->imaged = (unsigned int)skeleton_read_option_on(&(SkeletonReadCfg){
         .state = args->state, .kind = R2D_SKELETON_OPTION_IMAGES, .column = R2D_SKELETON_OPTION_SHOW});
@@ -109,10 +108,10 @@ void skeleton_call_metrics_counted(const SkeletonCallCfg *args)
         return;
     }
     skeleton_read_hidden_posed(&(SkeletonReadCfg){.state = args->state, .pose_out = pose});
-    const int animated = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u);
+    const int animated = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u);
     (void)EMBED_CALL(reddo2d_metrics.counted, Reddo2dMetricsCfg, .skeleton_read = args->skeleton, .pose_read = pose,
-                     .outlines_read = editor->outlines, .outlines = editor->outline_count,
-                     .places_read = editor->outline_places,
+                     .outlines_read = args->state->viewport->outlines, .outlines = args->state->viewport->outline_count,
+                     .places_read = args->state->viewport->outline_places,
                      .animation = animated ? skeleton_read_animation_found(
                                                  &(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton})
                                            : REDDO2D_NONE,
@@ -136,13 +135,13 @@ void skeleton_call_metrics_followed(const SkeletonCallCfg *args)
     {
         return;
     }
-    MetricsKey key = {.puts = editor->head.puts, .poses = editor->pose_serial, .mode = editor->mode};
+    MetricsKey key = {.puts = editor->head.puts, .poses = args->state->viewport->pose_serial, .mode = editor->mode};
     unsigned long long any = 0ULL;
     for (unsigned int word = 0u;
          skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state}) && (word < R2D_SKELETON_SLOT_WORDS);
          word += 1u)
     {
-        key.slots[word] = editor->slot_picks[word];
+        key.slots[word] = args->state->picks->slot_picks[word];
         any |= key.slots[word];
     }
     if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->own_metrics->key, .bytes = sizeof(key)) == 0)
@@ -151,12 +150,12 @@ void skeleton_call_metrics_followed(const SkeletonCallCfg *args)
     }
     args->own_metrics->key = key;
     args->own_metrics->shown = (R2dSkeletonMetricsShown){.picks = any != 0ULL};
-    if (editor->pose_sheet.pose_bake.cell != NULL)
+    if (args->state->viewport->pose_sheet.pose_bake.cell != NULL)
     {
         skeleton_call_metrics_counted(&(SkeletonCallCfg){.state = args->state,
                                                          .own_metrics = args->own_metrics,
                                                          .own_physics = args->own_physics,
-                                                         .skeleton = &editor->pose_sheet.skeleton,
+                                                         .skeleton = &args->state->viewport->pose_sheet.skeleton,
                                                          .context = NULL});
         return;
     }
@@ -237,7 +236,7 @@ void skeleton_call_exporter_followed(const SkeletonCallCfg *args)
     }
     const R2dSkeletonExporterShown shown = skeleton_read_exporter_shown(&(SkeletonReadCfg){.state = args->state});
     if (EMBED_CALL(r2d_skeleton_export_preview.due, R2dSkeletonExportPreviewCfg, .settings_read = shown.settings,
-                   .puts = editor->head.puts, .poses = editor->pose_serial, .name = editor->span.name,
+                   .puts = editor->head.puts, .poses = args->state->viewport->pose_serial, .name = args->state->play->span.name,
                    .skin = editor->skin, .pins_read = args->state->skins->pins.places,
                    .pins = args->state->skins->pins.count))
     {
@@ -274,7 +273,7 @@ void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args)
     const R2dSkeletonKeyPutCfg keys = {.take = take,
                                        .skeleton = args->skeleton,
                                        .animation = animation,
-                                       .frame = args->state->editor->at,
+                                       .frame = args->state->play->at,
                                        .part = skeleton_read_part(&(SkeletonReadCfg){.state = args->state}),
                                        .pose = pose,
                                        .any = &any,

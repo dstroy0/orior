@@ -41,7 +41,7 @@ unsigned int skeleton_read_choosing(const SkeletonReadCfg *args)
 
 unsigned int skeleton_read_compensating(const SkeletonReadCfg *args)
 {
-    return args->state->editor->compensate & (REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES);
+    return args->state->tools->compensate & (REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES);
 }
 
 unsigned int skeleton_read_run_put(const SkeletonReadCfg *args)
@@ -70,8 +70,7 @@ unsigned int skeleton_read_run_put(const SkeletonReadCfg *args)
 
 unsigned int skeleton_read_field_number(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    const unsigned int ends[R2D_SKELETON_FIELDS] = {editor->at, editor->loop_ends[0], editor->loop_ends[1]};
+    const unsigned int ends[R2D_SKELETON_FIELDS] = {args->state->play->at, args->state->play->loop_ends[0], args->state->play->loop_ends[1]};
     return ends[(args->field < R2D_SKELETON_FIELDS) ? args->field : 0u];
 }
 
@@ -90,9 +89,8 @@ const char *skeleton_read_field_export_text(const SkeletonReadCfg *args)
 
 void skeleton_read_field_export_put(const SkeletonReadCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
-    EMBED_CALL(r2d_skeleton_exporter.typed, R2dSkeletonExporterCfg, .at = editor->field - R2D_SKELETON_FIELD_EXPORT,
-               .text = editor->field_text, .length = editor->field_length);
+    EMBED_CALL(r2d_skeleton_exporter.typed, R2dSkeletonExporterCfg, .at = args->state->field->field - R2D_SKELETON_FIELD_EXPORT,
+               .text = args->state->field->field_text, .length = args->state->field->field_length);
 }
 
 unsigned long long skeleton_read_cursor_line(const SkeletonReadCfg *args)
@@ -119,7 +117,7 @@ int skeleton_read_option_on(const SkeletonReadCfg *args)
 
 int skeleton_read_parenting(const SkeletonReadCfg *args)
 {
-    return args->state->editor->parenting &&
+    return args->state->picked->parenting &&
            (skeleton_read_parent_shown(args) || skeleton_read_attachment_parents(args));
 }
 
@@ -138,7 +136,7 @@ unsigned int skeleton_read_culled(const SkeletonReadCfg *args)
 
 int skeleton_read_setting_on(const SkeletonReadCfg *args)
 {
-    return (((args->state->editor->sheet_turned ^ R2D_SKELETON_SETTINGS_FIRST) >> args->at) & 1u) != 0u;
+    return (((args->state->dopesheet->sheet_turned ^ R2D_SKELETON_SETTINGS_FIRST) >> args->at) & 1u) != 0u;
 }
 
 int skeleton_read_skinned(const SkeletonReadCfg *args)
