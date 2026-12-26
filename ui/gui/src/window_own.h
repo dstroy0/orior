@@ -58,8 +58,8 @@ int window_own_top_band(const GuiWindowCtx *args);
 void window_own_tab_bead_press(const GuiWindowCtx *args);
 // each pressed bead of the strip, of the bar and of the tabs let go
 void window_own_beads_release(void);
-// whether `item` of the menus is off now
-int window_own_item_disabled(const CommandLineItem *item);
+// the window, to read alone, NULL where none is open
+const WindowWindow *window_own_read(void);
 // the frame of the view on display written to the log under `key`
 void window_own_frame_telemetry(const GuiWindowCtx *args);
 // the tool `at` of the bar pressed

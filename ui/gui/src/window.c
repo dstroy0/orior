@@ -20,11 +20,13 @@
 #include "plugin_rights.h"
 #include "theme_image.h"
 #include "window_bars.h"
+#include "window_control_places.h"
 #include "window_draw.h"
 #include "window_floated.h"
 #include "window_floated_input.h"
 #include "window_frame.h"
 #include "window_hits.h"
+#include "window_item_states.h"
 #include "window_keys.h"
 #include "window_menu_choices.h"
 #include "window_menu_gesture.h"
@@ -56,8 +58,6 @@ static void window_definitions_follow(const GuiWindowCtx *args);
 static void window_definitions_shown(const GuiWindowCtx *args);
 static int window_table_displayed(const GuiWindowCtx *args);
 static const char *window_displayed_key(const GuiWindowCtx *args);
-// whether the view over the editor is the diff view or the merge view, which step from change to change
-static int window_work_compares(const GuiWindowCtx *args);
 static void window_editor_frame_read(const GuiWindowCtx *args);
 static const char *window_beside_key(const GuiWindowCtx *args);
 static void window_beside_frame_read(const GuiWindowCtx *args);
@@ -87,7 +87,6 @@ static void window_themes_read(const GuiWindowCtx *args);
 // what the commands of the themes and of the scheme asked of the window (window.c)
 static void window_theme_wish_done(const GuiWindowCtx *args);
 static int window_setting_on(const GuiWindowCtx *args);
-static int window_displayed_place(const GuiWindowCtx *args);
 // the step of the models of the notebooks, and the view that follows the tab on display
 static void window_notebook_follow(const GuiWindowCtx *args);
 static void window_margin_step(const GuiWindowCtx *args);
@@ -118,8 +117,6 @@ static void window_pane_opened(const GuiWindowCtx *args);
 static void window_comments_step(const GuiWindowCtx *args);
 static void window_tool_toggle(const GuiWindowCtx *args);
 static void window_panes_follow(const GuiWindowCtx *args);
-static int window_item_disabled(const CommandLineItem *item);
-static int window_item_checked(const CommandLineItem *item);
 static void window_reader_menus_read(const GuiWindowCtx *args);
 static void window_reader_bar_follow(const GuiWindowCtx *args);
 static void window_rename_accepted(const GuiWindowCtx *args);
@@ -1674,185 +1671,6 @@ static void window_hand_track(const GuiWindowCtx *args)
                                 .shape = shape, .on = args->on));
 }
 
-// Find the row of `table_read` in the pane `at` whose text is `name`. Put its rectangle into `rect_out` and return 1.
-// If the row is out of view, scroll the pane to it first. Return 0 if no row has that text.
-EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const GuiPaneTable *const table = args->table_read;
-    const unsigned int pane_number = args->at + 1u;
-    const GuiPaneCfg shape = {
-        .table = table, .pane_number = pane_number, .frame = &window->frame, .root = command_line_root()};
-    const unsigned int count = (table->rows != NULL) ? table->rows(&shape) : 0u;
-    const unsigned long long wanted = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = PATH_MAX_LEN});
-    for (unsigned int row = 0u; row < count; row += 1u)
-    {
-        unsigned long long length = 0ULL;
-        GuiPaneCfg each = shape;
-        each.row = row;
-        each.length_out = &length;
-        const char *const text = gui_pane.row_text(&each);
-        if ((text == NULL) || (length != wanted) ||
-            (memor.cmp(&(MemoriaCfg){.src = text, .other = args->name, .bytes = length}) != 0))
-        {
-            continue;
-        }
-        const Rect region = gui_pane.region(&shape);
-        const int top = gui_pane.rows_top(&shape);
-        Rect rect = gui_pane.row_rect(&each);
-        if ((rect.y < top) || (rect.y + rect.height > region.y + region.height))
-        {
-            EMBED_CALL(gui_pane_record.scroll_set, GuiPaneCfg, .pane_number = pane_number, .scroll_rows = row);
-            rect = gui_pane.row_rect(&each);
-            gui_redraw.owe();
-        }
-        *args->rect_out = rect;
-        return 1;
-    }
-    return 0;
-}
-
-// Find the control of the type `key` with the name `name`, as the pointer command's `to` names one. Put its
-// rectangle into `rect_out` and return 1. Return 0 if the window has no such control.
-//
-// The types are a strip tool, a bar tool, a menu, an item, a tab, a window control, the grip, a row and an action. A
-// tool and a tab go by name, and a menu by its title. An item goes by the command it runs, to the next control on the
-// way to it. That is its menu's title, the row whose items hold it, or its own row.
-//
-// A window control is minimize, maximize or close. The grip is the foot panel's top line. A row of the side pane or the
-// foot pane goes by its text, and a pane head's action by its label.
-EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const WindowFrame *const frame = &window->frame;
-    const char *const type = args->key;
-    const char *const name = args->name;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "tool"))
-    {
-        const unsigned int at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = name);
-        if (at == cli_view_tools_count)
-        {
-            return 0;
-        }
-        *args->rect_out = EMBED_CALL(window_side_menu.button, SideMenuCfg,
-                                     .side_menu_read = &gui_chrome_record.state()->side_menu, .frame = frame, .at = at);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "bar"))
-    {
-        for (unsigned int which = 0u; which < s_top_menu_tools_count; which += 1u)
-        {
-            if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = s_top_menu_tools[which].name))
-            {
-                *args->rect_out = EMBED_CALL(window_top_menu.tool_rect, TopMenuCfg, .frame = frame, .which = which);
-                return 1;
-            }
-        }
-        return 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "item"))
-    {
-        return EMBED_CALL(gui_chrome_menubar.item_rect, WindowMenubarItemCfg, .scale = frame->scale, .command = name,
-                          .rect_out = args->rect_out);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "menu"))
-    {
-        for (unsigned int at = 0u; at < gui_chrome_menubar.state()->titles; at += 1u)
-        {
-            const char *const title = menu_title_text(
-                &(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = gui_chrome_menubar.state()->title[at].menu})});
-            if ((title != NULL) && EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = title))
-            {
-                *args->rect_out = gui_chrome_menubar.state()->title[at].rect;
-                return 1;
-            }
-        }
-        return 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "tab"))
-    {
-        for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
-        {
-            unsigned long long length = 0ULL;
-            const char *const tab = EMBED_CALL(gui_tabs.tab_name, GuiTabsCfg, .at = at, .length = &length);
-            if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = tab))
-            {
-                *args->rect_out = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .frame = frame, .at = at);
-                return 1;
-            }
-        }
-        return 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "control"))
-    {
-        static const char *const s_controls[CONTROL_NONE] = {
-            [CONTROL_MINIMIZE] = "minimize", [CONTROL_MAXIMIZE] = "maximize", [CONTROL_CLOSE] = "close"};
-        for (unsigned int which = 0u; which < CONTROL_NONE; which += 1u)
-        {
-            if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = s_controls[which]))
-            {
-                *args->rect_out = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = frame, .which = which);
-                return 1;
-            }
-        }
-        return 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "grip"))
-    {
-        if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->terminal))
-        {
-            return 0;
-        }
-        *args->rect_out = (Rect){frame->terminal.x, frame->terminal.y, frame->terminal.width, 1};
-        return 1;
-    }
-    const int row = EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "row");
-    if (!row && !EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "action"))
-    {
-        return 0;
-    }
-    // Try the side pane first, then the foot pane, then the pane of the side at the right.
-    const GuiPaneTable *const tables[3] = {EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
-                                           EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
-                                           EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window)};
-    const int indexes[3] = {gui_chrome_record.state()->side_menu.panes->displayed,
-                            gui_chrome_record.state()->side_menu.panes->foot,
-                            gui_chrome_record.state()->side_menu.panes->right};
-    for (unsigned int part = 0u; part < 3u; part += 1u)
-    {
-        const GuiPaneTable *const table = tables[part];
-        const int index = indexes[part];
-        if ((table == NULL) || (index < 0))
-        {
-            continue;
-        }
-        // The tool shown is one of the tools.
-        const unsigned int at = (unsigned int)index;
-        if (row)
-        {
-            if (EMBED_CALL(window_pane_row_named, GuiWindowCtx, .window = window, .table_read = table, .at = at,
-                           .name = name, .rect_out = args->rect_out))
-            {
-                return 1;
-            }
-            continue;
-        }
-        const unsigned int which = EMBED_CALL(gui_pane.action_named, GuiPaneCfg, .table = table, .name = name);
-        if (which == 0u)
-        {
-            continue;
-        }
-        const Rect rect = EMBED_CALL(gui_pane.action_rect, GuiPaneCfg, .table = table, .pane_number = at + 1u,
-                                     .frame = frame, .which = which, .root = command_line_root());
-        if (rect.width != 0)
-        {
-            *args->rect_out = rect;
-            return 1;
-        }
-    }
-    return 0;
-}
-
 // The window's own pointer, or a hand, driven as the CLI read it off the words of the `pointer` command. A name gives
 // the hand of that name, made where there is none. Each input goes on the queue that the view's thread takes as the
 // system's own.
@@ -1876,8 +1694,8 @@ static int window_pointer_drive(const GuiWindowCtx *args)
     }
     Rect rect = {0, 0, 0, 0};
     if ((pointed->verb == CLI_DOOR_POINTER_TO) &&
-        !EMBED_CALL(window_control_rect, GuiWindowCtx, .window = window, .key = pointed->type, .name = pointed->name,
-                    .rect_out = &rect))
+        !EMBED_CALL(window_control_rect, GuiWindowCtx, .window_read = window, .key = pointed->type,
+                    .name = pointed->name, .rect_out = &rect))
     {
         return 0;
     }
@@ -2267,22 +2085,6 @@ void gui_window_preferences_given(const GuiWindowCfg *args)
     window_frames_taken();
     window_preferences_given_called(args);
     window_frames_given();
-}
-
-// The displayed view's file under the tree into `value_out`, sized for PATH_MAX_LEN, and its cursor's line from 0
-// into `row`. 1, or 0 where the window shows no file's view
-static int window_displayed_place(const GuiWindowCtx *args)
-{
-    const int displayed = editor_view_displayed();
-    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    // the view displayed is among the views where it is not negative
-    if ((displayed < 0) || (frame == NULL) ||
-        !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = args->value_out}))
-    {
-        return 0;
-    }
-    *args->row_out = frame->cursor.line;
-    return 1;
 }
 
 // The formatter's line width of the editor's file read again where the file is not the one it is for. The file's
@@ -3294,49 +3096,6 @@ static void window_tool_toggle(const GuiWindowCtx *args)
     window_panes_follow(args);
 }
 
-// whether the file on display opens as the language `name`, by the table of the plugins
-EMBED_INLINE int window_displayed_language(const GuiWindowCtx *args)
-{
-    char path[PATH_MAX_LEN];
-    char language[NAME_MAX_LEN];
-    unsigned long long row = 0ULL;
-    return (s_window != NULL) &&
-           EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = s_window, .value_out = path,
-                      .row_out = &row) &&
-           EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = language) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = language, .other = args->name, .cap = NAME_MAX_LEN});
-}
-
-// whether the window shows the view of a file, as Go to Symbol in File reads its outline
-EMBED_INLINE int window_displayed_file(const GuiWindowCtx *args)
-{
-    (void)args;
-    char path[PATH_MAX_LEN];
-    unsigned long long row = 0ULL;
-    return (s_window != NULL) && EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = s_window,
-                                            .value_out = path, .row_out = &row);
-}
-
-// whether the view on display has changes against its file as the last commit has it
-EMBED_INLINE int window_displayed_changes(const GuiWindowCtx *args)
-{
-    (void)args;
-    const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    unsigned int count = 0u;
-    if (displayed != NULL)
-    {
-        (void)EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = displayed, .at = 0u, .count_out = &count);
-    }
-    return count != 0u;
-}
-
-static int window_work_compares(const GuiWindowCtx *args)
-{
-    (void)args;
-    return (s_window != NULL) && ((gui_work.view()->open == gui_diffview_work_table()) ||
-                                  (gui_work.view()->open == gui_mergeview_work_table()));
-}
-
 // The reader's menus.json read again, as the window starts and as it comes back to the front. Where the reader's menus
 // changed, the bar sets its titles out again. A file that is no JSON says why on the status bar, and orior's menus stay
 static void window_reader_menus_read(const GuiWindowCtx *args)
@@ -3378,124 +3137,6 @@ static void window_reader_bar_follow(const GuiWindowCtx *args)
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     }
     gui_redraw.owe();
-}
-
-// The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
-// terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
-// none is. It is off where it needs a file of SQL, of requests or of TeX on display and the file is not of it.
-//
-// It is off where it needs a file's view on display and none is. It is off where it needs changes, the view on display
-// has none, and no diff view or merge view is over the editor. It is off where it needs a compare and no diff view or
-// merge view is over the editor.
-//
-// Play and Retain are off with no macro recorded. A step of the Debug pane's bar is off where the bar has it off. Start
-// of the Run menu is off with no job chosen, and its Stop with no displayed run that goes on. Else it is off where the
-// reader can never choose it
-static int window_item_disabled(const CommandLineItem *item)
-{
-    const char *const needs = item->needs;
-    const int needs_language = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "sql") ||
-                               EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "tex") ||
-                               EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "http");
-    const int needs_editor = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "editor") ||
-                             EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "tab");
-    const int needs_chosen = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "terminal-chosen");
-    const int needs_displayed_changed = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "changed-active");
-    const int needs_changed = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "changed");
-    const int never = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "never");
-    const int needs_tabs = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "tabs");
-    const int needs_others = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "others");
-    int changed = 0;
-    const unsigned int count = editor_view_count();
-    char key[NAME_MAX_LEN];
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        changed = changed || (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) && cli_tab_commands_changed(key));
-    }
-    const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    const int displayed_changed = (displayed != NULL) && cli_tab_commands_changed(displayed);
-    // a step of the Debug pane's bar is off where the bar has it off
-    DebugBarItem step;
-    const unsigned int step_at = EMBED_CALL(debug_pane_bar.named, DebugPaneBarCfg, .name = item->command);
-    const int step_off = (step_at < DEBUG_STEPS) &&
-                         EMBED_CALL(debug_pane_bar.item, DebugPaneBarCfg, .at = step_at, .item = &step) &&
-                         !step.enabled;
-    // the Run menu's Start needs a chosen job, and its Stop a displayed run that goes on
-    const int needs_job = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "job");
-    const int needs_live = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "live");
-    const int job_off =
-        needs_job && (EMBED_CALL(job_runs_run.chosen, JobRunsRunCfg, .root = command_line_root())[0] == '\0');
-    const int live_off = needs_live && !EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = command_line_root());
-    const int needs_file = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "text");
-    const int needs_changes = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "changes");
-    const int needs_compares = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "compares");
-    const int needs_macro = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "macro");
-    const int macro_off = needs_macro && (cli_macro_commands_text()[0] == '\0');
-    return never || step_off || job_off || live_off || macro_off || (needs_editor && (count == 0u)) ||
-           (needs_file && !EMBED_CALL(window_displayed_file, GuiWindowCtx, .at = 0u)) ||
-           (needs_changes && !EMBED_CALL(window_displayed_changes, GuiWindowCtx, .at = 0u) &&
-            !EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u)) ||
-           (needs_compares && !EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u)) ||
-           (needs_tabs && (count == 0u)) || (needs_others && (count < 2u)) ||
-           (needs_chosen && !terminal_tabs_checked(&(TerminalTabsCfg){.name = needs})) ||
-           (needs_displayed_changed && !displayed_changed) || (needs_changed && !changed) ||
-           (needs_language && !EMBED_CALL(window_displayed_language, GuiWindowCtx, .name = needs));
-}
-
-// The menus' answer to the state an item shows. Reduce Motion shows the saved setting or the system's wish, and Do Not
-// Disturb shows while it stops the notices. Then the terminal's own
-static int window_item_checked(const CommandLineItem *item)
-{
-    const char *const checks = item->checks;
-    int on = 0;
-    if ((checks != NULL) && EMBED_CALL(cli_view_switches.checked, CliViewSwitchesCfg, .name = checks, .on_out = &on))
-    {
-        return on;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = WINDOW_PREFERENCES_REDUCE_KEY))
-    {
-        return (s_window != NULL) &&
-               (gui_chrome_record.state()->motion_saved || gui_chrome_record.state()->motion_system);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "do-not-disturb"))
-    {
-        return notices_focused();
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_AUTHORS_KEY))
-    {
-        return EMBED_CALL(cli_git_log.authors, CliGitLogCfg, .at = 0u);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = CLI_CRUMBS_KEY))
-    {
-        return EMBED_CALL(cli_crumbs.displayed, CliCrumbsCfg, .at = 0u);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FUZZY_KEY))
-    {
-        return cli_quick_fuzzy();
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "git-blame"))
-    {
-        return cli_line_history_on();
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "split"))
-    {
-        return view_beside() >= 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "tool-shown"))
-    {
-        // a tool window's row carries the tool's name as its word
-        return (s_window != NULL) && EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = s_window,
-                                                .at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = item->args));
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "parallel-tests"))
-    {
-        return EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "macro-recording"))
-    {
-        return cli_macro_commands_records();
-    }
-    return terminal_tabs_checked(&(TerminalTabsCfg){.name = checks});
 }
 
 // The themes. The CLI holds them and runs their commands (command_line/theme_commands.h). The window draws the theme
@@ -3744,9 +3385,9 @@ void window_own_beads_release(void)
                .time_ms = clock_milliseconds());
 }
 
-int window_own_item_disabled(const CommandLineItem *item)
+const WindowWindow *window_own_read(void)
 {
-    return window_item_disabled(item);
+    return s_window;
 }
 
 unsigned int window_own_chrome_move(const GuiWindowCtx *args)

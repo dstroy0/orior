@@ -7,6 +7,7 @@
 #include "window_bars.h"
 #include "window_frame.h"
 #include "window_hits.h"
+#include "window_item_states.h"
 #include "window_menu_choices.h"
 #include "window_own.h"
 #include "window_results.h"
@@ -199,7 +200,7 @@ static void window_pressed(const GuiWindowCtx *args)
         CommandLineItem item;
         const char *icon = NULL;
         if (EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = hit->index, .item = &item, .icon_out = &icon) &&
-            !item.line && !window_own_item_disabled(&item))
+            !item.line && !window_item_disabled(&item))
         {
             EMBED_CALL(window_menu_chosen, GuiWindowCtx, .window_read = window, .item = &item, .on = 1);
         }
