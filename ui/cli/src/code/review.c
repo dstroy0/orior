@@ -10,11 +10,15 @@
 // back as the open ends.
 //
 // The rows go in one movable cell sized to them. The texts that the rows show go in one movable cell sized to them.
-// Both stay until the review closes
+// Both stay until the review closes.
+//
+// A worker reads the change into a record of its own, and the thread of the window goes on. At the end, the window's
+// thread puts that record in the place of the open review
 #include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/reply.h"
 #include "git.h"
+#include "git_work.h"
 #include "review_internal.h"
 
 // A row as the review keeps it: what it is, how the change touched its piece, and its line in its file. Also the
@@ -48,6 +52,31 @@ typedef struct
 } ReviewOpen;
 
 static ReviewOpen s_open;
+
+// A change that a caller asks for: the tree, and the commit where `named` is 1
+typedef struct
+{
+    char root[PATH_MAX_LEN];
+    char commit[NAME_MAX_LEN];
+    int named;
+} ReviewAsk;
+
+// The read of a change. While `work` goes on, the worker alone uses `ask`, `built`, `why` and `why_length`. The
+// window's thread alone uses the rest: the ask that takes the place of the one that goes on, and whether one waits.
+// `here` is 1 where the window's thread did the read, because no worker runs
+typedef struct
+{
+    CliGitWork work;
+    ReviewAsk ask;
+    ReviewOpen built;
+    char why[ERR_MSG_MAX_LEN];
+    unsigned long long why_length;
+    ReviewAsk next;
+    int waits;
+    int here;
+} ReviewRead;
+
+static ReviewRead s_read;
 
 // The work state of one open: the lists that git gives, and the review. Also the arrays that put the pieces in groups
 // and in the order that the rows show them
@@ -83,6 +112,7 @@ typedef struct
 
 typedef struct
 {
+    ReviewOpen *open;
     ReviewWork *work;
     PlatformText *files;
     const char *root;
@@ -109,22 +139,22 @@ typedef struct
     unsigned int path_at;
 } ReviewCtx;
 
-// the open review's cells given back, and no review open
-static void review_released(void)
+// the cells of the review `open` given back, and no review open there
+static void review_released(ReviewOpen *open)
 {
-    if (s_open.rows_cell != NULL)
+    if (open->rows_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_open.rows_cell, g_review_owner);
+        (void)g_platform_guard->movable_buf_release(open->rows_cell, g_review_owner);
     }
-    if (s_open.texts_cell != NULL)
+    if (open->texts_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_open.texts_cell, g_review_owner);
+        (void)g_platform_guard->movable_buf_release(open->texts_cell, g_review_owner);
     }
-    s_open.rows_cell = NULL;
-    s_open.texts_cell = NULL;
-    s_open.texts_bytes = 0ULL;
-    s_open.rows = 0u;
-    s_open.open = 0;
+    open->rows_cell = NULL;
+    open->texts_cell = NULL;
+    open->texts_bytes = 0ULL;
+    open->rows = 0u;
+    open->open = 0;
 }
 
 // `size` bytes of `text` put after the files' texts in `files`, with a zero after them: their place
@@ -724,11 +754,11 @@ EMBED_INLINE int rows_laid(const ReviewCtx *args)
     return 1;
 }
 
-// the bar's two sentences written for the change of the tree, or of commit `id` where it is not NULL
+// the bar's two sentences written into `open` for the change of the tree, or of commit `id` where it is not NULL
 EMBED_INLINE void sentences_written(const ReviewCtx *args)
 {
-    VerbaLinea sides = {s_open.sides, sizeof(s_open.sides), 0ULL};
-    VerbaLinea empty = {s_open.empty, sizeof(s_open.empty), 0ULL};
+    VerbaLinea sides = {args->open->sides, sizeof(args->open->sides), 0ULL};
+    VerbaLinea empty = {args->open->empty, sizeof(args->open->empty), 0ULL};
     if (args->id == NULL)
     {
         mmgr_line_put(&sides, command_line_message("diff-view-open.last-commit-then-working"));
@@ -746,12 +776,12 @@ EMBED_INLINE void sentences_written(const ReviewCtx *args)
                           .count = 1u});
         mmgr_line_put(&empty, command_line_message("diff-view-open.texts-same"));
     }
-    s_open.sides[mmgr_line_ok(&sides) ? sides.at : 0ULL] = '\0';
-    s_open.empty[mmgr_line_ok(&empty) ? empty.at : 0ULL] = '\0';
+    args->open->sides[mmgr_line_ok(&sides) ? sides.at : 0ULL] = '\0';
+    args->open->empty[mmgr_line_ok(&empty) ? empty.at : 0ULL] = '\0';
 }
 
-// The review's rows laid from `work` and kept in their cells. The first pass counts the rows and the bytes of their
-// texts, and the second lays them into cells of those sizes. 1, or 0 where the cells cannot meet them
+// The review's rows laid from `work` and kept in the cells of `open`. The first pass counts the rows and the bytes of
+// their texts, and the second lays them into cells of those sizes. 1, or 0 where the cells cannot meet them
 EMBED_INLINE int rows_kept(const ReviewCtx *args)
 {
     ReviewWork *const work = args->work;
@@ -776,18 +806,18 @@ EMBED_INLINE int rows_kept(const ReviewCtx *args)
     }
     if (laid)
     {
-        s_open.rows_cell = g_platform_guard->movable_buf_alloc(rows_bytes, g_review_owner);
-        s_open.texts_cell = g_platform_guard->movable_buf_alloc(texts_bytes, g_review_owner);
-        laid = (s_open.rows_cell != NULL) && (s_open.texts_cell != NULL);
+        args->open->rows_cell = g_platform_guard->movable_buf_alloc(rows_bytes, g_review_owner);
+        args->open->texts_cell = g_platform_guard->movable_buf_alloc(texts_bytes, g_review_owner);
+        laid = (args->open->rows_cell != NULL) && (args->open->texts_cell != NULL);
     }
     if (laid)
     {
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = args->open->rows_cell, .offset = 0ULL, .src = kept, .bytes = rows_bytes - 1ULL});
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_open.rows_cell, .offset = 0ULL, .src = kept, .bytes = rows_bytes - 1ULL});
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_open.texts_cell, .offset = 0ULL, .src = texts, .bytes = texts_bytes});
-        s_open.rows = count;
-        s_open.texts_bytes = texts_bytes;
+            &(CarcerMovableCfg){.cell = args->open->texts_cell, .offset = 0ULL, .src = texts, .bytes = texts_bytes});
+        args->open->rows = count;
+        args->open->texts_bytes = texts_bytes;
     }
     g_platform_guard->buf_release(kept, g_review_owner);
     g_platform_guard->buf_release(texts, g_review_owner);
@@ -828,12 +858,12 @@ EMBED_INLINE int review_compared(const ReviewCtx *args)
         review->compared = compared;
         cli_review_compare(review);
         EMBED_CALL(pieces_ordered, ReviewCtx, .work = work);
-        EMBED_CALL(sentences_written, ReviewCtx, .id = args->id);
-        compared_whole = EMBED_CALL(rows_kept, ReviewCtx, .work = work);
+        EMBED_CALL(sentences_written, ReviewCtx, .open = args->open, .id = args->id);
+        compared_whole = EMBED_CALL(rows_kept, ReviewCtx, .open = args->open, .work = work);
     }
     if (!compared_whole)
     {
-        review_released();
+        review_released(args->open);
         EMBED_CALL(memory_refused, ReviewCtx, .err_msg = args->err_msg);
     }
     g_platform_guard->buf_release(compared, g_review_owner);
@@ -841,9 +871,10 @@ EMBED_INLINE int review_compared(const ReviewCtx *args)
     return compared_whole;
 }
 
-int cli_review_open(const CliReviewOpenCfg *args)
+// The change of the tree at `root`, or of its commit `id`, read into the review `open`. 1, or 0 with why in
+// `err_msg`, and `open` then has no review
+static int review_read(const ReviewCtx *args)
 {
-    review_released();
     ReviewWork *const work = g_platform_guard->temporary_buf_alloc(sizeof(ReviewWork), g_review_owner);
     if (work == NULL)
     {
@@ -855,10 +886,10 @@ int cli_review_open(const CliReviewOpenCfg *args)
     PlatformText files;
     platform_text_begun(&files, CLI_REVIEW_TEXT, platform_place_g_review_owner, PLATFORM_TIER_MOVABLE);
     int opened = 1;
-    if (args->commit != NULL)
+    if (args->id != NULL)
     {
-        opened = EMBED_CALL(commit_read, ReviewCtx, .work = work, .files = &files, .root = args->root,
-                            .id = args->commit, .err_msg = args->err_msg);
+        opened = EMBED_CALL(commit_read, ReviewCtx, .work = work, .files = &files, .root = args->root, .id = args->id,
+                            .err_msg = args->err_msg);
     }
     else
     {
@@ -877,21 +908,115 @@ int cli_review_open(const CliReviewOpenCfg *args)
         // the files' texts stop at CLI_REVIEW_TEXT bytes, which an unsigned int counts
         review->used = (unsigned int)platform_text_size(&files);
         review->text_capacity = (unsigned long long)review->used + 1ULL;
-        opened = EMBED_CALL(review_compared, ReviewCtx, .work = work, .id = args->commit, .err_msg = args->err_msg);
+        opened = EMBED_CALL(review_compared, ReviewCtx, .open = args->open, .work = work, .id = args->id,
+                            .err_msg = args->err_msg);
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &work->repositories.text);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &work->touched.text);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &work->changed.text);
     platform_text_ended(&files);
     g_platform_guard->buf_release(work, g_review_owner);
-    s_open.open = opened;
+    args->open->open = opened;
     return opened;
+}
+
+// the ask of the read, read by the thread that runs the work
+static void review_gathered(void *context)
+{
+    // Explicit cast reads the context as the read that the work names
+    ReviewRead *const read = (ReviewRead *)context;
+    VerbaLinea why = {read->why, sizeof(read->why), 0ULL};
+    (void)EMBED_CALL(review_read, ReviewCtx, .open = &read->built, .root = read->ask.root,
+                     .id = read->ask.named ? read->ask.commit : NULL, .err_msg = &why);
+    read->why_length = mmgr_line_finish(&why);
+}
+
+// The ask that waits given to a worker. Where no worker runs, this thread reads the change
+static void review_begun(void)
+{
+    s_read.waits = 0;
+    s_read.ask = s_read.next;
+    s_read.work.run = review_gathered;
+    s_read.work.context = &s_read;
+    if (!cli_git_work_begin(&s_read.work))
+    {
+        review_gathered(&s_read);
+        s_read.here = 1;
+    }
+}
+
+int cli_review_begin(const CliReviewOpenCfg *args)
+{
+    s_read.next.named = args->commit != NULL;
+    VerbaLinea root = {s_read.next.root, sizeof(s_read.next.root), 0ULL};
+    VerbaLinea commit = {s_read.next.commit, sizeof(s_read.next.commit), 0ULL};
+    mmgr_line_put(&root, args->root);
+    mmgr_line_put(&commit, s_read.next.named ? args->commit : "");
+    const int fits = mmgr_line_ok(&root) && mmgr_line_ok(&commit);
+    (void)mmgr_line_finish(&root);
+    (void)mmgr_line_finish(&commit);
+    if (!fits)
+    {
+        command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){s_read.next.named ? args->commit : ""},
+                                               .count = 1u});
+        return 0;
+    }
+    s_read.waits = 1;
+    if (!s_read.work.going && !s_read.here)
+    {
+        review_begun();
+    }
+    return 1;
+}
+
+int cli_review_ended(const CliReviewOpenCfg *args)
+{
+    if (!s_read.here && !cli_git_work_ended(&s_read.work))
+    {
+        return 0;
+    }
+    s_read.here = 0;
+    if (s_read.waits)
+    {
+        // a later ask took the place of this one
+        review_released(&s_read.built);
+        review_begun();
+        return 0;
+    }
+    if ((args->root == NULL) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = s_read.ask.root, .other = args->root, .cap = PATH_MAX_LEN}))
+    {
+        // the window opened another tree since
+        review_released(&s_read.built);
+        return 0;
+    }
+    *args->open_out = s_read.built.open;
+    if (s_read.built.open)
+    {
+        review_released(&s_open);
+        s_open = s_read.built;
+        s_read.built = (ReviewOpen){0};
+    }
+    else
+    {
+        mmgr_line_put_n(args->err_msg, s_read.why, s_read.why_length);
+    }
+    return 1;
+}
+
+int cli_review_reading(const CliReviewOpenCfg *args)
+{
+    (void)args;
+    return s_read.work.going || s_read.here;
 }
 
 void cli_review_close(const CliReviewOpenCfg *args)
 {
     (void)args;
-    review_released();
+    review_released(&s_open);
 }
 
 int cli_review_is_open(const CliReviewOpenCfg *args)

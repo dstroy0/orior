@@ -85,13 +85,28 @@ static int types_are(const char *required)
     return cellul.eq(&(CatenaFinitaCfg){.src = out, .other = required, .cap = sizeof(out)});
 }
 
+// the review of `commit`, NULL for the tree, asked for and read to its end. 1 where it is open, or 0 with why
+static int review_read_whole(const char *commit, VerbaLinea *err_msg)
+{
+    int open = 0;
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int ended =
+        !EMBED_CALL(cli_review_opening.begin, CliReviewOpenCfg, .root = s_root, .commit = commit, .err_msg = err_msg);
+    while (!ended && (clock_milliseconds() < until))
+    {
+        ended = EMBED_CALL(cli_review_opening.ended, CliReviewOpenCfg, .root = s_root, .err_msg = err_msg,
+                           .open_out = &open);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return open;
+}
+
 // the review opened over the editor for `commit`, NULL for the tree: 1 where the CLI opened it
 static int review_opened(Work *work, const WindowFrame *frame, const char *commit)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int opened =
-        EMBED_CALL(cli_review_opening.open, CliReviewOpenCfg, .root = s_root, .commit = commit, .err_msg = &err_msg);
+    const int opened = review_read_whole(commit, &err_msg);
     if (opened)
     {
         EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = gui_reviewview_work_table(), .frame = frame);
@@ -231,9 +246,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.close, WorkCfg, .work = &work);
     char refused[ERR_MSG_MAX_LEN];
     VerbaLinea refused_line = {refused, sizeof(refused), 0ULL};
-    cli_check(!EMBED_CALL(cli_review_opening.open, CliReviewOpenCfg, .root = s_root, .commit = "0123456789abcdef",
-                          .err_msg = &refused_line) &&
-                  (refused_line.at != 0ULL),
+    cli_check(!review_read_whole("0123456789abcdef", &refused_line) && (refused_line.at != 0ULL),
               "a commit that no repository holds refuses with a reason");
 
     // a tree with no change: the CLI's sentence and no row

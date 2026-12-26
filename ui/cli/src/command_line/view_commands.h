@@ -62,6 +62,9 @@ void cli_view_commands_person(const CliViewCommandsCfg *args);
 // The question for the words of the command `name`, with `given` as the words that it has, NULL for none. 1 where a
 // person chose the command. Else a notice names the words, and the call gives 0
 int cli_view_commands_ask(const CliViewCommandsCfg *args);
+// The end of a review that a command asked for, opened over the editor or told in a notice. 1 where one ended for the
+// tree at `root`, and the window then takes what the command gives
+int cli_view_commands_step(const CliViewCommandsCfg *args);
 // the question that no view shows yet, or NULL where there is none. The next call gives NULL until a command asks again
 const CliViewQuestion *cli_view_commands_question_taken(void);
 // the question asked last. Its command runs with the words typed
@@ -98,14 +101,16 @@ typedef struct
     int (*ask)(const CliViewCommandsCfg *args);
     void (*motion_still)(const CliViewCommandsCfg *args);
     int (*switched)(const CliViewCommandsCfg *args);
+    int (*step)(const CliViewCommandsCfg *args);
 } CliViewCommandsNs;
-EMBED_TABLE_LAYOUT(CliViewCommandsNs, command, person, ask, motion_still, switched);
+EMBED_TABLE_LAYOUT(CliViewCommandsNs, command, person, ask, motion_still, switched, step);
 EMBED_TABLE_STORAGE CliViewCommandsNs cli_view_commands EMBED_UNUSED = {
     .command = cli_view_commands_command,
     .person = cli_view_commands_person,
     .ask = cli_view_commands_ask,
     .motion_still = cli_view_commands_motion_still,
     .switched = cli_view_commands_switched,
+    .step = cli_view_commands_step,
 };
 
 #endif

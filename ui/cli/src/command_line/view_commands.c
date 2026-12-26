@@ -187,19 +187,45 @@ static int view_conflicts(const CliViewCommandsCfg *args)
     return 1;
 }
 
-// the change of the tree against its last commit, reviewed by its structure over the editor. A word names a commit,
-// and the review then shows its change against its first parent
+// The change of the tree against its last commit, reviewed by its structure over the editor. A word names a commit,
+// and the review then shows its change against its first parent. A worker reads the change, and cli_view_commands_step
+// opens the review
 static int view_review(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_review_opening.open, CliReviewOpenCfg, .root = args->root,
+    if (args->root == NULL)
+    {
+        view_failed(&err_msg, "root.no-folder-open");
+        return 0;
+    }
+    if (!EMBED_CALL(cli_review_opening.begin, CliReviewOpenCfg, .root = args->root,
                     .commit = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg))
     {
         view_failed(&err_msg, NULL);
         return 0;
     }
-    s_view.over = CLI_VIEW_OVER_REVIEW;
+    return 1;
+}
+
+int cli_view_commands_step(const CliViewCommandsCfg *args)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int open = 0;
+    if (!EMBED_CALL(cli_review_opening.ended, CliReviewOpenCfg, .root = args->root, .err_msg = &err_msg,
+                    .open_out = &open))
+    {
+        return 0;
+    }
+    if (open)
+    {
+        s_view.over = CLI_VIEW_OVER_REVIEW;
+    }
+    else
+    {
+        view_failed(&err_msg, NULL);
+    }
     return 1;
 }
 

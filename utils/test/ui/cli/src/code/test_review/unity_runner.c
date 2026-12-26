@@ -13,6 +13,7 @@ extern void test_a_removed_function_takes_out_each_line_with_no_line_in_the_file
 extern void test_a_file_named_apart_is_a_row_of_its_own_after_a_gap(void);
 extern void test_the_count_bounds_every_byte_that_the_comparison_puts_in_the_pieces_texts(void);
 extern void test_the_bar_names_the_sides_and_the_close_leaves_no_rows(void);
+extern void test_a_worker_reads_the_change_and_the_last_ask_is_the_review_that_opens(void);
 
 
 /*=======Mock Management=====*/
@@ -96,6 +97,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_bar_names_the_sides_and_the_close_leaves_no_rows");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_worker_reads_the_change_and_the_last_ask_is_the_review_that_opens");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -108,7 +111,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_removed_function_takes_out_each_line_with_no_line_in_the_file, "test_a_removed_function_takes_out_each_line_with_no_line_in_the_file", 151);
   run_test(test_a_file_named_apart_is_a_row_of_its_own_after_a_gap, "test_a_file_named_apart_is_a_row_of_its_own_after_a_gap", 171);
   run_test(test_the_count_bounds_every_byte_that_the_comparison_puts_in_the_pieces_texts, "test_the_count_bounds_every_byte_that_the_comparison_puts_in_the_pieces_texts", 186);
-  run_test(test_the_bar_names_the_sides_and_the_close_leaves_no_rows, "test_the_bar_names_the_sides_and_the_close_leaves_no_rows", 209);
+  run_test(test_the_bar_names_the_sides_and_the_close_leaves_no_rows, "test_the_bar_names_the_sides_and_the_close_leaves_no_rows", 210);
+  run_test(test_a_worker_reads_the_change_and_the_last_ask_is_the_review_that_opens, "test_a_worker_reads_the_change_and_the_last_ask_is_the_review_that_opens", 245);
 
   return UNITY_END();
 }

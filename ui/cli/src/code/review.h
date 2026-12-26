@@ -17,7 +17,8 @@
 // of its text as it was to its text as it is. Then come the files named apart, a row each.
 //
 // The bar's sentence names the two sides, and the name of who made the commit stays out of sight. Only the window's
-// thread opens, reads and closes the review (review.c, review_compare.c, review_text.c)
+// thread asks for a review, reads its rows and closes it. A worker reads the change (review.c, review_compare.c,
+// review_text.c)
 #ifndef REVIEW_H
 #define REVIEW_H
 #include "../../../../includes/program/command_line/command_line_base.h"
@@ -63,12 +64,18 @@ typedef struct
     unsigned long long length;
 } CliReviewRow;
 
-// The change of the tree `root` against its last commit opened as the review, in place of the review open before. Where
-// the caller gives `commit`, the change is that commit's against its first parent. 1, or 0 with why in `err_msg`, and
-// then no review is open.
+// The change of the tree `root` against its last commit given to a worker, which reads it as a review. Where the caller
+// gives `commit`, the change is that commit's against its first parent. A later ask takes the place of one that goes
+// on. 1, or 0 with why in `err_msg` where the call cannot take the ask.
+//
+// Then the end of that read taken once: 1, with 1 into `open_out` where the review is now the open one. Where the
+// change has no review, `open_out` takes 0 and `err_msg` says why, and the review open before stays. The call drops a
+// review of another tree than `root`. Next, 1 where a read goes on.
 //
 // Then the review closed, with its cells given back. Last, 1 where a review is open
-int cli_review_open(const CliReviewOpenCfg *args);
+int cli_review_begin(const CliReviewOpenCfg *args);
+int cli_review_ended(const CliReviewOpenCfg *args);
+int cli_review_reading(const CliReviewOpenCfg *args);
 void cli_review_close(const CliReviewOpenCfg *args);
 int cli_review_is_open(const CliReviewOpenCfg *args);
 struct CliReviewOpenCfg
@@ -76,17 +83,22 @@ struct CliReviewOpenCfg
     const char *root;
     const char *commit;
     VerbaLinea *err_msg;
+    int *open_out;
 };
 
 typedef struct
 {
-    int (*open)(const CliReviewOpenCfg *args);
+    int (*begin)(const CliReviewOpenCfg *args);
+    int (*ended)(const CliReviewOpenCfg *args);
+    int (*reading)(const CliReviewOpenCfg *args);
     void (*close)(const CliReviewOpenCfg *args);
     int (*is_open)(const CliReviewOpenCfg *args);
 } CliReviewOpenNs;
-EMBED_TABLE_LAYOUT(CliReviewOpenNs, open, close, is_open);
+EMBED_TABLE_LAYOUT(CliReviewOpenNs, begin, ended, reading, close, is_open);
 EMBED_TABLE_STORAGE CliReviewOpenNs cli_review_opening EMBED_UNUSED = {
-    .open = cli_review_open,
+    .begin = cli_review_begin,
+    .ended = cli_review_ended,
+    .reading = cli_review_reading,
     .close = cli_review_close,
     .is_open = cli_review_is_open,
 };
