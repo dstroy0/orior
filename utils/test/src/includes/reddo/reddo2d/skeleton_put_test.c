@@ -21,6 +21,8 @@
 #define CHECK_CHANGES 20000u
 #define CHECK_OTHERS 20u
 #define CHECK_MORE 1024u
+// the lines at most that a round puts in another order
+#define CHECK_MIXED 6u
 
 typedef struct
 {
@@ -226,11 +228,17 @@ static void text_begun(void)
     }
     mmgr_line_put(&out, "skin default bones root.leg\nattachment root.body.shape region\ncircle 0 0 4\nend\n"
                         "attachment root.leg.boot.box boundingbox\nbind root.leg 1 0 0 1 0 0\n"
-                        "vertices 1 root.leg 0 0 1 1 root.leg 4 0 1 1 root 0 4 1\nend\nend\n");
+                        "vertices 1 root.leg 0 0 1 1 root.leg 4 0 1 1 root 0 4 1\nend\n"
+                        "attachment root.arm.hand.glove.sheet mesh hull 3 width 4 height 4\nuvs 0 0 1 0 1 1\n"
+                        "triangles 0 1 2\nvertices 0 0 4 0 4 4\nend\n"
+                        "attachment root.arm.hand.glove.copy linkedmesh parent sheet\nend\n");
     // the keys of the events and of the mixes leave some values to their records
-    mmgr_line_put(&out, "animation walk\ntime 0\nroot.arm.rotate(deg 5)\nevent step\nevent ring int 2\n"
-                        "root.arm.reach.mix(0.4)\nroot.leg.follow.mix(1 0.5 0.5)\ntime 1\n"
-                        "root.arm.rotate(deg 9)\nend\n");
+    mmgr_line_put(&out,
+                  "animation walk\ntime 0\nroot.arm.rotate(deg 5)\nroot.leg.rotate(deg 1)\nroot.body.draworder(1)\n"
+                  "root.leg.boot.draworder(-1)\nevent step\nevent ring int 2\n"
+                  "root.arm.reach.mix(0.4)\nroot.leg.follow.mix(1 0.5 0.5)\ntime 1\n"
+                  "root.leg.rotate(deg 2)\nroot.arm.rotate(deg 9)\nend\nanimation run\ntime 0\n"
+                  "root.leg.boot.attachment(box)\nroot.body.attachment(shape)\nend\n");
     s_live.length = (unsigned int)out.at;
 }
 
@@ -298,6 +306,23 @@ static void other_put(VerbaLinea *out)
     mmgr_line_ch(out, '\n');
 }
 
+// The lines of the `count` records from the record `first` of `s_live` on onto `out`, in an order at random
+static void lines_mixed(VerbaLinea *out, unsigned int first, unsigned int count)
+{
+    unsigned int order[CHECK_MIXED];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int other = random_below(at + 1u);
+        order[at] = order[other];
+        order[other] = first + at;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int from = line_after(&s_live, CHECK_FIRST - 1u + order[at]);
+        (void)mmgr_line_put_n(out, s_live.text + from, line_after(&s_live, CHECK_FIRST + order[at]) - from);
+    }
+}
+
 // Rounds of runs that change the records themselves. The text of a round stays where the whole text reads, and the next
 // round goes on from it
 static void records_checked(void)
@@ -314,10 +339,17 @@ static void records_checked(void)
         char run[1024];
         const unsigned int first = random_below(records + 1u);
         const unsigned int rest = records - first;
-        const unsigned int gone = random_below((rest < 2u) ? (rest + 1u) : 3u);
-        const unsigned int come = random_below(3u);
+        // one round of three gives some lines again in another order
+        const int mixes = random_below(3u) == 0u;
+        const unsigned int most = mixes ? CHECK_MIXED : 2u;
+        const unsigned int gone = random_below((rest < most) ? (rest + 1u) : (most + 1u));
+        const unsigned int come = mixes ? gone : random_below(3u);
         VerbaLinea out = mmgr_line_over(run, sizeof(run));
-        for (unsigned int at = 0u; at < come; at += 1u)
+        if (mixes)
+        {
+            lines_mixed(&out, first, gone);
+        }
+        for (unsigned int at = 0u; !mixes && (at < come); at += 1u)
         {
             if (random_below(3u) == 0u)
             {

@@ -20,7 +20,8 @@
 // The records of one table that a run of lines has. First come the kind of its names, the bytes of a record, and the
 // places of its name and of its line in it. Then come the table with its count and its room, and the records that come
 // in with their count. Then come the first record that goes out and the
-// count of those that go. Last is the new place of each of them, REDDO2D_NONE for one that does not come in again
+// count of those that go. Then comes the new place of each of them, REDDO2D_NONE for
+// one that does not come in again. Last is a byte for each record that comes in, 1 where one goes out for it
 typedef struct
 {
     unsigned int kind;
@@ -35,6 +36,7 @@ typedef struct
     unsigned int first;
     unsigned int gone;
     unsigned int *turned;
+    unsigned char *again;
 } SkeletonPutTable;
 
 #define SKELETON_PUT_TABLES 5u
@@ -49,7 +51,8 @@ _Static_assert((REDDO2D_SKELETON_BONE == 1u) && (REDDO2D_SKELETON_SLOT == 2u) &&
                "the tables of a run go in the order of the kinds of their names");
 
 // A run on its way in: the skeleton, the records of the run with the names after it, and the tables. `moves` is 1 where
-// a record gets another place, and `loses` is 1 where one goes and does not come in again
+// a record gets another place, and `loses` is 1 where one goes and does not come in again. `reorders` is 1
+// where the records that come in again have another order
 typedef struct
 {
     Reddo2dSkeleton *skeleton;
@@ -57,6 +60,7 @@ typedef struct
     SkeletonPutTable tables[SKELETON_PUT_TABLES];
     int moves;
     int loses;
+    int reorders;
 } SkeletonPut;
 
 // the line of the record `at` of the table
@@ -146,6 +150,10 @@ static int put_names_merged(SkeletonPut *put, Reddo2dNameKey *names, unsigned in
             // a name that comes in again under another kind is not the same record
             const int again = same && (REDDO2D_SKELETON_KIND(come[next].place) == kind);
             table->turned[index - table->first] = again ? REDDO2D_SKELETON_INDEX(come[next].place) : REDDO2D_NONE;
+            if (again)
+            {
+                table->again[REDDO2D_SKELETON_INDEX(come[next].place) - table->first] = 1u;
+            }
             continue;
         }
         if (same)
@@ -162,9 +170,8 @@ static int put_names_merged(SkeletonPut *put, Reddo2dNameKey *names, unsigned in
     return 1;
 }
 
-// Whether the records that come in again have the order of those that go out. The keys and the attachments lie in the
-// order of the places that they hold, and another order of the records would change theirs. A constraint that comes in
-// again must have its kind, which its keys need
+// What the records that come in again do to the places. One can move, one can go, and their order can change. The
+// answer is 1, or 0 for a constraint that comes in again with another kind, as its keys are those of its kind
 static int put_turned_fits(SkeletonPut *put)
 {
     int fits = 1;
@@ -182,9 +189,9 @@ static int put_turned_fits(SkeletonPut *put)
             {
                 continue;
             }
-            fits = fits && (turned >= last) &&
-                   ((each != SKELETON_PUT_CONSTRAINTS) || (put->skeleton->constraints[table->first + at].kind ==
-                                                           put->made->constraints[turned - table->first].kind));
+            put->reorders = put->reorders || (turned < last);
+            fits = fits && ((each != SKELETON_PUT_CONSTRAINTS) || (put->skeleton->constraints[table->first + at].kind ==
+                                                                   put->made->constraints[turned - table->first].kind));
             last = turned;
         }
     }
@@ -345,17 +352,11 @@ static int put_changed_names(const SkeletonPut *put, const Reddo2dNameKey *lost,
     for (unsigned int each = 0u; each < SKELETON_PUT_NAMED; each += 1u)
     {
         const SkeletonPutTable *const table = &put->tables[each];
-        unsigned int old = 0u;
         for (unsigned int at = 0u; fits && (at < table->come); at += 1u)
         {
-            while ((old < table->gone) &&
-                   ((table->turned[old] == REDDO2D_NONE) || (table->turned[old] < (table->first + at))))
-            {
-                old += 1u;
-            }
-            const int again = (old < table->gone) && (table->turned[old] == (table->first + at));
             const char *const name = put_name_at(table, table->made, at);
-            fits = again || ((puts || put_name_apart(put->skeleton, name)) && put_below(put, name, puts));
+            fits = (table->again[at] != 0u) ||
+                   ((puts || put_name_apart(put->skeleton, name)) && put_below(put, name, puts));
         }
     }
     for (unsigned int at = 0u; fits && (at < lost_count); at += 1u)
@@ -552,10 +553,11 @@ static int put_strings(Reddo2dSkeleton *skeleton, Reddo2dSkeleton *made, const c
 }
 
 // The tables of the run found with the records that go out, and with the names of the run sorted through `spare`.
-// `turned` has a place for each line that goes out. 1, or 0 where a line of the run is no record of these tables, or
-// where one has no room. A line with no record can open or close a block, and only the whole read knows it
+// `turned` has a place for each line that goes out, and `again` a byte for each line that comes in. 1, or 0 where a
+// line of the run is no record of these tables, or where one has no room. A line with no record can open or close a
+// block, and only the whole read knows it
 static int put_tables_found(const Reddo2dSkeletonCfg *args, SkeletonPut *put, unsigned int lines_come,
-                            unsigned int *turned, Reddo2dNameKey *spare)
+                            unsigned int *turned, unsigned char *again, Reddo2dNameKey *spare)
 {
     Reddo2dSkeleton *const made = put->made;
     unsigned int gone = 0u;
@@ -570,6 +572,7 @@ static int put_tables_found(const Reddo2dSkeletonCfg *args, SkeletonPut *put, un
         table->gone = put_place_found(table, args->line + args->lines_count) - table->first;
         // no line has two records, and thus the places of the tables lie one after another in `turned`
         table->turned = turned + gone;
+        table->again = again + come;
         gone += table->gone;
         come += table->come;
         fits = fits && ((*table->count - table->gone + table->come) <= table->room);
@@ -716,23 +719,26 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
     Reddo2dSkeleton *const skeleton = args->skeleton;
     SkeletonPut put = {.skeleton = skeleton, .made = made};
     put_tables_begun(put.tables, skeleton, made);
-    // The names after the run come first in the cell, and then the names that the run loses. Last is a place for each
-    // line that goes out. The lines of a text under REDDO2D_FILE_BYTES are far inside a size_t
+    // The names after the run come first in the cell, and then the names that the run loses. Then come a place for each
+    // line that goes out, and a byte for each line that comes in. The lines of a text under REDDO2D_FILE_BYTES are far
+    // inside a size_t
     const size_t names_room = (size_t)skeleton->count.names + lines_come + 1u;
     const size_t names_bytes = (names_room + args->lines_count) * sizeof(Reddo2dNameKey);
     Reddo2dNameKey *const names = g_platform_guard->temporary_buf_alloc(
-        names_bytes + (((size_t)args->lines_count + 1u) * sizeof(unsigned int)), args->owner);
+        names_bytes + (((size_t)args->lines_count + 1u) * sizeof(unsigned int)) + lines_come + 1u, args->owner);
     if (names == NULL)
     {
         return REDDO2D_NO_CELL;
     }
     Reddo2dNameKey *const lost = names + names_room;
     unsigned int *const turned = (unsigned int *)(void *)(lost + args->lines_count);
+    unsigned char *const again = (unsigned char *)(turned + args->lines_count + 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = again, .val = 0, .bytes = (size_t)lines_come + 1u);
     unsigned int count = 0u;
     unsigned int lost_count = 0u;
     unsigned int links[2] = {0u, 0u};
-    int fits = put_tables_found(args, &put, lines_come, turned, names) && put_names_merged(&put, names, &count) &&
-               put_turned_fits(&put) && (count <= skeleton->room.names);
+    int fits = put_tables_found(args, &put, lines_come, turned, again, names) &&
+               put_names_merged(&put, names, &count) && put_turned_fits(&put) && (count <= skeleton->room.names);
     if (fits)
     {
         // from here on the names of the run are those of the whole skeleton after it
@@ -751,7 +757,8 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
         put_records(args, &put, lines_come, links, lost, lost_count);
     }
     g_platform_guard->buf_release(names, args->owner);
-    return fits ? REDDO2D_READ : REDDO2D_UNKNOWN;
+    // the sort takes a cell of its own, and thus the names go back first
+    return !fits ? REDDO2D_UNKNOWN : (put.reorders ? skeleton_places_sorted(skeleton, args->owner) : REDDO2D_READ);
 }
 
 unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)

@@ -394,6 +394,49 @@ static int skeleton_key_strings_put(Reddo2dSkeleton *skeleton, const char *text)
     return put;
 }
 
+// whether each two of the `count` records of `size` bytes at `records` next to each other are in the order `order`
+static int skeleton_in_order(const void *records, unsigned int count, size_t size,
+                             int (*order)(const void *left, const void *right))
+{
+    const unsigned char *const bytes = (const unsigned char *)records;
+    int ordered = 1;
+    for (unsigned int at = 1u; ordered && (at < count); at += 1u)
+    {
+        ordered = order(bytes + ((at - 1u) * size), bytes + (at * size)) <= 0;
+    }
+    return ordered;
+}
+
+unsigned int skeleton_places_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner)
+{
+    unsigned int line = 0u;
+    if (!skeleton_in_order(skeleton->attachments, skeleton->count.attachments, sizeof(Reddo2dAttachment),
+                           skeleton_attachment_order))
+    {
+        if (statement_sorted(skeleton->attachments, skeleton->count.attachments, sizeof(Reddo2dAttachment),
+                             skeleton_attachment_order, owner) == REDDO2D_NONE)
+        {
+            return REDDO2D_NO_CELL;
+        }
+        // the names of the parents lie in the table of strings after the read
+        const unsigned int answer = skeleton_linked_resolved(skeleton, skeleton->strings, &line);
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+    }
+    int whole = 1;
+    for (unsigned int at = 0u; whole && (at < skeleton->count.animations); at += 1u)
+    {
+        const Reddo2dAnimation *const animation = &skeleton->animations[at];
+        Reddo2dKey *const keys = &skeleton->keys[animation->first_key];
+        whole =
+            skeleton_in_order(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order) ||
+            (statement_sorted(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order, owner) != REDDO2D_NONE);
+    }
+    return whole ? REDDO2D_READ : REDDO2D_NO_CELL;
+}
+
 // The texts of each record of the read put into the table of strings, from their places in the text `text`. The keys
 // come last. The answer is REDDO2D_READ, or REDDO2D_TABLE_FULL
 static unsigned int skeleton_strings_put(Reddo2dSkeleton *skeleton, const char *text)

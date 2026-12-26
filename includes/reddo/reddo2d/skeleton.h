@@ -523,11 +523,12 @@ unsigned int reddo2d_skeleton_keyed(const Reddo2dSkeletonCfg *args);
 // The change of a run of lines of the text of `skeleton` put into its tables, with no read of another line. The
 // `lines_count` lines from the line `line` on go out, and the `length` bytes at `text` come in. The records of the
 // lines that go out leave their tables, and those of the lines that come in take their places. The answer is
-// REDDO2D_READ. Else the tables stay as they were, and the caller reads the whole text again.
+// REDDO2D_READ. Else the caller reads the whole text again, and the tables stay as they were. With REDDO2D_NO_CELL
+// alone they can be no whole skeleton.
 //
 // The run takes bones, `slot` records, constraints, events and tags, each line with one of them. A
-// record can come new, go, or change its name. The run is no read where another record holds one that goes, or where
-// the records that stay change their order (skeleton_put.c)
+// record can come new, go, or change its name. The records that stay can change
+// their order. The run is no read where another record holds one that goes (skeleton_put.c)
 unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args);
 // The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);

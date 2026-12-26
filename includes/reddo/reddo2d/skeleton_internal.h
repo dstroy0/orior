@@ -128,6 +128,10 @@ void skeleton_keys_filled(Reddo2dSkeleton *skeleton, unsigned int place);
 // The order of two keys in the table of keys: by timeline, then by target and time. The keys of the draw order and of
 // the events go by time, then by target (skeleton.c)
 int skeleton_key_order(const void *left, const void *right);
+// The attachments and the keys of a skeleton put in their order again after a change of the places that they hold. A
+// table that is in order stays as it is. The answer is REDDO2D_READ. Else the skeleton is not whole, and only a read of
+// the text makes it so (skeleton.c)
+unsigned int skeleton_places_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner);
 // whether the rows of the timelines are in the order of their verbs: 1, or 0
 int skeleton_timelines_sorted(void);
 // The names of the first walk found in the text `text`: the parents of the bones, and the bones of the `slot` records.
