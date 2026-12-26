@@ -41,10 +41,12 @@ typedef struct
     size_t bytes;
 } Reddo2dSkeletonPiece;
 
-// What the pieces of an edit do: they take records away, they add records, or they give records other names
+// What the pieces of an edit do. They take records away, they add records, or they give records other names. The last
+// one puts the lines of a piece into another order, and no line comes new or goes
 #define REDDO2D_PIECES_GO 0u
 #define REDDO2D_PIECES_COME 1u
 #define REDDO2D_PIECES_RENAME 2u
+#define REDDO2D_PIECES_ORDER 3u
 
 // The kind of a name of the table of names, in the top byte of its place, and the place of its record below that
 #define REDDO2D_SKELETON_BONE 1u

@@ -278,6 +278,14 @@ static void others_checked(void)
     cli_check(!renamed_one(named("root.arm.hand"), "rotate", 0u), "a bone does not take the word of its keys");
 }
 
+// a `slot` can stand before its bone in the text, and it finds the bone under the new name
+static void early_checked(void)
+{
+    cli_check(begun("skeleton o\nbone root\nslot root.arm.hat\nbone root.arm\n") &&
+                  renamed_one(named("root.arm"), "leg", 0u) && said("slot root.leg.hat\nbone root.leg\n"),
+              "a slot before its bone follows the new name of the bone");
+}
+
 // a rename of a bone with one key of a long animation. The setup and that key come in alone
 static void long_checked(void)
 {
@@ -309,6 +317,7 @@ int program_main(int word_count, char **words)
     attachment_checked();
     same_checked();
     others_checked();
+    early_checked();
     long_checked();
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 1u),
               "only two names that change places need a read of the whole text");

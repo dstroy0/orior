@@ -7,6 +7,7 @@
 #include "../../../../../ui/r2d/skeleton/skeleton_attachment_change.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_bone_change.h"
 #include "../cli/cli_check.h"
+#include "skeleton_lines_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -33,7 +34,14 @@ static Reddo2dPose s_pose;
 static int run_gives(R2dSkeletonRun *run, const char *line)
 {
     unsigned long long length = 0ULL;
-    char *const made = ((run->line != 0u) && (run->cell != NULL))
+    const int pieced = run->pieces.count != 0ULL;
+    // the lines of the pieces of a run are the text of its cell
+    const int held =
+        pieced && (run->line != 0u) &&
+        (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = run->cell, .cap = run->bytes, .other = line,
+                    .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PATH_MAX_LEN)) != NULL);
+    EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = run);
+    char *const made = (!pieced && (run->line != 0u) && (run->cell != NULL))
                            ? EMBED_CALL(r2d_skeleton_run.spliced, R2dSkeletonRunCfg, .run = run, .owner = g_view_owner,
                                         .length_out = &length)
                            : NULL;
@@ -51,7 +59,7 @@ static int run_gives(R2dSkeletonRun *run, const char *line)
     }
     run->cell = NULL;
     run->line = 0u;
-    return found;
+    return found || held;
 }
 
 // the setup pose of the sample
@@ -103,14 +111,22 @@ static void bones_used(const Reddo2dSkeleton *skeleton, void *context)
               "a bone does not go under its own child bone");
     posed(skeleton);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = names[0], .src = "root.arm", .cap = REDDO2D_CHAIN_BYTES);
+    run.key = s_text;
+    run.lines = text_lines;
+    EMBED_CALL(r2d_skeleton_bone_change.ordered, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton, .run = &run,
+               .pose = &s_pose, .parent_name = "root.leg", .count = 1u, .names_out = names);
+    cli_check(
+        run_gives(&run, "bone root.leg y 6\nbone root.arm x 10 length 8\n") &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = names[0], .other = "root.arm", .cap = REDDO2D_CHAIN_BYTES),
+        "a bone goes after its new parent in the text, and keeps its chain");
     EMBED_CALL(r2d_skeleton_bone_change.parented, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton, .run = &run,
-               .pose = &s_pose, .parent_name = "root.leg", .name_out = names[0]);
+               .pose = &s_pose, .parent_name = "root.leg", .count = 1u, .names_out = names);
     cli_check(run_gives(&run, "bone root.leg.arm x 10 length 8 y -6\n") &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = names[0], .other = "root.leg.arm",
                              .cap = REDDO2D_CHAIN_BYTES),
               "a bone keeps its place in the world under its new parent, and gives its new chain");
     EMBED_CALL(r2d_skeleton_bone_change.parented, R2dSkeletonBoneChangeCfg, .skeleton_read = skeleton, .run = &run,
-               .pose = &s_pose, .parent_name = "root.tail", .name_out = names[0]);
+               .pose = &s_pose, .parent_name = "root.tail", .count = 1u, .names_out = names);
     cli_check((run.line == 0u) && (run.cell == NULL), "a parent that the text does not have changes nothing");
 
     posed(skeleton);

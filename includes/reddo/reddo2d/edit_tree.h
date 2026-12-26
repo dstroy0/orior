@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_tree.h: the edits of the selected nodes of the tree of Spine, any count of them and of any type. Each edit is
 // one run of the text. Delete is in edit_tree_delete.c, Rename is in edit_tree_rename.c, and Duplicate is in
-// edit_tree_duplicate.c. The options that some nodes have a use for are in edit_tree_offers.c, and the nodes of Find
-// and replace are in edit_tree_find.c
+// edit_tree_duplicate.c. Set Parent is in edit_tree_parent.c. The options that some nodes have a use for are in
+// edit_tree_offers.c, and the nodes of Find and replace are in edit_tree_find.c
 #ifndef REDDO2D_EDIT_TREE_H
 #define REDDO2D_EDIT_TREE_H
 
@@ -131,6 +131,20 @@ unsigned int reddo2d_edit_tree_listed(const Reddo2dEditTreeCfg *args);
 // where `out` or the pool of `owner` is full. Where `lines` is not NULL, it gives the lines that take copies, as for
 // Delete
 int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args);
+// Set Parent of Spine for the bones and the slots of the `nodes` nodes at `nodes_read`, which go under the bone
+// `parent`. A bone keeps its place in the world, as the pose `poses` gives it with no constraint. What stands under the
+// chain of a node goes with it, and each statement that names one of them takes the new chain. A chain takes a number
+// where another thing has it. The new chain of each node goes into its row of `names_out`. The row is empty for a node
+// that stays, as it has this parent, or as it stands under another node of the edit.
+//
+// A bone stands after its parent in the text. `ordered` moves the statements of the nodes that stand before the new
+// parent past it, and each child bone goes with its parent. `parented` is the edit after it, and each statement keeps
+// its line there.
+//
+// Each change goes onto `out` and into `places_out` as that of Delete does, and `lines` gives the lines. 1, or 0 for no
+// change. It is 0 too for a root, for a parent under a node, and where a chain is too long (edit_tree_parent.c)
+int reddo2d_edit_tree_ordered(const Reddo2dEditTreeCfg *args);
+int reddo2d_edit_tree_parented(const Reddo2dEditTreeCfg *args);
 // The name that Rename takes for the first node at `nodes_read`, as the tree shows it, or NULL for no such node
 const char *reddo2d_edit_tree_named(const Reddo2dEditTreeCfg *args);
 // The options of Delete, Rename and Duplicate that the `nodes` nodes at `nodes_read` have a use for. An option that
@@ -142,6 +156,8 @@ struct Reddo2dEditTreeCfg
 {
     const Reddo2dSkeleton *skeleton_read;
     const Reddo2dPose *pose_read;
+    Reddo2dPose *poses;
+    unsigned int parent;
     const char *text;
     unsigned int length;
     int (*lines)(const Reddo2dSkeletonLinesCfg *args);
@@ -172,16 +188,20 @@ typedef struct
     int (*deleted)(const Reddo2dEditTreeCfg *args);
     int (*renamed)(const Reddo2dEditTreeCfg *args);
     int (*duplicated)(const Reddo2dEditTreeCfg *args);
+    int (*ordered)(const Reddo2dEditTreeCfg *args);
+    int (*parented)(const Reddo2dEditTreeCfg *args);
     const char *(*named)(const Reddo2dEditTreeCfg *args);
     unsigned int (*offered)(const Reddo2dEditTreeCfg *args);
     int (*judged)(const Reddo2dEditTreeCfg *args);
     unsigned int (*listed)(const Reddo2dEditTreeCfg *args);
 } Reddo2dEditTreeNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, renamed, duplicated, named, offered, judged, listed);
+EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, renamed, duplicated, ordered, parented, named, offered, judged, listed);
 EMBED_TABLE_STORAGE Reddo2dEditTreeNs reddo2d_edit_tree EMBED_UNUSED = {
     .deleted = reddo2d_edit_tree_deleted,
     .renamed = reddo2d_edit_tree_renamed,
     .duplicated = reddo2d_edit_tree_duplicated,
+    .ordered = reddo2d_edit_tree_ordered,
+    .parented = reddo2d_edit_tree_parented,
     .named = reddo2d_edit_tree_named,
     .offered = reddo2d_edit_tree_offered,
     .judged = reddo2d_edit_tree_judged,

@@ -513,6 +513,9 @@ unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args)
     }
     g_platform_guard->buf_release(inside, args->owner);
     unsigned int line = 0u;
+    // each name is there only now, and a new name can give a thing another parent
+    const int renames = args->way == REDDO2D_PIECES_RENAME;
+    answer = ((answer == REDDO2D_READ) && renames) ? skeleton_parents_resolved(skeleton, &line) : answer;
     answer = (answer == REDDO2D_READ) ? skeleton_attachments_sorted(skeleton, args->owner) : answer;
     answer = (answer == REDDO2D_READ) ? skeleton_deforms_resolved(skeleton, &line) : answer;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton->count.animations); at += 1u)

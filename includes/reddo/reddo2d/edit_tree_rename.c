@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_tree_rename.c: Rename of the tree of Spine. The new name of a bone is the last part of its chain. Thus what
-// stands under the bone takes a new chain too, as in Set Parent (edit_bone_parent.c). First, each bone, each `slot` and
+// stands under the bone takes a new chain too, as in Set Parent (edit_tree_parent.c). First, each bone, each `slot` and
 // each constraint gets its chain after the rename. Then one walk of the text puts the new names into each statement
 // that has an old one (edit_tree_names.c).
 //
@@ -201,86 +201,6 @@ static int rename_node_apart(const TreeNames *names, unsigned int node)
     return apart;
 }
 
-// The chains of the bones, the slots and the constraints after the rename, with their new names in `links`. 1, or 0
-// where one is too long
-static int rename_chains_made(TreeNames *names, const char *const *links)
-{
-    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
-    int fits = 1;
-    // a bone comes after its parent, and thus the parent has its new chain
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-    {
-        const Reddo2dBone *const bone = &skeleton->bones[at];
-        const int rooted = bone->parent == REDDO2D_NONE;
-        const size_t front = rooted ? 0u : (tree_names_length(skeleton->bones[bone->parent].name) + 1u);
-        const char *const link = (links[at] != NULL) ? links[at] : (bone->name + front);
-        fits = tree_names_chain_put(rooted ? NULL : names->bone[bone->parent], link, names->bone[at]) && fits;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
-    {
-        const Reddo2dSlot *const slot = &skeleton->slots[at];
-        const char *const given = links[REDDO2D_BONES + at];
-        const size_t front = tree_names_length(skeleton->bones[slot->bone].name) + 1u;
-        fits = tree_names_chain_put(names->bone[slot->bone], (given != NULL) ? given : (slot->name + front),
-                                    names->slot[at]) &&
-               fits;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
-    {
-        const char *const name = skeleton->constraints[at].name;
-        const char *const given = links[REDDO2D_BONES + REDDO2D_SLOTS + at];
-        size_t length = 0u;
-        const unsigned int place =
-            tree_names_front(skeleton, name, (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_SLOT), 0, &length);
-        const int free = place == REDDO2D_NONE;
-        const unsigned int index = free ? 0u : REDDO2D_SKELETON_INDEX(place);
-        const char *const front =
-            free ? NULL
-                 : ((REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_BONE) ? names->bone[index] : names->slot[index]);
-        const char *const link = name + (free ? 0u : (length + 1u));
-        fits = tree_names_chain_put(front, (given != NULL) ? given : link, names->constraint[at]) && fits;
-    }
-    return fits;
-}
-
-// The walk of the span `span` of the text, which writes each line that has an old name. `animated` is 1 where the span
-// starts inside of an animation
-static void rename_walked(void *context, TreeSpan span, int animated)
-{
-    TreeNames *const names = (TreeNames *)context;
-    const Reddo2dEditTreeCfg *const args = names->args;
-    unsigned int at = span.at;
-    unsigned int number = span.line;
-    int inside = animated;
-    while (at < args->length)
-    {
-        const StatementLine line = statement_line(args->text, args->length, at);
-        const unsigned int next = edit_text_next(&names->edit, &line);
-        const int said = (line.length != 0u) && (line.text[0] != ';');
-        tree_names_taken(names, line, number, inside);
-        if (names->line.count != 0u)
-        {
-            tree_names_opened(names, line.at, number, next, number + 1u);
-            tree_names_line_put(names, line);
-        }
-        inside = said ? ((inside && !statement_begins(line, "end")) || statement_begins(line, "animation")) : inside;
-        at = next;
-        number += 1u;
-    }
-}
-
-// 1 where the statement of the key `key` has a name that is new. That is the chain of its target, or its attachment
-// with the skin
-static int rename_key_named(const void *context, const Reddo2dKey *key)
-{
-    const TreeNames *const names = (const TreeNames *)context;
-    const unsigned int slot = REDDO2D_SKELETON_INDEX(key->target);
-    const int slotted = REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_SLOT;
-    const int attached = slotted && (names->slot_named[slot] != 0u);
-    const int skinned = REDDO2D_TIMELINE_ATTACHED(key->timeline) && (names->skin[key->skin] != NULL);
-    return attached || skinned || (tree_names_new(names, key->target) != NULL);
-}
-
 int reddo2d_edit_tree_judged(const Reddo2dEditTreeCfg *args)
 {
     TreeNames *const names = tree_names_begun(args);
@@ -294,7 +214,7 @@ int reddo2d_edit_tree_judged(const Reddo2dEditTreeCfg *args)
         args->fits_out[node] = rename_node_named(names, links, node) ? 1u : 0u;
     }
     // a chain that is too long is empty, and the rename itself refuses it
-    (void)rename_chains_made(names, links);
+    (void)tree_names_chained(names, links);
     for (unsigned int node = 0u; node < args->nodes; node += 1u)
     {
         args->fits_out[node] =
@@ -313,12 +233,8 @@ int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args)
     }
     names->keeps = (args->options & REDDO2D_RENAME_KEEP_PATH) != 0u;
     const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {NULL};
-    int renamed = rename_nodes_named(names, links) && rename_attachments_apart(names) &&
-                  rename_chains_made(names, links) && tree_names_read(names, 0) &&
-                  tree_names_walked(&(TreeNamesWalk){
-                      .names = names, .context = names, .keyed = rename_key_named, .walked = rename_walked});
-    renamed = renamed && names->begun && names->fits && tree_piece_ended(args, &names->piece) &&
-              (mmgr_line_ok(args->out) != EMBED_FALSE);
+    const int renamed = rename_nodes_named(names, links) && rename_attachments_apart(names) &&
+                        tree_names_chained(names, links) && tree_names_renamed(names);
     g_platform_guard->buf_release(names, args->owner);
     return renamed;
 }

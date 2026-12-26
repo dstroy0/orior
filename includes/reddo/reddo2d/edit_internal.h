@@ -64,7 +64,7 @@ int edit_walk_statement(const Reddo2dEditCfg *args, EditWalk *walk, const Reddo2
 unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton);
 // 1 where no thing of `skeleton` has the name `name` or a chain under it. A chain under a new name goes to the new
 // thing. The things under the chain `from` of `from_length` bytes do not count, and an empty `from` counts each
-// (edit_bone_parent.c)
+// (edit_tree_parent.c)
 int edit_chain_vacant(const Reddo2dSkeleton *skeleton, const char *name, const char *from, size_t from_length);
 // The name `stem` with the first number from `first` that no thing of `skeleton` has, into `name`. The number 1 puts
 // the stem alone. 1, or 0 where the name is too long (edit_skin.c)

@@ -122,6 +122,9 @@ unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, u
 // The records of a run of lines resolved against the names of `skeleton`. That is each bone, `slot` and constraint of
 // its tables, which have those of the run alone. The answer is REDDO2D_READ, or a refusal (skeleton_resolve.c)
 unsigned int skeleton_run_resolved(Reddo2dSkeleton *skeleton, const char *text);
+// The parent of each bone and the bone of each `slot` found again by the names. The answer is REDDO2D_READ, or a
+// refusal with its line in `line_out` (skeleton_resolve.c)
+unsigned int skeleton_parents_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out);
 // The values that the keys of the event or of the constraint at `place` leave out, taken from that record again. The
 // read of a key takes them so (skeleton_animation.c)
 void skeleton_keys_filled(Reddo2dSkeleton *skeleton, unsigned int place);

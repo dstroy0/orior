@@ -51,8 +51,11 @@ typedef struct
 // show.
 //
 // `copies` is 1 while a copy of a block goes into that piece, as the lines of its source come before the piece. `own`
-// is the arguments with the text of the lines on show
-typedef struct
+// is the arguments with the text of the lines on show.
+//
+// `moved` has the whole new chain of each bone and then of each `slot` that goes to the bone `parent` of the arguments,
+// NULL for one that stays. `bone_put` writes the statement of such a bone, NULL where its values stay
+typedef struct TreeNames
 {
     const Reddo2dEditTreeCfg *args;
     Reddo2dEditCfg edit;
@@ -73,6 +76,8 @@ typedef struct
     Reddo2dSkeletonPiece piece;
     int copies;
     Reddo2dEditTreeCfg own;
+    const char *moved[REDDO2D_BONES + REDDO2D_SLOTS];
+    void (*bone_put)(struct TreeNames *names, StatementLine line, unsigned int bone);
 } TreeNames;
 
 // The piece `piece` of the run ended at the end of `out` and put after those of `args`. 1, or 0 with no room for it. An
@@ -121,6 +126,13 @@ const char *tree_names_attachment_after(const TreeNames *names, unsigned int at)
 // finds its parent. With `copies` at 1, each new name is that of a copy, and its source stays. The tables then have
 // room for the copies too. 0 too where the pool has no cell
 int tree_names_read(const TreeNames *names, int copies);
+
+// The chains of the bones, the slots and the constraints after the edit. `links` has a pointer for each of them to its
+// new last part, NULL for one that stays. 1, or 0 where a chain is too long
+int tree_names_chained(TreeNames *names, const char *const *links);
+// The new names of `names` put into each statement that has an old one, as the pieces of one change. 1, or 0 where the
+// names after it do not read, or where nothing changes
+int tree_names_renamed(TreeNames *names);
 
 // Lines of a text from `line` to `last`, from 1, that an edit needs. The bytes from `at` to before `end` of the text of
 // the spans are those lines, each with its line end

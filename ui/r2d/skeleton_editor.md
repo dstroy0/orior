@@ -568,7 +568,7 @@ the end of the name of the source gives way to the new one.
 
 Set Parent of Spine puts the selected bones under another bone in setup mode. It stands under the tree for a bone, and
 `P` turns it on too. The next press on a bone, in the tree or in the viewport, gives the new parent. A drag of a bone
-onto another in the tree does the same (`edit_bone_parent.c`).
+onto another in the tree does the same (`edit_tree_parent.c`).
 
 Each bone keeps its place in the world, and its keys stay as they are. The chain is the hierarchy, and thus the bone
 takes a new chain. Its child bones, its slots, its constraints and each statement that names one of them follow. A bone
@@ -576,7 +576,7 @@ that stands before its new parent in the text goes after it. One undo takes all 
 
 Set Parent of a `slot` takes the next press on a bone too, and so does a drag of the `slot` onto a bone. Each selected
 `slot` goes to the bone, and its attachments keep their places in the world. A `slot` takes a number after its name
-where the bone has that name already (`edit_slots.c`).
+where the bone has that name already (`edit_tree_parent.c`).
 
 New Bone puts a bone at the tip of the bone on show, as Spine does.
 

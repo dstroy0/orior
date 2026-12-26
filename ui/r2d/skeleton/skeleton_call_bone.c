@@ -139,9 +139,20 @@ void skeleton_call_bone_parent_moved(const SkeletonCallCfg *args)
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
     if (pose != NULL)
     {
-        EMBED_CALL(r2d_skeleton_bone_change.parented, R2dSkeletonBoneChangeCfg, .skeleton_read = args->skeleton,
-                   .run = &read->run, .pose = pose, .parent_name = read->name,
-                   .name_out = args->owns->parent_names[read->at]);
+        const R2dSkeletonBoneChangeCfg change = {.skeleton_read = args->skeleton,
+                                                 .run = &read->run,
+                                                 .pose = pose,
+                                                 .count = (*args->owns->parent_count),
+                                                 .parent_name = read->name,
+                                                 .names_out = args->owns->parent_names};
+        if (read->orders)
+        {
+            r2d_skeleton_bone_change.ordered(&change);
+        }
+        else
+        {
+            r2d_skeleton_bone_change.parented(&change);
+        }
         g_platform_guard->buf_release(pose, g_skeleton_owner);
     }
 }

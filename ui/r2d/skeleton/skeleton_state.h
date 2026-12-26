@@ -581,15 +581,15 @@ typedef struct
 } BoneColor;
 
 // The read of the text for one step. First come its run, the bone on show and the new parent by their places in the
-// table. Then come the chain of the new parent, the place of the move among the names, and the bits of the bones that
-// moved
+// table. Then come the chain of the new parent, and the bits of the bones that moved. `orders` is 1 for the step that
+// puts the statements after the new parent, before the step that gives the new chains
 typedef struct
 {
     R2dSkeletonRun run;
     unsigned int lead;
     unsigned int parent;
     char name[REDDO2D_CHAIN_BYTES];
-    unsigned int at;
+    int orders;
     unsigned long long picks[R2D_SKELETON_PICK_WORDS];
 } BoneParentRead;
 

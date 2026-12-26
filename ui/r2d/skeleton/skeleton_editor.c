@@ -713,7 +713,7 @@ _Static_assert((REDDO2D_EDIT_ROTATION == (1u << R2D_SKELETON_BONE_ROTATION)) &&
 // Parent takes the next press on a bone, in the tree or in the viewport. A drag of a bone onto another in the tree does
 // the same (skeletonview_parent.c).
 //
-// Each selected bone goes under the new parent and keeps its place in the world (edit_bone_parent.c). A bone under
+// Each selected bone goes under the new parent and keeps its place in the world (edit_tree_parent.c). A bone under
 // another selected bone goes with that one. The moves undo as one step, and the bones stay the selection.
 //
 // New Bone puts a bone at the tip of the bone on show. The new bone is then the selection

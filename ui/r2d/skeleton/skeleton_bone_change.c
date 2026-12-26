@@ -4,14 +4,14 @@
 #include "skeleton_bone_change.h"
 
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 // the bytes that a new statement takes at most past its name, and those that a write adds to a statement at most
 #define BONE_CHANGE_ADDS 256u
-// the bytes of a dot, a number and two quotes at most
-#define BONE_CHANGE_LINK 16u
 // the bytes that a new bone of a split adds past its name: its numbers, its color, its icon and its checks
 #define BONE_CHANGE_SPLIT_ADDS 640u
 // The bytes that a write adds at most: for each statement its keys with their numbers, and for each number of a vertex
@@ -76,25 +76,52 @@ static int bone_change_slots_begun(const R2dSkeletonBoneChangeCfg *args, VerbaLi
                              out);
 }
 
+// The nodes of the arguments under the bone `parent`, by the call `edit` of the tree onto the run. `way` is what its
+// pieces do. The new chains go into `names_out`. 1, or 0 for no change
+static int bone_change_parented(const R2dSkeletonBoneChangeCfg *args, int (*edit)(const Reddo2dEditTreeCfg *own),
+                                unsigned int way)
+{
+    // the new lines grow through the edit, and thus they go onto the movable tier
+    PlatformText lines;
+    platform_text_begun(&lines, REDDO2D_FILE_BYTES, platform_owner_place(args->run->owner), PLATFORM_TIER_MOVABLE);
+    unsigned int places[2] = {0u, 0u};
+    PlatformArray *const pieces = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = args->run, .way = way);
+    const int made =
+        EMBED_CALL(edit, Reddo2dEditTreeCfg, .skeleton_read = args->skeleton_read, .poses = args->pose,
+                   .parent = args->parent, .lines = args->run->lines, .context = args->run->key,
+                   .nodes_read = args->nodes_read, .names_out = args->names_out, .nodes = args->count,
+                   .out = &lines.line, .places_out = places, .pieces_out = pieces, .owner = args->run->owner);
+    return EMBED_CALL(r2d_skeleton_run.filled, R2dSkeletonRunCfg, .run = args->run, .text_out = &lines, .made = made);
+}
+
 void r2d_skeleton_bone_change_slots_parented(const R2dSkeletonBoneChangeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    VerbaLinea out;
-    if ((args->slot >= skeleton->count.slots) || !bone_change_slots_begun(args, &out))
+    unsigned int nodes[REDDO2D_SLOTS];
+    char (*const chains)[REDDO2D_CHAIN_BYTES] =
+        g_platform_guard->temporary_buf_alloc((size_t)REDDO2D_SLOTS * REDDO2D_CHAIN_BYTES, args->run->owner);
+    if ((chains == NULL) || (args->slot >= skeleton->count.slots))
     {
+        if (chains != NULL)
+        {
+            g_platform_guard->buf_release(chains, args->run->owner);
+        }
         return;
     }
+    R2dSkeletonBoneChangeCfg own = *args;
+    own.parent = args->bone;
+    own.nodes_read = nodes;
+    own.names_out = chains;
+    own.count = 0u;
     for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
     {
         args->rode_out[slot] = skeleton->slots[slot].bone;
+        nodes[own.count] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, slot);
+        own.count += (((args->slot_picks_read[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL) ? 1u : 0u;
     }
-    unsigned int places[2] = {0u, 0u};
-    const int made = EMBED_CALL(reddo2d_edit_bone.slots_parented, Reddo2dEditCfg, .skeleton_read = skeleton,
-                                .bone = args->bone, .vertex_picks = args->slot_picks_read, .text = args->run->text,
-                                .length = bone_change_length(args->run), .out = &out, .places_out = places,
-                                .owner = args->run->owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
-               .line = made ? skeleton->slots[args->slot].line : 0u);
+    const int made = bone_change_parented(&own, reddo2d_edit_tree.parented, REDDO2D_PIECES_RENAME);
+    args->run->line = made ? skeleton->slots[args->slot].line : 0u;
+    g_platform_guard->buf_release(chains, args->run->owner);
 }
 
 int r2d_skeleton_bone_change_slots_picked(const R2dSkeletonBoneChangeCfg *args)
@@ -191,33 +218,50 @@ unsigned int r2d_skeleton_bone_change_moving(const R2dSkeletonBoneChangeCfg *arg
     return count;
 }
 
-void r2d_skeleton_bone_change_parented(const R2dSkeletonBoneChangeCfg *args)
+// The bones with the chains at `names_out` under the bone with the chain `parent_name`, as the two calls after it do
+static void bone_change_bones_parented(const R2dSkeletonBoneChangeCfg *args, int (*edit)(const Reddo2dEditTreeCfg *own),
+                                       unsigned int way)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    const unsigned int bone = EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
-                                         .kind = REDDO2D_SKELETON_BONE, .name = args->name_out);
-    const unsigned int parent =
-        EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
-                   .kind = REDDO2D_SKELETON_BONE, .name = args->parent_name);
-    // each word that names a thing takes the chain of the new parent and one link more
-    const size_t names = (size_t)skeleton->count.bones + skeleton->count.slots + skeleton->count.constraints +
-                         skeleton->count.keys + skeleton->count.links + (2u * (size_t)skeleton->count.attachments);
-    const size_t adds = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->parent_name, .cap = REDDO2D_CHAIN_BYTES) +
-                        BONE_CHANGE_LINK;
-    VerbaLinea out;
-    if ((bone == REDDO2D_NONE) || (parent == REDDO2D_NONE) ||
-        !bone_change_begun(args->run, (size_t)args->run->length + (names * adds) + BONE_CHANGE_ADDS, &out))
+    unsigned int nodes[REDDO2D_BONES];
+    R2dSkeletonBoneChangeCfg own = *args;
+    own.parent = EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                            .kind = REDDO2D_SKELETON_BONE, .name = args->parent_name);
+    int found = (own.parent != REDDO2D_NONE) && (args->count != 0u) && (args->count <= REDDO2D_BONES);
+    for (unsigned int at = 0u; found && (at < args->count); at += 1u)
+    {
+        const unsigned int bone =
+            EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                       .kind = REDDO2D_SKELETON_BONE, .name = args->names_out[at]);
+        found = bone != REDDO2D_NONE;
+        nodes[at] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, bone);
+    }
+    // an order gives no new chain, and the names of the bones stay for the move after it
+    char (*const chains)[REDDO2D_CHAIN_BYTES] =
+        found ? g_platform_guard->temporary_buf_alloc((size_t)args->count * REDDO2D_CHAIN_BYTES, args->run->owner)
+              : NULL;
+    if (chains == NULL)
     {
         return;
     }
-    unsigned int places[2] = {0u, 0u};
-    unsigned int line = 0u;
-    const int made = EMBED_CALL(reddo2d_edit_bone.parented, Reddo2dEditCfg, .skeleton_read = skeleton,
-                                .poses = args->pose, .bone = bone, .parent = parent, .text = args->run->text,
-                                .length = bone_change_length(args->run), .out = &out, .places_out = places,
-                                .lines_out = &line, .name_out = args->name_out, .owner = args->run->owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
-               .line = made ? line : 0u);
+    own.nodes_read = nodes;
+    own.names_out = chains;
+    if (bone_change_parented(&own, edit, way) && (way == REDDO2D_PIECES_RENAME))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->names_out, .src = chains,
+                   .bytes = (size_t)args->count * REDDO2D_CHAIN_BYTES);
+    }
+    g_platform_guard->buf_release(chains, args->run->owner);
+}
+
+void r2d_skeleton_bone_change_ordered(const R2dSkeletonBoneChangeCfg *args)
+{
+    bone_change_bones_parented(args, reddo2d_edit_tree.ordered, REDDO2D_PIECES_ORDER);
+}
+
+void r2d_skeleton_bone_change_parented(const R2dSkeletonBoneChangeCfg *args)
+{
+    bone_change_bones_parented(args, reddo2d_edit_tree.parented, REDDO2D_PIECES_RENAME);
 }
 
 void r2d_skeleton_bone_change_split(const R2dSkeletonBoneChangeCfg *args)

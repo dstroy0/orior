@@ -19,18 +19,22 @@ unsigned int skeleton_step_parent_bone_put_called(const SkeletonStepCfg *args)
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_bone_parent_names_read_used,
                                       &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &names},
-        .run = &names.run});
+        .run = &names.run,
+        .lined = 1});
     unsigned int moved = 0u;
-    for (unsigned int at = 0u; at < (*args->owns->parent_count); at += 1u)
+    // the first step puts the statements after the new parent, and the second gives the new chains
+    for (unsigned int step = 0u; ((*args->owns->parent_count) != 0u) && (step < 2u); step += 1u)
     {
-        BoneParentRead read = {.at = at, .run = {.drag = (moved != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN}};
+        BoneParentRead read = {.orders = step == 0u,
+                               .run = {.drag = (moved != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN}};
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read.name, .src = names.name, .cap = REDDO2D_CHAIN_BYTES);
         skeleton_text_used(&(SkeletonTextCfg){
             .key = args->args->key,
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_bone_parent_moved_used,
                                           &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-            .run = &read.run});
+            .run = &read.run,
+            .lined = 1});
         moved += (skeleton_read_run_put(
                       &(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run}) != 0u)
                      ? 1u
@@ -47,7 +51,8 @@ unsigned int skeleton_step_parent_bone_put_called(const SkeletonStepCfg *args)
                            .use = skeleton_text_use,
                            .context = &(SkeletonTextUse){skeleton_call_bone_parent_picks_read_used,
                                                          &(SkeletonCallCfg){.state = args->state}, &picks},
-                           .run = &picks.run});
+                           .run = &picks.run,
+                           .lined = 1});
     skeleton_step_bone_row_picked(
         &(SkeletonStepCfg){.state = args->state, .key = args->args->key, .line = picks.run.line});
     skeleton_act_picks_put(
@@ -79,7 +84,8 @@ unsigned int skeleton_step_parent_slots_put_called(const SkeletonStepCfg *args)
                                .use = skeleton_text_use,
                                .context = &(SkeletonTextUse){skeleton_call_slot_parent_moved_used,
                                                              &(SkeletonCallCfg){.state = args->state}, &read},
-                               .run = &read.run});
+                               .run = &read.run,
+                               .lined = 1});
         line =
             skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     }

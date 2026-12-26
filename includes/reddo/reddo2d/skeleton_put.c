@@ -53,7 +53,7 @@ _Static_assert((REDDO2D_SKELETON_BONE == 1u) && (REDDO2D_SKELETON_SLOT == 2u) &&
 // A run on its way in: the skeleton, the records of the run with the names after it, and the tables. `moves` is 1 where
 // a record gets another place, and `loses` is 1 where one goes and does not come in again. `reorders` is 1
 // where the records that come in again have another order. `renames` is 1 where each record that comes in is the
-// record of its line, under another name
+// record of its line, under another name. `orders` is 1 where the run has its own lines alone, in another order
 typedef struct
 {
     Reddo2dSkeleton *skeleton;
@@ -63,6 +63,7 @@ typedef struct
     int loses;
     int reorders;
     int renames;
+    int orders;
 } SkeletonPut;
 
 // the line of the record `at` of the table
@@ -569,7 +570,10 @@ static int put_tables_found(const Reddo2dSkeletonCfg *args, SkeletonPut *put, un
         }
     }
     made->count.names = names;
-    return fits && (gone == args->lines_count) && (come == lines_come) && ((gone != 0u) || beside) &&
+    // a run of the same lines in another order has its notes too, and those are no record
+    const int whole = put->orders ? ((gone == come) && (args->lines_count == lines_come))
+                                  : ((gone == args->lines_count) && (come == lines_come));
+    return fits && whole && ((gone != 0u) || beside) &&
            (EMBED_CALL(reddo2d_chain.names_sorted, Reddo2dChainCfg, .keys = made->names, .names_count = names,
                        .scratch = spare) == 0u);
 }
@@ -698,7 +702,10 @@ static void put_tables_begun(SkeletonPutTable *tables, Reddo2dSkeleton *skeleton
 static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made, unsigned int lines_come)
 {
     Reddo2dSkeleton *const skeleton = args->skeleton;
-    SkeletonPut put = {.skeleton = skeleton, .made = made, .renames = args->way == REDDO2D_PIECES_RENAME};
+    SkeletonPut put = {.skeleton = skeleton,
+                       .made = made,
+                       .renames = args->way == REDDO2D_PIECES_RENAME,
+                       .orders = args->way == REDDO2D_PIECES_ORDER};
     put_tables_begun(put.tables, skeleton, made);
     // The names after the run come first in the cell, and then the names that the run loses. Then come a place for each
     // line that goes out, and a byte for each line that comes in. The lines of a text under REDDO2D_FILE_BYTES are far
@@ -726,7 +733,7 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
         made->names = names;
         made->count.names = count;
         fits = skeleton_run_resolved(made, args->text) == REDDO2D_READ;
-        // a rename gives no record another parent, and a parent under its new name can come later
+        // the parents of a rename wait for the last of its pieces, and each bone keeps its own until then
         for (unsigned int at = 0u; put.renames && (at < made->count.bones); at += 1u)
         {
             made->bones[at].parent = skeleton->bones[put.tables[SKELETON_PUT_BONES].first + at].parent;

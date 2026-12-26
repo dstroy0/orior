@@ -435,27 +435,11 @@ int reddo2d_edit_bone_made(const Reddo2dEditCfg *args);
 // `lines_out`. 1, or 0 where the bones are at their bound, a chain is too long, `slot` is not among them or `out` is
 // full (edit_slots.c)
 int reddo2d_edit_bone_slotted(const Reddo2dEditCfg *args);
-// The slots whose bits are in `vertex_picks` moved to the bone `bone` of `skeleton_read`, as Set Parent of Spine moves
-// them. What names a `slot` takes its new chain, with a number after a name that something else has. Each statement
-// keeps its line. The change goes onto `out` as the one of the call before, with no line into `lines_out`. 1, or 0
-// where no `slot` moves, a chain is too long or `out` is full (edit_slots.c)
-int reddo2d_edit_bone_slots_parented(const Reddo2dEditCfg *args);
 // The statement of a new `slot` on the bone `bone` of `skeleton_read` onto `out`, the last one in the draw order. Its
 // name is `value_word`, or a number after it. The line that it goes before goes into both of `places_out`, 0 for the
 // end of the text, and its own line into `lines_out`. 1, or 0 where no name is free or `out` is full
 // (edit_attachment.c)
 int reddo2d_edit_bone_slot_made(const Reddo2dEditCfg *args);
-// Set Parent of Spine for the bone `bone` of `skeleton_read`, which goes under the bone `parent`. It keeps its place in
-// the world, as the pose `poses` gives it with no constraint. What stands under its chain goes with it, and each
-// statement that names one of them takes the new chain. A bone after its new parent in the text keeps its line.
-//
-// The change goes onto `out` as one run of the `length` bytes at `text`. The first line goes into `places_out`, and
-// then the line after the last, 0 for the end of the text. The line of the bone in the new text goes into `lines_out`,
-// and its new chain into `name_out`.
-//
-// 1, or 0 for a root and for a bone that has this parent. The answer is 0 too where the parent stands under the bone, a
-// chain is too long or `out` is full (edit_bone_parent.c)
-int reddo2d_edit_bone_parented(const Reddo2dEditCfg *args);
 // Split of Spine for the bones of `skeleton_read` whose bits are in `vertex_picks`. Each of them with a length becomes
 // `count` bones along its axis x, and keeps its child bones and its slots. `options` has the bits of REDDO2D_SPLIT_*.
 // `poses` is one pose, which takes the place of each bone with no constraint.
@@ -788,9 +772,7 @@ typedef struct
 {
     int (*made)(const Reddo2dEditCfg *args);
     int (*slotted)(const Reddo2dEditCfg *args);
-    int (*slots_parented)(const Reddo2dEditCfg *args);
     int (*slot_made)(const Reddo2dEditCfg *args);
-    int (*parented)(const Reddo2dEditCfg *args);
     int (*split)(const Reddo2dEditCfg *args);
     unsigned int (*splits)(const Reddo2dEditCfg *args);
     unsigned int (*drawn)(const Reddo2dEditCfg *args);
@@ -803,14 +785,12 @@ typedef struct
     unsigned int (*coded)(const Reddo2dEditCfg *args);
     const char *(*inherited)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, slots_parented, slot_made, parented, split, splits, drawn,
-                   stretched, followed, axed, written, keyed, checks, coded, inherited);
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, slot_made, split, splits, drawn, stretched, followed, axed,
+                   written, keyed, checks, coded, inherited);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
     .slotted = reddo2d_edit_bone_slotted,
-    .slots_parented = reddo2d_edit_bone_slots_parented,
     .slot_made = reddo2d_edit_bone_slot_made,
-    .parented = reddo2d_edit_bone_parented,
     .split = reddo2d_edit_bone_split,
     .splits = reddo2d_edit_bone_splits,
     .drawn = reddo2d_edit_bone_drawn,

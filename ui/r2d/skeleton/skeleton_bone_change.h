@@ -32,8 +32,10 @@ void r2d_skeleton_bone_change_stretched(const R2dSkeletonBoneChangeCfg *args);
 // the bone `bone` and each one with a bit in `picks_read`. A bone under another one of them goes with that one. The new
 // parent and each bone over it stay
 unsigned int r2d_skeleton_bone_change_moving(const R2dSkeletonBoneChangeCfg *args);
-// The bone with the chain `name_out` under the bone with the chain `parent_name`, at its world place in `pose`.
-// The new chain of the bone goes into `name_out`
+// The `count` bones with the chains at `names_out` under the bone with the chain `parent_name`, each at its world place
+// in `pose`. The first call puts the statements that stand before the new parent after it. It is no change where none
+// stands there, and it gives no new chain. The second call moves the bones, and their new chains go into `names_out`
+void r2d_skeleton_bone_change_ordered(const R2dSkeletonBoneChangeCfg *args);
 void r2d_skeleton_bone_change_parented(const R2dSkeletonBoneChangeCfg *args);
 // Each bone of `pose` with a bit in `picks_read` split into `count` bones by the options `options`, REDDO2D_SPLIT_*.
 // The cursor goes with the bone `bone`. The bits of the bones in the new text go into `picks_out`
@@ -62,7 +64,6 @@ struct R2dSkeletonBoneChangeCfg
     const unsigned long long *picks_read;
     const unsigned long long *slot_picks_read;
     const char *parent_name;
-    char *name_out;
     char (*names_out)[REDDO2D_CHAIN_BYTES];
     unsigned int *rode_out;
     unsigned int *touched_out;
@@ -82,12 +83,13 @@ typedef struct
     int (*slots_picked)(const R2dSkeletonBoneChangeCfg *args);
     void (*stretched)(const R2dSkeletonBoneChangeCfg *args);
     unsigned int (*moving)(const R2dSkeletonBoneChangeCfg *args);
+    void (*ordered)(const R2dSkeletonBoneChangeCfg *args);
     void (*parented)(const R2dSkeletonBoneChangeCfg *args);
     void (*split)(const R2dSkeletonBoneChangeCfg *args);
     void (*compensated)(const R2dSkeletonBoneChangeCfg *args);
 } R2dSkeletonBoneChangeNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonBoneChangeNs, made, grown, slotted, slots_parented, slots_picked, stretched, moving,
-                   parented, split, compensated);
+                   ordered, parented, split, compensated);
 EMBED_TABLE_STORAGE R2dSkeletonBoneChangeNs r2d_skeleton_bone_change EMBED_UNUSED = {
     .made = r2d_skeleton_bone_change_made,
     .grown = r2d_skeleton_bone_change_grown,
@@ -96,6 +98,7 @@ EMBED_TABLE_STORAGE R2dSkeletonBoneChangeNs r2d_skeleton_bone_change EMBED_UNUSE
     .slots_picked = r2d_skeleton_bone_change_slots_picked,
     .stretched = r2d_skeleton_bone_change_stretched,
     .moving = r2d_skeleton_bone_change_moving,
+    .ordered = r2d_skeleton_bone_change_ordered,
     .parented = r2d_skeleton_bone_change_parented,
     .split = r2d_skeleton_bone_change_split,
     .compensated = r2d_skeleton_bone_change_compensated,

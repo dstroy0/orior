@@ -44,13 +44,11 @@ static size_t pieces_passed(const char *text, size_t length, size_t at, unsigned
     return next;
 }
 
-// Whether the pieces `pieces` of the text `change` put into the `length` bytes at `text` give the text `made`. They lie
-// in the order of the text, and no two of them take the same line
-static int pieces_give(const PlatformArray *pieces, const char *text, size_t length, const char *change,
-                       const char *made)
+// The pieces `pieces` of the text `change` put into the `length` bytes at `text`, into `out`. They lie in the order of
+// the text, and no two of them take the same line. 1, or 0 where they do not, or for no piece
+static int pieces_applied(const PlatformArray *pieces, const char *text, size_t length, const char *change,
+                          VerbaLinea *out)
 {
-    static char s_put[PIECES_TEXT];
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
     size_t at = 0u;
     unsigned int line = 1u;
     int fits = pieces->count != 0ULL;
@@ -61,14 +59,23 @@ static int pieces_give(const PlatformArray *pieces, const char *text, size_t len
         if (fits)
         {
             const size_t from = pieces_passed(text, length, at, piece.line - line);
-            (void)mmgr_line_put_n(&out, text + at, from - at);
-            (void)mmgr_line_put_n(&out, change + piece.from, piece.bytes);
+            (void)mmgr_line_put_n(out, text + at, from - at);
+            (void)mmgr_line_put_n(out, change + piece.from, piece.bytes);
             at = pieces_passed(text, length, from, piece.out);
             line = piece.line + piece.out;
         }
     }
-    (void)mmgr_line_put_n(&out, text + at, length - at);
-    return fits && (mmgr_line_finish(&out) != EMBED_FALSE) &&
+    (void)mmgr_line_put_n(out, text + at, length - at);
+    return fits && (mmgr_line_finish(out) != EMBED_FALSE);
+}
+
+// whether those pieces give the text `made`
+static int pieces_give(const PlatformArray *pieces, const char *text, size_t length, const char *change,
+                       const char *made)
+{
+    static char s_put[PIECES_TEXT];
+    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    return pieces_applied(pieces, text, length, change, &out) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_put, .other = made, .cap = PIECES_TEXT) != EMBED_FALSE);
 }
 

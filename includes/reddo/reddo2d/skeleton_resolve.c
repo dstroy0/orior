@@ -490,6 +490,12 @@ static unsigned int skeleton_slots_resolved(Reddo2dSkeleton *skeleton, unsigned 
     return answer;
 }
 
+unsigned int skeleton_parents_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
+{
+    const unsigned int answer = skeleton_bones_resolved(skeleton, line_out);
+    return (answer == REDDO2D_READ) ? skeleton_slots_resolved(skeleton, line_out) : answer;
+}
+
 unsigned int skeleton_run_resolved(Reddo2dSkeleton *skeleton, const char *text)
 {
     unsigned int line = 0u;
