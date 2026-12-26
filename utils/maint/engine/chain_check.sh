@@ -97,6 +97,20 @@ for word in "$@"; do
 done
 set -- "${CHAIN_WORDS[@]+"${CHAIN_WORDS[@]}"}"
 
+# The programs that a check of CHAIN_ONLY runs beside its own. The build leaves out a program that CHAIN_ONLY does not
+# name, and the check then has nothing to start
+for word in ${CHAIN_ONLY:-}; do
+    case "$word" in
+    scheduler_check | frame_round_check | halted_round_check | overseer_check) CHAIN_ONLY+=" overseer_carrier" ;;
+    kqr_check)
+        CHAIN_ONLY+=" who_check qry_rows_check qry_files_check qry_named_check qry_settled_check frame_check"
+        CHAIN_ONLY+=" krf_check ksc_check kdm_check"
+        ;;
+    query_interface_check) CHAIN_ONLY+=" query_walk bus_enum_check classify_walk" ;;
+    *) ;;
+    esac
+done
+
 # chain_wanted NAME: whether the check NAME runs. CHAIN_ONLY names the checks to run, apart by spaces, and every check
 # runs where it is empty. A check that runs in a run of its own goes by the name of its first program
 chain_wanted()
