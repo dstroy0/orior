@@ -4,9 +4,9 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/command_line/pane_commands.c
 //
-// The source compiles here with stand-ins for git, the search, the problems, the plugins, the tests and the builds. Thus
-// no case commits, pulls, pushes or starts a run. A case reads the calls that the commands make, in their order, and
-// the notice of each
+// The source compiles here with stand-ins for git, the search, the problems, the plugins, the tests and the builds.
+// Thus no case commits, pulls, pushes or starts a run. A case reads the calls that the commands make, in their order,
+// and the notice of each
 #include "includes/develop/servers/servers.h"
 #include "includes/program/command_line/command_line.h"
 #include "includes/text/messages/messages.h"
@@ -24,7 +24,8 @@ static char s_calls[512];
 
 static void called(const char *word)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls)})};
+    VerbaLinea line = {s_calls, sizeof(s_calls),
+                       cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls)})};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     (void)mmgr_line_finish(&line);
@@ -102,8 +103,7 @@ static unsigned long long refusal_given(const CliGitChangesCfg *args)
 {
     if (args->text_out != NULL)
     {
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = args->text_out, .src = s_refusal, .cap = CLI_CHANGES_REFUSAL_MAX});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->text_out, .src = s_refusal, .cap = CLI_CHANGES_REFUSAL_MAX});
     }
     return cellul.len(&(CatenaFinitaCfg){.src = s_refusal, .cap = CLI_CHANGES_REFUSAL_MAX});
 }
@@ -212,6 +212,7 @@ static const CliChangesNs s_test_changes = {.commit = commit_given,
                                             .pull = pull_given,
                                             .push = push_given,
                                             .read = read_given,
+                                            .ask = read_given,
                                             .rows = files_given,
                                             .files = files_given,
                                             .row = row_given,
@@ -363,8 +364,8 @@ void test_each_choice_of_the_search_turns_by_its_command_and_a_button_has_the_na
         TEST_ASSERT_EQUAL_INT(1, ran(EMBED_CALL(cli_pane_commands.search, CliPaneCommandsCfg, .which = s_choices[at])));
         TEST_ASSERT_EQUAL_UINT(s_choices[at], s_option);
     }
-    TEST_ASSERT_EQUAL_STRING("commit-push",
-                             EMBED_CALL(cli_pane_commands.changes, CliPaneCommandsCfg, .which = CLI_CHANGES_COMMIT_PUSH));
+    TEST_ASSERT_EQUAL_STRING(
+        "commit-push", EMBED_CALL(cli_pane_commands.changes, CliPaneCommandsCfg, .which = CLI_CHANGES_COMMIT_PUSH));
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_pane_commands.changes, CliPaneCommandsCfg, .which = CLI_CHANGES_FIELD));
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_pane_commands.search, CliPaneCommandsCfg, .which = CLI_SEARCH_FIELD));
     TEST_ASSERT_EQUAL_INT(-1, ran("no-such-command"));

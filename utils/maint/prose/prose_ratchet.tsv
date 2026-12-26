@@ -917,7 +917,6 @@ utils/test/ui/cli/src/code/test_git_graph/test_git_graph.c	3
 utils/test/ui/cli/src/code/test_git_head/test_git_head.c	3
 utils/test/ui/cli/src/code/test_git_lines/test_git_lines.c	3
 utils/test/ui/cli/src/code/test_git_lists/test_git_lists.c	3
-utils/test/ui/cli/src/code/test_git_log/test_git_log.c	3
 utils/test/ui/cli/src/code/test_git_run/test_git_run.c	5
 utils/test/ui/cli/src/code/test_prints/test_prints.c	2
 utils/test/ui/cli/src/code/test_purpose/test_purpose.c	1

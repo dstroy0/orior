@@ -4,11 +4,8 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/git_log.c
 //
-// Its cases come from the first suite test_git.
-//
-// test_git.c: a clone is named as git names it, a partly staged file commits that part alone, a branch is made,
-// switched to, renamed, merged and deleted, a merged branch has its own column and joins where it began, a repository
-// owns the deepest folder that contains a path, and each status has one character
+// Each case makes its own repository of two commits in a folder of the case. The pane lists them at once, or through
+// a worker and a later step
 #include "includes/develop/editor/document.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/code/git_internal.h"
@@ -76,4 +73,51 @@ void test_the_log_pane_lists_the_repository_and_its_graph_once_relisted(void)
     TEST_ASSERT_EQUAL_UINT(1u, count);
     CLI_TEST_ASSERT_CONTAINS(": ", repo);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(2u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
+}
+
+// the steps of the pane at `now_ms` run until one puts a read of a worker in place, for 20 seconds at most
+static int step_placed(unsigned long long now_ms)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int placed = 0;
+    while (!placed && (clock_milliseconds() < until))
+    {
+        placed = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = now_ms, .on = 1);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return placed;
+}
+
+void test_a_graph_asked_for_comes_in_a_later_step(void)
+{
+    EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = NULL);
+    two_commits_made("log_asked", "one\n", "two\n");
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
+    EMBED_CALL(cli_git_log.ask, CliGitLogCfg, .root = s_root);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 1ULL, .on = 1));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
+    TEST_ASSERT_TRUE(step_placed(1ULL));
+    TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 2ULL, .on = 1));
+    // with no tree the list empties at once
+    EMBED_CALL(cli_git_log.ask, CliGitLogCfg, .root = NULL);
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
+}
+
+void test_a_query_typed_while_a_worker_reads_lists_what_it_finds(void)
+{
+    two_commits_made("log_typed", "one\n", "two\n");
+    EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = s_root);
+    EMBED_CALL(cli_git_log.ask, CliGitLogCfg, .root = s_root);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 1000ULL, .on = 1));
+    EMBED_CALL(cli_git_log.type, CliGitLogCfg, .text = "second", .size = 6ULL, .now_ms = 1000ULL);
+    // the clock of the rest starts nothing while the worker reads, whose end wakes the window
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_git_log.deadline_ms, CliGitLogCfg, .at = 0u));
+    TEST_ASSERT_TRUE(step_placed(1000ULL + CLI_GIT_LOG_REST_MS));
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .root = s_root));
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        (void)EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = "Backspace", .now_ms = 2000ULL);
+    }
+    EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = NULL);
 }

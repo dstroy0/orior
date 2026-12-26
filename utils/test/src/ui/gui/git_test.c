@@ -118,6 +118,19 @@ static int second_is(const CliGitLogRow *row, const char *text)
            (memor.cmp(&(MemoriaCfg){.src = row->second, .other = text, .bytes = row->second_length}) == 0);
 }
 
+// the steps of the pane at `now_ms` run until one puts a read of a worker in place, for 20 seconds at most
+static int step_placed(const char *root, unsigned long long now_ms)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int placed = 0;
+    while (!placed && (clock_milliseconds() < until))
+    {
+        placed = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = root, .now_ms = now_ms, .on = 1);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return placed;
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -158,6 +171,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 0u, "nothing is listed before the pane shows");
     cli_check(!EMBED_CALL(cli_git_log.authors, CliGitLogCfg, .at = 0u), "authors are off until turned on");
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = s_root);
+    cli_check(step_placed(s_root, 1ULL), "a worker reads the graph as the pane shows");
     cli_check(EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 3u,
               "the pane displayed lists the branch's row and a row a commit");
     CliGitLogRow row;
@@ -217,8 +231,7 @@ int program_main(int word_count, char **words)
               "a step inside the rest reads nothing");
     cli_check(!EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 1300ULL, .on = 0),
               "a step while the pane is out of sight reads nothing");
-    cli_check(EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 1300ULL, .on = 1),
-              "the step at the rest's end searches the history");
+    cli_check(step_placed(s_root, 1300ULL), "the step at the rest's end searches the history");
     cli_check((EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 2u) &&
                   row_is(0u, CLI_GIT_LOG_ROW_BRANCH, branch, &row) && second_is(&row, "1 commit found") &&
                   row_is(1u, CLI_GIT_LOG_ROW_COMMIT, "second commit", &row),
@@ -229,35 +242,32 @@ int program_main(int word_count, char **words)
                   "Backspace erases a character");
     }
     cli_check(EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = "Enter", .now_ms = 2000ULL) &&
-                  EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 2000ULL, .on = 1) &&
-                  (EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 5u),
+                  step_placed(s_root, 2000ULL) && (EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 5u),
               "the query erased and Enter pressed lists the graph again without the rest, the first commit's files "
               "located");
     cli_check(!EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = "Tab", .now_ms = 2000ULL),
               "another key goes elsewhere");
 
     EMBED_CALL(cli_git_log.authors_set, CliGitLogCfg, .on = 1, .now_ms = 3000ULL);
-    cli_check(EMBED_CALL(cli_git_log.authors, CliGitLogCfg, .at = 0u) &&
-                  EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 3000ULL, .on = 1) &&
+    cli_check(EMBED_CALL(cli_git_log.authors, CliGitLogCfg, .at = 0u) && step_placed(s_root, 3000ULL) &&
                   row_is(1u, CLI_GIT_LOG_ROW_COMMIT, "second commit", &row) && second_is(&row, "Check"),
               "authors turned on reads the graph again and shows each commit's author");
     EMBED_CALL(cli_git_log.type, CliGitLogCfg, .text = "check", .size = 5ULL, .now_ms = 4000ULL);
-    cli_check(
-        EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 4000ULL + CLI_GIT_LOG_REST_MS, .on = 1) &&
-            (EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 5u) &&
-            row_is(0u, CLI_GIT_LOG_ROW_BRANCH, branch, &row) && second_is(&row, "2 commits found"),
-        "a query searches the authors while they show");
+    cli_check(step_placed(s_root, 4000ULL + CLI_GIT_LOG_REST_MS) &&
+                  (EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 5u) &&
+                  row_is(0u, CLI_GIT_LOG_ROW_BRANCH, branch, &row) && second_is(&row, "2 commits found"),
+              "a query searches the authors while they show");
     EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = "Backspace", .now_ms = 5000ULL);
     for (unsigned int erased = 0u; erased < 4u; erased += 1u)
     {
         EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = "Backspace", .now_ms = 5000ULL);
     }
     EMBED_CALL(cli_git_log.authors_set, CliGitLogCfg, .on = 0, .now_ms = 5000ULL);
-    cli_check(EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 5000ULL, .on = 1) &&
-                  row_is(1u, CLI_GIT_LOG_ROW_COMMIT, "second commit", &row) && (row.second_length == 0ULL),
+    cli_check(step_placed(s_root, 5000ULL) && row_is(1u, CLI_GIT_LOG_ROW_COMMIT, "second commit", &row) &&
+                  (row.second_length == 0ULL),
               "authors turned off hides the authors");
     EMBED_CALL(cli_git_log.stale, CliGitLogCfg, .at = 0u);
-    cli_check(EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 5001ULL, .on = 1) &&
+    cli_check(step_placed(s_root, 5001ULL) &&
                   !EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = s_root, .now_ms = 5002ULL, .on = 1),
               "the graph marked stale is read again once");
     unsigned int repos = 0u;

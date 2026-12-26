@@ -148,6 +148,19 @@ static void file_written(const char *root, const char *relative, const char *tex
               relative);
 }
 
+// the steps of the pane run until one puts a read of a worker in place, for 20 seconds at most
+static int step_placed(const char *root)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int placed = 0;
+    while (!placed && (clock_milliseconds() < until))
+    {
+        placed = EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = root, .on = 1);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return placed;
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -186,6 +199,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_VIEW, .root = s_root);
     cli_check(EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 0u, "the view's change reads no changes");
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = s_root);
+    cli_check(step_placed(s_root), "a worker reads the changes as the pane shows");
     cli_check(EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 2u,
               "the pane displayed reads the two files not yet tracked as rows");
     CliChangedRow fresh;

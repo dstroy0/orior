@@ -128,6 +128,7 @@
     "changes.none": "There are no changes since the last commit.",
     "changes.pulled": "Pulled.",
     "changes.pushed": "Pushed.",
+    "changes.reading": "Reading the changes",
     "changes.rolled-file-back-last": "Rolled {taken} file back to the last commit.",
     "changes.rolled-files-back-last": "Rolled {taken} files back to the last commit.",
     "checkers-read.ruff-fix": "Apply the Ruff fix",

@@ -82,7 +82,7 @@ static int pane_commit(const CliViewCommandsCfg *args, unsigned int which)
 static int pane_refresh(const CliViewCommandsCfg *args, unsigned int which)
 {
     (void)which;
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
+    EMBED_CALL(cli_changes.ask, CliGitChangesCfg, .root = args->root);
     return 1;
 }
 

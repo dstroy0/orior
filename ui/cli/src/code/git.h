@@ -296,8 +296,12 @@ typedef struct CliGitChangesCfg CliGitChangesCfg;
 void cli_changes_begin(const CliGitChangesCfg *args);
 // the changes marked stale, from any thread
 void cli_changes_stale(const CliGitChangesCfg *args);
-// while the pane is `on`, the changes read again where the watch marked them stale since their last read. The return is
-// 1 where it did
+// The changes of the tree at `root` asked for. A worker reads them, and a step of the pane puts them in place
+void cli_changes_ask(const CliGitChangesCfg *args);
+// 1 from the ask of a caller until the changes are in place
+int cli_changes_reading(const CliGitChangesCfg *args);
+// The changes that a worker read put in place, and the return is then 1. While the pane is `on`, the step also gives
+// the next read to a worker. It does so where a caller asked for it, or the watch marked the changes stale
 int cli_changes_step(const CliGitChangesCfg *args);
 // the changes of the tree at `root` read again, for every repository of it, with how far the branch is from the remote
 // that it follows. The next commit takes each file, unless the reader left it out before. The call reads none where
@@ -376,6 +380,8 @@ typedef struct
     void (*begin)(const CliGitChangesCfg *args);
     void (*stale)(const CliGitChangesCfg *args);
     int (*step)(const CliGitChangesCfg *args);
+    void (*ask)(const CliGitChangesCfg *args);
+    int (*reading)(const CliGitChangesCfg *args);
     void (*read)(const CliGitChangesCfg *args);
     unsigned int (*rows)(const CliGitChangesCfg *args);
     unsigned int (*files)(const CliGitChangesCfg *args);
@@ -395,12 +401,14 @@ typedef struct
     int (*push)(const CliGitChangesCfg *args);
     int (*rollback)(const CliGitChangesCfg *args);
 } CliChangesNs;
-EMBED_TABLE_LAYOUT(CliChangesNs, begin, stale, step, read, rows, files, row, toggle, open, taken, take_all, menu, type,
-                   key, message, commit, refusal, sync, pull, push, rollback);
+EMBED_TABLE_LAYOUT(CliChangesNs, begin, stale, step, ask, reading, read, rows, files, row, toggle, open, taken,
+                   take_all, menu, type, key, message, commit, refusal, sync, pull, push, rollback);
 EMBED_TABLE_STORAGE CliChangesNs cli_changes EMBED_UNUSED = {
     .begin = cli_changes_begin,
     .stale = cli_changes_stale,
     .step = cli_changes_step,
+    .ask = cli_changes_ask,
+    .reading = cli_changes_reading,
     .read = cli_changes_read,
     .rows = cli_changes_rows,
     .files = cli_changes_files,
@@ -527,8 +535,11 @@ unsigned long long cli_git_log_query(const CliGitLogCfg *args);
 const char *cli_git_log_repo(const CliGitLogCfg *args);
 // the repositories, the branch and the graph of the tree at `root`, read now, as the pane shows
 void cli_git_log_relist(const CliGitLogCfg *args);
-// the step at `now_ms` while the pane is `on`. The call reads the graph again where the rest of the query passed, or
-// the watch marked it stale. The return is 1 where it did
+// The graph of the tree asked for. A worker reads it, and a step of the pane puts it in place
+void cli_git_log_ask(const CliGitLogCfg *args);
+// The graph that a worker read put in place, and the return is then 1. While the pane is `on`, the step at `now_ms`
+// also gives the next read to a worker. It does so where a caller asked for it, the rest of the query passed, or the
+// watch marked the graph stale
 int cli_git_log_step(const CliGitLogCfg *args);
 // when the rest passes. The return is 0 where no change waits
 unsigned long long cli_git_log_deadline_ms(const CliGitLogCfg *args);
@@ -581,6 +592,7 @@ typedef struct
     unsigned long long (*query)(const CliGitLogCfg *args);
     const char *(*repo)(const CliGitLogCfg *args);
     void (*relist)(const CliGitLogCfg *args);
+    void (*ask)(const CliGitLogCfg *args);
     int (*step)(const CliGitLogCfg *args);
     unsigned long long (*deadline_ms)(const CliGitLogCfg *args);
     void (*stale)(const CliGitLogCfg *args);
@@ -592,8 +604,8 @@ typedef struct
     int (*message)(const CliGitLogCfg *args);
     int (*menu)(const CliGitLogCfg *args);
 } CliGitLogNs;
-EMBED_TABLE_LAYOUT(CliGitLogNs, begin, type, key, option, authors_set, authors, query, repo, relist, step, deadline_ms,
-                   stale, rows, row, ref, toggle, toggle_id, message, menu);
+EMBED_TABLE_LAYOUT(CliGitLogNs, begin, type, key, option, authors_set, authors, query, repo, relist, ask, step,
+                   deadline_ms, stale, rows, row, ref, toggle, toggle_id, message, menu);
 EMBED_TABLE_STORAGE CliGitLogNs cli_git_log EMBED_UNUSED = {
     .begin = cli_git_log_begin,
     .type = cli_git_log_type,
@@ -604,6 +616,7 @@ EMBED_TABLE_STORAGE CliGitLogNs cli_git_log EMBED_UNUSED = {
     .query = cli_git_log_query,
     .repo = cli_git_log_repo,
     .relist = cli_git_log_relist,
+    .ask = cli_git_log_ask,
     .step = cli_git_log_step,
     .deadline_ms = cli_git_log_deadline_ms,
     .stale = cli_git_log_stale,

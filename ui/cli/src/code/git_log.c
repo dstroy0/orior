@@ -16,6 +16,7 @@
 #include "../../../../includes/text/messages/messages.h"
 #include "embed_types.h"
 #include "git.h"
+#include "git_work.h"
 
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/program/command_line/commands.h"
@@ -96,6 +97,20 @@ static JobRing s_log_jobs = JOB_RING_INIT(s_log_jobs);
 static void (*s_woken)(void);
 static embed_atomic_u32 s_stale;
 
+// The read of the graph that a worker runs: the tree, the query, and a record of the pane for its list alone. `whole`
+// is 1 where the cells met the list. `asked` is 1 where a caller asked for a read that no worker has yet
+typedef struct
+{
+    CliGitWork work;
+    char root[PATH_MAX_LEN];
+    char query[CLI_GIT_LOG_QUERY_MAX];
+    GitLog log;
+    int whole;
+    int asked;
+} GitLogRead;
+
+static GitLogRead s_read;
+
 // the place of the record of the opened commit `at` in the records' cell, and of the file `at`'s record in a commit's
 // cell. Also the place of the repository `at`'s record in the repositories' cell. Last, the place of the commit `at`'s
 // record, and of the stroke `at`, in the graph's cell, with the strokes after every commit
@@ -119,6 +134,8 @@ typedef struct
     const char *root;
     unsigned long long now_ms;
     unsigned long long id;
+    GitLog *log;
+    const char *query;
 } GitLogCtx;
 
 // the first sixteen hexadecimal digits of the id `text` as a number
@@ -428,8 +445,7 @@ EMBED_INLINE void opened_found(const GitLogCtx *args)
 // the days' cell given back, and the label and the count emptied
 EMBED_INLINE void listing_released(const GitLogCtx *args)
 {
-    (void)args;
-    GitLog *const log = &s_log;
+    GitLog *const log = args->log;
     if (log->days != NULL)
     {
         (void)g_platform_guard->movable_buf_release(log->days, g_git_log_owner);
@@ -444,8 +460,7 @@ EMBED_INLINE void listing_released(const GitLogCtx *args)
 // the repositories' and the graph's cells given back, none listed
 EMBED_INLINE void lists_released(const GitLogCtx *args)
 {
-    (void)args;
-    GitLog *const log = &s_log;
+    GitLog *const log = args->log;
     if (log->repositories_cell != NULL)
     {
         (void)g_platform_guard->movable_buf_release(log->repositories_cell, g_git_log_owner);
@@ -466,7 +481,7 @@ EMBED_INLINE void lists_released(const GitLogCtx *args)
 // meet them
 EMBED_INLINE int lists_stored(const GitLogCtx *args)
 {
-    GitLog *const log = &s_log;
+    GitLog *const log = args->log;
     const CliRepositories *const repositories = (const CliRepositories *)(const void *)args->text;
     const CliGraph *const graph = (const CliGraph *)(const void *)args->out;
     const unsigned long long repositories_bytes = GIT_LOG_REPOSITORY_AT(repositories->count);
@@ -479,7 +494,7 @@ EMBED_INLINE int lists_stored(const GitLogCtx *args)
     if (((repositories->count != 0u) && (log->repositories_cell == NULL)) ||
         ((graph->count != 0u) && (log->graph_cell == NULL)))
     {
-        EMBED_CALL(lists_released, GitLogCtx, .at = 0u);
+        EMBED_CALL(lists_released, GitLogCtx, .log = log);
         return 0;
     }
     if (log->repositories_cell != NULL)
@@ -503,14 +518,15 @@ EMBED_INLINE int lists_stored(const GitLogCtx *args)
     return 1;
 }
 
-// the list read for the tree at `root`. The call reads the repositories and the graph anew, and the list's texts. It
-// writes the label `name: branch` and the commits' count in the pane's bytes, and each commit's day in a movable cell
-// with their size. It finds every opened commit again, and indexes the rows. 1, or 0 where the cells cannot meet it
+// The list read for the tree at `root` into the record `log`, whose chosen repository and authors setting it takes. The
+// call reads the repositories and the graph of `query` anew, and the list's texts. It writes the label `name: branch`
+// and the commits' count in the bytes of the record, and each commit's day in a movable cell with their size. 1, or 0
+// where the cells cannot meet it. It touches that record alone, and thus runs on a worker
 EMBED_INLINE int listing_read(const GitLogCtx *args)
 {
-    GitLog *const log = &s_log;
-    EMBED_CALL(listing_released, GitLogCtx, .at = 0u);
-    EMBED_CALL(lists_released, GitLogCtx, .at = 0u);
+    GitLog *const log = args->log;
+    EMBED_CALL(listing_released, GitLogCtx, .log = log);
+    EMBED_CALL(lists_released, GitLogCtx, .log = log);
     // the lists' texts stay between the frames, and the call releases them before each list. The call reads the lists
     // into cells of the list alone, then writes them into their movable cells
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &log->repositories_text);
@@ -554,11 +570,8 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     graph->count = 0u;
     graph->strokes = 0u;
     graph->text = log->graph_text;
-    // the query copied out of the typed text's cell for git
-    char query[CLI_GIT_LOG_QUERY_MAX];
-    (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &log->query, .dst = query, .capacity = sizeof(query));
-    EMBED_CALL(cli_git_root_query.graph, CliGitRootQueryCfg, .root = root, .query = query, .authors = log->authors,
-               .found_graph_pointer = graph);
+    EMBED_CALL(cli_git_root_query.graph, CliGitRootQueryCfg, .root = root, .query = args->query,
+               .authors = log->authors, .found_graph_pointer = graph);
     log->graph_text = graph->text;
     g_platform_guard->buf_release(root, g_git_log_owner);
     // the listing's texts: the label `name: branch`, the commits' count, and each commit's day, sized to them
@@ -580,14 +593,14 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     char *const days = (commits != 0u) ? g_platform_guard->temporary_buf_alloc(days_bytes, g_git_log_owner) : NULL;
     log->days = (commits != 0u) ? g_platform_guard->movable_buf_alloc(days_bytes, g_git_log_owner) : NULL;
     const int stored = ((commits == 0u) || ((days != NULL) && (log->days != NULL))) &&
-                       EMBED_CALL(lists_stored, GitLogCtx, .text = (const char *)(const void *)repositories,
+                       EMBED_CALL(lists_stored, GitLogCtx, .log = log, .text = (const char *)(const void *)repositories,
                                   .out = (char *)(void *)graph);
     if (!stored)
     {
         g_platform_guard->buf_release(days, g_git_log_owner);
         g_platform_guard->buf_release(graph, g_git_log_owner);
         g_platform_guard->buf_release(repositories, g_git_log_owner);
-        EMBED_CALL(listing_released, GitLogCtx, .at = 0u);
+        EMBED_CALL(listing_released, GitLogCtx, .log = log);
         return 0;
     }
     VerbaLinea label = {log->label, sizeof(log->label), 0ULL};
@@ -600,7 +613,7 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     log->label_length = mmgr_line_finish(&label) ? label.at : 0ULL;
     VerbaLinea count = {log->count, sizeof(log->count), 0ULL};
     const unsigned long long counted = commits;
-    const int found = log->query.length != 0ULL;
+    const int found = args->query[0] != '\0';
     command_line_message_put(&(MessageCfg){.id = (commits == 1u)
                                                      ? (found ? "git-log.commit-found" : "git-log.commit-displayed")
                                                      : (found ? "git-log.commits-found" : "git-log.commits-displayed"),
@@ -622,30 +635,80 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     }
     g_platform_guard->buf_release(graph, g_git_log_owner);
     g_platform_guard->buf_release(repositories, g_git_log_owner);
-    log->listed = 1;
-    EMBED_CALL(opened_found, GitLogCtx, .at = 0u);
-    EMBED_CALL(rows_index, GitLogCtx, .at = 0u);
     return 1;
 }
 
-// the graph listed anew for the tree at `root`, with the stale mark cleared and the rest ended. Where there is no tree,
-// or the call cannot read the list, it releases the list's cells. They are the texts, the repositories, the graph and
-// every opened commit's files. No rows stay in place
-EMBED_INLINE void list(const GitLogCtx *args)
+// the cells and the texts of the list of `log` given back, none listed
+static void list_dropped(GitLog *log)
 {
-    GitLog *const log = &s_log;
-    EMBED_ATOMIC_STORE(&s_stale, 0u);
-    log->waits = 0;
-    log->listed = 0;
-    log->rows = 0u;
-    if ((args->root != NULL) && EMBED_CALL(listing_read, GitLogCtx, .root = args->root))
-    {
-        return;
-    }
-    EMBED_CALL(listing_released, GitLogCtx, .at = 0u);
-    EMBED_CALL(lists_released, GitLogCtx, .at = 0u);
+    EMBED_CALL(listing_released, GitLogCtx, .log = log);
+    EMBED_CALL(lists_released, GitLogCtx, .log = log);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &log->repositories_text);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &log->graph_text);
+}
+
+// the list of the read at `context` read from git, on a worker or in the job of the caller
+static void list_gathered(void *context)
+{
+    // Explicit cast reads the context as the read that the work names
+    GitLogRead *const read = (GitLogRead *)context;
+    read->whole = EMBED_CALL(listing_read, GitLogCtx, .log = &read->log, .root = read->root, .query = read->query);
+}
+
+// the read made ready for the tree at `root`, with the query and the choices of the pane as they are now. The stale
+// mark and the rest end
+static void list_prepared(const char *root)
+{
+    EMBED_ATOMIC_STORE(&s_stale, 0u);
+    s_log.waits = 0;
+    s_read.asked = 0;
+    VerbaLinea line = {s_read.root, sizeof(s_read.root), 0ULL};
+    mmgr_line_put(&line, root);
+    (void)mmgr_line_finish(&line);
+    // the query copied out of the typed text's cell for git
+    s_read.query[0] = '\0';
+    (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_log.query, .dst = s_read.query,
+                     .capacity = sizeof(s_read.query));
+    s_read.log.authors = s_log.authors;
+    s_read.log.chosen = s_log.chosen;
+    s_read.work.run = list_gathered;
+    s_read.work.context = &s_read;
+    s_read.work.woken = s_woken;
+}
+
+// The list of the read put in the place of the list of the pane. The call finds every opened commit again, and indexes
+// the rows. Where the read is not whole, the pane lists nothing. It then releases the cells of every opened commit too
+static void list_placed(void)
+{
+    GitLog *const log = &s_log;
+    GitLog *const read = &s_read.log;
+    log->listed = 0;
+    log->rows = 0u;
+    list_dropped(log);
+    if (s_read.whole)
+    {
+        // the pane has the cells and the texts now, and the read has none
+        log->repositories_cell = read->repositories_cell;
+        log->repositories = read->repositories;
+        log->repositories_text = read->repositories_text;
+        log->chosen = read->chosen;
+        log->graph_cell = read->graph_cell;
+        log->commits = read->commits;
+        log->strokes = read->strokes;
+        log->graph_text = read->graph_text;
+        log->days = read->days;
+        memor.cpy(&(MemoriaCfg){.dst = log->label, .src = read->label, .bytes = sizeof(log->label)});
+        log->label_length = read->label_length;
+        memor.cpy(&(MemoriaCfg){.dst = log->count, .src = read->count, .bytes = sizeof(log->count)});
+        log->count_length = read->count_length;
+        memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = sizeof(*read)});
+        s_read.whole = 0;
+        log->listed = 1;
+        EMBED_CALL(opened_found, GitLogCtx, .at = 0u);
+        EMBED_CALL(rows_index, GitLogCtx, .at = 0u);
+        return;
+    }
+    list_dropped(read);
     for (unsigned int at = 0u; at < log->opens; at += 1u)
     {
         GitLogOpened record;
@@ -664,6 +727,29 @@ EMBED_INLINE void list(const GitLogCtx *args)
     log->opens = 0u;
     log->listed = 0;
     log->rows = 0u;
+}
+
+// The graph listed anew for the tree at `root` before the call returns, or no list where `root` is NULL. A read that a
+// worker has is older than this one
+EMBED_INLINE void list(const GitLogCtx *args)
+{
+    if (cli_git_work_waited(&s_read.work))
+    {
+        list_dropped(&s_read.log);
+    }
+    s_read.whole = 0;
+    if (args->root != NULL)
+    {
+        list_prepared(args->root);
+        list_gathered(&s_read);
+    }
+    else
+    {
+        EMBED_ATOMIC_STORE(&s_stale, 0u);
+        s_log.waits = 0;
+        s_read.asked = 0;
+    }
+    list_placed();
 }
 
 // a change to the query or the settings at `now_ms`: the rest begins
@@ -773,7 +859,7 @@ static void cli_git_log_option_run(const CliGitLogCfg *args)
         return;
     }
     s_log.chosen = (s_log.chosen + 1u < s_log.repositories) ? s_log.chosen + 1u : 0u;
-    EMBED_CALL(list, GitLogCtx, .root = args->root);
+    s_read.asked = 1;
 }
 
 // One cli_git_log_option as a job: what the caller asks
@@ -792,6 +878,10 @@ void cli_git_log_option(const CliGitLogCfg *args)
 {
     CliGitLogOptionJob job = {args};
     job_ring_run(&s_log_jobs, cli_git_log_option_job, &job);
+    if (s_woken != NULL)
+    {
+        s_woken();
+    }
 }
 
 static void cli_git_log_authors_set_run(const CliGitLogCfg *args)
@@ -933,19 +1023,65 @@ void cli_git_log_relist(const CliGitLogCfg *args)
     job_ring_run(&s_log_jobs, cli_git_log_relist_job, &job);
 }
 
+// the job of cli_git_log_ask. With no tree there is nothing to wait for, and the list empties at once
+static void cli_git_log_ask_job(void *context)
+{
+    const CliGitLogRelistJob *const job = context;
+    if (job->args->root == NULL)
+    {
+        cli_git_log_relist_run(job->args);
+        return;
+    }
+    s_read.asked = 1;
+}
+
+void cli_git_log_ask(const CliGitLogCfg *args)
+{
+    CliGitLogRelistJob job = {args};
+    job_ring_run(&s_log_jobs, cli_git_log_ask_job, &job);
+    if (s_woken != NULL)
+    {
+        s_woken();
+    }
+}
+
 static int cli_git_log_step_run(const CliGitLogCfg *args)
 {
-    if (!args->on)
+    int placed = 0;
+    if (cli_git_work_ended(&s_read.work))
     {
-        return 0;
+        // a list goes in place where the window has its tree still, and the reader asked for no other one since
+        placed = (args->root != NULL) && !s_log.waits && !s_read.asked &&
+                 cellul.eq(&(CatenaFinitaCfg){.src = args->root, .other = s_read.root, .cap = PATH_MAX_LEN});
+        if (placed)
+        {
+            list_placed();
+        }
+        else
+        {
+            list_dropped(&s_read.log);
+        }
+    }
+    if (!args->on || s_read.work.going)
+    {
+        return placed;
     }
     const int stale = (EMBED_ATOMIC_EXCHANGE_32(&s_stale, 0u) != 0u) && s_log.listed;
-    if (stale || (s_log.waits && (args->now_ms - s_log.changed_ms >= CLI_GIT_LOG_REST_MS)))
+    const int rested = s_log.waits && (args->now_ms - s_log.changed_ms >= CLI_GIT_LOG_REST_MS);
+    if (!stale && !rested && !s_read.asked)
     {
-        EMBED_CALL(list, GitLogCtx, .root = args->root);
-        return 1;
+        return placed;
     }
-    return 0;
+    if (args->root != NULL)
+    {
+        list_prepared(args->root);
+        if (cli_git_work_begin(&s_read.work))
+        {
+            return placed;
+        }
+    }
+    EMBED_CALL(list, GitLogCtx, .root = args->root);
+    return 1;
 }
 
 // One cli_git_log_step as a job: what the caller asks, and what the job gives back
@@ -971,7 +1107,8 @@ int cli_git_log_step(const CliGitLogCfg *args)
 static unsigned long long cli_git_log_deadline_ms_run(const CliGitLogCfg *args)
 {
     (void)args;
-    return s_log.waits ? s_log.changed_ms + CLI_GIT_LOG_REST_MS : 0ULL;
+    // the end of a read wakes the window, and the rest that passed in its course needs no clock
+    return (s_log.waits && !s_read.work.going) ? s_log.changed_ms + CLI_GIT_LOG_REST_MS : 0ULL;
 }
 
 // One cli_git_log_deadline_ms as a job: what the caller asks, and what the job gives back

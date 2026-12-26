@@ -23,6 +23,7 @@
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "git.h"
+#include "git_work.h"
 
 #include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/develop/editor/view.h"
@@ -127,6 +128,21 @@ static Changes s_changes;
 static JobRing s_changes_jobs = JOB_RING_INIT(s_changes_jobs);
 static void (*s_woken)(void);
 static embed_atomic_u32 s_stale;
+
+// The read of the changes that a worker runs. It has the tree, the files that differ, and how far the branch is from
+// the remote that it follows. `asked` is 1 where a caller asked for a read that no worker has yet
+typedef struct
+{
+    CliGitWork work;
+    char root[PATH_MAX_LEN];
+    CliChangedList found;
+    int followed;
+    unsigned int ahead;
+    unsigned int behind;
+    int asked;
+} ChangesRead;
+
+static ChangesRead s_read;
 
 typedef struct
 {
@@ -891,14 +907,106 @@ void cli_changes_stale(const CliGitChangesCfg *args)
     }
 }
 
+// the texts of the read `read` given back, with no file in it
+static void changes_dropped(ChangesRead *read)
+{
+    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &read->found.text);
+    read->found.text.located = 1;
+    read->found.count = 0u;
+}
+
+// the files that git lists as changed for the read at `context`, and how far its branch is from the remote. It touches
+// the record of the read alone, and thus runs on a worker
+static void changes_gathered(void *context)
+{
+    // Explicit cast reads the context as the read that the work names
+    ChangesRead *const read = (ChangesRead *)context;
+    read->found.text.located = 1;
+    EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = read->root, .named = 0,
+               .found_changed_list_pointer = &read->found);
+    read->followed = EMBED_CALL(cli_git_root_ahead.ahead_behind, CliGitRootAheadCfg, .root = read->root,
+                                .ahead = &read->ahead, .behind = &read->behind);
+}
+
+// the read made ready for the tree at `root`
+static void changes_prepared(const char *root)
+{
+    VerbaLinea line = {s_read.root, sizeof(s_read.root), 0ULL};
+    mmgr_line_put(&line, root);
+    (void)mmgr_line_finish(&line);
+    s_read.asked = 0;
+    s_read.work.run = changes_gathered;
+    s_read.work.context = &s_read;
+    s_read.work.woken = s_woken;
+}
+
+// the read put in the place of the list, with the choices that the reader made before
+static void changes_placed(void)
+{
+    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_changed.text);
+    memor.cpy(&(MemoriaCfg){.dst = s_changed.item,
+                            .src = s_read.found.item,
+                            .bytes = (unsigned long long)s_read.found.count * sizeof(s_changed.item[0])});
+    s_changed.count = s_read.found.count;
+    s_changed.text = s_read.found.text;
+    s_read.found.text = (CliGitText){.located = 1};
+    s_read.found.count = 0u;
+    s_changes.listed = 1;
+    s_changes.taken = 0u;
+    // a byte for each file, 1 where the file was out before this read. The paths out that are no longer in the list go
+    // as the choice settles
+    s_changes.out_located = (s_changed.count != 0u) && cell_taken(&s_changes.out, CLI_GIT_CHANGED);
+    for (unsigned int at = 0u; s_changes.out_located && (at < s_changed.count); at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
+        // a byte carries 0 or 1: whether a line or a file stays out of the commit
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = s_changes.out,
+            .offset = (unsigned long long)(at),
+            .src = &(unsigned char){(unsigned char)(EMBED_CALL(left_has, ChangesCtx, .path = path))},
+            .bytes = 1ULL});
+    }
+    EMBED_CALL(choice_settled, ChangesCtx, .size = 0ULL);
+    EMBED_CALL(parts_matched, ChangesCtx, .root = s_read.root);
+    EMBED_CALL(rows_settled, ChangesCtx, .size = 0ULL);
+    s_changes.followed = s_read.followed;
+    s_changes.ahead = s_read.followed ? s_read.ahead : 0u;
+    s_changes.behind = s_read.followed ? s_read.behind : 0u;
+}
+
 static int cli_changes_step_run(const CliGitChangesCfg *args)
 {
-    if (!args->on || (EMBED_ATOMIC_EXCHANGE_32(&s_stale, 0u) == 0u) || !s_changes.listed)
+    int placed = 0;
+    if (cli_git_work_ended(&s_read.work))
     {
-        return 0;
+        placed = (args->root != NULL) &&
+                 cellul.eq(&(CatenaFinitaCfg){.src = args->root, .other = s_read.root, .cap = PATH_MAX_LEN});
+        if (placed)
+        {
+            changes_placed();
+        }
+        else
+        {
+            // the window opened another tree since
+            changes_dropped(&s_read);
+        }
     }
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
-    return 1;
+    if (!args->on || s_read.work.going)
+    {
+        return placed;
+    }
+    const int stale = (EMBED_ATOMIC_EXCHANGE_32(&s_stale, 0u) != 0u) && s_changes.listed;
+    if ((stale || s_read.asked) && (args->root != NULL))
+    {
+        changes_prepared(args->root);
+        if (!cli_git_work_begin(&s_read.work))
+        {
+            EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
+            placed = 1;
+        }
+    }
+    return placed;
 }
 
 // One cli_changes_step as a job: what the caller asks, and what the job gives back
@@ -923,49 +1031,31 @@ int cli_changes_step(const CliGitChangesCfg *args)
 
 static void cli_changes_read_run(const CliGitChangesCfg *args)
 {
-    // the list's texts are between the window's frames
+    // a read that a worker has is older than this one
+    if (cli_git_work_waited(&s_read.work))
+    {
+        changes_dropped(&s_read);
+    }
+    if (args->root != NULL)
+    {
+        changes_prepared(args->root);
+        changes_gathered(&s_read);
+        changes_placed();
+        return;
+    }
+    s_read.asked = 0;
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_changed.text);
     s_changed.text.located = 1;
     s_changed.count = 0u;
     s_changes.out_located = 0;
     s_changes.taken = 0u;
-    s_changes.listed = args->root != NULL;
-    if (args->root == NULL)
-    {
-        s_changes.lefts = 0u;
-        s_changes.followed = 0;
-        s_changes.ahead = 0u;
-        s_changes.behind = 0u;
-        EMBED_CALL(parts_released, ChangesCtx, .size = 0ULL);
-        EMBED_CALL(rows_settled, ChangesCtx, .size = 0ULL);
-        return;
-    }
-    EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = args->root, .named = 0,
-               .found_changed_list_pointer = &s_changed);
-    // a byte for each file, 1 where the file was out before this read. The paths out that are no longer in the list go
-    // as the choice settles
-    s_changes.out_located = (s_changed.count != 0u) && cell_taken(&s_changes.out, CLI_GIT_CHANGED);
-    for (unsigned int at = 0u; s_changes.out_located && (at < s_changed.count); at += 1u)
-    {
-        char path[PATH_MAX_LEN];
-        (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
-        // a byte carries 0 or 1: whether a line or a file stays out of the commit
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_changes.out,
-            .offset = (unsigned long long)(at),
-            .src = &(unsigned char){(unsigned char)(EMBED_CALL(left_has, ChangesCtx, .path = path))},
-            .bytes = 1ULL});
-    }
-    EMBED_CALL(choice_settled, ChangesCtx, .size = 0ULL);
-    EMBED_CALL(parts_matched, ChangesCtx, .root = args->root);
+    s_changes.listed = 0;
+    s_changes.lefts = 0u;
+    s_changes.followed = 0;
+    s_changes.ahead = 0u;
+    s_changes.behind = 0u;
+    EMBED_CALL(parts_released, ChangesCtx, .size = 0ULL);
     EMBED_CALL(rows_settled, ChangesCtx, .size = 0ULL);
-    s_changes.followed = EMBED_CALL(cli_git_root_ahead.ahead_behind, CliGitRootAheadCfg, .root = args->root,
-                                    .ahead = &s_changes.ahead, .behind = &s_changes.behind);
-    if (!s_changes.followed)
-    {
-        s_changes.ahead = 0u;
-        s_changes.behind = 0u;
-    }
 }
 
 // One cli_changes_read as a job: what the caller asks
@@ -984,6 +1074,43 @@ void cli_changes_read(const CliGitChangesCfg *args)
 {
     CliChangesReadJob job = {args};
     job_ring_run(&s_changes_jobs, cli_changes_read_job, &job);
+}
+
+// the job of cli_changes_ask. With no tree there is nothing to wait for, and the list empties at once
+static void cli_changes_ask_job(void *context)
+{
+    const CliChangesReadJob *const job = context;
+    if (job->args->root == NULL)
+    {
+        cli_changes_read_run(job->args);
+        return;
+    }
+    s_read.asked = 1;
+}
+
+void cli_changes_ask(const CliGitChangesCfg *args)
+{
+    CliChangesReadJob job = {args};
+    job_ring_run(&s_changes_jobs, cli_changes_ask_job, &job);
+    if (s_woken != NULL)
+    {
+        s_woken();
+    }
+}
+
+// the job of cli_changes_reading, its answer at `context`
+static void cli_changes_reading_job(void *context)
+{
+    int *const reading = context;
+    *reading = s_read.asked || s_read.work.going;
+}
+
+int cli_changes_reading(const CliGitChangesCfg *args)
+{
+    (void)args;
+    int reading = 0;
+    job_ring_run(&s_changes_jobs, cli_changes_reading_job, &reading);
+    return reading;
 }
 
 static unsigned int cli_changes_rows_run(const CliGitChangesCfg *args)

@@ -114,6 +114,19 @@ static void read_again(void)
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_repo);
 }
 
+// the steps of the pane run until one puts a read of a worker in place, for 20 seconds at most
+static int step_placed(void)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int placed = 0;
+    while (!placed && (clock_milliseconds() < until))
+    {
+        placed = EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 1);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return placed;
+}
+
 static unsigned int files_now(void)
 {
     return EMBED_CALL(cli_changes.files, CliGitChangesCfg, .root = s_repo);
@@ -339,11 +352,63 @@ void test_a_stale_list_wakes_the_window_and_the_step_reads_it_again(void)
     TEST_ASSERT_EQUAL_UINT(1u, s_woken_count);
     // off, the step reads nothing, and the mark waits
     TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 0));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 1));
+    // the step gives the read to a worker, and the list stays as it was until a later step
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 1));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_UINT(3u, files_now());
+    TEST_ASSERT_TRUE(step_placed());
+    // the worker woke the window at its end
+    TEST_ASSERT_EQUAL_UINT(2u, s_woken_count);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
     TEST_ASSERT_EQUAL_UINT(4u, files_now());
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 1));
     EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = NULL);
     EMBED_CALL(cli_changes.stale, CliGitChangesCfg, .root = s_repo);
-    TEST_ASSERT_EQUAL_UINT(1u, s_woken_count);
+    TEST_ASSERT_EQUAL_UINT(2u, s_woken_count);
+}
+
+void test_changes_asked_for_come_with_the_choices_of_the_reader(void)
+{
+    EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = file_row("a.txt"));
+    TEST_ASSERT_EQUAL_UINT(2u, taken_now());
+    cli_unity_file(s_repo, "b.txt", "B\n");
+    EMBED_CALL(cli_changes.ask, CliGitChangesCfg, .root = s_repo);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_UINT(3u, files_now());
+    TEST_ASSERT_TRUE(step_placed());
+    TEST_ASSERT_EQUAL_UINT(4u, files_now());
+    TEST_ASSERT_EQUAL_UINT(3u, taken_now());
+    // with no tree the list empties at once
+    EMBED_CALL(cli_changes.ask, CliGitChangesCfg, .root = NULL);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, files_now());
+}
+
+void test_a_direct_read_takes_the_place_of_the_one_a_worker_has(void)
+{
+    EMBED_CALL(cli_changes.ask, CliGitChangesCfg, .root = s_repo);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 1));
+    cli_unity_file(s_repo, "b.txt", "B\n");
+    read_again();
+    TEST_ASSERT_EQUAL_UINT(4u, files_now());
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 1));
+    TEST_ASSERT_EQUAL_UINT(4u, files_now());
+}
+
+void test_a_read_of_a_tree_that_the_window_left_goes_nowhere(void)
+{
+    EMBED_CALL(cli_changes.ask, CliGitChangesCfg, .root = s_repo);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = s_repo, .on = 1));
+    cli_unity_file(s_repo, "b.txt", "B\n");
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while (EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u) && (clock_milliseconds() < until))
+    {
+        TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = "elsewhere", .on = 0));
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_UINT(3u, files_now());
 }
 
 void test_a_branch_that_follows_no_remote_neither_pulls_nor_pushes(void)
@@ -600,8 +665,8 @@ static int git_succeeds(const char *const *words, unsigned int count)
     RunResult *const run_result = run_result_alloc();
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int succeeded = EMBED_CALL(words_internal.run, WordsCtx, .words = line, .folder = s_repo,
-                                     .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
+    const int succeeded = EMBED_CALL(words_internal.run, WordsCtx, .words = line, .folder = s_repo, .settings = NULL,
+                                     .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
                           (run_result->code == 0);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return succeeded;

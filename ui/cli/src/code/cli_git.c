@@ -310,6 +310,7 @@ EMBED_INLINE void cli_changed_at(const GitCtx *args)
 typedef struct
 {
     CliRepositories repositories;
+    const char *paths[CLI_GIT_REPOSITORIES];
 } CliGitChangeCell;
 
 // cli_git_change, working in `cell`
@@ -317,7 +318,6 @@ static void cli_git_change_with(const CliGitRootReposCfg *args, CliGitChangeCell
 {
     const char *const *repos = args->repos;
     unsigned int count = args->count;
-    static const char *s_paths[CLI_GIT_REPOSITORIES];
     args->found_changed_list_pointer->count = 0u;
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &args->found_changed_list_pointer->text);
     if (!args->named)
@@ -326,10 +326,10 @@ static void cli_git_change_with(const CliGitRootReposCfg *args, CliGitChangeCell
                    .found_repositories_pointer = &cell->repositories);
         for (unsigned int at = 0u; at < cell->repositories.count; at += 1u)
         {
-            s_paths[at] = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
-                                     .text_read = &cell->repositories.text, .at = cell->repositories.item[at].path);
+            cell->paths[at] = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
+                                         .text_read = &cell->repositories.text, .at = cell->repositories.item[at].path);
         }
-        repos = s_paths;
+        repos = cell->paths;
         count = cell->repositories.count;
     }
     for (unsigned int at = 0u; at < count; at += 1u)

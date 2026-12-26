@@ -19,6 +19,7 @@
 #define CHANGES_COMMIT command_line_message("changes.commit")
 #define CHANGES_COMMIT_PUSH command_line_message("changes.commit-and-push")
 #define CHANGES_NONE command_line_message("changes.none")
+#define CHANGES_READING command_line_message("changes.reading")
 
 typedef struct
 {
@@ -217,7 +218,8 @@ static void changes_head_draw(const GuiPaneCfg *args)
     VerbaLinea line = {words, sizeof(words), 0ULL};
     if (count == 0u)
     {
-        mmgr_line_put(&line, CHANGES_NONE);
+        mmgr_line_put(&line,
+                      EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u) ? CHANGES_READING : CHANGES_NONE);
     }
     else
     {
@@ -568,7 +570,7 @@ static void changes_read(const GuiPaneCfg *args)
 {
     if ((args->event == GUI_PANE_DISPLAYED) || (args->event == GUI_PANE_SAVED))
     {
-        EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
+        EMBED_CALL(cli_changes.ask, CliGitChangesCfg, .root = args->root);
     }
 }
 

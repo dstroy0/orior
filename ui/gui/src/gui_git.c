@@ -378,7 +378,7 @@ static void git_read(const GuiPaneCfg *args)
 {
     if (args->event == GUI_PANE_DISPLAYED)
     {
-        EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = args->root, .now_ms = clock_milliseconds());
+        EMBED_CALL(cli_git_log.ask, CliGitLogCfg, .root = args->root);
     }
 }
 
