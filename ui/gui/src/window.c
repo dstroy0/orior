@@ -103,6 +103,7 @@
 #include "gui_hits.h"
 #include "gui_icons.h"
 #include "gui_memory.h"
+#include "gui_palette.h"
 #include "gui_preferences.h"
 #include "gui_press.h"
 #include "gui_scroll.h"
@@ -173,7 +174,6 @@ static void window_frames_given(void);
 static void window_terminal_take(const GuiWindowCtx *args);
 static void window_pane_read_event(const GuiWindowCtx *args);
 static void window_scroll_units(const GuiWindowCtx *args);
-static void window_tokens_load(const GuiWindowCtx *args);
 static void window_view_take(const GuiWindowCtx *args);
 static void window_damage_add(const GuiWindowCtx *args);
 static void window_scroll_to(const GuiWindowCtx *args);
@@ -309,8 +309,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     cli_theme_commands_open();
     // the reader's plugins folder kept open as one of the program's own files until the window ends
     plugins_watch_start();
-    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &args->window->palette_own, .scheme = SCHEME_DARK);
-    args->window->palette = &args->window->palette_own.colors;
+    args->window->palette = gui_palette.begin();
     cli_theme_commands_palette(args->window->palette);
     args->window->raster = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = 0u);
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .split = GUI_EDITOR_FIRST);
@@ -736,43 +735,6 @@ static void window_scroll_units(const GuiWindowCtx *args)
 // Any other take owes a frame whole
 EMBED_INLINE void window_map_span(const GuiWindowCtx *args);
 
-// The palette of the language plugin the view under `key` opens in, loaded as the window's tokens. The window reads it
-// again only as the view displayed changes. A view of no language, or none, leaves the window with no tokens
-static void window_tokens_load(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const key = (args->key != NULL) ? args->key : "";
-    if (cellul.eq(&(CatenaFinitaCfg){.src = window->tokens_key, .other = key, .cap = sizeof(window->tokens_key)}))
-    {
-        return;
-    }
-    memor.cpy(
-        &(MemoriaCfg){.dst = window->tokens_key,
-                      .src = key,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = sizeof(window->tokens_key)}) + 1ULL});
-    EMBED_CALL(window_palette_own.tokens_clear, PaletteOwnCfg, .own = &window->palette_own);
-    window->tokens_id[0] = '\0';
-    char path[PATH_MAX_LEN];
-    if ((key[0] == '\0') || !EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = path) ||
-        (path[0] == '\0'))
-    {
-        return;
-    }
-    const int known = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                                 .id_out = window->tokens_id);
-    if (known)
-    {
-        (void)EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = window->tokens_id,
-                         .each = window_preferences_view_token_each, .context = &window->palette_own);
-        // the language's tokens, one concern, put in the colors of the scheme once each token is in
-        EMBED_CALL(window_palette_own.tokens_place, PaletteOwnCfg, .own = &window->palette_own);
-    }
-    else
-    {
-        window->tokens_id[0] = '\0';
-    }
-}
-
 // The view of the second split takes the split's rows and columns where they moved, or where another view went
 // there. A view in both splits keeps the size of the editor. Then the view builds its frame, and the window reads the
 // frame and the names of its colors
@@ -861,7 +823,7 @@ static void window_view_take(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    EMBED_CALL(window_tokens_load, GuiWindowCtx, .window = window, .key = key);
+    EMBED_CALL(gui_palette.tokens_load, GuiPaletteCfg, .key = key);
     const int displayed = editor_view_displayed();
     // the rest auto save waits out starts at an edit of the text; a view that only scrolled or colored retains its text
     if (args->edited && !args->on)
@@ -4782,8 +4744,8 @@ static void window_settings_layout(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const WindowPreferenceValues *const values = &gui_preferences_record.state()->values;
-    EMBED_CALL(palette_own_bar_percent.opacity_layout, PaletteOwnBarPercentCfg, .own = &window->palette_own,
-               .bar_percent = values->bar_percent, .editor_percent = values->editor_percent);
+    EMBED_CALL(gui_palette.opacity, GuiPaletteCfg, .bar_percent = values->bar_percent,
+               .editor_percent = values->editor_percent);
     EMBED_CALL(window_motion_layout, GuiWindowCtx, .window = window);
     gui_preferences_record.owed();
     if ((window->frame.width != 0u) && args->on)
@@ -5002,17 +4964,9 @@ static int window_program_colored(const WindowPreferencesViewCfg *args)
 static void window_program_tokened(const WindowPreferencesViewCfg *args)
 {
     WindowWindow *const window = window_of_preferences(args);
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = window->tokens_id, .other = args->key, .cap = sizeof(window->tokens_id)}))
+    if (!EMBED_CALL(gui_palette.token_set, GuiPaletteCfg, .id = args->key, .name = args->name, .color = args->color))
     {
         return;
-    }
-    for (unsigned int at = 0u; at < window->palette_own.colors.token_count; at += 1u)
-    {
-        if (cellul.eq(&(CatenaFinitaCfg){
-                .src = window->palette_own.token[at].name, .other = args->name, .cap = PALETTE_TOKEN_NAME}))
-        {
-            window->palette_own.token[at].color = args->color;
-        }
     }
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
 }
@@ -5030,7 +4984,7 @@ static const WindowPreferencesProgram s_window_program = {
 static int window_preferences_begin(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    return EMBED_CALL(gui_preferences_record.begin, GuiPreferencesCfg, .palette_own = &window->palette_own,
+    return EMBED_CALL(gui_preferences_record.begin, GuiPreferencesCfg, .palette_own = gui_palette.own(),
                       .program = &s_window_program, .context = window);
 }
 
@@ -6719,62 +6673,8 @@ static void window_preference_row_value(const GuiWindowCtx *args)
 static void window_palette_rebuild(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    char tokens_key[PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = tokens_key, .src = window->tokens_key, .bytes = sizeof(tokens_key)});
-    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &window->palette_own, .scheme = cli_theme_commands_scheme());
-    window->tokens_key[0] = '\0';
-    EMBED_CALL(window_tokens_load, GuiWindowCtx, .window = window, .key = tokens_key);
-    // the color settings read out of orior's folder for this call, and given back before it returns
-    StateEntries entries = {NULL, g_view_owner, 0u};
-    char folder[PATH_MAX_LEN];
-    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
-    {
-        entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-    }
-    for (unsigned int each = 0u; each < entries.count; each += 1u)
-    {
-        char key[NAME_MAX_LEN];
-        char value[WINDOW_PREFERENCES_TEXT];
-        if ((state_entry_key(&(StateEntryCfg){.entries = &entries, .at = each, .out = key, .capacity = sizeof(key)}) !=
-             NULL) &&
-            cellul.starts(&(CatenaFinitaCfg){.src = key, .other = WINDOW_PREFERENCES_COLOR_KEY, .cap = 64ULL}) &&
-            (state_entry_text(
-                 &(StateEntryCfg){.entries = &entries, .at = each, .out = value, .capacity = sizeof(value)}) != NULL))
-        {
-            (void)EMBED_CALL(gui_preferences.setting_apply, WindowPreferencesViewCfg, .key = key, .value = value);
-        }
-    }
-    state_entries_release(&(StateEntriesCfg){.entries = &entries});
-    const CliTheme *const theme = cli_theme_commands_displayed();
-    for (unsigned int at = 0u; (theme != NULL) && (at < theme->colors); at += 1u)
-    {
-        const unsigned int place = cli_theme_commands_place(theme->color[at].name);
-        if (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = window->palette))
-        {
-            EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = place,
-                       .color = theme->color[at].color);
-        }
-    }
-    if (gui_preferences_record.state()->preferences.palette_chosen != 0u)
-    {
-        const WindowPreferenceChange chosen = {.at = gui_preferences_record.state()->preferences.palette_chosen};
-        EMBED_CALL(gui_preferences.palette_choose, WindowPreferencesViewCfg, .change = &chosen);
-    }
-    // the accent of the last script plugin that set one, over the scheme, the settings and the theme
-    Color accent = window->palette->signal;
-    const unsigned int accent_at = cli_theme_commands_place("accent");
-    if ((window->plugin_accent[0] != '\0') &&
-        (accent_at < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = window->palette)) &&
-        EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = window->plugin_accent,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = window->plugin_accent, .cap = CLI_SCRIPTS_ACCENT}),
-                   .current = accent, .color_pointer = &accent))
-    {
-        EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = accent_at,
-                   .color = accent);
-    }
-    EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = theme);
     // the largest monitor, or the window where the system tells no monitor
-    EMBED_CALL(gui_theme_image.follow, ThemeImageCfg,
+    EMBED_CALL(gui_palette.rebuild, GuiPaletteCfg,
                .width_max = (window->display_width != 0u) ? window->display_width : window->raster->width,
                .height_max = (window->display_height != 0u) ? window->display_height : window->raster->height);
     // The palette is the same object with new colors. Thus each half of the split reads the colors of its names again
@@ -6806,7 +6706,7 @@ static void window_theme_wish_done(const GuiWindowCtx *args)
     if ((wish.color[0] != '\0') && (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = scheme)))
     {
         EMBED_CALL(
-            window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = place,
+            gui_palette.color_set, GuiPaletteCfg, .at = place,
             .color = EMBED_CALL(palette_scheme.color, PaletteCfg, .scheme = cli_theme_commands_scheme(), .at = place));
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
     }
@@ -6837,8 +6737,7 @@ static void window_theme_colored(const GuiWindowCtx *args)
     (void)cli_theme_commands_colored(name, args->change->color);
     // the one color goes into the palette here, and the palette needs no other change
     (void)cli_theme_commands_wish_taken();
-    EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = args->change->at,
-               .color = args->change->color);
+    EMBED_CALL(gui_palette.color_set, GuiPaletteCfg, .at = args->change->at, .color = args->change->color);
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
 }
 
@@ -6854,9 +6753,8 @@ static void window_plugin_chrome(const GuiWindowCtx *args)
         return;
     }
     window->pending = 1;
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = accent, .other = window->plugin_accent, .cap = CLI_SCRIPTS_ACCENT}))
+    if (EMBED_CALL(gui_palette.accent_set, GuiPaletteCfg, .accent = accent))
     {
-        memor.cpy(&(MemoriaCfg){.dst = window->plugin_accent, .src = accent, .bytes = sizeof(accent)});
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
     }
 }

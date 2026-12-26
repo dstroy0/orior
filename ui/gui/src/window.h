@@ -111,16 +111,8 @@ typedef struct WindowWindow
     // the union of the parts of the frame that changed since it was last displayed, empty for none; a frame owed whole,
     // `pending`, draws it all
     Rect damage;
-    PaletteOwn palette_own;
-    // The palette Preferences shows while the reader chose a language plugin's: the window's colors with that plugin's
-    // tokens. Then the id of the plugin whose tokens the window's palette holds, empty where it holds none
-    char tokens_id[NAME_MAX_LEN];
-    // The badges of the script plugins, which the status bar shows. Then the accent of the last plugin that set one,
-    // drawn over the palette, empty for none (scripts.h)
+    // the badges of the script plugins, which the status bar shows (scripts.h)
     char plugin_badge[CLI_SCRIPTS_BADGES];
-    char plugin_accent[CLI_SCRIPTS_ACCENT];
-    // The chosen theme's image as a raster in the window's block, at most the largest monitor's size. Then the path
-    // that its pixels come from, empty where the raster holds none
     int system_scale;
     const char *title;
     int editing;
@@ -159,8 +151,6 @@ typedef struct WindowWindow
     char colors_key[NAME_MAX_LEN];
     unsigned int colors_serial;
     int recolored;
-    // the key of the view whose language's palette is as the window's tokens, empty for none
-    char tokens_key[PATH_MAX_LEN];
     unsigned int terminal_columns[2];
     unsigned int terminal_rows[2];
     unsigned int terminal_height;

@@ -51,6 +51,7 @@
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/floated_raster.h"
 #include "../../../../../ui/gui/src/gui_chrome.h"
+#include "../../../../../ui/gui/src/gui_palette.h"
 #include "../../../../../ui/gui/src/gui_preferences.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
@@ -3210,24 +3211,24 @@ static void solo_checked(void)
 static void scheme_checked(void)
 {
     const Color dark_ground = s_window.palette->background_fill;
-    cli_check(asked("toggle-light-dark-themes", "light") && (s_window.palette_own.scheme == SCHEME_LIGHT) &&
+    cli_check(asked("toggle-light-dark-themes", "light") && (gui_palette.own()->scheme == SCHEME_LIGHT) &&
                   (s_window.palette->background_fill == window_palette_light(dark_ground)),
               "Scheme Light shows the dark ground turned light");
     cli_check(asked("toggle-light-dark-themes", "dark") && (s_window.palette->background_fill == dark_ground),
               "and Scheme Dark turns it back");
-    cli_check(!asked("toggle-light-dark-themes", "grey") && (s_window.palette_own.scheme == SCHEME_DARK),
+    cli_check(!asked("toggle-light-dark-themes", "grey") && (gui_palette.own()->scheme == SCHEME_DARK),
               "a word that names no scheme is refused, and the scheme stays");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
-    cli_check(s_window.palette_own.scheme == SCHEME_DARK, "the system's light scheme waits while it is off");
+    cli_check(gui_palette.own()->scheme == SCHEME_DARK, "the system's light scheme waits while it is off");
     cli_check(asked("auto-detect-color-scheme", "on") && cli_theme_commands_state()->follows &&
-                  (s_window.palette_own.scheme == SCHEME_LIGHT) && view_checked_on("Auto Detect Color Scheme"),
+                  (gui_palette.own()->scheme == SCHEME_LIGHT) && view_checked_on("Auto Detect Color Scheme"),
               "System Scheme follows the system's light scheme, with its check mark");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
-    cli_check((s_window.palette_own.scheme == SCHEME_DARK) && (s_window.palette->background_fill == dark_ground),
+    cli_check((gui_palette.own()->scheme == SCHEME_DARK) && (s_window.palette->background_fill == dark_ground),
               "and a change of the system's scheme shows at once");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
     cli_check(asked("toggle-light-dark-themes", "dark") && !cli_theme_commands_state()->follows &&
-                  (s_window.palette_own.scheme == SCHEME_DARK),
+                  (gui_palette.own()->scheme == SCHEME_DARK),
               "a chosen scheme turns System Scheme off");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
 }
