@@ -137,7 +137,7 @@ names.
 | each theme of the reader's | `themes/`, a file each, named for the theme |
 | the reader's plugins | `plugins/`, a folder each |
 | each plugin's own settings | `plugin_settings/`, a file each, named for the plugin |
-| the stylesheet positioned over the window's own | `user.css` |
+| the window colors of a theme, as Export writes them and Import reads them | `user.css` |
 | the toolchains the reader added | `user_toolchains.json` |
 | the panes, each tree's tabs and the files opened last, the places left in them, bookmarks, breakpoints, watches and the values each job last ran with | `state.json` |
 | the text of each tab with changes not saved | `backups/`, a file each |

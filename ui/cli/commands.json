@@ -58,7 +58,13 @@
         { "label": "menu.file.close-all", "command": "close-all", "needs": "tabs" },
         "-",
         { "label": "menu.file.preferences", "command": "preferences", "keys": "Ctrl+," },
-        { "label": "menu.file.user-css", "command": "user-css", "console": true },
+        {
+          "label": "menu.file.user-css",
+          "items": [
+            { "label": "menu.preferences.theme-export", "command": "user-css-export" },
+            { "label": "menu.preferences.theme-import", "command": "user-css-import" }
+          ]
+        },
         { "label": "menu.file.menus-and-toolbar", "command": "menus-and-toolbar" },
         "-",
         { "label": "menu.file.plugins", "command": "plugins", "console": true },

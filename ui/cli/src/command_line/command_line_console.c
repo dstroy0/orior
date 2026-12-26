@@ -295,43 +295,6 @@ EMBED_INLINE int console_protocol(const CommandLineConsoleCtx *args)
     return done;
 }
 
-// what a new user.css contains: a note on what it is for
-#define CONSOLE_USER_CSS                                                                                               \
-    "/* impero positions this stylesheet over its own, last, and reads it again each time the window\n"                \
-    "   comes back to the front. Every color and font the app uses is a variable, named as\n"                          \
-    "   Preferences lists them. This rule sets two of them for both schemes:\n\n"                                      \
-    "   :root[data-scheme] { --fuse-fire: #ff7a1a; --code: \"Fira Code\", monospace; }\n\n"                            \
-    "   Any other rule of CSS works here as well. */\n"
-
-// `imp file user-css`: the path of user.css in the own folder of orior, which the call makes where it is not there
-static int console_user_css(const CommandLineConsoleCtx *args)
-{
-    char path[PATH_MAX_LEN];
-    VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
-    char folder[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
-    int made = EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
-    if (made)
-    {
-        mmgr_line_put(&line, folder);
-        mmgr_line_put(&line, "/user.css");
-        made = mmgr_line_finish(&line) != 0ULL;
-    }
-    if (!made)
-    {
-        mmgr_line_put(&err_msg, command_line_message("command-line-console.cannot-find-settings"));
-    }
-    made = made && EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx, .path = path,
-                              .text = CONSOLE_USER_CSS, .err_msg = &err_msg);
-    if (!made)
-    {
-        EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
-        return NO_CODE;
-    }
-    EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = path);
-    return 0;
-}
-
 // a line of the install's account printed
 static void console_install_said(void *context, const char *text)
 {
@@ -466,10 +429,6 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     {
         *code = EMBED_CALL(command_line_words_count_internal.new_plugin, CommandLineWordsCountCtx, .words = words,
                            .count = count);
-    }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "user-css", .cap = POOL_BYTES}))
-    {
-        *code = EMBED_CALL(console_user_css, CommandLineConsoleCtx, .scratch = args->scratch, .command = args->command);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "toolchains", .cap = POOL_BYTES}))
     {

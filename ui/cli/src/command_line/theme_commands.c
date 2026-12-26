@@ -5,12 +5,16 @@
 #include "theme_commands.h"
 
 #include "../../../../includes/program/command_line/saved_setting.h"
+#include "save_commands.h"
+#include "theme_css.h"
+#include "view_opens.h"
 #include "view_switches.h"
 
 #include "../../../../includes/base/system_calls/system_calls.h"
 #include "../../../../includes/formats/png/png.h"
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/program/machine/settings.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/reply.h"
@@ -23,6 +27,9 @@
 // the start of the setting of one color, and the bytes of the name of a color and of its value
 #define THEME_COLOR_KEY "color."
 #define THEME_WORD 64u
+// the file of the window colors in the own folder of orior, and the ending of the file that a write makes beside it
+#define THEME_CSS_FILE "/user.css"
+#define THEME_CSS_SAVING ".saving"
 
 static CliThemeState s_themes = {.scheme = SCHEME_DARK};
 static CliThemeWish s_wish;
@@ -394,6 +401,20 @@ static void theme_filled(unsigned int at, const CliTheme *read)
     }
 }
 
+// the theme `read` added under a free name and shown. 1, or 0 with a notice where the themes are full
+static int theme_taken(const CliTheme *read)
+{
+    const unsigned int at = theme_added(read->name, s_themes.themes.count);
+    if (at >= s_themes.themes.count)
+    {
+        return 0;
+    }
+    theme_filled(at, read);
+    theme_saved();
+    theme_shown(at);
+    return 1;
+}
+
 // a theme from the text on the clipboard. The text and its record are in one cell of this call
 static int theme_import(const CliViewCommandsCfg *args)
 {
@@ -416,14 +437,7 @@ static int theme_import(const CliViewCommandsCfg *args)
     }
     else
     {
-        const unsigned int at = theme_added(read->name, s_themes.themes.count);
-        taken = at < s_themes.themes.count;
-        if (taken)
-        {
-            theme_filled(at, read);
-            theme_saved();
-            theme_shown(at);
-        }
+        taken = theme_taken(read);
     }
     g_platform_guard->buf_release(cell, g_view_owner);
     return taken;
@@ -454,6 +468,104 @@ static int theme_export(const CliViewCommandsCfg *args)
     }
     g_platform_guard->buf_release(cell, g_view_owner);
     return length != 0ULL;
+}
+
+// the path of user.css into `path`, sized PATH_MAX_LEN, with its folder made. 1, or 0 with a notice
+static int theme_css_path(char *path)
+{
+    char folder[PATH_MAX_LEN];
+    VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
+    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
+    {
+        mmgr_line_put(&line, folder);
+        mmgr_line_put(&line, THEME_CSS_FILE);
+    }
+    if (mmgr_line_finish(&line) == 0ULL)
+    {
+        return theme_refused("command-line-console.cannot-find-settings");
+    }
+    return EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder) ||
+           theme_refused_name("history.cannot-make", "folder", folder);
+}
+
+// The colors of the window as they show, written to user.css, which then opens. The write goes beside the file and
+// moves over it, and thus a write that fails leaves the file as it was
+static int theme_css_export(const CliViewCommandsCfg *args)
+{
+    char path[PATH_MAX_LEN];
+    if ((s_palette == NULL) || !theme_css_path(path))
+    {
+        return 0;
+    }
+    char *const cell = g_platform_guard->temporary_buf_alloc(THEME_TEXT, g_view_owner);
+    if (cell == NULL)
+    {
+        return theme_refused_name("archive-path.not-enough-memory", "what", args->name);
+    }
+    const CliTheme *const theme = cli_theme_commands_displayed();
+    VerbaLinea text = mmgr_line_over(cell, THEME_TEXT);
+    cli_theme_css_write(&(CliThemeCssWriteCfg){
+        .palette = s_palette, .name = (theme != NULL) ? theme->name : CLI_THEME_BASE_NAME, .out = &text});
+    const unsigned long long length = mmgr_line_finish(&text);
+    char adjacent[PATH_MAX_LEN];
+    VerbaLinea beside = {adjacent, sizeof(adjacent), 0ULL};
+    mmgr_line_put(&beside, path);
+    mmgr_line_put(&beside, THEME_CSS_SAVING);
+    const int written = (length != 0ULL) && (mmgr_line_finish(&beside) != 0ULL) &&
+                        EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = adjacent,
+                                   .bytes = cell, .size = length) &&
+                        EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = adjacent, .to = path);
+    g_platform_guard->buf_release(cell, g_view_owner);
+    if (!written)
+    {
+        return theme_refused_name("deploy-tar.cannot-write", "path", path);
+    }
+    // the watch does not see the own folder of orior, and an open view of the file reads it again by this
+    cli_save_commands_disk_changed();
+    return cli_view_opens_own(path);
+}
+
+// a theme from the colors of the window in user.css
+static int theme_css_import(const CliViewCommandsCfg *args)
+{
+    char path[PATH_MAX_LEN];
+    if ((s_palette == NULL) || !theme_css_path(path))
+    {
+        return 0;
+    }
+    CliTheme *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_view_owner);
+    if (read == NULL)
+    {
+        return theme_refused_name("archive-path.not-enough-memory", "what", args->name);
+    }
+    Reply mapped = {NULL, 0ULL};
+    int taken = EMBED_CALL(reply_path.read, ReplyPathCfg, .path = path, .reply_out = &mapped);
+    if (!taken)
+    {
+        (void)theme_refused_name("command-line-files.cannot-read", "file", path);
+    }
+    else
+    {
+        char unread[CLI_THEME_NAME + 1u];
+        VerbaLinea value = {unread, sizeof(unread), 0ULL};
+        taken = cli_theme_css_read(&(CliThemeCssReadCfg){
+            .palette = s_palette, .text = mapped.text, .size = mapped.size, .theme_out = read, .unread_out = &value});
+        EMBED_CALL(reply_path.let_go, ReplyPathCfg, .path = path, .reply_out = &mapped);
+        if (taken)
+        {
+            taken = theme_taken(read);
+        }
+        else if (mmgr_line_finish(&value) != 0ULL)
+        {
+            (void)theme_refused_name("window-themes.no-color-reads", "name", unread);
+        }
+        else
+        {
+            (void)theme_refused_name("themes.css-no-color", "path", path);
+        }
+    }
+    g_platform_guard->buf_release(read, g_view_owner);
+    return taken;
 }
 
 // The color of the first word set to the second word, or back to the one of the scheme with no second word. It goes
@@ -680,6 +792,8 @@ int cli_theme_commands_command(const CliViewCommandsCfg *args)
         {"theme-import", 0u, 0, theme_import},
         {"theme-new", 0u, 0, theme_new},
         {"theme-rename", 0u, 1, theme_renamed},
+        {"user-css-export", 0u, 0, theme_css_export},
+        {"user-css-import", 0u, 0, theme_css_import},
     };
     if (theme_is(args->name, CLI_THEME_SCHEME_KEY))
     {

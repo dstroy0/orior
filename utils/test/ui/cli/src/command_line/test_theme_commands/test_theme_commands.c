@@ -73,8 +73,24 @@ static int clipboard_read(const Ctx *args)
     return 1;
 }
 
+// the text of user.css as a read gives it, and the file that a command opened last
+static char s_css[1u << 14u];
+static char s_opened[PATH_MAX_LEN];
+
+static int own_opened(const char *path)
+{
+    text_kept(s_opened, sizeof(s_opened), path);
+    return 1;
+}
+
 static int file_given(const ReplyPathCfg *args)
 {
+    if (cellul.has(&(CatenaFinitaCfg){
+            .src = args->path, .other = "/user.css", .cap = PATH_MAX_LEN, .other_cap = sizeof("/user.css")}))
+    {
+        args->reply_out->text = s_css;
+        return platform_file_read(args->path, s_css, sizeof(s_css), &args->reply_out->size);
+    }
     args->reply_out->text = "png";
     args->reply_out->size = 3ULL;
     return s_file;
@@ -118,6 +134,7 @@ static const PngNs s_test_png = {.read = png_given};
 #define command_line_clipboard_text_read clipboard_read
 #define reply_path s_test_reply
 #define formats_png s_test_png
+#define cli_view_opens_own own_opened
 #include "ui/cli/src/command_line/theme_commands.c"
 #undef notice_post
 #undef cli_view_commands
@@ -127,6 +144,7 @@ static const PngNs s_test_png = {.read = png_given};
 #undef command_line_clipboard_text_read
 #undef reply_path
 #undef formats_png
+#undef cli_view_opens_own
 
 // ---- the fixture ----
 
@@ -168,8 +186,8 @@ static void saved(const char *key, const char *wanted)
 {
     char text[NAME_MAX_LEN];
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_view_owner});
-    const char *const value = state_entry_value(
-        &(StateEntryCfg){.entries = &entries, .key = key, .out = text, .capacity = sizeof(text)});
+    const char *const value =
+        state_entry_value(&(StateEntryCfg){.entries = &entries, .key = key, .out = text, .capacity = sizeof(text)});
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     TEST_ASSERT_NOT_NULL_MESSAGE(value, key);
     TEST_ASSERT_EQUAL_STRING(wanted, text);
@@ -320,6 +338,44 @@ void test_a_theme_goes_to_the_clipboard_and_comes_back(void)
     shows("Night 2");
     TEST_ASSERT_EQUAL_UINT(1u, cli_theme_commands_displayed()->icons);
     TEST_ASSERT_EQUAL_UINT(1u, cli_theme_commands_displayed()->colors);
+}
+
+void test_the_window_colors_go_to_user_css_and_come_back(void)
+{
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "user.css", .joined = path);
+    // no file is there yet
+    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", NULL, NULL));
+    TEST_ASSERT_TRUE(s_notice[0] != '\0');
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-icon", "*.txt", "Tx"));
+    TEST_ASSERT_EQUAL_INT(1, ran("theme-rename", "Night", NULL));
+    s_own.colors.signal = FORMATS_RGB(0x11u, 0x22u, 0x33u);
+    TEST_ASSERT_EQUAL_INT(1, ran("user-css-export", NULL, NULL));
+    TEST_ASSERT_EQUAL_STRING(path, s_opened);
+    TEST_ASSERT_EQUAL_INT(1, ran("user-css-import", NULL, NULL));
+    CLI_TEST_ASSERT_CONTAINS("--accent: #112233;", s_css);
+    shows("Night 2");
+    saved("theme.dark", "Night 2");
+    // the colors of the window came, and the icon of the theme did not
+    const CliTheme *const theme = cli_theme_commands_displayed();
+    TEST_ASSERT_EQUAL_UINT(EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = &s_own.colors),
+                           theme->colors);
+    TEST_ASSERT_EQUAL_UINT(0u, theme->icons);
+    Color color = 0u;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_themes_at_color.color_get, CliThemesAtColorCfg, .themes = &s_themes.themes,
+                                .at = s_themes.chosen, .name = "accent", .color_pointer = &color));
+    TEST_ASSERT_EQUAL_HEX32(FORMATS_RGB(0x11u, 0x22u, 0x33u), color);
+}
+
+void test_a_user_css_that_does_not_read_adds_no_theme(void)
+{
+    cli_unity_file(s_home, "user.css", ":root { --accent: papaya; }");
+    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", NULL, NULL));
+    CLI_TEST_ASSERT_CONTAINS("papaya", s_notice);
+    cli_unity_file(s_home, "user.css", "body { color: red; }");
+    TEST_ASSERT_EQUAL_INT(0, ran("user-css-import", NULL, NULL));
+    CLI_TEST_ASSERT_CONTAINS("user.css", s_notice);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_theme_commands_state()->themes.count);
 }
 
 // ---- the scheme ----

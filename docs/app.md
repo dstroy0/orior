@@ -193,7 +193,7 @@ To make a theme of your own, choose Light or Dark under Color Theme and press Ne
 
 ![Preferences: the settings, the color theme and its palette](https://github.com/dstroy0/orior/raw/main/ui/docs/img/preferences.png)
 
-File, User Stylesheet opens `user.css` in orior's own folder, and makes it first where it is not there. Any rule of CSS in it goes over the app's own. Each color and font above is a variable with the name that Preferences lists: `:root[data-scheme] { --fuse-fire: #ff7a1a; }` sets the flame of the fuse in both schemes. The window reads the file again each time it comes back to the front.
+File, User Stylesheet, Export writes the window colors of the theme that shows to `user.css` in orior's own folder, and opens it. Each color is a CSS variable with the name that Preferences lists, and `-` for each `.`: `--fuse-fire: #ff7a1a;` is the flame of the fuse. Import reads the file into a new theme and shows it. The file has no colors of a language.
 
 orior's own folder is `%APPDATA%\orior` on Windows and `~/.config/orior` elsewhere, or the folder `ORIOR_HOME` names.
 
@@ -277,7 +277,8 @@ orior go bridge [key]                   the keys of Lstar.klq, or one key's pair
 orior view scheme dark                  any window command, here switching to the dark scheme
 orior file plugins                      every plugin, where it comes from and what it opens
 orior file new-plugin <name> --ext <e>  write a language plugin; orior help names its other words
-orior file user-css                     the path of user.css, made where it is not there
+orior file user-css-export              the window colors written to user.css
+orior file user-css-import              a theme made from the window colors in user.css
 orior file clone [url] [folder]         clone a repository, orior's where none is named, into a folder
 orior file toolchains                   each toolchain, where it was found and its version
 orior file toolchains install <tool>    run its installer where orior has one, else open its install page

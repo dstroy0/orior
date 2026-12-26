@@ -2420,6 +2420,7 @@
     "tests.run-failed": "Run Failed",
     "tests.stop": "Stop",
     "themes.clipboard-no-theme": "The clipboard does not contain a theme.",
+    "themes.css-no-color": "{path} does not set a color of the window.",
     "themes.full": "The theme list is full.",
     "themes.icon-pattern-needed": "Type a file name pattern for the icon.",
     "thread.cannot-start-view-s": "cannot start the view's thread",
