@@ -72,6 +72,7 @@
 #include "skeleton_slot_order.h"
 #include "skeleton_sorted.h"
 #include "skeleton_split.h"
+#include "skeleton_text.h"
 #include "skeleton_timeline_key.h"
 #include "skeleton_transform_copy.h"
 #include "skeleton_tree_find.h"
@@ -1476,6 +1477,21 @@ typedef struct
 // what the last copy took: nothing, the weights of vertices, or the bones of the list
 #define WEIGHTS_COPY_NONE 0u
 
+// the page of a frame that names the frame of the Preview, after the page of the pose bake
+#define SKELETON_EDITOR_PREVIEW_PAGE (REDDO2D_PAGES + 1u)
+
+// the milliseconds between two steps of the play, about the rate of a display
+#define PREVIEW_STEP_MS 16ULL
+
+// the kinds of the rows that the history selects. A group and an animation select no record
+#define SELECTS_KINDS                                                                                                  \
+    (R2D_SKELETON_TREE_KIND(REDDO2D_TREE_BONE) | R2D_SKELETON_TREE_KIND(REDDO2D_TREE_SLOT) |                           \
+     R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ATTACHMENT))
+
+#define WEIGHTS_COPY_BONES 2u
+
+#define WEIGHTS_STROKE_PRESSED 1u
+
 // the records, each through a pointer that cannot write
 typedef struct
 {
@@ -1565,6 +1581,26 @@ typedef struct
     const Reddo2dEditWeights *weights_made;
     const char (*weights_names)[REDDO2D_CHAIN_BYTES];
     const Reddo2dEditWeights *weights_other;
+    const R2dSkeletonTakeKept *adjust_kept;
+    const R2dSkeletonBonesSet *bone_set;
+    const R2dSkeletonTakeClip *clipboard;
+    const unsigned int *files_browsing;
+    const Reddo2dEditMesh *mesh_made;
+    const Reddo2dEditMesh *mesh_text;
+    const unsigned int *parent_count;
+    const char (*parent_names)[REDDO2D_CHAIN_BYTES];
+    const SheetDrag *sheet_drag;
+    const SkeletonDrag *drag;
+    const Reddo2dEditVertices *slot_vertices;
+    const R2dSkeletonToastShown *toast;
+    const unsigned int *twins;
+    const R2dSkeletonBonesSet *values_set;
+    const Reddo2dEditWeights *weights_copied;
+    const char (*weights_copied_names)[REDDO2D_CHAIN_BYTES];
+    const unsigned int *weights_copies;
+    const unsigned int *weights_lines;
+    const Reddo2dEditVertices *weights_set;
+    const Reddo2dEditVertices *weights_set_made;
 } SkeletonState;
 
 #endif

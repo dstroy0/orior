@@ -29,6 +29,9 @@ typedef struct
     const char *text;
     unsigned int length;
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);
+    // a use that takes the parameter `call` first stands here in place of `use`, NULL for none
+    void (*called)(const void *call, const Reddo2dSkeleton *skeleton, void *context);
+    const void *call;
     float x;
     float y;
     unsigned int keep;

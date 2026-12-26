@@ -28,7 +28,12 @@ no function outside of FILE writes, and `reads` gives the parameter and the head
     reads	SkeletonReadCfg	skeleton_read.h	s_read
 
 Each call then gets the records that it writes from its caller, as pointers that can write. It reads each other record
-through the const pointers, and the state header gets the ones that it does not have. With a line `entries` and a count of lines, a call of the header of FILE that is longer goes too. FILE keeps the call
+through the const pointers, and the state header gets the ones that it does not have.
+
+With a line `callbacks`, a function that a read of a text calls back goes too. Each place that gives it must give a
+context after it. The read then gets a use of skeleton_text.h with the parameter of the call and that context.
+
+With a line `entries` and a count of lines, a call of the header of FILE that is longer goes too. FILE keeps the call
 with one statement, and its body has the end `_called` on its name.
 
 A line of WRITES has a function and a record that it writes, with a tab between them. The compiler shows such a write
@@ -205,6 +210,19 @@ def writes(code, records):
     return found
 
 
+# the parameters of the two functions that a read of a text calls back
+USES = {("const Reddo2dSkeleton *", "void *"): "skeleton", ("const EachTextLengthCfg *",): "text"}
+
+
+def value_end(text, at):
+    """The place after the value that begins at `at` of `text`, at its comma or its closing bracket."""
+    depth = 0
+    while depth or (text[at] not in ",)}"):
+        depth += (text[at] in "([{") - (text[at] in ")]}")
+        at += 1
+    return at
+
+
 class Lift:
     """The file of a state machine, its plan, and the functions that can leave it."""
 
@@ -229,8 +247,15 @@ class Lift:
         for name, record in written:
             self.sets.setdefault(name, set()).add(record)
         self.own = {}
+        self.callbacks = bool(plan.get("callbacks"))
         self.entries = int(plan.get("entries", [["0"]])[0][0])
         self.local_macros = {item.name for item in self.items if item.kind == "macro"}
+        # the tables of the header of the file, whose calls go to the state machine
+        self.up = set()
+        header = os.path.join(ROOT, os.path.splitext(path)[0] + ".h")
+        if os.path.exists(header):
+            with open(header, encoding="utf-8") as handle:
+                self.up = set(re.findall(r"EMBED_TABLE_STORAGE \w+ (\w+) EMBED_UNUSED", handle.read()))
         self.reasons = {}
         self.moved = self.chosen(leave)
         self.closed()
@@ -269,17 +294,20 @@ class Lift:
         if re.search(r"\bstatic (?!const\b)", code):
             return "a static of its own"
         used = set(WORD.findall(code))
+        if any(table in self.up for table in re.findall(r"\b(\w+)\.\w+,", code)):
+            return "calls the state machine"
         if self.sets[name] and not self.second:
             return "writes"
         if self.sets[name] & self.keep:
             return "writes a record that stays"
         if any(self.shape_of(record) == "pointer" for record in used & set(self.records)):
             return "a record is a pointer"
-        if re.search(r"sizeof\((%s)\)" % "|".join(self.records), code):
+        if any(self.shape_of(record) == "array" for record in
+               re.findall(r"sizeof\((%s)\)" % "|".join(self.records), code)):
             return "the size of a record"
         if (used & self.local_macros) - set(self.macros):
             return "a macro of the file"
-        if used & self.tables:
+        if (used & self.tables) and not self.second:
             return "a table of the file"
         if "state" in used and not re.search(r"\.state\b|->state\b", code):
             return "a name of the lift"
@@ -302,7 +330,8 @@ class Lift:
         # a name that stands with no call gives its address, and the new function has another type
         whole = "\n".join(bare(item.text) for item in self.items if item.kind != "prototype")
         for name in sorted(moved):
-            if re.search(r"\b" + name + r"\b(?!\()", whole):
+            taken = len(re.findall(r"(?<!\.)\b" + name + r"\b(?!\()", whole))
+            if taken and (taken != len(self.places_of(name, whole))):
                 self.reasons[name] = "its address is taken"
                 moved.discard(name)
         kinds = {}
@@ -327,11 +356,86 @@ class Lift:
         while True:
             stays = {name for name in moved
                      if (set(WORD.findall(self.functions[name].code)) & set(self.functions)) - moved - {name}}
-            if not stays:
-                return moved
             for name in stays:
                 self.reasons[name] = "calls a function that stays"
             moved -= stays
+            if not stays:
+                # a table goes with the functions that read it, and they all have one module
+                for table in self.tables:
+                    readers = {name for name in self.functions if table in WORD.findall(self.functions[name].code)}
+                    if (readers & moved) and ((readers - moved) or (len({self.module_of(name) for name in readers}) > 1)
+                                              or self.table_shared(table)):
+                        stays |= readers & moved
+                for name in stays:
+                    self.reasons[name] = "a table of the file"
+                moved -= stays
+            if not stays:
+                return moved
+
+    def table_shared(self, table):
+        """1 where another part of the file than a function has the name `table`."""
+        return any((item.kind != "function") and (item.name != table) and (table in WORD.findall(bare(item.text)))
+                   for item in self.items)
+
+    def use_of(self, name):
+        """`skeleton` or `text` for a function that a read of a text can call back, or None."""
+        function = self.functions[name]
+        given = tuple(re.sub(r"\*\s*$", "*", kind) for kind, _ in function.parameters)
+        return USES.get(given) if self.callbacks and (function.result == "static void") else None
+
+    def places_of(self, name, text):
+        """The places of `text` that give the function `name` with a context, as the start, the end and the context."""
+        use = self.use_of(name)
+        if use is None:
+            return []
+        found = []
+        for match in re.finditer(r"(?<!\.)\b" + name + r"\b(?!\()", text):
+            before = text[max(0, match.start() - 60):match.start()]
+            member = re.search(r"\.(use|each) = $", before)
+            after = re.match(r",\s*(\.context = )?(?!\.)", text[match.end():])
+            if after and (bool(member) == bool(after.group(1))):
+                start = match.end() + after.end()
+                end = value_end(text, start)
+                found.append((match.start(), end, text[start:end], member.group(1) if member else ""))
+            elif member and (use == "skeleton") and re.search(r"R2dSkeletonVertexRead\)?\s*(?:\w+ = )?\{[^{}]*$", text[:match.start()]):
+                found.append((match.start() - len(".use = "), match.end(), None, ""))
+        return found
+
+    def uses_written(self, text, inside):
+        """`text` with each callback that moves given as a use with the parameter of its call."""
+        for name in sorted(self.moved, key=len, reverse=True):
+            if not self.use_of(name):
+                continue
+            for start, end, context, member in reversed(self.places_of(name, text)):
+                call = "&(%s){%s}" % (self.read_type, ", ".join(
+                    [".state = " + ("args->state" if inside else "&s_state")] +
+                    [".own_%s = %s" % (self.member_of(record), self.given(record, inside))
+                     for record in sorted(self.own[name])]))
+                adapter = self.new_name(name) + "_used"
+                if context is None:
+                    given = ".called = %s, .call = %s" % (adapter, call)
+                elif self.use_of(name) == "text":
+                    given = "%s, .context = &(SkeletonTextUse){.call = %s, .context = %s}" % (adapter, call, context)
+                else:
+                    given = "skeleton_text_use, %s&(SkeletonTextUse){%s, %s, %s}" % (
+                        ".context = " if member else "", adapter, call, context)
+                text = text[:start] + given + text[end:]
+        return text
+
+    def adapter(self, name):
+        """The function that a read calls back for the moved function `name`, as its head and its body."""
+        function = self.functions[name]
+        members = [function.members[parameter] for _, parameter in function.parameters]
+        new = self.new_name(name)
+        if self.use_of(name) == "text":
+            return ("void %s_used(const EachTextLengthCfg *args)" % new,
+                    "{\n    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;\n"
+                    "    EachTextLengthCfg text = *args;\n    text.context = held->context;\n"
+                    "    %s own = *(const %s *)held->call;\n    own.%s = &text;\n    %s(&own);\n}" %
+                    (self.read_type, self.read_type, members[0], new))
+        return ("void %s_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)" % new,
+                "{\n    %s own = *(const %s *)call;\n    own.%s = skeleton;\n    own.%s = context;\n    %s(&own);\n}" %
+                (self.read_type, self.read_type, members[0], members[1], new))
 
     def closed(self):
         """The records that each moved function writes, with those of the calls in it."""
@@ -360,6 +464,13 @@ class Lift:
             if not match:
                 out.append(text[at:])
                 return "".join(out)
+            line = text[text.rfind("\n", 0, match.start()) + 1:match.start()]
+            if not inside and line and not line[0].isspace() and not self.functions[match.group(1)].item.text.startswith(
+                    "static"):
+                # the head of an entry that stays is no call
+                out.append(text[at:match.end()])
+                at = match.end()
+                continue
             depth = 1
             end = match.end()
             while depth:
@@ -396,9 +507,9 @@ class Lift:
             text = re.sub(r"\b%s\(" % macro, own + "(", text)
         # a parameter with the name of the new one goes first, as the others get that name before them
         for _, parameter in sorted(function.parameters, key=lambda pair: pair[1] != "args"):
-            given = re.search(r"(?<![\w.>*])" + parameter + r"\s*(?:[-+|&^*]|<<|>>)?=(?!=)", function.code)
+            given = re.search(r"(?<![\w.>*)])" + parameter + r"\s*(?:[-+|&^*]|<<|>>)?=(?!=)", function.code)
             if given:
-                raise ValueError("%s gives its parameter %s a value" % (name, parameter))
+                raise ValueError("%s gives its parameter %s a value: %s" % (name, parameter, given.group(0)))
             text = re.sub(r"(?<![\w.>])" + parameter + r"\b(?!\()", "args->" + function.members[parameter], text)
         for record in sorted(set(WORD.findall(function.code)) & set(self.records), key=len, reverse=True):
             place = ("args->own_" if record in self.own[name] else "args->state->") + self.member_of(record)
@@ -409,7 +520,7 @@ class Lift:
                 text = re.sub(r"\b" + record + r"\b", "(*" + place + ")", text)
             else:
                 text = re.sub(r"\b" + record + r"\b", place if shape == "array" else "(*" + place + ")", text)
-        text = self.calls_written(text, True)
+        text = self.calls_written(self.uses_written(text, True), True)
         text = re.sub(r"&%s\b" % self.reads[2], "&(%s){.state = args->state}" % self.reads[0], text)
         text = re.sub(r"\.state = &s_state\b", ".state = args->state", text)
         if not re.search(r"\bargs\b", bare(text)):
@@ -418,6 +529,8 @@ class Lift:
 
     def comment_of(self, name):
         """The comment of the function `name`, that of its prototype before that of its definition."""
+        if not self.functions[name].item.text.startswith("static"):
+            return "// the work of `%s` (%s.h)" % (name, os.path.splitext(os.path.basename(self.path))[0])
         for kind in ("prototype", "function"):
             for item in self.items:
                 if (item.kind == kind) and (item.name == name) and item.comment:
@@ -448,7 +561,8 @@ class Lift:
                        for record in set(WORD.findall(self.functions[name].code)) & set(self.records)})
         types = [item for item in self.items if item.kind == "type"]
         bodies = {name: self.body_written(name) for name in self.moved}
-        wanted = self.names_used([item.text for item in types] + list(bodies.values()))
+        wanted = self.names_used([item.text for item in types + [item for item in self.items if item.kind == "table"]] +
+                                 list(bodies.values()))
         if self.second:
             # the records stand at the top of the file, before each macro of it
             wanted |= self.names_used([item.text for item in self.items if item.kind == "record"])
@@ -487,6 +601,12 @@ class Lift:
                     result = re.sub(r"^static ", "", self.functions[name].result)
                     text.append("%s%s%s(const %s *args)\n%s\n" % (result, "" if result.endswith("*") else " ",
                                                                 self.new_name(name), self.read_type, bodies[name]))
+                    if self.use_of(name):
+                        text.append("%s\n%s\n" % self.adapter(name))
+                tables = [item for item in self.items if (item.kind == "table") and
+                          (item.name in self.names_used([bodies[name] for name in names]))]
+                text[2:2] = [(item.comment + "\n" if item.comment else "") + item.text + "\n" for item in tables
+                             if item.name in self.tables]
                 files[module] = "\n".join(text)
         files[os.path.basename(self.path)] = self.rest_written(lifted, used)
         return files
@@ -528,7 +648,7 @@ class Lift:
             text.append("    %s%s%s;" % (kind, "" if kind.endswith("*") else " ", parameter))
         text.append("} %s;\n" % self.read_type)
         for item in self.items:
-            if (item.kind == "macro") and (item.name in self.macros):
+            if (item.kind == "macro") and (item.name in self.macros) and not self.second:
                 own = re.sub(r"\b%s\b" % item.name, self.macros[item.name], item.text)
                 for record in self.records:
                     own = re.sub(r"\b" + record + r"\.", "args->state->" + self.member_of(record) + "->", own)
@@ -539,6 +659,8 @@ class Lift:
                 text.append("%s\n%s%s%s(const %s *args);" % (self.comment_of(item.name), result,
                                                           "" if result.endswith("*") else " ",
                                                           self.new_name(item.name), self.read_type))
+                if self.use_of(item.name):
+                    text.append("%s;" % self.adapter(item.name)[0])
         text.append("\n#endif\n")
         return "\n".join(text)
 
@@ -547,6 +669,9 @@ class Lift:
         out = []
         for at, item in enumerate(self.items):
             gone = (id(item) in lifted) or ((item.kind in ("function", "prototype")) and (item.name in self.moved))
+            if (item.kind == "table") and (item.name in self.tables) and any(
+                    item.name in WORD.findall(self.functions[name].code) for name in self.moved):
+                gone = True
             if gone and (item.kind == "function") and self.entry(item.name):
                 function = self.functions[item.name]
                 given = [name for _, name in function.parameters]
@@ -586,7 +711,7 @@ class Lift:
         out = [item for item in out if item.kind != "record"]
         reads = next(at for at, item in enumerate(out) if (item.kind == "table") and (item.name == self.reads[2]))
         out[reads + 1:reads + 1] = [Item("blank", "", "", "")] + records + [Item("blank", "", "", "")]
-        text = re.sub(r"\n{3,}", "\n\n", self.calls_written(joined(out), False)).rstrip("\n") + "\n"
+        text = re.sub(r"\n{3,}", "\n\n", self.calls_written(self.uses_written(joined(out), False), False)).rstrip("\n") + "\n"
         text = text.replace('#include "%s"\n' % self.reads[1], '#include "%s"\n#include "%s"\n' % (
             self.reads[1], self.read_file), 1)
         start = text.rindex("static const %s s_state = {" % self.state_type)

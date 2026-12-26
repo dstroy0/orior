@@ -22,6 +22,13 @@ typedef struct
     unsigned int lines;
 } VertexBlock;
 
+// the use of the read at `context` that takes a parameter first
+static void vertex_called(const Reddo2dSkeleton *skeleton, void *context)
+{
+    const R2dSkeletonVertexRead *const read = (const R2dSkeletonVertexRead *)context;
+    read->called(read->call, skeleton, context);
+}
+
 void r2d_skeleton_vertex_text_read(const EachTextLengthCfg *args)
 {
     R2dSkeletonVertexRead *const read = (R2dSkeletonVertexRead *)args->context;
@@ -33,7 +40,7 @@ void r2d_skeleton_vertex_text_read(const EachTextLengthCfg *args)
     // a text under REDDO2D_FILE_BYTES fits an unsigned int
     read->length = (unsigned int)args->length;
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
-                     .use = read->use, .context = read, .owner = read->run.owner);
+                     .use = (read->called != NULL) ? vertex_called : read->use, .context = read, .owner = read->run.owner);
 }
 
 // the start of the line that is `count` lines after the one at `from` in the text of the read, NULL past its end
