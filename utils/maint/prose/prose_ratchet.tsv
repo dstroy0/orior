@@ -736,7 +736,6 @@ utils/test/examples/cu/cell_tracking/faces_test.cu	23
 utils/test/examples/cu/cell_tracking/peaks_test.cu	7
 utils/test/examples/cu/cell_tracking/sort_test.cu	39
 utils/test/examples/python/cell_tracking/score_metric_test.py	4
-utils/test/harness_cli.py	17
 utils/test/harness_evidence.py	2
 utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7

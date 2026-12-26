@@ -8,10 +8,13 @@
 
     harness.py cli coverage build|test|report  the suites for gcov, and their report in build/sonarqube/coverage.xml.
 
+    harness.py cli run -- WORD...         one command of the CLI as built, from the root of the tree.
+
     harness.py cli bench [--label L] [--repeat N]  the times of the common paths, with rows in build/harness/bench.
 
 A child's output streams through the harness's own; the invocation's log under build/harness/log therefore holds it."""
 
+import argparse
 import os
 import re
 import subprocess
@@ -287,6 +290,17 @@ def cmd_cli_coverage_report(a):
     return harness_unity.coverage_report(ROOT)
 
 
+def cmd_cli_run(a):
+    # A command can work inside a container, which shows no processor time here. Thus it gets the heartbeat alone
+    target, suffix, _ = harness_unity.host_target()
+    program = os.path.join(ROOT, "build", "cli", target, harness_unity.program_name(ROOT, "cli") + suffix)
+    if not os.path.isfile(program):
+        print("%s is not built: harness.py cli build" % program)
+        return 1
+    words_given = a.words[1:] if a.words[:1] == ["--"] else a.words
+    return streamed([program, *words_given], stall=None)
+
+
 def cmd_cli_bench(a):
     if not a.docker:
         return streamed([bash(), CLI_BENCH, a.label, str(a.repeat)])
@@ -323,6 +337,9 @@ def register(sub):
     q.set_defaults(fn=cmd_cli_coverage_test)
     q = coverage.add_parser("report", help="the .gcda merged through gcovr into build/sonarqube/coverage.xml")
     q.set_defaults(fn=cmd_cli_coverage_report)
+    p = cli.add_parser("run", help="one command of the CLI as built, from the root of the tree")
+    p.add_argument("words", nargs=argparse.REMAINDER, help="the command and its words, after --")
+    p.set_defaults(fn=cmd_cli_run)
     p = cli.add_parser("bench", help="the CLI's common paths timed over ui/cli/src, rows retained in build/harness/bench/bench.tsv")
     p.add_argument("--label", default="", help="the run's label in the retained rows, such as before or after")
     p.add_argument("--repeat", type=int, default=5, help="how many times each pass runs, the least time retained")

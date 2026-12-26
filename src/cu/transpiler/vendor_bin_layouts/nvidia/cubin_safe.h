@@ -122,7 +122,7 @@ struct TablesSetTag;
 
 // The vendor's instruction set for `part`, read once off build/vendor/nvidia/tables/<part>_instructions.txt, the file
 // that the tables step pulls, for rule 13. 1 where it read and contains a class. 0 where the file is absent or contains
-// none, and rule 13 then blocks nothing
+// none, and rules 13 and 14 then block nothing. The carrier then refuses a live run (cubin_run.c)
 int cubin_safe_tables_read(const char *part);
 
 int cubin_safe_tables_ready(void);

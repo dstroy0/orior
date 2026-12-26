@@ -739,9 +739,20 @@ int program_main(int count, char **words)
     }
     // the gate reads every instruction of every question against the forms, and finds the places of the forms once
     sass_encoding_places_built(&s_machine);
-    // the vendor's instruction set for the part, where the tables step pulled it. It gives the gate's rule 13, and the
-    // longest stall of a probe that the safety word and rule 2 read
-    cubin_safe_tables_read(s_machine.part);
+    // the vendor's instruction set for the part, where the tables step pulled it. It gives rules 13 and 14 of the gate,
+    // and the longest stall of a probe that the safety word and rule 2 read. Without it, those two rules block
+    // nothing. Thus a live run needs it
+    if (!cubin_safe_tables_read(s_machine.part) && !s_dry)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "a live run needs the instruction set of the part (imp protocol tables ");
+        mmgr_line_put(&engine_note.line, s_machine.part);
+        mmgr_line_put(&engine_note.line, " --leave all)");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 2;
+    }
     // the clock the part named beside the machine file, where it names one and the listener answers. A dry run takes
     // the part out, and opens nothing of it
     if (!s_dry)
