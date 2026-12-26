@@ -8,7 +8,6 @@
 // takes the keys, and the settings that it draws with. Last, the rows' scroll offsets, and the marks that the
 // pointer leaves on them
 #include "window.h"
-#include "dialog_window.h"
 #include "floated_raster.h"
 #include "gui_chrome.h"
 #include "gui_frames.h"
@@ -21,7 +20,6 @@
 #include "gui_tab_beads.h"
 #include "gui_work.h"
 #include "page_faces.h"
-#include "plugin_rights.h"
 #include "theme_image.h"
 #include "window_commands.h"
 #include "window_draw.h"

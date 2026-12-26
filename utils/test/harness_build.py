@@ -59,6 +59,7 @@ from utils.tools import toolchain_where  # noqa: E402
 
 import harness_lift  # noqa: E402
 import harness_part  # noqa: E402
+import harness_includes  # noqa: E402
 import harness_move  # noqa: E402
 import harness_reddo2d  # noqa: E402
 import harness_rename  # noqa: E402
@@ -1084,6 +1085,7 @@ def register(sub):
     p.set_defaults(fn=cmd_source_tidy)
     harness_rename.register(source)
     harness_move.register(source)
+    harness_includes.register(source)
     harness_lift.register(source)
     harness_part.register(source)
     harness_reddo2d.register_source(source)
