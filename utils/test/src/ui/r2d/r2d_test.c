@@ -875,6 +875,30 @@ static void r2d_preferences_checked(R2d *r2d)
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
 }
 
+// The top of the tree is its whole path, whichever slashes its setting has. The door finds the window by that path
+static void r2d_top_checked(void)
+{
+    static R2d read;
+    char before[PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char slashed[PATH_MAX_LEN];
+    char name[] = "a.skeleton";
+    char program[] = "r2d";
+    char *words[2] = {program, name};
+    const int had = r2d_setting_read(R2D_SETTING_ROOT, before, sizeof(before));
+    const int whole = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = ".",
+                                 .full = full, .capacity = sizeof(full));
+    VerbaLinea line = mmgr_line_over(slashed, sizeof(slashed));
+    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = &line, .text = full, .set = "\\", .with = "/");
+    (void)mmgr_line_finish(&line);
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = R2D_SETTING_ROOT, .value = slashed);
+    cli_check(whole && r2d_words_read(&read, 2, words) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = read.root, .other = full, .cap = PATH_MAX_LEN),
+              "the top of the tree with other slashes is the whole path that the programs use");
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = R2D_SETTING_ROOT,
+                     .value = had ? before : NULL);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -938,6 +962,7 @@ int program_main(int word_count, char **words)
     const Input focus = {.type = INPUT_FOCUS};
     s_r2d_events.input(&(EachInputCfg){.context = r2d, .input = &focus});
     cli_check((r2d->system == NULL) && !r2d->owed, "a focus that comes before the window is there changes nothing");
+    r2d_top_checked();
     r2d_hits_checked(r2d);
     r2d_pointer_checked(r2d);
     r2d_tips_checked(r2d);

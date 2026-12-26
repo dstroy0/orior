@@ -143,7 +143,11 @@ static const SystemEvents s_r2d_events;
 static int r2d_words_read(R2d *r2d, int word_count, char **words)
 {
     r2d->relative = (word_count == 2) ? words[1] : NULL;
-    if ((r2d->relative == NULL) || !r2d_setting_read(R2D_SETTING_ROOT, r2d->root, sizeof(r2d->root)))
+    // the whole path of the top, as each program writes it. The door finds a window by that path
+    char named[PATH_MAX_LEN];
+    if ((r2d->relative == NULL) || !r2d_setting_read(R2D_SETTING_ROOT, named, sizeof(named)) ||
+        !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = named, .full = r2d->root,
+                    .capacity = sizeof(r2d->root)))
     {
         return 0;
     }
