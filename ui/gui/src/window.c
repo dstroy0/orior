@@ -18,6 +18,7 @@
 #include "gui_palette.h"
 #include "gui_preferences.h"
 #include "gui_questions.h"
+#include "gui_tab_beads.h"
 #include "gui_work.h"
 #include "page_faces.h"
 #include "plugin_rights.h"
@@ -42,6 +43,7 @@
 #include "window_themes.h"
 #include "window_view_frames.h"
 #include "window_view_inputs.h"
+#include "window_wakes.h"
 #include "wordmark.h"
 
 // the bar's tools, left to right, and how many
@@ -95,9 +97,6 @@ static void window_layout_taken(const GuiWindowCtx *args);
 // The window, which the menus' answers and the walk's threads reach. Then whether the walk colored a line since the
 // window last took the frame, set on the walk's threads. Last, what wakes the view's thread
 static WindowWindow *s_window;
-// the beads of the tabs of the editor
-static Buttons s_tab_buttons;
-
 // the panes of the CLI as the window last drew them
 static CliViewPanes s_window_panes;
 
@@ -250,7 +249,7 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_icons.end, IconsCfg);
     EMBED_CALL(busy_still_table.end, BusyStillCfg);
-    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &s_tab_buttons);
+    gui_tab_beads.clear();
     EMBED_CALL(gui_theme_image.reset, ThemeImageCfg);
     EMBED_CALL(gui_floated_raster.reset, FloatedRasterCfg);
     EMBED_CALL(gui_preferences.end, WindowPreferencesViewCfg);
@@ -634,7 +633,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     // The tab beads move with the chrome's
     const unsigned int chrome =
         EMBED_CALL(gui_chrome.tick, WindowChromeCfg, .frame = &args->window->frame, .palette = args->window->palette,
-                   .buttons_more_read = &s_tab_buttons, .menu_open = menus_levels() > 0u, .time_ms = now_ms);
+                   .buttons_more_read = gui_tab_beads.state(), .menu_open = menus_levels() > 0u, .time_ms = now_ms);
     const int moving = (chrome & WINDOW_CHROME_MOVING) != 0u;
     if ((chrome & WINDOW_CHROME_RESTED) != 0u)
     {
@@ -737,86 +736,6 @@ Rect gui_window_busy_draw(const GuiWindowCfg *args)
     const Rect answer = window_busy_draw_called(args);
     gui_frames.given();
     return answer;
-}
-
-// the deadline that set the last wait, its place among gui_window_timeout_ms's deadlines, GUI_WINDOW_WAKES for none
-static unsigned int s_timeout_source = GUI_WINDOW_WAKES;
-
-unsigned int gui_window_timeout_source(void)
-{
-    return s_timeout_source;
-}
-
-static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args)
-{
-    const WindowWindow *const window = args->window_read;
-    const unsigned long long now_ms = clock_milliseconds();
-    // the chrome's deadlines, the tab beads with the chrome's beads
-    unsigned long long chrome[WINDOW_CHROME_WAKES];
-    EMBED_CALL(gui_chrome.deadlines, WindowChromeCfg, .buttons_more_read = &s_tab_buttons, .deadlines_out = chrome,
-               .time_ms = now_ms);
-    const unsigned long long deadlines[] = {
-        chrome[WINDOW_CHROME_WAKE_CLAIM],
-        // the editor's scroll steps at the next frame while it moves or the autoscroll runs
-        (gui_scroll.state()->moving || gui_scroll.state()->autoscroll) ? now_ms + 1ULL : 0ULL,
-        chrome[WINDOW_CHROME_WAKE_SLIDE],
-        chrome[WINDOW_CHROME_WAKE_GROUND],
-        gui_preferences_record.state()->preferences.displayed
-            ? EMBED_CALL(window_preferences_view.deadline_ms, WindowPreferencesViewCfg)
-            : 0ULL,
-        EMBED_CALL(gui_dialog_window.deadline_ms, DialogWindowCfg),
-        EMBED_CALL(wordmark_reads.next_deadline_ms, WordmarkReadCfg, .now_ms = now_ms),
-        gui_caret.deadline_ms(),
-        chrome[WINDOW_CHROME_WAKE_SIDES],
-        // the circle's clock stops while the window is off screen, and a wake from a module's thread starts it as any
-        // wake does
-        gui_chrome_record.state()->off_screen
-            ? 0ULL
-            : EMBED_CALL(window_busy.next_deadline_ms, BusyCfg, .now_ms = clock_milliseconds()),
-        servers_panels_due_ms(),
-        terminal_tabs_next_ms(),
-        notices_due_ms(),
-        menus_rest_due(),
-        EMBED_CALL(cli_runs_pane.deadline_ms, CliRunsPaneCfg, .root = command_line_root(),
-                   .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                           .table_read = gui_runs_pane_table())),
-        EMBED_CALL(cli_search_pane.deadline_ms, CliSearchPaneCfg, .at = 0u),
-        EMBED_CALL(cli_git_log.deadline_ms, CliGitLogCfg, .at = 0u),
-        EMBED_CALL(cli_preview.deadline_ms, CliPreviewCfg, .now_ms = now_ms),
-        EMBED_CALL(comms_pane.deadline_ms, CommsPaneCfg,
-                   .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                           .table_read = gui_comms_pane_table())),
-        EMBED_CALL(debug_pane_view.deadline_ms, DebugPaneViewCfg, .now_ms = now_ms),
-        EMBED_CALL(cli_profile_pane.deadline_ms, CliProfilePaneCfg, .now_ms = now_ms),
-        EMBED_CALL(window_tip_read.deadline_ms, TipCfg),
-        chrome[WINDOW_CHROME_WAKE_BEAD],
-        // the overseer's next tick while it has a record, or the next half blink while a dot blinks
-        EMBED_CALL(cli_overseer.due_ms, CliOverseerCfg, .now_ms = now_ms),
-        gui_hands.due_ms(),
-        // the quick open asks for its rows again while the read of the tree runs
-        EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),
-        // the Database tool's grid reads the rows the view reaches
-        EMBED_CALL(cli_db_grid_step.deadline_ms, CliDbGridStepCfg, .now_ms = now_ms),
-        // a save that goes on, or the end of the rest of auto save
-        cli_save_commands_due_ms(now_ms),
-    };
-    _Static_assert((sizeof(deadlines) / sizeof(deadlines[0])) == GUI_WINDOW_WAKES,
-                   "each deadline of the window needs its name in gui_window_wake_names");
-    unsigned long long earliest = 0ULL;
-    s_timeout_source = GUI_WINDOW_WAKES;
-    for (unsigned int index = 0u; index < (sizeof(deadlines) / sizeof(deadlines[0])); index += 1u)
-    {
-        if ((deadlines[index] != 0ULL) && ((earliest == 0ULL) || (deadlines[index] < earliest)))
-        {
-            earliest = deadlines[index];
-            s_timeout_source = index;
-        }
-    }
-    if (earliest == 0ULL)
-    {
-        return 0ULL;
-    }
-    return (earliest > now_ms) ? earliest - now_ms : 1ULL;
 }
 
 unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
@@ -1535,10 +1454,9 @@ EMBED_INLINE void window_view_begun(const GuiWindowCtx *args)
     Raster *const raster = args->window->raster;
     EMBED_CALL(window_tabs_follow, GuiWindowCtx, .window = args->window);
     // the tabs' beads bake one a frame, and the window owes a frame while any waits
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on =
-                   (EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .raster = raster, .palette = palette,
-                               .frame = frame, .buttons = &s_tab_buttons, .time_ms = clock_milliseconds()) != 0u));
+    EMBED_CALL(
+        gui_redraw.owe_where, GuiRedrawCfg,
+        .on = EMBED_CALL(gui_tab_beads.draw, GuiTabBeadsCfg, .raster = raster, .palette = palette, .frame = frame));
     // The ink of the caret's blink, before the editor draws. The other cursors' carets take it with the text, and the
     // view's own caret takes it last
     gui_caret.take();
@@ -1886,18 +1804,6 @@ int window_own_top_band(const GuiWindowCtx *args)
 {
     return EMBED_CALL(gui_chrome.top_band, WindowChromeCfg, .frame = &s_window->frame, .palette = s_window->palette,
                       .x = args->x, .y = args->y, .time_ms = clock_milliseconds());
-}
-
-void window_own_tab_bead_press(const GuiWindowCtx *args)
-{
-    EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &s_tab_buttons, .tool = args->at,
-               .time_ms = clock_milliseconds());
-}
-
-void window_own_beads_release(void)
-{
-    EMBED_CALL(gui_chrome.release, WindowChromeCfg, .frame_read = &s_window->frame, .buttons_more = &s_tab_buttons,
-               .time_ms = clock_milliseconds());
 }
 
 const WindowWindow *window_own_read(void)

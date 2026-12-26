@@ -4,6 +4,7 @@
 #include "window_presses.h"
 #include "gui_chrome.h"
 #include "gui_frames.h"
+#include "gui_tab_beads.h"
 #include "gui_work.h"
 #include "window_bars.h"
 #include "window_commands.h"
@@ -272,7 +273,7 @@ static void window_pressed(const GuiWindowCtx *args)
     }
     case GUI_HIT_TAB:
         EMBED_CALL(window_tab_show, GuiWindowCtx, .window_read = window, .at = hit->index);
-        EMBED_CALL(window_own_tab_bead_press, GuiWindowCtx, .at = hit->index);
+        EMBED_CALL(gui_tab_beads.press, GuiTabBeadsCfg, .at = hit->index);
         break;
     case GUI_HIT_TAB_CLOSE:
         cli_tab_commands_close(hit->index);
@@ -627,7 +628,7 @@ void window_release(const InputHandlerCfg *args)
     }
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = window_bars.release());
     // a bead let go springs back where a press flattened it, on the side_menu, on the bar or on the tabs
-    window_own_beads_release();
+    EMBED_CALL(gui_tab_beads.release, GuiTabBeadsCfg, .frame = &window_own_read()->frame);
     const int previewed = gui_press.state()->grip == GUI_PRESS_GRIP_PREVIEW;
     EMBED_CALL(gui_press.grip, GuiPressCfg, .grip = GUI_PRESS_GRIP_NONE);
     if (gui_press.state()->work_dragged && !gui_press.state()->work_right)
