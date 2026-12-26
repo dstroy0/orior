@@ -137,14 +137,14 @@ static void question_answered(RunQuestion *question, const KhwCandidate *candida
     question->word = word;
     question->answered = answered;
     question->outcome = RUN_ANSWERED;
-    question->cases = s_union_cases;
-    for (unsigned int place = 0u; place < s_union_cases; place += 1u)
+    question->cases = khw_union_cases();
+    for (unsigned int place = 0u; place < khw_union_cases(); place += 1u)
     {
-        question->word[place][0] = s_union_word[place][0];
-        question->word[place][1] = s_union_word[place][1];
+        question->word[place][0] = khw_union_word()[place][0];
+        question->word[place][1] = khw_union_word()[place][1];
         question->answered[place] = (candidate != NULL)
-                                        ? (unsigned long long)khw_candidate_answer(candidate, s_union_word[place])
-                                        : (unsigned long long)s_union_word[place][1];
+                                        ? (unsigned long long)khw_candidate_answer(candidate, khw_union_word()[place])
+                                        : (unsigned long long)khw_union_word()[place][1];
     }
 }
 
@@ -162,32 +162,33 @@ static void window_checked(void)
 {
     check_that(sizeof(RunQuestion) < 1024u, "window: a question keeps no case in its record");
     khw_round_emptied();
-    const unsigned int first = khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, 1u);
-    const unsigned int union_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases);
-    const unsigned int two_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, &s_union_word[1], 2u);
+    const unsigned int first = khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), 1u);
+    const unsigned int union_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
+    const unsigned int two_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, &khw_union_word()[1], 2u);
     check_that((first == 0u) && (union_at == 1u) && (two_at == 2u), "window: three questions pool in order");
-    check_that((s_pool[1].word == (s_pool[0].word + 1)) && (s_pool[2].word == (s_pool[1].word + s_union_cases)) &&
+    check_that((s_pool[1].word == (s_pool[0].word + 1)) && (s_pool[2].word == (s_pool[1].word + khw_union_cases())) &&
                    (s_pool[1].answered == (s_pool[0].answered + 1)) &&
-                   (s_pool[2].answered == (s_pool[1].answered + s_union_cases)),
+                   (s_pool[2].answered == (s_pool[1].answered + khw_union_cases())),
                "window: a pooled question takes rows at its count, after the rows of the one before it");
-    check_that((s_pool[1].cases == s_union_cases) &&
-                   (s_pool[1].word[s_union_cases - 1u][1] == s_union_word[s_union_cases - 1u][1]) &&
-                   (s_pool[2].word[1][0] == s_union_word[2][0]),
+    check_that((s_pool[1].cases == khw_union_cases()) &&
+                   (s_pool[1].word[khw_union_cases() - 1u][1] == khw_union_word()[khw_union_cases() - 1u][1]) &&
+                   (s_pool[2].word[1][0] == khw_union_word()[2][0]),
                "window: a pooled question holds its cases in its rows");
     unsigned int (*const first_row)[RUN_IN_WORDS] = s_pool[0].word;
     unsigned int pooled = 3u;
-    while (khw_round_room(1u, s_union_cases))
+    while (khw_round_room(1u, khw_union_cases()))
     {
-        (void)khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases);
+        (void)khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
         pooled += 1u;
     }
     check_that((pooled < SCHEDULER_ROUND_MAX) &&
-                   (khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases) == SCHEDULER_ROUND_MAX),
+                   (khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases()) == SCHEDULER_ROUND_MAX),
                "window: the round is full when its rows are, before its count of questions");
-    check_that((unsigned long long)(pooled - 3u) * s_union_cases <= KHW_ROUND_ROWS,
+    check_that((unsigned long long)(pooled - 3u) * khw_union_cases() <= KHW_ROUND_ROWS,
                "window: the rows of the round hold no more than their bound");
     khw_round_emptied();
-    check_that((khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases) == 0u) && (s_pool[0].word == first_row),
+    check_that((khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases()) == 0u) &&
+                   (s_pool[0].word == first_row),
                "window: an emptied round pools again from its first row");
     khw_round_emptied();
 }
@@ -197,12 +198,12 @@ static void wide_cases_checked(void)
 {
     khw_round_emptied();
     khw_wide_cases(1);
-    const unsigned int wide_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases);
+    const unsigned int wide_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
     khw_wide_cases(0);
     int cased = (wide_at == 0u);
-    for (unsigned int place = 0u; cased && (place < s_union_cases); place += 1u)
+    for (unsigned int place = 0u; cased && (place < khw_union_cases()); place += 1u)
     {
-        unsigned int expected[WIDE_CASE_WORDS] = {s_union_word[place][0], s_union_word[place][1], 0u, 0u};
+        unsigned int expected[WIDE_CASE_WORDS] = {khw_union_word()[place][0], khw_union_word()[place][1], 0u, 0u};
         wide_case_words(expected);
         cased = (s_pool[wide_at].word[place][0] == expected[0]) && (s_pool[wide_at].word[place][1] == expected[1]) &&
                 (s_pool[wide_at].word[place][2] == expected[2]) && (s_pool[wide_at].word[place][3] == expected[3]);
@@ -210,9 +211,9 @@ static void wide_cases_checked(void)
     check_that(cased,
                "cases: while the wide cases are on, each row holds its pair and the words 2 and 3 of a wide case");
     khw_round_emptied();
-    const unsigned int plain_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases);
+    const unsigned int plain_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
     int cleared = (plain_at == 0u);
-    for (unsigned int place = 0u; cleared && (place < s_union_cases); place += 1u)
+    for (unsigned int place = 0u; cleared && (place < khw_union_cases()); place += 1u)
     {
         for (unsigned int word = 2u; word < RUN_IN_WORDS; word += 1u)
         {
@@ -244,9 +245,10 @@ static void untied_checked(void)
     s_named[3].phase = KHW_PHASE_TURNED;
     s_named[4].frame = 0u;
     s_names = 5u;
-    check_that((khw_forms_untied(s_untied, 0u) == 1u) && (s_untied[0] == &s_named[0]),
+    check_that((khw_forms_untied(s_named, s_names, s_untied, 0u) == 1u) && (s_untied[0] == &s_named[0]),
                "untied: the classified predicate form with no tied run goes in, and no other");
-    check_that(khw_forms_untied(s_untied, 1u) == 1u, "untied: a form that the list holds goes in once");
+    check_that(khw_forms_untied(s_named, s_names, s_untied, 1u) == 1u,
+               "untied: a form that the list holds goes in once");
     s_names = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
 }
@@ -292,9 +294,11 @@ static void parted_checked(void)
         s_named[at].anchor = (unsigned int)LADDER_ADD;
     }
     s_names = 6u;
-    check_that((khw_forms_parted(s_parted, 0u) == 2u) && (s_parted[0] == &s_named[0]) && (s_parted[1] == &s_named[3]),
+    check_that((khw_forms_parted(s_named, s_names, s_parted, 0u) == 2u) && (s_parted[0] == &s_named[0]) &&
+                   (s_parted[1] == &s_named[3]),
                "parted: a classified form with a placed register run in part of a register field goes in, no other");
-    check_that(khw_forms_parted(s_parted, 2u) == 2u, "parted: a form that the list holds goes in once");
+    check_that(khw_forms_parted(s_named, s_names, s_parted, 2u) == 2u,
+               "parted: a form that the list holds goes in once");
     s_names = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 6u * sizeof(s_named[0]), .val = 0);
 }
@@ -506,7 +510,7 @@ static void runless_checked(void)
     s_named[4].type[0] = KHW_TYPE_ADDRESS;
     s_names = 5u;
     s_runless[0] = &s_named[2];
-    check_that((khw_forms_runless(s_runless, 1u) == 3u) && (s_runless[0] == &s_named[2]) &&
+    check_that((khw_forms_runless(s_named, s_names, s_runless, 1u) == 3u) && (s_runless[0] == &s_named[2]) &&
                    (s_runless[1] == &s_named[0]) && (s_runless[2] == &s_named[4]),
                "runless: a turned form with no run that the turns read goes in after the list, and no other");
     s_names = 0u;
@@ -527,15 +531,15 @@ static void wide_answered(RunQuestion *low, RunQuestion *high, unsigned int rela
         question[half]->word = word;
         question[half]->answered = answered;
         question[half]->outcome = RUN_ANSWERED;
-        question[half]->cases = s_union_cases;
-        for (unsigned int place = 0u; place < s_union_cases; place += 1u)
+        question[half]->cases = khw_union_cases();
+        for (unsigned int place = 0u; place < khw_union_cases(); place += 1u)
         {
-            question[half]->word[place][0] = s_union_word[place][0];
-            question[half]->word[place][1] = s_union_word[place][1];
+            question[half]->word[place][0] = khw_union_word()[place][0];
+            question[half]->word[place][1] = khw_union_word()[place][1];
             unsigned long long host = 0ULL;
             question[half]->answered[place] = wide_answer(relation, question[half]->word[place], 0ULL, &host)
                                                   ? (unsigned long long)wide_half(host, half)
-                                                  : (unsigned long long)s_union_word[place][half];
+                                                  : (unsigned long long)khw_union_word()[place][half];
         }
     }
 }
@@ -613,20 +617,20 @@ static void wide_frame_answered(RunQuestion *low, RunQuestion *high, unsigned in
         question[half]->word = word;
         question[half]->answered = answered;
         question[half]->outcome = RUN_ANSWERED;
-        question[half]->cases = s_union_cases;
+        question[half]->cases = khw_union_cases();
         question[half]->cases_address = address;
-        for (unsigned int place = 0u; place < s_union_cases; place += 1u)
+        for (unsigned int place = 0u; place < khw_union_cases(); place += 1u)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half]->word[place],
                        .bytes = sizeof(question[half]->word[place]), .val = 0);
-            question[half]->word[place][0] = s_union_word[place][0];
-            question[half]->word[place][1] = s_union_word[place][1];
+            question[half]->word[place][0] = khw_union_word()[place][0];
+            question[half]->word[place][1] = khw_union_word()[place][1];
             wide_case_words(question[half]->word[place]);
             unsigned long long host = 0ULL;
             question[half]->answered[place] =
                 (wide_frame(relation) && wide_answer(relation, question[half]->word[place], address, &host))
                     ? wide_recorded(relation, question[half]->word[place], host, half)
-                    : (unsigned long long)s_union_word[place][half];
+                    : (unsigned long long)khw_union_word()[place][half];
         }
     }
 }
@@ -686,7 +690,7 @@ static void wide_frame_checked(void)
         RunQuestion *const question = (half == 0u) ? low : high;
         question->outcome = RUN_ANSWERED;
         question->cases_address = address;
-        for (unsigned int place = 0u; place < s_union_cases; place += 1u)
+        for (unsigned int place = 0u; place < khw_union_cases(); place += 1u)
         {
             unsigned long long host = 0ULL;
             (void)wide_answer(WIDE_PRODUCT_ADD, question->word[place], 0ULL, &host);
@@ -1360,7 +1364,7 @@ int program_main(int argc, char **argv)
     KhwAnswered form;
     KhwAnswered guarded;
     khw_union_written();
-    check_that(s_union_cases != 0u, "union: the union holds cases");
+    check_that(khw_union_cases() != 0u, "union: the union holds cases");
     window_checked();
     wide_cases_checked();
     untied_checked();

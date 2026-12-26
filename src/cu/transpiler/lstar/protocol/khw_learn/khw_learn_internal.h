@@ -194,13 +194,6 @@ void khw_qualifier_address_kept(const KhwAnswered *from, KhwAnswered *form);
 // The qualifier runs that the masks `low` and `high` give, put into the runs of `form` (khw_qualifier_address_kept).
 // Each run of adjacent bits that the masks hold is one qualifier run
 void khw_qualifiers_masked(KhwAnswered *form, unsigned long long low, unsigned long long high);
-// The classified predicate forms of the working set with no tied run, added to `forms` after its `count`. A form that
-// `forms` holds already does not go in again. The return is the count with them
-unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count);
-// The classified forms of the working set that have a register run at a place in part of a register field. They go
-// into `forms` after its `count` (khw_register_fields). A form that `forms` holds already does not go in again. The
-// return is the count with them
-unsigned int khw_forms_parted(KhwAnswered **forms, unsigned int count);
 // 1 where `kept`, a form of the machine file that the pass keeps, goes into the working set again. It is a ladder form
 // or a frame form of the frame round that the working set does not hold. It has a register run at a place in part of a
 // register field. Else it is a predicate form that holds the free register (khw_form_free_held)
@@ -212,7 +205,6 @@ int khw_form_kept_answered(const KhwAnswered *kept, int answered, const KhwAnswe
 // 1 where the line of `kept` leaves the machine file. That is where `answered` is 0, or where `asked`, the answer of
 // the part, has another relation or another encoding
 int khw_form_kept_left(const KhwAnswered *kept, int answered, const KhwAnswered *asked);
-unsigned int khw_forms_runless(KhwAnswered **forms, unsigned int count);
 void khw_fields_queried(KhwAnswered *form);
 int khw_kernel_read(void);
 // The register that the .ksc of the part names fixed `name`, `run answers <n> fixed <name>`. It is KHW_FIXED_NONE where

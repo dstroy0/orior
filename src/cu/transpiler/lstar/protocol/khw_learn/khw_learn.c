@@ -76,8 +76,12 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
 #include "form_fields.h"
+#include "forms_chosen.h"
 #include "forms_read.h"
+#include "frame_read.h"
 #include "frames_wide.h"
+#include "ladder_cases.h"
+#include "learn_words.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"
 #include "part_fields.h"
@@ -109,8 +113,6 @@ static int khw_store_is_guarded(void);
 static int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form);
 static int khw_first_round(KhwAnswered *kernel, unsigned int *place, unsigned long long *nanoseconds);
 static void khw_turns_queried(KhwAnswered *form, const unsigned int word[1][2]);
-static unsigned int khw_forms_in_phase(unsigned int phase, KhwAnswered **forms);
-static unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int count);
 // Each form of the machine file that the pass keeps and khw_form_kept_asked takes, put into the working set as a
 // classified form. The call queries its relation first: the frame relation of a frame form
 // (khw_frame_relation_queried), and the relation of the ladder for any other form. The form goes in at the relation and
@@ -118,7 +120,6 @@ static unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int cou
 // into KHW_LEFT_NAME, and the final mode takes it out of the machine file. The registers pass then reads the fields of
 // the form whole (khw_forms_parted). The return is the count put in
 static unsigned int khw_forms_kept_queried(void);
-static unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count);
 static unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count);
 static unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count);
 static int khw_form_queried(unsigned long long low, unsigned long long high);
@@ -129,13 +130,10 @@ static int khw_named_already(unsigned long long low, unsigned long long high);
 static unsigned int khw_frame_pooled(unsigned long long low, unsigned long long high, const unsigned int word[][2],
                                      unsigned int count);
 static void khw_frame_stalled(unsigned long long *low, unsigned long long *high);
-static int khw_frame_of(const RunQuestion *question, KhwAnswered *form);
 // The frame relation of the encoding `low` and `high`, queried in a round of its own. The round holds the question of
 // nothing, then the encoding at the probe place over the frame cases, as the frame round puts a place. The call reads
 // the relation into `form` (khw_frame_of). The return is 1 where the encoding answers a frame relation, else 0
 static int khw_frame_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form);
-static void khw_frame_cases_written(void);
-static void khw_frame_nothing_read(const RunQuestion *question);
 static unsigned int khw_probe_fields(unsigned int *first, unsigned int *bits);
 static KhwPassCfg khw_pass_read(const char *ksc_path, const char *krs_path, const char *schema_path);
 // The pass `pass_name` run: the branch, the late, the reach or the stale pass, whose questions are `queried`. The texts
@@ -186,160 +184,16 @@ static RunQuestion s_pool[SCHEDULER_ROUND_MAX];
 
 static unsigned int s_pooled;
 
-// The cases that the program reads a relation over, written once. They are every two-word case of every relation of
-// the ladder that is no measure, in both orders, each once. Then come the candidates: each such relation, with its
-// words read in order or swapped. Where a case of it reads two ways, the program reads it signed beside plain
-static unsigned int s_union_word[GATE_CASES][2];
-
-static unsigned int s_union_cases;
-
-static KhwCandidate s_candidate[GATE_CANDIDATES];
-
-static unsigned int s_candidates;
-
-// the frame's cases: the union's cases taken round over FRAME_CASES threads, written once
-static unsigned int s_frame_word[FRAME_CASES][2];
-
 // the passes of the program, which program_main runs. The result is the exit code of the program
 static int khw_learn_run(int count, char **word)
 {
-    int split = 0;
-    while ((split < count) && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[split],
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "--", .ci = EMBED_FALSE)))
+    KhwLearnWords asked;
+    if (!khw_learn_words_read(count, word, &asked))
     {
-        split += 1;
-    }
-    if ((split < 7) || (split >= count) || ((count - split) < 2))
-    {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "orior_khw_learn <part> <path.khw> <layout> <mnemonics> <fields> <machine "
-                                       "writer> [<rounds>] -- <carrier word>...");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
         return 2;
     }
-    s_writer.part = word[1];
-    s_writer.path = word[2];
-    s_writer.layout = word[3];
-    s_writer.mnemonics = word[4];
-    s_fields = word[5];
-    s_writer.machine_writer = word[6];
-    // [<rounds>]. Two options serve a dry run away from the part:
-    //   - [--position <n>] gives the position whose questions go to the disassembler of the vendor;
-    //   - [--forms <name>] gives the blob of the run that holds the forms that a prior run learned. The program starts
-    //     from them in place of the learn loop (khw_enumerate).
-    // The passes of the split over the working set:
-    //   - [--discover] widens it a round and keeps what it finds, with its fields not queried;
-    //   - [--turns] queries the turns of what a discover left;
-    //   - [--registers] queries the register-runs that the turns found;
-    //   - [--costs] times every form that the machine file names on the timer register (P6). It stores the cost and
-    //     spread of each in the .ksc of the part.
-    //   - [--stale <schema>] counts the stale reads of a word that another block wrote, through each load, over a
-    //     delay. The forms come from the part's ruleset, and the fixed registers from the ruleset `<schema>`.
-    //   - [--late <schema>] asks which loads of the part's ruleset come back late, with the forms filled as for
-    //     --stale (khw_late_queried).
-    //   - [--branch <schema>] asks whether a branch that every thread takes goes over the place that it names, with
-    //     the forms filled as for --stale (khw_branch_queried).
-    //   - [--reach <schema>] asks how far a code reaches at each count below the least count that the .ksc answers.
-    //     The forms fill as for --stale (khw_reach_queried).
-    // A cross-check reads the questions of each round before the carry (run_channel.h). The turns or register-runs of
-    // a form reach the part only after the vendor read them
-    unsigned int rounds = 1u;
-    unsigned int enumerate = 0xffffffffu;
-    const char *forms = NULL;
-    // [--seeds <name>] with --discover: the blob of the run that holds encodings to query the relation of. Each is a
-    // line `<low> <high>` in hex, as a reader of a listing of the vendor writes them (orior_sass_listing_seeds). Q17
-    // names the question, and the part answers it. Each encoding that answers a ladder relation is a discovered form,
-    // and the program skips the others
-    const char *seeds = NULL;
-    int discover = 0;
-    int turns = 0;
-    int registers = 0;
-    int costs = 0;
-    const char *stale = NULL;
-    const char *late = NULL;
-    const char *branch = NULL;
-    const char *reaching = NULL;
-    for (int at = 7; at < split; at += 1)
-    {
-        if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "--position", .ci = EMBED_FALSE)) &&
-            ((at + 1) < split))
-        {
-            enumerate = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word[at + 1], .end = NULL,
-                                                 .base = 10);
-            at += 1;
-        }
-        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = "--forms", .ci = EMBED_FALSE)) &&
-                 ((at + 1) < split))
-        {
-            forms = word[at + 1];
-            at += 1;
-        }
-        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = "--seeds", .ci = EMBED_FALSE)) &&
-                 ((at + 1) < split))
-        {
-            seeds = word[at + 1];
-            at += 1;
-        }
-        else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = "--discover", .ci = EMBED_FALSE))
-        {
-            discover = 1;
-        }
-        else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = "--turns", .ci = EMBED_FALSE))
-        {
-            turns = 1;
-        }
-        else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = "--registers", .ci = EMBED_FALSE))
-        {
-            registers = 1;
-        }
-        else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = "--costs", .ci = EMBED_FALSE))
-        {
-            costs = 1;
-        }
-        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = "--stale", .ci = EMBED_FALSE)) &&
-                 ((at + 1) < split))
-        {
-            stale = word[at + 1];
-            at += 1;
-        }
-        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = "--late", .ci = EMBED_FALSE)) &&
-                 ((at + 1) < split))
-        {
-            late = word[at + 1];
-            at += 1;
-        }
-        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = "--branch", .ci = EMBED_FALSE)) &&
-                 ((at + 1) < split))
-        {
-            branch = word[at + 1];
-            at += 1;
-        }
-        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = "--reach", .ci = EMBED_FALSE)) &&
-                 ((at + 1) < split))
-        {
-            reaching = word[at + 1];
-            at += 1;
-        }
-        else
-        {
-            rounds =
-                (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word[at], .end = NULL, .base = 10);
-        }
-    }
+    s_writer = asked.writer;
+    s_fields = asked.fields;
     if (!khw_kernel_read())
     {
         return 1;
@@ -358,7 +212,7 @@ static int khw_learn_run(int count, char **word)
     }
     const char *carrier[KHW_CARRIER_WORDS];
     unsigned int words = 0u;
-    for (int at = split + 1; (at < count) && (words < ((sizeof(carrier) / sizeof(carrier[0])) - 1u)); at += 1)
+    for (int at = asked.split + 1; (at < count) && (words < ((sizeof(carrier) / sizeof(carrier[0])) - 1u)); at += 1)
     {
         carrier[words] = word[at];
         words += 1u;
@@ -415,14 +269,14 @@ static int khw_learn_run(int count, char **word)
     }
     // away from the part: the first round of the position that finds fields goes to the disassembler of the vendor.
     // The learn loop waits for a run that reaches the part
-    if (enumerate != 0xffffffffu)
+    if (asked.enumerate != KHW_LEARN_NO_POSITION)
     {
-        if (enumerate >= s_kernel_places)
+        if (asked.enumerate >= s_kernel_places)
         {
             {
                 VerbaLinea *const output_line = platform_line_out();
                 mmgr_line_put(output_line, "  khw_write: the probe place ");
-                mmgr_line_decimal(output_line, enumerate, 1u);
+                mmgr_line_decimal(output_line, asked.enumerate, 1u);
                 mmgr_line_put(output_line, " is past the kernel's ");
                 mmgr_line_decimal(output_line, s_kernel_places, 1u);
                 mmgr_line_put(output_line, " places");
@@ -432,14 +286,14 @@ static int khw_learn_run(int count, char **word)
             run_channel_close();
             return 1;
         }
-        khw_enumerate(enumerate, forms);
+        khw_enumerate(asked.enumerate, asked.forms);
         run_channel_close();
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  enumerated the probe place ");
-            mmgr_line_decimal(output_line, enumerate, 1u);
+            mmgr_line_decimal(output_line, asked.enumerate, 1u);
             mmgr_line_put(output_line, "'s questions off the part");
-            mmgr_line_put(output_line, (forms != NULL) ? " from the forms a prior run learned" : "");
+            mmgr_line_put(output_line, (asked.forms != NULL) ? " from the forms a prior run learned" : "");
             mmgr_line_put(output_line, ", ");
             mmgr_line_decimal(output_line, s_query_count, 1u);
             mmgr_line_put(output_line, " queries");
@@ -453,8 +307,8 @@ static int khw_learn_run(int count, char **word)
     // A cross-check reads the questions of each round before the carry. The turns and register-runs of a form reach the
     // part only after the vendor read them. The working set is the blob KHW_WORK_NAME of the run, which the passes
     // hand each other. Each pass finds the position again, from the code of the kernel
-    if ((discover != 0) || (turns != 0) || (registers != 0) || (costs != 0) || (stale != NULL) || (late != NULL) ||
-        (branch != NULL) || (reaching != NULL))
+    if ((asked.discover != 0) || (asked.turns != 0) || (asked.registers != 0) || (asked.costs != 0) ||
+        (asked.stale != NULL) || (asked.late != NULL) || (asked.branch != NULL) || (asked.reaching != NULL))
     {
         KhwAnswered kernel;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = sizeof(kernel), .val = 0);
@@ -499,7 +353,7 @@ static int khw_learn_run(int count, char **word)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        if (discover != 0)
+        if (asked.discover != 0)
         {
             unsigned int seeded = 0u;
             const unsigned long long probe_low =
@@ -536,9 +390,9 @@ static int khw_learn_run(int count, char **word)
                     platform_line_out_ended();
                 }
             }
-            if (seeds != NULL)
+            if (asked.seeds != NULL)
             {
-                seeded += khw_seeds_queried(seeds);
+                seeded += khw_seeds_queried(asked.seeds);
             }
             // the frame round, where a classified form contains the position's registers: the position's own form,
             // classified by a register pass before this discover
@@ -586,14 +440,15 @@ static int khw_learn_run(int count, char **word)
             }
             return 0;
         }
-        if (turns != 0)
+        if (asked.turns != 0)
         {
             // every discovered form turned at once, in shared rounds, with its register-runs left for the cross-check
             // after. A discover set its relation and the order in which it reads its words. The turns need these, and
             // read them back from the working set. The void comparison forms and the turned forms with no run go too
             static KhwAnswered *s_forms[KHW_FORMS];
-            const unsigned int voided = khw_forms_runless(
-                s_forms, khw_comparisons_void(s_forms, khw_forms_in_phase(KHW_PHASE_DISCOVERED, s_forms)));
+            const unsigned int discovered = khw_forms_in_phase(s_named, s_names, KHW_PHASE_DISCOVERED, s_forms);
+            const unsigned int compared = khw_comparisons_void(s_named, s_names, s_forms, discovered);
+            const unsigned int voided = khw_forms_runless(s_named, s_names, s_forms, compared);
             unsigned long long stages = 0ULL;
             for (unsigned int at = 0u; at < voided; at += 1u)
             {
@@ -618,7 +473,7 @@ static int khw_learn_run(int count, char **word)
             }
             return 0;
         }
-        if ((stale != NULL) || (late != NULL) || (branch != NULL) || (reaching != NULL))
+        if ((asked.stale != NULL) || (asked.late != NULL) || (asked.branch != NULL) || (asked.reaching != NULL))
         {
             // the part's ruleset beside the machine file, its .krs, and its .ksc for the rows
             char krs_path[1024];
@@ -628,12 +483,14 @@ static int khw_learn_run(int count, char **word)
                 mmgr_line_put(&buffer_line, ".krs");
                 (void)mmgr_line_finish(&buffer_line);
             }
-            return (reaching != NULL) ? khw_composed_run("reach", khw_reach_queried, reach, krs_path, reaching)
-                   : (branch != NULL) ? khw_composed_run("branch", khw_branch_queried, reach, krs_path, branch)
-                   : (late != NULL)   ? khw_composed_run("late", khw_late_queried, reach, krs_path, late)
-                                      : khw_composed_run("stale", khw_stale_queried, reach, krs_path, stale);
+            return (asked.reaching != NULL)
+                       ? khw_composed_run("reach", khw_reach_queried, reach, krs_path, asked.reaching)
+                   : (asked.branch != NULL)
+                       ? khw_composed_run("branch", khw_branch_queried, reach, krs_path, asked.branch)
+                   : (asked.late != NULL) ? khw_composed_run("late", khw_late_queried, reach, krs_path, asked.late)
+                                          : khw_composed_run("stale", khw_stale_queried, reach, krs_path, asked.stale);
         }
-        if (costs != 0)
+        if (asked.costs != 0)
         {
             // every form that the machine file names, timed on the timer register. Its cost and spread go in the .ksc
             // of the part, beside the machine file. A costs question writes a form many times over from the position,
@@ -693,10 +550,10 @@ static int khw_learn_run(int count, char **word)
         // the register-runs of every turned form, queried at once in shared rounds. The program records its operand
         // runs and classifies its phase. Then the vendor arranges what the part answered for whole
         static KhwAnswered *s_forms[KHW_FORMS];
-        const unsigned int turned = khw_forms_in_phase(KHW_PHASE_TURNED, s_forms);
+        const unsigned int turned = khw_forms_in_phase(s_named, s_names, KHW_PHASE_TURNED, s_forms);
         // the program queries again a classified form with two runs that carry one place, over a turn case that reads
         // apart
-        const unsigned int twice = khw_forms_placed_twice(s_forms, turned);
+        const unsigned int twice = khw_forms_placed_twice(s_named, s_names, s_forms, turned);
         if (twice != turned)
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -709,7 +566,8 @@ static int khw_learn_run(int count, char **word)
         // the program puts again each classified predicate form with no tied run, so that the tie round reads it. It
         // puts again each classified form with a register run in part of a register field. The pass reads its fields
         // whole
-        const unsigned int placed = khw_forms_parted(s_forms, khw_forms_untied(s_forms, twice));
+        const unsigned int untied = khw_forms_untied(s_named, s_names, s_forms, twice);
+        const unsigned int placed = khw_forms_parted(s_named, s_names, s_forms, untied);
         unsigned long long settings = 0ULL;
         for (unsigned int at = 0u; at < placed; at += 1u)
         {
@@ -863,7 +721,7 @@ static int khw_learn_run(int count, char **word)
         platform_line_out_ended();
     }
     unsigned int from = 0u;
-    for (unsigned int round = 0u; round < rounds; round += 1u)
+    for (unsigned int round = 0u; round < asked.rounds; round += 1u)
     {
         const unsigned int until = s_names;
         const unsigned int found = khw_widened(from, 0);
@@ -1381,31 +1239,6 @@ static int khw_round_reached(unsigned int at, unsigned int count)
 
 // The frame round: the frame relation each place answers read by the gate (Open 6.4)
 
-static unsigned int s_frame_cases;
-
-static void khw_frame_cases_written(void)
-{
-    if (s_frame_cases != 0u)
-    {
-        return;
-    }
-    khw_union_written();
-    for (unsigned int at = 0u; at < FRAME_CASES; at += 1u)
-    {
-        s_frame_word[at][0] = s_union_word[at % s_union_cases][0];
-        s_frame_word[at][1] = s_union_word[at % s_union_cases][1];
-    }
-    s_frame_cases = FRAME_CASES;
-}
-
-// the frame's cases, written where they are not yet, and their count through `count`
-const unsigned int (*khw_frame_cases(unsigned int *count))[2]
-{
-    khw_frame_cases_written();
-    *count = s_frame_cases;
-    return s_frame_word;
-}
-
 // `low` and `high`, stalled the longest, with the yield bit after the stall clear. That is the only schedule with which
 // the gate lets through an instruction that no form encodes, and that the reader of the vendor takes. The call reads
 // the stall field once, as the .ksc of the part gives it
@@ -1442,122 +1275,14 @@ static unsigned int khw_frame_pooled(unsigned long long low, unsigned long long 
     return khw_pooled(s_probe_place, stalled_low, stalled_high, word, count);
 }
 
-// the answer of nothing: what the record shows with the unreached encoding at the probe place, over the frame cases.
-// The call reads each case of the gate at its thread, after the frame round carried that question. The call does not
-// read a candidate that is alike with it on every case. A place that does not change the stored register answers as
-// nothing does
-static unsigned long long s_nothing[GATE_CASES];
-
-static int s_nothing_answered[GATE_CASES];
-
-static int s_nothing_known;
-
-static void khw_frame_nothing_read(const RunQuestion *question)
-{
-    for (unsigned int read = 0u; read < GATE_CASES; read += 1u)
-    {
-        const unsigned int thread = khw_frame_thread(read);
-        s_nothing_answered[read] = (question->outcome == RUN_ANSWERED);
-        s_nothing[read] = question->answered[thread];
-    }
-    s_nothing_known = 1;
-}
-
-// the frame relations' candidates: each relation that the round asks once, and the load twice, of the case's first
-// word and its second
-#define KHW_FRAME_CANDIDATES (FRAME_ROUND_RELATIONS + 1u)
-
-// The frame relation that `question` answered, read by the gate as it reads that of the ladder (khw_relation_of). The
-// call compares the answer of each candidate to each case with that of the host (frame_answer). A candidate fails a
-// case that it does not read alike. A candidate whose answers are those of nothing on every case fails every one. The
-// call keeps the first survivor in `form`, with its reading and the count of survivors.
-//
-// The candidates, in their order:
-//
-// - lane, block, the load of the first word, the load of the second, the store of the second, and exit
-// - number, where every case answers one constant, that of the first case, and the instruction `form` holds that
-//   constant in its immediate field
-// - dim, where every case answers the block size, and the immediate field does not hold it
-// - parameter, where every case answers the count that the launch passes the kernel, read at the place of the count
-//   among the parameters
-//
-// The return is 1 where one survived
-static int khw_frame_of(const RunQuestion *question, KhwAnswered *form)
-{
-    static unsigned char s_fails[GATE_CANDIDATES][GATE_CASES];
-    static const unsigned int s_relation[KHW_FRAME_CANDIDATES] = {FRAME_LANE,   FRAME_BLOCK, FRAME_LOAD,
-                                                                  FRAME_LOAD,   FRAME_STORE, FRAME_EXIT,
-                                                                  FRAME_NUMBER, FRAME_DIM,   FRAME_PARAMETER};
-    const unsigned long long reading[KHW_FRAME_CANDIDATES] = {
-        0ULL, 0ULL, 0ULL, 1ULL, 1ULL, 0ULL, question->answered[0], 0ULL, (unsigned long long)RUN_COUNT_PLACE};
-    khw_frame_cases_written();
-    // a number is in the field that the .ksc names `immediate`, where a number operand lies. A place that holds its
-    // constant there is a number. One that holds the block size there is a number, and names no dim. A bit run anywhere
-    // else reads one bit that is on over eight that are off as the block size. Nearly every encoding holds that, and it
-    // shows nothing.
-    //
-    // Where the .ksc names no immediate field, the call reads a number as any bit run of the instruction. Nothing
-    // stands for a constant of 0. Every field of a form that the number is not in holds 0, and the zero register is the
-    // 0 of the part
-    unsigned int immediate_first = 0u;
-    unsigned int immediate_bits = 0u;
-    const int immediate = khw_field_read("immediate", &immediate_first, &immediate_bits);
-    const unsigned long long in_immediate =
-        immediate ? khw_run_read(form->low, form->high, immediate_first, immediate_first + immediate_bits - 1u) : 0ULL;
-    const int dim_in_immediate = immediate && (in_immediate == (unsigned long long)RUN_THREADS_A_BLOCK);
-    const int number_matches = (question->answered[0] != 0ULL) &&
-                               (immediate ? (in_immediate == question->answered[0])
-                                          : khw_encoding_matches(form->low, form->high, question->answered[0]));
-    for (unsigned int candidate = 0u; candidate < KHW_FRAME_CANDIDATES; candidate += 1u)
-    {
-        int as_nothing = s_nothing_known;
-        // a number the instruction does not contain is a constant computed, and names no relation. The block size
-        // represented in the immediate field is a number, and names no dim
-        const int unmatched = ((s_relation[candidate] == FRAME_NUMBER) && !number_matches) ||
-                              ((s_relation[candidate] == FRAME_DIM) && dim_in_immediate);
-        for (unsigned int read = 0u; read < GATE_CASES; read += 1u)
-        {
-            const unsigned int thread = khw_frame_thread(read);
-            unsigned long long host = 0ULL;
-            frame_answer(s_relation[candidate], thread, s_frame_word[thread], reading[candidate], &host);
-            const AnswerBracket bracket = {1, host, host};
-            s_fails[candidate][read] =
-                (answer_read(&bracket, question->outcome, question->answered[thread]) != ANSWER_ALIKE) ? 1u : 0u;
-            as_nothing = as_nothing && s_nothing_answered[read] && (s_nothing[read] == host);
-        }
-        for (unsigned int read = 0u; (as_nothing || unmatched) && (read < GATE_CASES); read += 1u)
-        {
-            s_fails[candidate][read] = 1u;
-        }
-    }
-    unsigned char survives[GATE_CANDIDATES];
-    form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
-    form->frame = (unsigned int)FRAME_RELATION_COUNT;
-    form->wide = (unsigned int)WIDE_RELATION_COUNT;
-    form->swapped = 0;
-    form->signed_read = 0;
-    form->signedness_queried = 0;
-    form->survivors = gate_survivors(s_fails, KHW_FRAME_CANDIDATES, GATE_CASES, survives);
-    for (unsigned int candidate = 0u; candidate < KHW_FRAME_CANDIDATES; candidate += 1u)
-    {
-        if (survives[candidate] != 0u)
-        {
-            form->frame = s_relation[candidate];
-            form->reading = reading[candidate];
-            return 1;
-        }
-    }
-    return 0;
-}
-
 static int khw_frame_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form)
 {
     form->low = low;
     form->high = high;
     khw_frame_cases_written();
     khw_round_emptied();
-    const unsigned int nothing_at = khw_frame_pooled(s_unreached_low, s_unreached_high, s_frame_word, FRAME_CASES);
-    const unsigned int asked_at = khw_frame_pooled(low, high, s_frame_word, FRAME_CASES);
+    const unsigned int nothing_at = khw_frame_pooled(s_unreached_low, s_unreached_high, khw_frame_word(), FRAME_CASES);
+    const unsigned int asked_at = khw_frame_pooled(low, high, khw_frame_word(), FRAME_CASES);
     khw_round_carried();
     int answered = 0;
     if ((nothing_at < SCHEDULER_ROUND_MAX) && (asked_at < SCHEDULER_ROUND_MAX))
@@ -1572,127 +1297,13 @@ static int khw_frame_relation_queried(unsigned long long low, unsigned long long
 // The relation: the union of the candidates written, a form's relation found, read and queried, and the
 // first round
 
-void khw_union_written(void)
-{
-    if (s_union_cases != 0u)
-    {
-        return;
-    }
-    for (unsigned int at = 0u; at < LADDER_CASE_COUNT; at += 1u)
-    {
-        const LadderQuestion *const question = &s_ladder_cases[at];
-        if ((question->words < 2u) || (s_ladder_measured[question->anchor] != 0))
-        {
-            continue;
-        }
-        for (unsigned int order = 0u; order < 2u; order += 1u)
-        {
-            const unsigned int first = (order == 0u) ? question->word[0] : question->word[1];
-            const unsigned int second = (order == 0u) ? question->word[1] : question->word[0];
-            int already_present = 0;
-            for (unsigned int place = 0u; (place < s_union_cases) && !already_present; place += 1u)
-            {
-                already_present = (s_union_word[place][0] == first) && (s_union_word[place][1] == second);
-            }
-            if (!already_present && (s_union_cases < GATE_CASES))
-            {
-                s_union_word[s_union_cases][0] = first;
-                s_union_word[s_union_cases][1] = second;
-                s_union_cases += 1u;
-            }
-        }
-    }
-    for (unsigned int anchor = 0u; anchor < (unsigned int)LADDER_ANCHOR_COUNT; anchor += 1u)
-    {
-        if (s_ladder_measured[anchor] != 0)
-        {
-            continue;
-        }
-        for (int swapped = 0; swapped < 2; swapped += 1)
-        {
-            const KhwCandidate plain = {anchor, swapped, 0};
-            const KhwCandidate read_signed = {anchor, swapped, 1};
-            int reads_two_ways = 0;
-            for (unsigned int place = 0u; place < s_union_cases; place += 1u)
-            {
-                reads_two_ways = reads_two_ways || (khw_candidate_answer(&plain, s_union_word[place]) !=
-                                                    khw_candidate_answer(&read_signed, s_union_word[place]));
-            }
-            if (s_candidates < GATE_CANDIDATES)
-            {
-                s_candidate[s_candidates] = plain;
-                s_candidates += 1u;
-            }
-            if (reads_two_ways && (s_candidates < GATE_CANDIDATES))
-            {
-                s_candidate[s_candidates] = read_signed;
-                s_candidates += 1u;
-            }
-        }
-    }
-}
-
-// The relation that `question` answers, put over the cases that khw_union_written writes, and read by the gate (P2).
-// The gate reads each case of each candidate as P11 reads it, against the answer of the host. A candidate fails a case
-// that it does not read alike, and no cost enters S, and the survivors are the conjunction over every case. The call
-// keeps in `form` the first survivor in the order of the ladder, in order before swapped and plain before signed. It
-// keeps it with the count of survivors and its reading (Q11). The return is 1 where one survived, 0 where none did
-int khw_relation_of(const RunQuestion *question, KhwAnswered *form, int guarded)
-{
-    static unsigned char s_fails[GATE_CANDIDATES][GATE_CASES];
-    form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
-    form->frame = (unsigned int)FRAME_RELATION_COUNT;
-    form->wide = (unsigned int)WIDE_RELATION_COUNT;
-    form->swapped = 0;
-    form->signed_read = 0;
-    form->signedness_queried = 0;
-    form->survivors = 0u;
-    for (unsigned int candidate = 0u; candidate < s_candidates; candidate += 1u)
-    {
-        // the call reads a question put plain against the register relations alone. It reads one put with the store
-        // guarded against the predicate relations alone. Each kernel reads the relations of the other as nothing
-        const int predicate = ladder_predicate(s_candidate[candidate].anchor);
-        for (unsigned int place = 0u; place < s_union_cases; place += 1u)
-        {
-            const unsigned int host = khw_candidate_answer(&s_candidate[candidate], s_union_word[place]);
-            const AnswerBracket bracket = {1, host, host};
-            s_fails[candidate][place] =
-                ((predicate != (guarded != 0)) ||
-                 (answer_read(&bracket, question->outcome, question->answered[place]) != ANSWER_ALIKE))
-                    ? 1u
-                    : 0u;
-        }
-    }
-    unsigned char survives[GATE_CANDIDATES];
-    form->survivors = gate_survivors(s_fails, s_candidates, s_union_cases, survives);
-    for (unsigned int candidate = 0u; candidate < s_candidates; candidate += 1u)
-    {
-        if (survives[candidate] == 0u)
-        {
-            continue;
-        }
-        form->anchor = s_candidate[candidate].anchor;
-        form->swapped = s_candidate[candidate].swapped;
-        form->signed_read = s_candidate[candidate].signed_read;
-        // a relation no case of which reads two ways leaves the part nothing to answer about signedness
-        for (unsigned int other = 0u; other < s_candidates; other += 1u)
-        {
-            form->signedness_queried = form->signedness_queried || ((s_candidate[other].anchor == form->anchor) &&
-                                                                    (s_candidate[other].swapped == form->swapped) &&
-                                                                    s_candidate[other].signed_read);
-        }
-        return 1;
-    }
-    return 0;
-}
-
 // The relation the code in s_code answers, queried of the part in one query over the cases khw_union_written writes and
 // read by the gate (khw_relation_of). 1 where one relation survived
 static int khw_relation_read(KhwAnswered *form)
 {
     static unsigned long long s_answered[RUN_CASES_MAX];
     khw_union_written();
-    khw_question_put(s_union_word, s_union_cases, khw_free_placed(s_probe_place), s_answered);
+    khw_question_put(khw_union_word(), khw_union_cases(), khw_free_placed(s_probe_place), s_answered);
     return khw_relation_of(&s_question, form, khw_store_is_guarded());
 }
 
@@ -1776,7 +1387,7 @@ static int khw_first_round(KhwAnswered *kernel, unsigned int *kernel_place, unsi
                    .width = MMGR_ENDIAN_64);
     khw_union_written();
     khw_round_emptied();
-    const unsigned int kernel_at = khw_pooled(s_kernel_places, 0ULL, 0ULL, s_union_word, s_union_cases);
+    const unsigned int kernel_at = khw_pooled(s_kernel_places, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
     // the call puts the places only where the kernel listing names no probe place. A place put with the unreached
     // encoding runs the kernel without that place, and a place that the addresses depend on faults the part
     for (unsigned int place = 0u; (s_kernel_probe_place >= s_kernel_places) && (place < s_kernel_places); place += 1u)
@@ -2373,150 +1984,6 @@ static void khw_turns_queried(KhwAnswered *form, const unsigned int word[1][2])
     khw_round_carried();
 }
 
-// the forms of the working set in `phase`, into `forms`, which has room for KHW_FORMS: their count
-static unsigned int khw_forms_in_phase(unsigned int phase, KhwAnswered **forms)
-{
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; at < s_names; at += 1u)
-    {
-        if (s_named[at].phase == phase)
-        {
-            forms[count] = &s_named[at];
-            count += 1u;
-        }
-    }
-    return count;
-}
-
-// The void comparison forms of the working set, added to `forms` after its `count`. The runs of a comparison form are
-// what its turns found, and a turn case shows the move of one word and not the other. Thus the call turns a void
-// form again over every turn case of its relation (khw_predicate_case), and reads its runs as the part answers
-// them. The return is the count with them
-static unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count)
-{
-    for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
-    {
-        KhwAnswered *const form = &s_named[at];
-        if ((form->phase == KHW_PHASE_VOID) && (form->frame == (unsigned int)FRAME_RELATION_COUNT) &&
-            ladder_predicate(form->anchor))
-        {
-            forms[count] = form;
-            count += 1u;
-        }
-    }
-    return count;
-}
-
-// The turned forms of the working set with no run that the turns read, added to `forms` after its `count`. Such a form
-// has turns that showed no bit, or turns that did not reach the part. A qualifier run or an address run from the
-// listing is no run that the turns read (khw_qualifier_address_kept). The registers pass queries nothing of a form with
-// no such run. Thus the call puts it in each turns pass again. The return is the count with them
-unsigned int khw_forms_runless(KhwAnswered **forms, unsigned int count)
-{
-    for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
-    {
-        KhwAnswered *const form = &s_named[at];
-        unsigned int turned_runs = 0u;
-        for (unsigned int run = 0u; run < form->runs; run += 1u)
-        {
-            turned_runs += ((form->type[run] != KHW_TYPE_QUALIFIER) && (form->type[run] != KHW_TYPE_ADDRESS)) ? 1u : 0u;
-        }
-        if ((form->phase == KHW_PHASE_TURNED) && (turned_runs == 0u))
-        {
-            forms[count] = form;
-            count += 1u;
-        }
-    }
-    return count;
-}
-
-// The classified ladder forms of the working set where two runs carry one place of the tuple of the relation, added to
-// `forms` after its `count`. Two runs cover a place that a word of a relation takes once only where the turn case
-// read a run by a coincidence. The call then queries the register pass of the form again over a case whose readings
-// are apart (khw_turning_words). The return is the count with them
-static unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int count)
-{
-    for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
-    {
-        KhwAnswered *const form = &s_named[at];
-        if ((form->phase != KHW_PHASE_CLASSIFIED) || (form->frame != (unsigned int)FRAME_RELATION_COUNT))
-        {
-            continue;
-        }
-        int twice = 0;
-        for (unsigned int run = 0u; run < form->runs; run += 1u)
-        {
-            for (unsigned int other = run + 1u; other < form->runs; other += 1u)
-            {
-                twice = twice || ((form->place[run] != KHW_PLACE_NONE) && (form->place[run] == form->place[other]));
-            }
-        }
-        if (twice)
-        {
-            forms[count] = form;
-            count += 1u;
-        }
-    }
-    return count;
-}
-
-// The classified predicate forms of the working set with no tied run, added to `forms` after its `count`. The tie round
-// of the registers pass reads the tied runs of the predicate forms that the pass gets (khw_fields_tied). A form that an
-// earlier pass classified does not come to the tie round of a later pass, and the call puts it in again.
-//
-// The first stage of a predicate form queries nothing. Thus the form costs only the questions of its tie round. A form
-// whose tie round tied nothing comes again in each registers pass. The return is the count with them
-unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count)
-{
-    const unsigned int listed = count;
-    for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
-    {
-        KhwAnswered *const form = &s_named[at];
-        int tied = 0;
-        for (unsigned int run = 0u; run < form->runs; run += 1u)
-        {
-            tied = tied || (form->type[run] == KHW_TYPE_TIED);
-        }
-        int held = 0;
-        for (unsigned int each = 0u; each < listed; each += 1u)
-        {
-            held = held || (forms[each] == form);
-        }
-        if ((form->phase == KHW_PHASE_CLASSIFIED) && (form->frame == (unsigned int)FRAME_RELATION_COUNT) &&
-            ladder_predicate(form->anchor) && !tied && !held)
-        {
-            forms[count] = form;
-            count += 1u;
-        }
-    }
-    return count;
-}
-
-// 1 where `form` has a register run at a place that is not a whole register field of khw_register_fields. Where
-// `inside` is 1, the run must also be in such a field. A stored line keeps the guard of no operand as a register run,
-// which no register field holds
-static int khw_form_parted(const KhwAnswered *form, int inside)
-{
-    unsigned int first[KHW_RUNS];
-    unsigned int bits[KHW_RUNS];
-    const unsigned int fields = khw_register_fields(form, first, bits);
-    int parted = 0;
-    for (unsigned int run = 0u; run < form->runs; run += 1u)
-    {
-        int whole = 0;
-        int held = !inside;
-        for (unsigned int field = 0u; field < fields; field += 1u)
-        {
-            const unsigned int last = first[field] + bits[field] - 1u;
-            whole = whole || ((form->first[run] == first[field]) && (form->last[run] == last));
-            held = held || ((form->first[run] >= first[field]) && (form->last[run] <= last));
-        }
-        parted = parted ||
-                 ((form->type[run] == KHW_TYPE_REGISTER) && (form->place[run] != KHW_PLACE_NONE) && !whole && held);
-    }
-    return parted;
-}
-
 int khw_form_kept_asked(const KhwAnswered *kept)
 {
     // the frame round asks a frame form again. It does not ask a branch, which the branch pass answers
@@ -2583,31 +2050,6 @@ static unsigned int khw_forms_kept_queried(void)
     return entered;
 }
 
-// The classified forms of the working set with a register run at a place that is part of a register field, added to
-// `forms` after its `count`. A form that `forms` holds already does not go in again. The registers pass reads the
-// register fields of a form whole. A form that an earlier pass classified from parts of its fields then reads again. R
-// answers each question that a pass put before. The return is the count with them
-unsigned int khw_forms_parted(KhwAnswered **forms, unsigned int count)
-{
-    const unsigned int listed = count;
-    for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
-    {
-        KhwAnswered *const form = &s_named[at];
-        int held = 0;
-        for (unsigned int each = 0u; each < listed; each += 1u)
-        {
-            held = held || (forms[each] == form);
-        }
-        if ((form->phase == KHW_PHASE_CLASSIFIED) && khw_form_parted(form, 0) && !held)
-        {
-            forms[count] = form;
-            count += 1u;
-        }
-    }
-    return count;
-}
-
-// the forms of `staged` from `first` to `count` whose turn cases the carried round answered as the host expected.
 // Each keeps the answer of the part as its base and goes on. The call leaves a form that the part answered otherwise,
 // or not at all, where it is. The return is the count that go on
 static unsigned int khw_turning_read(KhwStaged *staged, unsigned int first, unsigned int count)
@@ -3005,7 +2447,7 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover)
     unsigned int retained = 0u;
     unsigned int retained_place = s_kernel_places + s_opening_places;
     khw_round_emptied();
-    const unsigned int nothing_at = khw_frame_pooled(s_unreached_low, s_unreached_high, s_frame_word, FRAME_CASES);
+    const unsigned int nothing_at = khw_frame_pooled(s_unreached_low, s_unreached_high, khw_frame_word(), FRAME_CASES);
     unsigned int first = 0u;
     do
     {
@@ -3013,7 +2455,7 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover)
         while ((last < variants) && khw_round_room(1u, FRAME_CASES))
         {
             s_pooled_at[last] =
-                khw_frame_pooled(s_variants[last].low, s_variants[last].high, s_frame_word, FRAME_CASES);
+                khw_frame_pooled(s_variants[last].low, s_variants[last].high, khw_frame_word(), FRAME_CASES);
             last += 1u;
         }
         khw_round_carried();
@@ -3441,7 +2883,7 @@ static unsigned int khw_round_free_settled(KhwAnswered *related, unsigned int co
     {
         if (khw_form_free_held(&related[at]))
         {
-            khw_pooled(s_probe_place, related[at].low, related[at].high, s_union_word, s_union_cases);
+            khw_pooled(s_probe_place, related[at].low, related[at].high, khw_union_word(), khw_union_cases());
             s_free_related[put] = at;
             put += 1u;
         }
@@ -3543,7 +2985,7 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
     khw_store_guarded(1);
     for (unsigned int at = 0u; at < again; at += 1u)
     {
-        khw_pooled(s_probe_place, s_again_low[at], s_again_high[at], s_union_word, s_union_cases);
+        khw_pooled(s_probe_place, s_again_low[at], s_again_high[at], khw_union_word(), khw_union_cases());
     }
     khw_store_guarded(0);
     khw_round_carried();
@@ -3570,7 +3012,7 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
         for (unsigned int place = 0u; place < turned; place += 1u)
         {
             const unsigned int at = s_turned_again[place];
-            khw_pooled(s_probe_place, s_again_low[at], s_again_high[at], s_union_word, s_union_cases);
+            khw_pooled(s_probe_place, s_again_low[at], s_again_high[at], khw_union_word(), khw_union_cases());
         }
         khw_store_guarded(0);
         khw_round_carried();
@@ -3632,12 +3074,12 @@ static unsigned int khw_wide_round(const unsigned long long *lows, const unsigne
     {
         khw_round_emptied();
         unsigned int last = first;
-        while ((last < queried) && khw_round_room(2u, s_union_cases))
+        while ((last < queried) && khw_round_room(2u, khw_union_cases()))
         {
             (void)khw_wide_put(WIDE_LOW);
-            khw_pooled(s_probe_place, lows[last], highs[last], s_union_word, s_union_cases);
+            khw_pooled(s_probe_place, lows[last], highs[last], khw_union_word(), khw_union_cases());
             (void)khw_wide_put(WIDE_HIGH);
-            khw_pooled(s_probe_place, lows[last], highs[last], s_union_word, s_union_cases);
+            khw_pooled(s_probe_place, lows[last], highs[last], khw_union_word(), khw_union_cases());
             last += 1u;
         }
         (void)khw_wide_put(WIDE_NONE);
@@ -3689,14 +3131,14 @@ static unsigned int khw_wide_frame_round(const unsigned long long *lows, const u
         for (unsigned int half = WIDE_LOW; half <= WIDE_HIGH; half += 1u)
         {
             (void)khw_wide_put(half);
-            khw_pooled(s_probe_place, s_unreached_low, s_unreached_high, s_union_word, s_union_cases);
+            khw_pooled(s_probe_place, s_unreached_low, s_unreached_high, khw_union_word(), khw_union_cases());
         }
-        while ((last < queried) && khw_round_room(2u, s_union_cases))
+        while ((last < queried) && khw_round_room(2u, khw_union_cases()))
         {
             for (unsigned int half = WIDE_LOW; half <= WIDE_HIGH; half += 1u)
             {
                 (void)khw_wide_put(half);
-                khw_pooled(s_probe_place, lows[last], highs[last], s_union_word, s_union_cases);
+                khw_pooled(s_probe_place, lows[last], highs[last], khw_union_word(), khw_union_cases());
             }
             last += 1u;
         }
@@ -3789,11 +3231,13 @@ static unsigned int khw_listed_frame_round(const KhwListedSeed *seeds, unsigned 
     for (unsigned int first = 0u; first < count;)
     {
         khw_round_emptied();
-        const unsigned int nothing_at = khw_frame_pooled(s_unreached_low, s_unreached_high, s_frame_word, FRAME_CASES);
+        const unsigned int nothing_at =
+            khw_frame_pooled(s_unreached_low, s_unreached_high, khw_frame_word(), FRAME_CASES);
         unsigned int last = first;
         while ((last < count) && ((last - first) < SCHEDULER_ROUND_MAX) && khw_round_room(1u, FRAME_CASES))
         {
-            s_pooled_at[last - first] = khw_frame_pooled(seeds[last].low, seeds[last].high, s_frame_word, FRAME_CASES);
+            s_pooled_at[last - first] =
+                khw_frame_pooled(seeds[last].low, seeds[last].high, khw_frame_word(), FRAME_CASES);
             last += 1u;
         }
         // a round with room for the unreached encoding alone takes no seed, and the call stops
@@ -4064,9 +3508,9 @@ static unsigned int khw_seeds_queried(const char *name)
     {
         khw_round_emptied();
         unsigned int last = first;
-        while ((last < seeds) && khw_round_room(1u, s_union_cases))
+        while ((last < seeds) && khw_round_room(1u, khw_union_cases()))
         {
-            khw_pooled(s_probe_place, s_seed_low[last], s_seed_high[last], s_union_word, s_union_cases);
+            khw_pooled(s_probe_place, s_seed_low[last], s_seed_high[last], khw_union_word(), khw_union_cases());
             last += 1u;
         }
         khw_round_carried();
@@ -4165,7 +3609,7 @@ static unsigned int khw_widened(unsigned int from, int discover)
     {
         khw_round_emptied();
         unsigned int last = first;
-        while ((last < turned) && khw_round_room(1u, (s_turned_frame[last] != 0) ? frame_cases : s_union_cases))
+        while ((last < turned) && khw_round_room(1u, (s_turned_frame[last] != 0) ? frame_cases : khw_union_cases()))
         {
             if (s_turned_frame[last] != 0)
             {
@@ -4173,7 +3617,7 @@ static unsigned int khw_widened(unsigned int from, int discover)
             }
             else
             {
-                khw_pooled(s_probe_place, s_turned_low[last], s_turned_high[last], s_union_word, s_union_cases);
+                khw_pooled(s_probe_place, s_turned_low[last], s_turned_high[last], khw_union_word(), khw_union_cases());
             }
             last += 1u;
         }
