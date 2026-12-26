@@ -8,6 +8,7 @@
 // paragraph that justifies each line but its last. They show a display with its number that a reference reads, a
 // fraction's rule, a list's labels and a table's rules. Then a macro of the text that expands, and a command that
 // the layout does not know, which shows in the signal
+#include "includes/graphics/font/font_families.h"
 #include "includes/platform/platform.h"
 #include "includes/text/utf8/utf8.h"
 #include "ui/cli/src/preview/latex_faces.h"
@@ -16,6 +17,16 @@
 #include "ui/cli/src/preview/preview_markdown.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "verba_scribo/verba_linea.h"
+
+// Whether this machine has Linux Libertine, the first serif of the plugin. The widths of a space and of a comma, and
+// the depth of a line, are those of the serif that the text takes. A case that measures them measures this serif
+static int serif_measured(void)
+{
+    static const char *const s_serif[1][4] = {{"LinLibertine_R_G.ttf", "", "", ""}};
+    static char s_faces[4][PATH_MAX_LEN];
+    EMBED_CALL(font_families.find, FontFamiliesCfg, .families = s_serif, .count = 1u, .paths = s_faces);
+    return s_faces[0][0] != '\0';
+}
 
 void setUp(void)
 {
@@ -479,6 +490,10 @@ void test_the_article_class_sets_its_text_block_on_letter_paper_with_the_page_nu
 
 void test_the_words_of_a_last_line_stand_a_space_of_the_face_apart(void)
 {
+    if (!serif_measured())
+    {
+        TEST_IGNORE_MESSAGE("no Linux Libertine on this machine");
+    }
     static const char s_text[] = "\\pagestyle{empty}Let it be smooth at its right end.\n";
     CliPreviewItems items;
     positioned(s_text, &items);
@@ -1399,6 +1414,10 @@ static void page_foot_measured(const char *options, const char *foot, int *text_
 
 void test_a_flush_page_ends_at_its_foot_and_a_ragged_page_keeps_its_footnote_under_its_text(void)
 {
+    if (!serif_measured())
+    {
+        TEST_IGNORE_MESSAGE("no Linux Libertine on this machine");
+    }
     const int foot = 1200 + 12527 + 50500;
     int text = 0;
     int note = 0;
@@ -1490,8 +1509,8 @@ static unsigned int lines_ending(const char *width, const char *text, const char
         {
             const CliPreviewItem beside = item_of(&items, other);
             const int text_run = beside.type == CLI_PREVIEW_ITEM_TEXT;
-            rightmost = rightmost && !(text_run && (baseline_of(&beside) == baseline_of(&run)) &&
-                                       (beside.x >= run.x + run.width));
+            rightmost = rightmost &&
+                        !(text_run && (baseline_of(&beside) == baseline_of(&run)) && (beside.x >= run.x + run.width));
             under = under || (text_run && (baseline_of(&beside) > baseline_of(&run)));
         }
         count += (rightmost && under) ? 1u : 0u;
@@ -1504,7 +1523,7 @@ static unsigned int lines_ending(const char *width, const char *text, const char
 // width of each word, thus the case names no width of its own
 static unsigned int widths_ending(const char *text, const char *ending)
 {
-    static const char *const s_widths[] = {"54pt", "58pt", "62pt", "66pt",  "70pt",  "74pt",  "78pt",  "82pt",
+    static const char *const s_widths[] = {"54pt", "58pt", "62pt", "66pt", "70pt",  "74pt",  "78pt",  "82pt",
                                            "86pt", "90pt", "94pt", "98pt", "102pt", "106pt", "110pt", "114pt"};
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < sizeof(s_widths) / sizeof(s_widths[0]); at += 1u)
@@ -1537,10 +1556,11 @@ void test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none(void)
 // the space between the baselines of `upper` and `lower` in the document of `options` whose lists `text` writes
 static int list_rows_apart(const char *options, const char *upper, const char *lower)
 {
-    static const char s_text[] = "\\begin{document}\nBefore\n\n"
-                                 "\\begin{itemize}\n\\item Alpha\n\n\\begin{itemize}\n\\item Bravo\n\\item Charlie\n\n"
-                                 "Delta\n\\begin{itemize}\n\\item Echo\n\\item Foxtrot\n\\end{itemize}\n\\end{itemize}\n"
-                                 "\\item Golf\n\\end{itemize}\n\nAfter\n\\end{document}\n";
+    static const char s_text[] =
+        "\\begin{document}\nBefore\n\n"
+        "\\begin{itemize}\n\\item Alpha\n\n\\begin{itemize}\n\\item Bravo\n\\item Charlie\n\n"
+        "Delta\n\\begin{itemize}\n\\item Echo\n\\item Foxtrot\n\\end{itemize}\n\\end{itemize}\n"
+        "\\item Golf\n\\end{itemize}\n\nAfter\n\\end{document}\n";
     char whole[2048];
     VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
     mmgr_line_put(&line, "\\documentclass");
@@ -1710,7 +1730,8 @@ static int letters_apart(const char *command, unsigned int *advance_out)
 {
     char whole[512];
     VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
-    mmgr_line_put(&line, "\\documentclass{article}\n\\usepackage{classicthesis}\n\\pagestyle{empty}\n\\begin{document}\n");
+    mmgr_line_put(&line,
+                  "\\documentclass{article}\n\\usepackage{classicthesis}\n\\pagestyle{empty}\n\\begin{document}\n");
     mmgr_line_put(&line, command);
     mmgr_line_put(&line, "{nn}\n\\end{document}\n");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
@@ -1766,8 +1787,8 @@ void test_a_package_takes_the_options_that_the_text_passes_to_it_and_then_its_ow
     released(&items);
 }
 
-// The page number of a page of classicthesis under the class `name`, from the left of a text block 300pt wide. `edge` is
-// 0 for the middle of the number and 1 for its right end. The ink of a link on the page goes into `ink_out`
+// The page number of a page of classicthesis under the class `name`, from the left of a text block 300pt wide. `edge`
+// is 0 for the middle of the number and 1 for its right end. The ink of a link on the page goes into `ink_out`
 static int thesis_number_at(const char *name, int edge, unsigned int *ink_out)
 {
     char whole[512];
@@ -1832,7 +1853,8 @@ void test_a_text_sets_its_monospace_in_the_family_that_it_names(void)
                &items);
     released(&items);
     const char *const named = latex_file_path(LATEX_FILE_CODE);
-    const int there = cellul.find(&(CatenaFinitaCfg){.src = named, .cap = 1024u, .other = "DejaVuSansMono.ttf"}) != NULL;
+    const int there =
+        cellul.find(&(CatenaFinitaCfg){.src = named, .cap = 1024u, .other = "DejaVuSansMono.ttf"}) != NULL;
     char kept[1024];
     memor.cpy(&(MemoriaCfg){.dst = kept, .src = named, .bytes = sizeof(kept)});
     kept[sizeof(kept) - 1u] = '\0';
@@ -1929,7 +1951,8 @@ static unsigned int lines_kept(const char *space)
         mmgr_line_put(&line, space);
         mmgr_line_put(&line, "}\n\\begin{document}\nTop\n\n\\vspace{");
         mmgr_line_decimal(&line, above, 1u);
-        mmgr_line_put(&line, "pt}\n\\begin{longtable}{ll}\nKey & Value \\\\\n\\end{longtable}\nBelow\n\\end{document}\n");
+        mmgr_line_put(&line,
+                      "pt}\n\\begin{longtable}{ll}\nKey & Value \\\\\n\\end{longtable}\nBelow\n\\end{document}\n");
         TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
         CliPreviewItems items;
         positioned(whole, &items);
@@ -2058,6 +2081,10 @@ static void line_ends(const char *package, int *capital, int *small, int *end)
 
 void test_the_ends_of_a_line_hang_into_the_margins_under_microtype(void)
 {
+    if (!serif_measured())
+    {
+        TEST_IGNORE_MESSAGE("no Linux Libertine on this machine");
+    }
     int capital = 0;
     int small = 0;
     int end = 0;
@@ -2173,7 +2200,8 @@ static unsigned int pictures_of(const char *folder, const char *name, const char
 // the same for the test's PNG. The suite runs in build/cli_unit, two folders under the tree's top
 static unsigned int pictures_set(const char *options, CliPreviewItem *picture)
 {
-    return pictures_of("../../theory/theory/cryptography/twiddle_constants", "twiddle_group_in_field", options, picture);
+    return pictures_of("../../theory/theory/cryptography/twiddle_constants", "twiddle_group_in_field", options,
+                       picture);
 }
 
 void test_a_graphic_goes_into_its_line_as_one_box(void)

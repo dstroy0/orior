@@ -24,9 +24,10 @@
 #define SHEET_PAD 20u
 #define SHEET_HEIGHT 1440u
 // the most that a channel moves on a flat place, and the most past the range of the pixels about it on an edge. A
-// hairline of a page fills part of two rows, and the window fills one row whole
+// hairline of a page fills part of two rows, and the window fills one row whole. The thinnest is the rule of a fraction
+// in the least script, 0.2pt, which is 0.33 of a pixel. Each of its two rows is 213 from the black of the window
 #define FLAT_MOST 10
-#define EDGE_MOST 180
+#define EDGE_MOST 215
 // the pages that a paper compares: each page up to this count, then one page of this many
 #define PAPER_PAGES 12u
 #define PAPER_STRIDE 9u

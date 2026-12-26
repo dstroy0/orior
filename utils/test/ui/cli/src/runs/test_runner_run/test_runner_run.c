@@ -93,8 +93,8 @@ static void job_begun(const char *id, const char *opens)
 static void step_put(const char *script)
 {
     EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog,
-               .text = (script != NULL) ? script : "",
-               .program = (script != NULL) ? PROGRAM_BASH : PROGRAM_CREATED, .tool_program = NULL, .system = 0);
+               .text = (script != NULL) ? script : "", .program = (script != NULL) ? PROGRAM_BASH : PROGRAM_CREATED,
+               .tool_program = NULL, .system = 0);
 }
 
 // the job started in the tree and waited for: 1 where it started
@@ -246,8 +246,8 @@ void test_a_run_stopped_ends_stopped(void)
                                 .catalog = &s_catalog, .job = 0u, .values = &s_values,
                                 .sink = (RunSink){reported, NULL}, .run_number_pointer = &s_run));
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 300u);
-    TEST_ASSERT_TRUE(EMBED_CALL(runner_err_msg_run_number.runs_stop, RunnerErrMsgRunNumberCfg,
-                                .run_number = s_run, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(runner_err_msg_run_number.runs_stop, RunnerErrMsgRunNumberCfg, .run_number = s_run,
+                                .err_msg = &err_msg));
     EMBED_CALL(runner_err_msg_run_number.runs_wait, RunnerErrMsgRunNumberCfg, .run_number = s_run);
     TEST_ASSERT_TRUE(s_ended);
     TEST_ASSERT_TRUE(s_stopped);
@@ -263,7 +263,7 @@ static int started_refusing(unsigned int count)
     return ran;
 }
 
-void test_a_run_with_no_cell_for_its_steps_or_their_path_or_its_pages_still_ends(void)
+void test_a_run_with_no_cell_for_its_record_does_not_start_and_with_none_past_it_still_ends(void)
 {
 #if defined(_WIN32)
     TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
@@ -271,8 +271,15 @@ void test_a_run_with_no_cell_for_its_steps_or_their_path_or_its_pages_still_ends
     cli_unity_file(s_root, "pages.sh", "echo '<p>a</p>' > \"$VIEW_OUT/a.html\"\n");
     job_begun("check/pages", "views");
     step_put("pages.sh");
-    // each cell the run takes in turn refused: the run ends each time
-    for (unsigned int at = 1u; at <= 4u; at += 1u)
+    // The start takes the first two cells, for the check of the steps and for the job. With one of them refused, no
+    // run starts and none ends
+    for (unsigned int at = 1u; at <= 2u; at += 1u)
+    {
+        TEST_ASSERT_FALSE(started_refusing(at));
+        TEST_ASSERT_FALSE(s_ended);
+    }
+    // the run takes each cell after those, for its steps, their path, their lines and its pages. It ends each time
+    for (unsigned int at = 3u; at <= 16u; at += 1u)
     {
         TEST_ASSERT_TRUE(started_refusing(at));
         TEST_ASSERT_TRUE(s_ended);
