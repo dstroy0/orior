@@ -53,6 +53,7 @@
 #include "../../../../../ui/gui/src/gui_chrome.h"
 #include "../../../../../ui/gui/src/gui_palette.h"
 #include "../../../../../ui/gui/src/gui_preferences.h"
+#include "../../../../../ui/gui/src/gui_questions.h"
 #include "../../../../../ui/gui/src/gui_switches.h"
 #include "../../../../../ui/gui/src/gui_work.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
@@ -4671,12 +4672,12 @@ static void file_checked(void)
     cli_check(!cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}),
               "the tree has no trust answer yet");
     cli_check(asked("manage-workspace-trust", NULL) &&
-                  EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.displayed && s_window.trust_asked &&
+                  EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.displayed && gui_questions.state()->trust &&
                   same(EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.label[0], "Trust"),
               "trust-tree asks in the dialog");
     EMBED_CALL(gui_window_dialog_table.input, DialogWindowCfg, .input = &(Input){.type = INPUT_KEY, .name = "Enter"});
     stepped();
-    cli_check(!s_window.trust_asked && cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}) &&
+    cli_check(!gui_questions.state()->trust && cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}) &&
                   trusted,
               "Trust pressed, the tree's answer is retained as trusted");
     cli_check(asked("environment", "none"), "environment runs with a word");

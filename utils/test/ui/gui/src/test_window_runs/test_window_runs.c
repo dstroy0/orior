@@ -217,6 +217,7 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #define gui_preferences s_test_preferences
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
+#include "ui/gui/src/gui_questions.c"
 #include "ui/gui/src/window.c"
 #include "ui/gui/src/window_frame.c"
 #include "ui/gui/src/window_item_states.c"
@@ -275,6 +276,7 @@ void setUp(void)
     cli_view_panes_begin();
     memor.set(&(MemoriaCfg){.dst = &s_frame, .val = 0, .bytes = sizeof(s_frame)});
     gui_preferences_clear();
+    gui_questions_clear();
     gui_redraw.begin();
     gui_editor_set.frame(&(GuiEditorSetCfg){.frame = NULL});
     gui_editor_set.path(&(GuiEditorSetCfg){.path = NULL});
@@ -381,7 +383,7 @@ void test_a_notice_of_a_failure_names_what_failed(void)
 // the trust question asked: what the call returns
 static int trust_asked(void)
 {
-    return window_trust_ask(&(GuiWindowCtx){.window = &s_test_window});
+    return gui_questions_trust_ask();
 }
 
 void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing(void)
@@ -389,7 +391,7 @@ void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_o
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-ask"), s_dialog_body);
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
-    TEST_ASSERT_TRUE(s_test_window.trust_asked);
+    TEST_ASSERT_TRUE(s_questions.trust);
     s_answered = 1;
     s_trusted = 1;
     TEST_ASSERT_TRUE(trust_asked());
@@ -403,18 +405,18 @@ void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_o
     s_preferences.preferences.focused = 0;
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
-    s_test_window.trust_asked = 0;
+    s_questions.trust = 0;
     s_dialog_opens = 0;
     TEST_ASSERT_FALSE(trust_asked());
-    TEST_ASSERT_FALSE(s_test_window.trust_asked);
+    TEST_ASSERT_FALSE(s_questions.trust);
 }
 
 // the dialog ended with `type` and `button`, then the trust's answer taken
 static void trust_answered(int asked, unsigned int type, unsigned int button)
 {
-    s_test_window.trust_asked = asked;
+    s_questions.trust = asked;
     s_dialog_window.answer = (DialogChange){type, button};
-    window_trust_answered(&(GuiWindowCtx){.window = &s_test_window});
+    gui_questions_trust_answered();
 }
 
 void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void)
@@ -423,7 +425,7 @@ void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void)
     trust_answered(1, DIALOG_NOTHING, 0u);
     trust_answered(1, DIALOG_CLOSED, 0u);
     TEST_ASSERT_EQUAL_STRING("", s_calls);
-    TEST_ASSERT_FALSE(s_test_window.trust_asked);
+    TEST_ASSERT_FALSE(s_questions.trust);
     trust_answered(1, DIALOG_ANSWERED, 0u);
     TEST_ASSERT_EQUAL_STRING(" trusted", s_calls);
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.trusted"), s_notice);
@@ -437,18 +439,18 @@ void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void)
 // a script plugin's question asked where it can be
 static void rights_asked(void)
 {
-    window_rights_ask(&(GuiWindowCtx){.window = &s_test_window});
+    gui_questions_rights_ask();
 }
 
 void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right(void)
 {
     // a question asked already, a trust question that waits, and a dialog on display: no question now
-    s_test_window.rights_asked = 1;
+    s_questions.right = 1;
     rights_asked();
-    s_test_window.rights_asked = 0;
-    s_test_window.trust_asked = 1;
+    s_questions.right = 0;
+    s_questions.trust = 1;
     rights_asked();
-    s_test_window.trust_asked = 0;
+    s_questions.trust = 0;
     s_dialog_window.dialog.displayed = 1;
     rights_asked();
     s_dialog_window.dialog.displayed = 0;
@@ -459,33 +461,33 @@ void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refus
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     s_question_waits = 1;
     rights_asked();
-    TEST_ASSERT_TRUE(s_test_window.rights_asked);
+    TEST_ASSERT_TRUE(s_questions.right);
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
-    s_test_window.rights_asked = 0;
+    s_questions.right = 0;
     s_preferences.preferences.displayed = 1;
     s_preferences.preferences.focused = 1;
     rights_asked();
-    TEST_ASSERT_TRUE(s_test_window.rights_asked);
+    TEST_ASSERT_TRUE(s_questions.right);
     TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
     TEST_ASSERT_EQUAL_STRING("wants the network", s_dialog_body);
     // the dialog over the main window where Preferences do not have the keys
-    s_test_window.rights_asked = 0;
+    s_questions.right = 0;
     s_preferences.preferences.focused = 0;
     rights_asked();
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
-    s_test_window.rights_asked = 0;
+    s_questions.right = 0;
     s_dialog_opens = 0;
     rights_asked();
-    TEST_ASSERT_FALSE(s_test_window.rights_asked);
+    TEST_ASSERT_FALSE(s_questions.right);
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, s_rights_answer);
 }
 
 // the dialog ended with `type` and `button`, then the right's answer taken
 static void rights_answered(int asked, unsigned int type, unsigned int button)
 {
-    s_test_window.rights_asked = asked;
+    s_questions.right = asked;
     s_dialog_window.answer = (DialogChange){type, button};
-    window_rights_answered(&(GuiWindowCtx){.window = &s_test_window});
+    gui_questions_rights_answered();
 }
 
 void test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked(void)

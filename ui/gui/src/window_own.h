@@ -28,8 +28,6 @@ void window_own_terminal(const GuiWindowCtx *args);
 void window_own_terminal_take(const GuiWindowCtx *args);
 // the pane of the tool `at` opened, or closed where it shows
 void window_own_tool_toggle(const GuiWindowCtx *args);
-// the question of the trust put in the dialog: 1 where it shows
-int window_own_trust_ask(const GuiWindowCtx *args);
 // the view on display taken anew, with its text changed where `edited`
 void window_own_view_take(const GuiWindowCtx *args);
 // the row of the tabs moved to show the tabs from `pixels`, between its ends

@@ -15,6 +15,7 @@
 #include "gui_memory.h"
 #include "gui_palette.h"
 #include "gui_preferences.h"
+#include "gui_questions.h"
 #include "gui_work.h"
 #include "page_faces.h"
 #include "plugin_rights.h"
@@ -83,10 +84,6 @@ static void window_settings_layout(const GuiWindowCtx *args);
 static int window_preferences_begin(const GuiWindowCtx *args);
 // the step of the models of the notebooks, and the view that follows the tab on display
 static void window_notebook_follow(const GuiWindowCtx *args);
-static int window_trust_ask(const GuiWindowCtx *args);
-static void window_trust_answered(const GuiWindowCtx *args);
-static void window_rights_ask(const GuiWindowCtx *args);
-static void window_rights_answered(const GuiWindowCtx *args);
 static void window_plugin_chrome(const GuiWindowCtx *args);
 // The paints of the grounds of `window` that ended, shown in the step of each pass, each with a frame owed. The end of
 // a paint wakes the window, and the pass that it wakes runs no tick (window_ground.c)
@@ -141,6 +138,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->window, .val = 0, .bytes = sizeof(*args->window)});
     gui_chrome_record.clear();
     gui_preferences_record.clear();
+    gui_questions.clear();
     // the block reserved for the largest monitor before any part positions a raster: every raster the window draws is a
     // part of it
     if (!EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = window_block_pages(), .width = args->display_width,
@@ -1041,9 +1039,9 @@ static void window_tick_called(const GuiWindowCfg *args)
     const unsigned long long now_ms = clock_milliseconds();
     cli_save_commands_step(now_ms);
     window_saved_done(args->window);
-    EMBED_CALL(window_trust_answered, GuiWindowCtx, .window = args->window);
-    EMBED_CALL(window_rights_answered, GuiWindowCtx, .window = args->window);
-    EMBED_CALL(window_rights_ask, GuiWindowCtx, .window = args->window);
+    gui_questions.trust_answered();
+    gui_questions.rights_answered();
+    gui_questions.rights_ask();
     EMBED_CALL(window_plugin_opened, GuiWindowCtx, .window_read = args->window);
     EMBED_CALL(window_plugin_colors_answered, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_plugin_chrome, GuiWindowCtx, .window = args->window);
@@ -1707,115 +1705,6 @@ void gui_window_preferences_given(const GuiWindowCfg *args)
     window_frames_given();
 }
 
-// the trust question asked in the dialog: Trust or Do not trust, the answer taken at the next tick
-static int window_trust_ask(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const s_labels[2] = {command_line_message("window-runs.trust"),
-                                     command_line_message("window-runs.do-not-trust")};
-    int trusted = 0;
-    const int answered = cli_trust_answer(&(CliTrustTreeCfg){.tree = command_line_root(), .trusted = &trusted});
-    const char *const body = !answered
-                                 ? command_line_message("window-runs.trust-ask")
-                                 : command_line_message(trusted ? "window-runs.trust-on" : "window-runs.trust-off");
-    if (!EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg,
-                    .owner = (gui_preferences_record.state()->preferences.displayed &&
-                              gui_preferences_record.state()->preferences.focused)
-                                 ? VIEW_PREFERENCES
-                                 : VIEW_MAIN,
-                    .title = command_line_message("window-runs.trust-project"), .body = body, .labels = s_labels,
-                    .count = 2u, .preferred = (answered && !trusted) ? 1u : 0u, .held = 0, .error = 0))
-    {
-        return 0;
-    }
-    window->trust_asked = 1;
-    return 1;
-}
-
-// The trust question's answer, taken once the dialog ends. Trust or Do not trust goes into the store for the tree, and
-// a close stores nothing
-static void window_trust_answered(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (!window->trust_asked || (EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->answer.type == DIALOG_NOTHING))
-    {
-        return;
-    }
-    const DialogChange answer = EMBED_CALL(gui_dialog_window.answer_take, DialogWindowCfg);
-    window->trust_asked = 0;
-    if (answer.type != DIALOG_ANSWERED)
-    {
-        return;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_trust_folder.answer_set, CliTrustFolderCfg, .folder = command_line_root(),
-                    .trusted_value = answer.button == 0u, .err_msg = &err_msg))
-    {
-        (void)mmgr_line_finish(&err_msg);
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.answer-could-not-retained", .name = why);
-        return;
-    }
-    notice_post(&(NoticesCfg){.text = (answer.button == 0u) ? command_line_message("window-notice.trusted")
-                                                            : command_line_message("window-notice.not-trusted"),
-                              .failed = 0});
-    gui_redraw.owe();
-}
-
-// A script plugin's question of a right asked in the dialog: Allow or Do not allow. The window asks only while no
-// dialog shows and no trust question waits. A dialog that does not open refuses the calls of that right
-static void window_rights_ask(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (window->rights_asked || window->trust_asked ||
-        EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.displayed)
-    {
-        return;
-    }
-    char title[NAME_MAX_LEN + 64u];
-    char body[512];
-    VerbaLinea titled = {title, sizeof(title), 0ULL};
-    VerbaLinea bodied = {body, sizeof(body), 0ULL};
-    if (!EMBED_CALL(cli_scripts_question_table.question, CliScriptsQuestionCfg, .title = &titled, .body = &bodied))
-    {
-        return;
-    }
-    (void)mmgr_line_finish(&titled);
-    (void)mmgr_line_finish(&bodied);
-    const char *const s_labels[2] = {command_line_message("window-runs.allow"),
-                                     command_line_message("window-runs.do-not-allow")};
-    window->rights_asked = EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg,
-                                      .owner = (gui_preferences_record.state()->preferences.displayed &&
-                                                gui_preferences_record.state()->preferences.focused)
-                                                   ? VIEW_PREFERENCES
-                                                   : VIEW_MAIN,
-                                      .title = title, .body = body, .labels = s_labels, .count = 2u, .preferred = 1u,
-                                      .held = 0, .error = 0);
-    if (!window->rights_asked)
-    {
-        EMBED_CALL(cli_scripts_question_table.answered, CliScriptsQuestionCfg, .answer = CLI_SCRIPTS_UNASKED);
-    }
-}
-
-// The question's answer, taken once the dialog ends. Allow or Do not allow goes into the plugin's store, and a close
-// stores nothing. Each call that waits on the right gets its answer
-static void window_rights_answered(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (!window->rights_asked || (EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->answer.type == DIALOG_NOTHING))
-    {
-        return;
-    }
-    const DialogChange answer = EMBED_CALL(gui_dialog_window.answer_take, DialogWindowCfg);
-    window->rights_asked = 0;
-    const unsigned int given = (answer.type != DIALOG_ANSWERED) ? CLI_SCRIPTS_UNASKED
-                               : (answer.button == 0u)          ? CLI_SCRIPTS_ALLOWED
-                                                                : CLI_SCRIPTS_REFUSED;
-    EMBED_CALL(cli_scripts_question_table.answered, CliScriptsQuestionCfg, .answer = given);
-    EMBED_CALL(gui_preferences.rights_read, WindowPreferencesViewCfg);
-    gui_redraw.owe();
-}
-
 // The keys, the start and the step of the window, and the frame that it draws.
 
 // from any of the walk's threads: the walk colored lines, the frame, the map and the names taken again as the view's
@@ -2382,13 +2271,6 @@ WINDOW_OWN(reader_menus_read)
 WINDOW_OWN(motion_layout)
 WINDOW_OWN(reader_bar_follow)
 WINDOW_OWN(view_take)
-
-int window_own_trust_ask(const GuiWindowCtx *args)
-{
-    GuiWindowCtx own = *args;
-    own.window = s_window;
-    return window_trust_ask(&own);
-}
 
 void window_own_panes_follow(void)
 {

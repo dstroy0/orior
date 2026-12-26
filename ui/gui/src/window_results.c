@@ -4,6 +4,7 @@
 #include "window_results.h"
 #include "gui_chrome.h"
 #include "gui_preferences.h"
+#include "gui_questions.h"
 #include "gui_work.h"
 #include "window_file_opens.h"
 #include "window_floated.h"
@@ -315,7 +316,7 @@ static void window_project_wish_done(const GuiWindowCtx *args)
     }
     if ((wish & CLI_PROJECT_WISH_TRUST) != 0u)
     {
-        (void)EMBED_CALL(window_own_trust_ask, GuiWindowCtx);
+        (void)gui_questions.trust_ask();
     }
     if ((wish & CLI_PROJECT_WISH_PLUGINS) != 0u)
     {

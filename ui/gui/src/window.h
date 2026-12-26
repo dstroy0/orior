@@ -104,10 +104,6 @@ typedef struct WindowWindow
     char plugin_badge[CLI_SCRIPTS_BADGES];
     int system_scale;
     const char *title;
-    // whether the trust question is in the dialog, its answer taken at the next tick
-    int trust_asked;
-    // whether a script plugin's question of a right is in the dialog, its answer taken at the next tick
-    int rights_asked;
     int closing;
     // the half blink of the state dots at the last step. A dot that blinks draws again at the next half
     unsigned long long dots_blink;
