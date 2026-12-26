@@ -19,6 +19,14 @@ typedef struct
     void *context;
 } SkeletonTextUse;
 
+// a copy of a skeleton with its cell, NULL for none, and the bytes of the cell
+typedef struct
+{
+    Reddo2dSkeleton skeleton;
+    void *cell;
+    size_t bytes;
+} SkeletonTextCopy;
+
 // `use` called with the skeleton of the text of the view `key` and with `context`. The run `run` takes the text and the
 // owner first, NULL for a use with no run. A text that does not read makes no call. The skeleton and its text are the
 // use's own until it returns.
@@ -49,6 +57,12 @@ int skeleton_text_replaced(const char *key, const ViewInput *input);
 int skeleton_text_pieces_put(const char *key, const R2dSkeletonRun *run);
 // the skeleton that r2d keeps stands for no text, and the next use reads its text
 void skeleton_text_lost(void);
+// A copy of the skeleton that r2d keeps for the text of the view `key` as it is now, for a worker. Its cell also has
+// the head of the skeleton with no pointer, and thus the `bytes` bytes of the cell name the state of the skeleton. 1,
+// or 0 where r2d keeps none or the pool has no room, and `copy` then has no cell
+int skeleton_text_copied(const char *key, SkeletonTextCopy *copy);
+// the cell of `copy` given back, where it has one
+void skeleton_text_copy_ended(SkeletonTextCopy *copy);
 
 struct SkeletonTextCfg
 {

@@ -444,10 +444,7 @@ int skeleton_step_trace_made(const SkeletonStepCfg *args)
     if (args->owns->viewport->pose_sheet.pose_bake.cell == NULL)
     {
         // with Deformed on, the viewport shows the frame of the store, and no pose bake is open
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key,
-                         .each = skeleton_act_mesh_text_used,
-                         .context = &(SkeletonTextUse){
-                             .call = &(SkeletonActCfg){.state = args->state, .owns = args->owns}, .context = NULL});
+        skeleton_act_mesh_pose_begun(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
         args->owns->viewport->posed_puts = editor->head.puts;
     }
     if (args->owns->viewport->pose_sheet.pose_bake.cell == NULL)

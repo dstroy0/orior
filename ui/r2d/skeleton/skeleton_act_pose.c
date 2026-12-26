@@ -119,13 +119,16 @@ void skeleton_act_pose_begun(const SkeletonActCfg *args)
     skeleton_read_folder(&(SkeletonReadCfg){.state = args->state, .folder = folder});
     unsigned int line = 0u;
     unsigned int step = 0u;
-    if (args->args_each_text_length_cfg->length < R2D_SHEETS_TEXT)
+    // with no text, the pose bake takes a copy of the skeleton
+    const EachTextLengthCfg *const text = args->args_each_text_length_cfg;
+    if ((args->skeleton != NULL) || (text->length < R2D_SHEETS_TEXT))
     {
         // the length is under R2D_SHEETS_TEXT, as checked, and fits an unsigned int
-        (void)EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = args->args_each_text_length_cfg->text,
-                         .length = (unsigned int)args->args_each_text_length_cfg->length, .folder = folder,
-                         .sheet = &args->owns->viewport->pose_sheet, .owner = g_skeleton_owner, .line_out = &line,
-                         .step_out = &step, .missing = skeleton_read_missing(&(SkeletonReadCfg){.state = args->state}),
+        (void)EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = (text != NULL) ? text->text : NULL,
+                         .length = (text != NULL) ? (unsigned int)text->length : 0u, .skeleton_read = args->skeleton,
+                         .folder = folder, .sheet = &args->owns->viewport->pose_sheet, .owner = g_skeleton_owner,
+                         .line_out = &line, .step_out = &step,
+                         .missing = skeleton_read_missing(&(SkeletonReadCfg){.state = args->state}),
                          .culled = skeleton_read_culled(&(SkeletonReadCfg){.state = args->state}));
     }
 }
@@ -184,10 +187,7 @@ int skeleton_act_pose_sheet_opened(const SkeletonActCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     if (args->owns->viewport->pose_sheet.pose_bake.cell == NULL)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key,
-                         .each = skeleton_act_mesh_text_used,
-                         .context = &(SkeletonTextUse){
-                             .call = &(SkeletonActCfg){.state = args->state, .owns = args->owns}, .context = NULL});
+        skeleton_act_mesh_pose_begun(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
         args->owns->viewport->posed_puts = editor->head.puts;
     }
     return args->owns->viewport->pose_sheet.pose_bake.cell != NULL;

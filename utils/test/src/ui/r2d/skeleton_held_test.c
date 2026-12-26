@@ -282,6 +282,17 @@ static void run_checked(void)
                             .drag = VIEW_DRAG_NONE};
     cli_check(skeleton_text_replaced(key, &line) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key),
               "a write up to the end of a line does the same");
+    // the bytes of a copy name the state of the skeleton, and a bake of the same bytes does no work
+    SkeletonTextCopy copies[2];
+    const int copied = skeleton_text_copied(key, &copies[0]) && skeleton_text_copied(key, &copies[1]);
+    cli_check(copied && (copies[0].bytes == copies[1].bytes) &&
+                  (copies[0].skeleton.bones != copies[1].skeleton.bones) &&
+                  (copies[0].skeleton.bones[1].value[REDDO2D_BONE_X] == 2.0) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = copies[0].cell, .other = copies[1].cell,
+                              .bytes = copies[0].bytes) == 0),
+              "two copies of the skeleton have the same bytes");
+    skeleton_text_copy_ended(&copies[0]);
+    skeleton_text_copy_ended(&copies[1]);
     const ViewInput named = {.type = VIEW_REPLACE,
                              .text = "bone c\n",
                              .length = 7ULL,

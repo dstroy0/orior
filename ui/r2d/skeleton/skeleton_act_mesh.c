@@ -188,13 +188,6 @@ void skeleton_act_mesh_corners_put_used(const void *call, const Reddo2dSkeleton 
 
 void skeleton_act_mesh_text(const SkeletonActCfg *args)
 {
-    if (!skeleton_read_mesh_viewed(&(SkeletonReadCfg){.state = args->state}) ||
-        !skeleton_read_mesh_flat(&(SkeletonReadCfg){.state = args->state}))
-    {
-        skeleton_act_pose_begun(&(SkeletonActCfg){
-            .state = args->state, .owns = args->owns, .args_each_text_length_cfg = args->args_each_text_length_cfg});
-        return;
-    }
     MeshEditRead read = {
         .run = {.text = args->args_each_text_length_cfg->text, .length = args->args_each_text_length_cfg->length},
         .line = args->state->tree->tree[args->state->picked->attachment_row].line};
@@ -233,6 +226,30 @@ void skeleton_act_mesh_text_used(const EachTextLengthCfg *args)
     SkeletonActCfg own = *(const SkeletonActCfg *)held->call;
     own.args_each_text_length_cfg = &text;
     skeleton_act_mesh_text(&own);
+}
+
+void skeleton_act_pose_kept_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    SkeletonActCfg own = *(const SkeletonActCfg *)call;
+    own.skeleton = skeleton;
+    skeleton_act_pose_begun(&own);
+}
+
+void skeleton_act_mesh_pose_begun(const SkeletonActCfg *args)
+{
+    const char *const key = args->state->editor->key;
+    const SkeletonActCfg own = {.state = args->state, .owns = args->owns};
+    if (skeleton_read_mesh_viewed(&(SkeletonReadCfg){.state = args->state}) &&
+        skeleton_read_mesh_flat(&(SkeletonReadCfg){.state = args->state}))
+    {
+        // the mesh lies flat on its image, which the bake takes from a text with the corners of the image
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = skeleton_act_mesh_text_used,
+                         .context = &(SkeletonTextUse){.call = &own, .context = NULL});
+        return;
+    }
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = key, .use = skeleton_text_use, .context = &(SkeletonTextUse){skeleton_act_pose_kept_used, &own, NULL}});
 }
 
 int skeleton_act_mesh_head_changed(const SkeletonActCfg *args)

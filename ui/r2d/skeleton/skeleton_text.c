@@ -12,6 +12,8 @@
 #include "../../../includes/reddo/reddo2d/dopesheet_edit.h"
 #include "skeleton_editor.h"
 
+#include "memoria_operor/memoria_operor.h"
+
 // the bytes of the cell past the tables that their alignment can take, and with no more of them the tables get no room
 #define TEXT_SPARE 256u
 // The new records of each kind that the tables take before the next read. The kinds are the bones, the `slot` records,
@@ -325,4 +327,52 @@ void skeleton_text_lost(void)
 {
     s_kept.serial = 0ULL;
     s_kept.reads = 0;
+}
+
+int skeleton_text_copied(const char *key, SkeletonTextCopy *copy)
+{
+    const Reddo2dSkeleton *const kept = skeleton_text_kept(key);
+    copy->cell = NULL;
+    if (kept == NULL)
+    {
+        return 0;
+    }
+    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
+    const size_t tables = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &kept->count);
+    copy->bytes = tables + sizeof(Reddo2dSkeleton);
+    // the copy has pointers into its own cell, and it outlasts the call that makes it: the persistent tier
+    copy->cell = g_platform_guard->persistent_buf_alloc(copy->bytes, g_skeleton_owner);
+    if (copy->cell == NULL)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = copy->cell, .val = 0, .bytes = copy->bytes);
+    EMBED_CALL(reddo2d_skeleton.copied, Reddo2dSkeletonCfg, .skeleton_read = kept, .cell = copy->cell,
+               .skeleton = &copy->skeleton);
+    Reddo2dSkeleton head = copy->skeleton;
+    head.bones = NULL;
+    head.slots = NULL;
+    head.skins = NULL;
+    head.constraints = NULL;
+    head.attachments = NULL;
+    head.shapes = NULL;
+    head.numbers = NULL;
+    head.links = NULL;
+    head.events = NULL;
+    head.animations = NULL;
+    head.keys = NULL;
+    head.tags = NULL;
+    head.names = NULL;
+    head.strings = NULL;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (unsigned char *)copy->cell + tables, .src = &head, .bytes = sizeof(head));
+    return 1;
+}
+
+void skeleton_text_copy_ended(SkeletonTextCopy *copy)
+{
+    if (copy->cell != NULL)
+    {
+        g_platform_guard->buf_release(copy->cell, g_skeleton_owner);
+        copy->cell = NULL;
+    }
 }

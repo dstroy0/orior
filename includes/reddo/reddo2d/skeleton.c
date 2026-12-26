@@ -573,6 +573,56 @@ unsigned int reddo2d_skeleton_keyed(const Reddo2dSkeletonCfg *args)
     return answer;
 }
 
+void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args)
+{
+    const Reddo2dSkeleton *const from = args->skeleton_read;
+    Reddo2dSkeleton tables;
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &from->count, .cell = args->cell,
+               .skeleton = &tables);
+    const struct
+    {
+        void *to;
+        const void *from;
+        size_t bytes;
+    } parts[SKELETON_TABLES] = {
+        {tables.bones, from->bones, from->count.bones * sizeof(Reddo2dBone)},
+        {tables.slots, from->slots, from->count.slots * sizeof(Reddo2dSlot)},
+        {tables.skins, from->skins, from->count.skins * sizeof(Reddo2dSkin)},
+        {tables.constraints, from->constraints, from->count.constraints * sizeof(Reddo2dConstraint)},
+        {tables.attachments, from->attachments, from->count.attachments * sizeof(Reddo2dAttachment)},
+        {tables.shapes, from->shapes, from->count.shapes * sizeof(Reddo2dShape)},
+        {tables.numbers, from->numbers, from->count.numbers * sizeof(float)},
+        {tables.links, from->links, from->count.links * sizeof(unsigned int)},
+        {tables.events, from->events, from->count.events * sizeof(Reddo2dEvent)},
+        {tables.animations, from->animations, from->count.animations * sizeof(Reddo2dAnimation)},
+        {tables.keys, from->keys, from->count.keys * sizeof(Reddo2dKey)},
+        {tables.tags, from->tags, from->count.tags * sizeof(Reddo2dTag)},
+        {tables.names, from->names, from->count.names * sizeof(Reddo2dNameKey)},
+        {tables.strings, from->strings, from->count.strings * sizeof(char)}};
+    for (unsigned int at = 0u; at < SKELETON_TABLES; at += 1u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = parts[at].to, .src = parts[at].from, .bytes = parts[at].bytes);
+    }
+    // the head of the copy is that of the skeleton, and its tables are its own
+    Reddo2dSkeleton copy = *from;
+    copy.room = tables.room;
+    copy.bones = tables.bones;
+    copy.slots = tables.slots;
+    copy.skins = tables.skins;
+    copy.constraints = tables.constraints;
+    copy.attachments = tables.attachments;
+    copy.shapes = tables.shapes;
+    copy.numbers = tables.numbers;
+    copy.links = tables.links;
+    copy.events = tables.events;
+    copy.animations = tables.animations;
+    copy.keys = tables.keys;
+    copy.tags = tables.tags;
+    copy.names = tables.names;
+    copy.strings = tables.strings;
+    *args->skeleton = copy;
+}
+
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args)
 {
     return EMBED_CALL(reddo2d_chain.found, Reddo2dChainCfg, .names = args->skeleton_read->names,

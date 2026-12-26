@@ -200,12 +200,25 @@ static void pose_bake_checked(void)
                .x = (float)-skeleton->x, .y = (float)-skeleton->y);
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
     const unsigned int *const box = s_sheet.pose_bake.box;
-    cli_check((begun == REDDO2D_READ) && (s_sheet.pose_bake.cell != NULL) && (s_sheet.text_cell != NULL) &&
+    cli_check((begun == REDDO2D_READ) && (s_sheet.pose_bake.cell != NULL) &&
                   (EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose,
                               .line_out = &line) == REDDO2D_READ) &&
                   (box[0] == 4u) && (box[1] == 4u) && (box[2] == 8u) && (box[3] == 8u) &&
                   (posed_pixel(8u, 8u) == 0xffff0000u),
               "a pose_bake draws the setup pose, and its box holds the square");
+    // a second pose bake takes a copy of the skeleton, and draws the same square with no text
+    static Reddo2dSheet s_copy;
+    const unsigned int *const other = s_copy.pose_bake.box;
+    cli_check(
+        (EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .skeleton_read = skeleton, .folder = s_root,
+                    .sheet = &s_copy, .owner = g_view_owner, .line_out = &line, .step_out = &step) == REDDO2D_READ) &&
+            (s_copy.skeleton.bones != skeleton->bones) &&
+            (s_copy.skeleton.count.attachments == skeleton->count.attachments) &&
+            (EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_copy, .pose_read = &pose,
+                        .line_out = &line) == REDDO2D_READ) &&
+            (other[0] == box[0]) && (other[1] == box[1]) && (other[2] == box[2]) && (other[3] == box[3]),
+        "a pose_bake of a skeleton draws what that of its text does");
+    EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &s_copy, .owner = g_view_owner);
     pose.bones[0].local.x += 2.0f;
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
     cli_check((EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose,
@@ -214,12 +227,12 @@ static void pose_bake_checked(void)
                   (posed_pixel(13u, 8u) == 0xffff0000u),
               "a new pose moves the square, and the old place goes clear");
     EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
-    cli_check((s_sheet.pose_bake.cell == NULL) && (s_sheet.text_cell == NULL) && (s_sheet.skeleton_cell == NULL),
+    cli_check((s_sheet.pose_bake.cell == NULL) && (s_sheet.skeleton_cell == NULL),
               "the end of a pose_bake gives back each cell");
     cli_check((EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_lost, .length = length_of(s_lost),
                           .folder = s_root, .sheet = &s_sheet, .owner = g_view_owner, .line_out = &line,
                           .step_out = &step) == REDDO2D_NAME_UNKNOWN) &&
-                  (step == REDDO2D_SHEET_ART) && (s_sheet.pose_bake.cell == NULL) && (s_sheet.text_cell == NULL),
+                  (step == REDDO2D_SHEET_ART) && (s_sheet.pose_bake.cell == NULL),
               "a refusal of the art names its step, and the pose_bake stays closed");
 }
 

@@ -399,25 +399,18 @@ void skeleton_call_preview_sheet_begun(const SkeletonCallCfg *args)
     skeleton_read_folder(&(SkeletonReadCfg){.state = args->state, .folder = folder});
     unsigned int line = 0u;
     unsigned int step = 0u;
-    if (args->args->length < R2D_SHEETS_TEXT)
-    {
-        // the length is under R2D_SHEETS_TEXT, as checked, and fits an unsigned int
-        preview->ready =
-            EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = args->args->text,
-                       .length = (unsigned int)args->args->length, .folder = folder, .sheet = &preview->sheet,
-                       .owner = g_skeleton_owner, .line_out = &line, .step_out = &step,
-                       .missing = skeleton_read_missing(&(SkeletonReadCfg){.state = args->state}),
-                       .culled = skeleton_read_culled(&(SkeletonReadCfg){.state = args->state})) == REDDO2D_READ;
-    }
+    preview->ready =
+        EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .skeleton_read = args->skeleton, .folder = folder,
+                   .sheet = &preview->sheet, .owner = g_skeleton_owner, .line_out = &line, .step_out = &step,
+                   .missing = skeleton_read_missing(&(SkeletonReadCfg){.state = args->state}),
+                   .culled = skeleton_read_culled(&(SkeletonReadCfg){.state = args->state})) == REDDO2D_READ;
 }
 
-void skeleton_call_preview_sheet_begun_used(const EachTextLengthCfg *args)
+void skeleton_call_preview_sheet_begun_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
 {
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)held->call;
-    own.args = &text;
+    (void)context;
+    SkeletonCallCfg own = *(const SkeletonCallCfg *)call;
+    own.skeleton = skeleton;
     skeleton_call_preview_sheet_begun(&own);
 }
 
@@ -441,10 +434,11 @@ void skeleton_call_preview_read(const SkeletonCallCfg *args)
     skeleton_work_preview_sheet_ended(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     preview->puts = editor->head.puts;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = preview->key, .src = editor->key, .cap = NAME_MAX_LEN);
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key,
-                     .each = skeleton_call_preview_sheet_begun_used,
-                     .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   .context = NULL});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = editor->key,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_call_preview_sheet_begun_used,
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, NULL}});
     if (!preview->ready)
     {
         return;

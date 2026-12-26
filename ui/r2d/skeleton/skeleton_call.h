@@ -324,7 +324,7 @@ int skeleton_call_preview_valued_called(const SkeletonCallCfg *args);
 // The pose bake of the text of the view begun, as the pose bake of the changes begins. A text past the bound of the
 // servers begins nothing, and a refusal leaves the pose bake closed
 void skeleton_call_preview_sheet_begun(const SkeletonCallCfg *args);
-void skeleton_call_preview_sheet_begun_used(const EachTextLengthCfg *args);
+void skeleton_call_preview_sheet_begun_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
 // The text of the view read again where its puts changed. The animations of the tracks go over to the new read by
 // their names, and the setup pose and the physics start again
 void skeleton_call_preview_read(const SkeletonCallCfg *args);

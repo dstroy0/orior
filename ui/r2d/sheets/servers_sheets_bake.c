@@ -213,14 +213,15 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
     unsigned int line = 0u;
     unsigned int step = REDDO2D_SHEET_SKELETON;
     // the size is under R2D_SHEETS_TEXT, as checked, and fits an unsigned int
-    unsigned int answer = (args->size < R2D_SHEETS_TEXT) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
+    unsigned int answer =
+        ((args->skeleton_read != NULL) || (args->size < R2D_SHEETS_TEXT)) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
     answer =
         (answer == REDDO2D_READ)
             ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = (unsigned int)args->size,
-                         .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .budget = R2D_SHEETS_BUDGET, .bones = 1u,
-                         .setup = setup, .page_put = bake_page_put, .stopped = bake_stopped, .context = bake,
-                         .missing = args->missing, .culled = args->culled, .sheet = &bake->sheet,
-                         .owner = g_servers_owner, .line_out = &line, .step_out = &step)
+                         .skeleton_read = args->skeleton_read, .folder = folder, .page_side = REDDO2D_BAKE_SIDE,
+                         .budget = R2D_SHEETS_BUDGET, .bones = 1u, .setup = setup, .page_put = bake_page_put,
+                         .stopped = bake_stopped, .context = bake, .missing = args->missing, .culled = args->culled,
+                         .sheet = &bake->sheet, .owner = g_servers_owner, .line_out = &line, .step_out = &step)
             : answer;
     if (answer == REDDO2D_READ)
     {

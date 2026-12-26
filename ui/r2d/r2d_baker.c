@@ -5,6 +5,7 @@
 #include "r2d_parts.h"
 #include "skeleton/skeleton_editor_keys.h"
 #include "skeleton/skeleton_editor_tree.h"
+#include "skeleton/skeleton_text.h"
 
 // the bit of the setting `Backface culling` in the word `looks`, over the way of an image that no art has
 #define R2D_LOOK_CULLED 4u
@@ -21,23 +22,25 @@ static void r2d_bake_put(void)
     EMBED_CALL(system_table.wake, SystemCfg, .system = r2d_state()->system);
 }
 
-// A bake: its count, and the settings `Missing images` and `Backface culling` for it. The window writes them while no
-// bake runs
+// A bake: its count, and the settings `Missing images` and `Backface culling` for it. Then comes the copy of the
+// skeleton that r2d keeps, with no cell where the bake reads the text. The window writes them while no bake runs
 typedef struct
 {
     embed_atomic_word_value run;
     embed_atomic_word_value looks;
+    SkeletonTextCopy copy;
 } R2dBake;
 
-// The whole text of the view baked into its sheet, inside the call that reads the text. The bake reads the whole
-// path, and the editor reads the sheet at that path
+// The bytes of `args` baked into the sheet of the view. They are the whole text, or the cell of the copy of the
+// skeleton. The bake reads the whole path, and the editor reads the sheet at that path
 static void r2d_text_baked(const EachTextLengthCfg *args)
 {
     // Explicit cast reads the context as the bake that the job gave
     const R2dBake *const bake = (const R2dBake *)args->context;
     const R2d *const r2d = r2d_state();
     EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = args->text,
-               .size = args->length, .run = bake->run, .stopped = r2d_bake_stopped, .put = r2d_bake_put,
+               .size = args->length, .skeleton_read = (bake->copy.cell != NULL) ? &bake->copy.skeleton : NULL,
+               .run = bake->run, .stopped = r2d_bake_stopped, .put = r2d_bake_put,
                // the word holds a REDDO2D_MISSING_* under R2D_LOOK_CULLED, and each fits an unsigned int
                .missing = (unsigned int)(bake->looks & (R2D_LOOK_CULLED - 1u)),
                .culled = ((bake->looks & R2D_LOOK_CULLED) != 0u) ? 1u : 0u);
@@ -45,6 +48,14 @@ static void r2d_text_baked(const EachTextLengthCfg *args)
 
 static void r2d_bake_ran(void *context)
 {
+    // Explicit cast reads the context as the bake that the job gave
+    const R2dBake *const bake = (const R2dBake *)context;
+    if (bake->copy.cell != NULL)
+    {
+        EMBED_CALL(r2d_text_baked, EachTextLengthCfg, .context = context, .text = (const char *)bake->copy.cell,
+                   .length = bake->copy.bytes);
+        return;
+    }
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = r2d_state()->view_key, .each = r2d_text_baked,
                      .context = context);
 }
@@ -84,6 +95,7 @@ void r2d_baker_ended(void)
     {
         job_workers_waited(&s_bake_workers, s_bake_tickets[0]);
         job_workers_waited(&s_bake_workers, s_bake_tickets[1]);
+        skeleton_text_copy_ended(&s_bake.copy);
     }
 }
 
@@ -97,7 +109,10 @@ static void r2d_bake_due(const R2d *r2d)
     {
         return;
     }
+    // no bake runs, and thus the copy of the last one goes back
+    skeleton_text_copy_ended(&s_bake.copy);
     s_bake = (R2dBake){.run = asked, .looks = r2d->looks};
+    (void)skeleton_text_copied(r2d->view_key, &s_bake.copy);
     s_bake_tickets[0] = job_workers_push(&s_bake_workers, &s_bake_work);
     s_bake_tickets[1] = job_workers_push(&s_bake_workers, &s_bake_wakes);
     s_bake_pushed = 1;
