@@ -164,6 +164,13 @@ void test_a_choice_counts_as_one_argument(void)
     assert_arguments_required(2u, "<bar|menu|pane> <percent>");
 }
 
+void test_parts_joined_in_one_word_count_as_one_argument(void)
+{
+    assert_arguments_required(2u, "<number> <line>:<col>[-<line>:<col>]");
+    assert_arguments_required(1u, "<x y|press|release>");
+    assert_arguments_required(2u, "<line>:<col> <file>");
+}
+
 void test_a_required_argument_after_an_optional_group_is_required(void)
 {
     assert_arguments_required(1u, "[<from> [<words>]] <place>");

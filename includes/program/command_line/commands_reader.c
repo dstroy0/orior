@@ -31,20 +31,28 @@ void commands_items_release_job(void *context)
     items_release_run(job->args);
 }
 
+// A space ends a word where no bracket and no `<` is open. A word counts one time, and thus `<line>:<col>` is one word
 static unsigned int item_words_need_run(const CommandsItemCfg *args)
 {
     unsigned int needed = 0u;
     unsigned int depth = 0u;
+    unsigned int open = 0u;
+    unsigned int counted = 0u;
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->item_read->args, .cap = POOL_BYTES});
     for (unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                            .text = args->item_read->args, .at = 0ULL, .size = size, .set = "[]<");
+                                            .text = args->item_read->args, .at = 0ULL, .size = size, .set = "[]<> ");
          at < size; at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->item_read->args,
-                                    .at = at + 1ULL, .size = size, .set = "[]<"))
+                                    .at = at + 1ULL, .size = size, .set = "[]<> "))
     {
         const char mark = args->item_read->args[at];
         depth += (mark == '[') ? 1u : 0u;
         depth -= ((mark == ']') && (depth > 0u)) ? 1u : 0u;
-        needed += ((mark == '<') && (depth == 0u)) ? 1u : 0u;
+        const unsigned int needs = ((mark == '<') && (depth == 0u) && (counted == 0u)) ? 1u : 0u;
+        needed += needs;
+        counted |= needs;
+        open += (mark == '<') ? 1u : 0u;
+        open -= ((mark == '>') && (open > 0u)) ? 1u : 0u;
+        counted = ((mark == ' ') && (depth == 0u) && (open == 0u)) ? 0u : counted;
     }
     return needed;
 }

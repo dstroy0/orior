@@ -331,7 +331,8 @@ int chain_item(const CommandsMenuCfg *args);
 // the reader's own keys of `command`, the setting `keys.<command>`, laid over the keys that the list gives it. That
 // holds from here on, in every item read of it (commands.c)
 void commands_keys_own(const MenusCfg *args);
-// the words that an item needs, each `<word>` of its args outside a bracket (commands.c)
+// The words that an item needs, each `<word>` of its args outside a bracket. Parts with no space between them, as
+// `<line>:<col>`, are one word (commands.c)
 unsigned int command_line_item_words_need(const CommandsItemCfg *args);
 // the menu whose word is `word`: 1, or 0 where none is
 int command_line_menu_by_name(const CommandsWordCfg *args);
