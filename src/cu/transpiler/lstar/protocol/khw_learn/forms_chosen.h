@@ -25,5 +25,17 @@ int khw_form_among(const KhwAnswered *named, unsigned int names, unsigned long l
 // 1 where `form` has a register run at a place that is not a whole register field. Where `inside` is 1, the run must
 // also be in such a field
 int khw_form_parted(const KhwAnswered *form, int inside);
+// The classified ladder form with operand runs whose encoding is `low` and `high`, the first of the forms. The return
+// is NULL where there is none
+const KhwAnswered *khw_ladder_form_at(const KhwAnswered *named, unsigned int names, unsigned long long low,
+                                      unsigned long long high);
+// The classified form with operand runs whose encoding is `low` and `high`, the last of the forms, of any relation. The
+// return is NULL where there is none
+const KhwAnswered *khw_classified_form_at(const KhwAnswered *named, unsigned int names, unsigned long long low,
+                                          unsigned long long high);
+// 1 where `kept`, a form of the machine file, is of a kind that the registers pass asks again (khw_form_kept_asked)
+int khw_form_kept_parted(const KhwAnswered *kept);
+// `kept` with the encoding and the relation of `asked`, the answer of the part. The runs of `kept` stay
+void khw_form_kept_taken(KhwAnswered *kept, const KhwAnswered *asked);
 
 #endif

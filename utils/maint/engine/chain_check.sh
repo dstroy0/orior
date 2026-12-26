@@ -47,6 +47,8 @@
 #   - `halted_round_check` holds the fields of a frame form on a carrier that halts the run. The carrier halts once
 #     before the turns and once before the register rounds, each in a run of its own. The form keeps the phase and
 #     the runs that the rounds before the halt left.
+#   - `round_related_check` holds the reads of a round that the state machine of the learner takes its forms from. It
+#     answers the questions itself.
 #   - `stale_check` holds a form of a ruleset filled from its arguments and the fixed registers, and the texts of a
 #     stale question composed from the forms.
 #   - `tables_funnel_check` holds the vendor's tables read off a capture of its disassembler. These are the records,
@@ -215,6 +217,8 @@ chain_programs()
     chain_program halted_round_check "$CHECKS/lstar/parser/halted_round_check.c" "${CHAIN_TEACHER[@]}" \
         "${CHAIN_FORMATS[@]}"
     chain_program stale_check "$CHECKS/lstar/parser/stale_check.c" "${CHAIN_TEACHER[@]}" "${CHAIN_FORMATS[@]}"
+    chain_program round_related_check "$CHECKS/lstar/parser/round_related_check.c" "${CHAIN_TEACHER[@]}" \
+        "${CHAIN_FORMATS[@]}"
     chain_program machine_kept_check "$CHECKS/lstar/parser/machine_kept_check.c" \
         "$TOP/includes/file_defs/khw/khw_write/machine_kept.c" "${CHAIN_FORMATS[@]}"
     chain_program tables_funnel_check "$CHECKS/vendor_bin_layouts/nvidia/tables_funnel_check.c" "$NVIDIA/tables/funnel.c" \
@@ -370,6 +374,7 @@ chain_wanted standing_check && { "$OUT/standing_check" || exit 1; }
 chain_wanted machine_kept_check && { "$OUT/machine_kept_check" || exit 1; }
 chain_wanted relation_check && { "$OUT/relation_check" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.khw" || exit 1; }
 chain_wanted stale_check && { "$OUT/stale_check" || exit 1; }
+chain_wanted round_related_check && { "$OUT/round_related_check" || exit 1; }
 chain_wanted tables_funnel_check && { "$OUT/tables_funnel_check" || exit 1; }
 chain_wanted tables_read_check && { "$OUT/tables_read_check" || exit 1; }
 chain_wanted constant_check && { "$OUT/constant_check" || exit 1; }

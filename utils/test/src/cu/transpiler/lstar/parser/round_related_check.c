@@ -1,0 +1,228 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// round_related_check.c: the logic that the state machine of the learner reads its rounds with. The program answers the
+// questions of the pool itself, and nothing reaches the part.
+//
+//   round      khw_round_plain_read keeps each candidate that answers a relation. A candidate that leaves the second
+//              word as it was goes again. A guarded read that answers a predicate relation replaces its copy. Where the
+//              guarded read answers none, the not bit turns, and the candidate goes a third time.
+//
+//   kept       khw_related_kept lets go each form with no relation, and the forms after it keep their order.
+//
+//   probe      khw_probe_place_read gives the place of the first question that answers the second word.
+//
+//   head       khw_kernel_head_read takes a blob that holds its places, and refuses a short one. The probe place counts
+//              from the opening on.
+//
+//   listed     khw_run_registers_listed sets each run to the two registers, and no other bit moves. khw_bit_turned
+//              turns one bit of either word.
+//
+//   beside     khw_path_beside puts an extension in place of `.khw`, and after a path that has none.
+//
+//     round_related_check
+#include "../../../../../../../includes/platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+
+// the source of the program itself, whose main has a name of its own here
+#define program_main khw_learn_main
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn.c"
+#undef program_main
+
+static unsigned int s_checks = 0u;
+static unsigned int s_failed = 0u;
+
+static void check_that(int passed, const char *what)
+{
+    s_checks += 1u;
+    if (passed == 0)
+    {
+        s_failed += 1u;
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  FAILED: ");
+            mmgr_line_put(output_line, what);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+    }
+}
+
+// The question at `at` of the pool, answered on every case of the union by the relation `anchor`. Where `anchor` is
+// LADDER_ANCHOR_COUNT, the second word of the case answers it
+static void pool_answered(unsigned int at, unsigned int anchor)
+{
+    const KhwCandidate candidate = {anchor, 0, 0};
+    s_pool[at].outcome = RUN_ANSWERED;
+    for (unsigned int place = 0u; place < khw_union_cases(); place += 1u)
+    {
+        const unsigned int *const word = khw_union_word()[place];
+        s_pool[at].answered[place] = (anchor != (unsigned int)LADDER_ANCHOR_COUNT)
+                                         ? (unsigned long long)khw_candidate_answer(&candidate, word)
+                                         : (unsigned long long)word[1];
+    }
+}
+
+static void round_checked(void)
+{
+    static KhwAgain s_again;
+    static KhwAnswered s_related[4];
+    static const unsigned long long s_lows[2] = {0x0000000700077210ULL, 0x000000070007720cULL};
+    static const unsigned long long s_highs[2] = {0x004fca0007ffe0ffULL, 0x000fc80000702270ULL};
+    khw_union_written();
+    khw_round_emptied();
+    (void)khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
+    (void)khw_pooled(KHW_PLACES, 0ULL, 0ULL, khw_union_word(), khw_union_cases());
+    pool_answered(0u, (unsigned int)LADDER_ADD);
+    pool_answered(1u, (unsigned int)LADDER_ANCHOR_COUNT);
+    const KhwRoundCfg plain = {.pool = s_pool, .lows = s_lows, .highs = s_highs, .frame = NULL, .count = 2u};
+    unsigned int found = khw_round_plain_read(&plain, s_related, &s_again);
+    check_that((found == 2u) && (s_related[0].anchor == (unsigned int)LADDER_ADD) && (s_related[0].low == s_lows[0]) &&
+                   (s_related[1].anchor == (unsigned int)LADDER_COPY),
+               "round: an add and a copy answer a relation, in their order");
+    check_that((s_again.count == 1u) && (s_again.none == 0u) && (s_again.plain_place[0] == 1u) &&
+                   (s_again.low[0] == s_lows[1]) && (s_again.high[0] == s_highs[1]) && (s_again.turned_count == 0u),
+               "round: the copy alone goes again, with the place of its plain read");
+
+    // the guarded read answers none, and the not bit at 90 of the form turns
+    s_again.not_place[0] = 90u;
+    pool_answered(0u, (unsigned int)LADDER_ANCHOR_COUNT);
+    check_that((khw_round_guarded_read(s_pool, &s_again, 2u, s_related, &found) == 0u) && (found == 2u) &&
+                   (s_again.turned_count == 1u) && (s_again.turned[0] == 0u) &&
+                   (s_again.high[0] == (s_highs[1] ^ (1ULL << 26u))),
+               "round: a guarded read that answers none goes again with its not bit turned");
+    pool_answered(0u, (unsigned int)LADDER_LESS);
+    check_that((khw_round_turned_read(s_pool, &s_again, 2u, s_related, &found) == 1u) && (found == 2u) &&
+                   (s_related[1].anchor == (unsigned int)LADDER_LESS) && (s_related[1].high == s_again.high[0]),
+               "round: the turned read that answers less replaces the copy, with the encoding that it read");
+
+    // a candidate with no plain read takes a new place
+    s_again.plain_place[0] = 2u;
+    s_again.not_place[0] = KHW_NOT_NONE;
+    s_again.turned_count = 0u;
+    check_that((khw_round_guarded_read(s_pool, &s_again, 2u, s_related, &found) == 1u) && (found == 3u) &&
+                   (s_related[2].anchor == (unsigned int)LADDER_LESS) && (s_again.turned_count == 0u),
+               "round: a guarded answer of a candidate with no plain read goes in after the related forms");
+
+    s_related[1].anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+    s_related[2].low = 0x0000000000000abcULL;
+    check_that((khw_related_kept(s_related, found) == 2u) && (s_related[0].low == s_lows[0]) &&
+                   (s_related[1].low == 0x0000000000000abcULL),
+               "kept: a form with no relation goes, and the form after it takes its place");
+    khw_round_emptied();
+}
+
+static void probe_checked(void)
+{
+    static const unsigned int s_case[1][2] = {{3u, 5u}};
+    static const unsigned int s_place_of[4] = {0u, 4u, 6u, 9u};
+    khw_round_emptied();
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        (void)khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_case, 1u);
+        s_pool[at].outcome = RUN_ANSWERED;
+        s_pool[at].answered[0] = 5ULL;
+    }
+    s_pool[1].answered[0] = 9ULL;
+    check_that(khw_probe_place_read(s_pool, 1u, 4u, s_place_of, 5u, 77u) == 6u,
+               "probe: the first question from the start that answers the second word gives its place");
+    s_pool[2].outcome = RUN_NO_CHANNEL;
+    check_that(khw_probe_place_read(s_pool, 1u, 4u, s_place_of, 5u, 77u) == 9u,
+               "probe: a question that did not reach the part gives no place");
+    check_that(khw_probe_place_read(s_pool, 1u, 2u, s_place_of, 5u, 77u) == 77u,
+               "probe: no question that answers the second word gives the place of none");
+    khw_round_emptied();
+}
+
+static void head_checked(void)
+{
+    static unsigned char s_blob[sizeof(KernelBlobHead) + (3u * KHW_INSTRUCTION)];
+    KernelBlobHead head = {.places = 3u, .registers = 8u, .from = 1u, .place = 2u};
+    KernelBlobHead read;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_blob, .src = &head, .bytes = sizeof(head));
+    check_that(khw_kernel_head_read(s_blob, sizeof(s_blob), &read) && (read.places == 3u) && (read.from == 1u) &&
+                   (khw_kernel_head_probe(&read) == 1u),
+               "head: a blob that holds its places reads, with the probe place counted from the opening on");
+    check_that(!khw_kernel_head_read(s_blob, sizeof(s_blob) - 1u, &read) &&
+                   !khw_kernel_head_read(s_blob, sizeof(head) - 1u, &read),
+               "head: a blob short of its places or of its head does not read");
+    head.place = 0u;
+    check_that(khw_kernel_head_probe(&head) == 2u, "head: a probe place before the opening names none");
+    head.place = KERNEL_BLOB_PLACE_NONE;
+    check_that(khw_kernel_head_probe(&head) == 2u, "head: a head with no probe place names none");
+    head.from = 3u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_blob, .src = &head, .bytes = sizeof(head));
+    check_that(!khw_kernel_head_read(s_blob, sizeof(s_blob), &read), "head: an opening past the places does not read");
+
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    s_blob[KHW_INSTRUCTION] = 0x34u;
+    s_blob[KHW_INSTRUCTION + 1u] = 0x12u;
+    s_blob[KHW_INSTRUCTION + 8u] = 0x78u;
+    khw_place_read(s_blob, 1u, &low, &high);
+    check_that((low == 0x1234ULL) && (high == 0x78ULL), "head: a place reads as two words, the low byte first");
+}
+
+static void listed_checked(void)
+{
+    static KhwSettingTable s_listed;
+    KhwAnswered form;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+    form.low = 0x1200000000ff0034ULL;
+    form.high = 0x56000000000000ffULL;
+    form.runs = 2u;
+    form.first[0] = 16u;
+    form.last[0] = 23u;
+    form.first[1] = 64u;
+    form.last[1] = 71u;
+    khw_run_registers_listed(&form, &s_listed);
+    check_that((s_listed.count == 4u) && (s_listed.low[0] == 0x1200000000000034ULL) &&
+                   (s_listed.low[1] == 0x1200000000070034ULL) && (s_listed.high[0] == form.high) &&
+                   (s_listed.high[1] == form.high),
+               "listed: the run in the low word goes to the first register, then to the second");
+    check_that((s_listed.high[2] == 0x5600000000000000ULL) && (s_listed.high[3] == 0x5600000000000007ULL) &&
+                   (s_listed.low[2] == form.low) && (s_listed.low[3] == form.low),
+               "listed: the run in the high word does the same");
+    form.runs = 0u;
+    khw_run_registers_listed(&form, &s_listed);
+    check_that(s_listed.count == 0u, "listed: a form with no run lists nothing");
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    khw_bit_turned(&form, 12u, &low, &high);
+    check_that((low == (form.low ^ 0x1000ULL)) && (high == form.high), "listed: bit 12 turns in the low word");
+    khw_bit_turned(&form, 64u, &low, &high);
+    check_that((low == form.low) && (high == (form.high ^ 1ULL)), "listed: bit 64 turns in the high word");
+}
+
+// 1 where the path beside `machine_path` with the extension `.ksc` is `beside`
+static int path_is(const char *machine_path, const char *beside)
+{
+    char path[64];
+    khw_path_beside(machine_path, ".ksc", path, sizeof(path));
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = beside,
+                      .ci = EMBED_FALSE) != 0;
+}
+
+int program_main(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    round_checked();
+    probe_checked();
+    head_checked();
+    listed_checked();
+    check_that(path_is("table/sm_86.khw", "table/sm_86.ksc"), "beside: the extension goes in place of .khw");
+    check_that(path_is("table/sm_86", "table/sm_86.ksc"), "beside: a path with no .khw takes the extension after it");
+    check_that(path_is(".khw", ".khw.ksc"), "beside: a path of .khw alone keeps it");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "round_related_check: ");
+        mmgr_line_decimal(output_line, s_checks, 1u);
+        mmgr_line_put(output_line, " checks, ");
+        mmgr_line_decimal(output_line, s_failed, 1u);
+        mmgr_line_put(output_line, " failed");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    return (s_failed == 0u) ? 0 : 1;
+}

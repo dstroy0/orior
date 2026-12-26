@@ -123,8 +123,8 @@ int khw_seeds_listed(const KhwSeedsCfg *args, KhwSeeds *seeds)
     seeds->wide_frame.count = 0u;
     seeds->listed_count = 0u;
     seeds->addresses_put = 0u;
-    // The form of the kernel is the classified form at the position. Where there is none, it is the first classified form
-    // with operand runs
+    // The form of the kernel is the classified form at the position. Where there is none, it is the first classified
+    // form with operand runs
     // the register fields of the layout of the instruction word. Each field is as wide as the last register that, as
     // the part answers, the code can name. The walk gives that answer in the .ksc (`register last`). Where the part
     // did not answer it, there are none, and the call uses the operand runs of the kernel. The turns found those runs

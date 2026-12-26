@@ -184,3 +184,56 @@ int khw_form_among(const KhwAnswered *named, unsigned int names, unsigned long l
     }
     return 0;
 }
+
+// 1 where `form` is a classified form with operand runs at the encoding `low` and `high`
+static int khw_form_classified_at(const KhwAnswered *form, unsigned long long low, unsigned long long high)
+{
+    return (form->phase == KHW_PHASE_CLASSIFIED) && (form->runs != 0u) && (form->low == low) && (form->high == high);
+}
+
+const KhwAnswered *khw_ladder_form_at(const KhwAnswered *named, unsigned int names, unsigned long long low,
+                                      unsigned long long high)
+{
+    for (unsigned int at = 0u; at < names; at += 1u)
+    {
+        if (khw_form_classified_at(&named[at], low, high) && (named[at].frame == (unsigned int)FRAME_RELATION_COUNT))
+        {
+            return &named[at];
+        }
+    }
+    return NULL;
+}
+
+const KhwAnswered *khw_classified_form_at(const KhwAnswered *named, unsigned int names, unsigned long long low,
+                                          unsigned long long high)
+{
+    const KhwAnswered *found = NULL;
+    for (unsigned int at = 0u; at < names; at += 1u)
+    {
+        found = khw_form_classified_at(&named[at], low, high) ? &named[at] : found;
+    }
+    return found;
+}
+
+int khw_form_kept_parted(const KhwAnswered *kept)
+{
+    // the frame round asks a frame form again. It does not ask a branch, which the branch pass answers
+    const int framed = (kept->frame < FRAME_ROUND_RELATIONS);
+    const int ladder =
+        (kept->frame == (unsigned int)FRAME_RELATION_COUNT) && (kept->anchor < (unsigned int)LADDER_ANCHOR_COUNT);
+    return (ladder || framed) && (khw_form_parted(kept, framed) || khw_form_free_held(kept));
+}
+
+void khw_form_kept_taken(KhwAnswered *kept, const KhwAnswered *asked)
+{
+    kept->low = asked->low;
+    kept->high = asked->high;
+    kept->anchor = asked->anchor;
+    kept->frame = asked->frame;
+    kept->wide = asked->wide;
+    kept->reading = asked->reading;
+    kept->swapped = asked->swapped;
+    kept->signed_read = asked->signed_read;
+    kept->signedness_queried = asked->signedness_queried;
+    kept->survivors = asked->survivors;
+}

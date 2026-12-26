@@ -276,3 +276,38 @@ void khw_register_runs_whole(KhwAnswered *form)
         }
     }
 }
+
+// The fields come each once, KHW_RUNS at max. The call finds the narrowest field that covers each operand run
+unsigned int khw_probe_fields(const KhwAnswered *probed_form, unsigned int *first, unsigned int *bits)
+{
+    unsigned int count = 0u;
+    if ((probed_form == NULL) || (khw_fixed_register("index") == KHW_FIXED_NONE) ||
+        (khw_fixed_register("record") == KHW_FIXED_NONE))
+    {
+        return 0u;
+    }
+    for (unsigned int run = 0u; run < probed_form->runs; run += 1u)
+    {
+        char field[64];
+        unsigned int field_first = 0u;
+        unsigned int field_bits = 0u;
+        if ((probed_form->place[run] == KHW_PLACE_NONE) ||
+            !khw_field_covering(probed_form->first[run], probed_form->last[run], field, sizeof(field), &field_first,
+                                &field_bits))
+        {
+            continue;
+        }
+        int found = 0;
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            found = found || (first[at] == field_first);
+        }
+        if (!found && (count < KHW_RUNS))
+        {
+            first[count] = field_first;
+            bits[count] = field_bits;
+            count += 1u;
+        }
+    }
+    return count;
+}
