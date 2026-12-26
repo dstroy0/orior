@@ -349,6 +349,15 @@ static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *own
 #define servers_run_internal s_test_later
 #define plugins_languages_path s_test_language
 #define symbols_query_max s_test_declarations
+// whether the first reading of the tree still runs
+static int s_unwalked;
+
+static int unwalked_given(void)
+{
+    return s_stand ? s_unwalked : tree_unwalked();
+}
+
+#define tree_unwalked unwalked_given
 #define g_platform_guard s_test_guard
 #define wake_internal s_test_wake
 #define command_line_remote remote_given
@@ -368,6 +377,7 @@ static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *own
 #undef servers_run_internal
 #undef plugins_languages_path
 #undef symbols_query_max
+#undef tree_unwalked
 #undef g_platform_guard
 #undef wake_internal
 #undef command_line_remote
@@ -438,6 +448,7 @@ void setUp(void)
     s_found_language = NULL;
     s_founds = 0u;
     s_walking = 0;
+    s_unwalked = 0;
     s_movable_refused = 0;
     s_remote = 0;
     s_remote_asks = 0u;
@@ -987,8 +998,19 @@ void test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_an
         .root = s_tree, .path = "src/use.c", .name = NULL, .path_out = path, .line_out = &line, .col_out = &col}));
     TEST_ASSERT_FALSE(cli_references_definition(&(CliReferencesPlaceCfg){
         .root = s_tree, .path = "src/use.c", .name = "", .path_out = path, .line_out = &line, .col_out = &col}));
-    // the call asks again for a name the tree still walks for, once the walk ends
+    // In the course of the tree's first reading the call comes back at once, and its caller asks again later
     s_walking = 1;
+    s_unwalked = 1;
+    const unsigned long long begun = clock_milliseconds();
+    TEST_ASSERT_EQUAL_INT(-1, cli_references_definition(&(CliReferencesPlaceCfg){.root = s_tree,
+                                                                                 .path = "src/use.c",
+                                                                                 .name = "area",
+                                                                                 .path_out = path,
+                                                                                 .line_out = &line,
+                                                                                 .col_out = &col}));
+    TEST_ASSERT_TRUE(clock_milliseconds() - begun < 2000ULL);
+    // a later walk has the names of the first reading, and the call searches them again
+    s_unwalked = 0;
     TEST_ASSERT_FALSE(cli_references_definition(&(CliReferencesPlaceCfg){
         .root = s_tree, .path = "src/use.c", .name = "area", .path_out = path, .line_out = &line, .col_out = &col}));
 }

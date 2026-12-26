@@ -65,13 +65,21 @@ static int ask_given(const CliViewCommandsCfg *args)
     return 1;
 }
 
+// whether the first reading of the tree still runs
+static int s_unwalked;
+
+static int unwalked_given(void)
+{
+    return s_unwalked;
+}
+
 static int definition_given(const CliReferencesPlaceCfg *args)
 {
     text_kept(s_name, sizeof(s_name), args->name);
     text_kept(args->path_out, PATH_MAX_LEN, "other.c");
     *args->line_out = 6ULL;
     *args->col_out = 4ULL;
-    return s_finds;
+    return s_unwalked ? -1 : s_finds;
 }
 
 static int find_given(const CliReferencesPlaceCfg *args)
@@ -139,6 +147,7 @@ static const struct
 #define notice_post notice_given
 #define command_line_root root_given
 #define cli_view_commands s_test_view
+#define tree_unwalked unwalked_given
 #define cli_references_definition definition_given
 #define cli_references_find find_given
 #define cli_references_callers find_given
@@ -153,6 +162,7 @@ static const struct
 #undef notice_post
 #undef command_line_root
 #undef cli_view_commands
+#undef tree_unwalked
 #undef cli_references_definition
 #undef cli_references_find
 #undef cli_references_callers
@@ -199,6 +209,8 @@ void setUp(void)
     s_writes = 1;
     s_wish = 0u;
     s_peeks = 0;
+    s_unwalked = 0;
+    s_definition.waits = 0;
     (void)cli_view_opens_taken();
 }
 
@@ -231,9 +243,9 @@ static void displayed(const char *text, unsigned long long line, unsigned long l
 
 void test_each_command_needs_a_file_and_the_definition_a_name(void)
 {
-    static const char *const s_names[7] = {"definition",      "find-all-references", "peek-call-hierarchy",
-                                           "peek-definition", "rename",              "quick-fix",
-                                           "extract-function"};
+    static const char *const s_names[7] = {
+        "definition", "find-all-references", "peek-call-hierarchy", "peek-definition",
+        "rename",     "quick-fix",           "extract-function"};
     TEST_ASSERT_EQUAL_INT(-1, ran("nowhere", NULL));
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
@@ -270,6 +282,60 @@ void test_the_definition_opens_its_file_or_a_peek(void)
     s_finds = 0;
     TEST_ASSERT_EQUAL_INT(0, ran("definition", NULL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-commands.window-cannot-find-declaration"), s_notice);
+}
+
+void test_a_definition_waits_for_the_first_reading_of_the_tree_and_the_window_goes_on(void)
+{
+    displayed("int area;\n", 0ULL, 5ULL);
+    TEST_ASSERT_FALSE(cli_symbol_commands_step());
+    s_unwalked = 1;
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    TEST_ASSERT_TRUE(cli_symbol_commands_waits());
+    TEST_ASSERT_NULL(cli_view_opens_taken());
+    TEST_ASSERT_FALSE(cli_symbol_commands_step());
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    s_unwalked = 0;
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+    TEST_ASSERT_FALSE(cli_symbol_commands_waits());
+    const CliViewOpen *const open = cli_view_opens_taken();
+    TEST_ASSERT_NOT_NULL(open);
+    TEST_ASSERT_EQUAL_STRING("other.c", open->path);
+    TEST_ASSERT_FALSE(cli_symbol_commands_step());
+    // the peek waits too, and the last ask alone goes on
+    s_unwalked = 1;
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("peek-definition", NULL));
+    s_unwalked = 0;
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+    TEST_ASSERT_NULL(cli_view_opens_taken());
+    TEST_ASSERT_NOT_NULL(cli_symbol_commands_peek_taken());
+    // a name that the tree does not have gets its notice after the reading
+    s_unwalked = 1;
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    s_unwalked = 0;
+    s_finds = 0;
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-commands.window-cannot-find-declaration"), s_notice);
+}
+
+void test_a_definition_that_waits_goes_with_the_cursor_or_the_view_it_was_for(void)
+{
+    char key[NAME_MAX_LEN];
+    displayed("int area;\n", 0ULL, 5ULL);
+    s_unwalked = 1;
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    displayed("int area;\n", 0ULL, 1ULL);
+    s_unwalked = 0;
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+    TEST_ASSERT_NULL(cli_view_opens_taken());
+    s_unwalked = 1;
+    TEST_ASSERT_EQUAL_INT(1, ran("definition", NULL));
+    views_ended();
+    s_unwalked = 0;
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+    TEST_ASSERT_NULL(cli_view_opens_taken());
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
 }
 
 void test_the_references_show_in_their_pane_or_in_a_peek(void)

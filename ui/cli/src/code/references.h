@@ -49,7 +49,8 @@ typedef struct CliReferencesPlaceCfg CliReferencesPlaceCfg;
 // the declaration that the hover shows first for the word `name` at `line` of the view `key`, on the tree `root`'s file
 // at `path` (servers_panels.c). That is a parameter or a local of the function that the line is in. Else it is the
 // tree's declaration of the word in the file's language. 1 with its file's path into `path_out`, sized for
-// PATH_MAX_LEN, and its place into `line_out` and `col_out`. Or 0 where none is
+// PATH_MAX_LEN, and its place into `line_out` and `col_out`. 0 where none is. -1 where the tree's first reading still
+// runs and has none yet, and the caller then asks again after it (tree_unwalked)
 int cli_references_definition(const CliReferencesPlaceCfg *args);
 // every reference to the name at `line`, `col` in the tree's files, found into the table. 1, 0 where the tree knows no
 // name there, or -1 with why given

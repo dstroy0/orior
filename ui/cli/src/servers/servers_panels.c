@@ -35,8 +35,8 @@
 // the answer. It stops when it takes the answer, or CLI_PANELS_HOVER_ANSWER_MS after the ask
 #define CLI_PANELS_HOVER_TAKE_MS 8ULL
 #define CLI_PANELS_HOVER_ANSWER_MS 1000ULL
-// how long Go to Definition and the hints wait on the tree's first reading. Then each answers with what the walk read
-#define CLI_PANELS_DEFINITION_WAIT_MS 10000ULL
+// how long the worker of the hints waits on the tree's first reading. It then answers with what the walk read
+#define CLI_PANELS_HINTS_WAIT_MS 10000ULL
 // the max declarations the panels ask the tree for, and the max of them a hover shows. The bytes a word takes. The
 // lines above the cursor that a signature reads, and the bytes of the state they start in. The regions around a view's
 // first line that the panels tell the server of
@@ -828,11 +828,14 @@ int cli_references_definition(const CliReferencesPlaceCfg *args)
     mmgr_line_put(&path, args->path);
     (void)mmgr_line_finish(&path);
     panels_hover_tree_run(&asked);
-    // the tree's first reading started by the ask: waited for, no longer than CLI_PANELS_DEFINITION_WAIT_MS, and the
-    // declarations asked for again once it read them
+    // The view thread does not wait for the tree's first reading. Where that reading ended after the search, the call
+    // searches again
     if (!asked.defined_found && asked.reading)
     {
-        (void)tree_unwalked_within(CLI_PANELS_DEFINITION_WAIT_MS);
+        if (tree_unwalked())
+        {
+            return -1;
+        }
         asked.reading = 0;
         panels_hover_tree_run(&asked);
     }
@@ -1544,9 +1547,9 @@ static void panels_hints_job(const ServersJobCfg *args)
         (s_cli_servers_panels.root != NULL))
     {
         // The walk reads the tree's declarations before the hints search them, as for the hover. The worker waits on
-        // the tree's first reading, no longer than CLI_PANELS_DEFINITION_WAIT_MS
+        // the tree's first reading, no longer than CLI_PANELS_HINTS_WAIT_MS
         EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = s_cli_servers_panels.root);
-        (void)tree_unwalked_within(CLI_PANELS_DEFINITION_WAIT_MS);
+        (void)tree_unwalked_within(CLI_PANELS_HINTS_WAIT_MS);
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = job->key, .each = panels_hints_tree_text,
                          .context = &found);
     }

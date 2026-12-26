@@ -10,6 +10,7 @@
 
 #include "../code/references.h"
 
+#include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "../../../../includes/program/command_line/command_line.h"
@@ -32,6 +33,17 @@ typedef struct
     Position cursor;
     Position anchor;
 } SymbolPlace;
+
+// The declaration that a command asked for: the place and the name, and whether a peek shows it. It waits in the course
+// of the first reading of the tree
+typedef struct
+{
+    SymbolPlace place;
+    char word[NAME_MAX_LEN];
+    int peek;
+    int waits;
+} SymbolDefinition;
+static SymbolDefinition s_definition;
 
 static int symbol_is(const char *one, const char *other)
 {
@@ -67,17 +79,20 @@ static void symbol_noticed(const char *id, const char *name, int failed)
     notice_post(&(NoticesCfg){.text = said, .failed = failed});
 }
 
-// The view on display into `place`, its path from the top of the tree. 1, or 0 with a notice where no file is on
-// display
-static int symbol_place(SymbolPlace *place)
+// the view on display into `place`, its path from the top of the tree. 1, or 0 where no file is on display
+static int symbol_placed(SymbolPlace *place)
 {
     const int displayed = editor_view_displayed();
     // the view on display is among the views where it is not negative
-    const int placed =
-        (displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = place->key}) &&
-        EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = place->key, .path_out = place->path) &&
-        view_cursor(&(ViewCursorCfg){.key = place->key, .cursor = &place->cursor, .anchor = &place->anchor});
-    return placed || symbol_refused("editor.no-file");
+    return (displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = place->key}) &&
+           EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = place->key, .path_out = place->path) &&
+           view_cursor(&(ViewCursorCfg){.key = place->key, .cursor = &place->cursor, .anchor = &place->anchor});
+}
+
+// the place of symbol_placed. 1, or 0 with a notice where no file is on display
+static int symbol_place(SymbolPlace *place)
+{
+    return symbol_placed(place) || symbol_refused("editor.no-file");
 }
 
 // the name at the cursor of `place` into `word`. 1, or 0 with a notice where the cursor is on no name
@@ -101,38 +116,71 @@ static void symbol_peek_asked(const SymbolPlace *place, int one)
 
 // ---- the declaration and the references ----
 
-static int symbol_definition(const CliViewCommandsCfg *args)
+// The declaration that s_definition asks for, opened or shown in a peek. In the course of the first reading of the tree
+// it waits for cli_symbol_commands_step. 1, or 0 with a notice where the tree has none
+static int symbol_defined(void)
 {
-    SymbolPlace place;
-    char word[NAME_MAX_LEN];
-    if (!symbol_place(&place) || !symbol_word(&place, word))
-    {
-        return 0;
-    }
+    const SymbolPlace *const place = &s_definition.place;
     char found[PATH_MAX_LEN];
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
     // a line of a file is far inside what an unsigned int counts
-    if (!cli_references_definition(&(CliReferencesPlaceCfg){.root = command_line_root(),
-                                                            .path = place.path,
-                                                            .key = place.key,
-                                                            .line = (unsigned int)place.cursor.line,
-                                                            .name = word,
-                                                            .path_out = found,
-                                                            .line_out = &line,
-                                                            .col_out = &col}))
+    const int defined = cli_references_definition(&(CliReferencesPlaceCfg){.root = command_line_root(),
+                                                                           .path = place->path,
+                                                                           .key = place->key,
+                                                                           .line = (unsigned int)place->cursor.line,
+                                                                           .name = s_definition.word,
+                                                                           .path_out = found,
+                                                                           .line_out = &line,
+                                                                           .col_out = &col});
+    s_definition.waits = defined < 0;
+    if (defined < 0)
+    {
+        return 1;
+    }
+    if (defined == 0)
     {
         return symbol_refused("window-commands.window-cannot-find-declaration");
     }
     const Position declared = {line, col};
-    if (!symbol_is(args->name, "peek-definition"))
+    if (!s_definition.peek)
     {
         return cli_view_opens_place(found, &declared);
     }
-    symbol_peek_asked(&place, 1);
+    symbol_peek_asked(place, 1);
     s_peek.place = declared;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.path, .src = found, .cap = sizeof(s_peek.path)});
     return 1;
+}
+
+static int symbol_definition(const CliViewCommandsCfg *args)
+{
+    // the new ask takes the place of one that waits
+    s_definition.waits = 0;
+    s_definition.peek = symbol_is(args->name, "peek-definition");
+    return symbol_place(&s_definition.place) && symbol_word(&s_definition.place, s_definition.word) && symbol_defined();
+}
+
+int cli_symbol_commands_waits(void)
+{
+    return s_definition.waits;
+}
+
+int cli_symbol_commands_step(void)
+{
+    if (!s_definition.waits || tree_unwalked())
+    {
+        return 0;
+    }
+    s_definition.waits = 0;
+    SymbolPlace now;
+    const Position *const cursor = &s_definition.place.cursor;
+    if (symbol_placed(&now) && symbol_is(now.key, s_definition.place.key) && (now.cursor.line == cursor->line) &&
+        (now.cursor.col == cursor->col))
+    {
+        (void)symbol_defined();
+    }
+    return !s_definition.waits;
 }
 
 // whether the table of the references has a row with a place. A peek shows no other row

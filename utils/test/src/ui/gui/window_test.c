@@ -5031,13 +5031,25 @@ static void view_thread_checked(void)
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
 }
 
+// `command` asked for, and the window stepped until the tree's first reading gave its declaration. What the ask gave
+static int asked_defined(const char *command)
+{
+    const int answer = asked(command, NULL);
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while (cli_symbol_commands_waits() && (clock_milliseconds() < until))
+    {
+        stepped_for(10ULL);
+    }
+    return answer;
+}
+
 // Go to Definition opens the declaration's file at its line. Find All References lists the references by file in the
 // References pane. Rename Symbol opens its box over the name, and Enter renames the name in every file.
 static void symbols_checked(void)
 {
     cli_check(tab_opened("sym/use.c"), "use.c opens for the symbol commands");
     cursor_put(3ULL, 12ULL);
-    cli_check(asked("definition", NULL) && displayed_at("sym/area.c", 1ULL),
+    cli_check(asked_defined("definition") && displayed_at("sym/area.c", 1ULL),
               "Go to Definition opens the declaration's file at its line");
     cursor_put(1ULL, 4ULL);
     cli_check(asked("peek-call-hierarchy", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0),
@@ -5065,7 +5077,7 @@ static void symbols_checked(void)
     cli_check(!EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) && displayed_at("sym/use.c", 3ULL),
               "Escape closes the peek, and the view stays where it is");
     cursor_put(3ULL, 12ULL);
-    cli_check(asked("peek-definition", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
+    cli_check(asked_defined("peek-definition") && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
                   displayed_at("sym/use.c", 3ULL),
               "Peek Definition opens the peek over the view");
     key_pressed("Enter");

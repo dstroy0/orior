@@ -248,8 +248,10 @@ void window_tools_step(const GuiWindowCtx *args)
                .on = EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = command_line_root(),
                                 .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                  .table_read = gui_changes_pane_table())));
-    // a picker that ended runs its command, whose result shows as that of any command
-    if (cli_project_commands_step())
+    // A picker that ended runs its command, whose result shows as that of any command. So does a declaration that
+    // waited for the tree's first reading
+    const int picked = cli_project_commands_step();
+    if (cli_symbol_commands_step() || picked)
     {
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window_read = window);
     }
