@@ -307,52 +307,43 @@ static SkeletonWeightsTool s_weights_tool = {.checks = R2D_SKELETON_WEIGHTS_PIES
 static unsigned char s_weights_bone_at[REDDO2D_BONES];
 static SkeletonWeightsStroke s_weights_stroked;
 
-// the rows of the tree read again from the text of the view on show (skeleton_editor.c)
+// the rows of the tree read again from the text of the view on show
 static void skeleton_editor_tree_read(void);
 // The rows read again where the text changed since their last read. An undo can give back a text that the store has,
-// and no bake comes for it. 1 where the rows changed (skeleton_editor.c)
+// and no bake comes for it. 1 where the rows changed
 static int skeleton_editor_tree_followed(void);
 
 // The frame on show and its bones read from the store. In animate mode it is the frame of the active animation, and
-// else the frame of the setup pose. None where the sheet has no such frame (skeleton_editor.c)
+// else the frame of the setup pose. None where the sheet has no such frame
 static void skeleton_editor_frame_read(void);
 // The rows of the Dopesheet of the active animation read again from the text of the view on show. None where no
-// animation is active (skeleton_editor.c)
+// animation is active
 static void skeleton_editor_sheet_read(void);
 
-// The rows of the Dopesheet read again where the cursor moved to another line that holds no key, while the Dopesheet
-// is on show. 1 where this call read them again (skeleton_editor.c)
+// The rows of the Dopesheet read again where the cursor moved to another line that holds no key, while the Dopesheet is
+// on show. 1 where this call read them again
 static int skeleton_editor_rows_tracked(void);
-// the rows of the view on show at the foot read again from the text (skeleton_editor.c)
+// the rows of the view on show at the foot read again from the text
 static void skeleton_editor_foot_read(void);
 // The lines of the selection sorted once and kept once each. Then each key of the Dopesheet and of the Graph stands
-// selected where the selection holds its line (skeleton_editor.c)
+// selected where the selection holds its line
 static void skeleton_editor_selection_sorted(void);
-
-// 1 where the active skin shows the key `key`. A key of a bone shows where the bone is active. A deform key shows where
-// its skin is `default` or the active skin, or where Show all skin attachments is on. Each other key shows
-// (skeleton_editor.c)
 
 // The rows of Draw Order laid again where the order on show is another one
 static void skeleton_editor_drawn_laid(void);
-// the bits of the tools of edit.h whose values the bits `changed` of edit.h name (skeleton_editor.c)
-// each change that no key holds lost (skeleton_editor.c)
+// each change that no key holds lost
 static void skeleton_editor_changes_cleared(void);
-// The bones on show posed from the text of the view where a bone holds a change. A change of another frame, or of
-// setup mode, goes first (skeleton_editor.c)
+// The bones on show posed from the text of the view where a bone holds a change. A change of another frame, or of setup
+// mode, goes first
 static void skeleton_editor_changes_followed(void);
 
-// The rows of the Graph of the active animation of `skeleton` made, where the Graph is on show
-// (skeleton_editor.c)
-
 // The rows of the Graph read again from the text of the view on show. None where the Graph is not on show or no
-// animation is active (skeleton_editor.c)
+// animation is active
 static void skeleton_editor_graph_read(void);
 
 // The change `change` of the mesh written into the text of the view on show. `args` has the values that the change
 // takes. The change works on `mesh_read` of `args`, or on the mesh of the text where that is NULL. `drag` is the step
 // of undo of the write. The mesh of the edit mode is then the new mesh. 1, or 0 where the change refuses
-// (skeleton_editor.c)
 static int skeleton_editor_mesh_changed(int (*change)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args,
                                         unsigned int drag);
 
