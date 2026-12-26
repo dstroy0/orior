@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_step_view.c: the changes of the view and its fields
+#include "skeleton_held.h"
 #include "skeleton_step.h"
 
 int skeleton_step_adjusted(const SkeletonStepCfg *args)
@@ -168,42 +169,41 @@ int skeleton_step_clip_pasted_called(const SkeletonStepCfg *args)
     (void)args->args;
     const SkeletonEditor *const editor = args->state->editor;
     if ((args->state->clipboard->count == 0u) || (editor->mode != R2D_SKELETON_EDITOR_ANIMATE) ||
-        !skeleton_call_keys_whole_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
+        (args->state->play->span.frames == 0u))
     {
         return 0;
     }
-    R2dSkeletonTake *const take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    // a frame of an animation is far inside the places of a double
-    ClipPasteRead read = {.start = (double)skeleton_read_place(&(SkeletonReadCfg){.state = args->state}) /
-                                   ((double)REDDO2D_DOPESHEET_PARTS * take->fps)};
+    ClipPasteRead read = {.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns}};
     unsigned int *const nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &read.count});
+    if (nodes == NULL)
+    {
+        return 0;
+    }
     read.nodes = nodes;
-    if (nodes != NULL)
-    {
-        skeleton_text_used(&(SkeletonTextCfg){
-            .key = editor->key,
-            .use = skeleton_text_use,
-            .context = &(SkeletonTextUse){skeleton_call_clip_put_used,
-                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-            .run = &read.run});
-        g_platform_guard->buf_release(nodes, g_skeleton_owner);
-    }
-    const int written =
-        (read.made != 0u) && skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
-                                                                           .owns = args->owns,
-                                                                           .write = REDDO2D_DOPESHEET_MOVED,
-                                                                           .shift = 0.0,
-                                                                           .drag = VIEW_DRAG_NONE});
-    if (written || (nodes != NULL))
-    {
-        // the toast counts the keys that went in
-        skeleton_call_toasted(&(SkeletonCallCfg){
-            .state = args->state,
-            .owns = args->owns,
-            .toast = &(R2dSkeletonToast){
-                .action = "Paste", .things = {"Keys", NULL}, .counts = {written ? read.made : 0u, 0u}}});
-    }
+    double fps = 0.0;
+    args->owns->sheet_drag->held = 0;
+    const unsigned int made = EMBED_CALL(r2d_skeleton_held.given, R2dSkeletonHeldCfg, .key = editor->key,
+                                         .animation = args->state->play->span.name, .fps_out = &fps,
+                                         .fill = skeleton_call_clip_filled, .context = &read);
+    g_platform_guard->buf_release(nodes, g_skeleton_owner);
+    // a frame of an animation is far inside the places of a double
+    const double start = (double)skeleton_read_place(&(SkeletonReadCfg){.state = args->state}) /
+                         ((double)REDDO2D_DOPESHEET_PARTS * ((fps > 0.0) ? fps : 1.0));
+    // the selection has a line for each new key
+    const int written = (made != 0u) && (made <= R2D_SKELETON_EDITOR_SHEET_KEYS) &&
+                        skeleton_step_keys_edited(&(SkeletonStepCfg){.state = args->state,
+                                                                     .owns = args->owns,
+                                                                     .write = REDDO2D_DOPESHEET_MOVED,
+                                                                     .shift = start - args->state->clipboard->first,
+                                                                     .factor = 1.0});
+    r2d_skeleton_held.released();
+    // the toast counts the keys that went in
+    skeleton_call_toasted(&(SkeletonCallCfg){
+        .state = args->state,
+        .owns = args->owns,
+        .toast =
+            &(R2dSkeletonToast){.action = "Paste", .things = {"Keys", NULL}, .counts = {written ? made : 0u, 0u}}});
     return written;
 }
 

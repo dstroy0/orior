@@ -45,6 +45,7 @@ typedef struct
     Reddo2dPose *pose_out;
     unsigned int bone;
     int every;
+    int copies;
     float x;
     float y;
     unsigned int lead;
@@ -107,10 +108,12 @@ void skeleton_call_choose_skeleton_read(const SkeletonCallCfg *args);
 void skeleton_call_choose_skeleton_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
 // the work of `r2d_skeleton_clip_copied` (skeleton_editor.h)
 int skeleton_call_clip_copied_called(const SkeletonCallCfg *args);
-// The keys of the clipboard put into the take, onto the nodes of the paste in `skeleton`. A press on a key keeps the
-// record of the Dopesheet as the selection. That record comes in where the tree has one node at most
-void skeleton_call_clip_put(const SkeletonCallCfg *args);
-void skeleton_call_clip_put_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
+// The keys of the clipboard made into new keys of the animation at the place `animation` of `skeleton`, onto the nodes
+// of the ClipPasteRead at `context`. A press on a key keeps the record of the Dopesheet as the selection. That record
+// comes in where the tree has one node at most. They go into `keys`, and their lines into `text`. The answer is their
+// count
+unsigned int skeleton_call_clip_filled(const void *context, const Reddo2dSkeleton *skeleton, unsigned int animation,
+                                       PlatformArray *keys, PlatformText *text);
 // the options that the drag on now applied at its last move, 0 for none
 unsigned int skeleton_call_compensated(const SkeletonCallCfg *args);
 // the values of each bone in the pose on show, and the deforms there, kept as those of the press
@@ -217,8 +220,9 @@ int skeleton_call_keys_whole_taken(const SkeletonCallCfg *args);
 // selection stands selected in the take. 1, or 0 where the selection is empty or the text does not read
 //
 int skeleton_call_keys_taken(const SkeletonCallCfg *args);
-// The press takes hold of the keys of the selection for a move, a scale or a delete (skeleton_held.h). The take gets no
-// key. It gets the fps of the skeleton and the least time of those keys. 1, or 0 for a selection with no key
+// The press takes hold of the keys of the selection for a move, a scale or a delete (skeleton_held.h). With `copies` 1
+// it holds them for a copy. The take gets no key. It gets the fps of the skeleton and the least time of those keys. 1,
+// or 0 for a selection with no key
 int skeleton_call_keys_held(const SkeletonCallCfg *args);
 // the work of `r2d_skeleton_sheet_held` (skeleton_editor.h)
 int skeleton_call_sheet_held_called(const SkeletonCallCfg *args);

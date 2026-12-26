@@ -108,6 +108,9 @@ unsigned int skeleton_animation_read(SkeletonRead *read, const StatementWord *wo
 // its brackets. The answer is REDDO2D_READ, or a refusal (skeleton_curve.c)
 unsigned int skeleton_curve_read(const SkeletonRead *read, Reddo2dKey *key, const StatementWord *words,
                                  unsigned int count);
+// The order of two keys in the table of keys: by timeline, then by target and time. The keys of the draw order and of the
+// events go by time, then by target (skeleton.c)
+int skeleton_key_order(const void *left, const void *right);
 // whether the rows of the timelines are in the order of their verbs: 1, or 0
 int skeleton_timelines_sorted(void);
 // The names of the first walk found in the text `text`: the parents of the bones, and the bones of the `slot` records.

@@ -266,34 +266,121 @@ static unsigned int dopesheet_paste_cut(const char *text, const Reddo2dDopesheet
     return (dot != NULL) ? (unsigned int)(dot - (text + start)) : 0u;
 }
 
-// The statement of the key of `args` and the lines under it, put after the text of the take. It takes the name `record`
-// where that is not NULL, and the names of the attachment `target` with its brackets `held` where that is not NULL. The
-// answer is the count of its bytes, 0 where they have no room
-static unsigned int dopesheet_paste_put(const Reddo2dDopesheetCfg *args, const char *record,
-                                        const Reddo2dAttachment *target, const DopesheetPasteAttached *held)
+// The statement of the key of `args` and the lines under it, put onto `out`. It takes the name `record` where that is
+// not NULL, and the names of the attachment `target` with its brackets `held` where that is not NULL
+static void dopesheet_paste_put(const Reddo2dDopesheetCfg *args, const char *record, const Reddo2dAttachment *target,
+                                const DopesheetPasteAttached *held, VerbaLinea *out)
 {
     const Reddo2dDopesheetEntry *const pasted = args->pasted;
     const unsigned int cut = dopesheet_paste_cut(args->text, pasted, record);
     const unsigned int start = dopesheet_paste_start(args->text, pasted) + cut;
     const unsigned int end = pasted->from + pasted->bytes;
-    VerbaLinea out = mmgr_line_over(args->text_out + args->length, args->text_room - args->length);
-    mmgr_line_put(&out, (cut != 0u) ? record : "");
+    mmgr_line_put(out, (cut != 0u) ? record : "");
     if (target != NULL)
     {
         const char *const skin = args->skeleton_read->skins[target->skin].name;
-        (void)mmgr_line_put_n(&out, args->text + start, (size_t)held->from - start);
-        statement_name_put(&out, target->name);
+        (void)mmgr_line_put_n(out, args->text + start, (size_t)held->from - start);
+        statement_name_put(out, target->name);
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skin, .other = "default", .cap = REDDO2D_CHAIN_BYTES) ==
             EMBED_FALSE)
         {
-            mmgr_line_put(&out, " skin ");
-            statement_name_put(&out, skin);
+            mmgr_line_put(out, " skin ");
+            statement_name_put(out, skin);
         }
     }
     const unsigned int from = (target != NULL) ? held->end : start;
-    (void)mmgr_line_put_n(&out, args->text + from, (size_t)end - from);
-    // the room is that of the take, far inside an unsigned int
-    return (mmgr_line_ok(&out) != EMBED_FALSE) ? (unsigned int)out.at : 0u;
+    (void)mmgr_line_put_n(out, args->text + from, (size_t)end - from);
+}
+
+// whether the animation `animation` has a key of the timeline `timeline` of `target`. The table of keys goes by
+// timeline, then by target
+static int dopesheet_paste_keys(const Reddo2dSkeleton *skeleton, const Reddo2dAnimation *animation,
+                                unsigned int timeline, unsigned int target)
+{
+    const Reddo2dKey *const keys = &skeleton->keys[animation->first_key];
+    unsigned int low = 0u;
+    unsigned int high = animation->keys;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const Reddo2dKey *const key = &keys[middle];
+        const int below = (key->timeline < timeline) || ((key->timeline == timeline) && (key->target < target));
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    return (low < animation->keys) && (keys[low].timeline == timeline) && (keys[low].target == target);
+}
+
+// Whether the keys of the bone `target` and the key of `args` hold X and Y of one transform in two ways. One of them
+// has the two apart, and the other has them as one
+static int dopesheet_paste_split(const Reddo2dDopesheetCfg *args, unsigned int target)
+{
+    const unsigned int timeline = args->pasted->timeline;
+    if ((timeline < REDDO2D_TIMELINE_TRANSLATE) || (timeline > REDDO2D_TIMELINE_SHEAR_Y))
+    {
+        return 0;
+    }
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
+    // the timelines of a transform are three in a row: X and Y as one, then X, then Y
+    const unsigned int part = (timeline - REDDO2D_TIMELINE_TRANSLATE) % 3u;
+    const unsigned int both = timeline - part;
+    return (part != 0u) ? dopesheet_paste_keys(skeleton, animation, both, target)
+                        : (dopesheet_paste_keys(skeleton, animation, both + 1u, target) ||
+                           dopesheet_paste_keys(skeleton, animation, both + 2u, target));
+}
+
+// whether `skeleton` has the event that the key `pasted` in `text` names
+static int dopesheet_paste_event(const Reddo2dSkeleton *skeleton, const char *text, const Reddo2dDopesheetEntry *pasted)
+{
+    const StatementLine line = statement_line(text, pasted->from + pasted->bytes, dopesheet_paste_start(text, pasted));
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int count = 0u;
+    char name[REDDO2D_CHAIN_BYTES];
+    const int named = (statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count > 1u) &&
+                      (statement_name_set(name, words[1]) == REDDO2D_READ);
+    const unsigned int place =
+        named ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name)
+              : REDDO2D_NONE;
+    return (place != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_EVENT);
+}
+
+int reddo2d_dopesheet_onto(const Reddo2dDopesheetCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dDopesheetEntry *const pasted = args->pasted;
+    const int event = pasted->timeline == REDDO2D_TIMELINE_EVENT;
+    const unsigned int node =
+        ((args->node != REDDO2D_NONE) || event) ? args->node : reddo2d_dopesheet_paste_source(args);
+    const unsigned int kind = (node != REDDO2D_NONE) ? REDDO2D_SKELETON_KIND(node) : REDDO2D_NONE;
+    const unsigned int place = REDDO2D_SKELETON_INDEX(node);
+    const int stands = event ? dopesheet_paste_event(skeleton, args->text, pasted) : (node != REDDO2D_NONE);
+    if (!stands || ((kind == REDDO2D_SKELETON_BONE) && dopesheet_paste_split(args, node)))
+    {
+        return REDDO2D_DOPESHEET_LEFT;
+    }
+    Reddo2dDopesheetCfg put = *args;
+    put.attachment = (kind == REDDO2D_NODE_ATTACHMENT) ? place : REDDO2D_NONE;
+    const Reddo2dAttachment *const target = dopesheet_paste_target(&put);
+    DopesheetPasteAttached held = {.from = 0u};
+    if ((target != NULL) &&
+        (!dopesheet_paste_attached(args->text, pasted, &held) || !dopesheet_paste_fits(&put, target, &held)))
+    {
+        return REDDO2D_DOPESHEET_LEFT;
+    }
+    const char *record = (kind == REDDO2D_SKELETON_BONE) ? skeleton->bones[place].name : NULL;
+    record = (kind == REDDO2D_SKELETON_SLOT) ? skeleton->slots[place].name : record;
+    record = (target != NULL) ? skeleton->slots[target->slot].name : record;
+    Reddo2dDopesheetEntry entry = *pasted;
+    // a text of keys is below REDDO2D_FILE_BYTES, which an unsigned int holds
+    entry.from = (unsigned int)platform_text_size(args->text_to);
+    dopesheet_paste_put(&put, record, target, &held, &args->text_to->line);
+    entry.bytes = (unsigned int)platform_text_size(args->text_to) - entry.from;
+    entry.lines = pasted->lines - pasted->lead;
+    entry.lead = 0u;
+    entry.statement = REDDO2D_NONE;
+    *args->entries_out = entry;
+    return mmgr_line_ok(&args->text_to->line) ? 1 : 0;
 }
 
 int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args)
@@ -311,9 +398,12 @@ int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args)
         return REDDO2D_DOPESHEET_LEFT;
     }
     // the statement goes after the text first, and no key holds those bytes until the paste ends
-    const unsigned int written = dopesheet_paste_put(
-        args, (target != NULL) ? args->skeleton_read->slots[target->slot].name : args->record, target, &held);
-    if (written == 0u)
+    VerbaLinea out = mmgr_line_over(args->text_out + args->length, args->text_room - args->length);
+    dopesheet_paste_put(args, (target != NULL) ? args->skeleton_read->slots[target->slot].name : args->record, target,
+                        &held, &out);
+    // the room is that of the take, far inside an unsigned int
+    const unsigned int written = (unsigned int)out.at;
+    if ((mmgr_line_ok(&out) == EMBED_FALSE) || (written == 0u))
     {
         return 0;
     }

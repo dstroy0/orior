@@ -280,7 +280,7 @@ static int skeleton_attachment_order(const void *left, const void *right)
 // The order of two keys: by timeline, then by target and time. The keys of the draw order and of the events go by
 // time, then by target. The pose takes all the keys of one time at once. Deform keys and sequence keys go by target,
 // then by the skin and the name of their attachment, then by time
-static int skeleton_key_order(const void *left, const void *right)
+int skeleton_key_order(const void *left, const void *right)
 {
     const Reddo2dKey *const one = (const Reddo2dKey *)left;
     const Reddo2dKey *const other = (const Reddo2dKey *)right;
@@ -382,6 +382,18 @@ static int skeleton_string_put(Reddo2dSkeleton *skeleton, const char *text, unsi
     return 1;
 }
 
+// The string of each key put into the table of strings, from its place in the text `text`: 1, or 0 with no room
+static int skeleton_key_strings_put(Reddo2dSkeleton *skeleton, const char *text)
+{
+    int put = 1;
+    for (unsigned int at = 0u; put && (at < skeleton->count.keys); at += 1u)
+    {
+        unsigned int *const own = skeleton->keys[at].text;
+        put = skeleton_string_put(skeleton, text, &own[0], own[1]);
+    }
+    return put;
+}
+
 // The texts of each record of the read put into the table of strings, from their places in the text `text`. The keys
 // come last. The answer is REDDO2D_READ, or REDDO2D_TABLE_FULL
 static unsigned int skeleton_strings_put(Reddo2dSkeleton *skeleton, const char *text)
@@ -407,11 +419,7 @@ static unsigned int skeleton_strings_put(Reddo2dSkeleton *skeleton, const char *
         put = put && skeleton_string_put(skeleton, text, &own[0], own[1]) &&
               skeleton_string_put(skeleton, text, &own[2], own[3]);
     }
-    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
-    {
-        unsigned int *const own = skeleton->keys[at].text;
-        put = put && skeleton_string_put(skeleton, text, &own[0], own[1]);
-    }
+    put = put && skeleton_key_strings_put(skeleton, text);
     return put ? REDDO2D_READ : REDDO2D_TABLE_FULL;
 }
 
@@ -466,6 +474,40 @@ unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args)
             *args->line_out = line;
         }
     }
+    return answer;
+}
+
+unsigned int reddo2d_skeleton_keyed(const Reddo2dSkeletonCfg *args)
+{
+    Reddo2dSkeleton *const skeleton = args->skeleton;
+    Reddo2dSkeleton made = *args->skeleton_read;
+    // the read of a key counts it into its animation, and these keys lie in none
+    Reddo2dAnimation block = {.keys = 0u};
+    made.animations = &block;
+    made.keys = skeleton->keys;
+    made.numbers = skeleton->numbers;
+    made.strings = skeleton->strings;
+    made.room.keys = skeleton->room.keys;
+    made.room.numbers = skeleton->room.numbers;
+    made.room.strings = skeleton->room.strings;
+    made.count.keys = 0u;
+    made.count.numbers = 0u;
+    // the place 0 is no text
+    made.strings[0] = '\0';
+    made.count.strings = 1u;
+    SkeletonRead read = {.skeleton = &made,
+                         .text = args->text,
+                         .walk = 2u,
+                         .block = SKELETON_ANIMATION,
+                         .timed = 1,
+                         .bezier = {0.0f, 0.0f, 1.0f, 1.0f},
+                         .deform = REDDO2D_NONE};
+    unsigned int line = 0u;
+    unsigned int answer = skeleton_walked(&read, 0u, args->length);
+    answer = (answer == REDDO2D_READ) ? skeleton_deforms_resolved(&made, &line) : answer;
+    answer = ((answer == REDDO2D_READ) && !skeleton_key_strings_put(&made, args->text)) ? REDDO2D_TABLE_FULL : answer;
+    made.animations = args->skeleton_read->animations;
+    *skeleton = made;
     return answer;
 }
 

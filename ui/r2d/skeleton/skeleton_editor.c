@@ -178,7 +178,7 @@ static SkeletonOutline s_outline = {.ghosts = 1};
 // the chain of the drag of the Pose tool
 static Reddo2dEditChain s_skeleton_chain;
 static SkeletonChoose s_choose;
-static R2dSkeletonTakeClip s_clipboard;
+static R2dSkeletonClipboard s_clipboard;
 static SkeletonCompensate s_compensate;
 // the vertices of an attachment after the move, kept here until the write has them in its text
 static Reddo2dEditVertices s_compensate_made;
@@ -494,7 +494,7 @@ static void skeleton_editor_frame_read(void)
     const unsigned int at = animated ? (s_play.span.first + held) : editor->head.setup;
     const int framed = (editor->head.refusal_length == 0u) && (editor->head.frames != 0u) && (at != REDDO2D_NONE);
     s_viewport.framed = framed && EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = editor->path,
-                                          .puts = editor->head.puts, .at = at, .frame_out = &s_viewport.frame);
+                                             .puts = editor->head.puts, .at = at, .frame_out = &s_viewport.frame);
     if (!s_viewport.framed)
     {
         s_viewport.frame = (R2dSheetFrame){0};
@@ -921,7 +921,7 @@ void r2d_skeleton_choose_ended(const R2dSkeletonEditorCfg *args)
 //
 // A key of a bone transform goes onto the bone of the selection, as Spine pastes it. A key of the attachment or the
 // color of a `slot` goes onto the `slot` of the selection. A deform key and a sequence key go onto its attachment. Each
-// other key stays on its own record. Keys of several bones go onto the several selected bones (skeleton_take.c)
+// other key stays on its own record. Keys of several bones go onto the several selected bones (skeleton_clipboard.c)
 
 int r2d_skeleton_clip_copied(const R2dSkeletonEditorCfg *args)
 {
@@ -1654,8 +1654,7 @@ void r2d_skeleton_hide_turned(const R2dSkeletonEditorCfg *args)
 void r2d_skeleton_hide_none(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
-    EMBED_CALL(r2d_skeleton_tree_fold.undotted, R2dSkeletonTreeFoldCfg, .rows_out = s_tree.tree,
-               .count = s_tree.rows);
+    EMBED_CALL(r2d_skeleton_tree_fold.undotted, R2dSkeletonTreeFoldCfg, .rows_out = s_tree.tree, .count = s_tree.rows);
     skeleton_edit_hidden_read(&(SkeletonEditCfg){.state = &s_state, .owns = &s_own});
     skeleton_editor_frame_read();
 }
@@ -1678,7 +1677,7 @@ void r2d_skeleton_hide_none(const R2dSkeletonEditorCfg *args)
 static void skeleton_editor_selection_sorted(void)
 {
     s_key_picks.selections = EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = s_key_picks.selection,
-                                    .count = s_key_picks.selections, .owner = g_skeleton_owner);
+                                        .count = s_key_picks.selections, .owner = g_skeleton_owner);
     for (unsigned int at = 0u; at < s_dopesheet.key_count; at += 1u)
     {
         // a search gives 1 or 0
@@ -1973,10 +1972,9 @@ void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args)
     (void)args;
     const int on = skeleton_read_parenting(&s_read) || skeleton_read_slot_parenting(&s_read) ||
                    skeleton_read_bone_parenting(&s_read) || skeleton_read_image_parenting(&s_read);
-    s_picked.parenting =
-        !on && (skeleton_read_parent_shown(&s_read) || skeleton_read_attachment_parents(&s_read) ||
-                skeleton_read_slot_parents(&s_read) || skeleton_read_bone_parents(&s_read) ||
-                skeleton_read_image_parents(&s_read));
+    s_picked.parenting = !on && (skeleton_read_parent_shown(&s_read) || skeleton_read_attachment_parents(&s_read) ||
+                                 skeleton_read_slot_parents(&s_read) || skeleton_read_bone_parents(&s_read) ||
+                                 skeleton_read_image_parents(&s_read));
 }
 
 unsigned int r2d_skeleton_parent_made(const R2dSkeletonEditorCfg *args)
@@ -2273,8 +2271,7 @@ int r2d_skeleton_editor_played(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_graph_tabbed(const R2dSkeletonEditorCfg *args)
 {
-    s_graph.tab =
-        (args->at == R2D_SKELETON_EDITOR_GRAPH) ? R2D_SKELETON_EDITOR_GRAPH : R2D_SKELETON_EDITOR_DOPESHEET;
+    s_graph.tab = (args->at == R2D_SKELETON_EDITOR_GRAPH) ? R2D_SKELETON_EDITOR_GRAPH : R2D_SKELETON_EDITOR_DOPESHEET;
     // while Sync is on, the foot holds each view, and a change of the tab changes no rows
     if (!skeleton_read_synced(&s_read))
     {

@@ -213,7 +213,8 @@ int skeleton_call_keys_held(const SkeletonCallCfg *args)
     take->wrapped = 0;
     return (args->state->play->span.frames != 0u) &&
            (EMBED_CALL(r2d_skeleton_held.taken, R2dSkeletonHeldCfg, .key = args->state->editor->key,
-                       .animation = args->state->play->span.name, .lines_read = args->state->key_picks->selection,
+                       .animation = args->state->play->span.name, .copies = args->copies,
+                       .lines_read = args->state->key_picks->selection,
                        .lines_count = args->state->key_picks->selections, .fps_out = &take->fps,
                        .least_out = &take->least) != 0u);
 }
@@ -221,17 +222,11 @@ int skeleton_call_keys_held(const SkeletonCallCfg *args)
 int skeleton_call_sheet_held_called(const SkeletonCallCfg *args)
 {
     const int copies = args->args_read->copies != 0;
-    const SkeletonCallCfg own = {.state = args->state, .owns = args->owns};
     args->owns->sheet_drag->held = 0;
-    if (copies ? !skeleton_call_keys_taken(&own) : !skeleton_call_keys_held(&own))
+    if (!skeleton_call_keys_held(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .copies = copies}))
     {
         return 0;
     }
-    (*args->owns->sheet_drag) =
-        (SheetDrag){.place = args->args_read->place, .held = 1, .copies = copies, .whole = copies};
-    if (copies)
-    {
-        skeleton_work_drag_kept(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    }
+    (*args->owns->sheet_drag) = (SheetDrag){.place = args->args_read->place, .held = 1, .copies = copies};
     return 1;
 }

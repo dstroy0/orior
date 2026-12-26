@@ -3,7 +3,9 @@
 // skeleton_held_test.c: the check of the keys that a press of the Dopesheet holds. An edit writes the lines that change
 // into the view, and the cursor stays on its line. The skeleton that r2d keeps then stands for the text with no read of
 // it, and it equals a fresh read. A key that comes onto another key takes its place, and the drag gives that key back.
-// A text that changes under the hold takes no edit. An animation of 60,000 keys takes an edit of one key
+//
+// A text that changes under the hold takes no edit. A drag that copies puts new keys in and leaves the keys that it
+// copies. An animation of 60,000 keys takes an edit of one key, and a copy of each key of a frame
 #include "../../../../../ui/r2d/skeleton/skeleton_held.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_text.h"
 #include "skeleton_editor_check.h"
@@ -31,6 +33,13 @@ static const char s_deleted[] = "skeleton hero\nfps 10\nbone a\nbone b\nanimatio
                                 "time 0.5\na.rotate(deg 3)\n"
                                 "time 1 curve stepped\nb.rotate(deg 4)\n"
                                 "time 2\na.rotate(deg 5)\nend\n";
+
+static const char s_copied[] = "skeleton hero\nfps 10\nbone a\nbone b\nanimation walk\n"
+                               "time 0\na.rotate(deg 1)\nb.rotate(deg 2)\n"
+                               "time 0.3\na.rotate(deg 1)\nb.rotate(deg 2)\n"
+                               "time 0.5\na.rotate(deg 3)\n"
+                               "time 1 curve stepped\nb.rotate(deg 4)\n"
+                               "time 2\na.rotate(deg 5)\nend\n";
 
 // The keys of the large animation: a key of each bone at each frame. Its text is below the size that a view opens in
 // pages
@@ -74,20 +83,22 @@ static int kept_stands(const char *key)
     return same.same;
 }
 
-// a hold on the keys at the `count` lines at `lines` of the view `key`: their count
-static unsigned int keys_held(const char *key, const unsigned int *lines, unsigned int count)
+// a hold on the keys at the `count` lines at `lines` of the view `key`, for copies of them where `copies` is 1: their
+// count
+static unsigned int keys_held(const char *key, const unsigned int *lines, unsigned int count, int copies)
 {
     double fps = 0.0;
     double least = 0.0;
     return EMBED_CALL(r2d_skeleton_held.taken, R2dSkeletonHeldCfg, .key = key, .animation = "walk", .lines_read = lines,
-                      .lines_count = count, .fps_out = &fps, .least_out = &least);
+                      .copies = copies, .lines_count = count, .fps_out = &fps, .least_out = &least);
 }
 
 // The keys of the hold changed by `write` with a shift of `shift` seconds. The answer is the line of the first of them.
 // It is 0 where no edit was, and REDDO2D_NONE where the edit deletes them
 static unsigned int keys_edited(unsigned int write, double shift)
 {
-    unsigned int lines[4] = {0u};
+    static unsigned int lines[CHECK_BONES];
+    lines[0] = 0u;
     unsigned int count = 0u;
     const int written = EMBED_CALL(r2d_skeleton_held.edited, R2dSkeletonHeldCfg, .write = write, .shift = shift,
                                    .factor = 1.0, .lines_out = lines, .lines_count_out = &count);
@@ -109,7 +120,7 @@ static void drag_checked(void)
     const unsigned int first = 7u;
     // the cursor is on the stepped key at 1 second
     view_input(key, &(ViewInput){.type = VIEW_POSITION, .row = 11ULL, .column = 2ULL});
-    cli_check(keys_held(key, &first, 1u) == 1u, "a press holds the key of its line");
+    cli_check(keys_held(key, &first, 1u, 0) == 1u, "a press holds the key of its line");
     cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 9u) && view_holds(key, s_moved),
               "a move puts the key under a time of its own");
     cli_check(kept_stands(key), "the skeleton stands for the new text with no read of it");
@@ -125,13 +136,35 @@ static void drag_checked(void)
     cli_check(view_holds(key, s_hero), "one undo takes back the whole drag");
     cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 0u) && view_holds(key, s_hero),
               "a text that changed under the hold takes no edit");
-    cli_check((keys_held(key, &first, 1u) == 1u) && (keys_edited(REDDO2D_DOPESHEET_DELETED, 0.0) == REDDO2D_NONE) &&
+    cli_check((keys_held(key, &first, 1u, 0) == 1u) && (keys_edited(REDDO2D_DOPESHEET_DELETED, 0.0) == REDDO2D_NONE) &&
                   view_holds(key, s_deleted) && kept_stands(key),
               "a delete takes the lines of the key out");
     r2d_skeleton_held.released();
     cli_check(keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 0u, "a hold that is let go takes no edit");
     const unsigned int none = 1u;
-    cli_check(keys_held(key, &none, 1u) == 0u, "a line with no key holds nothing");
+    cli_check(keys_held(key, &none, 1u, 0) == 0u, "a line with no key holds nothing");
+    view_ended(key);
+}
+
+static void copy_checked(void)
+{
+    file_written("skel/copied.skeleton", s_hero);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/copied.skeleton", key_text);
+    const unsigned int first[2] = {7u, 8u};
+    cli_check(keys_held(key, first, 2u, 1) == 2u, "a press for a copy holds the keys of its lines");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_COPIED, 0.0) == 7u) && view_holds(key, s_hero),
+              "a copy that stays on its keys changes nothing");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_COPIED, 0.3) == 10u) && view_holds(key, s_copied) && kept_stands(key),
+              "a copy puts new keys in at their time, and the keys that it copies stay");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_COPIED, 0.5) == 10u) && !view_holds(key, "a.rotate(deg 3)") &&
+                  kept_stands(key),
+              "a copy that comes onto another key of its timeline takes its place");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_COPIED, 0.3) == 10u) && view_holds(key, s_copied) && kept_stands(key),
+              "the other key comes back as the copy goes on");
+    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    cli_check(view_holds(key, s_hero), "one undo takes the copies out");
+    r2d_skeleton_held.released();
     view_ended(key);
 }
 
@@ -168,7 +201,7 @@ static void large_checked(void)
     const char *const key = view_opened("skel/large.skeleton", key_text);
     // the key of the bone 3 at the frame 300
     const unsigned int line = 2u + CHECK_BONES + 1u + (300u * (CHECK_BONES + 1u)) + 2u + 3u;
-    cli_check(keys_held(key, &line, 1u) == 1u, "a press holds one key of 60,000");
+    cli_check(keys_held(key, &line, 1u, 0) == 1u, "a press holds one key of 60,000");
     int moved = 1;
     for (unsigned int move = 1u; move <= 20u; move += 1u)
     {
@@ -176,6 +209,18 @@ static void large_checked(void)
         moved = moved && (now != 0u) && (now != REDDO2D_NONE);
     }
     cli_check(moved && kept_stands(key), "a drag moves one key of 60,000 between the frames, and the skeleton follows");
+    static unsigned int s_lines[CHECK_BONES];
+    for (unsigned int bone = 0u; bone < CHECK_BONES; bone += 1u)
+    {
+        s_lines[bone] = (2u + CHECK_BONES) + 3u + bone;
+    }
+    int copied = keys_held(key, s_lines, CHECK_BONES, 1) == CHECK_BONES;
+    for (unsigned int move = 1u; move <= 10u; move += 1u)
+    {
+        const unsigned int now = keys_edited(REDDO2D_DOPESHEET_COPIED, ((double)move / 10.0) + 0.05);
+        copied = copied && (now != 0u) && (now != REDDO2D_NONE);
+    }
+    cli_check(copied && kept_stands(key), "a drag copies the 100 keys of a frame, and the skeleton follows");
     r2d_skeleton_held.released();
     view_ended(key);
 }
@@ -190,6 +235,7 @@ int program_main(int word_count, char **words)
         return cli_on_check();
     }
     drag_checked();
+    copy_checked();
     large_checked();
     return room_ended(&room);
 }

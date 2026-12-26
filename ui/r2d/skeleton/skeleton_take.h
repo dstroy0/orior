@@ -54,17 +54,6 @@ typedef struct
     unsigned int length;
 } R2dSkeletonTakeKept;
 
-// The clipboard of the keys: its keys and their count, the lines of their statements and their bytes, and the time of
-// the first key. The lines of each key are at the place `from` of its record
-typedef struct
-{
-    Reddo2dDopesheetEntry keys[R2D_SKELETON_TAKE_KEYS];
-    unsigned int count;
-    char text[R2D_SKELETON_TAKE_BYTES];
-    unsigned int length;
-    double first;
-} R2dSkeletonTakeClip;
-
 // The body of a take as a write makes it: its temporary cell, which the caller gives back, its bytes and its lines
 typedef struct
 {
@@ -108,18 +97,6 @@ int r2d_skeleton_take_adjusted(const R2dSkeletonTakeCfg *args);
 int r2d_skeleton_take_curved(const R2dSkeletonTakeCfg *args);
 // the handles of each selected key with a curve given the shape `preset`, 1 where one took it
 int r2d_skeleton_take_shaped(const R2dSkeletonTakeCfg *args);
-// The selected keys of `take_read` copied into the clipboard `clip`. 1, or 0 where none stands selected or the
-// clipboard has no room, and the clipboard then stays as it was
-int r2d_skeleton_take_copied(const R2dSkeletonTakeCfg *args);
-// The keys of the clipboard `clip_read` put into the take `take` from the time `seconds`, and they alone stand
-// selected. `nodes_read` has the `nodes_count` sorted nodes of `skeleton` that the paste goes onto. A key of a bone
-// goes onto a bone of them, and a key of a `slot` onto a `slot`. A deform key or a sequence key goes onto an
-// attachment.
-//
-// Keys of one record go onto each of the nodes of their kind. Keys of several records go in the order of the skeleton,
-// those of the first record onto the first node. Where each of the nodes gave keys, or there is none, each key goes
-// onto its own record. The answer is the count of the new keys, 0 where the take has no room
-unsigned int r2d_skeleton_take_pasted(const R2dSkeletonTakeCfg *args);
 // Separate of Spine for the tool `tool` on each bone of the set `bones_read`. The keys hold X and Y apart where
 // `separate` is 1, and together where it is 0. The keys of the `slot` hold its color and its alpha the same way,
 // REDDO2D_NONE for no `slot`. 1 where a key changed
@@ -168,11 +145,6 @@ struct R2dSkeletonTakeCfg
     unsigned int tool;
     unsigned int curve;
     unsigned int preset;
-    R2dSkeletonTakeClip *clip;
-    const R2dSkeletonTakeClip *clip_read;
-    double seconds;
-    const unsigned int *nodes_read;
-    unsigned int nodes_count;
     const unsigned long long *bones_read;
     unsigned int slot;
     unsigned int separate;
@@ -201,8 +173,6 @@ typedef struct
     int (*adjusted)(const R2dSkeletonTakeCfg *args);
     int (*curved)(const R2dSkeletonTakeCfg *args);
     int (*shaped)(const R2dSkeletonTakeCfg *args);
-    int (*copied)(const R2dSkeletonTakeCfg *args);
-    unsigned int (*pasted)(const R2dSkeletonTakeCfg *args);
     int (*separated)(const R2dSkeletonTakeCfg *args);
     int (*written)(const R2dSkeletonTakeCfg *args);
     unsigned int (*lines)(const R2dSkeletonTakeCfg *args);
@@ -211,8 +181,7 @@ typedef struct
     int (*value_put)(const R2dSkeletonTakeCfg *args);
 } R2dSkeletonTakeNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonTakeNs, filled, found, marked, carried, twinned, kept, restored, shift, factor, offset,
-                   adjusted, curved, shaped, copied, pasted, separated, written, lines, value_kept, value_back,
-                   value_put);
+                   adjusted, curved, shaped, separated, written, lines, value_kept, value_back, value_put);
 EMBED_TABLE_STORAGE R2dSkeletonTakeNs r2d_skeleton_take EMBED_UNUSED = {
     .filled = r2d_skeleton_take_filled,
     .found = r2d_skeleton_take_found,
@@ -227,8 +196,6 @@ EMBED_TABLE_STORAGE R2dSkeletonTakeNs r2d_skeleton_take EMBED_UNUSED = {
     .adjusted = r2d_skeleton_take_adjusted,
     .curved = r2d_skeleton_take_curved,
     .shaped = r2d_skeleton_take_shaped,
-    .copied = r2d_skeleton_take_copied,
-    .pasted = r2d_skeleton_take_pasted,
     .separated = r2d_skeleton_take_separated,
     .written = r2d_skeleton_take_written,
     .lines = r2d_skeleton_take_lines,

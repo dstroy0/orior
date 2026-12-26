@@ -38,6 +38,7 @@
 #include "skeleton_bits.h"
 #include "skeleton_bone_change.h"
 #include "skeleton_change.h"
+#include "skeleton_clipboard.h"
 #include "skeleton_constraint_picks.h"
 #include "skeleton_curve_drag.h"
 #include "skeleton_deform.h"
@@ -657,15 +658,12 @@ typedef struct
     R2dSkeletonChooseList list;
 } SkeletonChoose;
 
-// The read of a paste: its run, the sorted nodes of the selection with their count, and the time of the first key. Last
-// is the count of the new keys
+// The read of a paste: the parameter of the call that pastes, and the sorted nodes of the selection with their count
 typedef struct
 {
-    R2dSkeletonRun run;
+    const void *call;
     const unsigned int *nodes;
     unsigned int count;
-    double start;
-    unsigned int made;
 } ClipPasteRead;
 
 // The press of a change. It holds whether one is kept, the cell of its text and the length, and the values of each
@@ -877,7 +875,7 @@ typedef struct
 
 // The drag of the keys of the Dopesheet: the frame of its press and the shift of its last write. Then whether it holds,
 // whether it wrote, and whether it copies. Then whether its last write carried the keys after it, and whether that
-// write used Offset. Last, whether it writes the whole animation, as a copy, Shift and Offset do
+// write used Offset. Last, whether it writes the whole animation, as Shift and Offset do
 typedef struct
 {
     float place;
@@ -1719,7 +1717,7 @@ typedef struct
     const Reddo2dEditWeights *weights_other;
     const R2dSkeletonTakeKept *adjust_kept;
     const R2dSkeletonBonesSet *bone_set;
-    const R2dSkeletonTakeClip *clipboard;
+    const R2dSkeletonClipboard *clipboard;
     const unsigned int *files_browsing;
     const Reddo2dEditMesh *mesh_made;
     const Reddo2dEditMesh *mesh_text;
@@ -1789,7 +1787,7 @@ typedef struct
     Reddo2dEditChain *chain;
     SkeletonChanges *changes;
     SkeletonChoose *choose;
-    R2dSkeletonTakeClip *clipboard;
+    R2dSkeletonClipboard *clipboard;
     BoneColor *color;
     char *color_text;
     SkeletonCompensate *compensate;

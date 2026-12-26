@@ -6,20 +6,35 @@
 #ifndef R2D_SKELETON_HELD_H
 #define R2D_SKELETON_HELD_H
 #include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../includes/reddo/reddo2d/skeleton.h"
 
 typedef struct R2dSkeletonHeldCfg R2dSkeletonHeldCfg;
 
 // A new hold on the keys of the animation `animation` in the text of the view `key`. It takes each key with a line of
 // the `lines_count` sorted lines at `lines_read`. The fps of the skeleton goes into `fps_out`, and the least time of a
-// key of the hold into `least_out`. The answer is the count of the keys, 0 where the text does not read
+// key of the hold into `least_out`. With `copies` 1 the hold also takes the lines of the keys, and an edit can then
+// copy them. The answer is the count of the keys, 0 where the text does not read
 unsigned int r2d_skeleton_held_taken(const R2dSkeletonHeldCfg *args);
+// A new hold on new keys of the animation `animation` in the text of the view `key`, and on no key of the text. `fill`
+// gets `context` with the skeleton and the place of the animation. It puts each key into `keys` as a
+// Reddo2dDopesheetEntry, and its lines after the bytes of `text`. The answer of `fill` is their count.
+//
+// The fps goes into `fps_out`. The answer is the count of `fill`, 0 where the text does not read. The first edit puts
+// the keys in
+unsigned int r2d_skeleton_held_given(const R2dSkeletonHeldCfg *args);
+// The keys of the animation `animation` with a line of the `lines_count` sorted lines at `lines_read`, read with their
+// lines into `keys_out` and `text_out`, as `fill` puts keys there. The least time of them goes into `least_out`. The
+// hold does not change. The answer is their count. It is 0 where no key is there, and the two then stay as they were
+unsigned int r2d_skeleton_held_read(const R2dSkeletonHeldCfg *args);
 // The keys of the hold as they stood at the press, then changed by `write` of dopesheet.h. The change takes `shift`,
-// `pivot`, `factor` and `shape`. The text of the view takes the lines that change. The first edit of a press begins a
-// step of undo, and each later one joins it.
+// `pivot`, `factor` and `shape`. A copy puts a new key `shift` seconds after each key, and each key stays. A hold on
+// new keys puts them in at their times plus `shift`. The text of the view takes the lines that change. The first edit
+// of a press begins a step of undo, and each later one joins it.
 //
 // The new line of each key of the hold goes into `lines_out`, in no order, and their count into `lines_count_out`. A
-// key that the edit deletes gives none. The cursor of the view stays on its line. The answer is 1. It is 0 where the
-// edit does not take the text, or where the text changed since the last edit, and nothing changes then
+// key that the edit deletes gives none, and a copy gives the lines of the new keys. The cursor of the view stays on its
+// line. The answer is 1. It is 0 where the edit does not take the text, or where the text changed since the last edit,
+// and nothing changes then
 int r2d_skeleton_held_edited(const R2dSkeletonHeldCfg *args);
 // the hold let go, with the text as the last edit left it
 void r2d_skeleton_held_released(void);
@@ -32,6 +47,12 @@ struct R2dSkeletonHeldCfg
     unsigned int lines_count;
     double *fps_out;
     double *least_out;
+    int copies;
+    unsigned int (*fill)(const void *context, const Reddo2dSkeleton *skeleton, unsigned int animation,
+                         PlatformArray *keys, PlatformText *text);
+    const void *context;
+    PlatformArray *keys_out;
+    PlatformText *text_out;
     unsigned int write;
     double shift;
     double pivot;
@@ -44,12 +65,16 @@ struct R2dSkeletonHeldCfg
 typedef struct
 {
     unsigned int (*taken)(const R2dSkeletonHeldCfg *args);
+    unsigned int (*given)(const R2dSkeletonHeldCfg *args);
+    unsigned int (*read)(const R2dSkeletonHeldCfg *args);
     int (*edited)(const R2dSkeletonHeldCfg *args);
     void (*released)(void);
 } R2dSkeletonHeldNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonHeldNs, taken, edited, released);
+EMBED_TABLE_LAYOUT(R2dSkeletonHeldNs, taken, given, read, edited, released);
 EMBED_TABLE_STORAGE R2dSkeletonHeldNs r2d_skeleton_held EMBED_UNUSED = {
     .taken = r2d_skeleton_held_taken,
+    .given = r2d_skeleton_held_given,
+    .read = r2d_skeleton_held_read,
     .edited = r2d_skeleton_held_edited,
     .released = r2d_skeleton_held_released,
 };

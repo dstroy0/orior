@@ -319,6 +319,14 @@ int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args);
 // apart or as one
 #define REDDO2D_DOPESHEET_LEFT 2
 int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args);
+// The key `pasted` of a clipboard as a new key of the animation `animation` of `skeleton_read`, for an edit of
+// dopesheet_edit.h. Its lines are in `text`. The key goes onto the node `node`, a place of a bone, a `slot` or an
+// attachment, and onto its own record with REDDO2D_NONE. Its statement and the lines under it go after the bytes of
+// `text_to`, with the name of that record. The key goes into `entries_out`, at its time in the clipboard.
+//
+// The answer is 1, or 0 where the text has no room. It is REDDO2D_DOPESHEET_LEFT where the record cannot take the key,
+// as for `pasted`, or where the skeleton does not have it
+int reddo2d_dopesheet_onto(const Reddo2dDopesheetCfg *args);
 // The node of `skeleton_read` that has the key `pasted` of a clipboard. A deform key and a sequence key give their
 // attachment, and each other key gives its record. The lines of the key are in `text`. REDDO2D_NONE where the skeleton
 // has none (dopesheet_paste.c)
@@ -388,6 +396,7 @@ struct Reddo2dDopesheetCfg
     unsigned int part;
     const Reddo2dPoseValues *values_read;
     char *text_out;
+    PlatformText *text_to;
     unsigned int text_room;
     unsigned int *length_out;
     unsigned int entry;
@@ -406,6 +415,7 @@ struct Reddo2dDopesheetCfg
     const Reddo2dKey *from_read;
     const Reddo2dKey *to_read;
     const char *record;
+    unsigned int node;
     double loop_from;
     double loop_to;
     const Reddo2dPoseValues *values_before;
@@ -437,6 +447,7 @@ typedef struct
     int (*curved)(const Reddo2dDopesheetCfg *args);
     int (*shaped)(const Reddo2dDopesheetCfg *args);
     int (*pasted)(const Reddo2dDopesheetCfg *args);
+    int (*onto)(const Reddo2dDopesheetCfg *args);
     int (*offset)(const Reddo2dDopesheetCfg *args);
     int (*adjusted)(const Reddo2dDopesheetCfg *args);
     int (*deformed)(const Reddo2dDopesheetCfg *args);
@@ -450,7 +461,7 @@ typedef struct
     int (*reordered)(const Reddo2dDopesheetCfg *args);
     int (*evented)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, taken, written, tool, keyed, valued, handled, curved, shaped, pasted,
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, taken, written, tool, keyed, valued, handled, curved, shaped, pasted, onto,
                    offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted, ordered,
                    reordered, evented);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
@@ -465,6 +476,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .curved = reddo2d_dopesheet_curved,
     .shaped = reddo2d_dopesheet_shaped,
     .pasted = reddo2d_dopesheet_pasted,
+    .onto = reddo2d_dopesheet_onto,
     .offset = reddo2d_dopesheet_offset,
     .adjusted = reddo2d_dopesheet_adjusted,
     .deformed = reddo2d_dopesheet_deformed,

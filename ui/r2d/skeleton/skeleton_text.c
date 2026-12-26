@@ -4,14 +4,19 @@
 // skeleton until the text changes.
 //
 // The skeleton has pointers into its own cell, and it outlasts the call that reads it. Thus the cell is on the
-// persistent tier. It has room past its bytes, and a text that grows a little takes no new cell
+// persistent tier. It has room past its bytes, and a text that grows a little takes no new cell.
+// An edit of the keys adds to the tables of the keys, the numbers and the strings, and thus the three share that room
 #include "skeleton_text.h"
 
 #include "../../../includes/platform/platform_pool.h"
 #include "skeleton_editor.h"
 
+// the bytes of the cell past the tables that their alignment can take, and with no more of them the tables get no room
+#define TEXT_SPARE 256u
+
 // The skeleton that r2d keeps: its cell with the room of it, and the serial of its text. `reads` is 1 where that text
-// reads as a skeleton. `uses` counts the uses that go on, and no read writes into the cell while one does
+// reads as a skeleton. `uses` counts the uses that go on, and no read writes into the cell while one does. `more` has
+// the records that the next read leaves room for
 typedef struct
 {
     Reddo2dSkeleton skeleton;
@@ -20,6 +25,7 @@ typedef struct
     unsigned long long serial;
     int reads;
     unsigned int uses;
+    Reddo2dSkeletonCounts more;
 } SkeletonTextKept;
 
 // only the thread of the window reads and writes it
@@ -54,11 +60,22 @@ static int text_kept_read(const char *text, unsigned long long length)
     {
         return 0;
     }
+    counts.keys += s_kept.more.keys;
+    counts.numbers += s_kept.more.numbers;
+    counts.strings += s_kept.more.strings;
     // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
-    if (!text_room_taken((size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts)))
+    const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
+    if (!text_room_taken(bytes))
     {
         return 0;
     }
+    // Half of the bytes that the tables leave go to the keys, a quarter to the numbers and an eighth to the strings.
+    // The rest holds the alignment of the three. Each share is below the bytes of the cell, which an unsigned int
+    // counts
+    const size_t spare = ((s_kept.room - bytes) > TEXT_SPARE) ? (s_kept.room - bytes) : 0u;
+    counts.keys += (unsigned int)((spare / 2u) / sizeof(Reddo2dKey));
+    counts.numbers += (unsigned int)((spare / 4u) / sizeof(float));
+    counts.strings += (unsigned int)(spare / 8u);
     unsigned int line = 0u;
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_kept.cell,
                .skeleton = &s_kept.skeleton);
@@ -127,6 +144,40 @@ Reddo2dSkeleton *skeleton_text_kept(const char *key)
     const int kept =
         document_marks(key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads && (s_kept.uses == 0u);
     return kept ? &s_kept.skeleton : NULL;
+}
+
+// a use that only reads the text
+static void text_only_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)skeleton;
+    (void)context;
+}
+
+// whether the tables of the skeleton have room for `more`
+static int text_fits(const Reddo2dSkeleton *skeleton, const Reddo2dSkeletonCounts *more)
+{
+    return (more->keys <= (skeleton->room.keys - skeleton->count.keys)) &&
+           (more->numbers <= (skeleton->room.numbers - skeleton->count.numbers)) &&
+           (more->strings <= (skeleton->room.strings - skeleton->count.strings));
+}
+
+int skeleton_text_roomed(const char *key, const Reddo2dSkeletonCounts *more)
+{
+    const Reddo2dSkeleton *skeleton = skeleton_text_kept(key);
+    if ((skeleton != NULL) && text_fits(skeleton, more))
+    {
+        return 1;
+    }
+    if (s_kept.uses != 0u)
+    {
+        return 0;
+    }
+    skeleton_text_lost();
+    s_kept.more = *more;
+    skeleton_text_used(&(SkeletonTextCfg){.key = key, .use = text_only_read});
+    s_kept.more = (Reddo2dSkeletonCounts){.keys = 0u};
+    skeleton = skeleton_text_kept(key);
+    return (skeleton != NULL) && text_fits(skeleton, more);
 }
 
 void skeleton_text_followed(const char *key)

@@ -90,10 +90,11 @@ void skeleton_call_adjust_text_read_used(const EachTextLengthCfg *args)
 int skeleton_call_clip_copied_called(const SkeletonCallCfg *args)
 {
     (void)args->args_read;
-    if (!skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}) ||
-        !EMBED_CALL(r2d_skeleton_take.copied, R2dSkeletonTakeCfg,
-                    .take_read = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns}),
-                    .clip = args->owns->clipboard))
+    if ((args->state->play->span.frames == 0u) ||
+        !EMBED_CALL(r2d_skeleton_clipboard.copied, R2dSkeletonClipboardCfg, .clip = args->owns->clipboard,
+                    .key = args->state->editor->key, .animation = args->state->play->span.name,
+                    .lines_read = args->state->key_picks->selection, .lines_count = args->state->key_picks->selections,
+                    .owner = g_skeleton_owner))
     {
         return 0;
     }
@@ -107,12 +108,14 @@ int skeleton_call_clip_copied_called(const SkeletonCallCfg *args)
     return 1;
 }
 
-void skeleton_call_clip_put(const SkeletonCallCfg *args)
+unsigned int skeleton_call_clip_filled(const void *context, const Reddo2dSkeleton *skeleton, unsigned int animation,
+                                       PlatformArray *keys, PlatformText *text)
 {
-    ClipPasteRead *const read = (ClipPasteRead *)args->context;
+    const ClipPasteRead *const read = (const ClipPasteRead *)context;
+    const SkeletonCallCfg *const args = (const SkeletonCallCfg *)read->call;
     unsigned int alone[2] = {
         skeleton_read_sheet_record_found(&(SkeletonReadCfg){
-            .state = args->state, .skeleton = args->skeleton, .name = args->state->dopesheet->sheet_selected}),
+            .state = args->state, .skeleton = skeleton, .name = args->state->dopesheet->sheet_selected}),
         REDDO2D_NONE};
     // the attachment is of a kind after that of its `slot`, and thus the two are in order
     const unsigned int held = (alone[0] != REDDO2D_NONE) ? 1u : 0u;
@@ -122,20 +125,10 @@ void skeleton_call_clip_put(const SkeletonCallCfg *args)
                       : REDDO2D_NONE;
     const unsigned int count = held + ((alone[held] != REDDO2D_NONE) ? 1u : 0u);
     const int several = read->count > 1u;
-    read->made =
-        EMBED_CALL(r2d_skeleton_take.pasted, R2dSkeletonTakeCfg,
-                   .take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns}),
-                   .clip_read = args->state->clipboard, .skeleton = args->skeleton, .seconds = read->start,
-                   .nodes_read = several ? read->nodes : alone, .nodes_count = several ? read->count : count,
-                   .owner = g_skeleton_owner);
-}
-
-void skeleton_call_clip_put_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
-{
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)call;
-    own.skeleton = skeleton;
-    own.context = context;
-    skeleton_call_clip_put(&own);
+    return EMBED_CALL(r2d_skeleton_clipboard.pasted, R2dSkeletonClipboardCfg, .clip = args->owns->clipboard,
+                      .skeleton = skeleton, .at = animation, .nodes_read = several ? read->nodes : alone,
+                      .nodes_count = several ? read->count : count, .keys_out = keys, .text_out = text,
+                      .owner = g_skeleton_owner);
 }
 
 unsigned int skeleton_call_compensated(const SkeletonCallCfg *args)

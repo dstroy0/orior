@@ -29,6 +29,10 @@ void skeleton_text_use(const Reddo2dSkeleton *skeleton, void *context);
 // The skeleton that r2d keeps, for a change of its records in place. NULL where it does not stand for the text of the
 // view `key` as it is now, or where a use of it goes on. The caller changes the text in the same way, and says so next
 Reddo2dSkeleton *skeleton_text_kept(const char *key);
+// Room in the tables of that skeleton for `more` new keys, with their numbers and the bytes of their strings. Where the
+// tables have no such room, the text reads again into larger ones. 1, or 0 where the text does not read or the pool has
+// no room
+int skeleton_text_roomed(const char *key, const Reddo2dSkeletonCounts *more);
 // The skeleton that r2d keeps stands for the text of the view `key` as it is now, and no read of that text comes
 void skeleton_text_followed(const char *key);
 // the skeleton that r2d keeps stands for no text, and the next use reads its text

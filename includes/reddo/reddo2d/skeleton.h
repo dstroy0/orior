@@ -514,6 +514,11 @@ void reddo2d_skeleton_laid(const Reddo2dSkeletonCfg *args);
 // and the read gives each back. The answer is REDDO2D_READ, or a refusal of skeleton_format.md at the line in
 // `line_out`. The line is 0 for a refusal that names no line. A refusal leaves the counts of the tables at 0
 unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args);
+// The keys of the `length` bytes at `text` read into `skeleton`, which the lay gave its tables. The text has statements
+// of keys alone, with the lines under them and with no `time`. Each key is at the time 0 and linear, in the order of
+// the text. The names and the other records are those of `skeleton_read`, and `skeleton` borrows its tables. The answer
+// is REDDO2D_READ, or a refusal of skeleton_format.md
+unsigned int reddo2d_skeleton_keyed(const Reddo2dSkeletonCfg *args);
 // The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);
 // The attachment of `skeleton_read` in the skin `skin` and the `slot` `slot` whose name is `name`, by a binary search,
@@ -558,18 +563,20 @@ typedef struct
     unsigned long long (*bytes)(const Reddo2dSkeletonCfg *args);
     void (*laid)(const Reddo2dSkeletonCfg *args);
     unsigned int (*read)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*keyed)(const Reddo2dSkeletonCfg *args);
     unsigned int (*found)(const Reddo2dSkeletonCfg *args);
     unsigned int (*attachment)(const Reddo2dSkeletonCfg *args);
     const char *(*timeline)(const Reddo2dSkeletonCfg *args);
     unsigned int (*curves)(const Reddo2dSkeletonCfg *args);
     void (*rested)(const Reddo2dSkeletonCfg *args);
 } Reddo2dSkeletonNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, found, attachment, timeline, curves, rested);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, keyed, found, attachment, timeline, curves, rested);
 EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .counted = reddo2d_skeleton_counted,
     .bytes = reddo2d_skeleton_bytes,
     .laid = reddo2d_skeleton_laid,
     .read = reddo2d_skeleton_read,
+    .keyed = reddo2d_skeleton_keyed,
     .found = reddo2d_skeleton_found,
     .attachment = reddo2d_skeleton_attachment,
     .timeline = reddo2d_skeleton_timeline,

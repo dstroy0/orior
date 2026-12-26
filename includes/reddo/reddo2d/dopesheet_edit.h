@@ -38,8 +38,8 @@ typedef struct
     unsigned int put;
 } Reddo2dDopesheetRun;
 
-// A run of the table of keys that changes. `out` records from `place` go out there and `in` records come in, no more
-// than go out. `from` is the place in the keys of the edit of the records that go out, and those that come in follow
+// A run of the table of keys that changes. `out` records from `place` go out there and `in` records come in. `from` is
+// the place in the keys of the edit of the records that go out, and those that come in follow
 typedef struct
 {
     unsigned int place;
@@ -56,9 +56,10 @@ typedef struct
     float bezier[2][4];
 } Reddo2dDopesheetTurn;
 
-// An edit: its runs, its segments, the records of the segments, its turns, and its text. Then come the animation, the
-// place of its first key before the edit, and 1 once a make gave the edit. Each table is on the movable tier, since an
-// edit of a drag outlasts the call that makes it.
+// An edit: its runs, its segments, the records of the segments, its turns, and its text. Then come the numbers and the
+// strings of the new keys, which go after those of the skeleton. Then come the animation, the place of its first key
+// before the edit, and 1 once a make gave the edit. Each table is on the movable tier, since an edit of a drag outlasts
+// the call that makes it.
 //
 // Last come the line and the kept time of the last `time` that a make found, 0 for none. The next make of the same drag
 // starts its walk of the text there
@@ -69,6 +70,8 @@ typedef struct
     PlatformArray keys;
     PlatformArray turns;
     PlatformText text;
+    PlatformArray numbers;
+    PlatformText strings;
     unsigned int animation;
     unsigned int first_key;
     int made;
@@ -84,13 +87,24 @@ void reddo2d_dopesheet_edit_ended(const Reddo2dDopesheetEditCfg *args);
 // the `places_count` places of `places_read`, in their order, are keys of the animation `animation`. `write` moves
 // them, scales them or deletes them, as the write of dopesheet.h does with `shift`, `pivot`, `factor` and `shape`.
 //
-// A key that comes onto another key of its timeline takes its place, as in Spine. The line of the statement of each key
-// after the edit goes into `lines_out`, REDDO2D_NONE for a key that the edit deletes.
+// Each of the `fresh_count` keys at `fresh_read` goes in as a new key at its time plus `shift`. They lie in the order
+// of their lines at `fresh_text`, one statement for each, and no key at `places_read` moves then. A new key with the
+// line of a statement goes among the keys of its new time as that statement would. With REDDO2D_NONE it goes after
+// them. With `own` 1, for a paste, a new key keeps its curve where the `time` that it goes under has another one. An
+// event key then takes the place of a key of its event at its time.
+//
+// A key that comes onto another key of its timeline takes its place, as in Spine. The line of the statement of each
+// named key after the edit goes into `lines_out`, then that of each new key. A key that the edit deletes has
+// REDDO2D_NONE.
 //
 // The answer is 1. It is 0 where a cell or a read fails, and for a text with two times that a write keeps as one
 int reddo2d_dopesheet_edit_made(const Reddo2dDopesheetEditCfg *args);
-// The edit `edit` put into `skeleton`: 1, or 0 where a cell fails, and the skeleton is then as it was. With `back` 1
-// the edit goes out of the skeleton again
+// The keys at `places_read` read from the text that `lines` reads, for a make that puts them in as new keys. They go
+// into `fresh_out` as elements of Reddo2dDopesheetEntry, in the order of the text, and their lines after the bytes of
+// `text_out`. Each keeps the line of its statement. 1, or 0 where a cell or a read fails
+int reddo2d_dopesheet_edit_taken(const Reddo2dDopesheetEditCfg *args);
+// The edit `edit_read` put into `skeleton`. With `back` 1 the edit goes out of the skeleton again. The answer is 1. It
+// is 0 where a cell fails or a table of the skeleton has no room, and the skeleton is then as it was
 int reddo2d_dopesheet_edit_applied(const Reddo2dDopesheetEditCfg *args);
 // The change of a text with the edit `edit_before` in it to that text with `edit_read` in its place. Its runs go into
 // `net`, with their lines in the text as it is now. A run whose lines stay the same does not go into it. 1, or 0 where
@@ -114,6 +128,13 @@ struct Reddo2dDopesheetEditCfg
     const unsigned int *places_read;
     unsigned int places_count;
     unsigned int *lines_out;
+    const Reddo2dDopesheetEntry *fresh_read;
+    unsigned int fresh_count;
+    const char *fresh_text;
+    unsigned int fresh_length;
+    int own;
+    PlatformArray *fresh_out;
+    PlatformText *text_out;
     unsigned int write;
     double shift;
     double pivot;
@@ -131,15 +152,17 @@ typedef struct
     void (*begun)(const Reddo2dDopesheetEditCfg *args);
     void (*ended)(const Reddo2dDopesheetEditCfg *args);
     int (*made)(const Reddo2dDopesheetEditCfg *args);
+    int (*taken)(const Reddo2dDopesheetEditCfg *args);
     int (*applied)(const Reddo2dDopesheetEditCfg *args);
     int (*netted)(const Reddo2dDopesheetEditCfg *args);
     unsigned int (*before)(const Reddo2dDopesheetEditCfg *args);
 } Reddo2dDopesheetEditNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetEditNs, begun, ended, made, applied, netted, before);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetEditNs, begun, ended, made, taken, applied, netted, before);
 EMBED_TABLE_STORAGE Reddo2dDopesheetEditNs reddo2d_dopesheet_edit EMBED_UNUSED = {
     .begun = reddo2d_dopesheet_edit_begun,
     .ended = reddo2d_dopesheet_edit_ended,
     .made = reddo2d_dopesheet_edit_made,
+    .taken = reddo2d_dopesheet_edit_taken,
     .applied = reddo2d_dopesheet_edit_applied,
     .netted = reddo2d_dopesheet_edit_netted,
     .before = reddo2d_dopesheet_edit_before,

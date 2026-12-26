@@ -21,6 +21,8 @@ void reddo2d_dopesheet_edit_begun(const Reddo2dDopesheetEditCfg *args)
     platform_array_begun(&edit->keys, sizeof(Reddo2dKey), place, PLATFORM_TIER_MOVABLE);
     platform_array_begun(&edit->turns, sizeof(Reddo2dDopesheetTurn), place, PLATFORM_TIER_MOVABLE);
     platform_text_begun(&edit->text, REDDO2D_FILE_BYTES, place, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&edit->numbers, sizeof(float), place, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&edit->strings, REDDO2D_FILE_BYTES, place, PLATFORM_TIER_MOVABLE);
     edit->animation = 0u;
     edit->first_key = 0u;
     edit->made = 0;
@@ -36,6 +38,8 @@ void reddo2d_dopesheet_edit_ended(const Reddo2dDopesheetEditCfg *args)
     platform_array_ended(&edit->keys);
     platform_array_ended(&edit->turns);
     platform_text_ended(&edit->text);
+    platform_array_ended(&edit->numbers);
+    platform_text_ended(&edit->strings);
     edit->made = 0;
 }
 
@@ -193,55 +197,114 @@ static void put_keys(const EditPut *put)
     }
 }
 
-// The runs of keys between the segments put at their places after the edit. An edit takes no key more than it gives.
-// Thus the runs go down in their order as it goes in, and up from the last as it goes out
+// The run of keys after the segment `at`, up to the next segment, put at its place after the put. `added` is the sum
+// of the keys that the segments up to `at` add. The run lies in the table before the edit up to `whole`. `up` is 1
+// where its new place is after its place now
+static void put_run_moved(const EditPut *put, unsigned int at, unsigned int added, unsigned int whole, int up)
+{
+    const Reddo2dDopesheetSegment *const segment = &put->segments[at];
+    const unsigned int first = segment->place + segment->out;
+    const unsigned int end = ((at + 1u) < put->segments_count) ? put->segments[at + 1u].place : whole;
+    // the sum wraps below 0 as unsigned, and a place plus the sum wraps back
+    Reddo2dKey *const before = &put->skeleton->keys[first];
+    Reddo2dKey *const after = &put->skeleton->keys[first + added];
+    const MemoriaCfg run = {.dst = (put->way != 0u) ? before : after,
+                            .src = (put->way != 0u) ? after : before,
+                            .bytes = (size_t)(end - first) * sizeof(Reddo2dKey)};
+    if (up)
+    {
+        memor.move_up(&run);
+    }
+    else
+    {
+        memor.move_down(&run);
+    }
+}
+
+// The runs of keys between the segments put at their places after the put. The runs that go down go first, from the
+// first run on, and then those that go up, from the last run back. Thus no run goes over another one that waits
 static void put_keys_moved(const EditPut *put)
 {
     Reddo2dSkeleton *const skeleton = put->skeleton;
-    unsigned int gone = 0u;
+    unsigned int added = 0u;
     for (unsigned int at = 0u; at < put->segments_count; at += 1u)
     {
-        gone += put->segments[at].out - put->segments[at].in;
-    }
-    if (gone == 0u)
-    {
-        return;
+        // the sums wrap below 0 as unsigned, and a count plus a sum wraps back
+        added += put->segments[at].in - put->segments[at].out;
     }
     // the count of the table before the edit
-    const unsigned int whole = skeleton->count.keys + ((put->way != 0u) ? gone : 0u);
-    unsigned int away = (put->way != 0u) ? gone : 0u;
-    for (unsigned int each = 0u; each < put->segments_count; each += 1u)
+    const unsigned int whole = skeleton->count.keys - ((put->way != 0u) ? added : 0u);
+    unsigned int sum = 0u;
+    for (unsigned int at = 0u; at < put->segments_count; at += 1u)
     {
-        const unsigned int at = (put->way != 0u) ? (put->segments_count - 1u - each) : each;
-        const Reddo2dDopesheetSegment *const segment = &put->segments[at];
-        const unsigned int first = segment->place + segment->out;
-        const unsigned int end = ((at + 1u) < put->segments_count) ? put->segments[at + 1u].place : whole;
-        const size_t bytes = (size_t)(end - first) * sizeof(Reddo2dKey);
-        away += (put->way != 0u) ? 0u : (segment->out - segment->in);
-        Reddo2dKey *const before = &skeleton->keys[first];
-        Reddo2dKey *const after = &skeleton->keys[first - away];
-        if ((away != 0u) && (put->way != 0u))
+        sum += put->segments[at].in - put->segments[at].out;
+        const int grows = (sum != 0u) && (sum < REDDO2D_KEY_GROUPS);
+        if ((sum != 0u) && (grows == (put->way != 0u)))
         {
-            EMBED_CALL(memor.move_up, MemoriaCfg, .dst = before, .src = after, .bytes = bytes);
+            put_run_moved(put, at, sum, whole, 0);
         }
-        if ((away != 0u) && (put->way == 0u))
-        {
-            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = after, .src = before, .bytes = bytes);
-        }
-        away -= (put->way != 0u) ? (segment->out - segment->in) : 0u;
     }
-    skeleton->count.keys = whole - ((put->way != 0u) ? 0u : gone);
-    Reddo2dAnimation *const animation = &skeleton->animations[put->edit->animation];
+    for (unsigned int left = put->segments_count; left > 0u; left -= 1u)
+    {
+        const unsigned int at = left - 1u;
+        const int grows = (sum != 0u) && (sum < REDDO2D_KEY_GROUPS);
+        if ((sum != 0u) && (grows != (put->way != 0u)))
+        {
+            put_run_moved(put, at, sum, whole, 1);
+        }
+        sum -= put->segments[at].in - put->segments[at].out;
+    }
+    const unsigned int more = (put->way != 0u) ? (0u - added) : added;
+    skeleton->count.keys += more;
     // the keys of the animations lie in the table in the order of the animations
     for (unsigned int at = put->edit->animation + 1u; at < skeleton->count.animations; at += 1u)
     {
         Reddo2dAnimation *const later = &skeleton->animations[at];
-        // the place wraps below 0 as unsigned, and it wraps back with the sum
-        later->first_key += (later->keys == 0u) ? 0u : ((put->way != 0u) ? gone : (0u - gone));
+        later->first_key += (later->keys == 0u) ? 0u : more;
     }
-    animation->keys += (put->way != 0u) ? gone : (0u - gone);
+    Reddo2dAnimation *const animation = &skeleton->animations[put->edit->animation];
+    animation->keys += more;
     // an animation with no key has its first key at 0, as the read leaves it
     animation->first_key = (animation->keys != 0u) ? put->edit->first_key : 0u;
+}
+
+// Whether the tables of the skeleton have room for the edit: 1, or 0
+static int put_fits(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetEdit *edit, const EditPut *put)
+{
+    unsigned int added = 0u;
+    for (unsigned int at = 0u; at < put->segments_count; at += 1u)
+    {
+        // the sums wrap below 0 as unsigned, and a count plus a sum wraps back
+        added += put->segments[at].in - put->segments[at].out;
+    }
+    return ((skeleton->count.keys + added) <= skeleton->room.keys) &&
+           (edit->numbers.count <= (skeleton->room.numbers - skeleton->count.numbers)) &&
+           (platform_text_size(&edit->strings) <= (skeleton->room.strings - skeleton->count.strings));
+}
+
+// The numbers and the strings of the new keys put after those of the skeleton, or taken off its end. 1, or 0 where the
+// pool cannot read them
+static int put_ends(const EditPut *put)
+{
+    Reddo2dSkeleton *const skeleton = put->skeleton;
+    // the room of each table is an unsigned int, and the edit fits it
+    const unsigned int numbers = (unsigned int)put->edit->numbers.count;
+    const unsigned int strings = (unsigned int)platform_text_size(&put->edit->strings);
+    if (put->way != 0u)
+    {
+        skeleton->count.numbers -= numbers;
+        skeleton->count.strings -= strings;
+        return 1;
+    }
+    int whole = (strings == 0u) ||
+                platform_text_read(&put->edit->strings, 0ULL, skeleton->strings + skeleton->count.strings, strings);
+    for (unsigned int at = 0u; whole && (at < numbers); at += 1u)
+    {
+        whole = platform_array_read(&put->edit->numbers, at, &skeleton->numbers[skeleton->count.numbers + at]);
+    }
+    skeleton->count.numbers += numbers;
+    skeleton->count.strings += strings;
+    return whole;
 }
 
 // The records of the segments put into the table: 1, or 0 where the pool cannot read them
@@ -278,23 +341,24 @@ int reddo2d_dopesheet_edit_applied(const Reddo2dDopesheetEditCfg *args)
     const unsigned int count = (unsigned int)edit->runs.count;
     DopesheetShift *const shifts =
         g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(DopesheetShift), args->owner);
-    int whole = (runs != NULL) && (segments != NULL) && (turns != NULL) && (shifts != NULL);
+    const EditPut put = {.skeleton = args->skeleton,
+                         .edit = edit,
+                         .shifts = shifts,
+                         .runs = count,
+                         .segments = segments,
+                         .segments_count = (unsigned int)edit->segments.count,
+                         .turns = turns,
+                         .turns_count = (unsigned int)edit->turns.count,
+                         .way = (args->back != 0) ? 1u : 0u};
+    int whole = (runs != NULL) && (segments != NULL) && (turns != NULL) && (shifts != NULL) &&
+                ((args->back != 0) || put_fits(args->skeleton, edit, &put));
     if (whole)
     {
         put_shifts(runs, count, args->back, shifts);
-        const EditPut put = {.skeleton = args->skeleton,
-                             .edit = edit,
-                             .shifts = shifts,
-                             .runs = count,
-                             .segments = segments,
-                             .segments_count = (unsigned int)edit->segments.count,
-                             .turns = turns,
-                             .turns_count = (unsigned int)edit->turns.count,
-                             .way = (args->back != 0) ? 1u : 0u};
         put_tables(&put);
         put_keys(&put);
         put_keys_moved(&put);
-        whole = put_segments(&put);
+        whole = put_segments(&put) && put_ends(&put);
         Reddo2dAnimation *const animation = &args->skeleton->animations[edit->animation];
         double last = 0.0;
         for (unsigned int at = 0u; at < animation->keys; at += 1u)
