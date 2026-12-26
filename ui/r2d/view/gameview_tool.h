@@ -11,6 +11,7 @@
 #define R2D_GAMEVIEW_TOOL_H
 #include "../../../includes/window/work.h"
 #include "../game/game_editor.h"
+#include "../game/game_scene.h"
 
 typedef struct GameviewToolCfg GameviewToolCfg;
 

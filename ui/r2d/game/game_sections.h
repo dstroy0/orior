@@ -7,6 +7,7 @@
 #ifndef R2D_GAME_SECTIONS_H
 #define R2D_GAME_SECTIONS_H
 #include "game_editor.h"
+#include "game_hierarchy.h"
 
 // a section: its kind, the place of its first row, and the text of its head with its bytes
 typedef struct

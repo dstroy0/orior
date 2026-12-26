@@ -44,6 +44,7 @@
 #include "r2d_started.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
+#include "skeleton/skeleton_editor_keys.h"
 #include "view/gameview.h"
 #include "view/gameview_play.h"
 #include "view/projectview.h"

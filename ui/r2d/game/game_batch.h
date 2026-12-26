@@ -9,6 +9,22 @@
 #include "game_editor.h"
 #include "game_lens.h"
 
+// The light batches of the frame in the game editor, inside the editor alone (game_editor.h). A batch is
+// a run of layers of the room with the same lamps and the same casters, as Unity shows its batches. Each batch gives a
+// row, then a row for each lamp that lights it. The row of a lamp holds the kind of its light, and the counts of its
+// tiles and of its edges (game_editor.c)
+
+typedef struct GameBatchCfg GameBatchCfg;
+
+struct GameBatchCfg
+{
+    Reddo2dRunner *runner;
+    unsigned int index;
+    R2dGameEditorRow *row_out;
+    R2dGameEditorShown *shown_out;
+    const GameLens *lens;
+};
+
 // A row: its kind, a R2D_GAME_EDITOR_ROW_* kind, and its batch. For a lamp, its place among the lamps of the surface,
 // and its light in the game. Then the counts of its tiles and of its edges
 typedef struct

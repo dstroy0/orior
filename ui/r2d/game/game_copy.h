@@ -5,8 +5,29 @@
 // and the state machine is in game_editor.c.
 #ifndef R2D_GAME_COPY_H
 #define R2D_GAME_COPY_H
+#include "game_copy_block.h"
 #include "game_editor.h"
 #include "game_frames.h"
+#include "game_replace.h"
+
+// Cut, Copy, Paste, Duplicate and Delete of an instance, inside the game editor alone (game_editor.h). An
+// instance goes with each instance below it, as a GameObject does in the Unity editor.
+//
+// Copy keeps the lines of those instances. A paste and a duplicate put them after the last instance of the file, and
+// thus they are the last children of their parent. Each command that writes text is one step of the undo
+// (game_editor.c)
+
+typedef struct GameCopyCfg GameCopyCfg;
+
+struct GameCopyCfg
+{
+    const Reddo2dGame *game;
+    const char *key;
+    const char *name;
+    unsigned int index;
+    unsigned int *kind_out;
+    unsigned int *index_out;
+};
 
 #define GAME_COPY_COMMANDS 7u
 

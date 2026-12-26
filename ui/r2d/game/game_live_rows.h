@@ -8,6 +8,21 @@
 #define R2D_GAME_LIVE_ROWS_H
 #include "game_editor.h"
 
+// The rows of an instance in the Inspector while the game plays, inside the game editor alone
+// (game_editor.c). Each row has the value of the instance in the world. An edit goes to the world, and the text of
+// the game does not change (game_editor.c)
+
+typedef struct GameLiveRowsCfg GameLiveRowsCfg;
+
+struct GameLiveRowsCfg
+{
+    unsigned int index;
+    unsigned int row;
+    R2dGameEditorRow *row_out;
+    const char *field;
+    unsigned int field_length;
+};
+
 // the rows before the keys: the object, x and y
 #define LIVE_PLACES 3u
 

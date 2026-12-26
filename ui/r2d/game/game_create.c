@@ -27,6 +27,7 @@
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
 #include "game_frames.h"
+#include "game_hierarchy.h"
 #include "game_inspector.h"
 #include "game_nest_line.h"
 #include "memoria_operor/memoria_operor.h"

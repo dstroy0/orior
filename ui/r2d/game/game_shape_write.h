@@ -5,6 +5,7 @@
 #ifndef R2D_GAME_SHAPE_WRITE_H
 #define R2D_GAME_SHAPE_WRITE_H
 #include "game_editor.h"
+#include "game_shape.h"
 
 // The place `place_x`, `place_y` in whole pixels of the game, moved by `x`, `y` pixels of the frame through the lens
 // `lens`. The new place goes over the third and the fourth word of the line `line` at `at` of the view `key`, with

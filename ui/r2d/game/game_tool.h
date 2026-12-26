@@ -6,6 +6,8 @@
 #ifndef R2D_GAME_TOOL_H
 #define R2D_GAME_TOOL_H
 #include "game_editor.h"
+#include "game_pose.h"
+#include "game_scene.h"
 
 // the place `x`, `y` of the room on the frame into `out`
 void game_tool_framed(const GameToolCfg *args, double x, double y, int out[2]);

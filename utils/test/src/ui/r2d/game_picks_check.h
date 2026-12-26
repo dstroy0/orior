@@ -17,6 +17,7 @@
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
+#include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

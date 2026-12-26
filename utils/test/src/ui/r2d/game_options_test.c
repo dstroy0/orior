@@ -10,6 +10,7 @@
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/view/gameview.h"

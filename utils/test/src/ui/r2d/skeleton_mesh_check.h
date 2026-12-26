@@ -10,6 +10,10 @@
 #include "../../../../../includes/program/command_line/command_line.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_editor_bone.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_editor_keys.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_editor_mesh.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_editor_tree.h"
 #include "../cli/cli_check.h"
 
 void r2d_said(const R2dCfg *args)

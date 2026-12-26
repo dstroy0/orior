@@ -10,6 +10,8 @@
 #include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/game/game_live.h"
+#include "../../../../../ui/r2d/game/game_scene.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"

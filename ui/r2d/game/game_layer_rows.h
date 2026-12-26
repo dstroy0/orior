@@ -8,6 +8,25 @@
 #define R2D_GAME_LAYER_ROWS_H
 #include "game_editor.h"
 
+// The rows of the layers of the map of the room in the inspector of the game editor, which
+// game_editor.c alone reaches (game_editor.c). Each layer shows its offset, its parallax, its opacity, whether
+// it is visible, and its tint, as the file of the map gives them. A write goes into the view of the map as one step of
+// the undo
+
+typedef struct GameLayerRowsCfg GameLayerRowsCfg;
+
+struct GameLayerRowsCfg
+{
+    const Reddo2dPlay *play_read;
+    unsigned int room;
+    unsigned int layer;
+    unsigned int first;
+    unsigned int index;
+    R2dGameEditorRow *row_out;
+    const char *field;
+    unsigned int field_length;
+};
+
 // a key and its value as a write puts them, with quotes or an equals sign, and the 0 at the end
 #define GAME_LAYER_ROWS_PUT_BYTES (R2D_GAME_EDITOR_VALUE_BYTES + 64u)
 

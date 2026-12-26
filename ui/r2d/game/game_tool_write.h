@@ -5,6 +5,8 @@
 #ifndef R2D_GAME_TOOL_WRITE_H
 #define R2D_GAME_TOOL_WRITE_H
 #include "game_editor.h"
+#include "game_replace.h"
+#include "game_scene.h"
 
 // the bytes of the tail of an `instance` line at most, from its place across to its end. A longer line takes no drag
 #define TOOL_LINE_BYTES 1024u

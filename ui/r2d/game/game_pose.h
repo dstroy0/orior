@@ -7,6 +7,44 @@
 #define R2D_GAME_POSE_H
 #include "game_editor.h"
 
+// Where an instance is in the room, in doubles, for the gizmos and the drags of the Scene (game_editor.h). A
+// turn goes counterclockwise, and y goes down (game_editor.c)
+
+typedef struct GamePoseCfg GamePoseCfg;
+
+// the degrees of a radian, and those of a half turn
+#define GAME_POSE_DEGREES (180.0 / ARITH_PI)
+#define GAME_POSE_HALF 180.0
+
+// The instance that a gizmo is at. First its place in pixels of the room, its two scales, and its turn in degrees with
+// the cosine and the sine. Then its skew in degrees, with the cosine and the sine of the turn of its way down. That
+// skew comes from a parent with two sizes of scale (transform.h).
+//
+// Then the middle of the gizmo in pixels of the room. Then the box of its sprite from its origin, in its own pixels:
+// the left, the top, the right and the bottom. Last, whether the sprite has a box
+typedef struct
+{
+    double place[2];
+    double scale[2];
+    double angle;
+    double cosine;
+    double sine;
+    double shear;
+    double rise_cosine;
+    double rise_sine;
+    double middle[2];
+    double box[4];
+    int boxed;
+} GamePose;
+
+struct GamePoseCfg
+{
+    const Reddo2dRunner *runner;
+    unsigned int index;
+    int center;
+    GamePose *pose_out;
+};
+
 // a value of the game in 16.16 as a double
 double game_pose_value(long long value);
 

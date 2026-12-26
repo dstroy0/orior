@@ -17,6 +17,11 @@
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/tree_rows.h"
 #include "../skeleton/skeleton_editor.h"
+#include "../skeleton/skeleton_editor_bone.h"
+#include "../skeleton/skeleton_editor_keys.h"
+#include "../skeleton/skeleton_editor_mesh.h"
+#include "../skeleton/skeleton_editor_pane.h"
+#include "../skeleton/skeleton_editor_tree.h"
 #include "../skeleton/skeleton_size.h"
 
 _Static_assert(R2D_SKELETONVIEW_FIELDS == R2D_SKELETON_FIELDS, "the view has a part for each field of the bar");

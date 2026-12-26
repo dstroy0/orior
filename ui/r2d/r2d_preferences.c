@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_preferences.c: Preferences of r2d, its window and the settings that it applies
 #include "r2d_parts.h"
+#include "skeleton/skeleton_editor_keys.h"
 
 // Preferences of r2d, the window that tab opens (ui/gui/src/preferences_view.c). Its rows come from
 // the menu of settings in the catalog of r2d, and its settings are those of orior's folder. The settings under `spine`

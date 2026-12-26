@@ -8,6 +8,26 @@
 #define R2D_GAME_CREATE_H
 #include "game_editor.h"
 #include "game_frames.h"
+#include "game_nest_line.h"
+
+// The commands of the menus GameObject and Component, inside the game editor alone (game_editor.h). The
+// names and the defaults are those of the Unity editor. Each command writes its statements into the text of the view,
+// and one undo takes them back (game_editor.c)
+
+typedef struct GameCreateCfg GameCreateCfg;
+
+struct GameCreateCfg
+{
+    const Reddo2dGame *game;
+    const char *key;
+    const char *name;
+    unsigned int selected;
+    unsigned int adopter;
+    long long place_x;
+    long long place_y;
+    unsigned int *kind_out;
+    unsigned int *index_out;
+};
 
 #define GAME_CREATE_CHILD 1u
 

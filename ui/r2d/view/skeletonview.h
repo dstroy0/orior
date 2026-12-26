@@ -54,6 +54,7 @@
 #define R2D_SKELETONVIEW_H
 #include "../../../includes/window/input_event.h"
 #include "../../../includes/window/work.h"
+#include "../skeleton/skeleton_shown.h"
 #include "viewpanels.h"
 
 // The sizes in unscaled pixels: the toolbar's height, the padding, and the gap between two words. Then the reach of a

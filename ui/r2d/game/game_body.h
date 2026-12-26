@@ -9,6 +9,24 @@
 #define R2D_GAME_BODY_H
 #include "game_editor.h"
 
+// The bodies of the physics of the room in the game editor, inside the editor alone (game_editor.h). Each
+// instance with a mask gives its box. Each ragdoll at the pose of its instance gives the bone of each point with a
+// parent. A joint with a limit then gives its bone at the low end and at the high end of its range. The read keeps them
+// in the space of the room, and the frame takes them through its lens (game_editor.c)
+
+typedef struct GameBodyCfg GameBodyCfg;
+
+struct GameBodyCfg
+{
+    Reddo2dWorld *world;
+    int live;
+    embed_i32 share;
+    GameLens lens;
+    unsigned int index;
+    R2dGameEditorBody *body_out;
+    R2dGameEditorShown *shown_out;
+};
+
 // the most bodies: a box for each instance, then a bone and two limits for each point of each ragdoll
 #define GAME_BODY_MOST (REDDO2D_INSTANCES + (REDDO2D_RAGDOLLS * PHYSICS_POINTS * 3u))
 

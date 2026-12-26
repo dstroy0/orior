@@ -12,6 +12,7 @@
 #include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/r2d_project.h"

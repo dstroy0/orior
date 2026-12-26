@@ -6,6 +6,30 @@
 #define R2D_GAME_TEXTS_H
 #include "game_editor.h"
 
+// The texts of the files of a game that the game editor gives to its play, inside the editor alone
+// (game_editor.h). A file with an open view reads from the text of the view, and any other file reads from its disk.
+// The editor keeps the serial of the view of each file that the play read. A change of one of them reads the game
+// again (game_editor.c)
+
+typedef struct GameTextsCfg GameTextsCfg;
+
+// the bytes of the key of a view: the head of a key and a path from the top of the tree
+#define GAME_TEXTS_KEY_BYTES (PATH_MAX_LEN + 16u)
+
+// the rows and the columns of a view that the editor opens, before the window gives it the size of its pane
+#define GAME_TEXTS_VIEW_ROWS 48u
+#define GAME_TEXTS_VIEW_COLUMNS 160u
+
+struct GameTextsCfg
+{
+    const char *key;
+    const char *path;
+    const char *root;
+    const char *refused;
+    const Reddo2dPlay *play_read;
+    char *key_out;
+};
+
 // The serial of the view of each text file of a play. These are each atlas, each map, each tileset of each map, and
 // the file of a refusal
 typedef struct

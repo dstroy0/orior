@@ -9,6 +9,7 @@
 #include "../../../includes/program/command_line/commands.h"
 #include "../../../includes/window/input_event.h"
 #include "../game/game_editor.h"
+#include "../game/game_scene.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // what a press on the frame does until its release: nothing, a move of the room, or a zoom

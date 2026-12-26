@@ -29,6 +29,7 @@
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/r2d_icons.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_editor_keys.h"
 #include "../../../../../ui/r2d/view/gameview_play.h"
 #include "../cli/cli_check.h"
 #include "../gui/test_clock.h"

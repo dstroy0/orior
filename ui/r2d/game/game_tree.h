@@ -6,6 +6,7 @@
 #ifndef R2D_GAME_TREE_H
 #define R2D_GAME_TREE_H
 #include "game_editor.h"
+#include "game_hierarchy.h"
 
 #define GAME_TREE_STATES 7u
 

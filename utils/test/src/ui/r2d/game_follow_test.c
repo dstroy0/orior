@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_follow_test.c: Frame Selected and Lock View to Selected over the selection. The camera of the Scene stands at
 // the middle of the box round the selected instances. It follows them through the changes of the text
+#include "../../../../../ui/r2d/game/game_camera.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "game_picks_check.h"
 

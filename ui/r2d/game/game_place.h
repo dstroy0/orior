@@ -8,6 +8,32 @@
 #define R2D_GAME_PLACE_H
 #include "game_editor.h"
 
+// The scale and the turn of an instance in the game editor, inside the editor alone (game_editor.h). The
+// light, the shape and the caster of an object have their own places. Those places go to the room through the scale of
+// the instance and then through its turn. A drag of the pointer goes the way back (game_editor.c)
+
+typedef struct GamePlaceCfg GamePlaceCfg;
+
+// The matrix of an instance in the room. A place of its own across goes to the room by the numbers 0 and 2,
+// and a place down goes by the numbers 1 and 3
+typedef struct
+{
+    double way[4];
+} GamePlace;
+
+struct GamePlaceCfg
+{
+    const Reddo2dTransform *frame;
+    GamePlace *place_out;
+    const GamePlace *place;
+    embed_i32 own_x;
+    embed_i32 own_y;
+    long long *way_out;
+    int x;
+    int y;
+    int *pixels_out;
+};
+
 // the matrix of the Transform `frame` of the room into `place_out`, from its scales, its turn and its skew
 void game_place_of(const GamePlaceCfg *args);
 

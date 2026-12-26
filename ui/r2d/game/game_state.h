@@ -7,6 +7,8 @@
 #define R2D_GAME_STATE_H
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "game_editor.h"
+#include "game_hierarchy.h"
+#include "game_scene.h"
 
 #define STATE_SNAP "snap"
 

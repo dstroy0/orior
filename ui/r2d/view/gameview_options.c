@@ -11,6 +11,7 @@
 #include "../../../includes/text/messages/messages.h"
 #include "../../../includes/window/icons.h"
 #include "../game/game_editor.h"
+#include "../game/game_hierarchy.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the width of the count of the hidden rows, of a row of the panel and of the end of an isolation, in unscaled pixels

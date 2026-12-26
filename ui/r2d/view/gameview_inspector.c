@@ -5,6 +5,7 @@
 #include "gameview_inspector.h"
 #include "../../../includes/window/tree_rows.h"
 #include "../game/game_editor.h"
+#include "../game/game_hierarchy.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "gameview.h"
 

@@ -8,6 +8,20 @@
 #define R2D_GAME_FRAME_H
 #include "game_editor.h"
 
+// The frame of the room in the game editor, inside the editor alone (game_editor.h). The frame is a
+// raster apart from the view of the runner. The runner composes only the dirty tiles of its view, and the texts of the
+// game are no part of that view. Thus the frame takes the box of those tiles, and the texts go over that box alone
+// (game_editor.c)
+
+typedef struct GameFrameCfg GameFrameCfg;
+
+struct GameFrameCfg
+{
+    Reddo2dRunner *runner;
+    unsigned int shrink;
+    const Reddo2dSceneHidden *hidden;
+};
+
 // A raster of the frame, and the pixels that its cell has the room for
 typedef struct
 {

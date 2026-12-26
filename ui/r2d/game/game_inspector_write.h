@@ -7,6 +7,53 @@
 #define R2D_GAME_INSPECTOR_WRITE_H
 #include "game_editor.h"
 
+// A row of the inspector with its places in the text, and the write of an edit into its line.
+// The inspector alone uses it (game_editor.h, game_editor.c)
+
+typedef struct GameInspectorWriteCfg GameInspectorWriteCfg;
+
+// a key and its value, a gap before each, the quotes of the value and the 0 at the end
+#define GAME_INSPECTOR_ENTRY_BYTES (R2D_GAME_EDITOR_VALUE_BYTES + 64u)
+
+// A row of the inspector and the places in the text that its write needs. First the row as the window shows it. Then
+// the place of its line, the place of its value and the place past it, each with its quotes. Then the place of its key
+// and the place after the last word of its line.
+//
+// Then 1 for a head statement that no line gives: its write adds its line after the line of the statement `game`. Last
+// come the kind of its section (game_editor.h) and its place among the keys of its line
+typedef struct
+{
+    R2dGameEditorRow shown;
+    unsigned int line_at;
+    unsigned int at;
+    unsigned int past;
+    unsigned int from;
+    unsigned int end;
+    unsigned int added;
+    unsigned int kind;
+    unsigned int word;
+} GameInspectorRow;
+
+struct GameInspectorWriteCfg
+{
+    const char *text;
+    unsigned long long length;
+    unsigned int at;
+    const Reddo2dGameKey *keys;
+    unsigned int count;
+    unsigned int word;
+    unsigned int end;
+    GameInspectorRow *row_out;
+    const GameInspectorRow *row;
+    const char *line;
+    const char *field;
+    unsigned int field_length;
+    VerbaLinea *put;
+    unsigned long long *from_out;
+    unsigned long long *to_out;
+    const char *key;
+};
+
 // The place after the last word of a line, whose words are the `count` keys at `keys` of the `length` bytes at `text`.
 // It is the place `at` of the line where the line gives none
 unsigned int game_inspector_last(const GameInspectorWriteCfg *args);

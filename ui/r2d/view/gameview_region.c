@@ -5,6 +5,7 @@
 #include "gameview_region.h"
 
 #include "../game/game_editor.h"
+#include "../game/game_scene.h"
 
 // the four lines round `corner` over the frame at `place`, in `color`
 static void region_lines_draw(const WorkCfg *args, Rect place, int corner[4][2], Color color)

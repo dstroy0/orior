@@ -6,6 +6,7 @@
 #ifndef R2D_GAME_PICKS_H
 #define R2D_GAME_PICKS_H
 #include "game_editor.h"
+#include "game_hierarchy.h"
 #include "game_tree.h"
 
 #define PICKS_COMMANDS 4u

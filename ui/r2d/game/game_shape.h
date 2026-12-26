@@ -7,6 +7,37 @@
 #ifndef R2D_GAME_SHAPE_H
 #define R2D_GAME_SHAPE_H
 #include "game_editor.h"
+#include "game_place.h"
+
+// The shapes of the game editor, inside the editor alone (game_editor.h). A selection has a shape where
+// its object has a freeform or a mesh light with points on lines of their own. A caster with the shape_editor source
+// is a shape too. The points of the light come first, then the points of the caster.
+//
+// A point lies at its own place from the place of its light or its instance, through the scale and the turn of the
+// instance. Each change goes to the view as a replace, and the view takes it as a step of the undo (game_editor.c)
+
+typedef struct GameShapeCfg GameShapeCfg;
+
+struct GameShapeCfg
+{
+    const Reddo2dGame *game;
+    GameLens lens;
+    unsigned int selected;
+    const char *key;
+    unsigned int index;
+    int x;
+    int y;
+    const char *name;
+    R2dGameEditorPoint *point_out;
+    R2dGameEditorShown *shown_out;
+    unsigned int *at_out;
+    unsigned int *line_out;
+    unsigned int at;
+    unsigned int line;
+    long long place_x;
+    long long place_y;
+    unsigned int drag;
+};
 
 // The shapes of the selection. First the first point and the count of the points of its light, and whether the light
 // is a mesh. Then the first point and the count of the points of its caster. Then the place of its light and of its

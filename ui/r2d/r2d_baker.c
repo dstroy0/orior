@@ -3,6 +3,8 @@
 // r2d_baker.c: the bake of the sheet of the skeleton and the pacer of the window, as jobs on the workers of the job
 // ring
 #include "r2d_parts.h"
+#include "skeleton/skeleton_editor_keys.h"
+#include "skeleton/skeleton_editor_tree.h"
 
 // the bit of the setting `Backface culling` in the word `looks`, over the way of an image that no art has
 #define R2D_LOOK_CULLED 4u

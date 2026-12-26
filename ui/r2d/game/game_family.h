@@ -6,6 +6,28 @@
 #ifndef R2D_GAME_FAMILY_H
 #define R2D_GAME_FAMILY_H
 #include "game_editor.h"
+#include "game_nest_line.h"
+
+// One change of the lines of some instances, inside the game editor alone (game_editor.h). They are an
+// instance and its children, or those with a mark. The view takes all of the lines as one step of the undo
+// (game_editor.c)
+
+typedef struct GameFamilyCfg GameFamilyCfg;
+
+// The changes of the line of the instance `at` into `edit_out`, which comes with none. 1, or 0 where they do not go,
+// and then no line changes
+typedef int (*GameFamilyEdit)(const void *context, unsigned int at, GameNestEdit *edit_out);
+
+struct GameFamilyCfg
+{
+    const Reddo2dGame *game;
+    const char *key;
+    unsigned int index;
+    GameFamilyEdit edited;
+    const void *context;
+    const unsigned char *marks;
+    unsigned int drag;
+};
 
 // The lines of the instance `index` of `game` and of each of its children written with the changes that `edited` gives,
 // in the text of the view `key`. With `marks`, the lines are those of each instance whose byte there is not 0. `drag`

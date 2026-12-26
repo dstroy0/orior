@@ -8,6 +8,29 @@
 #define R2D_GAME_INSPECTOR_GROUP_H
 #include "game_editor.h"
 
+// The rows of the inspector for a selection of more than one instance, inside the inspector
+// alone (game_editor.h). The rows are those of the active instance, as in the Unity editor. A row is `mixed` where
+// its value differs between the selected ones. An edit of a row goes to each of them (game_editor.c).
+//
+// The kinds here are the first three of game_editor.h: the instance, its object and its light
+
+typedef struct GameInspectorGroupCfg GameInspectorGroupCfg;
+
+struct GameInspectorGroupCfg
+{
+    const Reddo2dGame *game;
+    unsigned int index;
+    const char *text;
+    unsigned long long length;
+    unsigned int kind;
+    unsigned int word;
+    const char *key;
+    const char *field;
+    unsigned int field_length;
+    int states;
+    int active;
+};
+
 // the light of the object of the instance `at`, REDDO2D_NONE for none
 unsigned int game_group_lamp(const Reddo2dGame *game, unsigned int at);
 

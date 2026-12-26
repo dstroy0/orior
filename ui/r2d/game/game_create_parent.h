@@ -7,6 +7,22 @@
 #ifndef R2D_GAME_CREATE_PARENT_H
 #define R2D_GAME_CREATE_PARENT_H
 #include "game_editor.h"
+#include "game_replace.h"
+
+// Create Empty Parent of the menu GameObject (game_editor.h). A new object with nothing on it
+// gets an instance, and the tops of the selection (r2d_game_picks_tops) go below it. The new instance stands at the
+// mean of their places, below the parent that they had. Each of them stays where it is in the room
+
+typedef struct GameCreateParentCfg GameCreateParentCfg;
+
+struct GameCreateParentCfg
+{
+    const Reddo2dGame *game;
+    const char *key;
+    const char *object;
+    unsigned int index;
+    unsigned int *index_out;
+};
 
 // The write: its call, the first top and the last one, and their count. Then the place of the new parent and its name.
 // Last, the cell of the text, its size, and the replace

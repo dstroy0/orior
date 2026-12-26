@@ -5,6 +5,7 @@
 #ifndef R2D_GAME_SNAP_H
 #define R2D_GAME_SNAP_H
 #include "game_editor.h"
+#include "game_scene.h"
 
 // The place of the command `name` in the table of the commands, R2D_SNAP_COMMANDS for none
 unsigned int game_snap_command(const GameSnapCfg *args);

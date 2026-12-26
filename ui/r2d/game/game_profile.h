@@ -8,6 +8,21 @@
 #define R2D_GAME_PROFILE_H
 #include "game_editor.h"
 
+// The 2D profiler of the game editor, inside the editor alone (game_editor.h). While it is open and the
+// game plays (game_editor.h), each frame gives the times of its steps and its
+// counts (Reddo2dProfile of runner.h). The profiler keeps the last R2D_GAME_EDITOR_SAMPLES frames (game_editor.c)
+
+typedef struct GameProfileCfg GameProfileCfg;
+
+struct GameProfileCfg
+{
+    Reddo2dRunner *runner;
+    unsigned int index;
+    R2dGameEditorRow *row_out;
+    R2dGameEditorShown *shown_out;
+    int on;
+};
+
 // the bytes of a time or a count as text: 20 digits at most, the point, two more digits and the 0 at the end
 #define GAME_PROFILE_NUMBER_BYTES 24u
 

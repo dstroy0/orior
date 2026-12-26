@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_menus.c: the menu bar of r2d and its open menus
+#include "game/game_camera.h"
 #include "r2d_parts.h"
 
 // The menu bar of r2d, on the thread of the window. It is the menu bar of tab (ui/gui/src/menubar.h) over
