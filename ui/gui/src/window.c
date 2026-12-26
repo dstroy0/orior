@@ -102,6 +102,7 @@
 #include "gui_hits.h"
 #include "gui_icons.h"
 #include "gui_preferences.h"
+#include "gui_scroll.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -374,8 +375,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(plugins_font.load, PluginsFontCfg, .programs_out = fonts, .count_out = &font_count);
     (void)EMBED_CALL(glyphs_pen.put, GlyphsPenCfg, .programs = fonts, .count = font_count, .tag = "", .pen = 100u);
     // no thumb's drag waits for a frame, and the first frame the view passes on sets where the scroll is
-    args->window->scroll_drag_top = ~0ULL;
-    args->window->scroll_top_sent = ~0ULL;
+    gui_scroll.begin();
     args->window->display_width = args->display_width;
     args->window->display_height = args->display_height;
     // the lights placed over the largest monitor, once: a size of the window moves no light
@@ -740,29 +740,6 @@ static void window_scroll_units(const GuiWindowCtx *args)
     *args->cell_out = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
 }
 
-// The scroll put where the frame the view passed on is, where the view moved on its own. A key, find or the map moved
-// its top line or its first cell column. The scroll stays there, on a whole line and a whole cell
-EMBED_INLINE void window_scroll_adopt(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    if ((frame == NULL) || ((frame->top == window->scroll_top_sent) && (frame->left == window->scroll_left_sent)))
-    {
-        return;
-    }
-    int line = 0;
-    float cell = 0.0f;
-    EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
-    window->scroll_down = (double)frame->top * (double)line;
-    window->scroll_down_to = window->scroll_down;
-    window->scroll_across = (double)frame->left * (double)cell;
-    window->scroll_across_to = window->scroll_across;
-    window->scroll_top_sent = frame->top;
-    window->scroll_left_sent = frame->left;
-    window->scroll_moving = 0;
-    EMBED_CALL(gui_editor_set.scroll, GuiEditorSetCfg, .scroll_y = 0, .scroll_x = 0.0f);
-}
-
 // The displayed view's frame and map taken anew in place of those it gave back, and its names table's count read.
 // Then the displayed pane's data where the view's change reaches it. `edited` is 1 where the text changed, which the
 // map's lines show no more. A take where the view only scrolled, `on` 1, marks the scroll's part of the frame changed.
@@ -915,7 +892,7 @@ static void window_view_take(const GuiWindowCtx *args)
         window->view_displayed = displayed;
         window->map_known = 0;
         // the scroll takes the place the other file's view is at
-        window->scroll_top_sent = ~0ULL;
+        gui_scroll.stale();
         EMBED_CALL(gui_minimap.clear, GuiMinimapCfg);
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -966,7 +943,10 @@ static void window_view_take(const GuiWindowCtx *args)
     window->recolored = recolored;
     // the map's lines follow the view: a frame that moved the map's first row takes the lines it now is for
     EMBED_CALL(window_map_span, GuiWindowCtx, .window = window);
-    EMBED_CALL(window_scroll_adopt, GuiWindowCtx, .window = window);
+    int line = 0;
+    float cell = 0.0f;
+    EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
+    EMBED_CALL(gui_scroll.adopt, GuiScrollCfg, .line = line, .cell = cell);
     // Every frame the view answers shows the caret through the input rest. Its blink begins after the rest, and the
     // caret stays on display while the keys go.
     window->caret_blink_start_ms = clock_milliseconds() + GUI_CARET_INPUT_REST_MS;
@@ -1023,166 +1003,52 @@ EMBED_INLINE void window_scroll_damage(const GuiWindowCtx *args)
     EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = frame->map);
 }
 
-// The scroll sent toward `down` and `across` pixels. Across stays inside the grid, from its first cell column to where
-// the widest line's last columns fill the view. Down has no bound here: the view stops the rows at the text's ends.
-// With `on` 0 the scroll is there at the next frame, with no ease
+// The scroll sent toward `down` and `across` pixels, with the part of the frame it changes. `on` 1 eases it there
 static void window_scroll_to(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     int line = 0;
     float cell = 0.0f;
     EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
-    const unsigned long long widest = (frame != NULL) ? frame->widest : 0ULL;
-    const double max_across = (widest > window->columns) ? ((double)(widest - window->columns) * (double)cell) : 0.0;
-    window->scroll_down_to = args->down;
-    // a scroll that the code asks for ends a flick, and the wheel gives the next flick its speed after this call
-    window->flick_down = 0.0;
-    const double below_max = (args->across > max_across) ? max_across : args->across;
-    window->scroll_across_to = (args->across < 0.0) ? 0.0 : below_max;
-    if (!args->on)
-    {
-        window->scroll_down = window->scroll_down_to;
-        window->scroll_across = window->scroll_across_to;
-    }
-    if (!window->scroll_moving)
-    {
-        window->scroll_stepped_ms = clock_milliseconds();
-    }
-    window->scroll_moving = 1;
+    EMBED_CALL(gui_scroll.to, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns, .on = args->on,
+               .down = args->down, .across = args->across);
     EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
 }
 
-// One step of the autoscroll at a frame. The pointer's distance from the press point, down and across apart, past
-// GUI_AUTOSCROLL_REST_PIXELS, sets the speed each way: GUI_AUTOSCROLL_PIXELS_A_SECOND for each pixel. The scroll goes
-// toward the side of the press point the pointer is on, by the time since the last step. The scroll's own step eases
-// it there and sends the rows crossed. An autoscroll with no editor ends
-EMBED_INLINE void window_autoscroll_step(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (!window->autoscroll)
-    {
-        return;
-    }
-    if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
-    {
-        window->autoscroll = 0;
-        return;
-    }
-    const unsigned long long now_ms = clock_milliseconds();
-    const unsigned long long since_ms = now_ms - window->autoscroll_stepped_ms;
-    window->autoscroll_stepped_ms = now_ms;
-    const int past_down =
-        EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = window->autoscroll_pointer_y - window->autoscroll_y);
-    const int past_across =
-        EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = window->autoscroll_pointer_x - window->autoscroll_x);
-    if ((past_down == 0) && (past_across == 0))
-    {
-        return;
-    }
-    const double seconds = (double)since_ms / 1000.0;
-    const double down = window->scroll_down_to + ((double)past_down * GUI_AUTOSCROLL_PIXELS_A_SECOND * seconds);
-    const double across = window->scroll_across_to + ((double)past_across * GUI_AUTOSCROLL_PIXELS_A_SECOND * seconds);
-    EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1, .down = (down < 0.0) ? 0.0 : down,
-               .across = across);
-}
-
-// One step of the scroll at a frame. A thumb's drag puts the view at its line and cell column first. Then each way
-// moves the share of its distance the time since the last step gives. The view gets the whole rows the scroll crossed
-// down, and the cell column it is at across. The editor draws the part of a line past them. Where the view's top does
-// not move for rows sent, the text ends there, and the scroll stops on that line
+// One step of the autoscroll and of the scroll at a frame. A thumb's drag puts the view at its line first. Then the
+// scroll moves, and the window takes the view's frame anew where the view moved. The editor draws the part of a line
+// past them
 EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    if (!window->scroll_moving || (key == NULL) || (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL))
-    {
-        window->scroll_moving = 0;
-        return;
-    }
     int line = 0;
     float cell = 0.0f;
     EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
-    if ((line <= 0) || (cell <= 0.0f))
+    if (EMBED_CALL(gui_autoscroll.step, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns))
     {
-        window->scroll_moving = 0;
+        EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
+    }
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    if (!gui_scroll.state()->moving || (key == NULL) ||
+        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) || (line <= 0) || (cell <= 0.0f))
+    {
+        gui_scroll.stop();
         return;
     }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (window->scroll_drag_top != ~0ULL)
+    if (EMBED_CALL(gui_scroll.drag_send, GuiScrollCfg, .key = key))
     {
-        const ViewInput put = {.type = VIEW_SCROLL, .top = window->scroll_drag_top};
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &put, .err_msg = &err_msg);
-        window->scroll_drag_top = ~0ULL;
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);
         if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
         {
             return;
         }
     }
-    const unsigned long long now_ms = clock_milliseconds();
-    const unsigned long long since_ms = now_ms - window->scroll_stepped_ms;
-    window->scroll_stepped_ms = now_ms;
-    const double span = (double)((since_ms < WINDOW_SCROLL_STEP_MAX_MS) ? since_ms : WINDOW_SCROLL_STEP_MAX_MS);
-    // Once the wheel's turns stop for the gap, a flick moves where the scroll goes by its speed. Friction takes its
-    // speed away, and below the stop speed it ends
-    if ((window->flick_down != 0.0) && ((now_ms - window->wheel_turned_ms) > GUI_FLICK_GAP_MS))
+    unsigned long long left = 0ULL;
+    if (EMBED_CALL(gui_scroll.step, GuiScrollCfg, .key = key, .line = line, .cell = cell, .left_out = &left))
     {
-        window->scroll_down_to += window->flick_down * span;
-        window->flick_down *= arith_exp(-span / GUI_FLICK_FRICTION_MS);
-        const double size = (window->flick_down < 0.0) ? -window->flick_down : window->flick_down;
-        window->flick_down = (size < GUI_FLICK_STOP) ? 0.0 : window->flick_down;
-    }
-    // the scroll is where it goes at once while the eased scroll is off
-    const double share =
-        window->scroll_smooth ? EMBED_CALL(window_scroll_ease.share, ScrollEaseCfg, .since_ms = since_ms) : 1.0;
-    const double rows_before = arith_floor(window->scroll_down / (double)line);
-    const int down_moves = EMBED_CALL(window_scroll_ease.toward, ScrollEaseCfg, .position = &window->scroll_down,
-                                      .to = window->scroll_down_to, .share = share);
-    const int across_moves = EMBED_CALL(window_scroll_ease.toward, ScrollEaseCfg, .position = &window->scroll_across,
-                                        .to = window->scroll_across_to, .share = share);
-    // a flick that waits for the gap, or goes on, asks for the next step
-    window->scroll_moving = down_moves || across_moves || (window->flick_down != 0.0);
-    // the rows crossed are few each frame, far inside what a long long represents
-    const long long crossed = (long long)(arith_floor(window->scroll_down / (double)line) - rows_before);
-    // the cell column is not negative, the scroll across kept at 0 and more
-    const unsigned long long left = (unsigned long long)(window->scroll_across / (double)cell);
-    if (crossed != 0LL)
-    {
-        const unsigned long long top_before = editor_view_top(&(ViewAtCfg){.key = key});
-        const ViewInput rows = {.type = VIEW_WHEEL, .wheel_rows = crossed, .top = VIEW_WHEEL_UNBOUND};
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &rows, .err_msg = &err_msg);
-        if (left != window->scroll_left_sent)
-        {
-            const ViewInput slid = {.type = VIEW_SLIDE, .column = left};
-            (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &slid, .err_msg = &err_msg);
-        }
-        const unsigned long long top_after = editor_view_top(&(ViewAtCfg){.key = key});
-        window->scroll_top_sent = top_after;
-        window->scroll_left_sent = left;
-        if (top_after == top_before)
-        {
-            // the text ends this way: the scroll stops on the line it was at
-            window->scroll_down = rows_before * (double)line;
-            window->scroll_down_to = window->scroll_down;
-            window->flick_down = 0.0;
-            window->scroll_moving = across_moves;
-        }
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);
     }
-    else if (left != window->scroll_left_sent)
-    {
-        const ViewInput slid = {.type = VIEW_SLIDE, .column = left};
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &slid, .err_msg = &err_msg);
-        window->scroll_left_sent = left;
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);
-    }
-    // the part of a line and of a cell past the view's top line and first cell column, each less than one of them
-    EMBED_CALL(gui_editor_set.scroll, GuiEditorSetCfg,
-               .scroll_y =
-                   (int)(window->scroll_down - (arith_floor(window->scroll_down / (double)line) * (double)line)),
-               .scroll_x = (float)(window->scroll_across - ((double)left * (double)cell)));
+    EMBED_CALL(gui_scroll.placed, GuiScrollCfg, .line = line, .cell = cell, .left = left);
     EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
 }
 
@@ -1512,7 +1378,6 @@ static void window_tick_called(const GuiWindowCfg *args)
 {
     // the autoscroll moves the scroll first, then the editor's scroll steps once a frame, whatever turned or dragged it
     // since the last
-    EMBED_CALL(window_autoscroll_step, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_scroll_step, GuiWindowCtx, .window = args->window);
     const unsigned long long now_ms = clock_milliseconds();
     cli_save_commands_step(now_ms);
@@ -1654,7 +1519,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
     const unsigned long long deadlines[] = {
         chrome[WINDOW_CHROME_WAKE_CLAIM],
         // the editor's scroll steps at the next frame while it moves or the autoscroll runs
-        (window->scroll_moving || window->autoscroll) ? now_ms + 1ULL : 0ULL,
+        (gui_scroll.state()->moving || gui_scroll.state()->autoscroll) ? now_ms + 1ULL : 0ULL,
         chrome[WINDOW_CHROME_WAKE_SLIDE],
         chrome[WINDOW_CHROME_WAKE_GROUND],
         gui_preferences_record.state()->preferences.displayed
@@ -2991,20 +2856,9 @@ static void window_wheel(const InputHandlerCfg *args)
         const double down = sideways ? 0.0 : (double)args->input->wheel_down * notch;
         const double across =
             ((double)args->input->wheel_across + (sideways ? (double)args->input->wheel_down : 0.0)) * notch;
-        // the scroll's move ends any flick, and the turn's speed starts the next one where the flick is on
-        const double flick_before = window->flick_down;
-        EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1, .down = window->scroll_down_to + down,
-                   .across = window->scroll_across_to + across);
-        const unsigned long long now_ms = clock_milliseconds();
-        const unsigned long long gap_ms = now_ms - window->wheel_turned_ms;
-        window->wheel_turned_ms = now_ms;
-        // A turn in a run gives its speed over the time since the last turn, and the run's speed leans to it. A turn
-        // after the gap starts a run of its own, its time the gap
-        const int run = (gap_ms < GUI_FLICK_GAP_MS) && (gap_ms != 0ULL);
-        const double speed = down / (double)(run ? gap_ms : GUI_FLICK_GAP_MS);
-        const double leaned = run ? ((0.6 * speed) + (0.4 * flick_before)) : speed;
-        const double size = (leaned < 0.0) ? -leaned : leaned;
-        window->flick_down = (window->flick_scroll && !sideways && (size >= GUI_FLICK_START)) ? leaned : 0.0;
+        EMBED_CALL(gui_scroll.wheel, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns, .down = down,
+                   .across = across, .on = sideways);
+        EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
     }
 }
 
@@ -3057,13 +2911,7 @@ EMBED_INLINE void window_middle_press(const GuiWindowCtx *args)
                        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = map, .x = args->x, .y = args->y);
     if ((pressed.hit == GUI_HIT_EDITOR) || (pressed.hit == GUI_HIT_GUTTER) || on_map)
     {
-        args->window->autoscroll = 1;
-        args->window->autoscroll_x = args->x;
-        args->window->autoscroll_y = args->y;
-        args->window->autoscroll_pointer_x = args->x;
-        args->window->autoscroll_pointer_y = args->y;
-        args->window->autoscroll_dragged = 0;
-        args->window->autoscroll_stepped_ms = clock_milliseconds();
+        EMBED_CALL(gui_autoscroll.start, GuiScrollCfg, .x = args->x, .y = args->y);
     }
     else if ((pressed.hit == GUI_HIT_TAB) || (pressed.hit == GUI_HIT_TAB_CLOSE))
     {
@@ -3148,23 +2996,23 @@ EMBED_INLINE void window_editor_bar_send(const GuiWindowCtx *args)
     {
         // across the scroll counts from the grid's first cell column, and the column is where it goes
         EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = !args->edited,
-                   .down = window->scroll_down_to, .across = (double)args->row * (double)cell);
+                   .down = gui_scroll.state()->down_to, .across = (double)args->row * (double)cell);
         return;
     }
     if (args->edited)
     {
         // a thumb's drag puts the view at its line at the next frame
-        window->scroll_drag_top = args->row;
-        EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1, .down = window->scroll_down_to,
-                   .across = window->scroll_across_to);
+        EMBED_CALL(gui_scroll.dragged, GuiScrollCfg, .row = args->row);
+        EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1, .down = gui_scroll.state()->down_to,
+                   .across = gui_scroll.state()->across_to);
         return;
     }
     // an arrow and the track move where the scroll goes down by the lines between the top and their line
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
     const double from = (frame != NULL) ? (double)frame->top : 0.0;
     EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1,
-               .down = window->scroll_down_to + (((double)args->row - from) * (double)line),
-               .across = window->scroll_across_to);
+               .down = gui_scroll.state()->down_to + (((double)args->row - from) * (double)line),
+               .across = gui_scroll.state()->across_to);
 }
 
 // A press at x, y on the editor's scrollbar down, `on` 0, or across, 1. An arrow moves the view one line or one cell,
@@ -3358,9 +3206,8 @@ static void window_press(const InputHandlerCfg *args)
     const Input *input = args->input;
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
     // the press after the one that started the autoscroll ends it, whichever button, and does nothing else
-    if (window->autoscroll)
+    if (gui_autoscroll.end())
     {
-        window->autoscroll = 0;
         return;
     }
     // A press on a row of the quick open chooses it, and the box takes a press on the rest of it. A press off the box
@@ -3617,17 +3464,10 @@ static void window_focus_follow(const GuiWindowCtx *args)
 static void window_move(const InputHandlerCfg *args)
 {
     WindowWindow *window = args->window;
-    // The autoscroll reads the pointer's place at each move, and the next frame scrolls by its distance. A move past
-    // the rest pixels either way makes the hold a drag, which its button's release ends
-    if (window->autoscroll)
+    // the autoscroll reads the pointer's place at each move, and the next frame scrolls by its distance
+    if (gui_scroll.state()->autoscroll)
     {
-        window->autoscroll_pointer_x = args->input->x;
-        window->autoscroll_pointer_y = args->input->y;
-        if ((EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = args->input->y - window->autoscroll_y) != 0) ||
-            (EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = args->input->x - window->autoscroll_x) != 0))
-        {
-            window->autoscroll_dragged = 1;
-        }
+        EMBED_CALL(gui_autoscroll.move, GuiScrollCfg, .x = args->input->x, .y = args->input->y);
         return;
     }
     if (window_bars.dragged() == WINDOW_BARS_TABS)
@@ -3834,10 +3674,7 @@ static void window_release(const InputHandlerCfg *args)
     // It leaves a click's scroll to run, and it ends no drag of the left button's
     if (args->input->button == BUTTON_MIDDLE)
     {
-        if (window->autoscroll && window->autoscroll_dragged)
-        {
-            window->autoscroll = 0;
-        }
+        gui_autoscroll.release();
         return;
     }
     // The right button let go ends the hold of a view of the work that its press began. It ends no other press
@@ -4903,7 +4740,7 @@ static void window_switch_shown(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FLICK_KEY))
     {
-        window->flick_down = window->flick_scroll ? window->flick_down : 0.0;
+        gui_scroll_set.flick_follow();
     }
 }
 
@@ -5209,7 +5046,8 @@ static void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SMOOTH_KEY))
     {
-        window->scroll_smooth = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        EMBED_CALL(gui_scroll_set.smooth, GuiScrollCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_TOOLBAR_KEY))
     {
@@ -5233,7 +5071,8 @@ static void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FLICK_KEY))
     {
-        window->flick_scroll = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        EMBED_CALL(gui_scroll_set.flick, GuiScrollCfg,
+                   .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
     {
@@ -5317,7 +5156,7 @@ static void window_setting_apply(const GuiWindowCtx *args)
 static void window_settings_read(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    window->scroll_smooth = 1;
+    EMBED_CALL(gui_scroll_set.smooth, GuiScrollCfg, .on = 1);
     EMBED_CALL(gui_chrome_set.autohide_wanted, GuiChromeCfg, .on = 1);
     EMBED_CALL(gui_chrome_set.strip_edge, GuiChromeCfg, .on = 0);
     cli_view_layout_begin();

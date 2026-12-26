@@ -1295,7 +1295,7 @@ static void view_run(void *context)
         // can return at once. The refresh paces the frames, and the present does not. A system with no refresh to
         // wait for sleeps one refresh. Windows waits on the refresh, because a timed wait there sleeps to the step of
         // the system timer
-        if (gui_chrome_record.state()->autohide_moving || window->scroll_moving ||
+        if (gui_chrome_record.state()->autohide_moving || gui_scroll.state()->moving ||
             gui_chrome_record.state()->buttons_moving)
         {
             s_view.tick_at_ms = clock_milliseconds();

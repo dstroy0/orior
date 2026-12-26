@@ -1386,7 +1386,7 @@ static void scroll_rested(void)
     do
     {
         stepped_for(WINDOW_SCROLL_STEP_MAX_MS);
-    } while (s_window.scroll_moving && (clock_milliseconds() < until));
+    } while (gui_scroll.state()->moving && (clock_milliseconds() < until));
 }
 
 // The window stepped until the claim shows `part` and its slides rest, for 5 s at most. A loaded machine steps less
@@ -1654,7 +1654,7 @@ static void autoscroll_checked(void)
     const int x = editor.x + (editor.width / 2);
     const int y = editor.y + (editor.height / 2);
     pressed_with(x, y, BUTTON_MIDDLE);
-    cli_check(s_window.autoscroll, "a middle press in the text starts the autoscroll");
+    cli_check(gui_scroll.state()->autoscroll, "a middle press in the text starts the autoscroll");
     stepped_for(200ULL);
     cli_check((editor_view_top(&(ViewAtCfg){.key = key}) == start) && (s_window.pointer.shape == POINTER_MOVE),
               "the pointer still at the press point scrolls nothing, and the compass lights no arrow");
@@ -1682,12 +1682,12 @@ static void autoscroll_checked(void)
     ways += (s_window.pointer.shape == POINTER_GLIDE_W) ? 1u : 0u;
     moved(x + 30, y - 100);
     ways += (s_window.pointer.shape == POINTER_GLIDE_N) ? 1u : 0u;
-    cli_check((ways == 7u) && (s_window.autoscroll_pointer_x == (x + 30)),
+    cli_check((ways == 7u) && (gui_scroll.state()->autoscroll_pointer_x == (x + 30)),
               "each of the eight ways lights its own arrow, a way within an eighth of a half turn of north its north");
     moved(x, y - 100);
     moved(x, y + 100);
     pressed_with(x, y + 100, BUTTON_LEFT);
-    cli_check(!s_window.autoscroll, "the next press ends the autoscroll");
+    cli_check(!gui_scroll.state()->autoscroll, "the next press ends the autoscroll");
     // the scroll eases to where the autoscroll last put it, then is
     scroll_rested();
     const unsigned long long ended = editor_view_top(&(ViewAtCfg){.key = key});
@@ -1697,9 +1697,10 @@ static void autoscroll_checked(void)
     pressed_with(x, y, BUTTON_MIDDLE);
     moved(x, y + GUI_AUTOSCROLL_REST_PIXELS);
     released_with(x, y + GUI_AUTOSCROLL_REST_PIXELS, BUTTON_MIDDLE);
-    cli_check(s_window.autoscroll, "the middle button let go at the press point leaves the autoscroll to run");
+    cli_check(gui_scroll.state()->autoscroll,
+              "the middle button let go at the press point leaves the autoscroll to run");
     pressed_with(x, y, BUTTON_LEFT);
-    cli_check(!s_window.autoscroll, "the next press ends it");
+    cli_check(!gui_scroll.state()->autoscroll, "the next press ends it");
     // a drag: the pointer past the rest pixels, let go below the window's bottom edge
     pressed_with(x, y, BUTTON_MIDDLE);
     moved(x, y + 100);
@@ -1709,7 +1710,7 @@ static void autoscroll_checked(void)
     const int below = (int)s_window.frame.height + 40;
     moved(x, below);
     released_with(x, below, BUTTON_MIDDLE);
-    cli_check(!s_window.autoscroll,
+    cli_check(!gui_scroll.state()->autoscroll,
               "the middle button let go after a drag ends the autoscroll, outside the window too");
     scroll_rested();
     const unsigned long long dragged = editor_view_top(&(ViewAtCfg){.key = key});
@@ -1720,13 +1721,13 @@ static void autoscroll_checked(void)
     const int map_x = map.x + (map.width / 2);
     const int map_y = map.y + (map.height / 2);
     pressed_with(map_x, map_y, BUTTON_MIDDLE);
-    cli_check((map.width > 0) && s_window.autoscroll, "a middle press on the minimap starts the autoscroll");
+    cli_check((map.width > 0) && gui_scroll.state()->autoscroll, "a middle press on the minimap starts the autoscroll");
     moved(map_x, map_y + 100);
     stepped_for(300ULL);
     cli_check(editor_view_top(&(ViewAtCfg){.key = key}) > dragged,
               "the pointer held below the minimap's press point scrolls the view down");
     pressed_with(map_x, map_y + 100, BUTTON_LEFT);
-    cli_check(!s_window.autoscroll, "the next press ends the minimap's autoscroll");
+    cli_check(!gui_scroll.state()->autoscroll, "the next press ends the minimap's autoscroll");
 }
 
 static int same(const char *text, const char *required)
@@ -3694,9 +3695,9 @@ static void view_checked(void)
               "whitespace on marks spaces and tabs and shows checked");
     cli_check(asked("render-whitespace", NULL) && !EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->whitespace,
               "render-whitespace without a word turns it off");
-    cli_check(asked("smooth-scroll", "off") && !s_window.scroll_smooth && !view_checked_on("Smooth Scrolling"),
+    cli_check(asked("smooth-scroll", "off") && !gui_scroll.state()->smooth && !view_checked_on("Smooth Scrolling"),
               "smooth-scroll off stops the ease");
-    cli_check(asked("smooth-scroll", "on") && s_window.scroll_smooth, "and on starts it again");
+    cli_check(asked("smooth-scroll", "on") && gui_scroll.state()->smooth, "and on starts it again");
     cli_check(asked("toolbar", "off") && s_window.frame.toolbar_hidden && (s_window.frame.top_menu_tools.width == 0) &&
                   !view_checked_on("Toolbar"),
               "toolbar off hides the bar's tools");

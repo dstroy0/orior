@@ -15,7 +15,6 @@
 #include "../../../includes/window/pointer.h"
 #include "../../../includes/window/preferences.h"
 #include "../../../includes/window/preferences_view.h"
-#include "../../../includes/window/scroll_ease.h"
 #include "../../../includes/window/side_menu.h"
 #include "../../../includes/window/statusbar.h"
 #include "../../../includes/window/tip.h"
@@ -29,6 +28,7 @@
 #include "dialog_window.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
+#include "gui_scroll.h"
 #include "hover.h"
 #include "minimap.h"
 #include "pane.h"
@@ -83,20 +83,6 @@ typedef struct
     float x;
     float y;
 } GuiGlide;
-
-// The editor's scroll: the rows one notch of the wheel moves. Its ease is that of scroll_ease.h
-#define GUI_SCROLL_NOTCH_ROWS 3
-// The flick of the wheel. A turn later than the gap after the last one starts its speed again. The flick goes on once
-// the turns stop for the gap. Then the milliseconds in which friction takes all but 1/e of its speed. A flick
-// starts at the start speed and more, in pixels a millisecond, and stops below the stop speed
-#define GUI_FLICK_GAP_MS 60ULL
-#define GUI_FLICK_FRICTION_MS 325.0
-#define GUI_FLICK_START 0.4
-#define GUI_FLICK_STOP 0.02
-// The autoscroll a middle press in the text starts. The pixels either side of the press point scroll nothing, down
-// and across apart. Past them, each pixel of the pointer's distance moves the scroll this many pixels a second
-#define GUI_AUTOSCROLL_REST_PIXELS 8
-#define GUI_AUTOSCROLL_PIXELS_A_SECOND 8.0
 
 // What a pixel of the main window is on, a CLI_HIT_*, with the level and the place among its rows of what it is on.
 // Then the row and the cell it is on in the editor or a terminal's pane, and the pixel itself
@@ -161,39 +147,6 @@ typedef struct WindowWindow
     unsigned int display_height;
     // the tab displayed when the tabs row last moved to show it
     int tabs_displayed_seen;
-    // The editor's scroll in pixels down and across the file's grid: where it is and where it goes. Each frame moves it
-    // a share of the way to where it goes. Then the top line and the first cell column the window last sent the view.
-    // Then the clock of the last step in milliseconds, and whether the scroll moves.
-    //
-    // Down, the scroll counts pixels from any start, and the view gets the whole rows it moves, as a wheel moves them
-    // past the folds. Across, it counts pixels from the grid's first cell column. Last, the line a thumb's drag puts
-    // the view at, applied at the next frame, ~0 for none
-    double scroll_down;
-    double scroll_down_to;
-    double scroll_across;
-    double scroll_across_to;
-    unsigned long long scroll_top_sent;
-    unsigned long long scroll_left_sent;
-    unsigned long long scroll_stepped_ms;
-    int scroll_moving;
-    unsigned long long scroll_drag_top;
-    // The flick: whether it is on, the View menu's switch and its setting. Then the speed down of the wheel's last
-    // turns in pixels a millisecond, 0 for no flick, and the time of the last turn
-    int flick_scroll;
-    double flick_down;
-    unsigned long long wheel_turned_ms;
-    // The autoscroll: whether it runs, the press point, and the pointer's place as it last moved. Then whether the
-    // pointer moved past the rest pixels while it ran, and the clock of its last step in milliseconds. It runs from a
-    // middle press in the text to the next press. It also ends where the middle button goes up after such a move. A
-    // drag ends with its button, and a click leaves the scroll to run. It glides down and across each by the pointer's
-    // distance that way
-    int autoscroll;
-    int autoscroll_x;
-    int autoscroll_y;
-    int autoscroll_pointer_x;
-    int autoscroll_pointer_y;
-    int autoscroll_dragged;
-    unsigned long long autoscroll_stepped_ms;
     // the union of the parts of the frame that changed since it was last displayed, empty for none; a frame owed whole,
     // `pending`, draws it all
     Rect damage;
@@ -229,8 +182,6 @@ typedef struct WindowWindow
     int editing;
     // whether another window of the system has the keys: the caret stands still and sets no deadline while it does
     int blurred;
-    // whether the scroll eases toward where it goes over frames. It is the View menu's switch and its setting
-    int scroll_smooth;
     // Whether the editor shows the types that a server infers, and the names of the parameters of the arguments. Each
     // is a View menu's switch and its setting
     int type_hints;

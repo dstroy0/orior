@@ -111,8 +111,6 @@
 #include "window_menus.h"
 #include "window_texts.h"
 
-int window_autoscroll_past(const GuiWindowCtx *args);
-
 // a stage from now while the window's own pointer or a hand glides, and 0 while none glides
 unsigned long long window_glide_due_ms(const GuiWindowCtx *args);
 

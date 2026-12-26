@@ -112,17 +112,6 @@
 #include "window_texts.h"
 #include "wordmark.h"
 
-// The pixels of the autoscroll's distance `distance` past GUI_AUTOSCROLL_REST_PIXELS, its sign kept: 0 inside them
-int window_autoscroll_past(const GuiWindowCtx *args)
-{
-    const int distance = args->x;
-    if (distance > GUI_AUTOSCROLL_REST_PIXELS)
-    {
-        return distance - GUI_AUTOSCROLL_REST_PIXELS;
-    }
-    return (distance < -GUI_AUTOSCROLL_REST_PIXELS) ? (distance + GUI_AUTOSCROLL_REST_PIXELS) : 0;
-}
-
 // a stage from now while the window's own pointer or a hand glides, and 0 while none glides
 unsigned long long window_glide_due_ms(const GuiWindowCtx *args)
 {
@@ -150,9 +139,8 @@ void window_relative(const InputHandlerCfg *args)
 // tangent of an eighth of a half turn. The same test the other way gives east or west, and any other way is a diagonal
 unsigned int window_autoscroll_compass(const GuiWindowCtx *args)
 {
-    const WindowWindow *const window = args->window_read;
-    const int across = EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = args->x - window->autoscroll_x);
-    const int down = EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = args->y - window->autoscroll_y);
+    const int across = EMBED_CALL(gui_autoscroll.past, GuiScrollCfg, .x = args->x - gui_scroll.state()->autoscroll_x);
+    const int down = EMBED_CALL(gui_autoscroll.past, GuiScrollCfg, .x = args->y - gui_scroll.state()->autoscroll_y);
     if ((across == 0) && (down == 0))
     {
         return POINTER_MOVE;

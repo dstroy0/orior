@@ -364,7 +364,7 @@ void window_hit_read(const GuiWindowCtx *args)
 unsigned int window_pointer_shape(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
-    if (window->autoscroll)
+    if (gui_scroll.state()->autoscroll)
     {
         return EMBED_CALL(window_autoscroll_compass, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y);
     }
