@@ -2000,9 +2000,10 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
     const char *path = args->path;
     VerbaLinea *err_msg = args->err_msg;
     int refused = 1;
-    // the walk at the scale that fit the last walk, taken again a scale up where its lists or texts fill. Each walk
-    // notes the notes again from none
-    for (unsigned int scale = cli_effect_scale_first();; scale += 1u)
+    // The walk at the scale that fit the last walk, or at the max one of the walks with these notes. The code takes it
+    // again a scale up where its lists or texts fill. Each walk notes the notes again from none
+    const unsigned int last = cli_effect_scale_first();
+    for (unsigned int scale = (args->usages_out->scale > last) ? args->usages_out->scale : last;; scale += 1u)
     {
         platform_text_reset(&args->usages_out->notes);
         platform_text_reset(&args->usages_out->texts);
@@ -2023,6 +2024,8 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
         EMBED_CALL(cli_symbols_path_effect_internal.effect_alloc, CliSymbolsPathEffectCtx, .effect = effect,
                    .path = path, .line_u32 = CLI_EFFECT_INPUT);
         refused = effect->refused || args->usages_out->refused;
+        const unsigned int needed = effect->refused ? 0u : symbols_effect_scale_held(effect);
+        args->usages_out->scale = (needed > args->usages_out->scale) ? needed : args->usages_out->scale;
         const int again = cli_effect_scale_again(effect);
         EMBED_CALL(cli_symbols_text_length_internal.effect_input_back, CliSymbolsTextLengthCtx, .effect = effect);
         if (!again)
@@ -2113,6 +2116,7 @@ EMBED_INLINE void usages_tree_paths(const SymbolsUsagesCtx *args)
 // - `next`: the next path that no lane took, among all of them and then among those of `held`
 // - `turn`: the place in `held` whose usages go on next. A lane waits for its turn, and thus they go on in order
 // - `failed`: 1 where a walk could not end. The lanes then walk no more files
+// - `scale`: the scale that the walk of the file at the place needed, where the first walk of each lane starts
 typedef struct
 {
     const SymbolsUsagesCtx *args;
@@ -2126,6 +2130,7 @@ typedef struct
     embed_atomic_u32 turn;
     embed_atomic_u32 failed;
     Wake wake;
+    unsigned int scale;
 } UsagesSearch;
 
 // the text of the tree's file at `path` for the search, its size into `size`. The caller gives the cell back
@@ -2234,6 +2239,7 @@ static void usages_search_walks_ran(void *context)
     memor.set(&(MemoriaCfg){.dst = &usages, .val = 0, .bytes = sizeof(usages)});
     usages.name = search->args->usages_out->name;
     usages.length = search->args->usages_out->length;
+    usages.scale = search->scale;
     platform_text_begun(&usages.notes, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&usages.texts, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     platform_text_begun(&usages.paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
@@ -2330,7 +2336,8 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
                            .count = count,
                            .held = path_at + room,
                            .has = (unsigned char *)(void *)(path_at + (2ULL * room)),
-                           .wake = WAKE_INIT};
+                           .wake = WAKE_INIT,
+                           .scale = args->usages_out->scale};
     const int searched = usages_searched(&search);
     g_platform_guard->buf_release(path_at, g_code_owner);
     platform_text_ended(&paths);

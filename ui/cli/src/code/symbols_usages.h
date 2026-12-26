@@ -43,7 +43,7 @@ typedef struct
 
 // The usages in the read: the name and its length. Also each walk's notes, their lines' texts and the definitions'
 // paths, and the regions of the branch noted last, each a line. Last, that branch's leaves, and whether the cells
-// refused a note
+// refused a note. `scale` is the max scale that a walk with these notes needed, and the next one starts there
 typedef struct
 {
     const char *name;
@@ -56,6 +56,7 @@ typedef struct
     unsigned int noted;
     unsigned int region_count;
     int refused;
+    unsigned int scale;
 } CliUsages;
 
 typedef struct
