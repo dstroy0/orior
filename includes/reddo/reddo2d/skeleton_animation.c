@@ -115,13 +115,6 @@ static const unsigned int s_mix_first[] = {REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX
                                            REDDO2D_PHYSICS_MIX};
 static const unsigned int s_mix_count[] = {5u, 6u, 3u, 1u};
 
-// the keys of an event key
-static const StatementKey s_event_keys[] = {{"int", REDDO2D_EVENT_INT, STATEMENT_NUMBER, 0u},
-                                            {"float", REDDO2D_EVENT_FLOAT, STATEMENT_NUMBER, 0u},
-                                            {"volume", REDDO2D_EVENT_VOLUME, STATEMENT_NUMBER, 0u},
-                                            {"balance", REDDO2D_EVENT_BALANCE, STATEMENT_NUMBER, 0u},
-                                            {"string", REDDO2D_EVENT_STRING, STATEMENT_TEXT, 0u}};
-
 // a word of the arguments of a chain as a word of a statement
 static StatementWord skeleton_argument(const Reddo2dChain *chain, unsigned int at)
 {
@@ -227,8 +220,8 @@ static unsigned int skeleton_event_key(SkeletonRead *read, const StatementWord *
     key->timeline = REDDO2D_TIMELINE_EVENT;
     const Reddo2dEvent *const event = &skeleton->events[REDDO2D_SKELETON_INDEX(place)];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->value, .src = event->value, .bytes = sizeof(event->value));
-    const StatementRecord record = {.keys = s_event_keys,
-                                    .keys_count = (unsigned int)(sizeof(s_event_keys) / sizeof(s_event_keys[0])),
+    const StatementRecord record = {.keys = skeleton_rules(SKELETON_RULES_KEYED)->keys,
+                                    .keys_count = skeleton_rules(SKELETON_RULES_KEYED)->count,
                                     .value = key->value,
                                     .given = &key->given,
                                     .text = key->text};

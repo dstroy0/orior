@@ -1,114 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_statement.c: the statements of the first walk of a skeleton. These are the head, the records that declare a
-// name, and the skins. A record takes its keys through its table of keys (skeleton_words.c). The names of a record
+// name, and the skins. A record takes its keys through its rules (skeleton_rules.c). The names of a record
 // stay as text until the sort of the names, and skeleton_resolve.c finds what they name. The attachments of a skin
 // and their bodies go to skeleton_attachment.c. The block of an animation goes by, and the second walk reads it
 // (skeleton_animation.c)
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
-
-// The keys of each record. A row of the table of a record is below 32, which the bits of the read of the keys hold
-static const StatementKey s_bone_keys[] = {{"x", REDDO2D_BONE_X, STATEMENT_NUMBER, 0u},
-                                           {"y", REDDO2D_BONE_Y, STATEMENT_NUMBER, 0u},
-                                           {"rotation", REDDO2D_BONE_ROTATION, STATEMENT_NUMBER, 0u},
-                                           {"scaleX", REDDO2D_BONE_SCALE_X, STATEMENT_NUMBER, 0u},
-                                           {"scaleY", REDDO2D_BONE_SCALE_Y, STATEMENT_NUMBER, 0u},
-                                           {"shearX", REDDO2D_BONE_SHEAR_X, STATEMENT_NUMBER, 0u},
-                                           {"shearY", REDDO2D_BONE_SHEAR_Y, STATEMENT_NUMBER, 0u},
-                                           {"length", REDDO2D_BONE_LENGTH, STATEMENT_NUMBER, 0u},
-                                           {"inherit", REDDO2D_BONE_INHERIT, STATEMENT_WORD, SKELETON_WORDS_INHERIT},
-                                           {"transform", REDDO2D_BONE_INHERIT, STATEMENT_WORD, SKELETON_WORDS_INHERIT},
-                                           {"skin", REDDO2D_BONE_SKIN, STATEMENT_TRUTH, 0u},
-                                           {"color", REDDO2D_BONE_COLOR, STATEMENT_COLOR, 0u},
-                                           {"icon", 0u, STATEMENT_NAME, 0u},
-                                           {"visible", REDDO2D_BONE_VISIBLE, STATEMENT_TRUTH, 0u},
-                                           {"name", REDDO2D_BONE_NAME, STATEMENT_TRUTH, 0u},
-                                           {"select", REDDO2D_BONE_SELECT, STATEMENT_TRUTH, 0u}};
-static const StatementKey s_slot_keys[] = {{"attachment", 0u, STATEMENT_NAME, 0u},
-                                           {"color", REDDO2D_SLOT_COLOR, STATEMENT_COLOR, 0u},
-                                           {"dark", REDDO2D_SLOT_DARK, STATEMENT_DARK, 0u},
-                                           {"blend", REDDO2D_SLOT_BLEND, STATEMENT_WORD, SKELETON_WORDS_BLEND},
-                                           {"visible", REDDO2D_SLOT_VISIBLE, STATEMENT_TRUTH, 0u}};
-static const StatementKey s_skin_keys[] = {{"bones", 0u, STATEMENT_LIST, 0u},     {"ik", 0u, STATEMENT_LIST, 0u},
-                                           {"transform", 0u, STATEMENT_LIST, 0u}, {"path", 0u, STATEMENT_LIST, 0u},
-                                           {"physics", 0u, STATEMENT_LIST, 0u},   {"export", 0u, STATEMENT_TRUTH, 0u}};
-static const StatementKey s_ik_keys[] = {{"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
-                                         {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
-                                         {"bones", 0u, STATEMENT_LIST, 0u},
-                                         {"target", 0u, STATEMENT_NAME, 0u},
-                                         {"mix", REDDO2D_IK_MIX, STATEMENT_NUMBER, 0u},
-                                         {"softness", REDDO2D_IK_SOFTNESS, STATEMENT_NUMBER, 0u},
-                                         {"bendPositive", REDDO2D_IK_BEND_POSITIVE, STATEMENT_TRUTH, 0u},
-                                         {"compress", REDDO2D_IK_COMPRESS, STATEMENT_TRUTH, 0u},
-                                         {"stretch", REDDO2D_IK_STRETCH, STATEMENT_TRUTH, 0u},
-                                         {"uniform", REDDO2D_IK_UNIFORM, STATEMENT_TRUTH, 0u}};
-static const StatementKey s_transform_keys[] = {{"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
-                                                {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
-                                                {"bones", 0u, STATEMENT_LIST, 0u},
-                                                {"target", 0u, STATEMENT_NAME, 0u},
-                                                {"rotation", REDDO2D_TRANSFORM_ROTATION, STATEMENT_NUMBER, 0u},
-                                                {"x", REDDO2D_TRANSFORM_X, STATEMENT_NUMBER, 0u},
-                                                {"y", REDDO2D_TRANSFORM_Y, STATEMENT_NUMBER, 0u},
-                                                {"scaleX", REDDO2D_TRANSFORM_SCALE_X, STATEMENT_NUMBER, 0u},
-                                                {"scaleY", REDDO2D_TRANSFORM_SCALE_Y, STATEMENT_NUMBER, 0u},
-                                                {"shearY", REDDO2D_TRANSFORM_SHEAR_Y, STATEMENT_NUMBER, 0u},
-                                                {"mixRotate", REDDO2D_TRANSFORM_MIX_ROTATE, STATEMENT_NUMBER, 0u},
-                                                {"mixX", REDDO2D_TRANSFORM_MIX_X, STATEMENT_NUMBER, 0u},
-                                                {"mixY", REDDO2D_TRANSFORM_MIX_Y, STATEMENT_NUMBER, 0u},
-                                                {"mixScaleX", REDDO2D_TRANSFORM_MIX_SCALE_X, STATEMENT_NUMBER, 0u},
-                                                {"mixScaleY", REDDO2D_TRANSFORM_MIX_SCALE_Y, STATEMENT_NUMBER, 0u},
-                                                {"mixShearY", REDDO2D_TRANSFORM_MIX_SHEAR_Y, STATEMENT_NUMBER, 0u},
-                                                {"local", REDDO2D_TRANSFORM_LOCAL, STATEMENT_TRUTH, 0u},
-                                                {"relative", REDDO2D_TRANSFORM_RELATIVE, STATEMENT_TRUTH, 0u}};
-static const StatementKey s_path_keys[] = {
-    {"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
-    {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
-    {"bones", 0u, STATEMENT_LIST, 0u},
-    {"target", 0u, STATEMENT_NAME, 0u},
-    {"positionMode", REDDO2D_PATH_POSITION_MODE, STATEMENT_WORD, SKELETON_WORDS_POSITION},
-    {"spacingMode", REDDO2D_PATH_SPACING_MODE, STATEMENT_WORD, SKELETON_WORDS_SPACING},
-    {"rotateMode", REDDO2D_PATH_ROTATE_MODE, STATEMENT_WORD, SKELETON_WORDS_ROTATE},
-    {"rotation", REDDO2D_PATH_ROTATION, STATEMENT_NUMBER, 0u},
-    {"position", REDDO2D_PATH_POSITION, STATEMENT_NUMBER, 0u},
-    {"spacing", REDDO2D_PATH_SPACING, STATEMENT_NUMBER, 0u},
-    {"mixRotate", REDDO2D_PATH_MIX_ROTATE, STATEMENT_NUMBER, 0u},
-    {"mixX", REDDO2D_PATH_MIX_X, STATEMENT_NUMBER, 0u},
-    {"mixY", REDDO2D_PATH_MIX_Y, STATEMENT_NUMBER, 0u}};
-static const StatementKey s_physics_keys[] = {
-    {"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
-    {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
-    {"bone", 0u, STATEMENT_LIST, 0u},
-    {"x", REDDO2D_PHYSICS_X, STATEMENT_NUMBER, 0u},
-    {"y", REDDO2D_PHYSICS_Y, STATEMENT_NUMBER, 0u},
-    {"rotate", REDDO2D_PHYSICS_ROTATE, STATEMENT_NUMBER, 0u},
-    {"scaleX", REDDO2D_PHYSICS_SCALE_X, STATEMENT_NUMBER, 0u},
-    {"shearX", REDDO2D_PHYSICS_SHEAR_X, STATEMENT_NUMBER, 0u},
-    {"limit", REDDO2D_PHYSICS_LIMIT, STATEMENT_NUMBER, 0u},
-    {"fps", REDDO2D_PHYSICS_FPS, STATEMENT_NUMBER, 0u},
-    {"inertia", REDDO2D_PHYSICS_INERTIA, STATEMENT_NUMBER, 0u},
-    {"strength", REDDO2D_PHYSICS_STRENGTH, STATEMENT_NUMBER, 0u},
-    {"damping", REDDO2D_PHYSICS_DAMPING, STATEMENT_NUMBER, 0u},
-    {"mass", REDDO2D_PHYSICS_MASS, STATEMENT_NUMBER, 0u},
-    {"wind", REDDO2D_PHYSICS_WIND, STATEMENT_NUMBER, 0u},
-    {"gravity", REDDO2D_PHYSICS_GRAVITY, STATEMENT_NUMBER, 0u},
-    {"mix", REDDO2D_PHYSICS_MIX, STATEMENT_NUMBER, 0u},
-    {"inertiaGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL, STATEMENT_TRUTH, 0u},
-    {"strengthGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 1u, STATEMENT_TRUTH, 0u},
-    {"dampingGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 2u, STATEMENT_TRUTH, 0u},
-    {"massGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 3u, STATEMENT_TRUTH, 0u},
-    {"windGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 4u, STATEMENT_TRUTH, 0u},
-    {"gravityGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 5u, STATEMENT_TRUTH, 0u},
-    {"mixGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 6u, STATEMENT_TRUTH, 0u}};
-static const StatementKey s_event_keys[] = {
-    {"int", REDDO2D_EVENT_INT, STATEMENT_NUMBER, 0u},       {"float", REDDO2D_EVENT_FLOAT, STATEMENT_NUMBER, 0u},
-    {"volume", REDDO2D_EVENT_VOLUME, STATEMENT_NUMBER, 0u}, {"balance", REDDO2D_EVENT_BALANCE, STATEMENT_NUMBER, 0u},
-    {"string", REDDO2D_EVENT_STRING, STATEMENT_TEXT, 0u},   {"audio", REDDO2D_EVENT_AUDIO, STATEMENT_TEXT, 0u}};
-static const StatementKey s_tag_keys[] = {{"from", 0u, STATEMENT_NUMBER, 0u},
-                                          {"to", 1u, STATEMENT_NUMBER, 0u},
-                                          {"direction", 2u, STATEMENT_WORD, SKELETON_WORDS_DIRECTION}};
-_Static_assert((sizeof(s_physics_keys) / sizeof(s_physics_keys[0])) < 32u, "the keys of a record must fit 32 bits");
 
 // The head: the name of the skeleton, or one fact of it. The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_head_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
@@ -163,7 +62,7 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
         Reddo2dBone *const bone = &skeleton->bones[skeleton->count.bones];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bone, .val = 0, .bytes = sizeof(*bone));
         answer = statement_named(words, count, bone->name);
-        StatementRecord record = statement_record(STATEMENT_KEYS(s_bone_keys), bone->value, &bone->given);
+        StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_BONE), bone->value, &bone->given);
         record.name = bone->icon;
         bone->line = read->line;
         skeleton->count.bones += (answer == REDDO2D_READ) ? 1u : 0u;
@@ -180,7 +79,7 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
         Reddo2dSlot *const slot = &skeleton->slots[skeleton->count.slots];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = slot, .val = 0, .bytes = sizeof(*slot));
         answer = statement_named(words, count, slot->name);
-        StatementRecord record = statement_record(STATEMENT_KEYS(s_slot_keys), slot->value, &slot->given);
+        StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_SLOT), slot->value, &slot->given);
         record.name = slot->attachment;
         slot->line = read->line;
         skeleton->count.slots += (answer == REDDO2D_READ) ? 1u : 0u;
@@ -196,9 +95,9 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
     EMBED_CALL(memor.set, MemoriaCfg, .dst = event, .val = 0, .bytes = sizeof(*event));
     answer = statement_named(words, count, event->name);
     // an event that gives no volume plays its audio at the whole volume, as in Spine
-    event->value[REDDO2D_EVENT_VOLUME] = 1.0;
+    event->value[REDDO2D_EVENT_VOLUME] = skeleton_rules(SKELETON_RULES_EVENT)->defaults[REDDO2D_EVENT_VOLUME];
     unsigned int given = 0u;
-    StatementRecord record = statement_record(STATEMENT_KEYS(s_event_keys), event->value, &given);
+    StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_EVENT), event->value, &given);
     record.text = event->text;
     event->line = read->line;
     skeleton->count.events += (answer == REDDO2D_READ) ? 1u : 0u;
@@ -225,8 +124,8 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
         EMBED_CALL(memor.set, MemoriaCfg, .dst = skin, .val = 0, .bytes = sizeof(*skin));
         answer = statement_named(words, count, skin->name);
         skin->line = read->line;
-        record.keys = s_skin_keys;
-        record.keys_count = (unsigned int)(sizeof(s_skin_keys) / sizeof(s_skin_keys[0]));
+        record.keys = skeleton_rules(SKELETON_RULES_SKIN)->keys;
+        record.keys_count = skeleton_rules(SKELETON_RULES_SKIN)->count;
         record.first_link = &skin->first_link;
         record.link_count = &skin->links;
         double exports = 1.0;
@@ -242,11 +141,6 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
         skin->exported = (exports != 0.0) ? 1u : 0u;
         return answer;
     }
-    static const StatementKey *const tables[] = {s_ik_keys, s_transform_keys, s_path_keys, s_physics_keys};
-    static const unsigned int counts[] = {(unsigned int)(sizeof(s_ik_keys) / sizeof(s_ik_keys[0])),
-                                          (unsigned int)(sizeof(s_transform_keys) / sizeof(s_transform_keys[0])),
-                                          (unsigned int)(sizeof(s_path_keys) / sizeof(s_path_keys[0])),
-                                          (unsigned int)(sizeof(s_physics_keys) / sizeof(s_physics_keys[0]))};
     if (skeleton->count.constraints == skeleton->room.constraints)
     {
         return REDDO2D_TABLE_FULL;
@@ -256,8 +150,8 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
     answer = statement_named(words, count, constraint->name);
     constraint->kind = kind;
     constraint->line = read->line;
-    record.keys = tables[kind];
-    record.keys_count = counts[kind];
+    record.keys = skeleton_rules(SKELETON_RULES_IK + kind)->keys;
+    record.keys_count = skeleton_rules(SKELETON_RULES_IK + kind)->count;
     record.value = constraint->value;
     record.given = &constraint->given;
     record.name = constraint->target_name;
@@ -326,7 +220,7 @@ static unsigned int skeleton_sequence_read(SkeletonRead *read, const StatementWo
     unsigned int answer = statement_named(words, count, tag->name);
     double value[3] = {0.0, 0.0, 0.0};
     unsigned int given = 0u;
-    const StatementRecord record = statement_record(STATEMENT_KEYS(s_tag_keys), value, &given);
+    const StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_TAG), value, &given);
     answer = (answer == REDDO2D_READ)
                  ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
                  : answer;
@@ -440,23 +334,4 @@ unsigned int skeleton_statement_read(SkeletonRead *read, const StatementWord *wo
     default:
         return skeleton_top_read(read, words, count, next);
     }
-}
-
-const StatementKey *skeleton_record_keys(unsigned int kind, unsigned int constraint, unsigned int *count)
-{
-    static const struct
-    {
-        const StatementKey *keys;
-        unsigned int count;
-    } s_records[] = {{STATEMENT_KEYS(s_bone_keys)}, {STATEMENT_KEYS(s_slot_keys)},
-                     {STATEMENT_KEYS(s_event_keys)}, {STATEMENT_KEYS(s_ik_keys)},
-                     {STATEMENT_KEYS(s_transform_keys)}, {STATEMENT_KEYS(s_path_keys)},
-                     {STATEMENT_KEYS(s_physics_keys)}};
-    // the constraints come after the other records, in the order of their kinds
-    unsigned int record = 3u + constraint;
-    record = (kind == REDDO2D_SKELETON_BONE) ? 0u : record;
-    record = (kind == REDDO2D_SKELETON_SLOT) ? 1u : record;
-    record = (kind == REDDO2D_SKELETON_EVENT) ? 2u : record;
-    *count = s_records[record].count;
-    return s_records[record].keys;
 }

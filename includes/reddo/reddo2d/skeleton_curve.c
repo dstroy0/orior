@@ -201,14 +201,15 @@ void reddo2d_skeleton_rested(const Reddo2dSkeletonCfg *args)
     }
     if (color)
     {
-        skeleton_color_rested((args->setup != 0) ? skeleton->slots[index].value : skeleton_slot_defaults, timeline,
-                              values);
+        skeleton_color_rested((args->setup != 0) ? skeleton->slots[index].value
+                                                 : skeleton_rules(SKELETON_RULES_SLOT)->defaults,
+                              timeline, values);
     }
     if (mixed || held)
     {
         const unsigned int kind = skeleton->constraints[index].kind;
-        const double *const from =
-            (args->setup != 0) ? skeleton->constraints[index].value : skeleton_constraint_defaults[kind];
+        const double *const from = (args->setup != 0) ? skeleton->constraints[index].value
+                                                      : skeleton_rules(SKELETON_RULES_IK + kind)->defaults;
         // The place of the first curve. That is the first mix of the kind, or the place or the spacing of a path.
         // Else it is a value of the physics, in the order of its timelines
         const unsigned int first = mixed                                     ? s_curve_mix_first[kind]

@@ -10,7 +10,7 @@
 // animations, whose chains name the things of the first walk.
 //
 // Each record holds its values in a row of doubles, with a bit of `given` for each value that the file gives. A value
-// that a record does not give takes the default of Spine (skeleton.c, skeleton_words.c, skeleton_statement.c,
+// that a record does not give takes the default of Spine (skeleton.c, skeleton_rules.c, skeleton_statement.c,
 // skeleton_attachment.c, skeleton_resolve.c, skeleton_animation.c)
 #ifndef REDDO2D_SKELETON_H
 #define REDDO2D_SKELETON_H

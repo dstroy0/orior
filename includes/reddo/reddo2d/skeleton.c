@@ -370,6 +370,7 @@ unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args)
     SkeletonRead read = {.skeleton = skeleton, .text = args->text, .walk = 1u, .block = SKELETON_TOP};
     unsigned int line = 0u;
     unsigned int answer = skeleton_timelines_sorted() ? REDDO2D_READ : REDDO2D_UNKNOWN;
+    answer = skeleton_rules_ready() ? answer : REDDO2D_NO_CELL;
     answer = (answer == REDDO2D_READ) ? skeleton_walked(&read, 0u, args->length) : answer;
     line = read.line;
     if ((answer == REDDO2D_READ) && (!read.headed || (read.block != SKELETON_TOP)))

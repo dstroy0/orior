@@ -222,7 +222,7 @@ unsigned int reddo2d_rules_timeline(const Reddo2dRulesCfg *args);
 // The ruleset `name` that comes with the program read into `rules`. Its tables take one cell of the temporary tier from
 // `owner` into `cell_out`, which the caller gives back. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN where the
 // program has no such ruleset, REDDO2D_NO_CELL, or a refusal of the read at the line in `line_out`. A refusal leaves
-// no cell
+// no cell. With `kept` the cell is on the persistent tier, for a program that keeps the ruleset as long as it runs
 unsigned int reddo2d_rules_bundled(const Reddo2dRulesCfg *args);
 
 struct Reddo2dRulesCfg
@@ -241,6 +241,7 @@ struct Reddo2dRulesCfg
     unsigned int *count_out;
     const CellOwner *owner;
     void **cell_out;
+    int kept;
 };
 
 typedef struct

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_internal.h: what the sources of the read of a skeleton share. That is the state of the read across
 // the lines, and the tables of words of Spine. The words of a statement and the read of the keys of a record come
-// from statement.h. The sources of the skeleton alone include this (skeleton.c, skeleton_words.c,
+// from statement.h. The sources of the skeleton alone include this (skeleton.c, skeleton_rules.c,
 // skeleton_statement.c, skeleton_attachment.c, skeleton_resolve.c, skeleton_animation.c)
 #ifndef REDDO2D_SKELETON_INTERNAL_H
 #define REDDO2D_SKELETON_INTERNAL_H
@@ -25,18 +25,40 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_WORDS_SEQUENCE 9u
 #define SKELETON_WORDS_TABLES 10u
 
-// the tables of words of the skeleton (skeleton_words.c)
+// The records of the ruleset of a skeleton (rulesets/skeleton.rrs). The constraints stand in the order of their kinds,
+// and the types of an attachment from SKELETON_RULES_REGION in the order of their codes. SKELETON_RULES_KEYED is the
+// key of an event in an animation, and SKELETON_RULES_ATTACHMENT has the values that each type of attachment shares
+#define SKELETON_RULES_BONE 0u
+#define SKELETON_RULES_SLOT 1u
+#define SKELETON_RULES_IK 2u
+#define SKELETON_RULES_EVENT 6u
+#define SKELETON_RULES_KEYED 7u
+#define SKELETON_RULES_SKIN 8u
+#define SKELETON_RULES_TAG 9u
+#define SKELETON_RULES_PAINT 10u
+#define SKELETON_RULES_ATTACHMENT 11u
+#define SKELETON_RULES_REGION 12u
+#define SKELETON_RULES 19u
+// the keys and the values of a record at most
+#define SKELETON_RULES_KEYS 26u
+#define SKELETON_RULES_VALUES REDDO2D_CONSTRAINT_VALUES
+
+// The rules of a record: its keys with their count, and the default of each of its values
+typedef struct
+{
+    StatementKey keys[SKELETON_RULES_KEYS + 1u];
+    unsigned int count;
+    double defaults[SKELETON_RULES_VALUES];
+} SkeletonRules;
+
+// whether the program has the ruleset of a skeleton: 1, or 0 (skeleton_rules.c)
+int skeleton_rules_ready(void);
+// the rules of the record `record`, a SKELETON_RULES_* (skeleton_rules.c)
+const SkeletonRules *skeleton_rules(unsigned int record);
+// the keys of the record `record_` and their count, as two arguments
+#define SKELETON_RULED(record_) skeleton_rules(record_)->keys, skeleton_rules(record_)->count
+// the tables of words of the skeleton (skeleton_rules.c)
 const StatementWords *skeleton_words(void);
-// the values of Spine that a `slot` and each kind of constraint take where they leave a value out
-// (skeleton_resolve.c)
-static const double skeleton_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
-// The values of each kind of constraint where it leaves a value out. A mix of y that a constraint leaves out takes its
-// mix of x after this, as Spine gives it
-static const double skeleton_constraint_defaults[4][REDDO2D_CONSTRAINT_VALUES] = {
-    {0.0, 0.0, 1.0, 0.0, 1.0},
-    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0},
-    {0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0},
-    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5000.0, 60.0, 1.0, 100.0, 1.0, 1.0, 0.0, 0.0, 1.0}};
 
 // The state of the read across the lines. It holds the skeleton, the walk, and the line. Then it holds the block that
 // is open, and the records that the open block puts things into. Then come the time and the curve of the keys. Last is
@@ -104,9 +126,9 @@ unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned
 
 // The keys of the record of the kind `kind`, REDDO2D_SKELETON_BONE, _SLOT, _EVENT or _CONSTRAINT, with their count into
 // `count`. A constraint is of the kind `constraint`. The export to another program finds the value of a key by them
-// (skeleton_statement.c)
+// (skeleton_rules.c)
 const StatementKey *skeleton_record_keys(unsigned int kind, unsigned int constraint, unsigned int *count);
-// the keys of an attachment of the type `type`, with their count into `count` (skeleton_attachment.c)
+// the keys of an attachment of the type `type`, with their count into `count` (skeleton_rules.c)
 const StatementKey *skeleton_attachment_keys(unsigned int type, unsigned int *count);
 
 #endif

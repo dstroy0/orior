@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_rules_test.c: the check of the ruleset of a `.skeleton` file (rulesets/skeleton.rrs). Each key of the read
-// has a row of its kind, and the row gives the place of its value. Each word of a table of words has its code. A record
-// that gives no value takes the default of each row, and each timeline has its count of curves
+// skeleton_rules_test.c: the check of the ruleset of a skeleton (rulesets/skeleton.rrs) through the tables that the
+// read takes from it (skeleton_rules.c). The check holds the keys of each record with their places and types. It holds
+// the words of each table and the default of each value too. Each timeline of the read has its rows in the ruleset
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/rules.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton.h"
@@ -10,6 +10,196 @@
 #include "../../../ui/cli/cli_check.h"
 
 static Reddo2dRules s_rules;
+
+// the keys of each record
+static const StatementKey s_bone_keys[] = {{"x", REDDO2D_BONE_X, STATEMENT_NUMBER, 0u},
+                                           {"y", REDDO2D_BONE_Y, STATEMENT_NUMBER, 0u},
+                                           {"rotation", REDDO2D_BONE_ROTATION, STATEMENT_NUMBER, 0u},
+                                           {"scaleX", REDDO2D_BONE_SCALE_X, STATEMENT_NUMBER, 0u},
+                                           {"scaleY", REDDO2D_BONE_SCALE_Y, STATEMENT_NUMBER, 0u},
+                                           {"shearX", REDDO2D_BONE_SHEAR_X, STATEMENT_NUMBER, 0u},
+                                           {"shearY", REDDO2D_BONE_SHEAR_Y, STATEMENT_NUMBER, 0u},
+                                           {"length", REDDO2D_BONE_LENGTH, STATEMENT_NUMBER, 0u},
+                                           {"inherit", REDDO2D_BONE_INHERIT, STATEMENT_WORD, SKELETON_WORDS_INHERIT},
+                                           {"transform", REDDO2D_BONE_INHERIT, STATEMENT_WORD, SKELETON_WORDS_INHERIT},
+                                           {"skin", REDDO2D_BONE_SKIN, STATEMENT_TRUTH, 0u},
+                                           {"color", REDDO2D_BONE_COLOR, STATEMENT_COLOR, 0u},
+                                           {"icon", 0u, STATEMENT_NAME, 0u},
+                                           {"visible", REDDO2D_BONE_VISIBLE, STATEMENT_TRUTH, 0u},
+                                           {"name", REDDO2D_BONE_NAME, STATEMENT_TRUTH, 0u},
+                                           {"select", REDDO2D_BONE_SELECT, STATEMENT_TRUTH, 0u}};
+static const StatementKey s_slot_keys[] = {{"attachment", 0u, STATEMENT_NAME, 0u},
+                                           {"color", REDDO2D_SLOT_COLOR, STATEMENT_COLOR, 0u},
+                                           {"dark", REDDO2D_SLOT_DARK, STATEMENT_DARK, 0u},
+                                           {"blend", REDDO2D_SLOT_BLEND, STATEMENT_WORD, SKELETON_WORDS_BLEND},
+                                           {"visible", REDDO2D_SLOT_VISIBLE, STATEMENT_TRUTH, 0u}};
+static const StatementKey s_skin_keys[] = {{"bones", 0u, STATEMENT_LIST, 0u},     {"ik", 0u, STATEMENT_LIST, 0u},
+                                           {"transform", 0u, STATEMENT_LIST, 0u}, {"path", 0u, STATEMENT_LIST, 0u},
+                                           {"physics", 0u, STATEMENT_LIST, 0u},   {"export", 0u, STATEMENT_TRUTH, 0u}};
+static const StatementKey s_ik_keys[] = {{"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
+                                         {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
+                                         {"bones", 0u, STATEMENT_LIST, 0u},
+                                         {"target", 0u, STATEMENT_NAME, 0u},
+                                         {"mix", REDDO2D_IK_MIX, STATEMENT_NUMBER, 0u},
+                                         {"softness", REDDO2D_IK_SOFTNESS, STATEMENT_NUMBER, 0u},
+                                         {"bendPositive", REDDO2D_IK_BEND_POSITIVE, STATEMENT_TRUTH, 0u},
+                                         {"compress", REDDO2D_IK_COMPRESS, STATEMENT_TRUTH, 0u},
+                                         {"stretch", REDDO2D_IK_STRETCH, STATEMENT_TRUTH, 0u},
+                                         {"uniform", REDDO2D_IK_UNIFORM, STATEMENT_TRUTH, 0u}};
+static const StatementKey s_transform_keys[] = {{"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
+                                                {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
+                                                {"bones", 0u, STATEMENT_LIST, 0u},
+                                                {"target", 0u, STATEMENT_NAME, 0u},
+                                                {"rotation", REDDO2D_TRANSFORM_ROTATION, STATEMENT_NUMBER, 0u},
+                                                {"x", REDDO2D_TRANSFORM_X, STATEMENT_NUMBER, 0u},
+                                                {"y", REDDO2D_TRANSFORM_Y, STATEMENT_NUMBER, 0u},
+                                                {"scaleX", REDDO2D_TRANSFORM_SCALE_X, STATEMENT_NUMBER, 0u},
+                                                {"scaleY", REDDO2D_TRANSFORM_SCALE_Y, STATEMENT_NUMBER, 0u},
+                                                {"shearY", REDDO2D_TRANSFORM_SHEAR_Y, STATEMENT_NUMBER, 0u},
+                                                {"mixRotate", REDDO2D_TRANSFORM_MIX_ROTATE, STATEMENT_NUMBER, 0u},
+                                                {"mixX", REDDO2D_TRANSFORM_MIX_X, STATEMENT_NUMBER, 0u},
+                                                {"mixY", REDDO2D_TRANSFORM_MIX_Y, STATEMENT_NUMBER, 0u},
+                                                {"mixScaleX", REDDO2D_TRANSFORM_MIX_SCALE_X, STATEMENT_NUMBER, 0u},
+                                                {"mixScaleY", REDDO2D_TRANSFORM_MIX_SCALE_Y, STATEMENT_NUMBER, 0u},
+                                                {"mixShearY", REDDO2D_TRANSFORM_MIX_SHEAR_Y, STATEMENT_NUMBER, 0u},
+                                                {"local", REDDO2D_TRANSFORM_LOCAL, STATEMENT_TRUTH, 0u},
+                                                {"relative", REDDO2D_TRANSFORM_RELATIVE, STATEMENT_TRUTH, 0u}};
+static const StatementKey s_path_keys[] = {
+    {"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
+    {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
+    {"bones", 0u, STATEMENT_LIST, 0u},
+    {"target", 0u, STATEMENT_NAME, 0u},
+    {"positionMode", REDDO2D_PATH_POSITION_MODE, STATEMENT_WORD, SKELETON_WORDS_POSITION},
+    {"spacingMode", REDDO2D_PATH_SPACING_MODE, STATEMENT_WORD, SKELETON_WORDS_SPACING},
+    {"rotateMode", REDDO2D_PATH_ROTATE_MODE, STATEMENT_WORD, SKELETON_WORDS_ROTATE},
+    {"rotation", REDDO2D_PATH_ROTATION, STATEMENT_NUMBER, 0u},
+    {"position", REDDO2D_PATH_POSITION, STATEMENT_NUMBER, 0u},
+    {"spacing", REDDO2D_PATH_SPACING, STATEMENT_NUMBER, 0u},
+    {"mixRotate", REDDO2D_PATH_MIX_ROTATE, STATEMENT_NUMBER, 0u},
+    {"mixX", REDDO2D_PATH_MIX_X, STATEMENT_NUMBER, 0u},
+    {"mixY", REDDO2D_PATH_MIX_Y, STATEMENT_NUMBER, 0u}};
+static const StatementKey s_physics_keys[] = {
+    {"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
+    {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
+    {"bone", 0u, STATEMENT_LIST, 0u},
+    {"x", REDDO2D_PHYSICS_X, STATEMENT_NUMBER, 0u},
+    {"y", REDDO2D_PHYSICS_Y, STATEMENT_NUMBER, 0u},
+    {"rotate", REDDO2D_PHYSICS_ROTATE, STATEMENT_NUMBER, 0u},
+    {"scaleX", REDDO2D_PHYSICS_SCALE_X, STATEMENT_NUMBER, 0u},
+    {"shearX", REDDO2D_PHYSICS_SHEAR_X, STATEMENT_NUMBER, 0u},
+    {"limit", REDDO2D_PHYSICS_LIMIT, STATEMENT_NUMBER, 0u},
+    {"fps", REDDO2D_PHYSICS_FPS, STATEMENT_NUMBER, 0u},
+    {"inertia", REDDO2D_PHYSICS_INERTIA, STATEMENT_NUMBER, 0u},
+    {"strength", REDDO2D_PHYSICS_STRENGTH, STATEMENT_NUMBER, 0u},
+    {"damping", REDDO2D_PHYSICS_DAMPING, STATEMENT_NUMBER, 0u},
+    {"mass", REDDO2D_PHYSICS_MASS, STATEMENT_NUMBER, 0u},
+    {"wind", REDDO2D_PHYSICS_WIND, STATEMENT_NUMBER, 0u},
+    {"gravity", REDDO2D_PHYSICS_GRAVITY, STATEMENT_NUMBER, 0u},
+    {"mix", REDDO2D_PHYSICS_MIX, STATEMENT_NUMBER, 0u},
+    {"inertiaGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL, STATEMENT_TRUTH, 0u},
+    {"strengthGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 1u, STATEMENT_TRUTH, 0u},
+    {"dampingGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 2u, STATEMENT_TRUTH, 0u},
+    {"massGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 3u, STATEMENT_TRUTH, 0u},
+    {"windGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 4u, STATEMENT_TRUTH, 0u},
+    {"gravityGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 5u, STATEMENT_TRUTH, 0u},
+    {"mixGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 6u, STATEMENT_TRUTH, 0u}};
+static const StatementKey s_event_keys[] = {
+    {"int", REDDO2D_EVENT_INT, STATEMENT_NUMBER, 0u},       {"float", REDDO2D_EVENT_FLOAT, STATEMENT_NUMBER, 0u},
+    {"volume", REDDO2D_EVENT_VOLUME, STATEMENT_NUMBER, 0u}, {"balance", REDDO2D_EVENT_BALANCE, STATEMENT_NUMBER, 0u},
+    {"string", REDDO2D_EVENT_STRING, STATEMENT_TEXT, 0u},   {"audio", REDDO2D_EVENT_AUDIO, STATEMENT_TEXT, 0u}};
+static const StatementKey s_tag_keys[] = {{"from", 0u, STATEMENT_NUMBER, 0u},
+                                          {"to", 1u, STATEMENT_NUMBER, 0u},
+                                          {"direction", 2u, STATEMENT_WORD, SKELETON_WORDS_DIRECTION}};
+
+// the keys of the sequence of an attachment, and their count
+#define SKELETON_SEQUENCE_KEYS                                                                                         \
+    {"count", REDDO2D_ATTACHMENT_SEQUENCE_COUNT, STATEMENT_NUMBER, 0u},                                                \
+        {"start", REDDO2D_ATTACHMENT_SEQUENCE_START, STATEMENT_NUMBER, 0u},                                            \
+        {"digits", REDDO2D_ATTACHMENT_SEQUENCE_DIGITS, STATEMENT_NUMBER, 0u},                                          \
+        {"setup", REDDO2D_ATTACHMENT_SEQUENCE_SETUP, STATEMENT_NUMBER, 0u}
+// the key of `Export`, which each type of attachment has
+#define SKELETON_EXPORT_KEY {"export", REDDO2D_ATTACHMENT_EXPORT, STATEMENT_TRUTH, 0u}
+// the keys of each type of attachment, and of a shape
+static const StatementKey s_region_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
+                                             {"x", REDDO2D_ATTACHMENT_X, STATEMENT_NUMBER, 0u},
+                                             {"y", REDDO2D_ATTACHMENT_Y, STATEMENT_NUMBER, 0u},
+                                             {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
+                                             {"scaleX", REDDO2D_ATTACHMENT_SCALE_X, STATEMENT_NUMBER, 0u},
+                                             {"scaleY", REDDO2D_ATTACHMENT_SCALE_Y, STATEMENT_NUMBER, 0u},
+                                             {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
+                                             {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
+                                             {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
+                                             SKELETON_EXPORT_KEY,
+                                             SKELETON_SEQUENCE_KEYS};
+static const StatementKey s_point_keys[] = {{"x", REDDO2D_ATTACHMENT_X, STATEMENT_NUMBER, 0u},
+                                            {"y", REDDO2D_ATTACHMENT_Y, STATEMENT_NUMBER, 0u},
+                                            {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
+                                            {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
+                                            SKELETON_EXPORT_KEY};
+static const StatementKey s_clipping_keys[] = {
+    {"end", 0u, STATEMENT_NAME, 0u}, {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}, SKELETON_EXPORT_KEY};
+static const StatementKey s_mesh_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
+                                           {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
+                                           {"scaleX", REDDO2D_ATTACHMENT_SCALE_X, STATEMENT_NUMBER, 0u},
+                                           {"scaleY", REDDO2D_ATTACHMENT_SCALE_Y, STATEMENT_NUMBER, 0u},
+                                           {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
+                                           {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
+                                           {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
+                                           {"hull", REDDO2D_ATTACHMENT_HULL, STATEMENT_NUMBER, 0u},
+                                           {"wireframe", REDDO2D_ATTACHMENT_WIREFRAME, STATEMENT_TRUTH, 0u},
+                                           SKELETON_EXPORT_KEY,
+                                           SKELETON_SEQUENCE_KEYS};
+static const StatementKey s_linked_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
+                                             {"parent", REDDO2D_LINKED_PARENT, STATEMENT_TEXT, 0u},
+                                             {"skin", REDDO2D_LINKED_SKIN, STATEMENT_TEXT, 0u},
+                                             {"timelines", REDDO2D_ATTACHMENT_TIMELINES, STATEMENT_TRUTH, 0u},
+                                             {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
+                                             {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
+                                             {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
+                                             SKELETON_EXPORT_KEY,
+                                             SKELETON_SEQUENCE_KEYS};
+static const StatementKey s_route_keys[] = {{"closed", REDDO2D_ATTACHMENT_CLOSED, STATEMENT_TRUTH, 0u},
+                                            {"constantSpeed", REDDO2D_ATTACHMENT_CONSTANT_SPEED, STATEMENT_TRUTH, 0u},
+                                            {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
+                                            SKELETON_EXPORT_KEY};
+static const StatementKey s_shape_keys[] = {{"color", 0u, STATEMENT_COLOR, 0u}, {"stroke", 1u, STATEMENT_NUMBER, 0u}};
+static const StatementKey s_box_keys[] = {{"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
+                                          SKELETON_EXPORT_KEY};
+
+// the words of each table, in the order of their codes
+static const char *const s_inherit[] = {"normal", "onlyTranslation", "noRotationOrReflection", "noScale",
+                                        "noScaleOrReflection"};
+static const char *const s_blend[] = {"normal", "additive", "multiply", "screen"};
+static const char *const s_position[] = {"fixed", "percent"};
+static const char *const s_spacing[] = {"length", "fixed", "percent", "proportional"};
+static const char *const s_rotate[] = {"tangent", "chain", "chainScale"};
+static const char *const s_type[] = {"region", "boundingbox", "point", "clipping", "mesh", "linkedmesh", "path"};
+static const char *const s_shape[] = {"line", "quad", "cubic", "dot", "rect", "circle", "ellipse", "path"};
+static const char *const s_direction[] = {"forward", "reverse", "pingpong"};
+static const char *const s_curve[] = {"linear", "stepped", "bezier"};
+static const char *const s_sequence[] = {"hold",        "once",        "loop",           "pingpong",
+                                         "onceReverse", "loopReverse", "pingpongReverse"};
+
+// the values of a record that gives none, by their places
+static const double s_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
+                                                            0.0, 0.0, 0.0, 0x989898ffu, 1.0, 0.0, 1.0};
+static const double s_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
+static const double s_constraint_defaults[4][REDDO2D_CONSTRAINT_VALUES] = {
+    {0.0, 0.0, 1.0, 0.0, 1.0},
+    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0},
+    {0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0},
+    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5000.0, 60.0, 1.0, 100.0, 1.0, 1.0, 0.0, 0.0, 1.0}};
+static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0xffffffffu, 0.0,
+                                                               1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0,         1.0};
+static const double s_event_defaults[REDDO2D_EVENT_VALUES] = {0.0, 0.0, 1.0, 0.0};
+// the color of each type of attachment that gives none
+static const double s_type_colors[] = {0xffffffffu, 0x60f000ffu, 0xffffffffu, 0xce3a3affu,
+                                       0xffffffffu, 0xffffffffu, 0xff7f00ffu, 0xffffffffu};
+
+// the keys of the table `table_` and their count, as two arguments
+#define CHECK_KEYS(table_) (table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))
+// the words of the table `table_` and their count
+#define CHECK_WORDS(table_) {(table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))}
 
 // whether the terminated texts are the same
 static int same(const char *one, const char *other)
@@ -24,119 +214,53 @@ static unsigned int record_of(const char *name, const char *at, const char *type
                       .type = type);
 }
 
-// whether the rule `rule` has a value with a place: a number, a truth, a color, or a word with a record of codes
-static int rule_valued(const Reddo2dRule *rule)
+// The keys of the record `record` of the rules are the `count` keys at `expected`, in any order
+static void keys_checked(unsigned int record, const StatementKey *expected, unsigned int count, const char *what)
 {
-    const int coded = (rule->kind == REDDO2D_RULE_WORD) && (record_of("words", rule->key, NULL) != REDDO2D_NONE);
-    return (rule->statement == REDDO2D_RULE_ROW) &&
-           ((rule->kind == REDDO2D_RULE_NUMBER) || (rule->kind == REDDO2D_RULE_TRUTH) ||
-            (rule->kind == REDDO2D_RULE_COLOR) || (rule->kind == REDDO2D_RULE_DARK) || coded);
-}
-
-// The rule of the word `word` in the record `record`, NULL for none. The count of the rows with a value before it goes
-// into `place`
-static const Reddo2dRule *rule_of(unsigned int record, const char *word, unsigned int *place)
-{
-    const Reddo2dRuleRecord *const held = &s_rules.records[record];
-    *place = 0u;
-    for (unsigned int at = held->first_rule; at < (held->first_rule + held->rules); at += 1u)
-    {
-        const Reddo2dRule *const rule = &s_rules.rules[at];
-        if (same(rule->member, word) || ((rule->other[0] != '\0') && same(rule->other, word)))
-        {
-            return rule;
-        }
-        *place += rule_valued(rule) ? 1u : 0u;
-    }
-    return NULL;
-}
-
-// whether the kind of the rule `rule` is that of the key `key`
-static int kind_fits(const Reddo2dRule *rule, const StatementKey *key)
-{
-    switch (key->type)
-    {
-    case STATEMENT_NUMBER:
-        return rule->kind == REDDO2D_RULE_NUMBER;
-    case STATEMENT_TRUTH:
-        return rule->kind == REDDO2D_RULE_TRUTH;
-    case STATEMENT_COLOR:
-        return rule->kind == REDDO2D_RULE_COLOR;
-    case STATEMENT_DARK:
-        return rule->kind == REDDO2D_RULE_DARK;
-    case STATEMENT_WORD:
-        return (rule->kind == REDDO2D_RULE_WORD) && rule_valued(rule);
-    case STATEMENT_NAME:
-        return (rule->kind == REDDO2D_RULE_BONE) || (rule->kind == REDDO2D_RULE_SLOT) ||
-               ((rule->kind == REDDO2D_RULE_WORD) && !rule_valued(rule));
-    case STATEMENT_LIST:
-        return (rule->kind == REDDO2D_RULE_BONES) || (rule->kind == REDDO2D_RULE_NAMES);
-    default:
-        return rule->kind == REDDO2D_RULE_TEXT;
-    }
-}
-
-// The `count` keys at `keys` against the record `record`. The places of their values are those of the record `places`
-static void keys_checked(const StatementKey *keys, unsigned int count, unsigned int record, unsigned int places,
-                         const char *what)
-{
-    int fits = (record != REDDO2D_NONE) && (places != REDDO2D_NONE);
+    const SkeletonRules *const ruled = skeleton_rules(record);
+    int fits = ruled->count == count;
     for (unsigned int at = 0u; fits && (at < count); at += 1u)
     {
-        unsigned int place = 0u;
-        const Reddo2dRule *const rule = rule_of(record, keys[at].word, &place);
-        fits = (rule != NULL) && kind_fits(rule, &keys[at]);
-        if (fits && rule_valued(rule))
+        int found = 0;
+        for (unsigned int key = 0u; !found && (key < ruled->count); key += 1u)
         {
-            fits = (rule_of(places, keys[at].word, &place) != NULL) && (place == keys[at].place);
+            const StatementKey *const own = &ruled->keys[key];
+            found = same(own->word, expected[at].word) && (own->place == expected[at].place) &&
+                    (own->type == expected[at].type) && (own->words == expected[at].words);
         }
+        fits = found;
     }
     cli_check(fits, what);
 }
 
-// the words of the table `table` of the read, each with its code in the record of the key `key`
-static void words_checked(unsigned int table, const char *key)
+// the words of each table with their codes
+static void words_checked(void)
 {
-    const StatementWords *const words = &skeleton_words()[table];
-    const unsigned int record = record_of("words", key, NULL);
-    int fits = (record != REDDO2D_NONE) && (s_rules.records[record].rules == words->count);
-    for (unsigned int at = 0u; fits && (at < words->count); at += 1u)
+    static const StatementWords s_expected[SKELETON_WORDS_TABLES] = {
+        CHECK_WORDS(s_inherit), CHECK_WORDS(s_blend),   CHECK_WORDS(s_position), CHECK_WORDS(s_spacing),
+        CHECK_WORDS(s_rotate),  CHECK_WORDS(s_type),    CHECK_WORDS(s_shape),    CHECK_WORDS(s_direction),
+        CHECK_WORDS(s_curve),   CHECK_WORDS(s_sequence)};
+    for (unsigned int table = 0u; table < SKELETON_WORDS_TABLES; table += 1u)
     {
-        const Reddo2dRule *const code = &s_rules.rules[s_rules.records[record].first_rule + at];
-        fits = (code->statement == REDDO2D_RULE_CODE) && same(code->member, words->words[at]) && (code->bits == at);
+        const StatementWords *const words = &skeleton_words()[table];
+        int fits = words->count == s_expected[table].count;
+        for (unsigned int at = 0u; fits && (at < words->count); at += 1u)
+        {
+            fits = same(words->words[at], s_expected[table].words[at]);
+        }
+        cli_check(fits, s_expected[table].words[0]);
     }
-    cli_check(fits, key);
 }
 
-// the `values` at `value` against the default of each row of the record `name`
-static void defaults_checked(const char *name, const double *value)
+// the `count` values at `value` are those at `expected`
+static void defaults_checked(const double *value, const double *expected, unsigned int count, const char *what)
 {
-    const Reddo2dRuleRecord *const record = &s_rules.records[record_of(name, name, NULL)];
-    unsigned int place = 0u;
     int fits = 1;
-    for (unsigned int at = record->first_rule; at < (record->first_rule + record->rules); at += 1u)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const Reddo2dRule *const rule = &s_rules.rules[at];
-        if (!rule_valued(rule))
-        {
-            continue;
-        }
-        double held = rule->fallback;
-        unsigned int from = 0u;
-        if (rule->from[0] != '\0')
-        {
-            held = (rule_of(record_of(name, name, NULL), rule->from, &from) != NULL) ? value[from] : -1.0;
-        }
-        else if (rule->kind == REDDO2D_RULE_WORD)
-        {
-            unsigned int unused = 0u;
-            const Reddo2dRule *const code = rule_of(record_of("words", rule->key, NULL), rule->fallback_word, &unused);
-            held = (code != NULL) ? (double)code->bits : -1.0;
-        }
-        fits = fits && (held == value[place]);
-        place += 1u;
+        fits = fits && (value[at] == expected[at]);
     }
-    cli_check(fits, name);
+    cli_check(fits, what);
 }
 
 // a skeleton whose records give no value, read by the read of today
@@ -166,13 +290,21 @@ static void records_checked(void)
     {
         return;
     }
-    defaults_checked("bone", skeleton.bones[0].value);
-    defaults_checked("slot", skeleton.slots[0].value);
-    defaults_checked("ik", skeleton.constraints[0].value);
-    defaults_checked("transform", skeleton.constraints[1].value);
-    defaults_checked("path", skeleton.constraints[2].value);
-    defaults_checked("physics", skeleton.constraints[3].value);
-    defaults_checked("event", skeleton.events[0].value);
+    defaults_checked(skeleton.bones[0].value, s_bone_defaults, REDDO2D_BONE_VALUES, "the defaults of a bone");
+    defaults_checked(skeleton.slots[0].value, s_slot_defaults, REDDO2D_SLOT_VALUES, "the defaults of a slot");
+    for (unsigned int kind = 0u; kind < 4u; kind += 1u)
+    {
+        defaults_checked(skeleton.constraints[kind].value, s_constraint_defaults[kind], REDDO2D_CONSTRAINT_VALUES,
+                         "the defaults of a constraint");
+    }
+    defaults_checked(skeleton.events[0].value, s_event_defaults, REDDO2D_EVENT_VALUES, "the defaults of an event");
+    defaults_checked(skeleton_rules(SKELETON_RULES_ATTACHMENT)->defaults, s_attachment, REDDO2D_ATTACHMENT_VALUES,
+                     "the defaults of an attachment");
+    for (unsigned int type = 0u; type < REDDO2D_ATTACHMENT_PLACEHOLDER; type += 1u)
+    {
+        const double color = skeleton_rules(SKELETON_RULES_REGION + type)->defaults[REDDO2D_ATTACHMENT_COLOR];
+        cli_check(color == s_type_colors[type], "the color of an attachment that gives none");
+    }
 }
 
 // each timeline of the read in the timelines of a kind of record, and no other timeline
@@ -212,37 +344,29 @@ int program_main(int word_count, char **words)
     {
         return cli_on_check();
     }
-    unsigned int count = 0u;
-    const StatementKey *keys = skeleton_record_keys(REDDO2D_SKELETON_BONE, 0u, &count);
-    keys_checked(keys, count, record_of("bone", NULL, NULL), record_of("bone", NULL, NULL), "the keys of a bone");
-    keys = skeleton_record_keys(REDDO2D_SKELETON_SLOT, 0u, &count);
-    keys_checked(keys, count, record_of("slot", NULL, NULL), record_of("slot", NULL, NULL), "the keys of a slot");
-    keys = skeleton_record_keys(REDDO2D_SKELETON_EVENT, 0u, &count);
-    keys_checked(keys, count, record_of("event", NULL, NULL), record_of("event", NULL, NULL), "the keys of an event");
-    static const char *const s_constraints[] = {"ik", "transform", "path", "physics"};
-    for (unsigned int kind = 0u; kind < 4u; kind += 1u)
-    {
-        const unsigned int record = record_of(s_constraints[kind], NULL, NULL);
-        keys = skeleton_record_keys(REDDO2D_SKELETON_CONSTRAINT, kind, &count);
-        keys_checked(keys, count, record, record, s_constraints[kind]);
-    }
-    const StatementWords *const types = &skeleton_words()[SKELETON_WORDS_TYPE];
-    for (unsigned int type = 0u; type < types->count; type += 1u)
-    {
-        keys = skeleton_attachment_keys(type, &count);
-        keys_checked(keys, count, record_of("attachment", NULL, types->words[type]), record_of("attachment", NULL, ""),
-                     types->words[type]);
-    }
-    words_checked(SKELETON_WORDS_INHERIT, "inherit");
-    words_checked(SKELETON_WORDS_BLEND, "blend");
-    words_checked(SKELETON_WORDS_POSITION, "positionMode");
-    words_checked(SKELETON_WORDS_SPACING, "spacingMode");
-    words_checked(SKELETON_WORDS_ROTATE, "rotateMode");
-    words_checked(SKELETON_WORDS_TYPE, "type");
-    words_checked(SKELETON_WORDS_SHAPE, "shape");
-    words_checked(SKELETON_WORDS_DIRECTION, "direction");
-    words_checked(SKELETON_WORDS_CURVE, "curve");
-    words_checked(SKELETON_WORDS_SEQUENCE, "sequence");
+    keys_checked(SKELETON_RULES_BONE, CHECK_KEYS(s_bone_keys), "the keys of a bone");
+    keys_checked(SKELETON_RULES_SLOT, CHECK_KEYS(s_slot_keys), "the keys of a slot");
+    keys_checked(SKELETON_RULES_SKIN, CHECK_KEYS(s_skin_keys), "the keys of a skin");
+    keys_checked(SKELETON_RULES_IK, CHECK_KEYS(s_ik_keys), "the keys of an ik");
+    keys_checked(SKELETON_RULES_IK + 1u, CHECK_KEYS(s_transform_keys), "the keys of a transform");
+    keys_checked(SKELETON_RULES_IK + 2u, CHECK_KEYS(s_path_keys), "the keys of a path constraint");
+    keys_checked(SKELETON_RULES_IK + 3u, CHECK_KEYS(s_physics_keys), "the keys of a physics");
+    keys_checked(SKELETON_RULES_EVENT, CHECK_KEYS(s_event_keys), "the keys of an event");
+    // the last key of an event is its audio, which a key in an animation does not take
+    keys_checked(SKELETON_RULES_KEYED, s_event_keys, 5u, "the keys of an event in an animation");
+    keys_checked(SKELETON_RULES_TAG, CHECK_KEYS(s_tag_keys), "the keys of a tag");
+    keys_checked(SKELETON_RULES_PAINT, CHECK_KEYS(s_shape_keys), "the keys of a shape");
+    keys_checked(SKELETON_RULES_REGION, CHECK_KEYS(s_region_keys), "the keys of a region");
+    keys_checked(SKELETON_RULES_REGION + REDDO2D_ATTACHMENT_BOUNDINGBOX, CHECK_KEYS(s_box_keys),
+                 "the keys of a boundingbox");
+    keys_checked(SKELETON_RULES_REGION + REDDO2D_ATTACHMENT_POINT, CHECK_KEYS(s_point_keys), "the keys of a point");
+    keys_checked(SKELETON_RULES_REGION + REDDO2D_ATTACHMENT_CLIPPING, CHECK_KEYS(s_clipping_keys),
+                 "the keys of a clip");
+    keys_checked(SKELETON_RULES_REGION + REDDO2D_ATTACHMENT_MESH, CHECK_KEYS(s_mesh_keys), "the keys of a mesh");
+    keys_checked(SKELETON_RULES_REGION + REDDO2D_ATTACHMENT_LINKEDMESH, CHECK_KEYS(s_linked_keys),
+                 "the keys of a linked mesh, its parent and its skin at their own places");
+    keys_checked(SKELETON_RULES_REGION + REDDO2D_ATTACHMENT_PATH, CHECK_KEYS(s_route_keys), "the keys of a path");
+    words_checked();
     records_checked();
     timelines_checked();
     g_platform_guard->buf_release(cell, g_view_owner);

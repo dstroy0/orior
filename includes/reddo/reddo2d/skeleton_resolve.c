@@ -11,19 +11,6 @@
 // the blanks that end a word of a link
 static const char s_blanks[] = " \t\r\n";
 
-// the defaults of a bone, of a `slot` and of an attachment, where they leave a value out
-static const double s_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
-                                                            0.0, 0.0, 0.0, 0x989898ffu, 1.0, 0.0, 1.0};
-static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0xffffffffu, 0.0,
-                                                               1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0,         1.0};
-
-// The color of each type of attachment where it gives none, in the order of the codes of the types. A `boundingbox`,
-// a clip and a path take the colors of Spine, and each other type takes white
-static const double s_type_colors[] = {0xffffffffu, 0x60f000ffu, 0xffffffffu, 0xce3a3affu,
-                                       0xffffffffu, 0xffffffffu, 0xff7f00ffu, 0xffffffffu};
-_Static_assert(sizeof(s_type_colors) / sizeof(s_type_colors[0]) == (REDDO2D_ATTACHMENT_PLACEHOLDER + 1u),
-               "skeleton_resolve.c: each type of attachment has a color");
-
 // the values that `given` leaves out taken from `from`
 static void skeleton_values_filled(double *value, unsigned int given, const double *from, unsigned int count)
 {
@@ -110,7 +97,8 @@ static unsigned int skeleton_bones_resolved(Reddo2dSkeleton *skeleton, unsigned 
             *line_out = bone->line;
             return REDDO2D_NAME_UNKNOWN;
         }
-        skeleton_values_filled(bone->value, bone->given, s_bone_defaults, REDDO2D_BONE_VALUES);
+        skeleton_values_filled(bone->value, bone->given, skeleton_rules(SKELETON_RULES_BONE)->defaults,
+                               REDDO2D_BONE_VALUES);
     }
     return REDDO2D_READ;
 }
@@ -147,7 +135,7 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, uns
         {
             return answer;
         }
-        skeleton_values_filled(constraint->value, constraint->given, skeleton_constraint_defaults[kind],
+        skeleton_values_filled(constraint->value, constraint->given, skeleton_rules(SKELETON_RULES_IK + kind)->defaults,
                                REDDO2D_CONSTRAINT_VALUES);
         // a mix of y left out takes the mix of x
         const unsigned int mix_x =
@@ -355,16 +343,16 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = attachment->path, .src = attachment->name,
                        .bytes = REDDO2D_CHAIN_BYTES);
         }
-        skeleton_values_filled(attachment->value, attachment->given, s_attachment, REDDO2D_ATTACHMENT_VALUES);
-        // A path, a `boundingbox` and a clip that give no color take the color of their type in Spine. The editor
-        // draws each of them in that color
+        skeleton_values_filled(attachment->value, attachment->given,
+                               skeleton_rules(SKELETON_RULES_ATTACHMENT)->defaults, REDDO2D_ATTACHMENT_VALUES);
+        // An attachment that gives no color takes the color of its type in Spine, and the editor draws it in that
+        // color. A placeholder has no rules of its own
         const int colored = (attachment->given & (1u << REDDO2D_ATTACHMENT_COLOR)) != 0u;
-        const unsigned int type = attachment->type;
-        attachment->value[REDDO2D_ATTACHMENT_COLOR] =
-            (colored || (type == REDDO2D_ATTACHMENT_REGION) || (type == REDDO2D_ATTACHMENT_POINT) || mesh ||
-             (type == REDDO2D_ATTACHMENT_LINKEDMESH))
-                ? attachment->value[REDDO2D_ATTACHMENT_COLOR]
-                : s_type_colors[type];
+        if (!colored && (attachment->type != REDDO2D_ATTACHMENT_PLACEHOLDER))
+        {
+            attachment->value[REDDO2D_ATTACHMENT_COLOR] =
+                skeleton_rules(SKELETON_RULES_REGION + attachment->type)->defaults[REDDO2D_ATTACHMENT_COLOR];
+        }
 
         unsigned int answer = skeleton_sequence_checked(attachment);
         answer = ((answer == REDDO2D_READ) && mesh) ? skeleton_mesh_resolved(skeleton, attachment) : answer;
@@ -487,7 +475,8 @@ unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out
         *line_out = slot->line;
         answer = (place == REDDO2D_NONE) ? REDDO2D_NAME_UNKNOWN : REDDO2D_READ;
         slot->bone = REDDO2D_SKELETON_INDEX(place);
-        skeleton_values_filled(slot->value, slot->given, skeleton_slot_defaults, REDDO2D_SLOT_VALUES);
+        skeleton_values_filled(slot->value, slot->given, skeleton_rules(SKELETON_RULES_SLOT)->defaults,
+                               REDDO2D_SLOT_VALUES);
     }
     answer = (answer == REDDO2D_READ) ? skeleton_constraints_resolved(skeleton, line_out) : answer;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton->count.skins); at += 1u)

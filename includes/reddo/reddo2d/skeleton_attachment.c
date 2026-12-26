@@ -14,67 +14,8 @@
 // the least determinant of the matrix of a `bind`
 #define SKELETON_BIND_LEAST 0.000000001
 
-// the keys of the sequence of an attachment, and their count
-#define SKELETON_SEQUENCE_KEYS                                                                                         \
-    {"count", REDDO2D_ATTACHMENT_SEQUENCE_COUNT, STATEMENT_NUMBER, 0u},                                                \
-        {"start", REDDO2D_ATTACHMENT_SEQUENCE_START, STATEMENT_NUMBER, 0u},                                            \
-        {"digits", REDDO2D_ATTACHMENT_SEQUENCE_DIGITS, STATEMENT_NUMBER, 0u},                                          \
-        {"setup", REDDO2D_ATTACHMENT_SEQUENCE_SETUP, STATEMENT_NUMBER, 0u}
-// the key of `Export`, which each type of attachment has
-#define SKELETON_EXPORT_KEY {"export", REDDO2D_ATTACHMENT_EXPORT, STATEMENT_TRUTH, 0u}
-// the keys of each type of attachment, and of a shape
-static const StatementKey s_region_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
-                                             {"x", REDDO2D_ATTACHMENT_X, STATEMENT_NUMBER, 0u},
-                                             {"y", REDDO2D_ATTACHMENT_Y, STATEMENT_NUMBER, 0u},
-                                             {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
-                                             {"scaleX", REDDO2D_ATTACHMENT_SCALE_X, STATEMENT_NUMBER, 0u},
-                                             {"scaleY", REDDO2D_ATTACHMENT_SCALE_Y, STATEMENT_NUMBER, 0u},
-                                             {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
-                                             {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
-                                             {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
-                                             SKELETON_EXPORT_KEY,
-                                             SKELETON_SEQUENCE_KEYS};
-static const StatementKey s_point_keys[] = {{"x", REDDO2D_ATTACHMENT_X, STATEMENT_NUMBER, 0u},
-                                            {"y", REDDO2D_ATTACHMENT_Y, STATEMENT_NUMBER, 0u},
-                                            {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
-                                            {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
-                                            SKELETON_EXPORT_KEY};
-static const StatementKey s_clipping_keys[] = {
-    {"end", 0u, STATEMENT_NAME, 0u}, {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}, SKELETON_EXPORT_KEY};
-static const StatementKey s_mesh_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
-                                           {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
-                                           {"scaleX", REDDO2D_ATTACHMENT_SCALE_X, STATEMENT_NUMBER, 0u},
-                                           {"scaleY", REDDO2D_ATTACHMENT_SCALE_Y, STATEMENT_NUMBER, 0u},
-                                           {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
-                                           {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
-                                           {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
-                                           {"hull", REDDO2D_ATTACHMENT_HULL, STATEMENT_NUMBER, 0u},
-                                           {"wireframe", REDDO2D_ATTACHMENT_WIREFRAME, STATEMENT_TRUTH, 0u},
-                                           SKELETON_EXPORT_KEY,
-                                           SKELETON_SEQUENCE_KEYS};
-static const StatementKey s_linked_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
-                                             {"parent", REDDO2D_LINKED_PARENT, STATEMENT_TEXT, 0u},
-                                             {"skin", REDDO2D_LINKED_SKIN, STATEMENT_TEXT, 0u},
-                                             {"timelines", REDDO2D_ATTACHMENT_TIMELINES, STATEMENT_TRUTH, 0u},
-                                             {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
-                                             {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
-                                             {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
-                                             SKELETON_EXPORT_KEY,
-                                             SKELETON_SEQUENCE_KEYS};
-static const StatementKey s_path_keys[] = {{"closed", REDDO2D_ATTACHMENT_CLOSED, STATEMENT_TRUTH, 0u},
-                                           {"constantSpeed", REDDO2D_ATTACHMENT_CONSTANT_SPEED, STATEMENT_TRUTH, 0u},
-                                           {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
-                                           SKELETON_EXPORT_KEY};
-static const StatementKey s_shape_keys[] = {{"color", 0u, STATEMENT_COLOR, 0u}, {"stroke", 1u, STATEMENT_NUMBER, 0u}};
 // the numbers of each kind of shape, in the order of the codes of the shapes
 static const unsigned int s_shape_numbers[] = {4u, 6u, 8u, 2u, 4u, 3u, 4u, 0u};
-
-// the keys of each type of attachment, in the order of the codes of the types, and whether the type takes a body
-static const StatementKey *const s_type_keys[] = {s_region_keys, NULL,          s_point_keys, s_clipping_keys,
-                                                  s_mesh_keys,   s_linked_keys, s_path_keys};
-static const unsigned int s_type_counts[] = {14u, 0u, 5u, 3u, 14u, 12u, 4u};
-static const StatementKey s_box_keys[] = {{"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
-                                          SKELETON_EXPORT_KEY};
 
 // An attachment of the open skin, with its keys. The block becomes the body that can begin where the type takes one.
 // The answer is REDDO2D_READ, or a refusal
@@ -106,10 +47,8 @@ unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *w
     const int bodiless =
         (attachment->type == REDDO2D_ATTACHMENT_POINT) || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
     read->block = bodiless ? SKELETON_SKIN : SKELETON_ATTACHMENT;
-    const int box = attachment->type == REDDO2D_ATTACHMENT_BOUNDINGBOX;
-    StatementRecord record =
-        statement_record(box ? s_box_keys : s_type_keys[attachment->type], box ? 2u : s_type_counts[attachment->type],
-                         attachment->value, &attachment->given);
+    StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_REGION + attachment->type),
+                                              attachment->value, &attachment->given);
     record.name = attachment->path;
     record.text = attachment->text;
     return statement_keys_read(read->text, skeleton_words(), words + 3u, count - 3u, &record);
@@ -172,7 +111,7 @@ static unsigned int skeleton_shape_read(SkeletonRead *read, const StatementWord 
     shape->data_length = (kind == REDDO2D_SHAPE_PATH) ? words[1].length : 0u;
     double value[2] = {0.0, 0.0};
     unsigned int given = 0u;
-    const StatementRecord record = statement_record(STATEMENT_KEYS(s_shape_keys), value, &given);
+    const StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_PAINT), value, &given);
     const unsigned int answer =
         statement_keys_read(read->text, skeleton_words(), words + numbers + 1u, count - numbers - 1u, &record);
     // a color is 32 bits, and a pen is a width of 0 or more
@@ -378,11 +317,4 @@ unsigned int skeleton_body_read(SkeletonRead *read, const StatementWord *words, 
     }
     read->block = (answer == REDDO2D_NONE) ? read->block : SKELETON_BODY;
     return answer;
-}
-
-const StatementKey *skeleton_attachment_keys(unsigned int type, unsigned int *count)
-{
-    const int box = type == REDDO2D_ATTACHMENT_BOUNDINGBOX;
-    *count = box ? 1u : s_type_counts[type];
-    return box ? s_box_keys : s_type_keys[type];
 }

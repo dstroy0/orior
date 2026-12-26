@@ -125,6 +125,14 @@ row balance balance number default 0
 row string string text
 row audio audio text
 
+# a key of an event in an animation takes no audio
+record keyed at event
+row int int number
+row float float number
+row volume volume number
+row balance balance number
+row string string text
+
 record skin at skin
 row export export truth default true
 row bones bones bones

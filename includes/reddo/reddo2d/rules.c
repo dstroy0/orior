@@ -11,15 +11,14 @@
 // the words of the statements of a rule, and of the kinds of a row, each in the order of its codes (rules.h)
 static const char *const s_statements[] = {"row",    "list",  "timeline", "nop",  "err",  "skip",
                                            "refuse", "curve", "field",    "flag", "code", "keys"};
-static const char *const s_kinds[] = {"number", "truth", "word", "text", "color", "dark", "bone", "slot", "bones",
-                                      "names"};
+static const char *const s_kinds[] = {"number", "truth", "word", "text",  "color",
+                                      "dark",   "bone",  "slot", "bones", "names"};
 // the words of the forms of a field and of the tests of a flag, each in the order of its codes
 static const char *const s_fields[] = {
     "text",    "string", "ref",      "count",  "signed",  "byte",  "truth",   "long",    "float",     "part",
     "inverse", "code",   "joined",   "color",  "dark",    "rgb",   "place",   "places",  "floats",    "counts",
     "counted", "size",   "vertices", "record", "records", "curve", "handles", "strings", "timelines", "nonessential"};
-static const char *const s_tests[] = {"true",     "given", "nonzero", "other",
-                                      "weighted", "code",  "stepped", "bezier"};
+static const char *const s_tests[] = {"true", "given", "nonzero", "other", "weighted", "code", "stepped", "bezier"};
 // the words of the forms of a curve, in the order of their codes
 static const char *const s_curves[] = {"absolute", "share"};
 // the words of `negate`, each at its code less 1
@@ -166,8 +165,7 @@ void reddo2d_rules_laid(const Reddo2dRulesCfg *args)
     Reddo2dRules *const rules = args->rules;
     unsigned char *const cell = (unsigned char *)args->cell;
     rules->records = (Reddo2dRuleRecord *)(void *)cell;
-    rules->rules =
-        (Reddo2dRule *)(void *)(cell + rules_table_bytes(rules->records_room, sizeof(Reddo2dRuleRecord)));
+    rules->rules = (Reddo2dRule *)(void *)(cell + rules_table_bytes(rules->records_room, sizeof(Reddo2dRuleRecord)));
 }
 
 // The first rule of the scope of the next rule of the last record. The scope begins after the last timeline of the
@@ -417,8 +415,7 @@ static unsigned int rules_statement_read(Reddo2dRules *rules, const char *text, 
     if (named || statement_word_is(words[0], "version"))
     {
         char *const out = named ? rules->name : rules->version;
-        return (count != 2u) ? REDDO2D_WORD_COUNT
-                             : ((out[0] != '\0') ? REDDO2D_TWICE : rules_word_set(out, words[1]));
+        return (count != 2u) ? REDDO2D_WORD_COUNT : ((out[0] != '\0') ? REDDO2D_TWICE : rules_word_set(out, words[1]));
     }
     if (statement_word_is(words[0], "record"))
     {
@@ -547,15 +544,16 @@ unsigned int reddo2d_rules_bundled(const Reddo2dRulesCfg *args)
     // the bytes of a ruleset are a text, and REDDO2D_FILE_BYTES fits an unsigned int
     const char *const text = (const char *)found->text;
     const unsigned int length = (unsigned int)found->size;
-    const unsigned int counted = EMBED_CALL(reddo2d_rules_counted, Reddo2dRulesCfg, .text = text, .length = length,
-                                            .rules = args->rules);
+    const unsigned int counted =
+        EMBED_CALL(reddo2d_rules_counted, Reddo2dRulesCfg, .text = text, .length = length, .rules = args->rules);
     if (counted != REDDO2D_READ)
     {
         return counted;
     }
     // the tables hold a rule for each line of a text below REDDO2D_FILE_BYTES at most, and thus their bytes fit a size
-    void *const cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)EMBED_CALL(reddo2d_rules_bytes, Reddo2dRulesCfg, .rules_read = args->rules), args->owner);
+    const size_t bytes = (size_t)EMBED_CALL(reddo2d_rules_bytes, Reddo2dRulesCfg, .rules_read = args->rules);
+    void *const cell = args->kept ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
+                                  : g_platform_guard->temporary_buf_alloc(bytes, args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
