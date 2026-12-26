@@ -17,6 +17,7 @@
 #include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/develop/runner/job_runs.h"
 #include "../../../../../includes/develop/servers/servers.h"
+#include "../../../../../includes/develop/servers/servers_internal.h"
 #include "../../../../../includes/develop/terminal/terminal_tabs.h"
 #include "../../../../../includes/program/command_line/command_line.h"
 #include "../../../../../includes/program/command_line/reader_menus.h"
@@ -4148,6 +4149,21 @@ static void quick_fix_checked(void)
         mmgr_line_decimal_signed(&engine_note.line, served);
         mmgr_line_put(&engine_note.line, ", why ");
         mmgr_line_put(&engine_note.line, (why_text[0] != '\0') ? why_text : "none");
+        // the diagnostics that the servers store of the file, and the rows of the problems
+        unsigned long long published_size = 0ULL;
+        char *const published = EMBED_CALL(servers_published_alloc, ServersPathSizeCtx, .path = other_path,
+                                           .mapped_size = &published_size, .owner = g_checks_owner);
+        mmgr_line_put(&engine_note.line, ", stored bytes ");
+        mmgr_line_decimal(&engine_note.line, published_size, 1u);
+        g_platform_guard->buf_release(published, g_checks_owner);
+        unsigned int rows = 0u;
+        ProblemRow problem;
+        while (servers_problems_row(&(ServersProblemsCfg){.at = rows, .row = &problem}))
+        {
+            rows += 1u;
+        }
+        mmgr_line_put(&engine_note.line, ", problem rows ");
+        mmgr_line_decimal(&engine_note.line, rows, 1u);
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
@@ -4673,13 +4689,14 @@ static void file_checked(void)
     cli_check(!cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}),
               "the tree has no trust answer yet");
     cli_check(asked("manage-workspace-trust", NULL) &&
-                  EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.displayed && gui_questions.state()->trust &&
+                  EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.displayed &&
+                  gui_questions.state()->trust &&
                   same(EMBED_CALL(gui_dialog_window.read, DialogWindowCfg)->dialog.label[0], "Trust"),
               "trust-tree asks in the dialog");
     EMBED_CALL(gui_window_dialog_table.input, DialogWindowCfg, .input = &(Input){.type = INPUT_KEY, .name = "Enter"});
     stepped();
-    cli_check(!gui_questions.state()->trust && cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}) &&
-                  trusted,
+    cli_check(!gui_questions.state()->trust &&
+                  cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}) && trusted,
               "Trust pressed, the tree's answer is retained as trusted");
     cli_check(asked("environment", "none"), "environment runs with a word");
     cli_check(!asked("environment", NULL), "and is refused without one");

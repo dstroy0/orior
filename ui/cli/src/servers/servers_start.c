@@ -2791,7 +2791,8 @@ EMBED_INLINE void emit_items_position(const ServersEmitCtx *args)
 }
 
 // A file's stored texts copied out: its key and the key's hash. Then each store's text in a cell of the temporary
-// tier, with its size and its tokens. Last, the nodes, the most tokens and the bytes of the tree that reads them
+// tier, with its size and its tokens. Then the nodes, the most tokens and the bytes of the tree that reads them. Last,
+// the number of the copy among all the copies
 typedef struct
 {
     const char *key;
@@ -2802,7 +2803,30 @@ typedef struct
     unsigned int nodes;
     unsigned int tokens_max;
     unsigned long long bytes;
+    unsigned long long number;
 } EmitStored;
+
+// The count of the copies of stored texts. Then the number of the last copy of a file, at the hash of its key modulo
+// SERVERS_EMIT_NUMBERS. Where two files have one place, a file can go out again with no need. Only a job of the stores
+// ring reads and writes them
+#define SERVERS_EMIT_NUMBERS 256u
+static unsigned long long s_emit_count;
+static unsigned long long s_emit_last[SERVERS_EMIT_NUMBERS];
+
+// One look at the number of the last copy of a file: the hash of its key, and the number as the job ends
+typedef struct
+{
+    unsigned int hash;
+    unsigned long long number;
+} EmitLast;
+
+// the number of the last copy of a file read, as a job of the stores ring
+static void emit_last_job(void *context)
+{
+    // Explicit cast reads the context as the look
+    EmitLast *const last = (EmitLast *)context;
+    last->number = s_emit_last[last->hash % SERVERS_EMIT_NUMBERS];
+}
 
 // One copy of a file's published diagnostics. It holds the file's key and the hash that finds it. It also holds the
 // owner of the copy, and the copy with its size
@@ -2859,6 +2883,9 @@ static void emit_stored_job(void *context)
 {
     // Explicit cast reads the context as the copy
     EmitStored *const copied = (EmitStored *)context;
+    s_emit_count += 1ULL;
+    s_emit_last[copied->hash % SERVERS_EMIT_NUMBERS] = s_emit_count;
+    copied->number = s_emit_count;
     Keyed *const stores[SERVERS_EMIT_STORES] = {&s_servers_published, &s_servers_checked};
     for (unsigned int store = 0u; store < SERVERS_EMIT_STORES; store += 1u)
     {
@@ -2899,7 +2926,9 @@ static void emit_stored_job(void *context)
     }
 }
 
-static void servers_emit_file(const ServersSinkKeyCtx *args)
+// The stored diagnostics of a file copied out and reported to the sink once. The answer is the number of the copy, 0
+// where the sink gets no report
+static unsigned long long emit_file_reported(const ServersSinkKeyCtx *args)
 {
     const char *uri = args->uri;
     char path[PATH_MAX_LEN];
@@ -2907,7 +2936,7 @@ static void servers_emit_file(const ServersSinkKeyCtx *args)
         !EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri,
                     .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), .path_out = path))
     {
-        return;
+        return 0ULL;
     }
     const unsigned int hash = EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .key = args->key);
     char displayed[PATH_MAX_LEN];
@@ -2918,7 +2947,7 @@ static void servers_emit_file(const ServersSinkKeyCtx *args)
     // the file's stored texts, the server's and the checkers', copied out in a job. Also the nodes and bytes of the
     // tree that the code reads them into. That is a node for each token and the bytes of each text, as a tree read
     // whole takes
-    EmitStored copied = {args->key, hash, {NULL, NULL}, {0ULL, 0ULL}, {0u, 0u}, 0u, 0u, 0ULL};
+    EmitStored copied = {args->key, hash, {NULL, NULL}, {0ULL, 0ULL}, {0u, 0u}, 0u, 0u, 0ULL, 0ULL};
     servers_stores_run(emit_stored_job, &copied);
     char *const *const stored = copied.stored;
     const unsigned long long *const sizes = copied.sizes;
@@ -2967,7 +2996,7 @@ static void servers_emit_file(const ServersSinkKeyCtx *args)
                        .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         }
         // GCOVR_EXCL_STOP
-        return;
+        return 0ULL;
     }
     // the diagnostics the tree contains at max: the server's and each checker's array
     unsigned int max = EMBED_CALL(servers_emit_array_count, ServersEmitCtx, .json = &json, .array = roots[0]);
@@ -3043,6 +3072,21 @@ static void servers_emit_file(const ServersSinkKeyCtx *args)
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
                    .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
+    return copied.number;
+}
+
+// Two threads can report one file at the same time, as the reader of a server and a checker do. The report of the older
+// copy can then land last. Thus a thread looks at the number of the last copy after its report. Where that copy is
+// later than its own, it reports again. The last report is of the last copy
+static void servers_emit_file(const ServersSinkKeyCtx *args)
+{
+    EmitLast last = {EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .key = args->key), 0ULL};
+    unsigned long long reported = 0ULL;
+    do
+    {
+        reported = emit_file_reported(args);
+        servers_stores_run(emit_last_job, &last);
+    } while ((reported != 0ULL) && (last.number > reported));
 }
 
 // the key and URI of each file that the published diagnostics name, copied into a line of a cell of the temporary

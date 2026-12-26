@@ -431,6 +431,40 @@ void test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers(void)
     servers_report_release(&(ServersReportCfg){.report = NULL});
 }
 
+// The file of a report that a later one crosses, NULL where none does. The sink gets the report of the first copy, and
+// before that report lands, another reader stores the diagnostics of the server and reports them
+static const EmitFile *s_crossed;
+
+static void diagnostics_crossed(const ServerDiagnosticsCfg *args)
+{
+    const EmitFile *const file = s_crossed;
+    s_crossed = NULL;
+    if (file != NULL)
+    {
+        static const char *const s_later[1] = {"later"};
+        stored(&s_servers_published, file, diagnostics_of(s_later, 1u));
+        const ServersSink other = {.diagnostics = diagnostics_recorded};
+        EMBED_CALL(servers_sink_key_internal.emit_file, ServersSinkKeyCtx, .sink = &other, .key = file->key,
+                   .uri = file->uri);
+    }
+    diagnostics_recorded(args);
+}
+
+void test_a_report_that_a_later_one_crosses_does_not_stand_over_it(void)
+{
+    EmitFile file;
+    file_named("crossed.c", &file);
+    s_emit_sink = (ServersSink){.diagnostics = diagnostics_crossed};
+    s_crossed = &file;
+    (void)emitted(&file);
+    TEST_ASSERT_EQUAL_STRING("later", s_messages);
+    TEST_ASSERT_EQUAL_UINT(1u, s_count);
+    // the crossing of another file asks for no report again
+    EmitFile other;
+    file_named("other.c", &other);
+    TEST_ASSERT_EQUAL_UINT(1u, emitted(&other));
+}
+
 void test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored(void)
 {
     EmitFile file;
