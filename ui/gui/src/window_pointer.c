@@ -112,19 +112,6 @@
 #include "window_texts.h"
 #include "wordmark.h"
 
-// a stage from now while the window's own pointer or a hand glides, and 0 while none glides
-unsigned long long window_glide_due_ms(const GuiWindowCtx *args)
-{
-    for (unsigned int hand = 0u; hand <= WINDOW_HANDS; hand += 1u)
-    {
-        if (args->window_read->glide[hand].active)
-        {
-            return clock_milliseconds() + WINDOW_STAGE_MS;
-        }
-    }
-    return 0ULL;
-}
-
 // The mouse's own motion while the window reads raw input, added up for the door's read. The window's parts take no
 // relative motion, and a game's surface reads it
 void window_relative(const InputHandlerCfg *args)

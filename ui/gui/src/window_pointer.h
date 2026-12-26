@@ -111,9 +111,6 @@
 #include "window_menus.h"
 #include "window_texts.h"
 
-// a stage from now while the window's own pointer or a hand glides, and 0 while none glides
-unsigned long long window_glide_due_ms(const GuiWindowCtx *args);
-
 // The mouse's own motion while the window reads raw input, added up for the door's read. The window's parts take no
 // relative motion, and a game's surface reads it
 void window_relative(const InputHandlerCfg *args);

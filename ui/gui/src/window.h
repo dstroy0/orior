@@ -28,6 +28,7 @@
 #include "dialog_window.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
+#include "gui_hands.h"
 #include "gui_scroll.h"
 #include "hover.h"
 #include "minimap.h"
@@ -57,32 +58,6 @@ typedef struct GuiWindowInputTypeCfg GuiWindowInputTypeCfg;
 typedef struct GuiWindowReducedCfg GuiWindowReducedCfg;
 typedef struct GuiWindowPointerCfg GuiWindowPointerCfg;
 typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
-
-// A hand: its name, whether it is in use, and where its hot point is in the client's pixels. Then its shape, whether
-// it is on the window, and its picture as baked
-typedef struct
-{
-    char name[WINDOW_HAND_NAME];
-    int used;
-    int x;
-    int y;
-    unsigned int shape;
-    int shown;
-    Color picture[POINTER_PICTURE_MAX];
-} GuiHand;
-
-// A glide is a pointer's move to a control at a speed. The record holds whether one is under way, and the client's
-// pixel it goes to. Then its speed in pixels a second, the moment of its last step, and where the pointer is now.
-typedef struct
-{
-    int active;
-    int to_x;
-    int to_y;
-    unsigned int speed;
-    unsigned long long last_ms;
-    float x;
-    float y;
-} GuiGlide;
 
 // What a pixel of the main window is on, a CLI_HIT_*, with the level and the place among its rows of what it is on.
 // Then the row and the cell it is on in the editor or a terminal's pane, and the pixel itself
@@ -238,17 +213,6 @@ typedef struct WindowWindow
     int dragging;
     // the table column line gripped, counted from one, 0 for none: the drag sets the width of the column before it
     unsigned int column_drag;
-    // Whether the window's own pointer is on. A test moves it through the interface's pointer command, and the window
-    // does not read the system's leaves while it is on
-    int pointer_own;
-    GuiHand hands[WINDOW_HANDS];
-    // The glide of the window's own pointer is at 0, and each hand's glide follows it. A glide is a move to a
-    // control at a speed, one step a frame.
-    GuiGlide glide[WINDOW_HANDS + 1u];
-    // the inputs the window's own pointer and the hands drive, in their order, that the view's thread takes as the
-    // system's
-    Input driven[WINDOW_DRIVEN];
-    unsigned int driven_count;
     unsigned int terminal_dragged;
     unsigned int clicks;
     unsigned long long double_click_deadline_ms;

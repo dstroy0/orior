@@ -1103,7 +1103,7 @@ static void view_hands_follow(void)
     const int scale = window->frame.scale;
     for (unsigned int at = 1u; at <= WINDOW_HANDS; at += 1u)
     {
-        GuiHand *const hand = &window->hands[at - 1u];
+        const GuiHand *const hand = &gui_hands.state()->hands[at - 1u];
         ViewHandSent *const sent = &s_view.hand_sent[at];
         const Color fill = window->palette->mark[at - 1u];
         const int shown = hand->used && hand->shown && !cli_door_commands_input()->lock;
@@ -1123,7 +1123,8 @@ static void view_hands_follow(void)
         if (picture_sent)
         {
             EMBED_CALL(pointer_hand.bake, PointerHandCfg, .shape = hand->shape, .scale = scale,
-                       .palette = window->palette, .fill = fill, .picture = hand->picture);
+                       .palette = window->palette, .fill = fill,
+                       .picture = EMBED_CALL(gui_hands.picture, GuiHandsCfg, .hand = at));
             order.raster.pixels = hand->picture;
         }
         else if (placed)
@@ -1240,11 +1241,11 @@ static void view_run(void *context)
         view_events_take();
         EMBED_CALL(gui_window_table.step, GuiWindowCfg, .window = window);
         // the inputs the window's own pointer drove in the step, each taken as the system's own is
-        for (unsigned int at = 0u; at < window->driven_count; at += 1u)
+        for (unsigned int at = 0u; at < gui_hands.state()->driven_count; at += 1u)
         {
-            view_input(&(ViewThreadCtx){.input = &window->driven[at]});
+            view_input(&(ViewThreadCtx){.input = &gui_hands.state()->driven[at]});
         }
-        window->driven_count = 0u;
+        EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
         const unsigned long long events_took_us = clock_microseconds() - events_from_us;
         s_frame_telemetry.events_us += events_took_us;
         s_frame_telemetry.events_max_us =

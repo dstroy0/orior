@@ -99,6 +99,7 @@
 #include "floated_raster.h"
 #include "git.h"
 #include "gui_chrome.h"
+#include "gui_hands.h"
 #include "gui_hits.h"
 #include "gui_icons.h"
 #include "gui_preferences.h"
@@ -241,7 +242,6 @@ static void window_bar_tool_pressed(const GuiWindowCtx *args);
 static void window_menu_chosen(const GuiWindowCtx *args);
 static void window_quick_chosen(const GuiWindowCtx *args);
 static void window_hand_track(const GuiWindowCtx *args);
-static void window_glide_step(const GuiWindowCtx *args);
 static int window_pointer_drive(const GuiWindowCtx *args);
 static void window_pointer_track(const GuiWindowCtx *args);
 static void window_menus_away(const GuiWindowCtx *args);
@@ -336,18 +336,8 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(busy_still_table.init, BusyStillCfg);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->floated_pointer);
-    for (unsigned int hand = 0u; hand < WINDOW_HANDS; hand += 1u)
-    {
-        args->window->hands[hand].used = 0;
-        args->window->hands[hand].shown = 0;
-        args->window->hands[hand].name[0] = '\0';
-    }
+    gui_hands.begin();
     cli_door_commands_begin();
-    args->window->driven_count = 0u;
-    for (unsigned int hand = 0u; hand <= WINDOW_HANDS; hand += 1u)
-    {
-        args->window->glide[hand].active = 0;
-    }
     EMBED_CALL(gui_minimap.init, GuiMinimapCfg);
     EMBED_CALL(gui_hover.init, GuiHoverCfg);
     EMBED_CALL(gui_signature.init, GuiSignatureCfg);
@@ -1553,7 +1543,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         chrome[WINDOW_CHROME_WAKE_BEAD],
         // the overseer's next tick while it has a record, or the next half blink while a dot blinks
         EMBED_CALL(cli_overseer.due_ms, CliOverseerCfg, .now_ms = now_ms),
-        EMBED_CALL(window_glide_due_ms, GuiWindowCtx, .window_read = window),
+        gui_hands.due_ms(),
         // the quick open asks for its rows again while the read of the tree runs
         EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),
         // the Database tool's grid reads the rows the view reaches
@@ -3658,7 +3648,7 @@ static void window_leave(const InputHandlerCfg *args)
 {
     WindowWindow *window = args->window;
     // the window's own pointer, while a test moves it, does not leave with the system's cursor
-    if (window->pointer_own)
+    if (gui_hands.state()->own)
     {
         return;
     }
@@ -4053,7 +4043,7 @@ static void window_input_called(const GuiWindowInputTypeCfg *args)
     {
         EMBED_CALL(window_pointer_track, GuiWindowCtx, .window = window, .x = input->x, .y = input->y, .on = 1);
     }
-    else if ((input->type == INPUT_LEFT) && !window->pointer_own)
+    else if ((input->type == INPUT_LEFT) && !gui_hands.state()->own)
     {
         EMBED_CALL(window_pointer_track, GuiWindowCtx, .window = window, .on = 0);
     }
@@ -4113,80 +4103,16 @@ static void window_notebook_follow(const GuiWindowCtx *args)
 // The window's own pointer, which a command drives, and the shape of the pointer. It also finds
 // what the pixel under the pointer is on.
 
-// The input `input` put last on the queue of the inputs the window's own pointer drives. The view's thread takes them
-// as the system's own after the step. Returns 1, or 0 where the queue is full
-EMBED_INLINE int window_driven_put(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (window->driven_count >= WINDOW_DRIVEN)
-    {
-        return 0;
-    }
-    window->driven[window->driven_count] = *args->input;
-    window->driven[window->driven_count].hand = args->hand;
-    window->driven_count += 1u;
-    return 1;
-}
-
-// The hand named `name`, counted from 1, 0 where there is none. A hand in use under that name answers. Else the first
-// hand not in use answers, taken for the name where `make` is 1 and the name fits
-EMBED_INLINE unsigned int window_hand_named(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    unsigned int free_hand = 0u;
-    for (unsigned int at = 0u; at < WINDOW_HANDS; at += 1u)
-    {
-        const GuiHand *const hand = &window->hands[at];
-        if (hand->used && EMBED_CALL(window_is, GuiWindowCtx, .name = hand->name, .key = args->name))
-        {
-            return at + 1u;
-        }
-        if (!hand->used && (free_hand == 0u))
-        {
-            free_hand = at + 1u;
-        }
-    }
-    if (!args->make || (free_hand == 0u))
-    {
-        return 0u;
-    }
-    GuiHand *const hand = &window->hands[free_hand - 1u];
-    VerbaLinea name = {hand->name, sizeof(hand->name), 0ULL};
-    mmgr_line_put(&name, args->name);
-    if (mmgr_line_finish(&name) == 0ULL)
-    {
-        return 0u;
-    }
-    hand->used = 1;
-    hand->shown = 0;
-    hand->x = 0;
-    hand->y = 0;
-    hand->shape = POINTER_ARROW;
-    return free_hand;
-}
-
 // The hand `hand`, counted from 1, put at x, y in the shape the window is in there where `on`, or taken off the window.
 // The view's thread moves its surface, and the frame draws nothing for it
 static void window_hand_track(const GuiWindowCtx *args)
 {
-    WindowWindow *const window = args->window;
-    if ((args->hand == 0u) || (args->hand > WINDOW_HANDS))
-    {
-        return;
-    }
-    GuiHand *const hand = &window->hands[args->hand - 1u];
-    if (!hand->used)
-    {
-        return;
-    }
-    if (args->on)
-    {
-        hand->x = args->x;
-        hand->y = args->y;
-        hand->shape = EMBED_CALL(window_pointer_shape, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y);
-    }
-    hand->shown = args->on;
-    window->pending = 1;
+    const unsigned int shape = args->on ? EMBED_CALL(window_pointer_shape, GuiWindowCtx, .window_read = args->window,
+                                                     .x = args->x, .y = args->y)
+                                        : POINTER_ARROW;
+    args->window->pending = EMBED_CALL(gui_hands.track, GuiHandsCfg, .hand = args->hand, .x = args->x, .y = args->y,
+                                       .shape = shape, .on = args->on) ||
+                            args->window->pending;
 }
 
 // Find the row of `table_read` in the pane `at` whose text is `name`. Put its rectangle into `rect_out` and return 1.
@@ -4368,50 +4294,6 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     return 0;
 }
 
-// Step each glide that is under way. Move its pointer toward its control by the distance its speed covers since the
-// last step. Queue a move at the place it reaches. End the glide when it arrives.
-static void window_glide_step(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const unsigned long long now_ms = clock_milliseconds();
-    for (unsigned int hand = 0u; hand <= WINDOW_HANDS; hand += 1u)
-    {
-        GuiGlide *const glide = &window->glide[hand];
-        if (!glide->active)
-        {
-            continue;
-        }
-        const unsigned long long since_ms = (now_ms > glide->last_ms) ? (now_ms - glide->last_ms) : 0ULL;
-        // A frame's milliseconds and a speed in pixels a second are small whole numbers.
-        const float covered =
-            ((float)glide->speed * (float)((since_ms < GLIDE_STALL_MS) ? since_ms : GLIDE_STALL_MS)) / 1000.0f;
-        glide->last_ms = now_ms;
-        // The glide's deadline brings the next step. A step owes a frame only where its move changes what shows
-        if (covered <= 0.0f)
-        {
-            continue;
-        }
-        const float across = (float)glide->to_x - glide->x;
-        const float down = (float)glide->to_y - glide->y;
-        const float left = arith_hypot_f32(across, down);
-        if (left <= covered)
-        {
-            glide->x = (float)glide->to_x;
-            glide->y = (float)glide->to_y;
-            glide->active = 0;
-        }
-        else
-        {
-            glide->x += (across * covered) / left;
-            glide->y += (down * covered) / left;
-        }
-        // Round the place to the client's pixel.
-        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                         .input =
-                             &(Input){.type = INPUT_MOVED, .x = (int)(glide->x + 0.5f), .y = (int)(glide->y + 0.5f)});
-    }
-}
-
 // The window's own pointer, or a hand, driven as the CLI read it off the words of the `pointer` command. A name gives
 // the hand of that name, made where there is none. Each input goes on the queue that the view's thread takes as the
 // system's own.
@@ -4421,100 +4303,29 @@ static int window_pointer_drive(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const CliDoorPointer *const pointed = args->pointed;
-    const unsigned int hand = (pointed->hand != NULL) ? EMBED_CALL(window_hand_named, GuiWindowCtx, .window = window,
-                                                                   .name = pointed->hand, .make = 1)
-                                                      : 0u;
+    const unsigned int hand =
+        (pointed->hand != NULL) ? EMBED_CALL(gui_hands.named, GuiHandsCfg, .name = pointed->hand, .make = 1) : 0u;
     if ((pointed->hand != NULL) && (hand == 0u))
     {
         return 0;
     }
-    if (hand == 0u)
-    {
-        window->pointer_own = pointed->verb != CLI_DOOR_POINTER_OFF;
-    }
-    else if (pointed->verb == CLI_DOOR_POINTER_OFF)
-    {
-        window->hands[hand - 1u].used = 0;
-        window->hands[hand - 1u].shown = 0;
-        window->pending = 1;
-    }
+    EMBED_CALL(gui_hands.verb, GuiHandsCfg, .hand = hand, .pointed = pointed);
     if (pointed->verb == CLI_DOOR_POINTER_OFF)
     {
+        window->pending = window->pending || (hand != 0u);
         return 1;
     }
-    // the pointer is where the last input on the queue puts it, as the view's thread has not taken it yet
-    const Input *last = NULL;
-    for (unsigned int at = window->driven_count; (at > 0u) && (last == NULL); at -= 1u)
-    {
-        last = (window->driven[at - 1u].hand == hand) ? &window->driven[at - 1u] : NULL;
-    }
-    // the place a hand is at where nothing drove it yet: the pointer's for the first hand, the hand's own for the rest
-    const int resting_x = (hand == 0u) ? window->pointer.x : window->hands[hand - 1u].x;
-    const int resting_y = (hand == 0u) ? window->pointer.y : window->hands[hand - 1u].y;
-    const int x = (last != NULL) ? last->x : resting_x;
-    const int y = (last != NULL) ? last->y : resting_y;
-    if (pointed->verb == CLI_DOOR_POINTER_TO)
-    {
-        Rect rect = {0, 0, 0, 0};
-        if (!EMBED_CALL(window_control_rect, GuiWindowCtx, .window = window, .key = pointed->type,
-                        .name = pointed->name, .rect_out = &rect))
-        {
-            return 0;
-        }
-        const int to_x = rect.x + (rect.width / 2);
-        const int to_y = rect.y + (rect.height / 2);
-        if (pointed->speed == 0u)
-        {
-            return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                              .input = &(Input){.type = INPUT_MOVED, .x = to_x, .y = to_y});
-        }
-        window->glide[hand] = (GuiGlide){1, to_x, to_y, pointed->speed, clock_milliseconds(), (float)x, (float)y};
-        window->pending = 1;
-        return 1;
-    }
-    if (pointed->verb == CLI_DOOR_POINTER_WHEEL)
-    {
-        return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                          .input = WHEEL_INPUT(x, y, pointed->rows, pointed->rows * WHEEL_UNITS, 0));
-    }
-    if (pointed->verb == CLI_DOOR_POINTER_MOVE)
-    {
-        return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                          .input = &(Input){.type = INPUT_MOVED, .x = pointed->x[0], .y = pointed->y[0]});
-    }
-    // a press, a move to each place of a drag, a release, and the menu's gesture after a release of the right button
-    const int drag = pointed->verb == CLI_DOOR_POINTER_DRAG;
-    const unsigned int button = drag ? BUTTON_LEFT : pointed->button;
-    if ((window->driven_count + (drag ? pointed->places + 2u : 3u)) > WINDOW_DRIVEN)
+    Rect rect = {0, 0, 0, 0};
+    if ((pointed->verb == CLI_DOOR_POINTER_TO) &&
+        !EMBED_CALL(window_control_rect, GuiWindowCtx, .window = window, .key = pointed->type, .name = pointed->name,
+                    .rect_out = &rect))
     {
         return 0;
     }
-    int to_x = x;
-    int to_y = y;
-    if (pointed->verb != CLI_DOOR_POINTER_RELEASE)
-    {
-        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                         .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = button});
-    }
-    for (unsigned int place = 0u; drag && (place < pointed->places); place += 1u)
-    {
-        to_x = pointed->x[place];
-        to_y = pointed->y[place];
-        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                         .input = &(Input){.type = INPUT_MOVED, .x = to_x, .y = to_y});
-    }
-    if (pointed->verb == CLI_DOOR_POINTER_PRESS)
-    {
-        return 1;
-    }
-    (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                     .input = &(Input){.type = INPUT_UP, .x = to_x, .y = to_y, .button = button});
-    if (button == BUTTON_RIGHT)
-    {
-        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                         .input = &(Input){.type = INPUT_MENU, .x = x, .y = y, .button = button});
-    }
-    return 1;
+    // a glide owes a frame for its first step
+    window->pending = window->pending || ((pointed->verb == CLI_DOOR_POINTER_TO) && (pointed->speed != 0u));
+    return EMBED_CALL(gui_hands.drive, GuiHandsCfg, .hand = hand, .pointed = pointed, .x = window->pointer.x,
+                      .y = window->pointer.y, .to_x = rect.x + (rect.width / 2), .to_y = rect.y + (rect.height / 2));
 }
 
 // The main window's pointer put at x, y in the shape it is in there where `on`, or taken off the window at its last
@@ -6006,7 +5817,7 @@ static void window_step_called(const GuiWindowCfg *args)
     WindowWindow *const window = args->window;
     // each command owes the frame that window_command_named gives it
     (void)reach_take(&(ReachCfg){.run = window_command_asked});
-    EMBED_CALL(window_glide_step, GuiWindowCtx, .window = window);
+    gui_hands.glide();
     window->pending = cli_door_commands_step() || window->pending;
     if (cli_scripts_marks_step())
     {

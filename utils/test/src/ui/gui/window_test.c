@@ -1997,12 +1997,12 @@ static void preferences_window_checked(void)
 // the inputs the window's own pointer drove, each taken as the view's thread takes the system's own
 static void driven_taken(void)
 {
-    for (unsigned int at = 0u; at < s_window.driven_count; at += 1u)
+    for (unsigned int at = 0u; at < gui_hands.state()->driven_count; at += 1u)
     {
         EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
-                   .input = &s_window.driven[at]);
+                   .input = &gui_hands.state()->driven[at]);
     }
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     stepped();
 }
 
@@ -2074,38 +2074,41 @@ static void pointer_checked(void)
     cli_check(!s_window.pointer.shown, "a leave takes the pointer off the window");
 
     const char *const place[2] = {"300", "260"};
-    cli_check(asked_words("pointer", place, 2u) && (s_window.driven_count == 1u) &&
-                  (s_window.driven[0].type == INPUT_MOVED) && (s_window.driven[0].x == 300) && s_window.pointer_own,
+    cli_check(asked_words("pointer", place, 2u) && (gui_hands.state()->driven_count == 1u) &&
+                  (gui_hands.state()->driven[0].type == INPUT_MOVED) && (gui_hands.state()->driven[0].x == 300) &&
+                  gui_hands.state()->own,
               "the pointer command queues a move to its place, the window's own pointer on");
     const char *const click[2] = {"click", "right"};
-    cli_check(asked_words("pointer", click, 2u) && (s_window.driven_count == 4u) &&
-                  (s_window.driven[1].type == INPUT_DOWN) && (s_window.driven[2].type == INPUT_UP) &&
-                  (s_window.driven[3].type == INPUT_MENU) && (s_window.driven[2].button == BUTTON_RIGHT) &&
-                  (s_window.driven[1].button == BUTTON_RIGHT) && (s_window.driven[1].x == 300) &&
-                  (s_window.driven[1].y == 260),
+    cli_check(asked_words("pointer", click, 2u) && (gui_hands.state()->driven_count == 4u) &&
+                  (gui_hands.state()->driven[1].type == INPUT_DOWN) &&
+                  (gui_hands.state()->driven[2].type == INPUT_UP) &&
+                  (gui_hands.state()->driven[3].type == INPUT_MENU) &&
+                  (gui_hands.state()->driven[2].button == BUTTON_RIGHT) &&
+                  (gui_hands.state()->driven[1].button == BUTTON_RIGHT) && (gui_hands.state()->driven[1].x == 300) &&
+                  (gui_hands.state()->driven[1].y == 260),
               "a right click queues a press, its release, then the menu's gesture, where the queued move puts the "
               "pointer");
-    s_window.driven_count = 1u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 1u);
     driven_taken();
     cli_check(s_window.pointer.shown && (s_window.pointer.x == 300) && (s_window.pointer.y == 260),
               "the queued move taken puts the pointer at its place");
     const char *const drag[5] = {"drag", "320", "280", "340", "300"};
-    cli_check(asked_words("pointer", drag, 5u) && (s_window.driven_count == 4u) &&
-                  (s_window.driven[0].type == INPUT_DOWN) && (s_window.driven[1].type == INPUT_MOVED) &&
-                  (s_window.driven[2].x == 340) && (s_window.driven[3].type == INPUT_UP) &&
-                  (s_window.driven[3].y == 300),
+    cli_check(asked_words("pointer", drag, 5u) && (gui_hands.state()->driven_count == 4u) &&
+                  (gui_hands.state()->driven[0].type == INPUT_DOWN) &&
+                  (gui_hands.state()->driven[1].type == INPUT_MOVED) && (gui_hands.state()->driven[2].x == 340) &&
+                  (gui_hands.state()->driven[3].type == INPUT_UP) && (gui_hands.state()->driven[3].y == 300),
               "a drag queues a press, a move to each place and a release at the last");
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const wheel[3] = {"wheel", "up", "2"};
-    cli_check(asked_words("pointer", wheel, 3u) && (s_window.driven_count == 1u) &&
-                  (s_window.driven[0].type == INPUT_WHEEL) && (s_window.driven[0].rows == -2) &&
-                  (s_window.driven[0].wheel_down == (-2 * WHEEL_UNITS)),
+    cli_check(asked_words("pointer", wheel, 3u) && (gui_hands.state()->driven_count == 1u) &&
+                  (gui_hands.state()->driven[0].type == INPUT_WHEEL) && (gui_hands.state()->driven[0].rows == -2) &&
+                  (gui_hands.state()->driven[0].wheel_down == (-2 * WHEEL_UNITS)),
               "the wheel up queues its notches toward the top");
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const wrong[2] = {"wheel", "sideways"};
-    cli_check(!asked_words("pointer", wrong, 2u) && (s_window.driven_count == 0u),
+    cli_check(!asked_words("pointer", wrong, 2u) && (gui_hands.state()->driven_count == 0u),
               "words the pointer command does not know queue nothing");
-    cli_check(asked("pointer", "off") && !s_window.pointer_own, "off gives the pointer back to the system");
+    cli_check(asked("pointer", "off") && !gui_hands.state()->own, "off gives the pointer back to the system");
 
     // A move to a control by its name goes at once if the speed is 0. The checks move to the strip's Run tool, a
     // window control, a menu by its title and a tab by its name. Each move ends at the middle of the control's
@@ -2118,68 +2121,68 @@ static void pointer_checked(void)
     const Rect run_button =
         EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &gui_chrome_record.state()->side_menu,
                    .frame = &s_window.frame, .at = run_tool);
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_tool[5] = {"to", "tool", "run", "--speed", "0"};
-    cli_check(asked_words("pointer", to_tool, 5u) && (s_window.driven_count == 1u) &&
-                  (s_window.driven[0].type == INPUT_MOVED) &&
-                  (s_window.driven[0].x == run_button.x + (run_button.width / 2)) &&
-                  (s_window.driven[0].y == run_button.y + (run_button.height / 2)),
+    cli_check(asked_words("pointer", to_tool, 5u) && (gui_hands.state()->driven_count == 1u) &&
+                  (gui_hands.state()->driven[0].type == INPUT_MOVED) &&
+                  (gui_hands.state()->driven[0].x == run_button.x + (run_button.width / 2)) &&
+                  (gui_hands.state()->driven[0].y == run_button.y + (run_button.height / 2)),
               "to tool run queues a move to the middle of the Run tool's button");
     const Rect close_box =
         EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &s_window.frame, .which = CONTROL_CLOSE);
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_control[5] = {"to", "control", "close", "--speed", "0"};
-    cli_check(asked_words("pointer", to_control, 5u) && (s_window.driven_count == 1u) &&
-                  (s_window.driven[0].x == close_box.x + (close_box.width / 2)) &&
-                  (s_window.driven[0].y == close_box.y + (close_box.height / 2)),
+    cli_check(asked_words("pointer", to_control, 5u) && (gui_hands.state()->driven_count == 1u) &&
+                  (gui_hands.state()->driven[0].x == close_box.x + (close_box.width / 2)) &&
+                  (gui_hands.state()->driven[0].y == close_box.y + (close_box.height / 2)),
               "to control close queues a move to the middle of the close control");
     const Rect file_title = gui_chrome_menubar.state()->title[0].rect;
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_menu[5] = {"to", "menu", "File", "--speed", "0"};
-    cli_check(asked_words("pointer", to_menu, 5u) && (s_window.driven_count == 1u) &&
-                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = file_title, .x = s_window.driven[0].x,
-                             .y = s_window.driven[0].y),
+    cli_check(asked_words("pointer", to_menu, 5u) && (gui_hands.state()->driven_count == 1u) &&
+                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = file_title,
+                             .x = gui_hands.state()->driven[0].x, .y = gui_hands.state()->driven[0].y),
               "to menu File queues a move inside the File title");
     // An item goes by the command it runs. With no menu open, the move goes to the title of the menu that holds it
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_title[5] = {"to", "item", "create-file", "--speed", "0"};
-    cli_check(asked_words("pointer", to_title, 5u) && (s_window.driven_count == 1u) &&
-                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = file_title, .x = s_window.driven[0].x,
-                             .y = s_window.driven[0].y),
+    cli_check(asked_words("pointer", to_title, 5u) && (gui_hands.state()->driven_count == 1u) &&
+                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = file_title,
+                             .x = gui_hands.state()->driven[0].x, .y = gui_hands.state()->driven[0].y),
               "to item create-file with no menu open queues a move inside the File title that holds it");
     // In the open menu, the move goes to the row whose items hold it, and to an item's own row where the menu shows it
     menus_title_open(&(MenusCfg){.at = 0u, .marked = 0});
     EMBED_CALL(gui_chrome_menubar.menus_layout, WindowMenubarBarCfg, .frame = &s_window.frame);
-    s_window.driven_count = 0u;
-    cli_check(asked_words("pointer", to_title, 5u) && (s_window.driven_count == 1u) &&
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
+    cli_check(asked_words("pointer", to_title, 5u) && (gui_hands.state()->driven_count == 1u) &&
                   EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                             .rect = gui_chrome_menubar.state()->menu_rect[0], .x = s_window.driven[0].x,
-                             .y = s_window.driven[0].y) &&
-                  (s_window.driven[0].y <
+                             .rect = gui_chrome_menubar.state()->menu_rect[0], .x = gui_hands.state()->driven[0].x,
+                             .y = gui_hands.state()->driven[0].y) &&
+                  (gui_hands.state()->driven[0].y <
                    gui_chrome_menubar.state()->menu_rect[0].y + (gui_chrome_menubar.state()->menu_rect[0].height / 4)),
               "with File open, it queues a move to the New row near the menu's top, whose items hold it");
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_item[5] = {"to", "item", "save-all", "--speed", "0"};
-    cli_check(asked_words("pointer", to_item, 5u) && (s_window.driven_count == 1u) &&
+    cli_check(asked_words("pointer", to_item, 5u) && (gui_hands.state()->driven_count == 1u) &&
                   EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                             .rect = gui_chrome_menubar.state()->menu_rect[0], .x = s_window.driven[0].x,
-                             .y = s_window.driven[0].y),
+                             .rect = gui_chrome_menubar.state()->menu_rect[0], .x = gui_hands.state()->driven[0].x,
+                             .y = gui_hands.state()->driven[0].y),
               "to item save-all queues a move inside the open File menu");
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_shut[5] = {"to", "item", "nowhere-command", "--speed", "0"};
-    cli_check(!asked_words("pointer", to_shut, 5u) && (s_window.driven_count == 0u),
+    cli_check(!asked_words("pointer", to_shut, 5u) && (gui_hands.state()->driven_count == 0u),
               "an item no open menu holds is refused");
     menus_close(&(MenusCfg){.level = 0u});
     stepped();
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_tab[5] = {"to", "tab", "pointed.txt", "--speed", "0"};
-    cli_check(asked_words("pointer", to_tab, 5u) && (s_window.driven_count == 1u) &&
+    cli_check(asked_words("pointer", to_tab, 5u) && (gui_hands.state()->driven_count == 1u) &&
                   EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_window.frame.tabs,
-                             .x = s_window.driven[0].x, .y = s_window.driven[0].y),
+                             .x = gui_hands.state()->driven[0].x, .y = gui_hands.state()->driven[0].y),
               "to tab pointed.txt queues a move inside the tabs row");
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_nowhere[3] = {"to", "nowhere", "x"};
-    cli_check(!asked_words("pointer", to_nowhere, 3u) && (s_window.driven_count == 0u),
+    cli_check(!asked_words("pointer", to_nowhere, 3u) && (gui_hands.state()->driven_count == 0u),
               "a type the window does not know is refused");
 
     // At a speed, the pointer moves one frame at a time. Each step moves it no further than the speed covers. The
@@ -2188,21 +2191,22 @@ static void pointer_checked(void)
     (void)asked_words("pointer", far_place, 2u);
     driven_taken();
     const char *const to_slow[5] = {"to", "tool", "run", "--speed", "400"};
-    cli_check(asked_words("pointer", to_slow, 5u) && s_window.glide[0].active && (s_window.glide[0].speed == 400u),
+    cli_check(asked_words("pointer", to_slow, 5u) && gui_hands.state()->glide[0].active &&
+                  (gui_hands.state()->glide[0].speed == 400u),
               "to tool run at a speed starts a glide at that speed");
     stepped_for(50ULL);
     driven_taken();
-    cli_check(s_window.glide[0].active && (s_window.pointer.x < 1000) &&
+    cli_check(gui_hands.state()->glide[0].active && (s_window.pointer.x < 1000) &&
                   (s_window.pointer.x > run_button.x + run_button.width),
               "the first steps move the pointer part of the way");
-    for (unsigned int frame = 0u; (frame < 400u) && s_window.glide[0].active; frame += 1u)
+    for (unsigned int frame = 0u; (frame < 400u) && gui_hands.state()->glide[0].active; frame += 1u)
     {
         stepped_for(10ULL);
         driven_taken();
     }
     // The step that ends the glide queues its last move after the suite takes the inputs before it.
     driven_taken();
-    cli_check(!s_window.glide[0].active && (s_window.pointer.x == run_button.x + (run_button.width / 2)) &&
+    cli_check(!gui_hands.state()->glide[0].active && (s_window.pointer.x == run_button.x + (run_button.width / 2)) &&
                   (s_window.pointer.y == run_button.y + (run_button.height / 2)),
               "the glide ends with the pointer at the middle of the Run tool's button");
     // Put the pointer back where the hands' checks expect it, and give it back to the system.
@@ -2212,24 +2216,27 @@ static void pointer_checked(void)
 
     // the hands: pointers beside the window's own, each named through --as
     const char *const named[4] = {"--as", "robot", "120", "80"};
-    cli_check(asked_words("pointer", named, 4u) && (s_window.driven_count == 1u) && (s_window.driven[0].hand == 1u) &&
-                  (s_window.driven[0].x == 120) && s_window.hands[0].used,
+    cli_check(asked_words("pointer", named, 4u) && (gui_hands.state()->driven_count == 1u) &&
+                  (gui_hands.state()->driven[0].hand == 1u) && (gui_hands.state()->driven[0].x == 120) &&
+                  gui_hands.state()->hands[0].used,
               "--as names a hand: the move queues on the hand, which takes the first free record");
     driven_taken();
-    cli_check(s_window.hands[0].shown && (s_window.hands[0].x == 120) && (s_window.hands[0].y == 80) &&
-                  !s_window.pointer_own && (s_window.pointer.x == 300),
+    cli_check(gui_hands.state()->hands[0].shown && (gui_hands.state()->hands[0].x == 120) &&
+                  (gui_hands.state()->hands[0].y == 80) && !gui_hands.state()->own && (s_window.pointer.x == 300),
               "the hand's move taken puts the hand at its place and leaves the window's own pointer alone");
     const char *const other[4] = {"--as", "teacher", "200", "90"};
-    cli_check(asked_words("pointer", other, 4u) && (s_window.driven[0].hand == 2u) && s_window.hands[1].used,
+    cli_check(asked_words("pointer", other, 4u) && (gui_hands.state()->driven[0].hand == 2u) &&
+                  gui_hands.state()->hands[1].used,
               "a second name takes the second hand");
     driven_taken();
     const char *const again[3] = {"--as", "robot", "click"};
-    cli_check(asked_words("pointer", again, 3u) && (s_window.driven_count == 2u) && (s_window.driven[0].hand == 1u) &&
-                  (s_window.driven[0].type == INPUT_DOWN) && (s_window.driven[0].x == 120) &&
-                  (s_window.driven[0].y == 80),
+    cli_check(asked_words("pointer", again, 3u) && (gui_hands.state()->driven_count == 2u) &&
+                  (gui_hands.state()->driven[0].hand == 1u) && (gui_hands.state()->driven[0].type == INPUT_DOWN) &&
+                  (gui_hands.state()->driven[0].x == 120) && (gui_hands.state()->driven[0].y == 80),
               "a hand named again is the same hand, and its click is where that hand is");
     driven_taken();
-    cli_check((s_window.hands[0].x == 120) && (s_window.hands[1].x == 200), "each hand keeps its own place");
+    cli_check((gui_hands.state()->hands[0].x == 120) && (gui_hands.state()->hands[1].x == 200),
+              "each hand keeps its own place");
     static Color marked[POINTER_PICTURE_MAX];
     static Color other_marked[POINTER_PICTURE_MAX];
     EMBED_CALL(pointer_hand.bake, PointerHandCfg, .shape = POINTER_ARROW, .scale = s_window.frame.scale,
@@ -2247,11 +2254,12 @@ static void pointer_checked(void)
                   (hand_rect.y <= 80) && (80 < (hand_rect.y + hand_rect.height)),
               "a hand's picture is baked in its own mark, and its rectangle holds its hot point");
     const char *const gone[3] = {"--as", "robot", "off"};
-    cli_check(asked_words("pointer", gone, 3u) && !s_window.hands[0].used && !s_window.hands[0].shown &&
-                  s_window.hands[1].used,
+    cli_check(asked_words("pointer", gone, 3u) && !gui_hands.state()->hands[0].used &&
+                  !gui_hands.state()->hands[0].shown && gui_hands.state()->hands[1].used,
               "off takes the named hand away and leaves the other");
     const char *const other_gone[3] = {"--as", "teacher", "off"};
-    cli_check(asked_words("pointer", other_gone, 3u) && !s_window.hands[1].used, "the other hand goes the same way");
+    cli_check(asked_words("pointer", other_gone, 3u) && !gui_hands.state()->hands[1].used,
+              "the other hand goes the same way");
 }
 
 // The sessions that reach other hosts' windows, as text. With none, the list says so, and the window refuses a leave
@@ -2306,7 +2314,7 @@ static void sessions_checked(void)
               "door commands run as the macro records them");
     cli_check(asked("door-stop", NULL) && answered_is("walk: 2 steps"), "the recording stops with its steps counted");
     cli_check(asked("door-macros", NULL) && answered_is("walk: 2 steps"), "the list names the macro and its steps");
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const twice[2] = {"walk", "2"};
     cli_check(asked_words("door-send", twice, 2u) && answered_is("4 steps on every host"),
               "the macro replays twice on every host, each step answered before the next goes");
@@ -2318,7 +2326,7 @@ static void sessions_checked(void)
     int hand_found = 0;
     for (unsigned int at = 0u; at < WINDOW_HANDS; at += 1u)
     {
-        const GuiHand *const hand = &s_window.hands[at];
+        const GuiHand *const hand = &gui_hands.state()->hands[at];
         hand_found =
             hand_found ||
             (hand->used && cellul.eq(&(CatenaFinitaCfg){.src = hand->name, .other = machine, .cap = POOL_BYTES}) &&
@@ -2335,7 +2343,7 @@ static void sessions_checked(void)
         mmgr_line_decimal_signed(&engine_note.line, s_window.pointer.x);
         for (unsigned int at = 0u; at < WINDOW_HANDS; at += 1u)
         {
-            const GuiHand *const hand = &s_window.hands[at];
+            const GuiHand *const hand = &gui_hands.state()->hands[at];
             if (hand->used)
             {
                 mmgr_line_put(&engine_note.line, ", hand ");
@@ -4347,21 +4355,22 @@ static void run_keys_checked(void)
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = gui_run_pane_table(),
                    .pane_number = 1u + (unsigned int)gui_chrome_record.state()->side_menu.panes->foot,
                    .frame = &s_window.frame, .row = 0u);
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_row[5] = {"to", "row", "assemble", "--speed", "0"};
-    cli_check(asked_words("pointer", to_row, 5u) && (s_window.driven_count == 1u) &&
-                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = group_row, .x = s_window.driven[0].x,
-                             .y = s_window.driven[0].y),
+    cli_check(asked_words("pointer", to_row, 5u) && (gui_hands.state()->driven_count == 1u) &&
+                  EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = group_row,
+                             .x = gui_hands.state()->driven[0].x, .y = gui_hands.state()->driven[0].y),
               "to row assemble queues a move inside the group's row");
     const int rows_top =
         EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = gui_run_pane_table(), .frame = &s_window.frame);
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     const char *const to_start[5] = {"to", "action", "Start", "--speed", "0"};
-    cli_check(asked_words("pointer", to_start, 5u) && (s_window.driven_count == 1u) &&
-                  (s_window.driven[0].y < rows_top) && (s_window.driven[0].y > s_window.frame.terminal.y) &&
-                  (s_window.driven[0].x < s_window.frame.terminal.x + (s_window.frame.terminal.width / 2)),
+    cli_check(asked_words("pointer", to_start, 5u) && (gui_hands.state()->driven_count == 1u) &&
+                  (gui_hands.state()->driven[0].y < rows_top) &&
+                  (gui_hands.state()->driven[0].y > s_window.frame.terminal.y) &&
+                  (gui_hands.state()->driven[0].x < s_window.frame.terminal.x + (s_window.frame.terminal.width / 2)),
               "to action Start queues a move onto Start in the pane's head");
-    s_window.driven_count = 0u;
+    EMBED_CALL(gui_hands.cut, GuiHandsCfg, .count = 0u);
     // A press on the group's row at 0 opens it and puts the job's row at 1. A press on the job's row puts its file's
     // row at 2 and its param's row at 3.
     // The foot is one of the tools, and its pane number is its place plus 1.
