@@ -404,6 +404,8 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->path, .src = path, .cap = PATH_MAX_LEN);
     skeleton_work_camera_cleared(&(SkeletonWorkCfg){.state = &s_state, .owns = &s_own});
     editor->head = (R2dSheetHead){0};
+    // the selection and Edit Path belong to one skeleton, and another skeleton begins with neither
+    skeleton_step_bones_cleared_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
     s_viewport.frame = (R2dSheetFrame){0};
     s_tree.rows = 0u;
     s_tree.seen = 0u;
