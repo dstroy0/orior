@@ -476,7 +476,7 @@ static unsigned int skeleton_chain_key(SkeletonRead *read, const StatementWord *
     answer = skeleton_values_read(read, &chain, key);
     answer = ((answer == REDDO2D_READ) && (tail < count)) ? skeleton_curve_read(read, key, words + tail, count - tail)
                                                           : answer;
-    // the key lies in the table of keys, which is below REDDO2D_KEYFRAMES
+    // the key lies in the table of keys, whose count fits an unsigned int
     read->deform = (chain.verb == REDDO2D_TIMELINE_DEFORM) ? (unsigned int)(key - skeleton->keys) : REDDO2D_NONE;
     return answer;
 }

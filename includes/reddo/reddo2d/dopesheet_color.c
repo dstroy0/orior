@@ -69,7 +69,7 @@ unsigned int dopesheet_color_group(const Reddo2dDopesheetCfg *args, unsigned int
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
     const unsigned int target = (REDDO2D_SKELETON_SLOT << 24u) | args->slot;
     // the groups of the colors come after those of the axes of the bones (dopesheet_key.c)
-    unsigned int group = REDDO2D_KEYFRAMES + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (2u * REDDO2D_SLOTS) +
+    unsigned int group = REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (2u * REDDO2D_SLOTS) +
                          REDDO2D_BONES + (args->slot * COLOR_TIMELINES) + (timeline - REDDO2D_TIMELINE_RGBA);
     for (unsigned int key = animation->keys; key > 0u; key -= 1u)
     {

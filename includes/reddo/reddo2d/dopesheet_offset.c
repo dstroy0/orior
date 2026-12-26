@@ -20,7 +20,7 @@
 #define OFFSET_GROUP_BITS 25u
 _Static_assert(OFFSET_PLACE_BITS + OFFSET_TICK_BITS + OFFSET_GROUP_BITS == 64u,
                "a word of the sort of Offset holds a timeline, a tick and a place in 64 bits");
-_Static_assert(REDDO2D_KEYFRAMES + (REDDO2D_BONES * REDDO2D_TOOLS) + (1u << OFFSET_PLACE_BITS) <
+_Static_assert(REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + (1u << OFFSET_PLACE_BITS) <
                    (1u << OFFSET_GROUP_BITS),
                "each timeline of a take fits the bits of its timeline in a word of the sort of Offset");
 

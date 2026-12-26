@@ -11,9 +11,10 @@
 // The group of the sequence keys of the first attachment. It comes after those of the constraints
 // (dopesheet_constraint.c), with their ten timelines
 #define SEQUENCE_GROUPS                                                                                                \
-    (REDDO2D_KEYFRAMES + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u +            \
+    (REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u +           \
      REDDO2D_EVENTS + (REDDO2D_CONSTRAINTS * 10u))
-_Static_assert((SEQUENCE_GROUPS + REDDO2D_ATTACHMENTS) <= (REDDO2D_KEYFRAMES + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
+_Static_assert((SEQUENCE_GROUPS + REDDO2D_ATTACHMENTS) <=
+                   (REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
                "dopesheet_sequence.c: the groups of the sequences stay under the groups of a paste");
 
 // whether the key `key` is a sequence key of the attachment of the put

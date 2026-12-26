@@ -87,7 +87,6 @@ unsigned int reddo2d_skeleton_counted(const Reddo2dSkeletonCfg *args)
     counts.attachments = skeleton_room(counts.attachments, REDDO2D_ATTACHMENTS);
     counts.shapes = skeleton_room(counts.shapes, REDDO2D_SHAPES);
     counts.animations = skeleton_room(counts.animations, REDDO2D_ANIMATIONS);
-    counts.keys = skeleton_room(counts.keys, REDDO2D_KEYFRAMES);
     counts.events = skeleton_room(counts.events, REDDO2D_EVENTS);
     counts.tags = skeleton_room(counts.tags, REDDO2D_ANIMATIONS);
     counts.names = counts.bones + counts.slots + counts.skins + counts.constraints + counts.events + counts.animations;

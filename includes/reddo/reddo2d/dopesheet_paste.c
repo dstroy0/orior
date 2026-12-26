@@ -19,7 +19,7 @@
 
 // The first group of a pasted key of a new timeline. It is past each group that a key of the pose gives
 // (dopesheet_key.c)
-#define DOPESHEET_PASTE_GROUP (REDDO2D_KEYFRAMES + (REDDO2D_BONES * REDDO2D_TOOLS))
+#define DOPESHEET_PASTE_GROUP (REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS))
 
 // The first byte of the statement of the key `entry` in `text`, after the lines that its `time` leads to
 static unsigned int dopesheet_paste_start(const char *text, const Reddo2dDopesheetEntry *entry)

@@ -19,15 +19,18 @@
 #define REDDO2D_ARGUMENTS 8u
 
 // The records of a skeleton at most: its `bone`, `slot`, `skin`, `attachment`, constraint and `animation` records. Then
-// the keyframes of all of its timelines, and the shapes of all of its attachments
+// the shapes of all of its attachments. The keys of its timelines have no bound of their own
 #define REDDO2D_BONES 256u
 #define REDDO2D_SLOTS 256u
 #define REDDO2D_SKINS 64u
 #define REDDO2D_ATTACHMENTS 1024u
 #define REDDO2D_CONSTRAINTS 64u
 #define REDDO2D_ANIMATIONS 1024u
-#define REDDO2D_KEYFRAMES 65536u
 #define REDDO2D_SHAPES 16384u
+// The first group of the Dopesheet that is no place of a key. A key takes 7 bytes of the file at least, and thus a file
+// of REDDO2D_FILE_BYTES has fewer keys than this
+#define REDDO2D_KEY_GROUPS 16777216u
+_Static_assert((REDDO2D_FILE_BYTES / 7ULL) < REDDO2D_KEY_GROUPS, "each place of a key must be below the groups");
 
 // The images of a sequence of an attachment at most. Then the number of its first image and the digits of a number
 // at most

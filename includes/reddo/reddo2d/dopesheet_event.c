@@ -10,8 +10,8 @@
 
 // the group of the keys of the first event, past that of the draw order (dopesheet_order.c)
 #define EVENT_GROUPS                                                                                                   \
-    (REDDO2D_KEYFRAMES + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u)
-_Static_assert((EVENT_GROUPS + REDDO2D_EVENTS) <= (REDDO2D_KEYFRAMES + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
+    (REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u)
+_Static_assert((EVENT_GROUPS + REDDO2D_EVENTS) <= (REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
                "dopesheet_event.c: the groups of the events stay under the groups of a paste");
 
 // whether the key `key` is a key of the event of the put

@@ -313,6 +313,59 @@ static void refusals_checked(void)
     cli_check(refused("skeleton s\nbone \"a\n", REDDO2D_UNKNOWN, 2u), "a quote that does not close is a refusal");
 }
 
+// the keys of the long animation, and the bytes of the text of each at most
+#define CHECK_LONG_KEYS 100000u
+#define CHECK_LONG_BYTES 48u
+
+// an animation of 100000 keys reads whole, each key at its own time
+static void long_checked(void)
+{
+    const size_t room = ((size_t)CHECK_LONG_KEYS * CHECK_LONG_BYTES) + 64u;
+    char *const text = g_platform_guard->temporary_buf_alloc(room, g_view_owner);
+    if (text == NULL)
+    {
+        cli_check(0, "the text of the long animation has a cell");
+        return;
+    }
+    VerbaLinea line = mmgr_line_over(text, room);
+    mmgr_line_put(&line, "skeleton a\nbone b\nanimation walk\n");
+    for (unsigned int at = 0u; at < CHECK_LONG_KEYS; at += 1u)
+    {
+        mmgr_line_put(&line, "time ");
+        mmgr_line_decimal(&line, at, 1u);
+        mmgr_line_put(&line, "\nb.rotate(deg ");
+        mmgr_line_decimal(&line, at % 360u, 1u);
+        mmgr_line_put(&line, ")\n");
+    }
+    mmgr_line_put(&line, "end\n");
+    // the room of the text fits an unsigned int
+    const unsigned int length = (unsigned int)mmgr_line_finish(&line);
+    Reddo2dSkeletonCounts counts;
+    Reddo2dSkeleton skeleton;
+    unsigned int refused = 0u;
+    unsigned int answer =
+        EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length, .counts_out = &counts);
+    cli_check((answer == REDDO2D_READ) && (counts.keys >= CHECK_LONG_KEYS), "the count has each key of the animation");
+    // the tables of the check fit a size
+    const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
+    void *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
+    int whole = cell != NULL;
+    if (whole)
+    {
+        EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
+        answer = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
+                            .skeleton = &skeleton, .owner = g_view_owner, .line_out = &refused);
+        whole = (answer == REDDO2D_READ) && (skeleton.count.keys == CHECK_LONG_KEYS);
+    }
+    for (unsigned int at = 0u; whole && (at < CHECK_LONG_KEYS); at += 1u)
+    {
+        whole = (skeleton.keys[at].time == (double)at) && (skeleton.keys[at].value[0] == (double)(at % 360u));
+    }
+    cli_check(whole, "an animation of 100000 keys reads, each at its time with its value");
+    g_platform_guard->buf_release(cell, g_view_owner);
+    g_platform_guard->buf_release(text, g_view_owner);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -324,6 +377,7 @@ int program_main(int word_count, char **words)
     attachments_checked();
     constraints_checked();
     animation_checked();
+    long_checked();
     refusals_checked();
     return cli_on_check();
 }

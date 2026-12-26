@@ -41,7 +41,7 @@ int reddo2d_dopesheet_ordered(const Reddo2dDopesheetCfg *args)
         return 0;
     }
     // the draw order has one timeline in an animation, past those of the color keys (dopesheet_color.c)
-    entry->group = REDDO2D_KEYFRAMES + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES;
+    entry->group = REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES;
     // the order changes at its key, and so its key has no curve
     entry->curves = 0u;
     return 1;

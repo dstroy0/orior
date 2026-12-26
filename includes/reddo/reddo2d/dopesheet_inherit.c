@@ -32,7 +32,7 @@ static unsigned int dopesheet_inherit_group(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
-    unsigned int group = REDDO2D_KEYFRAMES + (REDDO2D_BONES * REDDO2D_TOOLS) + (2u * REDDO2D_SLOTS) + args->bone;
+    unsigned int group = REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + (2u * REDDO2D_SLOTS) + args->bone;
     for (unsigned int key = animation->keys; key > 0u; key -= 1u)
     {
         const unsigned int place = animation->first_key + key - 1u;

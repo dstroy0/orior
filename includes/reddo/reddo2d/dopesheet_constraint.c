@@ -11,7 +11,7 @@
 // The timelines of a constraint, from `mix` on. Their groups come after those of the events (dopesheet_event.c)
 #define CONSTRAINT_TIMELINES 10u
 #define CONSTRAINT_GROUPS                                                                                              \
-    (REDDO2D_KEYFRAMES + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u +            \
+    (REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u +           \
      REDDO2D_EVENTS)
 _Static_assert((REDDO2D_TIMELINE_POSITION == (REDDO2D_TIMELINE_MIX + 1u)) &&
                    (REDDO2D_TIMELINE_SPACING == (REDDO2D_TIMELINE_MIX + 2u)) &&
@@ -20,7 +20,7 @@ _Static_assert((REDDO2D_TIMELINE_POSITION == (REDDO2D_TIMELINE_MIX + 1u)) &&
                    (REDDO2D_TIMELINE_RESET == (REDDO2D_TIMELINE_MIX + 9u)),
                "dopesheet_constraint.c: the timelines of a constraint stand in one run");
 _Static_assert((CONSTRAINT_GROUPS + (REDDO2D_CONSTRAINTS * CONSTRAINT_TIMELINES)) <=
-                   (REDDO2D_KEYFRAMES + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
+                   (REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
                "dopesheet_constraint.c: the groups of the constraints stay under the groups of a paste");
 
 // the words of a key of each timeline after the name of its constraint

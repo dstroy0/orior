@@ -179,8 +179,10 @@ static void dopesheet_records_put(DopesheetWalk *walk, const Reddo2dDopesheetCfg
         {
             return;
         }
-        record->line = EMBED_CALL(reddo2d_dopesheet_row.line, Reddo2dDopesheetRowCfg, .skeleton_read = walk->skeleton,
-                                  .row = record);
+        // the draw order is no item with a statement, and its row keeps the line of its first key
+        const unsigned int line = EMBED_CALL(reddo2d_dopesheet_row.line, Reddo2dDopesheetRowCfg,
+                                             .skeleton_read = walk->skeleton, .row = record);
+        record->line = (line != 0u) ? line : record->line;
         record->expanded = (unsigned int)(grouped && dopesheet_expanded(args, owner));
         dopesheet_keys_put(walk, record, from, to, record->expanded != 0u);
         unsigned int part = (record->expanded != 0u) ? from : to;

@@ -76,7 +76,6 @@ name.
 | attachments | 1024 |
 | constraints | 64 |
 | animations | 1024 |
-| keys of all the timelines | 65536 |
 | shapes of all the attachments | 16384 |
 | images of a sequence | 1024 |
 | vertices of a path | 768 |

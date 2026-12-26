@@ -195,7 +195,7 @@ static void pose_slot_put(Reddo2dPose *pose, const PoseStep *step)
     case REDDO2D_TIMELINE_DEFORM:
         if (pose_key_shown(pose, slot, key))
         {
-            // the key lies in the table of keys, which is below REDDO2D_KEYFRAMES
+            // the key lies in the table of keys, whose count fits an unsigned int
             slot->deform_key = (unsigned int)(key - pose->skeleton->keys);
             slot->deform_share = pose_stepped(step, 0u, 0.0f, 1.0f);
         }

@@ -98,8 +98,8 @@ unsigned int dopesheet_bone_group(const Reddo2dDopesheetCfg *args)
     const unsigned int pair = (args->bone * REDDO2D_TOOLS) + args->tool;
     // the groups of the axes come after those of the inherit keys (dopesheet_inherit.c)
     const unsigned int axes =
-        REDDO2D_KEYFRAMES + (REDDO2D_BONES * REDDO2D_TOOLS) + (2u * REDDO2D_SLOTS) + REDDO2D_BONES;
-    unsigned int group = (args->axis == 0u) ? (REDDO2D_KEYFRAMES + pair) : (axes + (2u * pair) + (args->axis - 1u));
+        REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + (2u * REDDO2D_SLOTS) + REDDO2D_BONES;
+    unsigned int group = (args->axis == 0u) ? (REDDO2D_KEY_GROUPS + pair) : (axes + (2u * pair) + (args->axis - 1u));
     for (unsigned int key = animation->keys; key > 0u; key -= 1u)
     {
         const unsigned int place = animation->first_key + key - 1u;
