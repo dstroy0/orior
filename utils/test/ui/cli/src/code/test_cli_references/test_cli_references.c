@@ -84,11 +84,28 @@ static void views_closed(void)
     }
 }
 
+// the search of `args` begun and its end taken: what it found, or -2 where it did not end
+static int searched(const CliReferencesPlaceCfg *args)
+{
+    CliReferencesPlaceCfg asked = *args;
+    asked.root = s_tree;
+    cli_references_begin(&asked);
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int found = -2;
+    asked.found_out = &found;
+    int ended = cli_references_ended(&asked);
+    while (!ended && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+        ended = cli_references_ended(&asked);
+    }
+    return found;
+}
+
 // the references of `area` at its call in use.c found: what the find answered
 static int area_found(void)
 {
-    return cli_references_find(
-        &(CliReferencesPlaceCfg){.path = "src/use.c", .line = 3u, .col = 12u, .err_msg = &s_err_msg});
+    return searched(&(CliReferencesPlaceCfg){.path = "src/use.c", .line = 3u, .col = 12u, .err_msg = &s_err_msg});
 }
 
 void test_the_references_of_a_name_are_listed_by_file(void)
@@ -129,8 +146,8 @@ void test_a_reference_row_names_its_place_and_marks_the_name(void)
 void test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line(void)
 {
     // the callers of area asked at its definition's line in area.c: total in use.c calls it
-    const int found = cli_references_callers(
-        &(CliReferencesPlaceCfg){.path = "src/area.c", .line = 1u, .col = 4u, .root = s_tree, .err_msg = &s_err_msg});
+    const int found = searched(
+        &(CliReferencesPlaceCfg){.path = "src/area.c", .line = 1u, .col = 4u, .callers = 1, .err_msg = &s_err_msg});
     (void)mmgr_line_finish(&s_err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, found, s_why);
     TEST_ASSERT_EQUAL_UINT(2u, cli_references_rows());
@@ -184,10 +201,42 @@ void test_a_file_row_pressed_closes_and_opens_its_references(void)
     TEST_ASSERT_EQUAL_UINT(7u, cli_references_rows());
 }
 
+void test_the_table_stays_until_a_search_ends_and_the_last_search_alone_shows(void)
+{
+    int found = -2;
+    CliReferencesPlaceCfg use = {
+        .path = "src/use.c", .line = 3u, .col = 12u, .root = s_tree, .err_msg = &s_err_msg, .found_out = &found};
+    TEST_ASSERT_FALSE(cli_references_reading());
+    TEST_ASSERT_FALSE(cli_references_ended(&use));
+    TEST_ASSERT_EQUAL_INT(1, area_found());
+    TEST_ASSERT_EQUAL_UINT(7u, cli_references_rows());
+    // the search of the callers takes the place of the search of no name, and the rows stay up to its end
+    cli_references_begin(&(CliReferencesPlaceCfg){.path = "src/use.c", .line = 2u, .col = 0u, .root = s_tree});
+    TEST_ASSERT_TRUE(cli_references_reading());
+    TEST_ASSERT_EQUAL_UINT(7u, cli_references_rows());
+    TEST_ASSERT_EQUAL_INT(1, searched(&(CliReferencesPlaceCfg){
+                                 .path = "src/area.c", .line = 1u, .col = 4u, .callers = 1, .err_msg = &s_err_msg}));
+    TEST_ASSERT_EQUAL_UINT(2u, cli_references_rows());
+    TEST_ASSERT_FALSE(cli_references_reading());
+    // the search of a tree that the window left changes no row
+    cli_references_begin(&use);
+    use.root = "elsewhere";
+    found = -2;
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while (cli_references_reading() && (clock_milliseconds() < until))
+    {
+        TEST_ASSERT_FALSE(cli_references_ended(&use));
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    TEST_ASSERT_FALSE(cli_references_reading());
+    TEST_ASSERT_EQUAL_INT(-2, found);
+    TEST_ASSERT_EQUAL_UINT(2u, cli_references_rows());
+}
+
 void test_a_place_on_no_name_gives_no_references(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, cli_references_find(&(CliReferencesPlaceCfg){
-                                 .path = "src/use.c", .line = 2u, .col = 0u, .err_msg = &s_err_msg}));
+    TEST_ASSERT_EQUAL_INT(
+        0, searched(&(CliReferencesPlaceCfg){.path = "src/use.c", .line = 2u, .col = 0u, .err_msg = &s_err_msg}));
     TEST_ASSERT_EQUAL_UINT(0u, cli_references_rows());
     unsigned long long length = 0ULL;
     char copied[ERR_MSG_MAX_LEN];

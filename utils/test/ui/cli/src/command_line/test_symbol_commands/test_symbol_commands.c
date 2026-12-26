@@ -90,6 +90,35 @@ static int find_given(const CliReferencesPlaceCfg *args)
     return s_finds;
 }
 
+// the searches that go on, and whether the last one was for callers
+static int s_searches;
+static int s_callers;
+
+static void begin_given(const CliReferencesPlaceCfg *args)
+{
+    s_line = args->line;
+    s_col = args->col;
+    s_callers = args->callers;
+    s_searches = 1;
+}
+
+static int ended_given(const CliReferencesPlaceCfg *args)
+{
+    if (!s_searches)
+    {
+        return 0;
+    }
+    s_searches = 0;
+    mmgr_line_put(args->err_msg, s_why);
+    *args->found_out = s_finds;
+    return 1;
+}
+
+static int reading_given(void)
+{
+    return s_searches;
+}
+
 static int rename_given(const CliReferencesPlaceCfg *args)
 {
     text_kept(s_name, sizeof(s_name), args->name);
@@ -149,8 +178,9 @@ static const struct
 #define cli_view_commands s_test_view
 #define tree_unwalked unwalked_given
 #define cli_references_definition definition_given
-#define cli_references_find find_given
-#define cli_references_callers find_given
+#define cli_references_begin begin_given
+#define cli_references_ended ended_given
+#define cli_references_reading reading_given
 #define cli_references_rename rename_given
 #define cli_references_rows rows_given
 #define cli_references_row row_given
@@ -164,8 +194,9 @@ static const struct
 #undef cli_view_commands
 #undef tree_unwalked
 #undef cli_references_definition
-#undef cli_references_find
-#undef cli_references_callers
+#undef cli_references_begin
+#undef cli_references_ended
+#undef cli_references_reading
 #undef cli_references_rename
 #undef cli_references_rows
 #undef cli_references_row
@@ -211,6 +242,7 @@ void setUp(void)
     s_peeks = 0;
     s_unwalked = 0;
     s_definition.waits = 0;
+    s_searches = 0;
     (void)cli_view_opens_taken();
 }
 
@@ -227,6 +259,17 @@ static int ran(const char *name, const char *word)
     (void)cli_symbol_commands_command(&(CliViewCommandsCfg){
         .name = name, .words = words, .count = (word != NULL) ? 1u : 0u, .root = s_tree, .ran_out = &answer});
     return answer;
+}
+
+// the search `name` begun, and the step at its end
+static void searched(const char *name)
+{
+    s_notice[0] = '\0';
+    TEST_ASSERT_EQUAL_INT(1, ran(name, NULL));
+    TEST_ASSERT_TRUE(cli_symbol_commands_waits());
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+    TEST_ASSERT_FALSE(cli_symbol_commands_waits());
 }
 
 // the file a.c on display, its text `text` and its cursor at `line`, `col`
@@ -342,36 +385,46 @@ void test_the_references_show_in_their_pane_or_in_a_peek(void)
 {
     displayed("int area;\n", 0ULL, 5ULL);
     // the pane shows, and the next find reads it again
-    TEST_ASSERT_EQUAL_INT(1, ran("find-all-references", NULL));
+    searched("find-all-references");
     TEST_ASSERT_EQUAL_UINT(5u, s_col);
     const int tool = (int)EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = "references");
     TEST_ASSERT_EQUAL_INT(tool, cli_view_panes()->sides.displayed);
     TEST_ASSERT_EQUAL_UINT(0u, cli_symbol_commands_wish_taken());
-    TEST_ASSERT_EQUAL_INT(1, ran("show-call-hierarchy", NULL));
+    TEST_ASSERT_FALSE(s_callers);
+    searched("show-call-hierarchy");
+    TEST_ASSERT_TRUE(s_callers);
     TEST_ASSERT_EQUAL_UINT(CLI_SYMBOL_WISH_REFERENCES, cli_symbol_commands_wish_taken());
-    TEST_ASSERT_EQUAL_INT(1, ran("peek-references", NULL));
+    searched("peek-references");
     const CliSymbolPeek *peek = cli_symbol_commands_peek_taken();
     TEST_ASSERT_NOT_NULL(peek);
     TEST_ASSERT_FALSE(peek->one);
     TEST_ASSERT_EQUAL_STRING("a.c", peek->path);
     TEST_ASSERT_EQUAL_STRING("", peek->name);
-    TEST_ASSERT_EQUAL_INT(1, ran("peek-call-hierarchy", NULL));
+    searched("peek-call-hierarchy");
     peek = cli_symbol_commands_peek_taken();
     TEST_ASSERT_NOT_NULL(peek);
     TEST_ASSERT_EQUAL_STRING("area", peek->name);
     // the row of a file alone is no place to show
     s_rows = 1u;
-    TEST_ASSERT_EQUAL_INT(0, ran("peek-references", NULL));
+    searched("peek-references");
     TEST_ASSERT_EQUAL_STRING(command_line_message("reference-peek.no-results"), s_notice);
     TEST_ASSERT_NULL(cli_symbol_commands_peek_taken());
     s_finds = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("find-all-references", NULL));
+    searched("find-all-references");
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.no-symbol"), s_notice);
-    TEST_ASSERT_EQUAL_INT(0, ran("show-call-hierarchy", NULL));
+    searched("show-call-hierarchy");
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.no-function"), s_notice);
     s_why = "no index";
-    TEST_ASSERT_EQUAL_INT(0, ran("find-all-references", NULL));
+    searched("find-all-references");
     TEST_ASSERT_EQUAL_STRING("no index", s_notice);
+    // a peek goes with the cursor that it was for
+    s_why = "";
+    s_finds = 1;
+    s_rows = 3u;
+    TEST_ASSERT_EQUAL_INT(1, ran("peek-references", NULL));
+    displayed("int area;\n", 0ULL, 1ULL);
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+    TEST_ASSERT_NULL(cli_symbol_commands_peek_taken());
 }
 
 void test_a_rename_takes_its_word_or_asks_for_the_box(void)

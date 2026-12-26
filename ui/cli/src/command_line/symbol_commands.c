@@ -45,6 +45,15 @@ typedef struct
 } SymbolDefinition;
 static SymbolDefinition s_definition;
 
+// the search that a command asked for last: its place, whether it is for the callers, and whether a peek shows it
+typedef struct
+{
+    SymbolPlace place;
+    int callers;
+    int peek;
+} SymbolSearch;
+static SymbolSearch s_search;
+
 static int symbol_is(const char *one, const char *other)
 {
     return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = LABEL_MAX_LEN});
@@ -87,6 +96,14 @@ static int symbol_placed(SymbolPlace *place)
     return (displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = place->key}) &&
            EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = place->key, .path_out = place->path) &&
            view_cursor(&(ViewCursorCfg){.key = place->key, .cursor = &place->cursor, .anchor = &place->anchor});
+}
+
+// whether the view and the cursor of `place` are still the ones on display
+static int symbol_unmoved(const SymbolPlace *place)
+{
+    SymbolPlace now;
+    return symbol_placed(&now) && symbol_is(now.key, place->key) && (now.cursor.line == place->cursor.line) &&
+           (now.cursor.col == place->cursor.col);
 }
 
 // the place of symbol_placed. 1, or 0 with a notice where no file is on display
@@ -161,28 +178,6 @@ static int symbol_definition(const CliViewCommandsCfg *args)
     return symbol_place(&s_definition.place) && symbol_word(&s_definition.place, s_definition.word) && symbol_defined();
 }
 
-int cli_symbol_commands_waits(void)
-{
-    return s_definition.waits;
-}
-
-int cli_symbol_commands_step(void)
-{
-    if (!s_definition.waits || tree_unwalked())
-    {
-        return 0;
-    }
-    s_definition.waits = 0;
-    SymbolPlace now;
-    const Position *const cursor = &s_definition.place.cursor;
-    if (symbol_placed(&now) && symbol_is(now.key, s_definition.place.key) && (now.cursor.line == cursor->line) &&
-        (now.cursor.col == cursor->col))
-    {
-        (void)symbol_defined();
-    }
-    return !s_definition.waits;
-}
-
 // whether the table of the references has a row with a place. A peek shows no other row
 static int symbol_rows(void)
 {
@@ -209,41 +204,42 @@ static void symbol_references_shown(void)
     s_wish |= CLI_SYMBOL_WISH_REFERENCES;
 }
 
-// The references of the name at the cursor, or the callers of the function on its line. A peek shows them under the
-// line, and the other commands show them in the References pane
+// The references of the name at the cursor, or the callers of the function on its line, given to a worker. A peek shows
+// them under the line, and the other commands show them in the References pane
 static int symbol_references(const CliViewCommandsCfg *args)
 {
-    SymbolPlace place;
-    if (!symbol_place(&place))
+    if (!symbol_place(&s_search.place))
     {
         return 0;
     }
     const int peek_callers = symbol_is(args->name, "peek-call-hierarchy");
-    const int callers = peek_callers || symbol_is(args->name, "show-call-hierarchy");
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    s_search.callers = peek_callers || symbol_is(args->name, "show-call-hierarchy");
+    s_search.peek = peek_callers || symbol_is(args->name, "peek-references");
     // a place in a file is far inside what an unsigned int counts
-    const CliReferencesPlaceCfg asked = {.path = place.path,
-                                         .line = (unsigned int)place.cursor.line,
-                                         .col = (unsigned int)place.cursor.col,
-                                         .root = command_line_root(),
-                                         .err_msg = &err_msg};
-    if ((callers ? cli_references_callers(&asked) : cli_references_find(&asked)) != 1)
+    cli_references_begin(&(CliReferencesPlaceCfg){.path = s_search.place.path,
+                                                  .line = (unsigned int)s_search.place.cursor.line,
+                                                  .col = (unsigned int)s_search.place.cursor.col,
+                                                  .root = command_line_root(),
+                                                  .callers = s_search.callers});
+    return 1;
+}
+
+// the peek of the search that ended, asked for under its line
+static void symbol_search_peeked(void)
+{
+    const SymbolPlace *const place = &s_search.place;
+    if (!symbol_unmoved(place))
     {
-        return symbol_refused_why(&err_msg, why, callers ? "window-notice.no-function" : "window-notice.no-symbol");
-    }
-    if (!peek_callers && !symbol_is(args->name, "peek-references"))
-    {
-        symbol_references_shown();
-        return 1;
+        return;
     }
     if (!symbol_rows())
     {
-        return symbol_refused("reference-peek.no-results");
+        (void)symbol_refused("reference-peek.no-results");
+        return;
     }
-    symbol_peek_asked(&place, 0);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.path, .src = place.path, .cap = sizeof(s_peek.path)});
-    if (peek_callers)
+    symbol_peek_asked(place, 0);
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_peek.path, .src = place->path, .cap = sizeof(s_peek.path)});
+    if (s_search.callers)
     {
         // the title of the callers names the function that they call
         char report[ERR_MSG_MAX_LEN];
@@ -251,7 +247,53 @@ static int symbol_references(const CliViewCommandsCfg *args)
         (void)cli_references_report(
             &(CliReferencesLengthCfg){.length_out = &length, .text_out = report, .name_out = s_peek.name});
     }
+}
+
+// the search that ended shown, or its refusal in a notice. 1 where one ended
+static int symbol_searched(void)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int found = 0;
+    if (!cli_references_ended(
+            &(CliReferencesPlaceCfg){.root = command_line_root(), .err_msg = &err_msg, .found_out = &found}))
+    {
+        return 0;
+    }
+    if (found != 1)
+    {
+        (void)symbol_refused_why(&err_msg, why,
+                                 s_search.callers ? "window-notice.no-function" : "window-notice.no-symbol");
+    }
+    else if (s_search.peek)
+    {
+        symbol_search_peeked();
+    }
+    else
+    {
+        symbol_references_shown();
+    }
     return 1;
+}
+
+int cli_symbol_commands_waits(void)
+{
+    return s_definition.waits || cli_references_reading();
+}
+
+int cli_symbol_commands_step(void)
+{
+    const int searched = symbol_searched();
+    if (!s_definition.waits || tree_unwalked())
+    {
+        return searched;
+    }
+    s_definition.waits = 0;
+    if (symbol_unmoved(&s_definition.place))
+    {
+        (void)symbol_defined();
+    }
+    return searched || !s_definition.waits;
 }
 
 // ---- the rename ----

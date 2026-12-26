@@ -5031,8 +5031,8 @@ static void view_thread_checked(void)
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
 }
 
-// `command` asked for, and the window stepped until the tree's first reading gave its declaration. What the ask gave
-static int asked_defined(const char *command)
+// `command` asked for, and the window stepped until the command no longer waits for its answer. What the ask gave
+static int asked_whole(const char *command)
 {
     const int answer = asked(command, NULL);
     const unsigned long long until = clock_milliseconds() + 20000ULL;
@@ -5049,20 +5049,20 @@ static void symbols_checked(void)
 {
     cli_check(tab_opened("sym/use.c"), "use.c opens for the symbol commands");
     cursor_put(3ULL, 12ULL);
-    cli_check(asked_defined("definition") && displayed_at("sym/area.c", 1ULL),
+    cli_check(asked_whole("definition") && displayed_at("sym/area.c", 1ULL),
               "Go to Definition opens the declaration's file at its line");
     cursor_put(1ULL, 4ULL);
-    cli_check(asked("peek-call-hierarchy", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0),
+    cli_check(asked_whole("peek-call-hierarchy") && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0),
               "Peek Call Hierarchy opens the peek with the callers of the function on the line");
     key_pressed("Escape");
     cli_check(tab_opened("sym/use.c"), "use.c is displayed again");
     cursor_put(3ULL, 12ULL);
     // the tools are fewer than an int counts
-    cli_check(asked("find-all-references", NULL) && (cli_references_rows() == 7u) &&
+    cli_check(asked_whole("find-all-references") && (cli_references_rows() == 7u) &&
                   (gui_chrome_record.state()->side_menu.panes->displayed == (int)tool_at("references")),
               "Find All References lists the references by file in the References pane");
     cursor_put(3ULL, 12ULL);
-    cli_check(asked("peek-references", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
+    cli_check(asked_whole("peek-references") && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
                   displayed_at("sym/use.c", 3ULL),
               "Peek References opens the peek over the view and keeps the view where it is");
     // the peek opens with the reference at the cursor chosen, and the next one is the call on the line after it
@@ -5072,12 +5072,12 @@ static void symbols_checked(void)
               "Down chooses the next reference in the peek, and Enter opens its file at its line");
     cli_check(tab_opened("sym/use.c"), "use.c is displayed again after the peek");
     cursor_put(3ULL, 12ULL);
-    cli_check(asked("peek-references", NULL), "Peek References opens the peek again");
+    cli_check(asked_whole("peek-references"), "Peek References opens the peek again");
     key_pressed("Escape");
     cli_check(!EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) && displayed_at("sym/use.c", 3ULL),
               "Escape closes the peek, and the view stays where it is");
     cursor_put(3ULL, 12ULL);
-    cli_check(asked_defined("peek-definition") && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
+    cli_check(asked_whole("peek-definition") && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
                   displayed_at("sym/use.c", 3ULL),
               "Peek Definition opens the peek over the view");
     key_pressed("Enter");

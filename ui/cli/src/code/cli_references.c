@@ -4,13 +4,17 @@
 // The references come in the order of their files, lines and columns, and each file's text is the editor's where it
 // holds one. The references found go into one table in one movable cell. That is a record a file and a record a
 // reference, then the paths and the lines' texts. A rename edits each file's view, from the file's last reference to
-// its first. Thus each earlier place stays where the tree read it
+// its first. Thus each earlier place stays where the tree read it.
+//
+// A worker of the servers' jobs searches the tree into a table of its own, and the thread of the window goes on. The
+// table then lands, and the window's thread puts it in the place of the one before
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -66,6 +70,33 @@ typedef struct
 
 static References s_references;
 
+// A search as its worker reads it: its ask, the place, and whether it is for the callers of a function
+typedef struct
+{
+    unsigned long long ask;
+    unsigned int line;
+    unsigned int col;
+    int callers;
+    char path[PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+} ReferencesSearch;
+
+// The end of a search: its ask, 0 for none, the tree that it read and its table. Also what it found, with why
+typedef struct
+{
+    unsigned long long ask;
+    char root[PATH_MAX_LEN];
+    References table;
+    int found;
+    char why[ERR_MSG_MAX_LEN];
+    unsigned long long why_length;
+} ReferencesLanded;
+
+static ReferencesLanded s_landed;
+// the last ask, and the ask that no caller took the end of yet, 0 for none
+static unsigned long long s_asks;
+static unsigned long long s_ask;
+
 // The jobs of the references table, on a claim and job ring of their own. Only a job reads and writes them
 static JobRing s_references_jobs = JOB_RING_INIT(s_references_jobs);
 
@@ -84,6 +115,7 @@ typedef struct
 
 typedef struct
 {
+    References *table;
     const char *path;
     unsigned int line;
     unsigned int col;
@@ -259,71 +291,71 @@ static void references_caller(const CallReachedCfg *args)
                                 .length = length});
 }
 
-// the rows counted: a row a file, and a row a reference under a file not closed
+// the rows of `table` counted: a row a file, and a row a reference under a file not closed
 EMBED_INLINE void references_layout(const ReferencesCtx *args)
 {
-    (void)args;
+    References *const table = args->table;
     unsigned int rows = 0u;
-    for (unsigned int at = 0u; at < s_references.files; at += 1u)
+    for (unsigned int at = 0u; at < table->files; at += 1u)
     {
         ReferencesFile file;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_references.cell, .offset = REFERENCES_FILE_AT(at), .dst = &file, .bytes = sizeof(file)});
+            .cell = table->cell, .offset = REFERENCES_FILE_AT(at), .dst = &file, .bytes = sizeof(file)});
         rows += 1u + (file.closed ? 0u : file.count);
     }
-    s_references.rows = rows;
+    table->rows = rows;
 }
 
-// the report written: the references and files counted with the name, or that the tree found none
+// the report of `table` written: the references and files counted with the name, or that the tree found none
 EMBED_INLINE void references_report(const ReferencesCtx *args)
 {
-    (void)args;
-    VerbaLinea line = {s_references.report, sizeof(s_references.report), 0ULL};
-    if (s_references.references == 0u)
+    References *const table = args->table;
+    VerbaLinea line = {table->report, sizeof(table->report), 0ULL};
+    if (table->references == 0u)
     {
-        mmgr_line_put(&line, (s_references.callers) ? command_line_message("references.no-callers")
-                                                    : command_line_message("references.no-references"));
+        mmgr_line_put(&line, (table->callers) ? command_line_message("references.no-callers")
+                                              : command_line_message("references.no-references"));
     }
     else
     {
         // each count with its own singular and plural, then the two in one sentence
-        const int one = s_references.references == 1u;
+        const int one = table->references == 1u;
         const char *const references = one ? "references.reference" : "references.references";
         char found[REFERENCES_COUNT_TEXT];
         char files[REFERENCES_COUNT_TEXT];
         VerbaLinea found_line = {found, sizeof(found), 0ULL};
         VerbaLinea files_line = {files, sizeof(files), 0ULL};
         command_line_message_put(
-            &(MessageCfg){.id = s_references.callers ? (one ? "references.caller" : "references.callers") : references,
+            &(MessageCfg){.id = table->callers ? (one ? "references.caller" : "references.callers") : references,
                           .out = &found_line,
                           .number_names = (const char *const[]){"count"},
-                          .numbers = (const unsigned long long[]){s_references.references},
+                          .numbers = (const unsigned long long[]){table->references},
                           .number_count = 1u});
-        command_line_message_put(
-            &(MessageCfg){.id = (s_references.files == 1u) ? "references.file" : "references.files",
-                          .out = &files_line,
-                          .number_names = (const char *const[]){"count"},
-                          .numbers = (const unsigned long long[]){s_references.files},
-                          .number_count = 1u});
+        command_line_message_put(&(MessageCfg){.id = (table->files == 1u) ? "references.file" : "references.files",
+                                               .out = &files_line,
+                                               .number_names = (const char *const[]){"count"},
+                                               .numbers = (const unsigned long long[]){table->files},
+                                               .number_count = 1u});
         (void)mmgr_line_finish(&found_line);
         (void)mmgr_line_finish(&files_line);
         command_line_message_put(
-            &(MessageCfg){.id = s_references.callers ? "references.callers-in-files" : "references.references-in-files",
+            &(MessageCfg){.id = table->callers ? "references.callers-in-files" : "references.references-in-files",
                           .out = &line,
                           .names = (const char *const[]){"found", "name", "files"},
-                          .values = (const char *const[]){found, s_references.name, files},
-                          .sizes = (const unsigned long long[]){MESSAGE_WHOLE, s_references.name_length, MESSAGE_WHOLE},
+                          .values = (const char *const[]){found, table->name, files},
+                          .sizes = (const unsigned long long[]){MESSAGE_WHOLE, table->name_length, MESSAGE_WHOLE},
                           .count = 3u});
     }
-    s_references.report_length = mmgr_line_finish(&line);
+    table->report_length = mmgr_line_finish(&line);
 }
 
-// the name searched: the bytes of the first reference's span in its line
+// the name searched, into `table`: the bytes of the first reference's span in its line
 EMBED_INLINE void references_name_read(const ReferencesCtx *args)
 {
-    s_references.name_length = 0ULL;
-    s_references.name[0] = '\0';
-    if (s_references.references == 0u)
+    References *const table = args->table;
+    table->name_length = 0ULL;
+    table->name[0] = '\0';
+    if (table->references == 0u)
     {
         return;
     }
@@ -335,17 +367,18 @@ EMBED_INLINE void references_name_read(const ReferencesCtx *args)
         EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = one.length, .at = one.from);
     const unsigned long long to =
         EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = one.length, .at = one.to);
-    const unsigned long long length = ((to > from) && (to - from < sizeof(s_references.name))) ? to - from : 0ULL;
-    memor.cpy(&(MemoriaCfg){.dst = s_references.name, .src = text + from, .bytes = (embed_word)length});
-    s_references.name[length] = '\0';
-    s_references.name_length = length;
+    const unsigned long long length = ((to > from) && (to - from < sizeof(table->name))) ? to - from : 0ULL;
+    memor.cpy(&(MemoriaCfg){.dst = table->name, .src = text + from, .bytes = (embed_word)length});
+    table->name[length] = '\0';
+    table->name_length = length;
 }
 
-// the references of the name at the place, read from the tree into the table, with the table from before released. The
-// call gives 1, 0 where the tree knows no name there, or -1 with why given
+// The references of the name at the place, read from the tree into `table`, which holds no cell before. The call gives
+// 1, 0 where the tree knows no name there, or -1 with why given
 EMBED_INLINE int references_collect(const ReferencesCtx *args)
 {
-    cli_references_end();
+    References *const table = args->table;
+    memor.set(&(MemoriaCfg){.dst = table, .val = 0, .bytes = sizeof(*table)});
     ReferencesRead read;
     memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = sizeof(read)});
     platform_text_begun(&read.files, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
@@ -371,7 +404,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
                            .col = args->col, .across = 1, .open_text = references_open_text,
                            .each_usage = references_each, .context = &read, .err_msg = args->err_msg);
     }
-    s_references.callers = args->callers;
+    table->callers = args->callers;
     if ((found == 1) && !read.whole)
     {
         mmgr_line_put(args->err_msg, command_line_message("references.not-enough-memory-references"));
@@ -382,104 +415,178 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
         const unsigned long long files_bytes = platform_text_size(&read.files);
         const unsigned long long ones_bytes = platform_text_size(&read.ones);
         const unsigned long long bytes = platform_text_size(&read.bytes);
-        s_references.cell = g_platform_guard->movable_buf_alloc(files_bytes + ones_bytes + bytes, g_servers_owner);
-        if (s_references.cell == NULL)
+        table->cell = g_platform_guard->movable_buf_alloc(files_bytes + ones_bytes + bytes, g_servers_owner);
+        if (table->cell == NULL)
         {
             mmgr_line_put(args->err_msg, command_line_message("references.not-enough-memory-references"));
             found = -1;
         }
         else
         {
-            s_references.files = (unsigned int)(files_bytes / sizeof(ReferencesFile));
-            s_references.references = read.count;
-            s_references.bytes_at = files_bytes + ones_bytes;
+            table->files = (unsigned int)(files_bytes / sizeof(ReferencesFile));
+            table->references = read.count;
+            table->bytes_at = files_bytes + ones_bytes;
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = s_references.cell, .offset = 0ULL, .src = read.files.cell, .bytes = (embed_word)files_bytes});
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_references.cell,
-                                                                          .offset = files_bytes,
-                                                                          .src = read.ones.cell,
-                                                                          .bytes = (embed_word)ones_bytes});
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_references.cell,
-                                                                          .offset = s_references.bytes_at,
-                                                                          .src = read.bytes.cell,
-                                                                          .bytes = (embed_word)bytes});
-            EMBED_CALL(references_name_read, ReferencesCtx, .read = &read);
-            EMBED_CALL(references_layout, ReferencesCtx, .at = 0ULL);
+                .cell = table->cell, .offset = 0ULL, .src = read.files.cell, .bytes = (embed_word)files_bytes});
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                .cell = table->cell, .offset = files_bytes, .src = read.ones.cell, .bytes = (embed_word)ones_bytes});
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                .cell = table->cell, .offset = table->bytes_at, .src = read.bytes.cell, .bytes = (embed_word)bytes});
+            EMBED_CALL(references_name_read, ReferencesCtx, .table = table, .read = &read);
+            EMBED_CALL(references_layout, ReferencesCtx, .table = table);
         }
     }
     platform_text_ended(&read.files);
     platform_text_ended(&read.ones);
     platform_text_ended(&read.bytes);
-    EMBED_CALL(references_report, ReferencesCtx, .at = 0ULL);
+    EMBED_CALL(references_report, ReferencesCtx, .table = table);
     return found;
 }
 
-static int cli_references_find_run(const CliReferencesPlaceCfg *args)
-{
-    return EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line, .col = args->col,
-                      .err_msg = args->err_msg);
-}
-
-// One cli_references_find as a job: what the caller asks, and what the job gives back
-typedef struct
-{
-    const CliReferencesPlaceCfg *args;
-    int out;
-} CliReferencesFindJob;
-
-static void cli_references_find_job(void *context)
-{
-    CliReferencesFindJob *const job = context;
-    job->out = cli_references_find_run(job->args);
-}
-
-int cli_references_find(const CliReferencesPlaceCfg *args)
-{
-    CliReferencesFindJob job = {args, 0};
-    job_ring_run(&s_references_jobs, cli_references_find_job, &job);
-    return job.out;
-}
-
-// the function that the callers call, its name kept as the name searched
+// the function that the callers call, its name kept as the name searched of the table at `context`
 static void references_called_named(const CallReachedCfg *args)
 {
-    const unsigned long long length = (args->length < sizeof(s_references.name)) ? args->length : 0ULL;
-    memor.cpy(&(MemoriaCfg){.dst = s_references.name, .src = args->name, .bytes = (embed_word)length});
-    s_references.name[length] = '\0';
-    s_references.name_length = length;
+    // Explicit cast reads the context as the table of the search
+    References *const table = (References *)args->context;
+    const unsigned long long length = (args->length < sizeof(table->name)) ? args->length : 0ULL;
+    memor.cpy(&(MemoriaCfg){.dst = table->name, .src = args->name, .bytes = (embed_word)length});
+    table->name[length] = '\0';
+    table->name_length = length;
 }
 
-static int cli_references_callers_run(const CliReferencesPlaceCfg *args)
+// the cell of `table` given back, and nothing in it
+static void references_released(References *table)
 {
-    const int found = EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line,
-                                 .col = args->col, .err_msg = args->err_msg, .root = args->root, .callers = 1);
-    if (found == 1)
+    if (table->cell != NULL)
     {
-        (void)EMBED_CALL(symbols_path_context_line.function_at, SymbolsPathContextLineCfg, .path = args->path,
-                         .line = args->line, .open_text = references_open_text, .each = references_called_named,
-                         .err_msg = args->err_msg);
+        (void)g_platform_guard->movable_buf_release(table->cell, g_servers_owner);
     }
-    return found;
+    memor.set(&(MemoriaCfg){.dst = table, .val = 0, .bytes = sizeof(*table)});
 }
 
-// One cli_references_callers as a job: what the caller asks, and what the job gives back
+// The end of a search put where the window's thread takes it, as a job of the references. The job drops the end of a
+// search whose place a later one took
+static void references_landed_job(void *context)
+{
+    ReferencesLanded *const land = context;
+    if (land->ask != s_ask)
+    {
+        references_released(&land->table);
+        return;
+    }
+    references_released(&s_landed.table);
+    memor.cpy(&(MemoriaCfg){.dst = &s_landed, .src = land, .bytes = sizeof(s_landed)});
+}
+
+// A search run to its end on the thread of a worker. It holds the claim of the references only to land the end
+static void references_search(const ServersJobCfg *args)
+{
+    if (args->size < sizeof(ReferencesSearch))
+    {
+        return;
+    }
+    // the call reads the search where the jobs ring hands it, for as long as it runs
+    const ReferencesSearch *const search = (const ReferencesSearch *)args->job;
+    ReferencesLanded land;
+    memor.set(&(MemoriaCfg){.dst = &land, .val = 0, .bytes = sizeof(land)});
+    land.ask = search->ask;
+    memor.cpy(&(MemoriaCfg){.dst = land.root, .src = search->root, .bytes = sizeof(land.root)});
+    VerbaLinea why = {land.why, sizeof(land.why), 0ULL};
+    land.found =
+        EMBED_CALL(references_collect, ReferencesCtx, .table = &land.table, .path = search->path, .line = search->line,
+                   .col = search->col, .root = search->root, .callers = search->callers, .err_msg = &why);
+    if ((land.found == 1) && search->callers)
+    {
+        (void)EMBED_CALL(symbols_path_context_line.function_at, SymbolsPathContextLineCfg, .path = search->path,
+                         .line = search->line, .open_text = references_open_text, .each = references_called_named,
+                         .context = &land.table, .err_msg = &why);
+    }
+    land.why_length = mmgr_line_finish(&why);
+    job_ring_run(&s_references_jobs, references_landed_job, &land);
+}
+
+// the next ask into `context`, as a job of the references. The end of the search before it goes
+static void references_asked_job(void *context)
+{
+    unsigned long long *const ask = context;
+    references_released(&s_landed.table);
+    s_landed.ask = 0ULL;
+    s_asks += 1ULL;
+    s_ask = s_asks;
+    *ask = s_ask;
+}
+
+void cli_references_begin(const CliReferencesPlaceCfg *args)
+{
+    ReferencesSearch search;
+    memor.set(&(MemoriaCfg){.dst = &search, .val = 0, .bytes = sizeof(search)});
+    search.line = args->line;
+    search.col = args->col;
+    search.callers = args->callers;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = search.path, .src = args->path, .cap = sizeof(search.path)});
+    if (args->root != NULL)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = search.root, .src = args->root, .cap = sizeof(search.root)});
+    }
+    job_ring_run(&s_references_jobs, references_asked_job, &search.ask);
+    if (!EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = references_search, .job = &search,
+                    .size = sizeof(search)))
+    {
+        // the pool has no cell for the job, and this thread searches
+        EMBED_CALL(references_search, ServersJobCfg, .job = (const char *)&search, .size = sizeof(search));
+    }
+}
+
+// One cli_references_ended as a job: what the caller asks, and what the job gives back
 typedef struct
 {
     const CliReferencesPlaceCfg *args;
     int out;
-} CliReferencesCallersJob;
+} CliReferencesEndedJob;
 
-static void cli_references_callers_job(void *context)
+static void cli_references_ended_job(void *context)
 {
-    CliReferencesCallersJob *const job = context;
-    job->out = cli_references_callers_run(job->args);
+    CliReferencesEndedJob *const job = context;
+    const CliReferencesPlaceCfg *const args = job->args;
+    if ((s_landed.ask == 0ULL) || (s_landed.ask != s_ask))
+    {
+        return;
+    }
+    s_landed.ask = 0ULL;
+    s_ask = 0ULL;
+    if (!cellul.eq(&(CatenaFinitaCfg){
+            .src = s_landed.root, .other = (args->root != NULL) ? args->root : "", .cap = PATH_MAX_LEN}))
+    {
+        // the window opened another tree since
+        references_released(&s_landed.table);
+        return;
+    }
+    references_released(&s_references);
+    memor.cpy(&(MemoriaCfg){.dst = &s_references, .src = &s_landed.table, .bytes = sizeof(s_references)});
+    memor.set(&(MemoriaCfg){.dst = &s_landed.table, .val = 0, .bytes = sizeof(s_landed.table)});
+    mmgr_line_put_n(args->err_msg, s_landed.why, s_landed.why_length);
+    *args->found_out = s_landed.found;
+    job->out = 1;
 }
 
-int cli_references_callers(const CliReferencesPlaceCfg *args)
+int cli_references_ended(const CliReferencesPlaceCfg *args)
 {
-    CliReferencesCallersJob job = {args, 0};
-    job_ring_run(&s_references_jobs, cli_references_callers_job, &job);
+    CliReferencesEndedJob job = {args, 0};
+    job_ring_run(&s_references_jobs, cli_references_ended_job, &job);
     return job.out;
+}
+
+static void cli_references_reading_job(void *context)
+{
+    int *const reading = context;
+    *reading = s_ask != 0ULL;
+}
+
+int cli_references_reading(void)
+{
+    int reading = 0;
+    job_ring_run(&s_references_jobs, cli_references_reading_job, &reading);
+    return reading;
 }
 
 // the lines around the place, the text read once and each line copied from where the line before it ended
@@ -648,8 +755,9 @@ static int cli_references_rename_run(const CliReferencesPlaceCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("references.new-name-not-valid"));
         return 0;
     }
-    const int found = EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line,
-                                 .col = args->col, .err_msg = args->err_msg);
+    references_released(&s_references);
+    const int found = EMBED_CALL(references_collect, ReferencesCtx, .table = &s_references, .path = args->path,
+                                 .line = args->line, .col = args->col, .err_msg = args->err_msg);
     if (found != 1)
     {
         return found;
@@ -828,7 +936,7 @@ static int cli_references_press_run(const CliReferencesAtRowCfg *args)
     file.closed = !file.closed;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = s_references.cell, .offset = REFERENCES_FILE_AT(file_at), .src = &file, .bytes = sizeof(file)});
-    EMBED_CALL(references_layout, ReferencesCtx, .at = 0ULL);
+    EMBED_CALL(references_layout, ReferencesCtx, .table = &s_references);
     return 0;
 }
 
@@ -887,15 +995,14 @@ const char *cli_references_report(const CliReferencesLengthCfg *args)
     return job.out;
 }
 
-// the table released, as a job
+// the table released, with the search that goes on, as a job
 static void cli_references_end_job(void *context)
 {
     (void)context;
-    if (s_references.cell != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(s_references.cell, g_servers_owner);
-    }
-    memor.set(&(MemoriaCfg){.dst = &s_references, .val = 0, .bytes = sizeof(s_references)});
+    references_released(&s_references);
+    references_released(&s_landed.table);
+    s_landed.ask = 0ULL;
+    s_ask = 0ULL;
 }
 
 void cli_references_end(void)

@@ -115,14 +115,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_symbol_commands/test_symbol_commands.c");
-  run_test(test_each_command_needs_a_file_and_the_definition_a_name, "test_each_command_needs_a_file_and_the_definition_a_name", 244);
-  run_test(test_the_definition_opens_its_file_or_a_peek, "test_the_definition_opens_its_file_or_a_peek", 265);
-  run_test(test_a_definition_waits_for_the_first_reading_of_the_tree_and_the_window_goes_on, "test_a_definition_waits_for_the_first_reading_of_the_tree_and_the_window_goes_on", 287);
-  run_test(test_a_definition_that_waits_goes_with_the_cursor_or_the_view_it_was_for, "test_a_definition_that_waits_goes_with_the_cursor_or_the_view_it_was_for", 321);
-  run_test(test_the_references_show_in_their_pane_or_in_a_peek, "test_the_references_show_in_their_pane_or_in_a_peek", 341);
-  run_test(test_a_rename_takes_its_word_or_asks_for_the_box, "test_a_rename_takes_its_word_or_asks_for_the_box", 377);
-  run_test(test_the_fixes_are_the_rows_of_a_menu, "test_the_fixes_are_the_rows_of_a_menu", 401);
-  run_test(test_a_fix_writes_its_edits_and_says_what_it_did, "test_a_fix_writes_its_edits_and_says_what_it_did", 435);
+  run_test(test_each_command_needs_a_file_and_the_definition_a_name, "test_each_command_needs_a_file_and_the_definition_a_name", 287);
+  run_test(test_the_definition_opens_its_file_or_a_peek, "test_the_definition_opens_its_file_or_a_peek", 308);
+  run_test(test_a_definition_waits_for_the_first_reading_of_the_tree_and_the_window_goes_on, "test_a_definition_waits_for_the_first_reading_of_the_tree_and_the_window_goes_on", 330);
+  run_test(test_a_definition_that_waits_goes_with_the_cursor_or_the_view_it_was_for, "test_a_definition_that_waits_goes_with_the_cursor_or_the_view_it_was_for", 364);
+  run_test(test_the_references_show_in_their_pane_or_in_a_peek, "test_the_references_show_in_their_pane_or_in_a_peek", 384);
+  run_test(test_a_rename_takes_its_word_or_asks_for_the_box, "test_a_rename_takes_its_word_or_asks_for_the_box", 430);
+  run_test(test_the_fixes_are_the_rows_of_a_menu, "test_the_fixes_are_the_rows_of_a_menu", 454);
+  run_test(test_a_fix_writes_its_edits_and_says_what_it_did, "test_a_fix_writes_its_edits_and_says_what_it_did", 488);
 
   return UNITY_END();
 }

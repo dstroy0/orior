@@ -52,13 +52,19 @@ typedef struct CliReferencesPlaceCfg CliReferencesPlaceCfg;
 // PATH_MAX_LEN, and its place into `line_out` and `col_out`. 0 where none is. -1 where the tree's first reading still
 // runs and has none yet, and the caller then asks again after it (tree_unwalked)
 int cli_references_definition(const CliReferencesPlaceCfg *args);
-// every reference to the name at `line`, `col` in the tree's files, found into the table. 1, 0 where the tree knows no
-// name there, or -1 with why given
-int cli_references_find(const CliReferencesPlaceCfg *args);
-// each function that calls the function on `line`, found into the table in place of references. A row stands at the
-// caller's name, with the line's text as a view or the disk of the tree `root` holds it. 1, 0 where no function is on
-// the line, or -1 with why given
-int cli_references_callers(const CliReferencesPlaceCfg *args);
+// The search of a name given to a worker, for the file `path` of the tree at `root`. A later search takes the place of
+// one that goes on:
+//
+// - every reference to the name at `line`, `col` in the tree's files
+// - with `callers`, each function that calls the function on `line`. A row stands at the caller's name, with the line's
+//   text as a view or the disk holds it
+void cli_references_begin(const CliReferencesPlaceCfg *args);
+// The end of the search taken once, with its rows in the table in place of the rows before: 1, or 0 where none ended.
+// `found_out` takes 1, 0 where the tree knows no name or no function there, or -1 with why given. The call drops the
+// search of another tree than `root`
+int cli_references_ended(const CliReferencesPlaceCfg *args);
+// whether a search goes on
+int cli_references_reading(void);
 // the name renamed to `name` at every reference, with each file's view edited. The call first opens a file that no view
 // holds as one in the tree `root`, at `rows` and `columns`. It writes the references of a file from its last to its
 // first. How many it wrote, with the files into `files_out`. 0 where the tree knows no name there or `name` is no name,
@@ -110,6 +116,8 @@ struct CliReferencesPlaceCfg
     unsigned int *files_out;
     CliReferencesPreview *preview_out;
     VerbaLinea *err_msg;
+    int callers;
+    int *found_out;
 };
 
 #endif

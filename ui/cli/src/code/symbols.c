@@ -110,6 +110,21 @@ void cli_tree_run(void (*run)(void *context), void *context)
     job_ring_run(&s_tree_jobs, run, context);
 }
 
+// the top of the tree stored copied into `context`, sized for PATH_MAX_LEN, as a job of the tree
+static void cli_tree_root_job(void *context)
+{
+    memor.cpy(&(MemoriaCfg){.dst = context, .src = s_cli_tree_root, .bytes = PATH_MAX_LEN});
+}
+
+// The whole path of the tree's file at `path` into `full`, sized for PATH_MAX_LEN. The call holds the claim of the tree
+// for the copy of the top alone
+static void cli_tree_full(const char *path, char *full)
+{
+    char root[PATH_MAX_LEN];
+    cli_tree_run(cli_tree_root_job, root);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = path, .joined = full);
+}
+
 // One move of the generation that a caller lists, as a job of the tree. It holds the generation that the move expects,
 // the one that it writes, and whether it moved. Only a job of the tree writes the generation that a caller lists
 typedef struct
@@ -1889,7 +1904,7 @@ EMBED_INLINE char *usages_text(const SymbolsUsagesCtx *args)
         return supplied;
     }
     char full[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_cli_tree_root, .relative = path, .joined = full);
+    cli_tree_full(path, full);
     // the call maps the text for a read, and never writes it
     return (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = size,
                               .owner = g_code_owner);
@@ -2576,7 +2591,7 @@ static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
     }
     effect->scale = scale;
     effect->text = (VerbaLinea){cell + list_bytes, texts, 0ULL};
-    memor.cpy(&(MemoriaCfg){.dst = effect->root, .src = s_cli_tree_root, .bytes = PATH_MAX_LEN});
+    cli_tree_run(cli_tree_root_job, effect->root);
     effect->start = args->path;
     effect->start_text = NULL;
     effect->start_size = 0ULL;
@@ -2950,7 +2965,9 @@ int symbols_signature_read(const SymbolsPathTextSizeOutCfg *args)
 // a region that a bracket opens at no depth, where its grammar names the bracket a region's opening. Its head, the
 // statement before it, holds the leaf that declares a function. A call is a leaf that its grammar names a call. This
 // file finds a function's callers from its name's usages (symbols.c), each grouped under the function of its
-// file that it is in. It finds its callees from the calls in its body, each grouped under its definition in effect
+// file that it is in. It finds its callees from the calls in its body, each grouped under its definition in effect.
+//
+// No search holds the claim of the tree while it reads a file
 
 // the tree's file at `path` read: its text, `open_text`'s else the disk's, its leaves and its functions. 1, 0 where it
 // has no text or its language is not one that this file reads, or -1 where the cells cannot meet it
@@ -2968,7 +2985,7 @@ static int calls_file_read(const SymbolsCallsCtx *args)
     if (supplied == NULL)
     {
         char full[PATH_MAX_LEN];
-        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_cli_tree_root, .relative = path, .joined = full);
+        cli_tree_full(path, full);
         // the code reads a mapped text and never writes it
         file->text = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                         .size_pointer = &file->size, .owner = g_code_owner);
@@ -3015,26 +3032,9 @@ static int cli_symbols_function_at_run(const SymbolsPathContextLineCfg *args)
     return found;
 }
 
-// One call of symbols_function_at as a job of the tree: its arguments, and its result as the job ends
-typedef struct
-{
-    const SymbolsPathContextLineCfg *args;
-    int result;
-} CliTreeJobSymbolsFunctionAt;
-
-// the job of symbols_function_at, run by the thread that holds the claim of the tree
-static void cli_symbols_function_at_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliTreeJobSymbolsFunctionAt *const call = (CliTreeJobSymbolsFunctionAt *)context;
-    call->result = cli_symbols_function_at_run(call->args);
-}
-
 int symbols_function_at(const SymbolsPathContextLineCfg *args)
 {
-    CliTreeJobSymbolsFunctionAt call = {args, 0};
-    cli_tree_run(cli_symbols_function_at_job, &call);
-    return call.result;
+    return cli_symbols_function_at_run(args);
 }
 
 // the usages of one file among those found from `first` to before `end`. Each is a call grouped under the function that
@@ -3148,26 +3148,9 @@ static int cli_symbols_callers_run(const SymbolsPathContextLineCfg *args)
     return found;
 }
 
-// One call of symbols_callers as a job of the tree: its arguments, and its result as the job ends
-typedef struct
-{
-    const SymbolsPathContextLineCfg *args;
-    int result;
-} CliTreeJobSymbolsCallers;
-
-// the job of symbols_callers, run by the thread that holds the claim of the tree
-static void cli_symbols_callers_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliTreeJobSymbolsCallers *const call = (CliTreeJobSymbolsCallers *)context;
-    call->result = cli_symbols_callers_run(call->args);
-}
-
 int symbols_callers(const SymbolsPathContextLineCfg *args)
 {
-    CliTreeJobSymbolsCallers call = {args, 0};
-    cli_tree_run(cli_symbols_callers_job, &call);
-    return call.result;
+    return cli_symbols_callers_run(args);
 }
 
 static int cli_symbols_callees_run(const SymbolsPathContextLineCfg *args)
@@ -3220,26 +3203,9 @@ static int cli_symbols_callees_run(const SymbolsPathContextLineCfg *args)
     return found;
 }
 
-// One call of symbols_callees as a job of the tree: its arguments, and its result as the job ends
-typedef struct
-{
-    const SymbolsPathContextLineCfg *args;
-    int result;
-} CliTreeJobSymbolsCallees;
-
-// the job of symbols_callees, run by the thread that holds the claim of the tree
-static void cli_symbols_callees_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliTreeJobSymbolsCallees *const call = (CliTreeJobSymbolsCallees *)context;
-    call->result = cli_symbols_callees_run(call->args);
-}
-
 int symbols_callees(const SymbolsPathContextLineCfg *args)
 {
-    CliTreeJobSymbolsCallees call = {args, 0};
-    cli_tree_run(cli_symbols_callees_job, &call);
-    return call.result;
+    return cli_symbols_callees_run(args);
 }
 
 // The names of the parameters that a call's arguments go to, read off the tree by the roles that its
