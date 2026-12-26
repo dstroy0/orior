@@ -52,6 +52,18 @@ int window_own_trust_ask(const GuiWindowCtx *args);
 void window_own_view_take(const GuiWindowCtx *args);
 // the row of the tabs moved to show the tabs from `pixels`, between its ends
 void window_own_tabs_slide(const GuiWindowCtx *args);
+// the bar shown for a press at x, y in the top band while the claim has the bar away: 1 where it shows
+int window_own_top_band(const GuiWindowCtx *args);
+// the bead of the tab `at` pressed
+void window_own_tab_bead_press(const GuiWindowCtx *args);
+// each pressed bead of the strip, of the bar and of the tabs let go
+void window_own_beads_release(void);
+// whether `item` of the menus is off now
+int window_own_item_disabled(const CommandLineItem *item);
+// the frame of the view on display written to the log under `key`
+void window_own_frame_telemetry(const GuiWindowCtx *args);
+// the tool `at` of the bar pressed
+void window_own_bar_tool_pressed(const GuiWindowCtx *args);
 // the panes laid out as the CLI has them now
 void window_own_panes_follow(void);
 // the marks of the saved files taken, as a save ends
