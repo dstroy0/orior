@@ -13,6 +13,7 @@
 #include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers.h"
+#include "../../../../includes/develop/servers/servers_internal.h"
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/messages/messages.h"
@@ -54,9 +55,52 @@ typedef struct
 } SymbolSearch;
 static SymbolSearch s_search;
 
+// One ask of the fixes: for the actions at the place of a view, or with `act` for the edits of the action titled
+// `title`. `path` is the whole path of the view's file. `only` is the kind of the actions, empty for each kind
+typedef struct
+{
+    int act;
+    SymbolPlace place;
+    char path[PATH_MAX_LEN];
+    TextPosition from;
+    TextPosition to;
+    char only[NAME_MAX_LEN];
+    char title[PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+} SymbolFixesAsk;
+
+// The asks of the fixes, one at a time on a worker of the servers. The worker reads `ask` and writes the answer, and
+// `ran` is 1 at the end. The window's thread alone touches the rest, and the answer once `ran` is 1:
+//
+// - `next`: the ask that waits for the end of the one that runs, where `waits` is 1
+// - `going`: 1 from the begin of the ask until the step takes its end
+// - `serial`: the greatest serial of the open texts at the begin
+// - `count`: the count of the titles, or whether the action ran
+// - `titled`, `known`: whether `titles` and `why` have a text
+static struct
+{
+    SymbolFixesAsk ask;
+    SymbolFixesAsk next;
+    int waits;
+    int going;
+    embed_atomic_u32 ran;
+    unsigned long long serial;
+    int count;
+    int titled;
+    int known;
+    char titles[SYMBOL_ACTIONS_BYTES];
+    char why[ERR_MSG_MAX_LEN];
+    PlatformText edits;
+} s_fixes;
+
 static int symbol_is(const char *one, const char *other)
 {
     return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = LABEL_MAX_LEN});
+}
+
+static int symbol_is_path(const char *one, const char *other)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = PATH_MAX_LEN});
 }
 
 // the message `id` as the notice of a refusal. Always 0
@@ -276,26 +320,6 @@ static int symbol_searched(void)
     return 1;
 }
 
-int cli_symbol_commands_waits(void)
-{
-    return s_definition.waits || cli_references_reading();
-}
-
-int cli_symbol_commands_step(void)
-{
-    const int searched = symbol_searched();
-    if (!s_definition.waits || tree_unwalked())
-    {
-        return searched;
-    }
-    s_definition.waits = 0;
-    if (symbol_unmoved(&s_definition.place))
-    {
-        (void)symbol_defined();
-    }
-    return searched || !s_definition.waits;
-}
-
 // ---- the rename ----
 
 // the count `count` with the message of one or of many into `out`
@@ -370,83 +394,158 @@ static int symbol_rename(const CliViewCommandsCfg *args)
 
 // ---- the fixes and the refactorings ----
 
-// the action titled `title` of the last ask carried out, and its edits written into the views. 1, or 0 with a notice
-static int symbol_acted(const char *title)
+// The greatest serial of the texts that the views show. An edit gives its text a serial that no text had before, and
+// thus the greatest one moves with each edit
+static unsigned long long symbol_serial(void)
 {
-    const char *const root = command_line_root();
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    PlatformText edits;
-    platform_text_begun(&edits, SYMBOL_ACT_BYTES, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
-    int done = servers_act(&(ServersActionsCfg){.title = title, .root = root, .out = &edits.line, .err_msg = &err_msg});
-    unsigned int files = 0u;
-    if (done && (platform_text_size(&edits) > 0ULL))
+    unsigned long long greatest = 0ULL;
+    char key[NAME_MAX_LEN];
+    DocumentMarks marks;
+    for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
     {
-        done = servers_edits_write(&(ServersEditsCfg){.root = root,
-                                                      .text = edits.cell,
-                                                      .size = platform_text_size(&edits),
-                                                      .rows = CLI_VIEW_OPENS_ROWS,
-                                                      .columns = CLI_VIEW_OPENS_COLUMNS,
-                                                      .files_out = &files,
-                                                      .err_msg = &err_msg}) >= 0;
+        if (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) && document_marks(key, &marks))
+        {
+            greatest = (marks.serial > greatest) ? marks.serial : greatest;
+        }
     }
-    platform_text_ended(&edits);
-    if (!done)
+    return greatest;
+}
+
+// The ask of the fixes run on a worker of the servers. The language server can take seconds to answer
+static void symbol_fixes_run(const ServersJobCfg *args)
+{
+    (void)args;
+    const SymbolFixesAsk *const ask = &s_fixes.ask;
+    VerbaLinea err_msg = {s_fixes.why, sizeof(s_fixes.why), 0ULL};
+    if (ask->act)
     {
-        (void)mmgr_line_finish(&err_msg);
-        symbol_noticed("window-edit.quick-fix-did-not", why, 1);
+        s_fixes.count = servers_act(&(ServersActionsCfg){
+            .title = ask->title, .root = ask->root, .out = &s_fixes.edits.line, .err_msg = &err_msg});
+    }
+    else
+    {
+        VerbaLinea out = {s_fixes.titles, sizeof(s_fixes.titles), 0ULL};
+        s_fixes.count = servers_actions(&(ServersActionsCfg){.path = ask->path,
+                                                             .from = ask->from,
+                                                             .to = ask->to,
+                                                             .only = (ask->only[0] != '\0') ? ask->only : NULL,
+                                                             .out = &out,
+                                                             .err_msg = &err_msg});
+        s_fixes.titled = mmgr_line_finish(&out) != 0ULL;
+    }
+    s_fixes.known = mmgr_line_finish(&err_msg) != 0ULL;
+    EMBED_ATOMIC_STORE(&s_fixes.ran, 1u);
+}
+
+// the ask that waits given to a worker, where no ask runs
+static void symbol_fixes_begin(void)
+{
+    if (s_fixes.going || !s_fixes.waits)
+    {
+        return;
+    }
+    s_fixes.waits = 0;
+    s_fixes.going = 1;
+    s_fixes.ask = s_fixes.next;
+    s_fixes.serial = symbol_serial();
+    if (s_fixes.ask.act)
+    {
+        platform_text_begun(&s_fixes.edits, SYMBOL_ACT_BYTES, platform_place_g_servers_owner, PLATFORM_TIER_MOVABLE);
+    }
+    EMBED_ATOMIC_STORE(&s_fixes.ran, 0u);
+    if (!EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = symbol_fixes_run, .job = NULL, .size = 0ULL))
+    {
+        // the pool has no cell for the job, and this thread asks
+        symbol_fixes_run(NULL);
+    }
+}
+
+// The ask `ask` begun, or left to wait for the end of the one that runs. A later ask takes the place of one that
+// waits, except of a fix to apply. 1, or 0 where such a fix waits
+static int symbol_fixes_asked(const SymbolFixesAsk *ask)
+{
+    if (s_fixes.waits && s_fixes.next.act)
+    {
         return 0;
     }
-    symbol_noticed("window-edit.applied", title, 0);
-    s_wish |= CLI_SYMBOL_WISH_SHOWN;
+    s_fixes.next = *ask;
+    s_fixes.waits = 1;
+    symbol_fixes_begin();
     return 1;
 }
 
-// The titles of the actions at the cursor or over the selection, as the rows of a menu. `only` narrows them to one
-// kind, NULL for each kind. The one action of a kind runs at once. 1, or 0 with a notice
-static int symbol_actions(const char *only)
+// the action titled `title` of the last ask, asked of its server. 1, or 0 where another fix waits
+static int symbol_acted(const char *title)
 {
-    SymbolPlace place;
-    if (!symbol_place(&place))
-    {
-        return 0;
-    }
-    // the language servers know a file by its whole path, which a view has where a server serves it
-    char whole[PATH_MAX_LEN];
-    if (!EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = place.key, .full_out = whole))
-    {
-        return symbol_refused("window-notice.no-code-actions");
-    }
-    const int before = (place.anchor.line < place.cursor.line) ||
-                       ((place.anchor.line == place.cursor.line) && (place.anchor.col < place.cursor.col));
-    const Position from = before ? place.anchor : place.cursor;
-    const Position to = before ? place.cursor : place.anchor;
-    char titles[SYMBOL_ACTIONS_BYTES];
-    VerbaLinea out = {titles, sizeof(titles), 0ULL};
-    char why[ERR_MSG_MAX_LEN];
+    SymbolFixesAsk ask;
+    memor.set(&(MemoriaCfg){.dst = &ask, .val = 0, .bytes = sizeof(ask)});
+    ask.act = 1;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.title, .src = title, .cap = sizeof(ask.title)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.root, .src = command_line_root(), .cap = sizeof(ask.root)});
+    return symbol_fixes_asked(&ask);
+}
+
+// The edits of the action that its server answered written into the views, with a notice. An edit of an open text since
+// the ask moved the places of the edits, and the action then writes none
+static void symbol_act_ended(void)
+{
+    const SymbolFixesAsk *const ask = &s_fixes.ask;
+    char why[ERR_MSG_MAX_LEN] = "";
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    // a place in a file is far inside what an unsigned int counts
-    const int count = servers_actions(&(ServersActionsCfg){.path = whole,
-                                                           .from = {(unsigned int)from.line, (unsigned int)from.col},
-                                                           .to = {(unsigned int)to.line, (unsigned int)to.col},
-                                                           .only = only,
-                                                           .out = &out,
-                                                           .err_msg = &err_msg});
-    if (count < 0)
+    mmgr_line_put(&err_msg, s_fixes.why);
+    int done = s_fixes.count;
+    const unsigned long long size = platform_text_size(&s_fixes.edits);
+    if (done && (size > 0ULL))
     {
-        return symbol_refused_why(&err_msg, why, "window-notice.no-code-actions");
+        const int same = symbol_is_path(ask->root, command_line_root()) && (symbol_serial() == s_fixes.serial);
+        const char *const edits = same ? platform_text_bytes(&s_fixes.edits) : NULL;
+        unsigned int files = 0u;
+        if (!same)
+        {
+            mmgr_line_put(&err_msg, command_line_message("window-notice.no-code-actions"));
+        }
+        done = (edits != NULL) && (servers_edits_write(&(ServersEditsCfg){.root = ask->root,
+                                                                          .text = edits,
+                                                                          .size = size,
+                                                                          .rows = CLI_VIEW_OPENS_ROWS,
+                                                                          .columns = CLI_VIEW_OPENS_COLUMNS,
+                                                                          .files_out = &files,
+                                                                          .err_msg = &err_msg}) >= 0);
     }
-    if ((count == 0) || (mmgr_line_finish(&out) == 0ULL))
+    (void)mmgr_line_finish(&err_msg);
+    platform_text_ended(&s_fixes.edits);
+    if (!done)
     {
-        return symbol_refused("window-notice.no-code-actions");
+        symbol_noticed("window-edit.quick-fix-did-not", why, 1);
+        return;
+    }
+    symbol_noticed("window-edit.applied", ask->title, 0);
+    s_wish |= CLI_SYMBOL_WISH_SHOWN;
+}
+
+// The titles of the actions that the server answered as the rows of a menu. The one action of a kind runs at once. A
+// view or a cursor that moved since the ask gets no menu
+static void symbol_actions_ended(void)
+{
+    const int count = s_fixes.count;
+    if (!symbol_unmoved(&s_fixes.ask.place))
+    {
+        return;
+    }
+    if ((count <= 0) || !s_fixes.titled)
+    {
+        const int known = (count < 0) && s_fixes.known;
+        notice_post(&(NoticesCfg){.text = known ? s_fixes.why : command_line_message("window-notice.no-code-actions"),
+                                  .failed = 1});
+        return;
     }
     // each title ends in place at the end of its line, and is a row of the menu
-    char *line = titles;
+    char *line = s_fixes.titles;
     menus_own_begin();
     for (int at = 0; at < count; at += 1)
     {
-        const char *const found = cellul.chr(
-            &(CatenaFinitaCfg){.src = line, .cap = sizeof(titles) - (embed_word)(line - titles), .byte = '\n'});
+        const char *const found = cellul.chr(&(CatenaFinitaCfg){
+            .src = line, .cap = sizeof(s_fixes.titles) - (embed_word)(line - s_fixes.titles), .byte = '\n'});
         if (found == NULL)
         {
             break;
@@ -457,12 +556,63 @@ static int symbol_actions(const char *only)
             &(MenusCfg){.item = &(CommandLineItem){line, "quick-fix-apply", "", line, "", "", 0, 0, 0, 0, 0u}});
         line = end + 1;
     }
-    if ((count == 1) && (only != NULL))
+    if ((count == 1) && (s_fixes.ask.only[0] != '\0'))
     {
-        return symbol_acted(titles);
+        (void)symbol_acted(s_fixes.titles);
+        return;
     }
     s_wish |= CLI_SYMBOL_WISH_ACTIONS;
+}
+
+// the ask that ended shown or applied, and the one that waits begun. 1 where one ended
+static int symbol_fixes_ended(void)
+{
+    if (!s_fixes.going || (EMBED_ATOMIC_LOAD(&s_fixes.ran) == 0u))
+    {
+        return 0;
+    }
+    s_fixes.going = 0;
+    if (s_fixes.ask.act)
+    {
+        symbol_act_ended();
+    }
+    // an ask that waits takes the place of this one's menu
+    else if (!s_fixes.waits)
+    {
+        symbol_actions_ended();
+    }
+    symbol_fixes_begin();
     return 1;
+}
+
+// The actions at the cursor or over the selection asked of the language server of the file. `only` narrows them to one
+// kind, NULL for each kind. 1, or 0 with a notice
+static int symbol_actions(const char *only)
+{
+    SymbolFixesAsk ask;
+    memor.set(&(MemoriaCfg){.dst = &ask, .val = 0, .bytes = sizeof(ask)});
+    if (!symbol_place(&ask.place))
+    {
+        return 0;
+    }
+    // the language servers know a file by its whole path, which a view has where a server serves it
+    if (!EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = ask.place.key, .full_out = ask.path))
+    {
+        return symbol_refused("window-notice.no-code-actions");
+    }
+    const SymbolPlace *const place = &ask.place;
+    const int before = (place->anchor.line < place->cursor.line) ||
+                       ((place->anchor.line == place->cursor.line) && (place->anchor.col < place->cursor.col));
+    const Position from = before ? place->anchor : place->cursor;
+    const Position to = before ? place->cursor : place->anchor;
+    // a place in a file is far inside what an unsigned int counts
+    ask.from = (TextPosition){(unsigned int)from.line, (unsigned int)from.col};
+    ask.to = (TextPosition){(unsigned int)to.line, (unsigned int)to.col};
+    if (only != NULL)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = ask.only, .src = only, .cap = sizeof(ask.only)});
+    }
+    return symbol_fixes_asked(&ask);
 }
 
 static int symbol_fixes(const CliViewCommandsCfg *args)
@@ -474,6 +624,27 @@ static int symbol_fixes(const CliViewCommandsCfg *args)
 static int symbol_fix(const CliViewCommandsCfg *args)
 {
     return symbol_acted(args->words[0]);
+}
+
+int cli_symbol_commands_waits(void)
+{
+    return s_definition.waits || s_fixes.going || cli_references_reading();
+}
+
+int cli_symbol_commands_step(void)
+{
+    const int searched = symbol_searched();
+    const int ended = symbol_fixes_ended() || searched;
+    if (!s_definition.waits || tree_unwalked())
+    {
+        return ended;
+    }
+    s_definition.waits = 0;
+    if (symbol_unmoved(&s_definition.place))
+    {
+        (void)symbol_defined();
+    }
+    return ended || !s_definition.waits;
 }
 
 int cli_symbol_commands_command(const CliViewCommandsCfg *args)

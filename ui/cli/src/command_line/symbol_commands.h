@@ -34,11 +34,13 @@ int cli_symbol_commands_command(const CliViewCommandsCfg *args);
 unsigned int cli_symbol_commands_wish_taken(void);
 // the peek to open, or NULL where there is none. The next call gives NULL until a command asks for a peek again
 const CliSymbolPeek *cli_symbol_commands_peek_taken(void);
-// Whether a command waits for its answer: a declaration for the first reading of the tree, or a search for its worker
+// Whether a command waits for its answer: a declaration for the first reading of the tree, or a search or a fix for
+// its worker
 int cli_symbol_commands_waits(void);
-// The answer opened or shown at its end: the declaration, the References pane or a peek. The step drops a declaration
-// and a peek where another view is on display or the cursor moved. 1 where a command no longer waits, and the window
-// then takes what it gives
+// The answer opened or shown at its end: the declaration, the References pane, a peek, or the menu of the fixes. The
+// step also writes the edits of a fix, except where an open text changed since its ask. It drops a declaration, a
+// peek and a menu where another view is on display or the cursor moved. 1 where a command no longer waits, and the
+// window then takes what it gives
 int cli_symbol_commands_step(void);
 // The name at `place` of the file `path` renamed to `name` at each reference. 1, or 0. A notice says what came of it
 int cli_symbol_commands_renamed(const char *path, const Position *place, const char *name);

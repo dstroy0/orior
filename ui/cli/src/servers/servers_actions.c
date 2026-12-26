@@ -34,7 +34,7 @@ typedef struct
 } ServersActionsCtx;
 
 // The answer of the last ask, kept for its act. It holds the file that it is for. It also holds the tree of its actions
-// in a store, with the place of its array. The window's thread alone asks and acts
+// in a store, with the place of its array. The caller asks and acts one at a time, on any thread
 static char s_actions_path[PATH_MAX_LEN];
 static JsonStored s_actions;
 static unsigned int s_actions_array;

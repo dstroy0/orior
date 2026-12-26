@@ -1502,6 +1502,24 @@ static void displayed_waited(unsigned int part)
              (clock_milliseconds() < until));
 }
 
+// `command` asked for with `word`, NULL for none, and the window stepped until the command no longer waits for its
+// answer. What the ask gave
+static int asked_whole_of(const char *command, const char *word)
+{
+    const int answer = asked(command, word);
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while (cli_symbol_commands_waits() && (clock_milliseconds() < until))
+    {
+        stepped_for(10ULL);
+    }
+    return answer;
+}
+
+static int asked_whole(const char *command)
+{
+    return asked_whole_of(command, NULL);
+}
+
 // The window stepped until no comparison waits for git, for 20 s at most. A worker reads git, and a step opens the
 // comparison over the editor
 static void comparison_waited(void)
@@ -4225,7 +4243,7 @@ static void quick_fix_checked(void)
     int opened = 0;
     while (!opened && (clock_milliseconds() < fixes_until))
     {
-        opened = asked("quick-fix", NULL) && (menus_levels() != 0u) && (menus_own_count() != 0u);
+        opened = asked_whole("quick-fix") && (menus_levels() != 0u) && (menus_own_count() != 0u);
         if (!opened)
         {
             stepped_for(500ULL);
@@ -4242,7 +4260,7 @@ static void quick_fix_checked(void)
         (void)mmgr_line_finish(&line);
     }
     menus_close(&(MenusCfg){.level = 0u});
-    cli_check(asked("quick-fix-apply", title) && asked("save", NULL) &&
+    cli_check(asked_whole_of("quick-fix-apply", title) && asked("save", NULL) &&
                   file_reads("fixed.c", "int main(void)\n{\n    int x = 1;\n    return x;\n}\n"),
               "quick-fix-apply with the fix's title writes the semicolon in");
     (void)asked("close-editor", NULL);
@@ -5045,18 +5063,6 @@ static void view_thread_checked(void)
         !cli_view_place_saved(&(CliViewThreadCfg){.root = s_root, .areas = &monitor, .count = 1u, .place = &place}),
         "a place below the least size is not put back");
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
-}
-
-// `command` asked for, and the window stepped until the command no longer waits for its answer. What the ask gave
-static int asked_whole(const char *command)
-{
-    const int answer = asked(command, NULL);
-    const unsigned long long until = clock_milliseconds() + 20000ULL;
-    while (cli_symbol_commands_waits() && (clock_milliseconds() < until))
-    {
-        stepped_for(10ULL);
-    }
-    return answer;
 }
 
 // Go to Definition opens the declaration's file at its line. Find All References lists the references by file in the

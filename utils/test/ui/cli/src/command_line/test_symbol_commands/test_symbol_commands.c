@@ -7,6 +7,7 @@
 // The references and the language servers are stand-ins that keep what they get and give what the case says
 #include "includes/develop/editor/view.h"
 #include "includes/develop/servers/servers.h"
+#include "includes/develop/servers/servers_internal.h"
 #include "includes/program/command_line/command_line.h"
 #include "includes/program/command_line/command_line_base.h"
 #include "includes/text/messages/messages.h"
@@ -173,6 +174,21 @@ static const struct
     int (*ask)(const CliViewCommandsCfg *args);
 } s_test_view = {ask_given};
 
+// the job that a worker has, which a case runs, and whether the pool has a cell for one
+static ServersJob s_job;
+static int s_jobs_taken;
+
+static int later_given(const ServersRunCtx *args)
+{
+    s_job = s_jobs_taken ? args->run : NULL;
+    return s_jobs_taken;
+}
+
+static const struct
+{
+    int (*later)(const ServersRunCtx *args);
+} s_test_run = {later_given};
+
 #define notice_post notice_given
 #define command_line_root root_given
 #define cli_view_commands s_test_view
@@ -188,6 +204,7 @@ static const struct
 #define servers_actions actions_given
 #define servers_act act_given
 #define servers_edits_write edits_given
+#define servers_run_internal s_test_run
 #include "ui/cli/src/command_line/symbol_commands.c"
 #undef notice_post
 #undef command_line_root
@@ -204,6 +221,7 @@ static const struct
 #undef servers_actions
 #undef servers_act
 #undef servers_edits_write
+#undef servers_run_internal
 
 // ---- the fixture ----
 
@@ -243,6 +261,10 @@ void setUp(void)
     s_unwalked = 0;
     s_definition.waits = 0;
     s_searches = 0;
+    s_job = NULL;
+    s_jobs_taken = 1;
+    s_fixes.going = 0;
+    s_fixes.waits = 0;
     (void)cli_view_opens_taken();
 }
 
@@ -270,6 +292,28 @@ static void searched(const char *name)
     TEST_ASSERT_EQUAL_STRING("", s_notice);
     TEST_ASSERT_TRUE(cli_symbol_commands_step());
     TEST_ASSERT_FALSE(cli_symbol_commands_waits());
+}
+
+// the job of the worker run, and the step at its end
+static void fixes_answered(void)
+{
+    const ServersJob job = s_job;
+    TEST_ASSERT_NOT_NULL(job);
+    s_job = NULL;
+    TEST_ASSERT_TRUE(cli_symbol_commands_waits());
+    TEST_ASSERT_FALSE(cli_symbol_commands_step());
+    job(&(ServersJobCfg){.size = 0ULL});
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+}
+
+// the fixes asked for by the command `name` with the word `word`, and answered
+static void fixed(const char *name, const char *word)
+{
+    s_notice[0] = '\0';
+    s_failed = 0;
+    TEST_ASSERT_EQUAL_INT(1, ran(name, word));
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    fixes_answered();
 }
 
 // the file a.c on display, its text `text` and its cursor at `line`, `col`
@@ -460,7 +504,8 @@ void test_the_fixes_are_the_rows_of_a_menu(void)
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.no-code-actions"), s_notice);
     TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
     TEST_ASSERT_TRUE(view_served_set(&(ViewFullCfg){.key = key, .full = "/tree/a.c"}));
-    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", NULL));
+    fixed("quick-fix", NULL);
+    TEST_ASSERT_FALSE(cli_symbol_commands_waits());
     TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
     TEST_ASSERT_EQUAL_UINT(CLI_SYMBOL_WISH_ACTIONS, cli_symbol_commands_wish_taken());
     TEST_ASSERT_EQUAL_STRING("", s_only);
@@ -468,19 +513,20 @@ void test_the_fixes_are_the_rows_of_a_menu(void)
     TEST_ASSERT_TRUE((s_from.line == s_to.line) && (s_from.col == s_to.col));
     s_count = 0;
     s_titles = "";
-    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix", NULL));
+    fixed("quick-fix", NULL);
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.no-code-actions"), s_notice);
     s_count = -1;
     s_why = "no server";
-    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix", NULL));
+    fixed("quick-fix", NULL);
     TEST_ASSERT_EQUAL_STRING("no server", s_notice);
     // one action of any kind still opens the menu, and the one action of a kind runs at once
     s_count = 1;
     s_why = "";
     s_titles = "Extract it\n";
-    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", NULL));
+    fixed("quick-fix", NULL);
     TEST_ASSERT_EQUAL_STRING("", s_title);
-    TEST_ASSERT_EQUAL_INT(1, ran("extract-function", NULL));
+    fixed("extract-function", NULL);
+    fixes_answered();
     TEST_ASSERT_EQUAL_STRING("refactor.extract.function", s_only);
     TEST_ASSERT_EQUAL_STRING("Extract it", s_title);
 }
@@ -489,20 +535,81 @@ void test_a_fix_writes_its_edits_and_says_what_it_did(void)
 {
     TEST_ASSERT_EQUAL_INT(1, ran("quick-fix-apply", NULL));
     TEST_ASSERT_EQUAL_STRING("quick-fix-apply", s_asked);
-    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix-apply", "Add it"));
+    fixed("quick-fix-apply", "Add it");
     TEST_ASSERT_EQUAL_STRING("Add it", s_title);
     TEST_ASSERT_EQUAL_UINT(CLI_SYMBOL_WISH_SHOWN, cli_symbol_commands_wish_taken());
     TEST_ASSERT_FALSE(s_failed);
     s_acts = 0;
     s_why = "too late";
-    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix-apply", "Add it"));
+    fixed("quick-fix-apply", "Add it");
     TEST_ASSERT_TRUE(s_failed);
     // the action runs, and its edits do not go in
     s_acts = 1;
     s_edits = "[]";
     s_writes = -1;
-    s_failed = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix-apply", "Add it"));
+    fixed("quick-fix-apply", "Add it");
     TEST_ASSERT_TRUE(s_failed);
     TEST_ASSERT_EQUAL_UINT(0u, cli_symbol_commands_wish_taken());
+    // the pool has no cell for the job, and the action still runs
+    s_writes = 1;
+    s_jobs_taken = 0;
+    s_title[0] = '\0';
+    s_failed = 0;
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix-apply", "Add it"));
+    TEST_ASSERT_TRUE(cli_symbol_commands_step());
+    TEST_ASSERT_EQUAL_STRING("Add it", s_title);
+    TEST_ASSERT_FALSE(s_failed);
+}
+
+// one character typed at the cursor of the view on display
+static void typed(void)
+{
+    char key[NAME_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
+                     .input = &(ViewInput){.type = VIEW_TEXT, .text = "x", .length = 1ULL}, .err_msg = &err_msg);
+}
+
+void test_a_text_that_changes_before_the_answer_gets_no_menu_and_no_edit(void)
+{
+    char key[NAME_MAX_LEN];
+    displayed("int area;\n", 0ULL, 5ULL);
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    TEST_ASSERT_TRUE(view_served_set(&(ViewFullCfg){.key = key, .full = "/tree/a.c"}));
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", NULL));
+    typed();
+    fixes_answered();
+    TEST_ASSERT_EQUAL_UINT(0u, cli_symbol_commands_wish_taken());
+    s_edits = "[]";
+    s_writes = 1;
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix-apply", "Add it"));
+    typed();
+    fixes_answered();
+    TEST_ASSERT_TRUE(s_failed);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_symbol_commands_wish_taken());
+    // with no edit since the ask, the same action goes in
+    fixed("quick-fix-apply", "Add it");
+    TEST_ASSERT_FALSE(s_failed);
+    TEST_ASSERT_EQUAL_UINT(CLI_SYMBOL_WISH_SHOWN, cli_symbol_commands_wish_taken());
+}
+
+void test_an_ask_waits_for_the_end_of_the_one_that_runs(void)
+{
+    char key[NAME_MAX_LEN];
+    displayed("int area;\n", 0ULL, 5ULL);
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = 0u, .key_out = key}));
+    TEST_ASSERT_TRUE(view_served_set(&(ViewFullCfg){.key = key, .full = "/tree/a.c"}));
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("quick-fix-apply", "Add it"));
+    // a fix to apply keeps its place
+    TEST_ASSERT_EQUAL_INT(0, ran("quick-fix", NULL));
+    fixes_answered();
+    TEST_ASSERT_EQUAL_UINT(0u, cli_symbol_commands_wish_taken());
+    TEST_ASSERT_EQUAL_STRING("", s_title);
+    fixes_answered();
+    TEST_ASSERT_EQUAL_STRING("Add it", s_title);
+    TEST_ASSERT_EQUAL_UINT(CLI_SYMBOL_WISH_SHOWN, cli_symbol_commands_wish_taken());
+    TEST_ASSERT_FALSE(cli_symbol_commands_waits());
 }
