@@ -74,8 +74,8 @@ static NTSTATUS bar0_extent_read(PUNICODE_STRING registry_path)
     UNICODE_STRING params;
     params.Length = 0u;
     // the service key, a backslash and Parameters, and a terminator past them
-    params.MaxLength = (USHORT)(registry_path->Length + suffix.Length + sizeof(WCHAR));
-    params.Buffer = (PWCH)ExAllocatePool2(POOL_FLAG_PAGED, params.MaxLength, BAR0_POOL_TAG);
+    params.MaximumLength = (USHORT)(registry_path->Length + suffix.Length + sizeof(WCHAR));
+    params.Buffer = (PWCH)ExAllocatePool2(POOL_FLAG_PAGED, params.MaximumLength, BAR0_POOL_TAG);
     if (params.Buffer == NULL)
     {
         return STATUS_INSUFFICIENT_RESOURCES;

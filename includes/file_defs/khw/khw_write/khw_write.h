@@ -193,8 +193,9 @@ int khw_runs_read(KhwAnswered *answered, const char *text);
 int khw_form_line_answered(const char *line, KhwAnswered *answered);
 // One form line of the machine file into `answered`: `form <operation> <types> 0x<low> 0x<high> <runs> <relation>
 // <signed> <text>`. The relation reads back as khw_form_line_answered reads it. The type of each run comes from its
-// operand in the types, and a tied run takes KHW_TYPE_TIED. The phase becomes KHW_PHASE_CLASSIFIED. The line gives no
-// read order, and the form reads its words in order. The result is 1, or 0 where the line is no form with a run
+// operand in the types, and a tied run takes KHW_TYPE_TIED. A run that prints no operand is the guard, a qualifier or a
+// flag. The phase becomes KHW_PHASE_CLASSIFIED. The line gives no read order, and the form reads its words in order.
+// The result is 1, or 0 where the line is no form with a run
 int khw_machine_form_answered(const char *line, KhwAnswered *answered);
 // The next form of the machine file that the pass keeps (khw_machine_kept), from `at` on, into `answered`
 // (khw_machine_form_answered). `at` moves past its line. The result is 1, or 0 where no form follows or the pass keeps

@@ -1468,6 +1468,54 @@ int program_main(int argc, char **argv)
         check_that(khw_answer_predicate_kept(s_seed_low[0]) && !khw_answer_predicate_kept(s_seed_low[5]),
                    "kept: a key with a form that writes a predicate at its answer reads as one, and a key of no form "
                    "reads as none");
+        // A run of a stored line that prints no operand reads back as the guard, a qualifier or a flag. It is never a
+        // register operand
+        {
+            static const char s_load[] =
+                "form LD.E register,address,immediate,register 0x0000000402077981 0x000ea8000c1e1900 "
+                "8:12-14:-;8:15-15:-;0:16-23:2;1:24-31:0;2:42-44:1;3:64-71:-;8:73-75:-;8:78-80:- frame.load 0 "
+                "LD.E R7, [R2.64], 0x0, R0";
+            char ksc_path[1024];
+            khw_path_beside(argv[1], ".ksc", ksc_path, sizeof(ksc_path));
+            khw_part_fields_begun(ksc_path);
+            KhwAnswered stored;
+            check_that(khw_machine_form_answered(s_load, &stored) && (stored.type[0] == KHW_TYPE_PREDICATE) &&
+                           (stored.type[1] == KHW_TYPE_REGISTER) && (stored.type[3] == KHW_TYPE_ADDRESS) &&
+                           (stored.type[5] == KHW_TYPE_REGISTER) && (stored.type[6] == KHW_TYPE_QUALIFIER) &&
+                           (stored.type[7] == KHW_TYPE_QUALIFIER),
+                       "kept: the guard and the qualifiers of a stored load read back as such");
+            check_that(khw_machine_form_answered("form EXIT none 0x000000000000794d 0x000fea0003800000 "
+                                                 "8:12-15:0;8:87-90:0 frame.exit 0 EXIT",
+                                                 &stored) &&
+                           (stored.type[0] == KHW_TYPE_PREDICATE) && (stored.type[1] == KHW_TYPE_PREDICATE),
+                       "kept: the guard of a stored exit reads back as a predicate");
+        }
+        // a void form of the working set hides no kept form at its encoding, and a classified form does
+        {
+            static const unsigned long long s_number_low = 0x0000002000077802ULL;
+            static const unsigned long long s_number_high = 0x000fe20000000f00ULL;
+            s_names = 0u;
+            const unsigned int every = khw_kept_forms_named();
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (size_t)s_names * sizeof(s_named[0]), .val = 0);
+            s_named[0].low = s_number_low;
+            s_named[0].high = s_number_high;
+            s_named[0].phase = KHW_PHASE_VOID;
+            s_named[0].runs = 1u;
+            s_names = 1u;
+            check_that((khw_kept_forms_named() == every) &&
+                           (khw_classified_form_at(s_named, s_names, s_number_low, s_number_high) != NULL),
+                       "kept: a void form of the working set leaves the kept form at its encoding in the gate's file");
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (size_t)s_names * sizeof(s_named[0]), .val = 0);
+            s_named[0].low = s_number_low;
+            s_named[0].high = s_number_high;
+            s_named[0].phase = KHW_PHASE_CLASSIFIED;
+            s_named[0].runs = 1u;
+            s_names = 1u;
+            check_that(khw_kept_forms_named() == (every - 1u),
+                       "kept: a classified form of the working set takes the place of the kept form at its encoding");
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (size_t)s_names * sizeof(s_named[0]), .val = 0);
+            s_names = 0u;
+        }
         // A copy of key 0x20c leaves the working set. A copy of a key of no form and a zero of key 0x20c stay
         {
             KhwAnswered held[3];

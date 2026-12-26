@@ -1560,7 +1560,8 @@ static KhwPassCfg khw_pass_read(const char *ksc_path, const char *krs_path, cons
     return pass;
 }
 
-// the forms of the machine file that the pass keeps, put in the working set where it does not hold them. The gate's
+// The forms of the machine file that the pass keeps, put in the working set where it holds no classified form at their
+// encoding. A form of the set that is void or not yet read holds no answer, and thus hides no kept form. The gate's
 // file then holds every form that a composed question names. The result is the count put in
 static unsigned int khw_kept_forms_named(void)
 {
@@ -1569,7 +1570,7 @@ static unsigned int khw_kept_forms_named(void)
     KhwAnswered kept;
     while ((s_names < KHW_FORMS) && khw_form_kept_next(&at, &kept))
     {
-        if (khw_named_already(kept.low, kept.high))
+        if (khw_classified_form_at(s_named, s_names, kept.low, kept.high) != NULL)
         {
             continue;
         }

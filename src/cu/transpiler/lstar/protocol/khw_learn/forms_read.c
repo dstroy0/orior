@@ -27,6 +27,7 @@
 #include "frame_relation.h"
 #include "khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "part_fields.h"
 #include "verba_scribo/verba_scribo.h"
 #include "wide_relation.h"
 
@@ -497,6 +498,22 @@ static unsigned int forms_operand_type(const char *types, unsigned int operand)
     return type;
 }
 
+// The type of the run `run` of `answered`, which prints no operand. A run at a place is the guard of an exit, and a run
+// inside the guard field of the .ksc is the guard. Any other run of more than one bit is a qualifier. A run of one bit
+// is a flag, which keeps the type of a register
+static unsigned int forms_unprinted_type(const KhwAnswered *answered, unsigned int run)
+{
+    unsigned int guard_first = 0u;
+    unsigned int guard_bits = 0u;
+    const int guard = khw_field_read("guard", &guard_first, &guard_bits) && (answered->first[run] >= guard_first) &&
+                      (answered->first[run] < (guard_first + guard_bits));
+    if ((answered->place[run] != KHW_PLACE_NONE) || (guard && (answered->first[run] != answered->last[run])))
+    {
+        return KHW_TYPE_PREDICATE;
+    }
+    return (answered->first[run] != answered->last[run]) ? KHW_TYPE_QUALIFIER : KHW_TYPE_REGISTER;
+}
+
 int khw_machine_form_answered(const char *line, KhwAnswered *answered)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = answered, .bytes = sizeof(*answered), .val = 0);
@@ -522,7 +539,9 @@ int khw_machine_form_answered(const char *line, KhwAnswered *answered)
     answered->runs = khw_forms_runs_read(runs, operand, answered->first, answered->last, answered->place, tied);
     for (unsigned int run = 0u; run < answered->runs; run += 1u)
     {
-        answered->type[run] = (tied[run] != 0u) ? KHW_TYPE_TIED : forms_operand_type(types, operand[run]);
+        answered->type[run] = (tied[run] != 0u)                        ? KHW_TYPE_TIED
+                              : (operand[run] == SASS_MACHINE_OPERANDS) ? forms_unprinted_type(answered, run)
+                                                                        : forms_operand_type(types, operand[run]);
     }
     forms_relation_named(relation, answered);
     answered->phase = KHW_PHASE_CLASSIFIED;
