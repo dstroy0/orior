@@ -365,7 +365,8 @@ int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args)
     if (renamed)
     {
         rename_walked(names);
-        renamed = names->begun && names->fits && tree_names_run_reads(names, first);
+        renamed =
+            names->begun && names->fits && tree_piece_ended(args, &names->piece) && tree_names_run_reads(names, first);
     }
     g_platform_guard->buf_release(names, args->owner);
     return renamed;

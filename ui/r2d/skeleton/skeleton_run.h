@@ -14,7 +14,10 @@ typedef struct R2dSkeletonRunCfg R2dSkeletonRunCfg;
 // A run of the text of a view that takes the place of some lines. First come the text of the view and its length. Then
 // come the temporary cell of the run with the bytes in it, and the two ends of the lines. Then comes the line from 1
 // that the cursor takes, 0 where the text does not change. The step of undo of the run follows, one of VIEW_DRAG_*.
-// Last is the owner of the cell
+// Then comes the owner of the cell.
+//
+// Last are the pieces of the run in the order of the text, a Reddo2dEditTreePiece each. A run with pieces writes those
+// alone, and a run with none writes the whole cell
 typedef struct
 {
     const char *text;
@@ -25,6 +28,7 @@ typedef struct
     unsigned int line;
     unsigned int drag;
     const CellOwner *owner;
+    PlatformArray pieces;
 } R2dSkeletonRun;
 
 // A use of the skeleton of a text, with its context. The run `run` takes the text and the owner first, NULL for a use
@@ -46,6 +50,9 @@ void r2d_skeleton_run_used(const EachTextLengthCfg *args);
 // The run `run` made, with `bytes` bytes in its cell. It goes between the two lines `places_read` from 1, each 0 for
 // the end of the text. The cursor takes the line `line`, 0 for no change
 void r2d_skeleton_run_made(const R2dSkeletonRunCfg *args);
+// The pieces of the run `run` begun with none, for the edit that makes the run. Then the pieces given back
+PlatformArray *r2d_skeleton_run_pieced(const R2dSkeletonRunCfg *args);
+void r2d_skeleton_run_ended(const R2dSkeletonRunCfg *args);
 // The end of the `length` bytes at `text`: the answer is its line from 0, and its column goes into `units_out`
 unsigned long long r2d_skeleton_run_end(const R2dSkeletonRunCfg *args);
 // the count of the places in the text of the run `run` that hold `name`
@@ -74,14 +81,18 @@ typedef struct
 {
     int (*read)(const R2dSkeletonRunCfg *args);
     void (*made)(const R2dSkeletonRunCfg *args);
+    PlatformArray *(*pieced)(const R2dSkeletonRunCfg *args);
+    void (*ended)(const R2dSkeletonRunCfg *args);
     unsigned long long (*end)(const R2dSkeletonRunCfg *args);
     size_t (*names)(const R2dSkeletonRunCfg *args);
     char *(*spliced)(const R2dSkeletonRunCfg *args);
 } R2dSkeletonRunNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, end, names, spliced);
+EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, pieced, ended, end, names, spliced);
 EMBED_TABLE_STORAGE R2dSkeletonRunNs r2d_skeleton_run EMBED_UNUSED = {
     .read = r2d_skeleton_run_read,
     .made = r2d_skeleton_run_made,
+    .pieced = r2d_skeleton_run_pieced,
+    .ended = r2d_skeleton_run_ended,
     .end = r2d_skeleton_run_end,
     .names = r2d_skeleton_run_names,
     .spliced = r2d_skeleton_run_spliced,

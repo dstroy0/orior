@@ -7,6 +7,7 @@
 #include "../../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../../includes/reddo/reddo2d/statement.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -148,9 +149,11 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
     static char s_made[CHECK_TEXT];
     unsigned int places[2] = {0u, 0u};
     VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
+    PlatformArray *const pieces = pieces_begun();
     if (!EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose,
                     .text = s_text, .length = s_length, .nodes_read = nodes, .nodes = count, .options = options,
-                    .out = &out, .places_out = places, .gone_out = &s_gone, .owner = g_view_owner))
+                    .out = &out, .places_out = places, .pieces_out = pieces, .gone_out = &s_gone,
+                    .owner = g_view_owner))
     {
         return 0;
     }
@@ -160,6 +163,8 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
     (void)mmgr_line_put_n(&all, s_change, out.at);
     (void)mmgr_line_put_n(&all, s_text + to, (size_t)s_length - to);
     (void)mmgr_line_finish(&all);
+    cli_check(pieces_give(pieces, s_text, s_length, s_change, s_made),
+              "the pieces of the run alone give the same text");
     return begun(s_made);
 }
 

@@ -223,12 +223,13 @@ static void folder_run_made(const Reddo2dSkeleton *skeleton, R2dSkeletonFolderRe
     }
     VerbaLinea out = mmgr_line_over(read->run.cell, room);
     unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = names->nodes,
-                   .names_read = names->names, .nodes = names->count, .options = REDDO2D_RENAME_KEEP_PATH, .out = &out,
-                   .places_out = places, .owner = read->run.owner);
+    const int made = EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
+                                .text = read->run.text, .length = (unsigned int)read->run.length,
+                                .nodes_read = names->nodes, .names_read = names->names, .nodes = names->count,
+                                .options = REDDO2D_RENAME_KEEP_PATH, .out = &out, .places_out = places,
+                                .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run),
+                                .owner = read->run.owner);
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
                .line = made ? 1u : 0u);
 }

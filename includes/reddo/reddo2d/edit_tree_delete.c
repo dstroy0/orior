@@ -7,7 +7,7 @@
 // A line of a block that goes has no record of its own, as the block has one
 #include "draw_order.h"
 #include "edit_mesh_internal.h"
-#include "edit_tree.h"
+#include "edit_tree_internal.h"
 #include "edit_weights_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -65,8 +65,8 @@ typedef struct
 } TreeWeights;
 
 // The delete. First come its arguments, and the arguments of the writes that it uses. Then come what goes, the changes
-// with their count, and the weights with their count. Last come the byte of the text that `out` has, whether a change
-// began, and whether each write went
+// with their count, and the weights with their count. Then come the byte of the text that `out` has, whether a change
+// began, and whether each write went. Last is the piece of the run on show
 typedef struct
 {
     const Reddo2dEditTreeCfg *args;
@@ -79,6 +79,7 @@ typedef struct
     unsigned int put;
     int begun;
     int fits;
+    Reddo2dEditTreePiece piece;
 } TreeDelete;
 
 static int tree_name_same(const char *one, const char *other)
@@ -577,6 +578,7 @@ static void tree_opened(TreeDelete *tree, unsigned int at, unsigned int line, un
     const Reddo2dEditTreeCfg *const args = tree->args;
     if (tree->begun)
     {
+        tree->fits = tree_piece_ended(args, &tree->piece) && tree->fits;
         edit_text_put(&tree->edit, tree->put, at);
     }
     else
@@ -586,6 +588,7 @@ static void tree_opened(TreeDelete *tree, unsigned int at, unsigned int line, un
     args->places_out[1] = (to < args->length) ? next : 0u;
     tree->begun = 1;
     tree->put = to;
+    tree->piece = (Reddo2dEditTreePiece){.line = line, .out = next - line, .from = args->out->at};
 }
 
 // 1 where the word `word` names a bone or a constraint that goes
@@ -919,7 +922,8 @@ static int tree_changes_run(TreeDelete *tree)
         tree_walked(tree);
     }
     g_platform_guard->buf_release(tree->changes, owner);
-    return sorted && tree->begun && tree->fits && (mmgr_line_ok(tree->args->out) != EMBED_FALSE);
+    return sorted && tree->begun && tree->fits && tree_piece_ended(tree->args, &tree->piece) &&
+           (mmgr_line_ok(tree->args->out) != EMBED_FALSE);
 }
 
 int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)

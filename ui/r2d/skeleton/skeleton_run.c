@@ -5,6 +5,7 @@
 #include "skeleton_run.h"
 
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/text/text.h"
 
@@ -95,6 +96,23 @@ void r2d_skeleton_run_made(const R2dSkeletonRunCfg *args)
     run->ends[1] = run_place(run, args->places_read[1]);
     run->bytes = args->bytes;
     run->line = args->line;
+}
+
+PlatformArray *r2d_skeleton_run_pieced(const R2dSkeletonRunCfg *args)
+{
+    PlatformArray *const pieces = &args->run->pieces;
+    // the pieces grow through the walk of the edit, and the write of the run reads them after it
+    platform_array_begun(pieces, sizeof(Reddo2dEditTreePiece), platform_owner_place(args->run->owner),
+                         PLATFORM_TIER_MOVABLE);
+    return pieces;
+}
+
+void r2d_skeleton_run_ended(const R2dSkeletonRunCfg *args)
+{
+    if (args->run->pieces.element != 0ULL)
+    {
+        platform_array_ended(&args->run->pieces);
+    }
 }
 
 size_t r2d_skeleton_run_names(const R2dSkeletonRunCfg *args)

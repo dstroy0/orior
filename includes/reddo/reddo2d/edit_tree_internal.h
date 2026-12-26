@@ -47,8 +47,10 @@ typedef struct
 //
 // `path` is the new name of an attachment under a placeholder, which its key `path` holds. `slot_named` is 1 for a
 // `slot` with an attachment that takes a new name. `keeps` is 1 where each image stays. `kept` is a check of the new
-// skeleton against the old one, NULL for none. Last come the line on show, the byte of the text that `out` has, whether
-// a change began, and whether each chain fits
+// skeleton against the old one, NULL for none. Then come the line on show, the byte of the text that `out` has, whether
+// a change began, and whether each chain fits. Last is the piece of the run on show.
+//
+// `copies` is 1 while a copy of a block goes into that piece, as the lines of its source come before the piece
 typedef struct
 {
     const Reddo2dEditTreeCfg *args;
@@ -68,7 +70,13 @@ typedef struct
     unsigned int put;
     int begun;
     int fits;
+    Reddo2dEditTreePiece piece;
+    int copies;
 } TreeNames;
+
+// The piece `piece` of the run ended at the end of `out` and put after those of `args`. 1, or 0 with no room for it. An
+// edit with no list of pieces takes none
+int tree_piece_ended(const Reddo2dEditTreeCfg *args, Reddo2dEditTreePiece *piece);
 
 // The names of the edit `args` with no new one, on the temporary tier of its owner. NULL where the pool has no cell
 TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args);

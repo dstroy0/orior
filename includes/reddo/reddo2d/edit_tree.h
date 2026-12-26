@@ -58,6 +58,16 @@ typedef struct Reddo2dEditTreeCfg Reddo2dEditTreeCfg;
 #define REDDO2D_RENAME_SLOT 64u
 #define REDDO2D_RENAME_ATTACHMENT 128u
 
+// A piece of the run of an edit: the lines that change, with none that stays. `line` is its first line from 1 in the
+// text before the edit, and `out` lines go out there. The `bytes` bytes from `from` on in the text of `out` come in
+typedef struct
+{
+    unsigned int line;
+    unsigned int out;
+    size_t from;
+    size_t bytes;
+} Reddo2dEditTreePiece;
+
 // What a delete takes away besides the nodes that it names, for the message of the editor
 typedef struct
 {
@@ -79,8 +89,9 @@ typedef struct
 //
 // The change goes onto `out` as one run of the `length` bytes at `text`. The first line goes into `places_out`, and
 // then the line after the last, 0 for the end of the text. `pose_read` is the setup pose in the world, and `gone_out`
-// can be NULL. 1, or 0 where the nodes give no change, where they name the skin `default`, where `out` is full or where
-// the pool of `owner` has no cell
+// can be NULL. The pieces of the run go into `pieces_out`, NULL for none, in the order
+// of the text. With them a caller writes the lines that change alone. 1, or 0 where the nodes give no change, where
+// they name the skin `default`, where `out` is full or where the pool of `owner` has no cell
 int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args);
 // Rename of Spine for the `nodes` nodes at `nodes_read`, each with its new name at `names_read`. The name of a bone, a
 // `slot` or a constraint is the part of its chain after the bone that it is under. Each statement and each key that
@@ -144,6 +155,7 @@ struct Reddo2dEditTreeCfg
     unsigned int options;
     VerbaLinea *out;
     unsigned int *places_out;
+    PlatformArray *pieces_out;
     Reddo2dEditTreeGone *gone_out;
     unsigned char *fits_out;
     unsigned int types;

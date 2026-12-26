@@ -28,11 +28,18 @@ TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args)
     return names;
 }
 
+int tree_piece_ended(const Reddo2dEditTreeCfg *args, Reddo2dEditTreePiece *piece)
+{
+    piece->bytes = args->out->at - piece->from;
+    return (args->pieces_out == NULL) || platform_array_appended(args->pieces_out, piece);
+}
+
 void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, unsigned int to, unsigned int next)
 {
     const Reddo2dEditTreeCfg *const args = names->args;
     if (names->begun)
     {
+        names->fits = (names->copies || tree_piece_ended(args, &names->piece)) && names->fits;
         edit_text_put(&names->edit, names->put, at);
     }
     else
@@ -42,6 +49,8 @@ void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, uns
     args->places_out[1] = (to < args->length) ? next : 0u;
     names->begun = 1;
     names->put = to;
+    names->piece =
+        names->copies ? names->piece : (Reddo2dEditTreePiece){.line = line, .out = next - line, .from = args->out->at};
 }
 
 int tree_names_same(const char *one, const char *other)

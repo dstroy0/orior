@@ -590,7 +590,9 @@ static void copy_block_put(TreeCopies *copies, CopyBlock block, StatementLine en
     tree_names_taken(names, head, block.number, 0);
     tree_names_line_put(names, head);
     names->put = edit_text_next(&names->edit, &head);
+    names->copies = 1;
     copy_walked(copies, names->put, end.at, block.number + 1u, 1);
+    names->copies = 0;
     // the walk of the block gave the places of its source, and the run goes on after the `end`
     edit_text_put(&names->edit, names->put, next);
     names->put = next;
@@ -692,7 +694,8 @@ int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args)
     {
         g_platform_guard->buf_release(copies.order, args->owner);
     }
-    made = made && names->begun && names->fits && tree_names_run_reads(names, first);
+    made = made && names->begun && names->fits && tree_piece_ended(args, &names->piece) &&
+           tree_names_run_reads(names, first);
     g_platform_guard->buf_release(names, args->owner);
     return made;
 }
