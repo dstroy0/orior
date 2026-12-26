@@ -590,3 +590,29 @@ const char *khw_relation_named(const KhwAnswered *answered, int with_reading, ch
     }
     return written;
 }
+
+unsigned int khw_forms_read(const char *name, KhwAnswered *forms)
+{
+    const unsigned char *bytes = NULL;
+    unsigned long long size = 0ULL;
+    if (!qry_member_blob(name, &bytes, &size, NULL))
+    {
+        return 0u;
+    }
+    char line[2048];
+    unsigned int read = 0u;
+    unsigned long long next = 0ULL;
+    while ((read < KHW_FORMS) && line_read(bytes, size, &next, line, sizeof(line)))
+    {
+        if ((line[0] == '#') || (line[0] == '\n') || (line[0] == '\0'))
+        {
+            continue;
+        }
+        if (!khw_form_line_answered(line, &forms[read]))
+        {
+            continue;
+        }
+        read += 1u;
+    }
+    return read;
+}

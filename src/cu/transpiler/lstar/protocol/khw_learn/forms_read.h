@@ -88,4 +88,13 @@ int khw_forms_frame_runs(const unsigned char *bytes, unsigned long long size, un
 // comes first, 0 where they are the same, above 0 where `right` does
 int khw_written_text_order(const char *left, const char *right, size_t cap);
 
+// The forms read from the latest blob of `name` in the run into `forms`, room for KHW_FORMS. It is one of two:
+//   - the working set that the passes of the split keep. Each line is a form, with its phase and the read order of its
+//     words ahead of the relation.
+//   - the forms that the part answered for, a line without those. Each form of it has its class, and reads in order.
+//
+// The read takes the encoding of each form and the runs that its operands sit in. It reads past the relation and the
+// signedness. The result is the count read, 0 where the run holds none
+unsigned int khw_forms_read(const char *name, KhwAnswered *forms);
+
 #endif
