@@ -147,7 +147,9 @@
         { "label": "menu.window.r2d-scene", "command": "r2d-scene", "keys": "Ctrl+1" },
         { "label": "menu.window.r2d-game", "command": "r2d-game", "keys": "Ctrl+2" },
         { "label": "menu.window.r2d-project", "command": "r2d-project", "keys": "Ctrl+5" },
-        { "label": "menu.window.r2d-console", "command": "r2d-console", "keys": "Ctrl+Shift+C" }
+        { "label": "menu.window.r2d-console", "command": "r2d-console", "keys": "Ctrl+Shift+C" },
+        { "label": "menu.window.r2d-pointer", "command": "r2d-pointer", "args": "<x y|to tool <command> [--speed <pixels>]|press|release|click [left|middle|right]|drag x y [x y ...]|wheel up|down [notches]|off>", "hidden": true },
+        { "label": "menu.window.r2d-input", "command": "r2d-input", "args": "<line>...", "hidden": true }
       ]
     },
     {

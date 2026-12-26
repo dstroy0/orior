@@ -703,8 +703,9 @@ static void r2d_input(const EachInputCfg *args)
     // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)args->context;
     const Input *const input = args->input;
-    // the system can give the focus while it makes the window, before r2d has the window and its view
-    if (r2d->system == NULL)
+    // The system can give the focus while it makes the window, before r2d has the window and its view. A leave of the
+    // system does not take away a pointer that the door drives
+    if ((r2d->system == NULL) || ((input->type == INPUT_LEFT) && window_hands.state()->own))
     {
         return;
     }
@@ -813,14 +814,24 @@ static void r2d_input(const EachInputCfg *args)
     }
 }
 
-// a wake from the reader or the pacer: the window closes where the link ended, else r2d draws the frame
+// A wake from the reader or the pacer. The window closes where the link ended, else r2d draws the frame. The frame
+// takes the commands of the door, and the inputs that they gave go to the window after it. An input can close the
+// window
 static void r2d_woken(void *context)
 {
     R2d *const r2d = (R2d *)context;
-    if (!r2d_closed(r2d))
+    if (r2d_closed(r2d))
     {
-        EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
+        return;
     }
+    EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
+    window_hands.glide();
+    Input driven;
+    while (EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &r2d->work) && r2d_drive_next(&driven))
+    {
+        r2d_input(&(EachInputCfg){.context = r2d, .input = &driven});
+    }
+    EMBED_CALL(r2d_pace_told, R2dCfg, .r2d = r2d);
 }
 
 // The client sized: the rasters, the chrome and the frame take the size, in the order of tab (ui/gui/src/window.c). A
@@ -952,6 +963,7 @@ static int r2d_chrome_begun(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dReadCfg, .r2d = args->r2d);
+    window_hands.begin();
     // the lights placed over the largest monitor, once: a size of the window moves no light
     EMBED_CALL(lights_table.display, LightsCfg, .width = r2d->monitor_width, .height = r2d->monitor_height);
     r2d->raster = EMBED_CALL(frame_buffer_framebuffer.raster, FramebufferCfg, .at = 0u);
@@ -1265,6 +1277,11 @@ int r2d_command_run(const R2dCfg *args)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_BACKUPS, .cap = LABEL_MAX_LEN))
     {
         return r2d_backups_opened(r2d);
+    }
+    const int driven = r2d_drive_run(args);
+    if (driven != REACH_NONE)
+    {
+        return driven;
     }
     // the skeleton view frames its selection with its key F (ui/r2d/view/skeletonview_keys.c)
     if ((r2d->work.open == r2d_skeletonview_work_table()) &&

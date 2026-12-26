@@ -899,6 +899,66 @@ static void r2d_top_checked(void)
                      .value = had ? before : NULL);
 }
 
+// the command `name` of the door with its `count` words
+static int r2d_door_asked(R2d *r2d, const char *name, const char *const *words, unsigned int count)
+{
+    return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = name, .words = words, .count = count);
+}
+
+// 1 where the next input of the queue is of the type `type` at the place `x`, `y`
+static int r2d_driven_is(unsigned int type, int x, int y)
+{
+    Input next = {0};
+    return r2d_drive_next(&next) && (next.type == type) && (next.x == x) && (next.y == y);
+}
+
+// The pointer and the keys that the door gives. The words that r2d refuses leave no input, and the inputs of a command
+// come in their order
+static void r2d_driven_checked(R2d *r2d)
+{
+    Input next = {0};
+    static const char *const s_place[] = {"300", "200"};
+    static const char *const s_click[] = {"click"};
+    static const char *const s_off[] = {"off"};
+    cli_check(!r2d_drive_next(&next), "with no command the queue is empty");
+    cli_check((r2d_door_asked(r2d, R2D_COMMAND_POINTER, s_place, 2u) == 1) && window_hands.state()->own &&
+                  r2d_driven_is(INPUT_MOVED, 300, 200) && !r2d_drive_next(&next),
+              "a place moves the pointer there");
+    r2d->pointer.x = 300;
+    r2d->pointer.y = 200;
+    cli_check((r2d_door_asked(r2d, R2D_COMMAND_POINTER, s_click, 1u) == 1) && r2d_driven_is(INPUT_DOWN, 300, 200) &&
+                  r2d_driven_is(INPUT_UP, 300, 200) && !r2d_drive_next(&next),
+              "a click presses and lets go where the pointer is");
+    Input graph = {0};
+    static const char *const s_tool[] = {"to", "tool", "r2d-play", "--speed", "0"};
+    cli_check(r2d_button_found(r2d, "r2d-play", &graph) &&
+                  (r2d_door_asked(r2d, R2D_COMMAND_POINTER, s_tool, 5u) == 1) && r2d_drive_next(&next) &&
+                  (r2d_toolbar_hit(r2d, &next) == TOOLBAR_PLAY),
+              "a tool by its command takes the pointer onto its button");
+    while (r2d_drive_next(&next))
+    {
+    }
+    static const char *const s_none[] = {"to", "tool", "no-such-tool"};
+    static const char *const s_hand[] = {"--as", "one", "5", "5"};
+    static const char *const s_wrong[] = {"5"};
+    cli_check((r2d_door_asked(r2d, R2D_COMMAND_POINTER, s_none, 3u) == 0) &&
+                  (r2d_door_asked(r2d, R2D_COMMAND_POINTER, s_hand, 4u) == 0) &&
+                  (r2d_door_asked(r2d, R2D_COMMAND_POINTER, s_wrong, 1u) == 0) && !r2d_drive_next(&next),
+              "a tool that is not there, a hand and a place of one number are refusals");
+    cli_check((r2d_door_asked(r2d, R2D_COMMAND_POINTER, s_off, 1u) == 1) && !window_hands.state()->own,
+              "off gives the pointer back");
+    static const char *const s_lines[] = {"key Ctrl+Z", "text a\\\\b"};
+    cli_check((r2d_door_asked(r2d, R2D_COMMAND_INPUT, s_lines, 2u) == 1) && r2d_drive_next(&next) &&
+                  (next.type == INPUT_KEY) && r2d_words_same(next.name, "Ctrl+Z") && r2d_drive_next(&next) &&
+                  (next.type == INPUT_TEXT) && (next.size == 3ULL) && r2d_words_same(next.text, "a\\b") &&
+                  !r2d_drive_next(&next),
+              "the lines of a macro give a key and a text");
+    static const char *const s_other[] = {"key F", "word F"};
+    cli_check((r2d_door_asked(r2d, R2D_COMMAND_INPUT, s_other, 2u) == 0) &&
+                  (r2d_door_asked(r2d, R2D_COMMAND_INPUT, NULL, 0u) == 0) && !r2d_drive_next(&next),
+              "a line of another type refuses each line of its command");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -969,6 +1029,7 @@ int program_main(int word_count, char **words)
     r2d_menus_checked(r2d);
     r2d_toolbar_checked(r2d);
     r2d_strip_checked(r2d);
+    r2d_driven_checked(r2d);
     r2d_console_checked(r2d);
     r2d_help_checked(r2d);
     r2d_tab_checked(r2d);

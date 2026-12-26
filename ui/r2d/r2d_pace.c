@@ -33,6 +33,7 @@
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
 #include "../../includes/window/window_ground.h"
+#include "../../includes/window/window_hands.h"
 #include "../../includes/window/work.h"
 #include "console.h"
 #include "game/game_editor.h"
@@ -98,6 +99,9 @@ embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
     // the end of the rest on a row of a menu
     const unsigned long long rest_ms = menus_rest_due();
     next_ms = ((rest_ms != 0ULL) && ((next_ms == 0ULL) || (rest_ms < next_ms))) ? rest_ms : next_ms;
+    // the next step of a glide of the pointer that the door drives
+    const unsigned long long glide_ms = window_hands.due_ms();
+    next_ms = ((glide_ms != 0ULL) && ((next_ms == 0ULL) || (glide_ms < next_ms))) ? glide_ms : next_ms;
     for (unsigned int at = 0u; at < WINDOW_CHROME_WAKES; at += 1u)
     {
         if ((deadlines[at] != 0ULL) && ((next_ms == 0ULL) || (deadlines[at] < next_ms)))
