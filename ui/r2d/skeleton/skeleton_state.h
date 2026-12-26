@@ -1447,6 +1447,35 @@ typedef struct
     unsigned long long kept_picks;
 } SkeletonWeightsTool;
 
+#define PICTURE_SIDE 256u
+
+#define SKELETON_MESH_DRAG_MOVE 1u
+
+// the places after the point of a length, as a factor
+#define BONE_KEYS_PLACES 100.0
+
+// the frames past each side of the frame that the middle of the viewport can go
+#define CAMERA_PAST 1.0f
+
+// the time that the name of an event shows, in milliseconds
+#define EVENT_NAMED_MS 600ULL
+
+#define OPTIONS_TAGS (REDDO2D_BONES + REDDO2D_SLOTS)
+
+// the ghosts at most: each frame on both sides of Frames and of Keys, and that of Current
+#define GHOSTS_MOST 1024u
+
+// what the copy has: nothing or the keys of the Dopesheet, transforms, or vertices
+#define TRANSFORMS_NONE 0u
+
+#define TRANSFORMS_VERTICES 2u
+
+// the greatest count of bones that Prune leaves
+#define WEIGHTS_BONES_MOST ((float)REDDO2D_VERTEX_BONES)
+
+// what the last copy took: nothing, the weights of vertices, or the bones of the list
+#define WEIGHTS_COPY_NONE 0u
+
 // the records, each through a pointer that cannot write
 typedef struct
 {
@@ -1511,6 +1540,31 @@ typedef struct
     const Reddo2dEditWeights *weights_table;
     const SkeletonWeightsTool *weights_tool;
     const R2dSkeletonWires *wires;
+    const char *bone_length;
+    const Reddo2dEditVertices *bones_vertices;
+    const ConstraintCopied *copied;
+    const R2dSkeletonGhost *ghost_list;
+    const R2dSkeletonGlide *glide;
+    const R2dSkeletonTake *keys_take;
+    const R2dSkeletonTakeKept *offset_kept;
+    const R2dSkeletonTag *options_tags;
+    const Color *picture_pixels;
+    const SkeletonRowSets *row_sets;
+    const SkeletonSelects *selects;
+    const R2dSkeletonKeySelected *sheet_selected;
+    const char *split_text;
+    const SkeletonTint *tint;
+    const R2dSkeletonVertexOrder *transforms_order;
+    const R2dSkeletonBonesSet *transforms_set;
+    const Reddo2dEditVertices *transforms_vertices;
+    const R2dSkeletonVertexWrite *vertex_write;
+    const Reddo2dEditVertices *vertices_taken;
+    const int *weights_leads;
+    const unsigned int *weights_lock_count;
+    const R2dSkeletonWeightsLock *weights_locks;
+    const Reddo2dEditWeights *weights_made;
+    const char (*weights_names)[REDDO2D_CHAIN_BYTES];
+    const Reddo2dEditWeights *weights_other;
 } SkeletonState;
 
 #endif
