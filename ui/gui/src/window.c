@@ -247,8 +247,6 @@ static void window_menus_away(const GuiWindowCtx *args);
 static unsigned int window_terminal_hit(const GuiWindowCtx *args);
 static void window_view_scroll(const GuiWindowCtx *args);
 static void window_key_take(const GuiWindowCtx *args);
-static void window_editor_bar_layout(const GuiWindowCtx *args);
-static void window_tabs_bar_layout(const GuiWindowCtx *args);
 static void window_tabs_follow(const GuiWindowCtx *args);
 
 // The box of the command `name` opened for the words after the first. The first word stays before what the reader
@@ -3138,40 +3136,6 @@ EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
     window->pending = 1;
 }
 
-// the editor's scrollbar down `on` 0 or across `on` 1 arranged where the frame puts it: the one across runs under
-// the text alone, from the gutter's right edge
-static void window_editor_bar_layout(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (!args->on)
-    {
-        // The controls' box comes down over the editor's top right corner. The bar down the editor's side starts under
-        // the box where the box is over it, and the box is never under the bar's thumb
-        Rect down = window->frame.editor_bar;
-        const Rect box = window->frame.controls_pane;
-        const int box_foot = box.y + box.height;
-        if ((box.width > 0) && (box.height > 0) && (box.x < down.x + down.width) && (box.x + box.width > down.x) &&
-            (box_foot > down.y) && (box_foot < down.y + down.height))
-        {
-            down.height -= box_foot - down.y;
-            down.y = box_foot;
-        }
-        EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_DOWN, .rect = down, .across = 0,
-                   .scale = window->frame.scale);
-        return;
-    }
-    const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                       .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .cell = cell,
-                                  .scale = window->frame.scale);
-    const Rect bar = window->frame.editor_bar_across;
-    const int from = (gutter < bar.width) ? gutter : bar.width;
-    EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_ACROSS,
-               .rect = (Rect){bar.x + from, bar.y, bar.width - from, bar.height}, .across = 1,
-               .scale = window->frame.scale);
-}
-
 // The view's first line `row` put down, or `on` across its first cell column. A thumb's drag, `edited` 1, puts the view
 // there at the next frame. An arrow and the track ease the scroll there
 EMBED_INLINE void window_editor_bar_send(const GuiWindowCtx *args)
@@ -3265,21 +3229,6 @@ EMBED_INLINE void window_editor_bar_drag(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_editor_bar_send, GuiWindowCtx, .window = window, .on = across, .row = wanted, .edited = 1);
     }
-}
-
-// The tabs row's scrollbar hangs below the row, over the editor's top, a scrollbar's thickness tall, as the page hangs
-// it. The editor does not move for it. The column's scrollbar goes down the column's right edge, over its tabs
-static void window_tabs_bar_layout(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const int bar =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_WIDTH, .scale = window->frame.scale);
-    const Rect row = window->frame.tabs_row;
-    const Rect tabs = window->frame.tabs;
-    EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_TABS,
-               .rect = window->frame.tabs_down ? (Rect){tabs.x + tabs.width - bar, tabs.y, bar, tabs.height}
-                                               : (Rect){tabs.x, row.y + row.height, tabs.width, bar},
-               .across = !window->frame.tabs_down, .scale = window->frame.scale);
 }
 
 // the tabs row moved to show the side_menu from `pixels`, retained between the side_menu's start and its end less the
@@ -6520,20 +6469,18 @@ EMBED_INLINE void window_view_begun(const GuiWindowCtx *args)
     if (!EMBED_CALL(window_work.is_open, WorkCfg,
                     .work_read = EMBED_CALL(window_work_read, GuiWindowCtx, .window_read = args->window)))
     {
-        EMBED_CALL(window_editor_bar_layout, GuiWindowCtx, .window = args->window, .on = 0);
-        EMBED_CALL(window_editor_bar_layout, GuiWindowCtx, .window = args->window, .on = 1);
+        EMBED_CALL(window_editor_bar_layout, GuiWindowCtx, .window_read = args->window, .on = 0);
+        EMBED_CALL(window_editor_bar_layout, GuiWindowCtx, .window_read = args->window, .on = 1);
     }
     if (frame->tabs_share >= FIXED_ONE)
     {
-        EMBED_CALL(window_tabs_bar_layout, GuiWindowCtx, .window = args->window);
+        EMBED_CALL(window_tabs_bar_layout, GuiWindowCtx, .window_read = args->window);
     }
 }
 
 static void window_draw_called(const GuiWindowCfg *args)
 {
-    const WindowFrame *const frame = &args->window->frame;
-    const Palette *const palette = args->window->palette;
-    Raster *const raster = args->window->raster;
+    const Raster *const raster = args->window->raster;
     // A frame with a clip draws again only the frame's changes, and the caret and the circle are as they were
     // outside it
     const Rect clip = raster->clip;
@@ -6550,20 +6497,9 @@ static void window_draw_called(const GuiWindowCfg *args)
     {
         return;
     }
-    // The base: the lattice, the glass sheet about the work, the grounds of the work's parts and the panes that slid
-    // in. While the large name is there, the view does not draw and the lattice shows through the work
     const int view_displayed = !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists;
     const unsigned long long now_ms = clock_milliseconds();
-    const int based_anew = EMBED_CALL(gui_chrome.ground, WindowChromeCfg, .frame_read = frame, .palette = palette,
-                                      .raster = raster, .work_hidden = !view_displayed, .time_ms = now_ms);
-    // the theme's image over the editor's ground, where the base drew anew and the view shows
-    if (view_displayed && based_anew)
-    {
-        EMBED_CALL(window_theme_image_draw, GuiWindowCtx, .window = args->window);
-    }
-    // the base of a whole frame kept, and the corners of the panes rounded on the glass table
-    EMBED_CALL(gui_chrome.panes, WindowChromeCfg, .frame_read = frame, .palette = palette, .raster = raster,
-               .time_ms = now_ms);
+    EMBED_CALL(window_base_draw, GuiWindowCtx, .window_read = args->window, .time_ms = now_ms);
     // The work's inside: the tabs row, the editor with the map beside it, and the side where one is on display. Each
     // goes on the ground where the base put it
     if (view_displayed)
@@ -6573,66 +6509,10 @@ static void window_draw_called(const GuiWindowCfg *args)
                    .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
                    .name = EMBED_CALL(window_beside_key, GuiWindowCtx, .window = args->window));
     }
-    // The work's outline, the strip, the bar with its title and tools, the controls and the status bar. While
-    // Preferences' window holds the focus, the signal is on its sheet's outline and the work's head and left take the
-    // right's line
-    const WindowStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window);
-    EMBED_CALL(gui_chrome.parts, WindowChromeCfg, .frame_read = frame, .palette = palette, .raster = raster,
-               .title = args->window->title, .top_tools = s_top_menu_tools,
-               .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}))
-                             ? TOP_MENU_TOOL_NOTIFICATIONS
-                             : TOP_MENU_TOOL_NONE,
-               .focused = !(gui_preferences_record.state()->preferences.displayed &&
-                            gui_preferences_record.state()->preferences.focused),
-               .status = &status, .work_hidden = !view_displayed, .time_ms = now_ms);
-    EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .palette = palette,
-               .pointed = args->window->reader_bar_pointed);
-    EMBED_CALL(gui_chrome_menubar.titles_draw, WindowMenubarGlyphsFrameCfg, .raster = raster, .palette = palette,
-               .frame = frame);
-    // the large name as it is or goes, the funnel over the whole window, and the eye over the bar and the side_menu
-    EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .raster = raster, .palette = palette, .frame = frame,
-               .now_ms = now_ms);
-    EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .raster = raster, .palette = palette, .frame = frame,
-               .now_ms = now_ms);
-    // the menus open go over every part, and the tip over them
-    EMBED_CALL(gui_chrome_menubar.menus_draw, WindowMenubarGlyphsFrameCfg, .raster = raster, .palette = palette,
-               .frame = frame);
-    // the frame's size is pixels, well inside an int
-    EMBED_CALL(tip_raster.draw, TipRasterCfg, .raster = raster, .palette = palette,
-               .bounds = (Rect){0, 0, (int)frame->width, (int)frame->height}, .scale = frame->scale);
-    // The caret last, at the ink its blink is at, where no panel or menu lies over it. It draws over the frame whole,
-    // and its blink's flips draw it again alone. No caret shows while the view does not draw
-    const Rect caret =
-        EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .place = frame->editor, .scale = frame->scale);
-    // A clipped frame draws the caret only where the clip holds the caret and the caret drawn last. The caret writes
-    // its pixels itself and saves those under it, and outside the clip it is as it was
-    const Rect caret_in = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = caret, .other = clip);
-    const Rect drawn = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_rect;
-    const Rect drawn_in = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = drawn, .other = clip);
-    const int caret_held = (caret_in.width == caret.width) && (caret_in.height == caret.height);
-    const int drawn_held = !EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_saved ||
-                           ((drawn_in.width == drawn.width) && (drawn_in.height == drawn.height));
-    const int caret_reached = !clipped || (caret_held && drawn_held);
-    if (caret_reached && view_displayed && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = caret) &&
-        !EMBED_CALL(window_caret_cover, GuiWindowCtx, .window_read = args->window, .caret = caret))
+    if (EMBED_CALL(window_parts_draw, GuiWindowCtx, .window_read = args->window, .top_tools = s_top_menu_tools,
+                   .time_ms = now_ms))
     {
-        (void)EMBED_CALL(gui_editor_raster.caret_draw, GuiEditorRasterCfg, .raster = raster, .palette = palette,
-                         .caret = caret);
         args->window->caret_alone = 0;
-    }
-    else if (!clipped)
-    {
-        EMBED_CALL(gui_editor_set.caret_dropped, GuiEditorSetCfg);
-    }
-    // The busy circle over all of it, the pixels under it saved for its stages' steps. A clipped frame draws it only
-    // where the clip holds it
-    if (!clipped ||
-        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                       .one = EMBED_CALL(window_busy.state, BusyCfg)->under_rect, .other = clip)))
-    {
-        EMBED_CALL(busy_frame.draw, BusyFrameCfg, .now_ms = clock_milliseconds(), .raster = raster, .palette = palette,
-                   .frame = frame);
     }
 }
 

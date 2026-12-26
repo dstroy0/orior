@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// window_draw.c: the draw of the view of the main window (window_draw.h)
+// window_draw.c: the draw of the main window (window_draw.h)
 #include "window_draw.h"
 #include "gui_chrome.h"
+#include "gui_preferences.h"
 #include "window_bars.h"
 #include "window_frame.h"
 #include "window_hits.h"
+#include "wordmark.h"
 
 // The panels over the editor drawn inside the work's inside. The hover goes under its word, and nothing shows where
 // the word's line left the rows. The completion goes under the prefix's first cell, and the signature over the
@@ -243,4 +245,101 @@ void window_view_draw(const GuiWindowCtx *args)
                    .scale = frame->scale, .key = args->key);
     }
     window_panels_draw(args);
+}
+
+void window_base_draw(const GuiWindowCtx *args)
+{
+    const WindowFrame *const frame = &args->window_read->frame;
+    const Palette *const palette = args->window_read->palette;
+    Raster *const raster = args->window_read->raster;
+    const unsigned long long now_ms = args->time_ms;
+    const int view_displayed = !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists;
+    // The base: the lattice, the glass sheet about the work, the grounds of the work's parts and the panes that slid
+    // in. While the large name is there, the view does not draw and the lattice shows through the work
+    const int based_anew = EMBED_CALL(gui_chrome.ground, WindowChromeCfg, .frame_read = frame, .palette = palette,
+                                      .raster = raster, .work_hidden = !view_displayed, .time_ms = now_ms);
+    // the theme's image over the editor's ground, where the base drew anew and the view shows
+    if (view_displayed && based_anew)
+    {
+        EMBED_CALL(window_theme_image_draw, GuiWindowCtx, .window_read = args->window_read);
+    }
+    // the base of a whole frame kept, and the corners of the panes rounded on the glass table
+    EMBED_CALL(gui_chrome.panes, WindowChromeCfg, .frame_read = frame, .palette = palette, .raster = raster,
+               .time_ms = now_ms);
+}
+
+int window_parts_draw(const GuiWindowCtx *args)
+{
+    const WindowFrame *const frame = &args->window_read->frame;
+    const Palette *const palette = args->window_read->palette;
+    Raster *const raster = args->window_read->raster;
+    const unsigned long long now_ms = args->time_ms;
+    const int view_displayed = !EMBED_CALL(wordmark_still_table.state, WordmarkStillCfg)->exists;
+    // a frame with a clip draws again only the frame's changes, and the caret and the circle are as they were outside
+    // it
+    const Rect clip = raster->clip;
+    const int clipped = (clip.width > 0) && (clip.height > 0);
+    int caret_drawn = 0;
+    // The work's outline, the strip, the bar with its title and tools, the controls and the status bar. While
+    // Preferences' window holds the focus, the signal is on its sheet's outline and the work's head and left take the
+    // right's line
+    const WindowStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window_read);
+    EMBED_CALL(gui_chrome.parts, WindowChromeCfg, .frame_read = frame, .palette = palette, .raster = raster,
+               .title = args->window_read->title, .top_tools = args->top_tools,
+               .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}))
+                             ? TOP_MENU_TOOL_NOTIFICATIONS
+                             : TOP_MENU_TOOL_NONE,
+               .focused = !(gui_preferences_record.state()->preferences.displayed &&
+                            gui_preferences_record.state()->preferences.focused),
+               .status = &status, .work_hidden = !view_displayed, .time_ms = now_ms);
+    EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .palette = palette,
+               .pointed = args->window_read->reader_bar_pointed);
+    EMBED_CALL(gui_chrome_menubar.titles_draw, WindowMenubarGlyphsFrameCfg, .raster = raster, .palette = palette,
+               .frame = frame);
+    // the large name as it is or goes, the funnel over the whole window, and the eye over the bar and the side_menu
+    EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .raster = raster, .palette = palette, .frame = frame,
+               .now_ms = now_ms);
+    EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .raster = raster, .palette = palette, .frame = frame,
+               .now_ms = now_ms);
+    // the menus open go over every part, and the tip over them
+    EMBED_CALL(gui_chrome_menubar.menus_draw, WindowMenubarGlyphsFrameCfg, .raster = raster, .palette = palette,
+               .frame = frame);
+    // the frame's size is pixels, well inside an int
+    EMBED_CALL(tip_raster.draw, TipRasterCfg, .raster = raster, .palette = palette,
+               .bounds = (Rect){0, 0, (int)frame->width, (int)frame->height}, .scale = frame->scale);
+    // The caret last, at the ink its blink is at, where no panel or menu lies over it. It draws over the frame whole,
+    // and its blink's flips draw it again alone. No caret shows while the view does not draw
+    const Rect caret =
+        EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .place = frame->editor, .scale = frame->scale);
+    // A clipped frame draws the caret only where the clip holds the caret and the caret drawn last. The caret writes
+    // its pixels itself and saves those under it, and outside the clip it is as it was
+    const Rect caret_in = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = caret, .other = clip);
+    const Rect drawn = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_rect;
+    const Rect drawn_in = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = drawn, .other = clip);
+    const int caret_held = (caret_in.width == caret.width) && (caret_in.height == caret.height);
+    const int drawn_held = !EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->caret_saved ||
+                           ((drawn_in.width == drawn.width) && (drawn_in.height == drawn.height));
+    const int caret_reached = !clipped || (caret_held && drawn_held);
+    if (caret_reached && view_displayed && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = caret) &&
+        !EMBED_CALL(window_caret_cover, GuiWindowCtx, .window_read = args->window_read, .caret = caret))
+    {
+        (void)EMBED_CALL(gui_editor_raster.caret_draw, GuiEditorRasterCfg, .raster = raster, .palette = palette,
+                         .caret = caret);
+        caret_drawn = 1;
+    }
+    else if (!clipped)
+    {
+        EMBED_CALL(gui_editor_set.caret_dropped, GuiEditorSetCfg);
+    }
+    // The busy circle over all of it, the pixels under it saved for its stages' steps. A clipped frame draws it only
+    // where the clip holds it
+    if (!clipped ||
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                       .one = EMBED_CALL(window_busy.state, BusyCfg)->under_rect, .other = clip)))
+    {
+        EMBED_CALL(busy_frame.draw, BusyFrameCfg, .now_ms = clock_milliseconds(), .raster = raster, .palette = palette,
+                   .frame = frame);
+    }
+    return caret_drawn;
 }

@@ -140,4 +140,12 @@ float window_on_screen(const GuiWindowCtx *args);
 // along its height
 void window_tabs_bar_numbers(const GuiWindowCtx *args);
 
+// the editor's scrollbar down `on` 0 or across `on` 1 arranged where the frame puts it: the one across runs under
+// the text alone, from the gutter's right edge
+void window_editor_bar_layout(const GuiWindowCtx *args);
+
+// The tabs row's scrollbar hangs below the row, over the editor's top, a scrollbar's thickness tall, as the page hangs
+// it. The editor does not move for it. The column's scrollbar goes down the column's right edge, over its tabs
+void window_tabs_bar_layout(const GuiWindowCtx *args);
+
 #endif

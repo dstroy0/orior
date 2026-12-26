@@ -107,6 +107,7 @@
 #include "structure.h"
 #include "theme_image.h"
 #include "window.h"
+#include "window_bars.h"
 #include "window_internal.h"
 #include "window_menus.h"
 #include "window_panes.h"
@@ -247,7 +248,7 @@ WindowStatus window_status_read(const GuiWindowCtx *args)
 
 void window_theme_image_draw(const GuiWindowCtx *args)
 {
-    WindowWindow *const window = args->window;
+    const WindowWindow *const window = args->window_read;
     const CliTheme *const theme = cli_theme_commands_displayed();
     if ((theme == NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){
@@ -284,4 +285,53 @@ void window_tabs_bar_numbers(const GuiWindowCtx *args)
     *args->total_out = (whole > 0) ? (unsigned long long)whole : 0ULL;
     *args->displayed_out = (width > 0) ? (unsigned long long)width : 0ULL;
     *args->first_out = (window->frame.tabs_left > 0) ? (unsigned long long)window->frame.tabs_left : 0ULL;
+}
+
+// the editor's scrollbar down `on` 0 or across `on` 1 arranged where the frame puts it: the one across runs under
+// the text alone, from the gutter's right edge
+void window_editor_bar_layout(const GuiWindowCtx *args)
+{
+    const WindowWindow *const window = args->window_read;
+    if (!args->on)
+    {
+        // The controls' box comes down over the editor's top right corner. The bar down the editor's side starts under
+        // the box where the box is over it, and the box is never under the bar's thumb
+        Rect down = window->frame.editor_bar;
+        const Rect box = window->frame.controls_pane;
+        const int box_foot = box.y + box.height;
+        if ((box.width > 0) && (box.height > 0) && (box.x < down.x + down.width) && (box.x + box.width > down.x) &&
+            (box_foot > down.y) && (box_foot < down.y + down.height))
+        {
+            down.height -= box_foot - down.y;
+            down.y = box_foot;
+        }
+        EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_DOWN, .rect = down, .across = 0,
+                   .scale = window->frame.scale);
+        return;
+    }
+    const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                       .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
+    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .cell = cell,
+                                  .scale = window->frame.scale);
+    const Rect bar = window->frame.editor_bar_across;
+    const int from = (gutter < bar.width) ? gutter : bar.width;
+    EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_ACROSS,
+               .rect = (Rect){bar.x + from, bar.y, bar.width - from, bar.height}, .across = 1,
+               .scale = window->frame.scale);
+}
+
+// The tabs row's scrollbar hangs below the row, over the editor's top, a scrollbar's thickness tall, as the page hangs
+// it. The editor does not move for it. The column's scrollbar goes down the column's right edge, over its tabs
+void window_tabs_bar_layout(const GuiWindowCtx *args)
+{
+    const WindowWindow *const window = args->window_read;
+    const int bar =
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_WIDTH, .scale = window->frame.scale);
+    const Rect row = window->frame.tabs_row;
+    const Rect tabs = window->frame.tabs;
+    EMBED_CALL(window_bars.layout, WindowBarsCfg, .bar = WINDOW_BARS_TABS,
+               .rect = window->frame.tabs_down ? (Rect){tabs.x + tabs.width - bar, tabs.y, bar, tabs.height}
+                                               : (Rect){tabs.x, row.y + row.height, tabs.width, bar},
+               .across = !window->frame.tabs_down, .scale = window->frame.scale);
 }
