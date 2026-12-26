@@ -764,8 +764,8 @@ EMBED_INLINE Runs *runs_of(const QryListedCtx *args)
     static Runs s_record;
     if (s_runs == NULL)
     {
+        // the record is static and thus zero, and a page of it comes into memory only as a run fills it
         s_runs = &s_record;
-        memor.set(&(MemoriaCfg){.dst = s_runs, .val = 0, .bytes = sizeof(Runs)});
     }
     Runs *const runs = s_runs;
     if (!cellul.eq(&(CatenaFinitaCfg){.src = runs->root, .other = args->root, .cap = PATH_MAX_LEN}))
