@@ -6,6 +6,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -120,6 +121,19 @@ static int written(const unsigned int *sources, const char *key)
     (void)mmgr_line_put_n(&all, s_change, out.at);
     (void)mmgr_line_put_n(&all, s_text + to, (size_t)s_length - to);
     (void)mmgr_line_finish(&all);
+    pieces_carried(reddo2d_edit_vertices.carried,
+                   &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
+                                     .pose_read = &s_pose,
+                                     .text = s_text,
+                                     .length = s_length,
+                                     .attachment = attachment,
+                                     .vertices_read = &s_to,
+                                     .vertices_from_read = &s_from,
+                                     .sources_read = sources,
+                                     .key_word = key,
+                                     .value_word = "true",
+                                     .owner = g_view_owner},
+                   s_whole);
     return begun(s_whole, slot) && (s_skeleton.attachments[attachment].line == line);
 }
 
@@ -204,5 +218,6 @@ int program_main(int word_count, char **words)
     polygon_checked();
     weights_checked();
     renewed_checked();
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no change needs a read of the whole text");
     return cli_on_check();
 }

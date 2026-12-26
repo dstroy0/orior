@@ -25,18 +25,10 @@ void reddo2d_mesh_place_cornered(const Reddo2dMeshPlaceCfg *args);
 unsigned int reddo2d_mesh_place_bordered(const Reddo2dMeshPlaceCfg *args);
 // the place nearest `x`, `y` inside `grip`, among the `count` places at `places_read`, REDDO2D_NONE for none
 unsigned int reddo2d_mesh_place_nearest(const Reddo2dMeshPlaceCfg *args);
-// The bytes that a text of `length` bytes takes at most with the mesh `mesh_read` in place of one of its meshes. Each
-// deform key of `skeleton_read` can take an offset for each vertex
-size_t reddo2d_mesh_place_mesh_room(const Reddo2dMeshPlaceCfg *args);
-// the same for the vertices `vertices_read` of an attachment that is no mesh
-size_t reddo2d_mesh_place_vertices_room(const Reddo2dMeshPlaceCfg *args);
 
 struct Reddo2dMeshPlaceCfg
 {
     const Reddo2dEditMesh *mesh_read;
-    const Reddo2dEditVertices *vertices_read;
-    const Reddo2dSkeleton *skeleton_read;
-    unsigned long long length;
     // REDDO2D_EDIT_VERTEX_WORDS words
     const unsigned long long *vertex_picks;
     const float *places_read;
@@ -54,17 +46,13 @@ typedef struct
     void (*cornered)(const Reddo2dMeshPlaceCfg *args);
     unsigned int (*bordered)(const Reddo2dMeshPlaceCfg *args);
     unsigned int (*nearest)(const Reddo2dMeshPlaceCfg *args);
-    size_t (*mesh_room)(const Reddo2dMeshPlaceCfg *args);
-    size_t (*vertices_room)(const Reddo2dMeshPlaceCfg *args);
 } Reddo2dMeshPlaceNs;
-EMBED_TABLE_LAYOUT(Reddo2dMeshPlaceNs, imaged, cornered, bordered, nearest, mesh_room, vertices_room);
+EMBED_TABLE_LAYOUT(Reddo2dMeshPlaceNs, imaged, cornered, bordered, nearest);
 EMBED_TABLE_STORAGE Reddo2dMeshPlaceNs reddo2d_mesh_place EMBED_UNUSED = {
     .imaged = reddo2d_mesh_place_imaged,
     .cornered = reddo2d_mesh_place_cornered,
     .bordered = reddo2d_mesh_place_bordered,
     .nearest = reddo2d_mesh_place_nearest,
-    .mesh_room = reddo2d_mesh_place_mesh_room,
-    .vertices_room = reddo2d_mesh_place_vertices_room,
 };
 
 #endif

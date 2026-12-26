@@ -141,6 +141,8 @@ static void attachments_used(const Reddo2dSkeleton *skeleton, void *context)
 {
     *(int *)context = 1;
     R2dSkeletonRun run = {.text = s_text, .length = sizeof(s_text) - 1u, .owner = g_view_owner};
+    run.key = s_text;
+    run.lines = text_lines;
     posed(skeleton);
     const float size[2] = {4.0f, 4.0f};
     EMBED_CALL(r2d_skeleton_attachment_change.meshed, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,

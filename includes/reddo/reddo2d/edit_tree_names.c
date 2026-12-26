@@ -22,6 +22,8 @@ TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args)
         names->edit = (Reddo2dEditCfg){.skeleton_read = args->skeleton_read,
                                        .text = args->text,
                                        .length = args->length,
+                                       .lines = args->lines,
+                                       .context = args->context,
                                        .out = args->out,
                                        .owner = args->owner};
         names->fits = 1;

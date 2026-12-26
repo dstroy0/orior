@@ -49,7 +49,8 @@ unsigned int skeleton_step_mesh_turned_called(const SkeletonStepCfg *args)
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_mesh_change_made_used,
                                       &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-        .run = &read.run});
+        .run = &read.run,
+        .lined = 1});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     if (line != 0u)

@@ -42,21 +42,12 @@ void edit_mesh_turned_back(const Reddo2dPoseBone *bone, const double *world, flo
     place[1] = (float)((((double)bone->a * world[1]) - ((double)bone->c * world[0])) * inverse);
 }
 
-int reddo2d_edit_mesh_made(const Reddo2dEditCfg *args)
+// the mesh of a region of the size at `context` onto `out` for the statement at the byte `at`, with a vertex in each
+// corner
+static void mesh_corners_block(const Reddo2dEditCfg *args, const void *context, unsigned int at)
 {
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if (args->attachment >= skeleton->count.attachments)
-    {
-        return 0;
-    }
-    const Reddo2dAttachment *const region = &skeleton->attachments[args->attachment];
-    double size[2];
-    const unsigned int at = edit_mesh_line_at(args, region->line);
-    if ((region->type != REDDO2D_ATTACHMENT_REGION) || (region->shapes != 0u) ||
-        !edit_mesh_image_size(args, region, size) || (at >= args->length))
-    {
-        return 0;
-    }
+    const double *const size = (const double *)context;
+    const Reddo2dAttachment *const region = &args->skeleton_read->attachments[args->attachment];
     VerbaLinea *const out = args->out;
     edit_mesh_statement_put(args, at, size);
     mmgr_line_put(out, " hull 4\nuvs 0 0 1 0 1 1 0 1\ntriangles 0 1 2 0 2 3\nvertices");
@@ -75,12 +66,24 @@ int reddo2d_edit_mesh_made(const Reddo2dEditCfg *args)
         edit_number_put(out, (float)(value[REDDO2D_ATTACHMENT_Y] + (sine * across) + (cosine * down)), EDIT_PLACE);
     }
     mmgr_line_put(out, "\nend\n");
-    unsigned int lines = 1u;
-    const unsigned int end = edit_attachment_end(args, at, &lines);
-    args->places_out[0] = region->line;
-    args->places_out[1] = (end < args->length) ? (region->line + lines) : 0u;
-    *args->lines_out = region->line;
-    return mmgr_line_ok(out) ? 1 : 0;
+}
+
+int reddo2d_edit_mesh_made(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if (args->attachment >= skeleton->count.attachments)
+    {
+        return 0;
+    }
+    const Reddo2dAttachment *const region = &skeleton->attachments[args->attachment];
+    double size[2];
+    if ((region->type != REDDO2D_ATTACHMENT_REGION) || (region->shapes != 0u) ||
+        !edit_mesh_image_size(args, region, size))
+    {
+        return 0;
+    }
+    const EditKeysRun run = {.block = mesh_corners_block, .context = size};
+    return edit_keys_run_put(args, &run);
 }
 
 // The place of the image of the mesh on the bone of its `slot` into `plane`. The place of a vertex is near the middle,

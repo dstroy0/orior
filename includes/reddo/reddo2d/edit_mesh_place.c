@@ -9,10 +9,6 @@
 #define PLACE_AREA 0.000001f
 // the reach of a side of the image, in reaches of the press
 #define PLACE_NEAR 4.0f
-// The bytes that a new mesh adds to the text at most. A number takes PLACE_NUMBER of them, and a weight takes the name
-// of its bone too. The statement and the words of its lists take PLACE_WORDS
-#define PLACE_NUMBER 24u
-#define PLACE_WORDS 4096u
 
 // The place `x`, `y` in the triangle of the places `one`, `two` and `three`, as the shares of the three corners into
 // `share`. The answer is the double of the area of the triangle, and 0 gives no shares
@@ -149,44 +145,4 @@ unsigned int reddo2d_mesh_place_nearest(const Reddo2dMeshPlaceCfg *args)
         nearest = (far <= nearest) ? far : nearest;
     }
     return found;
-}
-
-// the count of the deform keys of `skeleton`
-static size_t deform_keys(const Reddo2dSkeleton *skeleton)
-{
-    size_t deforms = 0u;
-    for (unsigned int key = 0u; key < skeleton->count.keys; key += 1u)
-    {
-        deforms += (skeleton->keys[key].timeline == REDDO2D_TIMELINE_DEFORM) ? 1u : 0u;
-    }
-    return deforms;
-}
-
-// The bytes of a text of `length` bytes with `numbers` more numbers, and the lines of `bind` and the names of the bones
-// of the weights of `set`. A text is under REDDO2D_FILE_BYTES, and the rooms inside the bounds fit a size
-static size_t text_room(unsigned long long length, size_t numbers, const Reddo2dEditVertices *set)
-{
-    const size_t binds = (size_t)set->binds * (REDDO2D_CHAIN_BYTES + (REDDO2D_BIND_NUMBERS * PLACE_NUMBER));
-    return (size_t)length + (numbers * PLACE_NUMBER) + ((size_t)set->weights * REDDO2D_CHAIN_BYTES) + binds +
-           PLACE_WORDS;
-}
-
-size_t reddo2d_mesh_place_mesh_room(const Reddo2dMeshPlaceCfg *args)
-{
-    const Reddo2dEditMesh *const mesh = args->mesh_read;
-    // the deform keys of a new mesh go
-    const size_t deforms = (mesh->renewed == 0u) ? deform_keys(args->skeleton_read) : 0u;
-    const size_t numbers = ((size_t)mesh->set.vertices * 2u * (deforms + 1u)) + mesh->set.numbers +
-                           ((size_t)mesh->edges * 2u) + ((size_t)mesh->triangles * 3u);
-    return text_room(args->length, numbers, &mesh->set);
-}
-
-size_t reddo2d_mesh_place_vertices_room(const Reddo2dMeshPlaceCfg *args)
-{
-    const Reddo2dEditVertices *const set = args->vertices_read;
-    // each deform key can take two numbers for each weight, or for each vertex with no weights
-    const size_t moved = (size_t)set->vertices + set->weights;
-    // the last count is that of the lengths of a path, one at most for each vertex
-    const size_t numbers = (moved * 2u * deform_keys(args->skeleton_read)) + set->numbers + set->vertices;
-    return text_room(args->length, numbers, set);
 }

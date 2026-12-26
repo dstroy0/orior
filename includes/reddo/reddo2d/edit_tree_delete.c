@@ -982,7 +982,7 @@ static int tree_spans_walked(TreeDelete *tree)
     }
     tree_spans_found(tree, &spans);
     tree_spans_joined(&spans);
-    const int read = tree_spans_read(tree->args, &spans);
+    const int read = tree_spans_read(&tree->edit, &spans);
     unsigned int change = 0u;
     if (read)
     {
@@ -1042,6 +1042,8 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)
                                  .pose_read = args->pose_read,
                                  .text = args->text,
                                  .length = args->length,
+                                 .lines = args->lines,
+                                 .context = args->context,
                                  .out = args->out,
                                  .owner = args->owner};
     tree.fits = 1;

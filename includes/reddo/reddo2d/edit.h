@@ -532,6 +532,10 @@ struct Reddo2dEditCfg
     Reddo2dPose *poses;
     const char *text;
     unsigned int length;
+    // the lines of the text for an edit with no text, and the pieces of the change (edit_tree.h)
+    int (*lines)(const Reddo2dSkeletonLinesCfg *args);
+    const void *context;
+    PlatformArray *pieces_out;
     VerbaLinea *out;
     const Reddo2dSkeleton *skeleton_read;
     unsigned int slot;

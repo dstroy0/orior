@@ -17,25 +17,14 @@ const float *skeleton_act_mesh_borders(const SkeletonActCfg *args)
 
 void skeleton_act_mesh_run_made(const SkeletonActCfg *args)
 {
-    const size_t room = EMBED_CALL(reddo2d_mesh_place.mesh_room, Reddo2dMeshPlaceCfg, .skeleton_read = args->skeleton,
-                                   .length = args->read_mesh_edit_read->run.length, .mesh_read = args->made);
-    args->read_mesh_edit_read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
-    if (args->read_mesh_edit_read->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(args->read_mesh_edit_read->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    unsigned int line = 0u;
+    const Reddo2dEditCfg values = {.skeleton_read = args->skeleton,
+                                   .pose_read = args->pose,
+                                   .attachment = args->at,
+                                   .mesh_read = args->made,
+                                   .mesh_from_read = args->state->mesh_text};
     args->read_mesh_edit_read->done =
-        EMBED_CALL(reddo2d_edit_mesh.written, Reddo2dEditCfg, .text = args->read_mesh_edit_read->run.text,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .length = (unsigned int)args->read_mesh_edit_read->run.length, .skeleton_read = args->skeleton,
-                   .pose_read = args->pose, .attachment = args->at, .mesh_read = args->made,
-                   .mesh_from_read = args->state->mesh_text, .out = &out, .places_out = places, .lines_out = &line,
-                   .owner = g_skeleton_owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &args->read_mesh_edit_read->run, .places_read = places,
-               .bytes = out.at, .line = args->read_mesh_edit_read->done ? line : 0u);
+        EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = &args->read_mesh_edit_read->run,
+                   .edit = reddo2d_edit_mesh.written, .values_read = &values);
 }
 
 void skeleton_act_mesh_change_run(const SkeletonActCfg *args)
@@ -103,7 +92,8 @@ unsigned int skeleton_act_mesh_line_changed(const SkeletonActCfg *args)
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_act_mesh_change_run_used,
                                       &(SkeletonActCfg){.state = args->state, .owns = args->owns}, &read},
-        .run = &read.run});
+        .run = &read.run,
+        .lined = 1});
     read.run.drag = args->drag;
     return skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &read.run});
 }
@@ -659,7 +649,8 @@ void skeleton_act_vertices_each(const SkeletonActCfg *args)
     skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
                                           .use = r2d_skeleton_vertex_text_read,
                                           .context = args->read_vertex_read,
-                                          .run = &args->read_vertex_read->run});
+                                          .run = &args->read_vertex_read->run,
+                                          .lined = 1});
 }
 
 unsigned long long skeleton_act_vertices_imaged_called(const SkeletonActCfg *args)

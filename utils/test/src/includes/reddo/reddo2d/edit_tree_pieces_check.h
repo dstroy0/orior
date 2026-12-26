@@ -207,4 +207,41 @@ static int pieces_same(const PlatformArray *one, const char *one_text, const Pla
     return same;
 }
 
+// The change of the edit `edit` with the arguments `args`, which have the whole text, against the same change from the
+// lines that the edit asks for. Its pieces give the text `made`, and the skeleton of that text
+static inline void pieces_carried(int (*edit)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args, const char *made)
+{
+    static char s_whole[PIECES_TEXT];
+    static char s_asked[PIECES_TEXT];
+    static PlatformArray s_own;
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    unsigned int given = 0u;
+    const PiecesLines lines = {.text = args->text, .length = args->length, .given = &given};
+    VerbaLinea whole = mmgr_line_over(s_whole, sizeof(s_whole));
+    VerbaLinea asked = mmgr_line_over(s_asked, sizeof(s_asked));
+    PlatformArray *const pieces = pieces_begun();
+    platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+                         PLATFORM_TIER_MOVABLE);
+    Reddo2dEditCfg own = *args;
+    own.out = &whole;
+    own.places_out = places;
+    own.lines_out = &line;
+    own.pieces_out = pieces;
+    const int put = edit(&own);
+    const unsigned int first = line;
+    own.text = NULL;
+    own.length = 0u;
+    own.lines = pieces_line_read;
+    own.context = &lines;
+    own.out = &asked;
+    own.pieces_out = &s_own;
+    cli_check(put && edit(&own) && (line == first) && pieces_same(pieces, s_whole, &s_own, s_asked),
+              "the change from the lines that the edit asks for has the same pieces");
+    cli_check(pieces_give(pieces, args->text, args->length, s_whole, made), "the pieces alone give the same text");
+    cli_check(pieces_follow(pieces, args->text, args->length, s_whole, made, REDDO2D_PIECES_RENAME),
+              "the pieces put into the skeleton give that of the new text");
+    platform_array_ended(&s_own);
+}
+
 #endif

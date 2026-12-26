@@ -133,6 +133,56 @@ int r2d_skeleton_run_renamed(const R2dSkeletonRunCfg *args)
     return EMBED_CALL(r2d_skeleton_run_filled, R2dSkeletonRunCfg, .run = run, .text_out = &lines, .made = made);
 }
 
+int r2d_skeleton_run_edited(const R2dSkeletonRunCfg *args)
+{
+    R2dSkeletonRun *const run = args->run;
+    PlatformText lines;
+    platform_text_begun(&lines, REDDO2D_FILE_BYTES, platform_owner_place(run->owner), PLATFORM_TIER_MOVABLE);
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    Reddo2dEditCfg values = *args->values_read;
+    values.text = NULL;
+    values.length = 0u;
+    values.lines = run->lines;
+    values.context = run->key;
+    values.out = &lines.line;
+    values.places_out = places;
+    values.lines_out = &line;
+    values.pieces_out =
+        EMBED_CALL(r2d_skeleton_run_pieced, R2dSkeletonRunCfg, .run = run, .way = REDDO2D_PIECES_RENAME);
+    values.owner = run->owner;
+    const int edited = args->edit(&values);
+    const int made =
+        EMBED_CALL(r2d_skeleton_run_filled, R2dSkeletonRunCfg, .run = run, .text_out = &lines, .made = edited);
+    run->line = made ? line : 0u;
+    return made;
+}
+
+char *r2d_skeleton_run_taken(const R2dSkeletonRunCfg *args)
+{
+    const R2dSkeletonRun *const run = args->run;
+    PlatformText said;
+    platform_text_begun(&said, REDDO2D_FILE_BYTES, platform_owner_place(run->owner), PLATFORM_TIER_MOVABLE);
+    const int read = EMBED_CALL(run->lines, Reddo2dSkeletonLinesCfg, .context = run->key, .first = args->line,
+                                .last = args->last, .out = &said.line) &&
+                     (mmgr_line_ok(&said.line) != EMBED_FALSE);
+    // a text under REDDO2D_FILE_BYTES fits a size_t
+    const size_t bytes = read ? (size_t)platform_text_size(&said) : 0u;
+    char *cell = read ? g_platform_guard->temporary_buf_alloc(bytes + 1u, run->owner) : NULL;
+    if ((cell != NULL) && (bytes != 0u) && !platform_text_read(&said, 0ULL, cell, bytes))
+    {
+        g_platform_guard->buf_release(cell, run->owner);
+        cell = NULL;
+    }
+    if (cell != NULL)
+    {
+        cell[bytes] = '\0';
+        *args->length_out = bytes;
+    }
+    platform_text_ended(&said);
+    return cell;
+}
+
 PlatformArray *r2d_skeleton_run_pieced(const R2dSkeletonRunCfg *args)
 {
     PlatformArray *const pieces = &args->run->pieces;

@@ -227,7 +227,7 @@ int reddo2d_edit_tree_ordered(const Reddo2dEditTreeCfg *args)
     const unsigned int first = named ? parent_waits_found(names, waits) : 0u;
     TreeSpan span = {.line = first, .last = named ? args->skeleton_read->bones[args->parent].line : 0u};
     TreeSpans spans = {.span = &span, .count = 1u};
-    int ordered = (first != 0u) && tree_spans_read(args, &spans);
+    int ordered = (first != 0u) && tree_spans_read(&names->edit, &spans);
     if (ordered)
     {
         Reddo2dSkeletonPiece piece = {.line = first, .out = (span.last - first) + 1u, .from = args->out->at};

@@ -213,47 +213,101 @@ static unsigned int carry_changes_put(const Reddo2dEditCfg *args, int keyed, con
     return put;
 }
 
-// The run of the text from the first of the `count` sorted changes to the last onto `out`
-static void carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, const CarryChange *changes,
-                         unsigned int count)
+// The change `change` at the byte `at` of the text of `args` onto `out`. The byte after its lines is the answer, and
+// `lines` takes their count. `gone` counts the lines that the keys lose
+static unsigned int carry_change_put(const Reddo2dEditCfg *args, const EditKeysRun *run, CarryChange change,
+                                     unsigned int at, unsigned int *lines, unsigned int *gone)
 {
-    unsigned int at = edit_mesh_line_at(args, changes[0].line);
+    if (change.key == REDDO2D_NONE)
+    {
+        const unsigned int end = edit_attachment_end(args, at, lines);
+        // the keys before the attachment move its line by the lines that they lose
+        *args->lines_out = change.line - *gone;
+        run->block(args, run->context, at);
+        return end;
+    }
+    const unsigned int end = edit_key_end(args, at, lines);
+    const unsigned int kept =
+        (run->sources == NULL) ? 0u : edit_key_carried(args, run, at, &args->skeleton_read->keys[change.key]);
+    // a key that gains lines wraps the count below 0, and the line of the attachment wraps it back
+    *gone += *lines - kept;
+    return end;
+}
+
+// The `count` sorted changes onto `out`, each one a piece. With no spans, the run goes from the first of them to the
+// last, with the text between them. Else each change has its lines in its span. 1, or 0 with no room for a piece
+static int carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, const CarryChange *changes,
+                        unsigned int count, const TreeSpans *spans)
+{
+    Reddo2dEditCfg own = *args;
+    unsigned int at = (spans == NULL) ? edit_mesh_line_at(args, changes[0].line) : 0u;
     unsigned int number = changes[0].line;
     unsigned int put = at;
     unsigned int gone = 0u;
+    int fits = 1;
     args->places_out[0] = number;
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         const CarryChange change = changes[each];
-        while ((number < change.line) && (at < args->length))
+        if (spans != NULL)
         {
-            const StatementLine passed = statement_line(args->text, args->length, at);
-            at = edit_text_next(args, &passed);
+            own.text = spans->text;
+            own.length = spans->span[each].end;
+            at = spans->span[each].at;
+            number = change.line;
+        }
+        while ((number < change.line) && (at < own.length))
+        {
+            const StatementLine passed = statement_line(own.text, own.length, at);
+            at = edit_text_next(&own, &passed);
             number += 1u;
         }
-        edit_text_put(args, put, at);
-        unsigned int lines = 1u;
-        const unsigned int start = at;
-        if (change.key == REDDO2D_NONE)
-        {
-            // the keys before the attachment move its line by the lines that they lose
-            *args->lines_out = number - gone;
-            at = edit_attachment_end(args, start, &lines);
-            run->block(args, run->context, start);
-        }
-        else
-        {
-            at = edit_key_end(args, start, &lines);
-            const unsigned int kept = (run->sources == NULL)
-                                          ? 0u
-                                          : edit_key_carried(args, run, start, &args->skeleton_read->keys[change.key]);
-            // a key that gains lines wraps the count below 0, and the line of the attachment wraps it back
-            gone += lines - kept;
-        }
+        edit_text_put(args, (spans == NULL) ? put : at, at);
+        Reddo2dSkeletonPiece piece = {.line = change.line, .from = args->out->at};
+        at = carry_change_put(&own, run, change, at, &piece.out, &gone);
+        piece.bytes = args->out->at - piece.from;
+        fits = fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &piece));
         put = at;
-        number += lines;
+        number += piece.out;
     }
-    args->places_out[1] = (at < args->length) ? number : 0u;
+    args->places_out[1] = ((spans != NULL) || (at < args->length)) ? number : 0u;
+    return fits;
+}
+
+// The lines of the `count` sorted changes from the caller, and then the walk of them. A key has its lines up to the
+// next key. 1, or 0 where a line does not read or the pool has no cell
+static int carry_spans_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, const CarryChange *changes,
+                              unsigned int count)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(TreeSpan), args->owner),
+                       .count = count};
+    if (spans.span == NULL)
+    {
+        return 0;
+    }
+    unsigned int animation = 0u;
+    for (unsigned int each = 0u; each < count; each += 1u)
+    {
+        const CarryChange change = changes[each];
+        while ((animation < skeleton->count.animations) && (skeleton->animations[animation].end_line < change.line))
+        {
+            animation += 1u;
+        }
+        // a key lies inside of an animation
+        const unsigned int last = (change.key == REDDO2D_NONE) ? skeleton->attachments[args->attachment].end_line
+                                                               : (skeleton->animations[animation].end_line - 1u);
+        spans.span[each] = (TreeSpan){.line = change.line, .last = last};
+    }
+    tree_spans_cut(skeleton, &spans, NULL);
+    const int read = tree_spans_read(args, &spans);
+    const int walked = read && carry_walked(args, run, changes, count, &spans);
+    if (read)
+    {
+        g_platform_guard->buf_release(spans.text, args->owner);
+    }
+    g_platform_guard->buf_release(spans.span, args->owner);
+    return walked;
 }
 
 // 1 where the edit keeps each old vertex at its place in the tables, on its bones
@@ -293,22 +347,25 @@ int edit_keys_run_put(const Reddo2dEditCfg *args, const EditKeysRun *run)
     (void)carry_changes_put(args, keyed, holders, held, changes);
     const int sorted =
         statement_sorted(changes, count, sizeof(CarryChange), carry_change_order, args->owner) != REDDO2D_NONE;
+    int written = 0;
     if (sorted)
     {
-        carry_walked(args, run, changes, count);
+        written = (args->lines != NULL) ? carry_spans_walked(args, run, changes, count)
+                                        : carry_walked(args, run, changes, count, NULL);
     }
     g_platform_guard->buf_release(changes, args->owner);
-    return sorted && (mmgr_line_ok(args->out) != EMBED_FALSE);
+    return written && (mmgr_line_ok(args->out) != EMBED_FALSE);
 }
 
 // the block of the path or of the polygon at the byte `at` onto `out`, with the vertices of the change
 static void carry_vertices_block(const Reddo2dEditCfg *args, const void *context, unsigned int at)
 {
     (void)context;
-    (void)at;
     Reddo2dEditCfg block = *args;
     unsigned int lines = 0u;
-    block.line = args->skeleton_read->attachments[args->attachment].line;
+    block.text = args->text + at;
+    block.length = args->length - at;
+    block.line = 1u;
     block.lines_out = &lines;
     // the read took the attachment, and so its body has its `end`. A full `out` stays full, and the run refuses it
     (void)reddo2d_edit_vertices_written(&block);

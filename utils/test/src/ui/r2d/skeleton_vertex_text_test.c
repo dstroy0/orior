@@ -7,6 +7,7 @@
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_vertex_text.h"
 #include "../cli/cli_check.h"
+#include "skeleton_lines_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -44,11 +45,10 @@ static R2dSkeletonVertexRead used(void (*use)(const Reddo2dSkeleton *skeleton, v
     R2dSkeletonVertexRead read = {.use = use, .line = line, .at = at, .run = {.owner = g_view_owner}};
     s_write.made = 0;
     s_answer = 0;
-    read.run.text = s_text;
-    read.run.length = sizeof(s_text) - 1u;
+    read.run.key = s_text;
+    read.run.lines = text_lines;
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
                      .use = r2d_skeleton_vertex_text_read, .context = &read, .owner = g_view_owner);
-    cli_check(read.text == s_text, "the text goes into the read");
     return read;
 }
 
@@ -137,6 +137,7 @@ static void carried(const Reddo2dSkeleton *skeleton, void *context)
     {
         cli_check(holds(read->run.cell, read->run.bytes, "1 0"), "the run has the moved vertex");
     }
+    EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &read->run);
     if (read->run.cell != NULL)
     {
         g_platform_guard->buf_release(read->run.cell, g_view_owner);

@@ -198,4 +198,32 @@ void edit_vertices_placed(const Reddo2dEditCfg *args, const float *places);
 // each vertex of `set` moved to its place in `places`, through the bones of `pose` (edit_vertex.c)
 void edit_vertices_put_at(Reddo2dEditVertices *set, const Reddo2dPose *pose, const float *places);
 
+// Lines of a text from `line` to `last`, from 1, that an edit needs. The bytes from `at` to before `end` of the text of
+// the spans are those lines, each with its line end
+typedef struct
+{
+    unsigned int line;
+    unsigned int last;
+    unsigned int at;
+    unsigned int end;
+} TreeSpan;
+
+// the spans of an edit in the order of the text, with their count and their text
+typedef struct
+{
+    TreeSpan *span;
+    unsigned int count;
+    char *text;
+} TreeSpans;
+
+// The spans that touch joined into one. The next call reads the lines of each span through `lines` of `args` into a
+// temporary cell of the owner, which the caller gives back. 1, or 0 where a line does not read or the pool has no cell
+// (edit_tree_spans.c)
+void tree_spans_joined(TreeSpans *spans);
+int tree_spans_read(const Reddo2dEditCfg *args, TreeSpans *spans);
+// Each span that starts before a key of the skeleton cut before that key, where it goes past it. The spans are in the
+// order of the text. An animation with a name in `blocks` keeps its span whole, and `blocks` is NULL for none
+// (edit_tree_spans.c)
+void tree_spans_cut(const Reddo2dSkeleton *skeleton, TreeSpans *spans, const char *const *blocks);
+
 #endif

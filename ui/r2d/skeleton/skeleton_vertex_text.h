@@ -18,7 +18,7 @@ typedef struct R2dSkeletonVertexTextCfg R2dSkeletonVertexTextCfg;
 #define R2D_SKELETON_MESH_WIRES 1u
 #define R2D_SKELETON_MESH_INHERITS 2u
 
-// A read of the text of the view: the text, the use of its skeleton, and the place of a press or a move. The keys and
+// A read of the skeleton of the view: the use of it, and the place of a press or a move. The keys and
 // the grip of the press follow. The line of a row of the tree from 1 follows, then a key or a count of presses, and
 // whether a drag begins. The line from 1 of the statement of the selected attachment that the read finds comes next. A
 // vertex and an answer of the use come after it. With `finds` at 1, the read finds an image and selects nothing.
@@ -26,8 +26,6 @@ typedef struct R2dSkeletonVertexTextCfg R2dSkeletonVertexTextCfg;
 // Last is the run of an edit that also changes the deform keys. The owner of the run gives each cell of the read
 typedef struct
 {
-    const char *text;
-    unsigned int length;
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);
     // a use that takes the parameter `call` first stands here in place of `use`, NULL for none
     void (*called)(const void *call, const Reddo2dSkeleton *skeleton, void *context);
@@ -59,8 +57,7 @@ typedef struct
     char put[R2D_SKELETON_BLOCK_BYTES];
 } R2dSkeletonVertexWrite;
 
-// The use of the read at `context`, a R2dSkeletonVertexRead whose run has the text of `skeleton`. The read takes that
-// text first
+// the use of the read at `context`, a R2dSkeletonVertexRead whose run gives the lines of the text of `skeleton`
 void r2d_skeleton_vertex_text_read(const Reddo2dSkeleton *skeleton, void *context);
 // The block of the attachment at the line `line` from 1, with the vertices `vertices_read`, into `write_out`. With a
 // `head`, it writes the first line of the block again from the values of `values_read`. 1, or 0 where the write takes

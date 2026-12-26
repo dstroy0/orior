@@ -5,6 +5,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_mesh.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -76,6 +77,17 @@ static int turned(const char *text, const char *name, unsigned int type, const c
     (void)mmgr_line_put_n(&all, text, from);
     (void)mmgr_line_put_n(&all, change, out.at);
     (void)mmgr_line_put_n(&all, text + to, (size_t)length - to);
+    (void)mmgr_line_finish(&all);
+    pieces_carried(turn,
+                   &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
+                                     .pose_read = &s_pose,
+                                     .text = text,
+                                     .length = length,
+                                     .attachment = attachment,
+                                     .image_width = 8.0f,
+                                     .image_height = 4.0f,
+                                     .owner = g_view_owner},
+                   whole);
     const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = CHECK_TEXT);
     const int same =
         (all.at == bytes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = whole, .other = expected, .bytes = bytes) == 0);
@@ -153,5 +165,6 @@ int program_main(int word_count, char **words)
                                     "vertices 0 0 4 0 4 4\nend\nend\n",
                          "m", REDDO2D_ATTACHMENT_REGION, NULL),
               "the parent of a linked mesh and a mesh with its UVs on one line are refusals");
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no change needs a read of the whole text");
     return cli_on_check();
 }

@@ -12,8 +12,6 @@
 
 // the bytes that a statement adds at most, past its own bytes: three names, a number and the words between them
 #define ATTACHMENT_PARENT_ADDS ((3u * REDDO2D_CHAIN_BYTES) + 64u)
-// the bytes that a mesh of four corners or the transform of a region adds at most, past the bytes of the text
-#define ATTACHMENT_MESH_ADDS 1024u
 
 // the place of the attachment at the line of `args`, REDDO2D_NONE for none
 static unsigned int attachment_found(const R2dSkeletonAttachmentChangeCfg *args)
@@ -144,26 +142,19 @@ void r2d_skeleton_attachment_change_meshed(const R2dSkeletonAttachmentChangeCfg 
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     R2dSkeletonRun *const run = args->run;
     const unsigned int at = attachment_found(args);
-    // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
-    const size_t room = (size_t)run->length + ATTACHMENT_MESH_ADDS;
-    run->cell = (at != REDDO2D_NONE) ? g_platform_guard->temporary_buf_alloc(room, run->owner) : NULL;
-    if (run->cell == NULL)
+    if (at == REDDO2D_NONE)
     {
         return;
     }
-    VerbaLinea out = mmgr_line_over(run->cell, room);
-    unsigned int places[2] = {0u, 0u};
-    unsigned int line = 0u;
-    int (*const change)(const Reddo2dEditCfg *) = (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_REGION)
-                                                      ? reddo2d_edit_mesh.made
-                                                      : reddo2d_edit_mesh.unmade;
-    const int made = EMBED_CALL(
-        change, Reddo2dEditCfg, .skeleton_read = skeleton, .pose_read = args->pose_read, .text = run->text,
-        // a text under REDDO2D_FILE_BYTES fits an unsigned int
-        .length = (unsigned int)run->length, .attachment = at, .image_width = args->size_read[0],
-        .image_height = args->size_read[1], .out = &out, .places_out = places, .lines_out = &line, .owner = run->owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
-               .line = made ? line : 0u);
+    const Reddo2dEditCfg values = {.skeleton_read = skeleton,
+                                   .pose_read = args->pose_read,
+                                   .attachment = at,
+                                   .image_width = args->size_read[0],
+                                   .image_height = args->size_read[1]};
+    (void)EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = run,
+                     .edit = (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_REGION) ? reddo2d_edit_mesh.made
+                                                                                           : reddo2d_edit_mesh.unmade,
+                     .values_read = &values);
 }
 
 // 1 where the names `one` and `other` are the same

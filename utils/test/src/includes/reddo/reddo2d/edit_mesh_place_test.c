@@ -8,8 +8,6 @@
 #include "../../../ui/cli/cli_check.h"
 
 static Reddo2dEditMesh s_mesh;
-static Reddo2dSkeleton s_skeleton;
-static Reddo2dKey s_keys[2];
 static const float s_world[8] = {100.0f, 100.0f, 140.0f, 100.0f, 140.0f, 120.0f, 100.0f, 120.0f};
 static const float s_uv[8] = {0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f};
 static const unsigned int s_triangle[6] = {0u, 1u, 2u, 0u, 2u, 3u};
@@ -52,24 +50,6 @@ static void borders_checked(void)
               "the two sides of the image near the vertex lie in the frame");
 }
 
-static void rooms_checked(void)
-{
-    const size_t plain = EMBED_CALL(reddo2d_mesh_place.mesh_room, Reddo2dMeshPlaceCfg, .skeleton_read = &s_skeleton,
-                                    .length = 100ULL, .mesh_read = &s_mesh);
-    s_keys[0].timeline = REDDO2D_TIMELINE_DEFORM;
-    const size_t keyed = EMBED_CALL(reddo2d_mesh_place.mesh_room, Reddo2dMeshPlaceCfg, .skeleton_read = &s_skeleton,
-                                    .length = 100ULL, .mesh_read = &s_mesh);
-    s_mesh.renewed = 1u;
-    const size_t renewed = EMBED_CALL(reddo2d_mesh_place.mesh_room, Reddo2dMeshPlaceCfg, .skeleton_read = &s_skeleton,
-                                      .length = 100ULL, .mesh_read = &s_mesh);
-    s_mesh.renewed = 0u;
-    cli_check((plain > 100u) && (keyed > plain) && (renewed == plain),
-              "a deform key takes room, and the keys of a new mesh take none");
-    const size_t set = EMBED_CALL(reddo2d_mesh_place.vertices_room, Reddo2dMeshPlaceCfg, .skeleton_read = &s_skeleton,
-                                  .length = 100ULL, .vertices_read = &s_mesh.set);
-    cli_check(set > 100u, "the vertices of a path take room in the text");
-}
-
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -78,8 +58,6 @@ int program_main(int word_count, char **words)
     s_mesh.height = 10.0f;
     s_mesh.triangles = 2u;
     s_mesh.set.vertices = 4u;
-    s_skeleton.keys = s_keys;
-    s_skeleton.count.keys = 2u;
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         s_mesh.set.world[at] = s_world[at];
@@ -91,6 +69,5 @@ int program_main(int word_count, char **words)
     }
     places_checked();
     borders_checked();
-    rooms_checked();
     return cli_on_check();
 }

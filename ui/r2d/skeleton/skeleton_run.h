@@ -7,6 +7,7 @@
 #include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/develop/editor/document.h"
 #include "../../../includes/platform/platform_pool.h"
+#include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 
 typedef struct R2dSkeletonRunCfg R2dSkeletonRunCfg;
@@ -62,6 +63,12 @@ int r2d_skeleton_run_filled(const R2dSkeletonRunCfg *args);
 // Rename of the `nodes` nodes at `nodes_read` to the names at `names_read`, with the options `options`, onto the run
 // `run`. The run gives the lines that can have an old name. 1, or 0 for no change
 int r2d_skeleton_run_renamed(const R2dSkeletonRunCfg *args);
+// The edit `edit` with the values `values_read`, onto the run `run`. The run gives the lines that the edit asks for,
+// and each record keeps its line. The cursor takes the line that the edit gives. 1, or 0 for no change
+int r2d_skeleton_run_edited(const R2dSkeletonRunCfg *args);
+// The lines from `line` to `last` of the run `run` in a temporary cell of its owner, which the caller gives back. A 0
+// ends the text, and its bytes go into `length_out`. NULL where a line does not read or the pool has no room
+char *r2d_skeleton_run_taken(const R2dSkeletonRunCfg *args);
 // The pieces of the run `run` begun with none, for the edit that makes the run. `way` is what they do, one of
 // REDDO2D_PIECES_*. Then the pieces given back
 PlatformArray *r2d_skeleton_run_pieced(const R2dSkeletonRunCfg *args);
@@ -83,7 +90,10 @@ struct R2dSkeletonRunCfg
     const unsigned int *places_read;
     size_t bytes;
     unsigned int line;
+    unsigned int last;
     unsigned int way;
+    int (*edit)(const Reddo2dEditCfg *args);
+    const Reddo2dEditCfg *values_read;
     PlatformText *text_out;
     int made;
     const Reddo2dSkeleton *skeleton_read;
@@ -101,17 +111,21 @@ typedef struct
     void (*made)(const R2dSkeletonRunCfg *args);
     int (*filled)(const R2dSkeletonRunCfg *args);
     int (*renamed)(const R2dSkeletonRunCfg *args);
+    int (*edited)(const R2dSkeletonRunCfg *args);
+    char *(*taken)(const R2dSkeletonRunCfg *args);
     PlatformArray *(*pieced)(const R2dSkeletonRunCfg *args);
     void (*ended)(const R2dSkeletonRunCfg *args);
     unsigned long long (*end)(const R2dSkeletonRunCfg *args);
     char *(*spliced)(const R2dSkeletonRunCfg *args);
 } R2dSkeletonRunNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, filled, renamed, pieced, ended, end, spliced);
+EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, filled, renamed, edited, taken, pieced, ended, end, spliced);
 EMBED_TABLE_STORAGE R2dSkeletonRunNs r2d_skeleton_run EMBED_UNUSED = {
     .read = r2d_skeleton_run_read,
     .made = r2d_skeleton_run_made,
     .filled = r2d_skeleton_run_filled,
     .renamed = r2d_skeleton_run_renamed,
+    .edited = r2d_skeleton_run_edited,
+    .taken = r2d_skeleton_run_taken,
     .pieced = r2d_skeleton_run_pieced,
     .ended = r2d_skeleton_run_ended,
     .end = r2d_skeleton_run_end,

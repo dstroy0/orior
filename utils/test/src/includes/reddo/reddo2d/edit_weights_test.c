@@ -9,6 +9,7 @@
 #include "../../../../../../includes/reddo/reddo2d/edit_weights_tool.h"
 #include "../../../../../../includes/reddo/reddo2d/statement.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -434,6 +435,18 @@ static int written(void)
     (void)mmgr_line_put_n(&all, s_change, out.at);
     (void)mmgr_line_put_n(&all, s_text + to, (size_t)s_length - to);
     (void)mmgr_line_finish(&all);
+    pieces_carried(reddo2d_edit_mesh.written,
+                   &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
+                                     .pose_read = &s_pose,
+                                     .text = s_text,
+                                     .length = s_length,
+                                     .attachment = 0u,
+                                     .mesh_read = &s_mesh_made,
+                                     .mesh_from_read = &s_mesh,
+                                     .image_width = 20.0f,
+                                     .image_height = 4.0f,
+                                     .owner = g_view_owner},
+                   s_whole);
     s_length = length_of(s_whole);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_whole, .bytes = (size_t)s_length + 1u);
     return begun(s_text, s_length, 1);
@@ -550,5 +563,6 @@ int program_main(int word_count, char **words)
     text_checked();
     s_place = 0.0f;
     tool_checked();
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no change needs a read of the whole text");
     return cli_on_check();
 }
