@@ -60,7 +60,9 @@ void skeleton_step_row_sets_read(const SkeletonStepCfg *args)
         nodes.nodes[0] = args->state->row_sets->node;
         nodes.count = 1u;
     }
-    skeleton_text_used(&(SkeletonTextCfg){.key = args->state->editor->key, .use = args->use, .context = &nodes});
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->state->editor->key,
+                                          .use = skeleton_text_use,
+                                          .context = &(SkeletonTextUse){args->used, args->used_call, &nodes}});
     if (nodes.nodes != NULL)
     {
         g_platform_guard->buf_release(nodes.nodes, g_skeleton_owner);

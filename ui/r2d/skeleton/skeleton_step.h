@@ -68,6 +68,8 @@ typedef struct
     unsigned int vertex;
     unsigned int lead;
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);
+    void (*used)(const void *call, const Reddo2dSkeleton *skeleton, void *context);
+    const void *used_call;
     R2dSkeletonChangeOrder *ordered;
     int way;
     int ranges;

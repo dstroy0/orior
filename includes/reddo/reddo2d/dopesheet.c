@@ -246,7 +246,7 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
             EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = key->time, .fps = skeleton->fps),
             place,
             0u};
-        const int kept = (args->key_kept == NULL) || args->key_kept(skeleton, key);
+        const int kept = (args->key_kept == NULL) || args->key_kept(args->kept_context, skeleton, key);
         // a key that shows adds 1, and another adds 0
         count += (unsigned int)(kept != 0);
     }

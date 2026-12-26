@@ -230,7 +230,8 @@ R2dSkeletonCurvesCount r2d_skeleton_curves_made(const R2dSkeletonCurvesCfg *args
                          .animation = args->animation, .ranks_read = args->ranks_read, .expanded = args->places,
                          .expansions = args->places_count, .rows_out = rows, .rows_room = args->sheet_rows,
                          .keys_out = sheet_keys, .keys_room = args->sheet_keys, .rows_count_out = &rows_count,
-                         .keys_count_out = &keys_count, .owner = args->owner, .key_kept = args->key_kept);
+                         .keys_count_out = &keys_count, .owner = args->owner, .key_kept = args->key_kept,
+                         .kept_context = args->kept_context);
         const GraphCurve curve = {args, NULL, sheet_keys, keys, points, &count};
         graph_rows_put(&curve, rows, rows_count);
     }

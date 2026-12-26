@@ -107,8 +107,9 @@ struct R2dSkeletonCurvesCfg
     unsigned int places_count;
     const unsigned int *ranks_read;
     R2dSkeletonFilter filter;
-    // 1 where the Dopesheet keeps the key `key`, NULL to keep each key (dopesheet.h)
-    int (*key_kept)(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
+    // 1 where the Dopesheet keeps the key `key`, NULL to keep each key. `kept_context` goes to it first (dopesheet.h)
+    int (*key_kept)(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
+    const void *kept_context;
     // the most rows and keys of the Dopesheet that the curves come from
     unsigned int sheet_rows;
     unsigned int sheet_keys;
