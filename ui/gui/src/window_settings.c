@@ -133,7 +133,7 @@ unsigned int window_tool_named(const GuiWindowCtx *args)
 
 void window_hints_want(const GuiWindowCtx *args)
 {
-    const WindowWindow *const window = args->window;
+    const WindowWindow *const window = args->window_read;
     servers_panels_hints_want(&(ServersPanelsCfg){.hints = (window->type_hints ? HINTS_TYPES : 0u) |
                                                            (window->parameter_hints ? HINTS_PARAMETERS : 0u)});
 }

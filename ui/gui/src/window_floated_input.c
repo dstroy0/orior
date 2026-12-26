@@ -23,7 +23,7 @@ static void window_floated_layout(const GuiWindowCtx *args)
     EMBED_CALL(gui_floated.layout, GuiFloatedCfg, .part = 1);
     if (window_floated_terminal())
     {
-        EMBED_CALL(window_own.terminal, GuiWindowCtx);
+        EMBED_CALL(window_own_terminal, GuiWindowCtx);
     }
 }
 
@@ -31,7 +31,7 @@ static void window_floated_layout(const GuiWindowCtx *args)
 static void window_floated_set(const GuiWindowCtx *args)
 {
     EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = args->at);
-    window_own.panes_follow();
+    window_own_panes_follow();
 }
 
 void window_floated_resize(const GuiWindowWidthCfg *args)
@@ -65,7 +65,7 @@ EMBED_INLINE void window_floated_terminal_pointed(const GuiWindowCtx *args)
     const TerminalTabsPressCfg pointed = {TERMINAL_HIT_PANE, view, row, column, 1u, 0, args->on};
     if (terminal_tabs_pointer(&pointed))
     {
-        EMBED_CALL(window_own.terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
     }
 }
 
@@ -108,7 +108,7 @@ EMBED_INLINE void window_floated_terminal_press(const GuiWindowCtx *args)
     terminal_tabs_press(&pressed);
     (void)terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = terminal_hit, .index = hit.index});
     EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = (hit.hit == GUI_HIT_TERMINAL) ? (hit.index + 1u) : 0u);
-    EMBED_CALL(window_own.terminal, GuiWindowCtx);
+    EMBED_CALL(window_own_terminal, GuiWindowCtx);
 }
 
 // A press of the left button: on the close mark the tool goes back to the main window. On the pane's head it runs the
@@ -158,7 +158,7 @@ static void window_floated_press(const InputHandlerCfg *args)
     if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = row, .frame = frame, .pane_number = pane_number,
                    .x = args->input->x, .y = args->input->y, .root = command_line_root(), .open_out = &open))
     {
-        EMBED_CALL(window_own.pane_opened, GuiWindowCtx, .open = &open);
+        EMBED_CALL(window_own_pane_opened, GuiWindowCtx, .open = &open);
     }
 }
 
@@ -171,7 +171,7 @@ static void window_floated_wheel(const InputHandlerCfg *args)
                     .y = args->input->y, .index = &view) == GUI_HIT_TERMINAL))
     {
         terminal_tabs_wheel(&(TerminalTabsCfg){.view = view, .notches = args->input->rows});
-        EMBED_CALL(window_own.terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
         return;
     }
     if (EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = window_floated_table(),
@@ -189,14 +189,14 @@ static void window_floated_key(const InputHandlerCfg *args)
     const int terminal = window_floated_terminal();
     if (terminal && terminal_tabs_key(&(TerminalTabsCfg){.name = args->input->name, .command_out = &terminal_command}))
     {
-        EMBED_CALL(window_own.terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
         return;
     }
     // a key of a command of the panel's menu runs that command as the window runs any command
     if (terminal_command != NULL)
     {
-        (void)EMBED_CALL(window_own.command_run, GuiWindowCtx, .name = terminal_command);
-        EMBED_CALL(window_own.terminal_take, GuiWindowCtx);
+        (void)EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = terminal_command);
+        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
         return;
     }
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = window_floated_table(),
@@ -213,7 +213,7 @@ static void window_floated_text(const InputHandlerCfg *args)
     if (window_floated_terminal() &&
         terminal_tabs_text(&(TerminalTabsCfg){.bytes = args->input->text, .length = args->input->size}))
     {
-        EMBED_CALL(window_own.terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
         return;
     }
     if (EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = window_floated_table(),
@@ -267,7 +267,7 @@ EMBED_INLINE void window_floated_part_answered(const GuiWindowCtx *args)
 {
     if ((args->at == WORK_CURSOR) || (args->at == WORK_EDITED))
     {
-        EMBED_CALL(window_own.view_take, GuiWindowCtx, .edited = args->at == WORK_EDITED);
+        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = args->at == WORK_EDITED);
     }
     gui_redraw.owe();
     gui_floated.owe();
@@ -297,11 +297,11 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
     if (target == CLI_PREVIEW_OPEN_FILE)
     {
         const Position place = {open.line, 0ULL};
-        EMBED_CALL(window_own.file_open, GuiWindowCtx, .name = open.path, .place = open.placed ? &place : NULL);
+        EMBED_CALL(window_own_file_open, GuiWindowCtx, .name = open.path, .place = open.placed ? &place : NULL);
     }
     else if (target == CLI_PREVIEW_OPEN_PLACE)
     {
-        EMBED_CALL(window_own.view_take, GuiWindowCtx, .edited = 0);
+        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0);
     }
     gui_redraw.owe();
     gui_floated.owe();
@@ -390,7 +390,7 @@ static void window_floated_part_wheel(const InputHandlerCfg *args)
     }
     if (EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &gui_floated.state()->frame, .rows = args->input->rows))
     {
-        EMBED_CALL(window_own.view_take, GuiWindowCtx, .edited = 0);
+        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0);
         gui_floated.owe();
     }
 }
@@ -408,7 +408,7 @@ static void window_floated_part_key(const InputHandlerCfg *args)
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .at = (unsigned int)answer);
         return;
     }
-    EMBED_CALL(window_own.key, InputHandlerCfg, .input = args->input);
+    EMBED_CALL(window_own_key, InputHandlerCfg, .input = args->input);
 }
 
 // the view takes its typed text, and text that it passes goes on to the main window
@@ -425,7 +425,7 @@ static void window_floated_part_text(const InputHandlerCfg *args)
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .at = (unsigned int)answer);
         return;
     }
-    EMBED_CALL(window_own.text, InputHandlerCfg, .input = args->input);
+    EMBED_CALL(window_own_text, InputHandlerCfg, .input = args->input);
 }
 
 // the pointer gone off the window: the close mark dims
