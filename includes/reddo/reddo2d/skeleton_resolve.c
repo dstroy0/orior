@@ -26,10 +26,7 @@ static unsigned int skeleton_place(const Reddo2dSkeleton *skeleton, const char *
     return EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
 }
 
-// The place of the thing of the kind `kind` that the longest front of `name` names, REDDO2D_NONE where none. The front
-// ends before a dot, and `cut_out` takes the length of the front
-static unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kind,
-                                   unsigned int *cut_out)
+unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kind, unsigned int *cut_out)
 {
     char front[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = front, .src = name, .bytes = REDDO2D_CHAIN_BYTES);

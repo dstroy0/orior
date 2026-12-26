@@ -288,9 +288,23 @@ static void run_checked(void)
                              .from = {4ULL, 0ULL},
                              .to = {4ULL, 0ULL},
                              .drag = VIEW_DRAG_NONE};
-    cli_check(skeleton_text_replaced(key, &named) && view_holds(key, "bone c\nanimation") &&
+    cli_check(skeleton_text_replaced(key, &named) && view_holds(key, "bone c\nanimation") && kept_stands(key) &&
+                  (skeleton_text_kept(key)->count.bones == 3u),
+              "a write of a new bone puts its record in, and no read comes");
+    const ViewInput gone = {
+        .type = VIEW_REPLACE, .text = "", .from = {4ULL, 0ULL}, .to = {5ULL, 0ULL}, .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(key, &gone) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key) &&
+                  (skeleton_text_kept(key)->count.bones == 2u),
+              "a write that takes the line of a bone out takes its record out");
+    const ViewInput headed = {.type = VIEW_REPLACE,
+                              .text = "fps 12\n",
+                              .length = 7ULL,
+                              .from = {4ULL, 0ULL},
+                              .to = {4ULL, 0ULL},
+                              .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(key, &headed) && view_holds(key, "fps 12\nanimation") &&
                   (skeleton_text_kept(key) == NULL),
-              "after a write of a new bone the next use reads the text");
+              "after a write of a line with no record of its own the next use reads the text");
     view_ended(key);
 }
 

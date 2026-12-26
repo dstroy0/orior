@@ -13,6 +13,8 @@
 
 // the bytes of the cell past the tables that their alignment can take, and with no more of them the tables get no room
 #define TEXT_SPARE 256u
+// the new bones, `slot` records, constraints, events and tags of each kind that the tables take before the next read
+#define TEXT_RECORDS 16u
 
 // The skeleton that r2d keeps: its cell with the room of it, and the serial of its text. `reads` is 1 where that text
 // reads as a skeleton. `uses` counts the uses that go on, and no read writes into the cell while one does. `more` has
@@ -49,6 +51,12 @@ static int text_room_taken(size_t bytes)
     return s_kept.cell != NULL;
 }
 
+// the records of a table with room for TEXT_RECORDS new ones, and with no more than `most`
+static unsigned int text_records_more(unsigned int count, unsigned int most)
+{
+    return ((most - count) > TEXT_RECORDS) ? (count + TEXT_RECORDS) : most;
+}
+
 // the `length` bytes at `text` read into the skeleton that r2d keeps: 1, or 0 where they do not read
 static int text_kept_read(const char *text, unsigned long long length)
 {
@@ -63,6 +71,12 @@ static int text_kept_read(const char *text, unsigned long long length)
     counts.keys += s_kept.more.keys;
     counts.numbers += s_kept.more.numbers;
     counts.strings += s_kept.more.strings;
+    counts.bones = text_records_more(counts.bones, REDDO2D_BONES);
+    counts.slots = text_records_more(counts.slots, REDDO2D_SLOTS);
+    counts.constraints = text_records_more(counts.constraints, REDDO2D_CONSTRAINTS);
+    counts.events = text_records_more(counts.events, REDDO2D_EVENTS);
+    counts.tags = text_records_more(counts.tags, REDDO2D_ANIMATIONS);
+    counts.names = counts.bones + counts.slots + counts.skins + counts.constraints + counts.events + counts.animations;
     // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
     const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
     if (!text_room_taken(bytes))
@@ -198,7 +212,10 @@ int skeleton_text_replaced(const char *key, const ViewInput *input)
     }
     // the line that the replace ends in goes out too, but where the replace ends at its start
     const unsigned long long lines = (input->to.line - input->from.line) + ((input->to.col != 0ULL) ? 1ULL : 0ULL);
-    if ((kept != NULL) && (input->from.col == 0ULL) && (lines != 0ULL) && (input->length < REDDO2D_FILE_BYTES) &&
+    // the text ends its last line where the replace ends at the start of one
+    const int whole = (input->length == 0ULL) || (input->text[input->length - 1ULL] == '\n');
+    if ((kept != NULL) && (input->from.col == 0ULL) && (whole == (input->to.col == 0ULL)) &&
+        (input->length < REDDO2D_FILE_BYTES) &&
         // the lines and the bytes of a text under REDDO2D_FILE_BYTES fit an unsigned int. The lines of a skeleton count
         // from 1, and those of a view from 0
         (EMBED_CALL(reddo2d_skeleton.put, Reddo2dSkeletonCfg, .skeleton = kept,

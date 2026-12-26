@@ -115,6 +115,10 @@ unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigned int t
 // The string of a record put into the table of strings of `skeleton`, from its place `at` in the text `text`, with its
 // new place in `at`. A place of 0 is no text. 1, or 0 where the table has no room (skeleton.c)
 int skeleton_string_put(Reddo2dSkeleton *skeleton, const char *text, unsigned int *at, unsigned int length);
+// The place of the thing of the kind `kind` that the longest front of `name` names, REDDO2D_NONE where none. The front
+// ends before a dot, and `cut_out` takes the length of the front (skeleton_resolve.c)
+unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kind,
+                            unsigned int *cut_out);
 // The records of a run of lines resolved against the names of `skeleton`. That is each bone, `slot` and constraint of
 // its tables, which have those of the run alone. The answer is REDDO2D_READ, or a refusal (skeleton_resolve.c)
 unsigned int skeleton_run_resolved(Reddo2dSkeleton *skeleton, const char *text);

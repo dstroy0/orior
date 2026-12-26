@@ -525,8 +525,9 @@ unsigned int reddo2d_skeleton_keyed(const Reddo2dSkeletonCfg *args);
 // lines that go out leave their tables, and those of the lines that come in take their places. The answer is
 // REDDO2D_READ. Else the tables stay as they were, and the caller reads the whole text again.
 //
-// The run takes bones, `slot` records, constraints, events and tags, each line with one of them. Each record that comes
-// in has the kind and the name of the one that goes out in its place (skeleton_put.c)
+// The run takes bones, `slot` records, constraints, events and tags, each line with one of them. A
+// record can come new, go, or change its name. The run is no read where another record holds one that goes, or where
+// the records that stay change their order (skeleton_put.c)
 unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args);
 // The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);

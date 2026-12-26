@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_put_test.c: the check of a run of lines put into the tables of a skeleton. Each round gives new values at
 // random to some lines of a text, and puts those lines into the skeleton in memory. That skeleton then equals a fresh
-// read of the whole text. A run that the tables do not take leaves them as they were
+// read of the whole text. More rounds put in records that come new, go, or change their names. A run that the tables do
+// not take leaves them as they were
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../ui/cli/cli_check.h"
@@ -16,6 +17,10 @@
 // the lines of the records of the text, from 1, and the count of them
 #define CHECK_FIRST 3u
 #define CHECK_RECORDS 12u
+// the rounds that change the records themselves, the records that can come new, and the room for them
+#define CHECK_CHANGES 20000u
+#define CHECK_OTHERS 20u
+#define CHECK_MORE 1024u
 
 typedef struct
 {
@@ -52,6 +57,13 @@ static int text_read(CheckText *held, unsigned int more)
     }
     counts.links += more;
     counts.strings += more;
+    const unsigned int records = (more != 0u) ? CHECK_RECORDS : 0u;
+    counts.bones += records;
+    counts.slots += records;
+    counts.constraints += records;
+    counts.events += records;
+    counts.tags += records;
+    counts.names += 4u * records;
     if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(held->cell))
     {
         return 0;
@@ -97,6 +109,10 @@ static int skeleton_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *othe
                bytes_same(one->links, other->links, one->count.links * sizeof(unsigned int)) &&
                bytes_same(one->skins, other->skins, one->count.skins * sizeof(Reddo2dSkin)) &&
                bytes_same(one->attachments, other->attachments, one->count.attachments * sizeof(Reddo2dAttachment)) &&
+               (one->count.shapes == other->count.shapes) &&
+               bytes_same(one->shapes, other->shapes, one->count.shapes * sizeof(Reddo2dShape)) &&
+               (one->count.names == other->count.names) &&
+               bytes_same(one->animations, other->animations, one->count.animations * sizeof(Reddo2dAnimation)) &&
                bytes_same(one->tags, other->tags, one->count.tags * sizeof(Reddo2dTag)) &&
                bytes_same(one->names, other->names, one->count.names * sizeof(Reddo2dNameKey)) &&
                bytes_same(one->keys, other->keys, one->count.keys * sizeof(Reddo2dKey));
@@ -253,6 +269,97 @@ static void rounds_checked(void)
               "a run is put in until the links or the strings have no room");
 }
 
+// A record at random onto `out` that can come new. Some of the names lie between a name and those below it.
+// Some take a part of the chain of a key or of an attachment. Some statements have a name that the skeleton can lack
+static void other_put(VerbaLinea *out)
+{
+    static const char *const s_records[CHECK_OTHERS] = {
+        "bone root.arm.mid x 2",
+        "bone root.arm.hand",
+        "bone root.wing rotation 5",
+        "bone root.wing.tip x 1",
+        "bone other",
+        "bone root.arm.rotate",
+        "bone root.leg.boot",
+        "slot root.wing.feather",
+        "slot root.arm.sleeve color 10203040",
+        "slot root.body.shape",
+        "slot root.leg.boot",
+        "ik root.arm.pull bones root.arm target root",
+        "ik root.wing.pull bones root.wing root.wing.tip target other",
+        "transform root.arm.hold bones root.leg root.arm target root mixX 0.5",
+        "event hop string \"a b\"",
+        "event jump int 3",
+        "tag run from 0 to 3",
+        "tag loop from 1 to 4",
+        "; a word",
+        "fps 12"};
+    mmgr_line_put(out, s_records[random_below(CHECK_OTHERS)]);
+    mmgr_line_ch(out, '\n');
+}
+
+// Rounds of runs that change the records themselves. The text of a round stays where the whole text reads, and the next
+// round goes on from it
+static void records_checked(void)
+{
+    text_begun();
+    cli_check(text_read(&s_live, CHECK_MORE), "the text of the records reads");
+    unsigned int records = CHECK_RECORDS;
+    unsigned int put = 0u;
+    unsigned int read = 0u;
+    unsigned int wrong = 0u;
+    unsigned int apart = 0u;
+    for (unsigned int round = 0u; round < CHECK_CHANGES; round += 1u)
+    {
+        char run[1024];
+        const unsigned int first = random_below(records + 1u);
+        const unsigned int rest = records - first;
+        const unsigned int gone = random_below((rest < 2u) ? (rest + 1u) : 3u);
+        const unsigned int come = random_below(3u);
+        VerbaLinea out = mmgr_line_over(run, sizeof(run));
+        for (unsigned int at = 0u; at < come; at += 1u)
+        {
+            if (random_below(3u) == 0u)
+            {
+                record_put(&out, random_below(CHECK_RECORDS));
+            }
+            else
+            {
+                other_put(&out);
+            }
+        }
+        // the run is below its room
+        const unsigned int length = (unsigned int)out.at;
+        text_replaced(CHECK_FIRST + first, gone, run, length);
+        const int reads = text_read(&s_fresh, 0u);
+        const unsigned int answer = run_put(CHECK_FIRST + first, gone, run, length);
+        wrong += (!reads && (answer == REDDO2D_READ)) ? 1u : 0u;
+        if (reads)
+        {
+            s_live.length = s_fresh.length;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_live.text, .src = s_fresh.text, .bytes = s_fresh.length);
+            records = (records - gone) + come;
+            read += 1u;
+            put += (answer == REDDO2D_READ) ? 1u : 0u;
+        }
+        else
+        {
+            // the text stays, and the fresh skeleton is that of the text again
+            s_fresh.length = s_live.length;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_fresh.text, .src = s_live.text, .bytes = s_live.length);
+            (void)text_read(&s_fresh, 0u);
+        }
+        if ((reads && (answer != REDDO2D_READ)) || (!reads && (answer == REDDO2D_READ)))
+        {
+            (void)text_read(&s_live, CHECK_MORE);
+        }
+        apart += skeleton_same(&s_live.skeleton, &s_fresh.skeleton) ? 0u : 1u;
+    }
+    cli_check(wrong == 0u, "a run that makes a text that does not read is refused");
+    cli_check(apart == 0u, "the skeleton with new, gone and renamed records is that of a fresh read");
+    cli_check((read > (CHECK_CHANGES / 8u)) && (put > ((read * 3u) / 4u)), "most runs of records are put in");
+}
+
 // a run that the tables do not take: the answer says so, and the tables stay as they were
 static int refused(unsigned int line, unsigned int count, const char *text)
 {
@@ -266,10 +373,12 @@ static void refusals_checked(void)
     s_fresh.length = s_live.length;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_fresh.text, .src = s_live.text, .bytes = s_live.length);
     cli_check(text_read(&s_live, 64u) && text_read(&s_fresh, 0u), "the text of the refusals reads");
-    cli_check(refused(4u, 1u, "bone root.wing x 1\n"), "a new name is no change of values");
-    cli_check(refused(4u, 1u, "bone root.arm x 1\nbone root.arm.b x 1\n"), "a new line is none");
+    cli_check(refused(4u, 1u, "bone root.wing x 1\n"), "a name that others hold does not go");
+    cli_check(refused(5u, 0u, "bone root.arm.rotate x 1\n"), "a name that ends with the word of a timeline is none");
+    cli_check(refused(5u, 0u, "slot root.body.shape\n"), "a name that takes the name of an attachment is none");
+    cli_check(refused(17u, 0u, "bone root.wing\n"), "a new line inside of a skin is none");
     cli_check(refused(4u, 1u, "bone root.arm x 1\n; a word\n"), "a line of words after a record is none");
-    cli_check(refused(4u, 1u, ""), "a line that goes is none");
+    cli_check(refused(4u, 1u, ""), "a line that others hold does not go");
     cli_check(refused(4u, 1u, "bone root.arm x one\n"), "a statement that does not read is none");
     cli_check(refused(10u, 1u, "ik root.arm.reach bones root.arm target root.none\n"),
               "a target that the skeleton has not is none");
@@ -283,6 +392,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     rounds_checked();
+    records_checked();
     refusals_checked();
     return cli_on_check();
 }
