@@ -34,4 +34,20 @@ int skeleton_make_graph_stored(const SkeletonMakeCfg *args);
 // Swap of the Graph pressed: the store and the animation change places. 1 where the text changed
 int skeleton_make_graph_swapped(const SkeletonMakeCfg *args);
 
+// the drag of a row of the foot to the row `row_place` of `args`. 1 where a drag holds
+int skeleton_make_rows_dragged(const SkeletonMakeCfg *own, const R2dSkeletonEditorCfg *args);
+
+// the most bones that Split can make of the selected bone, found again
+void skeleton_make_split_most(const SkeletonMakeCfg *own);
+// Split of the selected bone put into the text of the view `key` of `args`. The answer is the line of the first new
+// bone, 0 for none
+unsigned int skeleton_make_split_put(const SkeletonMakeCfg *own, const R2dSkeletonEditorCfg *args);
+// the end of a drag of Edit Mesh, which writes the edge that the drag made
+void skeleton_make_mesh_released(const SkeletonMakeCfg *own);
+
+// The picked attachment moved under the row `at` of `args`, a bone or a `slot`. The answer is its new line, 0 for none
+unsigned int skeleton_make_parent_attachment_put(const SkeletonMakeCfg *own, const R2dSkeletonEditorCfg *args);
+// the selection moved under the row `at` of `args`, for each kind that Set Parent takes. The answer is the same
+unsigned int skeleton_make_parent_put(const SkeletonMakeCfg *own, const R2dSkeletonEditorCfg *args);
+
 #endif

@@ -300,3 +300,39 @@ int skeleton_make_graph_swapped(const SkeletonMakeCfg *args)
     job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
     return 1;
 }
+
+int skeleton_make_rows_dragged(const SkeletonMakeCfg *own, const R2dSkeletonEditorCfg *args)
+{
+    if (own->owns->row_sets->held == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    const unsigned int foot = skeleton_read_foot(&(SkeletonReadCfg){.state = own->state});
+    const R2dSkeletonFootRowCfg rows = skeleton_read_foot_rows(&(SkeletonReadCfg){.state = own->state});
+    const R2dSkeletonFootBones bones = r2d_skeleton_foot_row.bones(&rows);
+    unsigned int from = 0u;
+    while ((from < bones.count) && (bones.nodes[from] != own->owns->row_sets->held))
+    {
+        from += 1u;
+    }
+    if (from >= bones.count)
+    {
+        return 1;
+    }
+    // a place in the view is a few hundred rows from the first one, and a place over the names is the first row
+    const float place = arith_max_f32((float)bones.first + arith_floor_f32(args->row_place), 0.0f);
+    const unsigned int to = EMBED_CALL(r2d_skeleton_row_set.landed, R2dSkeletonRowSetCfg, .nodes_count = bones.count,
+                                       .starts_read = bones.starts, .from = from, .row = (unsigned int)place);
+    if (to != from)
+    {
+        R2dSkeletonRowSet *const shown = &own->owns->row_sets->shown[foot];
+        EMBED_CALL(r2d_skeleton_row_set.moved, R2dSkeletonRowSetCfg, .rows_read = own->state->tree->tree,
+                   .tree_places_read = own->state->tree->tree_places, .rows = own->state->tree->rows,
+                   .nodes_read = bones.nodes, .nodes_count = bones.count, .from = from, .to = to, .set = shown);
+        // with no lock, the rows follow the selection, and thus the selection takes the order too
+        own->owns->row_sets->chosen = own->state->graph->locked[foot] ? own->owns->row_sets->chosen : *shown;
+        own->owns->row_sets->held_moved = 1;
+        job_ring_run(own->state->jobs->ring, own->state->jobs->foot_read, NULL);
+    }
+    return 1;
+}

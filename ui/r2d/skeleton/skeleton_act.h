@@ -61,6 +61,7 @@ typedef struct
     unsigned int *count_out;
     int (*change_out)(const Reddo2dEditCfg *args);
     int (*changed_out)(const void *call, const Reddo2dEditCfg *edits);
+    void (*used)(const void *call, const Reddo2dSkeleton *skeleton, void *context);
     const void *call;
     const Reddo2dEditCfg *args_read;
     const EachTextLengthCfg *args_each_text_length_cfg;

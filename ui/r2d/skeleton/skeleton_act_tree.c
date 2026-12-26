@@ -126,8 +126,12 @@ int skeleton_act_link_nodes_written(const SkeletonActCfg *args)
 unsigned int skeleton_act_attachment_parent_put(const SkeletonActCfg *args)
 {
     args->read_out->run = (R2dSkeletonRun){.drag = args->joins ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
-    skeleton_text_used(
-        &(SkeletonTextCfg){.key = args->key, .use = args->use, .context = args->read_out, .run = &args->read_out->run});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->key,
+        .use = (args->used != NULL) ? skeleton_text_use : args->use,
+        .context = (args->used != NULL) ? (void *)&(SkeletonTextUse){args->used, args->call, args->read_out}
+                                        : (void *)args->read_out,
+        .run = &args->read_out->run});
     return skeleton_read_run_put(
         &(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &args->read_out->run});
 }

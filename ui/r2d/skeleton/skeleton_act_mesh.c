@@ -121,6 +121,8 @@ int skeleton_act_mesh_changed(const SkeletonActCfg *args)
                                                                                .key = editor->key,
                                                                                .line = row->line,
                                                                                .change_out = args->change_out,
+                                                                               .changed_out = args->changed_out,
+                                                                               .call = args->call,
                                                                                .args_read = args->args_read,
                                                                                .drag = args->drag});
     if (line == 0u)

@@ -15,7 +15,8 @@ typedef struct
 } SkeletonSkinsJob;
 
 // The ring, and the jobs with no context. `tree_read` reads the rows of the tree again, and `tree_followed` reads them
-// only where the text changed. `frame_read` reads the frame on show, and `sheet_read` the rows at the foot.
+// only where the text changed. `frame_read` reads the frame on show, and `sheet_read` the rows of the
+// Dopesheet. `foot_read` reads the rows of the view at the foot, the Dopesheet or the Graph.
 //
 // `selection_sorted` puts the selected keys in order. `changes_cleared` takes away the changes that no key holds, and
 // `changes_followed` makes their pose again. Last are the pick of a row and that of an
@@ -28,6 +29,7 @@ typedef struct
     void (*tree_followed)(void *context);
     void (*frame_read)(void *context);
     void (*sheet_read)(void *context);
+    void (*foot_read)(void *context);
     void (*selection_sorted)(void *context);
     void (*changes_cleared)(void *context);
     void (*changes_followed)(void *context);

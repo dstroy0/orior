@@ -1766,6 +1766,7 @@ typedef struct
 // a module that only reads gets none
 typedef struct
 {
+    Reddo2dEditMesh *mesh_step;
     GraphStore *graph_store;
     R2dSkeletonTakeKept *adjust_kept;
     SkeletonBone *bone;
