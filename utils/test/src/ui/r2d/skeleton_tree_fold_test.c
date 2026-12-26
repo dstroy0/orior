@@ -160,6 +160,40 @@ static void turns_checked(void)
     cli_check(r2d_skeleton_tree_fold.place(&turn) == 2u, "another row has the place of the next one");
 }
 
+static void ranges_checked(void)
+{
+    static const R2dSkeletonTreeRow s_line[5] = {{.kind = REDDO2D_TREE_BONE},
+                                                 {.kind = REDDO2D_TREE_BONE},
+                                                 {.kind = REDDO2D_TREE_GROUP},
+                                                 {.kind = REDDO2D_TREE_BONE},
+                                                 {.kind = REDDO2D_TREE_BONE}};
+    static const unsigned int s_numbers[5] = {0u, 1u, 0u, 2u, 3u};
+    static const unsigned int s_shown[4] = {0u, 2u, 3u, 4u};
+    unsigned int nodes[6] = {0u};
+    R2dSkeletonTreeFoldCfg range = {.rows_read = s_line,
+                                    .places_read = s_numbers,
+                                    .count = 5u,
+                                    .seen_read = s_shown,
+                                    .seen = 4u,
+                                    .from = 0u,
+                                    .at = 3u,
+                                    .nodes_out = nodes};
+    cli_check((r2d_skeleton_tree_fold.ranged(&range) == 3u) &&
+                  (nodes[0] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u)) &&
+                  (nodes[2] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u)),
+              "a range has the nodes on show between its two rows, and no group");
+    range.from = 3u;
+    range.at = 0u;
+    cli_check((r2d_skeleton_tree_fold.ranged(&range) == 3u) &&
+                  (nodes[0] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u)),
+              "a range goes up the rows too");
+    range.from = 1u;
+    cli_check((r2d_skeleton_tree_fold.ranged(&range) == 2u) &&
+                  (nodes[0] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u)) &&
+                  (nodes[1] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u)),
+              "a hidden first row stays in the range, and the row after it stays out");
+}
+
 static void dots_checked(void)
 {
     const R2dSkeletonFolds none = {{NULL}, {0u}};
@@ -189,6 +223,7 @@ int program_main(int word_count, char **words)
     states_checked();
     lists_checked();
     turns_checked();
+    ranges_checked();
     dots_checked();
     return cli_on_check();
 }

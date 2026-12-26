@@ -139,6 +139,39 @@ static void numbers_checked(void)
               "a mode that plays takes the seconds of the FPS on show");
 }
 
+static void rows_checked(void)
+{
+    const unsigned long long changed[R2D_SKELETON_DEFORM_WORDS] = {0ULL};
+    const char texts[R2D_SKELETON_SEQUENCE_ROWS][R2D_SKELETON_FIELD_BYTES] = {"", "1-4"};
+    R2dSkeletonSequenceRead read = {.found = 1, .sequence = {.count = 4u}, .keyer = 0u, .keyed = 1};
+    read.amounts[REDDO2D_SEQUENCE_MODE] = (double)REDDO2D_SEQUENCE_ONCE_REVERSE;
+    unsigned int rows[R2D_SKELETON_SEQUENCE_ROWS];
+    R2dSkeletonConstraintShown shown;
+    R2dSkeletonSequenceCfg call = {.read = &read,
+                                   .animates = 1,
+                                   .keys = 1,
+                                   .rows_out = rows,
+                                   .rows_read = rows,
+                                   .texts_read = texts,
+                                   .changed_read = changed,
+                                   .shown_out = &shown};
+    call.count = r2d_skeleton_sequence.rows(&call);
+    r2d_skeleton_sequence.shown(&call);
+    cli_check((shown.rows == R2D_SKELETON_SEQUENCE_ROWS) && (shown.row[0].lit == 1u) && (shown.row[0].locked == 1) &&
+                  (shown.row[1].state == R2D_SKELETON_EDITOR_KEY_KEYED) && (shown.row[1].beside == 1),
+              "animate mode locks the check, and the range has the key button");
+    cli_check((shown.row[2].lit == R2D_SKELETON_CONSTRAINT_CHOICES) && (shown.row[3].lit == 0u) &&
+                  (shown.row[4].beside == 0) && (shown.row[5].beside == 1) && (shown.row[5].locked == 0),
+              "a mode lights its word in its own row alone, and Frame stands beside FPS");
+    cli_check((EMBED_CALL(r2d_skeleton_sequence.moded, R2dSkeletonSequenceCfg, .row = R2D_SKELETON_SEQUENCE_REVERSES,
+                          .word = 1u) == REDDO2D_SEQUENCE_LOOP_REVERSE) &&
+                  (EMBED_CALL(r2d_skeleton_sequence.moded, R2dSkeletonSequenceCfg,
+                              .row = R2D_SKELETON_SEQUENCE_REVERSES, .word = 3u) == REDDO2D_NONE) &&
+                  (EMBED_CALL(r2d_skeleton_sequence.moded, R2dSkeletonSequenceCfg, .row = R2D_SKELETON_SEQUENCE_FPS) ==
+                   REDDO2D_NONE),
+              "a word gives its mode, and a place with no word gives none");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -146,5 +179,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(1u << 26u);
     read_checked();
     numbers_checked();
+    rows_checked();
     return cli_on_check();
 }

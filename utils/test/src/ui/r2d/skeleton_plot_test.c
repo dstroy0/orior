@@ -66,6 +66,12 @@ static void searches_checked(void)
               "a full selection takes no more keys");
     cli_check((PLOT_CALL(lines, .frame = 10.0f, .lines_out = lines) == 2u) && (lines[0] == 101u) && (lines[1] == 103u),
               "the frame on show gives the keys at it");
+    cli_check((PLOT_CALL(all, .at = 2u, .lines_out = lines) == 1u) && (lines[0] == 103u),
+              "a curve gives each of its keys");
+    cli_check(PLOT_CALL(all, .at = 3u, .lines_out = lines) == 4u, "a curve with its dot off gives each key on show");
+    curves_made(8u);
+    cli_check(PLOT_CALL(all, .at = 2u, .lines_out = lines) == 4u, "a curve that is all selected gives each key too");
+    curves_made(0u);
     float found = 0.0f;
     cli_check(PLOT_CALL(near, .at = 1u, .value = 4.0f, .reach = 1.5f, .value_out = &found) && (found == 3.0f),
               "a key of the same curve comes first");
@@ -94,11 +100,34 @@ static void measures_checked(void)
     cli_check((box[0] == -1.0f) && (box[2] == 12.0f) && (box[1] < -1.0f), "a plot with no key shows the animation");
 }
 
+static void views_checked(void)
+{
+    const float held[4] = {0.0f, 0.0f, 10.0f, 4.0f};
+    float box[4] = {0.0f, 0.0f, 10.0f, 4.0f};
+    EMBED_CALL(r2d_skeleton_plot.zoomed, R2dSkeletonPlotCfg, .box_read = box, .box_out = box, .frame = 10.0f,
+               .value = 0.0f, .turns = 1);
+    cli_check((box[2] > 10.99f) && (box[2] < 11.01f) && (box[0] < -0.99f) && (box[0] > -1.01f) && (box[1] == 0.0f),
+              "a turn of the wheel zooms round its place");
+    EMBED_CALL(r2d_skeleton_plot.zoomed, R2dSkeletonPlotCfg, .box_read = held, .box_out = box, .turns = -100000);
+    cli_check(box[2] > 0.0f, "a zoom in leaves some room");
+    const float press[2] = {0.5f, 0.5f};
+    const float place[2] = {0.7f, 0.25f};
+    EMBED_CALL(r2d_skeleton_plot.panned, R2dSkeletonPlotCfg, .box_read = held, .box_out = box, .pressed_read = press,
+               .place_read = place);
+    cli_check((box[0] > -2.01f) && (box[0] < -1.99f) && (box[1] == 1.0f), "a pan moves the box against the pointer");
+    EMBED_CALL(r2d_skeleton_plot.stretched, R2dSkeletonPlotCfg, .box_read = held, .box_out = box, .pressed_read = press,
+               .place_read = place);
+    cli_check((box[2] < 10.0f) && (box[3] > 4.0f) && ((box[0] + (box[2] * 0.5f)) > 4.99f) &&
+                  ((box[0] + (box[2] * 0.5f)) < 5.01f),
+              "a stretch zooms each axis apart and keeps the place of the press");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     searches_checked();
     measures_checked();
+    views_checked();
     return cli_on_check();
 }

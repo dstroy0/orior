@@ -189,3 +189,21 @@ unsigned int r2d_skeleton_tree_find_slotted(const R2dSkeletonTreeFindCfg *args)
     }
     return lead;
 }
+
+unsigned int r2d_skeleton_tree_find_gathered(const R2dSkeletonTreeFindCfg *args)
+{
+    const R2dSkeletonTreeRow *const folder = &args->rows_read[args->at];
+    R2dSkeletonTreeFindCfg each = *args;
+    unsigned int count = 0u;
+    *args->first_out = args->count;
+    for (each.at = args->at + 1u; (each.at < args->count) && (args->rows_read[each.at].depth > folder->depth);
+         each.at += 1u)
+    {
+        const R2dSkeletonTreeRow *const row = &args->rows_read[each.at];
+        const int goes = (row->kind == folder->records) && (args->every || (row->depth == (folder->depth + 1u)));
+        args->nodes_out[count] = r2d_skeleton_tree_find_node(&each);
+        *args->first_out = (goes && (count == 0u)) ? each.at : *args->first_out;
+        count += goes ? 1u : 0u;
+    }
+    return count;
+}

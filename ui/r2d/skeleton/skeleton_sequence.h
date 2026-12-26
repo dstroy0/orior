@@ -7,6 +7,7 @@
 #include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/reddo2d.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
+#include "skeleton_constraint_rule.h"
 #include "skeleton_key_put.h"
 #include "skeleton_run.h"
 
@@ -85,6 +86,15 @@ void r2d_skeleton_sequence_made(const Reddo2dSkeleton *skeleton, void *context);
 // its amounts in `changes_read`
 void r2d_skeleton_sequence_posed(const R2dSkeletonSequenceCfg *args);
 
+// 1 where the row `row` takes no change now. The check and the range belong to setup mode, and the other rows need
+// setup mode or an animation with `keys` at 1
+int r2d_skeleton_sequence_locked(const R2dSkeletonSequenceCfg *args);
+// the mode of the word `word` of the row `row`, one of REDDO2D_SEQUENCE_*, or REDDO2D_NONE for no such word
+unsigned int r2d_skeleton_sequence_moded(const R2dSkeletonSequenceCfg *args);
+// The `count` rows at `rows_read` with their texts at `texts_read`, as the properties of a constraint show them, into
+// `shown_out`. The attachments with a change have their bits in `changed_read`
+void r2d_skeleton_sequence_shown(const R2dSkeletonSequenceCfg *args);
+
 struct R2dSkeletonSequenceCfg
 {
     const Reddo2dSkeleton *skeleton;
@@ -106,6 +116,13 @@ struct R2dSkeletonSequenceCfg
     double *amounts_out;
     Reddo2dSequence *sequence_out;
     Reddo2dPose *pose;
+    int setup;
+    int keys;
+    unsigned int word;
+    const unsigned int *rows_read;
+    const char (*texts_read)[R2D_SKELETON_FIELD_BYTES];
+    unsigned int count;
+    R2dSkeletonConstraintShown *shown_out;
 };
 
 typedef struct
@@ -121,8 +138,12 @@ typedef struct
     int (*path)(const R2dSkeletonSequenceCfg *args);
     void (*amounts)(const R2dSkeletonSequenceCfg *args);
     void (*posed)(const R2dSkeletonSequenceCfg *args);
+    int (*locked)(const R2dSkeletonSequenceCfg *args);
+    unsigned int (*moded)(const R2dSkeletonSequenceCfg *args);
+    void (*shown)(const R2dSkeletonSequenceCfg *args);
 } R2dSkeletonSequenceNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonSequenceNs, images, read, rows, text, fps, number, ended, ranged, path, amounts, posed);
+EMBED_TABLE_LAYOUT(R2dSkeletonSequenceNs, images, read, rows, text, fps, number, ended, ranged, path, amounts, posed,
+                   locked, moded, shown);
 EMBED_TABLE_STORAGE R2dSkeletonSequenceNs r2d_skeleton_sequence EMBED_UNUSED = {
     .images = r2d_skeleton_sequence_images,
     .read = r2d_skeleton_sequence_read,
@@ -135,6 +156,9 @@ EMBED_TABLE_STORAGE R2dSkeletonSequenceNs r2d_skeleton_sequence EMBED_UNUSED = {
     .path = r2d_skeleton_sequence_path,
     .amounts = r2d_skeleton_sequence_amounts,
     .posed = r2d_skeleton_sequence_posed,
+    .locked = r2d_skeleton_sequence_locked,
+    .moded = r2d_skeleton_sequence_moded,
+    .shown = r2d_skeleton_sequence_shown,
 };
 
 #endif

@@ -3,11 +3,17 @@
 // skeleton_plot.c: the searches and the measures of the keys in the plot of the Graph
 #include "skeleton_plot.h"
 
+#include "../../../includes/base/arith/arith.h"
+
 // a frame past each frame of a plot, and the share of the plot that a fit leaves at each side of what it fits
 #define PLOT_PAST 3.0e38f
 #define PLOT_MARGIN 0.1f
 // the distance in frames within which a key stands at a frame
 #define PLOT_NEAR 0.001f
+// the zoom of one turn of the wheel, the most turns that one call takes, and the least room of the plot along an axis
+#define PLOT_ZOOM 1.1f
+#define PLOT_TURNS 64
+#define PLOT_LEAST 0.001f
 
 // The least and the most frame and value that a fit holds, and whether it holds any
 typedef struct
@@ -89,6 +95,29 @@ unsigned int r2d_skeleton_plot_lines(const R2dSkeletonPlotCfg *args)
             args->lines_out[count] = keys[key].line;
             // a key at the frame adds its line, and another key adds nothing
             count += (unsigned int)((apart < PLOT_NEAR) && (apart > -PLOT_NEAR));
+        }
+    }
+    return count;
+}
+
+unsigned int r2d_skeleton_plot_all(const R2dSkeletonPlotCfg *args)
+{
+    const unsigned int own = (args->at < args->rows_count) ? plot_keys(&args->rows[args->at]) : 0u;
+    const int anchored = own != 0u;
+    int whole = 1;
+    for (unsigned int at = 0u; at < own; at += 1u)
+    {
+        whole = whole && (args->keys[args->rows[args->at].first_key + at].selected != 0u);
+    }
+    unsigned int count = 0u;
+    for (unsigned int row = 0u; row < args->rows_count; row += 1u)
+    {
+        const int taken = !anchored || whole || (row == args->at);
+        const unsigned int keys = taken ? plot_keys(&args->rows[row]) : 0u;
+        for (unsigned int at = 0u; at < keys; at += 1u)
+        {
+            args->lines_out[count] = args->keys[args->rows[row].first_key + at].line;
+            count += 1u;
         }
     }
     return count;
@@ -185,5 +214,50 @@ void r2d_skeleton_plot_fitted(const R2dSkeletonPlotCfg *args)
         const float middle = (reach.most[axis] + reach.least[axis]) * 0.5f;
         args->box_out[axis + 2u] = room * (1.0f + (2.0f * PLOT_MARGIN));
         args->box_out[axis] = middle - (args->box_out[axis + 2u] * 0.5f);
+    }
+}
+
+void r2d_skeleton_plot_zoomed(const R2dSkeletonPlotCfg *args)
+{
+    const int turns =
+        (args->turns < -PLOT_TURNS) ? -PLOT_TURNS : ((args->turns > PLOT_TURNS) ? PLOT_TURNS : args->turns);
+    const int count = (turns < 0) ? -turns : turns;
+    float factor = 1.0f;
+    for (int turn = 0; turn < count; turn += 1)
+    {
+        factor *= PLOT_ZOOM;
+    }
+    factor = (turns < 0) ? (1.0f / factor) : factor;
+    const float places[2] = {args->frame, args->value};
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        const float had = args->box_read[axis + 2u];
+        const float room = arith_min_f32(arith_max_f32(had * factor, PLOT_LEAST), R2D_SKELETON_PLOT_MOST);
+        const float share = (had > 0.0f) ? (room / had) : 1.0f;
+        args->box_out[axis] = places[axis] - ((places[axis] - args->box_read[axis]) * share);
+        args->box_out[axis + 2u] = room;
+    }
+}
+
+void r2d_skeleton_plot_panned(const R2dSkeletonPlotCfg *args)
+{
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        args->box_out[axis] =
+            args->box_read[axis] - ((args->place_read[axis] - args->pressed_read[axis]) * args->box_read[axis + 2u]);
+    }
+}
+
+void r2d_skeleton_plot_stretched(const R2dSkeletonPlotCfg *args)
+{
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        const float turns = (args->pressed_read[axis] - args->place_read[axis]) * R2D_SKELETON_PLOT_STRETCH;
+        const float clamped = arith_min_f32(arith_max_f32(turns, -(float)PLOT_TURNS), (float)PLOT_TURNS);
+        const float asked = args->box_read[axis + 2u] * arith_pow_f32(PLOT_ZOOM, clamped);
+        const float room = arith_min_f32(arith_max_f32(asked, PLOT_LEAST), R2D_SKELETON_PLOT_MOST);
+        const float pressed = args->box_read[axis] + (args->pressed_read[axis] * args->box_read[axis + 2u]);
+        args->box_out[axis] = pressed - (args->pressed_read[axis] * room);
+        args->box_out[axis + 2u] = room;
     }
 }

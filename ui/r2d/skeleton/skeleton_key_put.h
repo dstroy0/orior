@@ -77,6 +77,8 @@ int r2d_skeleton_key_put_sequences(const R2dSkeletonKeyPutCfg *args);
 // The bits of the timelines that key the values `changed` of a bone. A tool with its bit in `apart` keys X alone, Y
 // alone, or each of them, and another tool keys both as one
 unsigned int r2d_skeleton_key_put_timelines(const R2dSkeletonKeyPutCfg *args);
+// the bits of the tools whose values are among the values `changed` of a bone
+unsigned int r2d_skeleton_key_put_tools(const R2dSkeletonKeyPutCfg *args);
 // the bits of the values of a bone that the keys of the timelines `changed` hold
 unsigned int r2d_skeleton_key_put_values(const R2dSkeletonKeyPutCfg *args);
 // The bits of the timelines of each bone added to `timelines`, from the keys of the animation with a line of the
@@ -123,12 +125,13 @@ typedef struct
     int (*constraints)(const R2dSkeletonKeyPutCfg *args);
     int (*sequences)(const R2dSkeletonKeyPutCfg *args);
     unsigned int (*timelines)(const R2dSkeletonKeyPutCfg *args);
+    unsigned int (*tools)(const R2dSkeletonKeyPutCfg *args);
     unsigned int (*values)(const R2dSkeletonKeyPutCfg *args);
     void (*lines)(const R2dSkeletonKeyPutCfg *args);
     unsigned int (*color_timeline)(const R2dSkeletonKeyPutCfg *args);
 } R2dSkeletonKeyPutNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonKeyPutNs, bones, deforms, attachments, inherits, colors, order, events, constraints,
-                   sequences, timelines, values, lines, color_timeline);
+                   sequences, timelines, tools, values, lines, color_timeline);
 EMBED_TABLE_STORAGE R2dSkeletonKeyPutNs r2d_skeleton_key_put EMBED_UNUSED = {
     .bones = r2d_skeleton_key_put_bones,
     .deforms = r2d_skeleton_key_put_deforms,
@@ -140,6 +143,7 @@ EMBED_TABLE_STORAGE R2dSkeletonKeyPutNs r2d_skeleton_key_put EMBED_UNUSED = {
     .constraints = r2d_skeleton_key_put_constraints,
     .sequences = r2d_skeleton_key_put_sequences,
     .timelines = r2d_skeleton_key_put_timelines,
+    .tools = r2d_skeleton_key_put_tools,
     .values = r2d_skeleton_key_put_values,
     .lines = r2d_skeleton_key_put_lines,
     .color_timeline = r2d_skeleton_key_put_color_timeline,

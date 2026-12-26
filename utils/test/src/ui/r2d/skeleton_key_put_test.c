@@ -165,11 +165,21 @@ static void deforms_checked(const Reddo2dSkeleton *skeleton, void *context)
     cli_check(s_pose.slots[0].numbers == numbers, "the slot of a changed attachment takes its numbers");
 }
 
+static void tools_checked(void)
+{
+    const unsigned int changed = REDDO2D_EDIT_BIT(REDDO2D_BONE_Y) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SHEAR_X);
+    cli_check((EMBED_CALL(r2d_skeleton_key_put.tools, R2dSkeletonKeyPutCfg, .changed = changed) ==
+               ((1u << REDDO2D_TOOL_TRANSLATE) | (1u << REDDO2D_TOOL_SHEAR))) &&
+                  (EMBED_CALL(r2d_skeleton_key_put.tools, R2dSkeletonKeyPutCfg, .changed = 0u) == 0u),
+              "a value of a bone gives its tool");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     (void)pool_made(1u << 26u);
+    tools_checked();
     void (*const checks[3])(const Reddo2dSkeleton *skeleton, void *context) = {puts_checked, timelines_checked,
                                                                                deforms_checked};
     for (unsigned int at = 0u; at < 3u; at += 1u)

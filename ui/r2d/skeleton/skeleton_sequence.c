@@ -341,3 +341,67 @@ void r2d_skeleton_sequence_posed(const R2dSkeletonSequenceCfg *args)
         }
     }
 }
+
+_Static_assert(R2D_SKELETON_SEQUENCE_ROWS <= R2D_SKELETON_CONSTRAINT_ROWS,
+               "skeleton_sequence.c: the rows fit the record on show");
+
+// the modes of each of the two rows, as Spine names them
+static const char *const s_sequence_modes[2][R2D_SKELETON_CONSTRAINT_CHOICES] = {
+    {"Hold", "Once", "Loop", "Pingpong"}, {"Once reverse", "Loop reverse", "Pingpong reverse", NULL}};
+_Static_assert((REDDO2D_SEQUENCE_HOLD == 0u) && (REDDO2D_SEQUENCE_PINGPONG == 3u) &&
+                   (REDDO2D_SEQUENCE_ONCE_REVERSE == R2D_SKELETON_CONSTRAINT_CHOICES) &&
+                   (REDDO2D_SEQUENCE_PINGPONG_REVERSE == 6u),
+               "skeleton_sequence.c: the modes go by the places of their words");
+
+int r2d_skeleton_sequence_locked(const R2dSkeletonSequenceCfg *args)
+{
+    return !args->setup && ((args->row <= R2D_SKELETON_SEQUENCE_RANGE) || !args->keys);
+}
+
+unsigned int r2d_skeleton_sequence_moded(const R2dSkeletonSequenceCfg *args)
+{
+    const int reverses = args->row == R2D_SKELETON_SEQUENCE_REVERSES;
+    const int modes = reverses || (args->row == R2D_SKELETON_SEQUENCE_MODES);
+    const int worded = modes && (args->word < R2D_SKELETON_CONSTRAINT_CHOICES) &&
+                       (s_sequence_modes[reverses ? 1u : 0u][args->word] != NULL);
+    return worded ? (args->word + (reverses ? R2D_SKELETON_CONSTRAINT_CHOICES : 0u)) : REDDO2D_NONE;
+}
+
+void r2d_skeleton_sequence_shown(const R2dSkeletonSequenceCfg *args)
+{
+    // the labels of the rows, and those that stand beside the row before them
+    static const char *const s_labels[R2D_SKELETON_SEQUENCE_ROWS] = {"Sequence", "", "", "", "FPS", "Frame"};
+    static const unsigned int s_types[R2D_SKELETON_SEQUENCE_ROWS] = {
+        R2D_SKELETON_CONSTRAINT_CHECK, R2D_SKELETON_CONSTRAINT_NUMBER, R2D_SKELETON_CONSTRAINT_WORDS,
+        R2D_SKELETON_CONSTRAINT_WORDS, R2D_SKELETON_CONSTRAINT_NUMBER, R2D_SKELETON_CONSTRAINT_NUMBER};
+    const R2dSkeletonSequenceRead *const read = args->read;
+    const int animates = args->keys && (read->keyer != REDDO2D_NONE);
+    const unsigned int keyed = read->keyed ? R2D_SKELETON_EDITOR_KEY_KEYED : R2D_SKELETON_EDITOR_KEY_NONE;
+    const unsigned int state = EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = args->changed_read,
+                                          .words = R2D_SKELETON_DEFORM_WORDS, .at = read->keyer)
+                                   ? R2D_SKELETON_EDITOR_KEY_CHANGED
+                                   : keyed;
+    // the read holds the mode below 7
+    const unsigned int mode = (unsigned int)read->amounts[REDDO2D_SEQUENCE_MODE];
+    *args->shown_out = (R2dSkeletonConstraintShown){.rows = args->count};
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const unsigned int row = args->rows_read[at];
+        const int worded = s_types[row] == R2D_SKELETON_CONSTRAINT_WORDS;
+        const int reverses = row == R2D_SKELETON_SEQUENCE_REVERSES;
+        const unsigned int first = reverses ? R2D_SKELETON_CONSTRAINT_CHOICES : 0u;
+        // a mode of the other row lights no word
+        const unsigned int word = (mode >= first) ? (mode - first) : R2D_SKELETON_CONSTRAINT_CHOICES;
+        args->shown_out->row[at] = (R2dSkeletonConstraintRow){
+            .label = s_labels[row],
+            .type = s_types[row],
+            .text = args->texts_read[at],
+            .lit = worded ? word : (unsigned int)(read->sequence.count != 0u),
+            .state = ((row == R2D_SKELETON_SEQUENCE_RANGE) && animates) ? state : R2D_SKELETON_EDITOR_KEY_OFF,
+            .locked = EMBED_CALL(r2d_skeleton_sequence_locked, R2dSkeletonSequenceCfg, .row = row, .setup = args->setup,
+                                 .keys = args->keys),
+            .beside = (row == R2D_SKELETON_SEQUENCE_RANGE) || ((row == R2D_SKELETON_SEQUENCE_FRAME) && (at != 0u) &&
+                                                               (args->rows_read[at - 1u] == R2D_SKELETON_SEQUENCE_FPS)),
+            .words = worded ? s_sequence_modes[reverses ? 1u : 0u] : NULL};
+    }
+}

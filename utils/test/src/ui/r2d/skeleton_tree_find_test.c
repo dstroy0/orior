@@ -60,6 +60,33 @@ static void slotted_checked(void)
               "a slot past the last one stays out");
 }
 
+static void gathered_checked(void)
+{
+    static const R2dSkeletonTreeRow s_inside[5] = {
+        {.kind = REDDO2D_TREE_FOLDER, .records = REDDO2D_TREE_EVENT, .depth = 1u},
+        {.kind = REDDO2D_TREE_FOLDER, .records = REDDO2D_TREE_EVENT, .depth = 2u},
+        {.kind = REDDO2D_TREE_EVENT, .depth = 3u},
+        {.kind = REDDO2D_TREE_EVENT, .depth = 2u},
+        {.kind = REDDO2D_TREE_EVENT, .depth = 1u}};
+    static const unsigned int s_numbers[5] = {0u, 0u, 4u, 5u, 6u};
+    unsigned int nodes[6] = {0u};
+    unsigned int first = 0u;
+    R2dSkeletonTreeFindCfg find = {.rows_read = s_inside,
+                                   .places_read = s_numbers,
+                                   .count = 5u,
+                                   .every = 1,
+                                   .nodes_out = nodes,
+                                   .first_out = &first};
+    cli_check((r2d_skeleton_tree_find.gathered(&find) == 2u) && (first == 2u) &&
+                  (nodes[0] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT, 4u)) &&
+                  (nodes[1] == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT, 5u)),
+              "a folder gives each record under it");
+    find.every = 0;
+    cli_check((r2d_skeleton_tree_find.gathered(&find) == 1u) && (first == 3u), "or its own records alone");
+    find.at = 4u;
+    cli_check((r2d_skeleton_tree_find.gathered(&find) == 0u) && (first == 5u), "a row with none under it gives none");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -113,5 +140,6 @@ int program_main(int word_count, char **words)
     FOUND(undotted, .kind = REDDO2D_TREE_SLOT, .bits_out = bits, .words = 2u);
     cli_check(bits[0] == 0ULL, "a slot with its dot on has none");
     slotted_checked();
+    gathered_checked();
     return cli_on_check();
 }

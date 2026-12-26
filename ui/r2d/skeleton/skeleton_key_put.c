@@ -275,6 +275,16 @@ unsigned int r2d_skeleton_key_put_timelines(const R2dSkeletonKeyPutCfg *args)
     return timelines;
 }
 
+unsigned int r2d_skeleton_key_put_tools(const R2dSkeletonKeyPutCfg *args)
+{
+    // each test gives 1 or 0, and so each tool adds its bit or nothing
+    return ((unsigned int)((args->changed & s_key_values[REDDO2D_TIMELINE_ROTATE]) != 0u) << REDDO2D_TOOL_ROTATE) |
+           ((unsigned int)((args->changed & s_key_values[REDDO2D_TIMELINE_TRANSLATE]) != 0u)
+            << REDDO2D_TOOL_TRANSLATE) |
+           ((unsigned int)((args->changed & s_key_values[REDDO2D_TIMELINE_SCALE]) != 0u) << REDDO2D_TOOL_SCALE) |
+           ((unsigned int)((args->changed & s_key_values[REDDO2D_TIMELINE_SHEAR]) != 0u) << REDDO2D_TOOL_SHEAR);
+}
+
 unsigned int r2d_skeleton_key_put_values(const R2dSkeletonKeyPutCfg *args)
 {
     unsigned int values = 0u;

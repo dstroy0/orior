@@ -15,6 +15,8 @@ typedef struct R2dSkeletonBitsCfg R2dSkeletonBitsCfg;
 int r2d_skeleton_bits_held(const R2dSkeletonBitsCfg *args);
 // 1 where the set has a record
 int r2d_skeleton_bits_any(const R2dSkeletonBitsCfg *args);
+// 1 where the set has one record alone
+int r2d_skeleton_bits_single(const R2dSkeletonBitsCfg *args);
 // the first record of the set, 0xffffffff for an empty set
 unsigned int r2d_skeleton_bits_lowest(const R2dSkeletonBitsCfg *args);
 // Each of the first `count` records of the set `bits` put at its new number of `places_read`. A record whose number is
@@ -44,15 +46,17 @@ typedef struct
 {
     int (*held)(const R2dSkeletonBitsCfg *args);
     int (*any)(const R2dSkeletonBitsCfg *args);
+    int (*single)(const R2dSkeletonBitsCfg *args);
     unsigned int (*lowest)(const R2dSkeletonBitsCfg *args);
     void (*moved)(const R2dSkeletonBitsCfg *args);
     void (*keyed)(const R2dSkeletonBitsCfg *args);
     void (*alike)(const R2dSkeletonBitsCfg *args);
 } R2dSkeletonBitsNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonBitsNs, held, any, lowest, moved, keyed, alike);
+EMBED_TABLE_LAYOUT(R2dSkeletonBitsNs, held, any, single, lowest, moved, keyed, alike);
 EMBED_TABLE_STORAGE R2dSkeletonBitsNs r2d_skeleton_bits EMBED_UNUSED = {
     .held = r2d_skeleton_bits_held,
     .any = r2d_skeleton_bits_any,
+    .single = r2d_skeleton_bits_single,
     .lowest = r2d_skeleton_bits_lowest,
     .moved = r2d_skeleton_bits_moved,
     .keyed = r2d_skeleton_bits_keyed,

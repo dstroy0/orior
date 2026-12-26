@@ -10,6 +10,8 @@
 
 // the most room of the plot along an axis
 #define R2D_SKELETON_PLOT_MOST 1000000.0f
+// the turns of the wheel that Alt with a right drag across a whole view zooms by
+#define R2D_SKELETON_PLOT_STRETCH 16.0f
 
 typedef struct R2dSkeletonPlotCfg R2dSkeletonPlotCfg;
 
@@ -25,6 +27,9 @@ int r2d_skeleton_plot_ends(const R2dSkeletonPlotCfg *args);
 unsigned int r2d_skeleton_plot_inside(const R2dSkeletonPlotCfg *args);
 // the lines of the keys of the curves on show at the frame `frame` into `lines_out`, with their count as the answer
 unsigned int r2d_skeleton_plot_lines(const R2dSkeletonPlotCfg *args);
+// The lines of each key of the curve `at` into `lines_out`, with their count as the answer. Where `at` is
+// no curve on show, each curve on show gives its keys. They do so too where the selection has each key of `at`
+unsigned int r2d_skeleton_plot_all(const R2dSkeletonPlotCfg *args);
 // The value nearest to `value` of a key of a curve on show outside the selection, within `reach`, into `value_out`. A
 // key of the row `at` comes first, as Spine prefers a key of the same curve. 1, or 0 where no key is within reach
 int r2d_skeleton_plot_near(const R2dSkeletonPlotCfg *args);
@@ -32,6 +37,15 @@ int r2d_skeleton_plot_near(const R2dSkeletonPlotCfg *args);
 // are its first frame, its least value, its frames and its values. With `selected` at 1, it shows each selected key
 // alone where the selection has one. With no key, it shows `frames` frames and the values from -1 to 1
 void r2d_skeleton_plot_fitted(const R2dSkeletonPlotCfg *args);
+// The box `box_read` zoomed by `turns` turns of the wheel round the frame `frame` and the value `value`, into
+// `box_out`. The two boxes can be the same one
+void r2d_skeleton_plot_zoomed(const R2dSkeletonPlotCfg *args);
+// The box `box_read` of the press of a drag moved with the pointer, into `box_out`. `pressed_read` has the place of
+// the press as a share of the box along each axis, and `place_read` has that of the pointer
+void r2d_skeleton_plot_panned(const R2dSkeletonPlotCfg *args);
+// The box `box_read` of the press with each axis zoomed apart by the drag, into `box_out`. The frame and the value at
+// the press stay at their place. A move to the right or up zooms in
+void r2d_skeleton_plot_stretched(const R2dSkeletonPlotCfg *args);
 
 struct R2dSkeletonPlotCfg
 {
@@ -50,6 +64,10 @@ struct R2dSkeletonPlotCfg
     unsigned int *lines_out;
     float *box_out;
     float *value_out;
+    const float *box_read;
+    int turns;
+    const float *pressed_read;
+    const float *place_read;
 };
 
 typedef struct
@@ -58,17 +76,25 @@ typedef struct
     int (*ends)(const R2dSkeletonPlotCfg *args);
     unsigned int (*inside)(const R2dSkeletonPlotCfg *args);
     unsigned int (*lines)(const R2dSkeletonPlotCfg *args);
+    unsigned int (*all)(const R2dSkeletonPlotCfg *args);
     int (*near)(const R2dSkeletonPlotCfg *args);
     void (*fitted)(const R2dSkeletonPlotCfg *args);
+    void (*zoomed)(const R2dSkeletonPlotCfg *args);
+    void (*panned)(const R2dSkeletonPlotCfg *args);
+    void (*stretched)(const R2dSkeletonPlotCfg *args);
 } R2dSkeletonPlotNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonPlotNs, row, ends, inside, lines, near, fitted);
+EMBED_TABLE_LAYOUT(R2dSkeletonPlotNs, row, ends, inside, lines, all, near, fitted, zoomed, panned, stretched);
 EMBED_TABLE_STORAGE R2dSkeletonPlotNs r2d_skeleton_plot EMBED_UNUSED = {
     .row = r2d_skeleton_plot_row,
     .ends = r2d_skeleton_plot_ends,
     .inside = r2d_skeleton_plot_inside,
     .lines = r2d_skeleton_plot_lines,
+    .all = r2d_skeleton_plot_all,
     .near = r2d_skeleton_plot_near,
     .fitted = r2d_skeleton_plot_fitted,
+    .zoomed = r2d_skeleton_plot_zoomed,
+    .panned = r2d_skeleton_plot_panned,
+    .stretched = r2d_skeleton_plot_stretched,
 };
 
 #endif

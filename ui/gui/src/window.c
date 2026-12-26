@@ -395,8 +395,8 @@ int gui_window_begin(const GuiWindowWokenCfg *args)
 
 void gui_window_end(const GuiWindowCfg *args)
 {
+    (void)args;
     window_frames_given();
-    WindowWindow *const window = args->window;
     view_session_save(&(ViewAtCfg){.root = command_line_root()});
     terminal_tabs_end();
     cli_build_snapshots_waited();
@@ -543,6 +543,7 @@ static const ViewFrame *window_frame_read(const char *key, void **cell_out)
 // The editor's frame read anew for the view on display, in place of the one the call read before
 static void window_editor_frame_read(const GuiWindowCtx *args)
 {
+    (void)args;
     g_platform_guard->buf_release(s_frames.cell[0], g_view_owner);
     s_frames.cell[0] = NULL;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
@@ -5224,6 +5225,7 @@ static void window_settings_layout(const GuiWindowCtx *args)
 // Preferences' window opens where it is not open, and closes where it is open
 static void window_preferences_toggle(const GuiWindowCtx *args)
 {
+    (void)args;
     EMBED_CALL(gui_preferences.toggle, WindowPreferencesViewCfg);
 }
 
@@ -5489,6 +5491,7 @@ unsigned int gui_window_preferences_hit(const GuiWindowInputCfg *args)
 
 static void window_preferences_draw_called(const GuiWindowCfg *args)
 {
+    (void)args;
     EMBED_CALL(gui_preferences.draw, WindowPreferencesViewCfg);
 }
 
@@ -5516,6 +5519,7 @@ void gui_window_preferences_close(const GuiWindowCfg *args)
 
 static void window_preferences_given_called(const GuiWindowCfg *args)
 {
+    (void)args;
     EMBED_CALL(gui_preferences.given, WindowPreferencesViewCfg);
 }
 

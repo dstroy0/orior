@@ -6,6 +6,7 @@
 #include "../../../includes/graphics/compositor/compositor_internal.h"
 #include "../../../includes/platform/platform.h"
 #include "skeleton_sorted.h"
+#include "skeleton_tree_find.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -224,6 +225,30 @@ unsigned int r2d_skeleton_tree_fold_place(const R2dSkeletonTreeFoldCfg *args)
         place += 1u;
     }
     return place;
+}
+
+unsigned int r2d_skeleton_tree_fold_ranged(const R2dSkeletonTreeFoldCfg *args)
+{
+    R2dSkeletonTreeFoldCfg each = *args;
+    each.at = args->from;
+    const unsigned int from_place = r2d_skeleton_tree_fold_place(&each);
+    const unsigned int at_place = r2d_skeleton_tree_fold_place(args);
+    const unsigned int first = (from_place < at_place) ? from_place : at_place;
+    const unsigned int last = (from_place < at_place) ? at_place : from_place;
+    // the place of a row that is not on show is that of the next row, which stands past the end of the range
+    const int past =
+        (last == from_place) && (last != first) && ((last >= args->seen) || (args->seen_read[last] != args->from));
+    R2dSkeletonTreeFindCfg find = {
+        .rows_read = args->rows_read, .places_read = args->places_read, .count = args->count, .at = args->from};
+    args->nodes_out[0] = r2d_skeleton_tree_find.node(&find);
+    unsigned int count = 1u;
+    for (unsigned int at = first; (at < args->seen) && ((at < last) || ((at == last) && !past)); at += 1u)
+    {
+        find.at = args->seen_read[at];
+        args->nodes_out[count] = r2d_skeleton_tree_find.node(&find);
+        count += (args->nodes_out[count] != REDDO2D_NONE) ? 1u : 0u;
+    }
+    return count;
 }
 
 void r2d_skeleton_tree_fold_matched(const R2dSkeletonTreeFoldCfg *args)

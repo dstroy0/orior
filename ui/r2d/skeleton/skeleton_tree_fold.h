@@ -47,6 +47,10 @@ unsigned int r2d_skeleton_tree_fold_listed(const R2dSkeletonTreeFoldCfg *args);
 // The place of the row `at` among the `seen` rows on show at `seen_read`. A row that is not on show has the place of
 // the next row after it
 unsigned int r2d_skeleton_tree_fold_place(const R2dSkeletonTreeFoldCfg *args);
+// The nodes of the rows on show from the row `from` to the row `at` into `nodes_out`, with their count as the answer.
+// The node of `from` comes first, also where a closed arrow hides its row. `nodes_out` has room for 2 nodes more than
+// the rows on show
+unsigned int r2d_skeleton_tree_fold_ranged(const R2dSkeletonTreeFoldCfg *args);
 // each closed row of `rows_out` over a match of the search opened
 void r2d_skeleton_tree_fold_matched(const R2dSkeletonTreeFoldCfg *args);
 // The arrow of the row `at` turned. With `every` at 1, each row under it takes the same state
@@ -84,6 +88,8 @@ struct R2dSkeletonTreeFoldCfg
     int among;
     unsigned int closing;
     const unsigned long long *hidden_read;
+    unsigned int from;
+    unsigned int *nodes_out;
 };
 
 typedef struct
@@ -94,6 +100,7 @@ typedef struct
     void (*filtered)(const R2dSkeletonTreeFoldCfg *args);
     unsigned int (*listed)(const R2dSkeletonTreeFoldCfg *args);
     unsigned int (*place)(const R2dSkeletonTreeFoldCfg *args);
+    unsigned int (*ranged)(const R2dSkeletonTreeFoldCfg *args);
     void (*matched)(const R2dSkeletonTreeFoldCfg *args);
     void (*turned)(const R2dSkeletonTreeFoldCfg *args);
     void (*chosen)(const R2dSkeletonTreeFoldCfg *args);
@@ -102,8 +109,8 @@ typedef struct
     void (*undotted)(const R2dSkeletonTreeFoldCfg *args);
     void (*drawn)(const R2dSkeletonTreeFoldCfg *args);
 } R2dSkeletonTreeFoldNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeFoldNs, taken, ended, put, filtered, listed, place, matched, turned, chosen, revealed,
-                   dotted, undotted, drawn);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeFoldNs, taken, ended, put, filtered, listed, place, ranged, matched, turned, chosen,
+                   revealed, dotted, undotted, drawn);
 EMBED_TABLE_STORAGE R2dSkeletonTreeFoldNs r2d_skeleton_tree_fold EMBED_UNUSED = {
     .taken = r2d_skeleton_tree_fold_taken,
     .ended = r2d_skeleton_tree_fold_ended,
@@ -111,6 +118,7 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeFoldNs r2d_skeleton_tree_fold EMBED_UNUSED = 
     .filtered = r2d_skeleton_tree_fold_filtered,
     .listed = r2d_skeleton_tree_fold_listed,
     .place = r2d_skeleton_tree_fold_place,
+    .ranged = r2d_skeleton_tree_fold_ranged,
     .matched = r2d_skeleton_tree_fold_matched,
     .turned = r2d_skeleton_tree_fold_turned,
     .chosen = r2d_skeleton_tree_fold_chosen,

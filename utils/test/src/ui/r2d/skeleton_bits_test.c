@@ -32,6 +32,13 @@ static void sets_checked(void)
     cli_check(EMBED_CALL(r2d_skeleton_bits.any, R2dSkeletonBitsCfg, .bits_read = bits, .words = 2u) &&
                   !EMBED_CALL(r2d_skeleton_bits.any, R2dSkeletonBitsCfg, .bits_read = none, .words = 2u),
               "an empty set has no record");
+    const unsigned long long one[2] = {0ULL, 1ULL << 63u};
+    const unsigned long long apart[2] = {1ULL, 1ULL};
+    cli_check(EMBED_CALL(r2d_skeleton_bits.single, R2dSkeletonBitsCfg, .bits_read = one, .words = 2u) &&
+                  !EMBED_CALL(r2d_skeleton_bits.single, R2dSkeletonBitsCfg, .bits_read = bits, .words = 2u) &&
+                  !EMBED_CALL(r2d_skeleton_bits.single, R2dSkeletonBitsCfg, .bits_read = apart, .words = 2u) &&
+                  !EMBED_CALL(r2d_skeleton_bits.single, R2dSkeletonBitsCfg, .bits_read = none, .words = 2u),
+              "a set of two records or of none has no single record");
 }
 
 static void changes_checked(void)

@@ -50,6 +50,11 @@ void r2d_skeleton_tree_find_undotted(const R2dSkeletonTreeFindCfg *args);
 // REDDO2D_NONE for none
 unsigned int r2d_skeleton_tree_find_slotted(const R2dSkeletonTreeFindCfg *args);
 
+// The nodes of the records in the folder of the row `at` into `nodes_out`, with their count as the answer. Without
+// `every`, the folders inside it give none. The row of the first of them goes into `first_out`, `count` for none.
+// `nodes_out` has room for a node more than the rows
+unsigned int r2d_skeleton_tree_find_gathered(const R2dSkeletonTreeFindCfg *args);
+
 struct R2dSkeletonTreeFindCfg
 {
     const R2dSkeletonTreeRow *rows_read;
@@ -69,6 +74,9 @@ struct R2dSkeletonTreeFindCfg
     unsigned int words;
     const unsigned int *nodes_read;
     unsigned int slots;
+    int every;
+    unsigned int *nodes_out;
+    unsigned int *first_out;
 };
 
 typedef struct
@@ -85,9 +93,10 @@ typedef struct
     unsigned int (*slot)(const R2dSkeletonTreeFindCfg *args);
     void (*undotted)(const R2dSkeletonTreeFindCfg *args);
     unsigned int (*slotted)(const R2dSkeletonTreeFindCfg *args);
+    unsigned int (*gathered)(const R2dSkeletonTreeFindCfg *args);
 } R2dSkeletonTreeFindNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonTreeFindNs, lined, placed, named, identified, animation, foldered, node, noded, skin,
-                   slot, undotted, slotted);
+                   slot, undotted, slotted, gathered);
 EMBED_TABLE_STORAGE R2dSkeletonTreeFindNs r2d_skeleton_tree_find EMBED_UNUSED = {
     .lined = r2d_skeleton_tree_find_lined,
     .placed = r2d_skeleton_tree_find_placed,
@@ -101,6 +110,7 @@ EMBED_TABLE_STORAGE R2dSkeletonTreeFindNs r2d_skeleton_tree_find EMBED_UNUSED = 
     .slot = r2d_skeleton_tree_find_slot,
     .undotted = r2d_skeleton_tree_find_undotted,
     .slotted = r2d_skeleton_tree_find_slotted,
+    .gathered = r2d_skeleton_tree_find_gathered,
 };
 
 #endif

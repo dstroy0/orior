@@ -22,6 +22,20 @@ int r2d_skeleton_bits_any(const R2dSkeletonBitsCfg *args)
     return any != 0ULL;
 }
 
+int r2d_skeleton_bits_single(const R2dSkeletonBitsCfg *args)
+{
+    unsigned int filled = 0u;
+    unsigned long long pairs = 0ULL;
+    for (unsigned int word = 0u; word < args->words; word += 1u)
+    {
+        const unsigned long long own = args->bits_read[word];
+        filled += (own != 0ULL) ? 1u : 0u;
+        // A word with its lowest bit gone has a bit left where it had two. A word of 0 wraps, and the mask gives 0
+        pairs |= own & (own - 1ULL);
+    }
+    return (filled == 1u) && (pairs == 0ULL);
+}
+
 unsigned int r2d_skeleton_bits_lowest(const R2dSkeletonBitsCfg *args)
 {
     unsigned int found = 0xffffffffu;
