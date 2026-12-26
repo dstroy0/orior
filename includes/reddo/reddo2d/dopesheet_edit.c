@@ -532,7 +532,7 @@ static void edit_segment_turned(EditWalk *walk, const EditSegment *segment)
 static StatementLine edit_line_read(EditWalk *walk, unsigned int line)
 {
     platform_text_reset(&walk->line);
-    const int read = EMBED_CALL(walk->args->lines, Reddo2dDopesheetLinesCfg, .context = walk->args->context,
+    const int read = EMBED_CALL(walk->args->lines, Reddo2dSkeletonLinesCfg, .context = walk->args->context,
                                 .first = line, .last = line, .out = &walk->line.line) &&
                      mmgr_line_ok(&walk->line.line);
     walk->whole = walk->whole && read;

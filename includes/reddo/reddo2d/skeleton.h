@@ -21,6 +21,16 @@
 
 typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 
+// A read of the lines from `first` to `last` of the text, counted from 1, onto `out`. A line end follows each line but
+// the last
+typedef struct
+{
+    const void *context;
+    unsigned int first;
+    unsigned int last;
+    VerbaLinea *out;
+} Reddo2dSkeletonLinesCfg;
+
 // A piece of an edit of a text: the lines that change, with none that stays. `line` is its first line from 1 in the
 // text before the edit, and `out` lines go out there. The `bytes` bytes from `from` on in the text of the edit come in
 typedef struct

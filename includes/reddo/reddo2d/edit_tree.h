@@ -82,6 +82,9 @@ typedef struct
 // can be NULL. The pieces of the run go into `pieces_out`, NULL for none, in the order
 // of the text. With them a caller writes the lines that change alone. 1, or 0 where the nodes give no change, where
 // they name the skin `default`, where `out` is full or where the pool of `owner` has no cell
+//
+// Where `lines` is not NULL, it gives the lines that the records name, with `context`, and no text comes. The run then
+// has the pieces alone, with no line between them, and `places_out` has no use
 int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args);
 // Rename of Spine for the `nodes` nodes at `nodes_read`, each with its new name at `names_read`. The name of a bone, a
 // `slot` or a constraint is the part of its chain after the bone that it is under. Each statement and each key that
@@ -138,6 +141,8 @@ struct Reddo2dEditTreeCfg
     const Reddo2dPose *pose_read;
     const char *text;
     unsigned int length;
+    int (*lines)(const Reddo2dSkeletonLinesCfg *args);
+    const void *context;
     const unsigned int *nodes_read;
     const char *const *names_read;
     char (*names_out)[REDDO2D_CHAIN_BYTES];

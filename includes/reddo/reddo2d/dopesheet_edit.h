@@ -14,16 +14,6 @@
 
 typedef struct Reddo2dDopesheetEditCfg Reddo2dDopesheetEditCfg;
 
-// A read of the lines from `first` to `last` of the text, counted from 1, onto `out`. A line end follows each line but
-// the last
-typedef struct
-{
-    const void *context;
-    unsigned int first;
-    unsigned int last;
-    VerbaLinea *out;
-} Reddo2dDopesheetLinesCfg;
-
 // A run of lines that changes. `line` is its first line from 1 in the text before the edit. `out` lines go out there
 // and `in` lines come in. Then come the place and the bytes of the lines that go out, in the text of the edit. Those of
 // the lines that come in follow. Each line there has its line end
@@ -149,7 +139,7 @@ struct Reddo2dDopesheetEditCfg
     double pivot;
     double factor;
     unsigned int shape;
-    int (*lines)(const Reddo2dDopesheetLinesCfg *args);
+    int (*lines)(const Reddo2dSkeletonLinesCfg *args);
     const void *context;
     int back;
     unsigned int line;

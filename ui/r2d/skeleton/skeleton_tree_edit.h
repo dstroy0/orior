@@ -19,8 +19,9 @@
 // the bytes of the line that says what else a delete takes away
 #define R2D_SKELETON_TREE_NOTE 96u
 
-// A read of an edit of the tree. First come the run of the text and the edit. Then come the node that Rename asks for,
-// the options that are on, and the skin `default`, REDDO2D_NONE for none. The name of the node and its typed name
+// A read of an edit of the tree. First come the run of the text, the view, and the call that gives a line of it for the
+// view. Delete takes its lines from that call, and its run has no text. Then come the edit, the node that Rename asks
+// for, the options that are on, and the skin `default`, REDDO2D_NONE for none. The name of the node and its typed name
 // follow. Then come the nodes with their count, and the names of the copies, a row for each node.
 //
 // A read gives the rest. The options that the pane shows come first, then its title and the line of Delete. Then come
@@ -33,6 +34,8 @@
 typedef struct
 {
     R2dSkeletonRun run;
+    const char *key;
+    int (*lines)(const Reddo2dSkeletonLinesCfg *args);
     unsigned int action;
     unsigned int at;
     unsigned int options;

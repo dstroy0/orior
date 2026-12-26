@@ -20,7 +20,8 @@ void skeleton_work_row_sets_chosen(const SkeletonWorkCfg *args)
 {
     const int drawn = args->state->picked->group_picked == REDDO2D_TREE_DRAW_ORDER;
     // a cursor on a key or inside a block gives no node, and the last selection stays
-    if ((args->nodes_read->nodes == NULL) || ((args->nodes_read->count == 0u) && !drawn && !args->state->picked->deselected))
+    if ((args->nodes_read->nodes == NULL) ||
+        ((args->nodes_read->count == 0u) && !drawn && !args->state->picked->deselected))
     {
         return;
     }
@@ -51,7 +52,10 @@ int skeleton_work_row_set_followed(const SkeletonWorkCfg *args)
 
 R2dSkeletonTreeEditRead skeleton_work_tree_edit_read_begun(const SkeletonWorkCfg *args)
 {
-    return (R2dSkeletonTreeEditRead){.action = args->action_u32,
+    return (R2dSkeletonTreeEditRead){.run = {.owner = g_skeleton_owner},
+                                     .key = args->state->editor->key,
+                                     .lines = skeleton_text_lines,
+                                     .action = args->action_u32,
                                      .at = args->state->tree_edit->at,
                                      .options = args->state->tree_edit->options,
                                      .plain = args->state->tree->skin_plain,
@@ -115,7 +119,8 @@ void skeleton_work_skins_foreign(const SkeletonWorkCfg *args)
     for (unsigned int at = 0u; at < args->skeleton->count.attachments; at += 1u)
     {
         const unsigned int skin = args->skeleton->attachments[at].skin;
-        const unsigned long long foreign = ((skin != editor->skin) && (skin != args->state->tree->skin_plain)) ? 1ULL : 0ULL;
+        const unsigned long long foreign =
+            ((skin != editor->skin) && (skin != args->state->tree->skin_plain)) ? 1ULL : 0ULL;
         args->owns->skins->foreign[at / 64u] |= foreign << (at % 64u);
     }
 }

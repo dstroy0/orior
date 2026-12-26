@@ -12,6 +12,9 @@
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
 #define CHECK_TEXT 8192u
+// the keys of a long animation, and the bytes of its text
+#define LONG_KEYS 400u
+#define LONG_TEXT 32768u
 static double s_cell[CHECK_CELL_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dPose s_pose;
@@ -167,6 +170,21 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
               "the pieces of the run alone give the same text");
     cli_check(pieces_follow(pieces, s_text, s_length, s_change, s_made, REDDO2D_PIECES_GO),
               "the pieces put into the skeleton give that of the new text");
+    // the same delete from the lines that it asks for
+    static char s_asked[CHECK_TEXT];
+    static PlatformArray s_own;
+    unsigned int given = 0u;
+    const PiecesLines lines = {.text = s_text, .length = s_length, .given = &given};
+    VerbaLinea own = mmgr_line_over(s_asked, sizeof(s_asked));
+    platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
+                         PLATFORM_TIER_MOVABLE);
+    cli_check(EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
+                         .pose_read = &s_pose, .lines = pieces_line_read, .context = &lines, .nodes_read = nodes,
+                         .nodes = count, .options = options, .out = &own, .places_out = places, .pieces_out = &s_own,
+                         .gone_out = &s_gone, .owner = g_view_owner) &&
+                  pieces_same(pieces, s_change, &s_own, s_asked),
+              "the delete from the lines that it asks for has the same pieces");
+    platform_array_ended(&s_own);
     return begun(s_made);
 }
 
@@ -249,6 +267,43 @@ static void others_checked(void)
               "the root takes each bone, slot and constraint with it");
 }
 
+// A delete of a bone with one key of a long animation. The keys around that key come in, and no other line of the
+// animation does
+static void long_checked(void)
+{
+    static char s_long[LONG_TEXT];
+    static double s_cells[PIECES_CELL_DOUBLES];
+    static Reddo2dPose s_still;
+    Reddo2dSkeleton skeleton;
+    VerbaLinea text = mmgr_line_over(s_long, sizeof(s_long));
+    mmgr_line_put(&text, "skeleton l\nbone root\nbone root.a\nbone root.b\nanimation walk\n");
+    for (unsigned int time = 1u; time <= LONG_KEYS; time += 1u)
+    {
+        mmgr_line_put(&text, "time ");
+        mmgr_line_decimal(&text, time, 1u);
+        mmgr_line_put(&text, (time == (LONG_KEYS / 2u)) ? "\nroot.b.rotate(deg 1)\n" : "\nroot.a.rotate(deg 1)\n");
+    }
+    mmgr_line_put(&text, "end\n");
+    // the text is below LONG_TEXT bytes
+    const unsigned int length = (unsigned int)text.at;
+    const int ready = (mmgr_line_finish(&text) != EMBED_FALSE) && pieces_read(s_long, length, &skeleton, s_cells);
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &skeleton, .pose = &s_still, .skin = REDDO2D_NONE);
+    const unsigned int node = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u);
+    unsigned int given = 0u;
+    unsigned int places[2] = {0u, 0u};
+    char change[256];
+    const PiecesLines lines = {.text = s_long, .length = length, .given = &given};
+    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    PlatformArray *const pieces = pieces_begun();
+    cli_check(ready &&
+                  EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = &skeleton,
+                             .pose_read = &s_still, .lines = pieces_line_read, .context = &lines, .nodes_read = &node,
+                             .nodes = 1u, .out = &out, .places_out = places, .pieces_out = pieces, .gone_out = &s_gone,
+                             .owner = g_view_owner) &&
+                  (pieces->count == 3ULL) && (out.at == 0u) && (given <= 6u),
+              "a delete of one key of a long animation takes the lines around it alone");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -258,6 +313,7 @@ int program_main(int word_count, char **words)
     slot_checked();
     attachment_checked();
     others_checked();
+    long_checked();
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no delete needs a read of the whole text");
     return cli_on_check();
 }

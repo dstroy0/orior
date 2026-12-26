@@ -323,6 +323,14 @@ int skeleton_text_pieces_put(const char *key, const R2dSkeletonRun *run)
     return taken;
 }
 
+int skeleton_text_lines(const Reddo2dSkeletonLinesCfg *args)
+{
+    // the lines of a skeleton count from 1, and those of a document from 0
+    return EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = (const char *)args->context,
+                      .first = (unsigned long long)args->first - 1ULL, .last = (unsigned long long)args->last - 1ULL,
+                      .out = args->out);
+}
+
 void skeleton_text_lost(void)
 {
     s_kept.serial = 0ULL;

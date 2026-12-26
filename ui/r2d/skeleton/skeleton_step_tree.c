@@ -127,8 +127,7 @@ int skeleton_step_tree_edit_begun(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    skeleton_text_used(
-        &(SkeletonTextCfg){.key = args->key, .use = r2d_skeleton_tree_edit_opened, .context = &read, .run = &read.run});
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->key, .use = r2d_skeleton_tree_edit_opened, .context = &read});
     g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
     if (skeleton_read_folder_picked(&(SkeletonReadCfg){.state = args->state}))
     {
@@ -193,8 +192,8 @@ void skeleton_step_tree_turned_called(const SkeletonStepCfg *args)
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &read.count});
     if (read.nodes != NULL)
     {
-        skeleton_text_used(&(SkeletonTextCfg){
-            .key = args->args->key, .use = r2d_skeleton_tree_edit_offered, .context = &read, .run = &read.run});
+        skeleton_text_used(
+            &(SkeletonTextCfg){.key = args->args->key, .use = r2d_skeleton_tree_edit_offered, .context = &read});
         args->owns->tree_edit->offers = read.offers;
         g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
     }
@@ -485,8 +484,10 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
         read.names =
             g_platform_guard->temporary_buf_alloc(((size_t)read.count + 1u) * REDDO2D_CHAIN_BYTES, g_skeleton_owner);
     }
-    skeleton_text_used(&(SkeletonTextCfg){
-        .key = args->args->key, .use = r2d_skeleton_tree_edit_put, .context = &read, .run = &read.run});
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->args->key,
+                                          .use = r2d_skeleton_tree_edit_put,
+                                          .context = &read,
+                                          .run = (action == R2D_SKELETON_TREE_DELETE) ? NULL : &read.run});
     unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     if ((line != 0u) && (read.gone_keys != 0u))

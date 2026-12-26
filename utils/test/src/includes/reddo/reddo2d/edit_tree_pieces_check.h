@@ -134,4 +134,44 @@ static int pieces_follow(const PlatformArray *pieces, const char *text, unsigned
     return (answer != REDDO2D_READ) || skeleton_same(&live, &fresh);
 }
 
+// a text whose lines an edit asks for, and the count of the lines that it gave
+typedef struct
+{
+    const char *text;
+    size_t length;
+    unsigned int *given;
+} PiecesLines;
+
+// the lines of the text of a PiecesLines, as a view gives them: 1, or 0 for a line past the text
+static int pieces_line_read(const Reddo2dSkeletonLinesCfg *args)
+{
+    const PiecesLines *const lines = (const PiecesLines *)args->context;
+    const size_t from = pieces_passed(lines->text, lines->length, 0u, args->first - 1u);
+    const size_t to = pieces_passed(lines->text, lines->length, from, args->last - args->first + 1u);
+    if ((args->first == 0u) || (args->last < args->first) || (to == from))
+    {
+        return 0;
+    }
+    const size_t end = (lines->text[to - 1u] == '\n') ? 1u : 0u;
+    (void)mmgr_line_put_n(args->out, lines->text + from, to - from - end);
+    *lines->given += args->last - args->first + 1u;
+    return 1;
+}
+
+// whether the pieces `one` of the text `one_text` are the pieces `other` of the text `other_text`
+static int pieces_same(const PlatformArray *one, const char *one_text, const PlatformArray *other,
+                       const char *other_text)
+{
+    int same = one->count == other->count;
+    for (unsigned long long at = 0ULL; same && (at < one->count); at += 1ULL)
+    {
+        Reddo2dSkeletonPiece own;
+        Reddo2dSkeletonPiece held;
+        same = platform_array_read(one, at, &own) && platform_array_read(other, at, &held) && (own.line == held.line) &&
+               (own.out == held.out) && (own.bytes == held.bytes) &&
+               bytes_same(one_text + own.from, other_text + held.from, own.bytes);
+    }
+    return same;
+}
+
 #endif

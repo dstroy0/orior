@@ -151,15 +151,6 @@ static void held_found(const Reddo2dSkeleton *skeleton, void *context)
     }
 }
 
-// a line of the text of the view `context` as it is now
-static int held_view_line(const Reddo2dDopesheetLinesCfg *args)
-{
-    // the lines of a skeleton count from 1, and those of a document from 0
-    return EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = (const char *)args->context,
-                      .first = (unsigned long long)args->first - 1ULL, .last = (unsigned long long)args->last - 1ULL,
-                      .out = args->out);
-}
-
 // The keys at `places` of the animation `animation` read with their lines from the text of the view `key`, into `keys`
 // and `text`. With `timelines` 1 each other key of their timelines comes too. The place of each key goes into `homes`
 // where it is not NULL. 1, or 0 where a read fails
@@ -168,12 +159,13 @@ static int held_lines_taken(const char *key, unsigned int animation, const Platf
 {
     const Reddo2dSkeleton *const skeleton = skeleton_text_kept(key);
     unsigned int *const found = dopesheet_array_copied(places, g_skeleton_owner);
-    const int whole = (skeleton != NULL) && (found != NULL) &&
-                      EMBED_CALL(reddo2d_dopesheet_edit.taken, Reddo2dDopesheetEditCfg, .owner = g_skeleton_owner,
-                                 .skeleton_read = skeleton, .animation = animation, .places_read = found,
-                                 // the keys of a skeleton are below REDDO2D_KEY_GROUPS
-                                 .places_count = (unsigned int)places->count, .lines = held_view_line, .context = key,
-                                 .timelines = timelines, .fresh_out = keys, .places_out = homes, .text_out = text);
+    const int whole =
+        (skeleton != NULL) && (found != NULL) &&
+        EMBED_CALL(reddo2d_dopesheet_edit.taken, Reddo2dDopesheetEditCfg, .owner = g_skeleton_owner,
+                   .skeleton_read = skeleton, .animation = animation, .places_read = found,
+                   // the keys of a skeleton are below REDDO2D_KEY_GROUPS
+                   .places_count = (unsigned int)places->count, .lines = skeleton_text_lines, .context = key,
+                   .timelines = timelines, .fresh_out = keys, .places_out = homes, .text_out = text);
     if (found != NULL)
     {
         g_platform_guard->buf_release(found, g_skeleton_owner);
@@ -297,7 +289,7 @@ unsigned int r2d_skeleton_held_read(const R2dSkeletonHeldCfg *args)
 }
 
 // The line of the text at the press. The last edit has the lines that it took out, and the view has each other line
-static int held_line_read(const Reddo2dDopesheetLinesCfg *args)
+static int held_line_read(const Reddo2dSkeletonLinesCfg *args)
 {
     const Reddo2dDopesheetEdit *const edit = (const Reddo2dDopesheetEdit *)args->context;
     const unsigned int line = EMBED_CALL(reddo2d_dopesheet_edit.before, Reddo2dDopesheetEditCfg, .edit_read = edit,

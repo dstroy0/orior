@@ -76,37 +76,37 @@ static unsigned int tree_offers_found(const Reddo2dSkeleton *skeleton, const R2d
            s_tree_action_options[read->action];
 }
 
-// The change of Delete of the nodes of `read` onto its run, and what else goes into `gone`. 1, or 0 where nothing
-// changes
+// The change of Delete of the nodes of `read` onto its run, and what else goes into `gone`. The view of the read
+// gives the lines that the records name, and no other line comes. 1, or 0 where nothing changes
 static int tree_deleted(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRead *read, Reddo2dEditTreeGone *gone)
 {
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), read->run.owner);
-    // each statement of the change is one of the text, with fewer names. A weight that moves takes a few digits more
-    const size_t room = (2u * (size_t)read->run.length) + TREE_COPY_ADDS;
-    read->run.cell = (pose != NULL) ? g_platform_guard->temporary_buf_alloc(room, read->run.owner) : NULL;
-    int made = 0;
-    if (read->run.cell != NULL)
+    const CellOwner *const owner = read->run.owner;
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), owner);
+    if (pose == NULL)
     {
-        EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = REDDO2D_NONE,
-                   .every_bone = 1);
-        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
-        VerbaLinea out = mmgr_line_over(read->run.cell, room);
-        unsigned int places[2] = {0u, 0u};
-        made =
-            EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .pose_read = pose,
-                       // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                       .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
-                       .nodes = read->count, .options = read->options & read->offers, .out = &out, .places_out = places,
-                       .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
-                                                .way = REDDO2D_PIECES_GO),
-                       .gone_out = gone, .owner = read->run.owner);
-        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-                   .line = made ? 1u : 0u);
+        return 0;
     }
-    if (pose != NULL)
-    {
-        g_platform_guard->buf_release(pose, read->run.owner);
-    }
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = REDDO2D_NONE,
+               .every_bone = 1);
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
+    // the new lines grow through the edit, and thus they go onto the movable tier. One cell then takes them at their
+    // size
+    PlatformText lines;
+    platform_text_begun(&lines, REDDO2D_FILE_BYTES, platform_owner_place(owner), PLATFORM_TIER_MOVABLE);
+    unsigned int places[2] = {0u, 0u};
+    int made = EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .pose_read = pose,
+                          .lines = read->lines, .context = read->key, .nodes_read = read->nodes, .nodes = read->count,
+                          .options = read->options & read->offers, .out = &lines.line, .places_out = places,
+                          .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
+                                                   .way = REDDO2D_PIECES_GO),
+                          .gone_out = gone, .owner = owner);
+    g_platform_guard->buf_release(pose, owner);
+    const size_t bytes = (size_t)platform_text_size(&lines);
+    read->run.cell = made ? g_platform_guard->temporary_buf_alloc(bytes + 1u, owner) : NULL;
+    made = (read->run.cell != NULL) && ((bytes == 0u) || platform_text_read(&lines, 0ULL, read->run.cell, bytes));
+    platform_text_ended(&lines);
+    read->run.bytes = bytes;
+    read->run.line = made ? 1u : 0u;
     return made;
 }
 
@@ -160,11 +160,11 @@ void r2d_skeleton_tree_edit_opened(const Reddo2dSkeleton *skeleton, void *contex
         Reddo2dEditTreeGone gone = {0u, 0u, 0u};
         read->ready = tree_deleted(skeleton, read, &gone);
         tree_note_put(&gone, read);
+        EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &read->run);
         if (read->run.cell != NULL)
         {
             g_platform_guard->buf_release(read->run.cell, read->run.owner);
             read->run.cell = NULL;
-            EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &read->run);
         }
     }
 }

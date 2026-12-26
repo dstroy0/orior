@@ -66,7 +66,8 @@ typedef struct
 
 // The delete. First come its arguments, and the arguments of the writes that it uses. Then come what goes, the changes
 // with their count, and the weights with their count. Then come the byte of the text that `out` has, whether a change
-// began, and whether each write went. Last is the piece of the run on show
+// began, and whether each write went. Then come the piece of the run on
+// show and the span of the text that the walk is in. Last are the arguments with the text of that span
 typedef struct
 {
     const Reddo2dEditTreeCfg *args;
@@ -80,6 +81,8 @@ typedef struct
     int begun;
     int fits;
     Reddo2dSkeletonPiece piece;
+    TreeSpan span;
+    Reddo2dEditTreeCfg own;
 } TreeDelete;
 
 static int tree_name_same(const char *one, const char *other)
@@ -579,7 +582,8 @@ static void tree_opened(TreeDelete *tree, unsigned int at, unsigned int line, un
     if (tree->begun)
     {
         tree->fits = tree_piece_ended(args, &tree->piece) && tree->fits;
-        edit_text_put(&tree->edit, tree->put, at);
+        // the pieces of a run of lines alone have no text between them
+        edit_text_put(&tree->edit, (args->lines != NULL) ? at : tree->put, at);
     }
     else
     {
@@ -781,7 +785,8 @@ static unsigned int tree_change_written(TreeDelete *tree, const TreeChange *chan
     {
         const Reddo2dAnimation *const animation = &args->skeleton_read->animations[change->place];
         lines = animation->end_line - animation->line + 1u;
-        for (unsigned int passed = 1u; passed < lines; passed += 1u)
+        // with no text, the span of an animation that goes is its statement alone
+        for (unsigned int passed = 1u; (args->lines == NULL) && (passed < lines); passed += 1u)
         {
             const StatementLine next = statement_line(args->text, args->length, to);
             to = edit_text_next(&tree->edit, &next);
@@ -817,7 +822,9 @@ static unsigned int tree_change_written(TreeDelete *tree, const TreeChange *chan
         const int mesh = entry->from.type == REDDO2D_ATTACHMENT_MESH;
         unsigned int written = 0u;
         Reddo2dEditCfg block = tree->edit;
-        block.line = change->line;
+        block.text = args->text + tree->span.at;
+        block.length = args->length - tree->span.at;
+        block.line = change->line - tree->span.line + 1u;
         block.vertices_read = &entry->to.set;
         block.mesh_read = mesh ? &entry->to : NULL;
         block.lines_out = &written;
@@ -871,32 +878,122 @@ static int tree_time_emptied(const TreeDelete *tree, StatementLine statement, un
     return lost;
 }
 
-// The walk of the text, which writes each change
-static void tree_walked(TreeDelete *tree)
+// The walk of the span `span` of the text, which writes each change in it. `change` is the place of the next change to
+// write
+static void tree_walked(TreeDelete *tree, TreeSpan span, unsigned int *change)
 {
     const Reddo2dEditTreeCfg *const args = tree->args;
-    unsigned int at = 0u;
-    unsigned int number = 1u;
-    unsigned int change = 0u;
-    while ((at < args->length) && (change < tree->count))
+    unsigned int at = span.at;
+    unsigned int number = span.line;
+    // the text of the walk ends with the span, and no line of the next one follows
+    tree->span = span;
+    tree->own.length = span.end;
+    tree->edit.length = span.end;
+    while ((at < args->length) && (*change < tree->count))
     {
-        if (tree->changes[change].line == number)
+        if (tree->changes[*change].line == number)
         {
             unsigned int to = at;
-            number += tree_change_written(tree, &tree->changes[change], at, &to);
+            number += tree_change_written(tree, &tree->changes[*change], at, &to);
             at = to;
-            change += 1u;
+            *change += 1u;
             continue;
         }
         const StatementLine line = statement_line(args->text, args->length, at);
         const unsigned int next = edit_text_next(&tree->edit, &line);
-        if (statement_begins(line, "time") && tree_time_emptied(tree, line, number, change))
+        if (statement_begins(line, "time") && tree_time_emptied(tree, line, number, *change))
         {
             tree_opened(tree, at, number, next, number + 1u);
         }
         at = next;
         number += 1u;
     }
+}
+
+// the first change at the line `line` or after it
+static unsigned int tree_change_found(const TreeDelete *tree, unsigned int line)
+{
+    unsigned int low = 0u;
+    unsigned int high = tree->count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const int below = tree->changes[middle].line < line;
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    return low;
+}
+
+// The lines that each change needs, into `spans`. A record takes its own lines. A key takes the lines from the key
+// before it to the key after it. A `time` can stand there, and the lines of its offsets do. One walk of the keys finds
+// those two for each change
+static void tree_spans_found(const TreeDelete *tree, TreeSpans *spans)
+{
+    const Reddo2dSkeleton *const skeleton = tree->args->skeleton_read;
+    unsigned int animation = 0u;
+    for (unsigned int at = 0u; at < tree->count; at += 1u)
+    {
+        const TreeChange *const change = &tree->changes[at];
+        TreeSpan span = {.line = change->line, .last = change->line};
+        while ((animation < skeleton->count.animations) && (skeleton->animations[animation].end_line < change->line))
+        {
+            animation += 1u;
+        }
+        const int keyed =
+            (animation < skeleton->count.animations) && (skeleton->animations[animation].line < change->line);
+        span.line = keyed ? (skeleton->animations[animation].line + 1u) : span.line;
+        span.last = keyed ? skeleton->animations[animation].end_line : span.last;
+        const int bodied = (change->kind == TREE_ATTACHMENT) || (change->kind == TREE_WEIGHTS);
+        span.last = bodied ? skeleton->attachments[change->place].end_line : span.last;
+        span.last = (change->kind == TREE_SKIN) ? skeleton->skins[change->place].end_line : span.last;
+        spans->span[at] = span;
+    }
+    spans->count = tree->count;
+    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
+    {
+        const unsigned int line = skeleton->keys[at].line;
+        const unsigned int found = tree_change_found(tree, line);
+        const int same = (found < tree->count) && (tree->changes[found].line == line);
+        const unsigned int after = found + (same ? 1u : 0u);
+        if (found != 0u)
+        {
+            TreeSpan *const before = &spans->span[found - 1u];
+            before->last = (line < before->last) ? line : before->last;
+        }
+        if (after < tree->count)
+        {
+            TreeSpan *const next = &spans->span[after];
+            next->line = ((line + 1u) > next->line) && (line < tree->changes[after].line) ? (line + 1u) : next->line;
+        }
+    }
+}
+
+// Each change written from the lines that the caller gives. 1, or 0 where a line does not read or the pool has no cell
+static int tree_spans_walked(TreeDelete *tree)
+{
+    const CellOwner *const owner = tree->args->owner;
+    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((size_t)tree->count * sizeof(TreeSpan), owner)};
+    if (spans.span == NULL)
+    {
+        return 0;
+    }
+    tree_spans_found(tree, &spans);
+    tree_spans_joined(&spans);
+    const int read = tree_spans_read(tree->args, &spans);
+    unsigned int change = 0u;
+    if (read)
+    {
+        tree->own.text = spans.text;
+        tree->edit.text = spans.text;
+        for (unsigned int at = 0u; at < spans.count; at += 1u)
+        {
+            tree_walked(tree, spans.span[at], &change);
+        }
+        g_platform_guard->buf_release(spans.text, owner);
+    }
+    g_platform_guard->buf_release(spans.span, owner);
+    return read && (change == tree->count);
 }
 
 // The changes made, sorted and written. 1, or 0 where the pool has no cell, `out` is full or nothing changes
@@ -917,12 +1014,18 @@ static int tree_changes_run(TreeDelete *tree)
     tree_changed(tree);
     const int sorted =
         statement_sorted(tree->changes, tree->count, sizeof(TreeChange), tree_change_order, owner) != REDDO2D_NONE;
-    if (sorted)
+    int written = sorted;
+    if (sorted && (tree->args->lines != NULL))
     {
-        tree_walked(tree);
+        written = tree_spans_walked(tree);
+    }
+    else if (sorted)
+    {
+        unsigned int change = 0u;
+        tree_walked(tree, (TreeSpan){.line = 1u, .end = tree->args->length}, &change);
     }
     g_platform_guard->buf_release(tree->changes, owner);
-    return sorted && tree->begun && tree->fits && tree_piece_ended(tree->args, &tree->piece) &&
+    return written && tree->begun && tree->fits && tree_piece_ended(tree->args, &tree->piece) &&
            (mmgr_line_ok(tree->args->out) != EMBED_FALSE);
 }
 
@@ -931,7 +1034,8 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     TreeDelete tree;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &tree, .val = 0, .bytes = sizeof(tree));
-    tree.args = args;
+    tree.own = *args;
+    tree.args = &tree.own;
     tree.edit = (Reddo2dEditCfg){.skeleton_read = skeleton,
                                  .pose_read = args->pose_read,
                                  .text = args->text,

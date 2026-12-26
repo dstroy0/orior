@@ -105,7 +105,7 @@ static const char *line_at(const CheckText *held, unsigned int line)
     return at;
 }
 
-static int lines_read(const Reddo2dDopesheetLinesCfg *args)
+static int lines_read(const Reddo2dSkeletonLinesCfg *args)
 {
     CheckLines *const from = (CheckLines *)args->context;
     from->reads += 1u;
