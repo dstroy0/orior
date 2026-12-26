@@ -1842,12 +1842,17 @@ typedef struct
 static SystemPointer s_pointers[SYSTEM_POINTERS];
 static const wchar_t s_pointer_class[] = L"orior_pointer";
 
-// a pointer's window answers each hit test as clear, and thus a press goes to the window under it
+// A pointer's window answers each hit test as clear, and thus a press goes to the window under it. It refuses each
+// close message, as any process can send one. This process alone ends the window, with DestroyWindow
 static LRESULT CALLBACK system_pointer_message(HWND window, UINT message, WPARAM word, LPARAM low)
 {
     if (message == WM_NCHITTEST)
     {
         return HTTRANSPARENT;
+    }
+    if (message == WM_CLOSE)
+    {
+        return 0;
     }
     return DefWindowProcW(window, message, word, low);
 }
